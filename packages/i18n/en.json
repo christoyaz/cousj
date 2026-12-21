@@ -666,6 +666,7 @@
   "home.bell.unread.a11y": "Notifications, {{count}} unread",
   "home.nextRide.leaves": "Leaves",
   "home.nextRide.leaves.a11y": "leaves at {{time}}",
+  "home.nextRide.openDay": "Open trip day",
   "home.offerRide": "Offer a ride",
   "home.whereTo.title": "Where to?",
   "legal.doc.charter": "Community charter",
