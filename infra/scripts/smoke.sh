@@ -42,6 +42,24 @@ has_header() { grep -qi "^$2:" <<<"$1"; }
 sql() { sql_as supabase_admin "$1"; }
 sql_as() { compose "$RELEASE" exec -T db psql -X -At -U "$1" -d postgres -c "$2" 2>/dev/null; }
 
+# settled HOST PATH [CURL ARGS...]: request(), asked again every five seconds while nothing serves yet (no answer at
+# all, as when a certificate is not ready, or a 5xx), for at most SMOKE_WAIT_SECONDS; the last answer is printed.
+# Only "nothing serves yet" is waited for: any other status, a wrong one included, is returned at once and judged by
+# the caller exactly as before. Deploy 50810846294 came up with the functions runtime, the idp certificate and
+# Keycloak still starting on 2 CPUs; the container health checks cannot see these (the runtime's is a TCP port check,
+# and its router only loads our functions, and their imports, on the first call).
+settled() {
+  local answer code
+  answer="$(request "$@")"
+  for _ in $(seq 1 $((${SMOKE_WAIT_SECONDS:-120} / 5))); do
+    code="$(status_of "$answer")"
+    [[ -z "$code" || "$code" == 5?? ]] || break
+    sleep 5
+    answer="$(request "$@")"
+  done
+  printf '%s\n' "$answer"
+}
+
 # Caddy may still be fetching a certificate on a first deploy: wait for /healthz, two minutes by default.
 health="$(request "api.$domain" /healthz)"
 for _ in $(seq 1 $((${SMOKE_WAIT_SECONDS:-120} / 5))); do
@@ -78,7 +96,7 @@ if [[ "$(status_of "$rpc")" == 200 ]]; then
 else
   fail 'PostgREST does not answer get_public_config() with the publishable key'
 fi
-if [[ "$(status_of "$(request "api.$domain" /functions/v1/push-receipts)")" == 405 ]]; then
+if [[ "$(status_of "$(settled "api.$domain" /functions/v1/push-receipts)")" == 405 ]]; then
   pass 'the functions runtime serves our functions'
 else
   fail 'the functions runtime does not serve our functions'
@@ -87,7 +105,7 @@ fi
 # ops-health (01 §14.5): refuses a caller without its token; with it, reports this release and a database that
 # answers. Its overall ok is not asked here: on a new database a job that has not run yet is stale. The token
 # goes to curl on stdin (-H @-), never on the command line.
-if [[ "$(status_of "$(request "api.$domain" /functions/v1/ops-health)")" == 401 ]]; then
+if [[ "$(status_of "$(settled "api.$domain" /functions/v1/ops-health)")" == 401 ]]; then
   pass 'ops-health refuses a call without its token'
 else
   fail 'ops-health answers without its token'
@@ -186,7 +204,7 @@ net_open="$(sql "select count(*) from (values ('anon'), ('authenticated')) r(rol
 if [[ "$net_open" == 0 ]]; then pass 'pg_net is closed to anon and authenticated'; else fail 'pg_net is open to members'; fi
 
 if [[ "$idp" == on ]]; then
-  discovery="$(request "idp.$domain" /realms/usj-dev/.well-known/openid-configuration | sed '1,/^\r*$/d')"
+  discovery="$(settled "idp.$domain" /realms/usj-dev/.well-known/openid-configuration | sed '1,/^\r*$/d')"
   if grep -q "\"issuer\":\"https://idp.$domain/realms/usj-dev\"" <<<"$discovery"; then
     pass 'Keycloak publishes the public issuer'
   else
