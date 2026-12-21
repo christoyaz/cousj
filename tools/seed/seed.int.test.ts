@@ -74,12 +74,17 @@ const seriesAccounts = (
     'holiday_skips_not_holidays', (select count(*) from public.trip_series_exceptions as x
                                    join public.trip_series as s on s.id = x.series_id
                                    where x.kind = 'holiday_skip' and not private.is_holiday(x.local_date, s.campus_id)),
+    -- a conflict skip needs a live trip or seat of the driver that overlaps the occurrence's whole window, as the job
+    -- builds it (departure, then the later of the latest arrival and the planned one, plus 30 minutes)
     'conflict_skips_unexplained', (select count(*) from public.trip_series_exceptions as x
                                    join public.trip_series as s on s.id = x.series_id
-                                   where x.kind = 'conflict_skip' and not exists (
-                                     select 1 from public.trips as t
-                                     where t.driver_id = s.driver_id and t.status <> 'cancelled'
-                                       and (t.departure_at at time zone s.tz)::date = x.local_date)),
+                                   where x.kind = 'conflict_skip' and not private.user_has_overlap(s.driver_id,
+                                     (x.local_date + s.local_departure_time) at time zone s.tz,
+                                     coalesce((x.local_date + s.local_latest_arrival_time) at time zone s.tz,
+                                       ((x.local_date + s.local_departure_time) at time zone s.tz)
+                                         + make_interval(secs => s.route_duration_s),
+                                       ((x.local_date + s.local_departure_time) at time zone s.tz) + interval '2 hours')
+                                       + interval '30 minutes')),
     'window_has_holiday', (select exists (select 1 from public.holidays as h cross join at
                              where h.local_date between (at.now at time zone 'Asia/Beirut')::date
                                and (private.publish_horizon_end(at.now) at time zone 'Asia/Beirut')::date))))`;
@@ -100,6 +105,78 @@ ${query};
 rollback;
 `);
   return JSON.parse(out.trim().split('\n').at(-1) ?? 'null');
+}
+
+interface SeriesDay {
+  series: number;
+  accounts: Record<string, unknown> & { window_has_holiday: boolean; made: number };
+  s1_off_days: number;
+  s1_off_time: number;
+  r1_made: number;
+  return_time: string[] | null;
+  mondays: number;
+  mondays_not_today: number;
+  routed: boolean;
+  job_ran: boolean;
+  job_errors: number;
+  clash: number;
+}
+
+/**
+ * Seeds a reset at `now` and returns what is wrong with the series the job made, as a list (empty when all holds):
+ * Karim's S1 only on Tuesday to Friday at 07:25 and his return at 17:30 (when the job made any: a reset inside the
+ * break makes none), his Monday trips (today's on a Monday, none else), every candidate date accounted for, no trip
+ * on a holiday, and on a horizon with no holiday more than ten trips made.
+ */
+function seriesProblems(now: Date): string[] {
+  const r = seeded(
+    `select json_build_object(
+      'series', (select count(*) from public.trip_series where status = 'active'),
+      'accounts', ${seriesAccounts(now)},
+      's1_off_days', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
+                      where (s.driver_id = '${KARIM}' and s.direction = 'to_campus'
+                            and extract(isodow from t.departure_at at time zone 'Asia/Beirut') not in (2, 3, 4, 5))),
+      's1_off_time', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
+                      where s.driver_id = '${KARIM}' and s.direction = 'to_campus'
+                        and (t.departure_at at time zone 'Asia/Beirut')::time <> '07:25'),
+      'r1_made', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
+                  where s.driver_id = '${KARIM}' and s.direction = 'from_campus'),
+      'return_time', (select json_agg(distinct (t.departure_at at time zone 'Asia/Beirut')::time::text)
+                      from public.trips as t join public.trip_series as s on s.id = t.series_id
+                      where s.driver_id = '${KARIM}' and s.direction = 'from_campus'),
+      'mondays_not_today', ${karimMondays(true)},
+      'mondays', ${karimMondays()},
+      'routed', (select coalesce(bool_and(route_status = 'ready' and route_line is not null), true) from public.trips
+                 where series_id is not null),
+      -- at least one run: the database's own hourly job (pg_cron, at :05) may add a committed row beside the seed's
+      'job_ran', (select count(*) >= 1 from private.job_runs where job = 'materialise-series'),
+      'job_errors', (select count(*) from private.job_runs where job = 'materialise-series' and error is not null),
+      'clash', (select count(*) from public.trips as a join public.trips as b
+                on a.driver_id = b.driver_id and a.id < b.id and a.status <> 'cancelled' and b.status <> 'cancelled'
+                and tstzrange(a.departure_at, a.window_end_at) && tstzrange(b.departure_at, b.window_end_at)))`,
+    now,
+  ) as SeriesDay;
+  const monday = beirutClock(now.toISOString()).weekday === 1;
+  const bad: string[] = [];
+  const expectEqual = (name: string, got: unknown, want: unknown): void => {
+    if (JSON.stringify(got) !== JSON.stringify(want))
+      bad.push(`${name}=${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`);
+  };
+  expectEqual('series', r.series, 6);
+  for (const [name, want] of Object.entries(ACCOUNTS_OK)) expectEqual(name, r.accounts[name], want);
+  expectEqual('s1_off_days', r.s1_off_days, 0);
+  expectEqual('s1_off_time', r.s1_off_time, 0);
+  expectEqual('return_time', r.return_time, r.r1_made > 0 ? ['17:30:00'] : null);
+  expectEqual('mondays', r.mondays, monday ? 1 : 0);
+  expectEqual('mondays_not_today', r.mondays_not_today, 0);
+  expectEqual('routed', r.routed, true);
+  expectEqual('job_ran', r.job_ran, true);
+  expectEqual('job_errors', r.job_errors, 0);
+  expectEqual('clash', r.clash, 0);
+  // On an ordinary week the horizon holds well over ten occurrences; the break (24 Dec to 3 Jan) cuts it, rightly.
+  if (!r.accounts.window_has_holiday && r.accounts.made <= 10)
+    bad.push(`made=${String(r.accounts.made)} with no holiday in the horizon`);
+  return bad;
 }
 
 describe('the demo seed on the local database', () => {
@@ -295,57 +372,14 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
   it('IE2 series: Karim’s S1 and his return are made by the job, none on a Monday morning, none clashing', () => {
     // Which weekdays fall in the 7-day horizon, which a holiday skips (the break of 24 Dec to 3 Jan) and which a clash
     // with T1, T2 or today's trip skips, depends on the day of the reset: every candidate date is accounted for.
-    const now = new Date();
-    const monday = beirutClock(now.toISOString()).weekday === 1;
-    const result = seeded(
-      `select json_build_object(
-        'series', (select count(*) from public.trip_series where status = 'active'),
-        'accounts', ${seriesAccounts(now)},
-        's1_off_days', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
-                        where (s.driver_id = '${KARIM}' and s.direction = 'to_campus'
-                              and extract(isodow from t.departure_at at time zone 'Asia/Beirut') not in (2, 3, 4, 5))),
-        's1_off_time', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
-                        where s.driver_id = '${KARIM}' and s.direction = 'to_campus'
-                          and (t.departure_at at time zone 'Asia/Beirut')::time <> '07:25'),
-        'return_time', (select json_agg(distinct (t.departure_at at time zone 'Asia/Beirut')::time::text)
-                        from public.trips as t join public.trip_series as s on s.id = t.series_id
-                        where s.driver_id = '${KARIM}' and s.direction = 'from_campus'),
-        'mondays_not_today', ${karimMondays(true)},
-        'mondays', ${karimMondays()},
-        'routed', (select coalesce(bool_and(route_status = 'ready' and route_line is not null), true) from public.trips
-                   where series_id is not null),
-        -- at least one run: the database's own hourly job (pg_cron, at :05) may add a committed row beside the seed's
-        'job_ran', (select count(*) >= 1 from private.job_runs where job = 'materialise-series'),
-        'job_errors', (select count(*) from private.job_runs where job = 'materialise-series' and error is not null),
-        'clash', (select count(*) from public.trips as a join public.trips as b
-                  on a.driver_id = b.driver_id and a.id < b.id and a.status <> 'cancelled' and b.status <> 'cancelled'
-                  and tstzrange(a.departure_at, a.window_end_at) && tstzrange(b.departure_at, b.window_end_at)))`,
-      now,
-    );
-    expect(result).toMatchObject({
-      series: 6,
-      accounts: ACCOUNTS_OK,
-      s1_off_days: 0,
-      s1_off_time: 0,
-      return_time: ['17:30:00'],
-      mondays: monday ? 1 : 0,
-      mondays_not_today: 0,
-      routed: true,
-      job_ran: true,
-      job_errors: 0,
-      clash: 0,
-    });
-    // On an ordinary week the horizon holds well over ten occurrences; the break (24 Dec to 3 Jan) cuts it, rightly.
-    const accounts = (result as { accounts: { window_has_holiday: boolean; made: number } })
-      .accounts;
-    if (!accounts.window_has_holiday) expect(accounts.made).toBeGreaterThan(10);
+    expect(seriesProblems(new Date())).toEqual([]);
   });
 
   it('IE2 and DS-02, for a reset on each of the next 28 days, morning and evening (every weekday, and the break of 24 Dec to 3 Jan while it is ahead)', () => {
-    // Every weekday, and whatever the horizon reaches: the seed loads, the job drops no date, Karim's only Monday
-    // trip is today's, on a Monday. The clock is the reset instant given to the seed and the job; a reset in the
-    // past is not tried, since the database's own `now()` rules the requests the seed makes (a request window that
-    // has closed refuses them). Pure dates of the plan, every day of the break included, are in seed.test.ts.
+    // Every weekday, and whatever the horizon reaches: the same checks as the test above. The clock is the reset
+    // instant given to the seed and the job; a reset in the past is not tried, since the database's own `now()`
+    // rules the requests the seed makes (a request window that has closed refuses them). Pure dates of the plan,
+    // every day of the break included, are in seed.test.ts.
     const first = Date.parse(`${beirutClock(new Date().toISOString()).date}T00:00:00Z`);
     const failures: string[] = [];
     for (let day = first; day < first + 28 * 86_400_000; day += 86_400_000) {
@@ -353,35 +387,8 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
       for (const hour of ['04:00', '19:00']) {
         // 06:00 and 21:00 in Beirut (UTC+2 in winter): before and after the 07:25 commutes.
         const now = new Date(Math.max(Date.parse(`${date}T${hour}:00Z`), Date.now()));
-        const monday = beirutClock(now.toISOString()).weekday === 1;
-        const result = seeded(
-          `select json_build_object(
-            'accounts', ${seriesAccounts(now)},
-            'mondays', ${karimMondays()}, 'mondays_not_today', ${karimMondays(true)},
-            'job_errors', (select count(*) from private.job_runs where job = 'materialise-series' and error is not null),
-            's1_off_days', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
-                            where s.driver_id = '${KARIM}' and s.direction = 'to_campus'
-                              and extract(isodow from t.departure_at at time zone 'Asia/Beirut') not in (2, 3, 4, 5)))`,
-          now,
-        ) as {
-          accounts: Record<string, unknown> & { window_has_holiday: boolean; made: number };
-          mondays: number;
-          mondays_not_today: number;
-          job_errors: number;
-          s1_off_days: number;
-        };
-        const { window_has_holiday: cut, made } = result.accounts;
-        const bad: string[] = [];
-        for (const [name, want] of Object.entries(ACCOUNTS_OK)) {
-          if (result.accounts[name] !== want) bad.push(`${name}=${String(result.accounts[name])}`);
-        }
-        if (result.mondays !== (monday ? 1 : 0)) bad.push(`mondays=${String(result.mondays)}`);
-        if (result.mondays_not_today !== 0)
-          bad.push(`mondays_not_today=${String(result.mondays_not_today)}`);
-        if (result.job_errors !== 0) bad.push(`job_errors=${String(result.job_errors)}`);
-        if (result.s1_off_days !== 0) bad.push(`s1_off_days=${String(result.s1_off_days)}`);
-        if (!cut && made <= 10) bad.push(`made=${String(made)} with no holiday in the horizon`);
-        if (bad.length > 0) failures.push(`${now.toISOString()}: ${bad.join(', ')}`);
+        for (const problem of seriesProblems(now))
+          failures.push(`${now.toISOString()}: ${problem}`);
       }
     }
     expect(failures).toEqual([]);
