@@ -65,7 +65,7 @@ export function useReportMember(): {
         },
         (answer) => answer.ok,
       );
-      // Null: a send is already running (it owns the status), or the screen has gone.
+      // Null: the screen has gone (a tap during a send is turned away in `submit`, which owns the status).
       if (filed === null) return null;
       if (!filed.ok) {
         setStatus(filed.error.code === 'rate_limited' ? 'rate_limited' : 'error');
