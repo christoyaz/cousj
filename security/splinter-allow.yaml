@@ -101,6 +101,12 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_begin_insert_quote_p_request_id uuid
     reason: by design (03 §4.3), the trip-quote function's insert-mode call with the member's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller who drives the request's trip and is not blocked either way (else not_found), the request pending, the trip scheduled with a free seat, and limits.quotes_per_min a minute shared with publish quotes; it answers only the caller's own id and the trip's, proved by 35-trip-quote-insert and the generated matrix (B15)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_begin_invite_quote_p_trip_id uuid, p_passenger_request_id uuid
+    reason: by design (03 §4.3), the trip-quote function's invite-mode call with the member's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller who is the trip's driver (for an open pin its owner accepts invites for, outside a block either way, that matches the trip) or the pin's owner (for its pending invite on the trip), else not_found, the trip scheduled with a free seat, and limits.quotes_per_min a minute shared with the other quotes; it answers only the caller's own id, the trip's and the pin's, proved by 70-invite-quote and the generated matrix (B32)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_begin_invite_quote_for_request_p_request_id uuid
+    reason: by design (03 §4.3), the invite's passenger's form of begin_invite_quote, from the invite's own request id; only the pending passenger of an invite (else not_found), then begin_invite_quote's checks and limit; it answers the caller's own id, the trip's and the pin's, proved by 70-invite-quote and the generated matrix (B32)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_my_recent_campuses_
     reason: by design (02 §7.1), the "Where to?" recent campuses are derived from the caller's own rows only (its trips as driver until B29, B31, B32 and B37), an active caller, at most 3 active campus ids with a date, proved by 22-recent-campuses and the generated matrix (B30)
   - name: authenticated_security_definer_function_executable
@@ -280,3 +286,15 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_search_passenger_requests_p_trip_id uuid
     reason: by design (03 §4.4; 08 V-3 as amended by S0-96, V-5, V-6), the driver of a scheduled trip finds matching open pins only through this SECURITY DEFINER read since passenger_requests is readable by its owner only; anyone else gets not_found, at most 20 rows, 30 per 10 minutes and 200 a day, each pin as an area with the name and verified, never its point or label, proved by 53-pin-search and the generated matrix (B32 part 2)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_create_invite_p_trip_id uuid, p_passenger_request_id uuid, p_note text, p_route_quote_id uuid, p_ack_late_risk boolean, p_client_request_id uuid
+    reason: by design (03 §4.5; 08 §9.2; 02 DM-1), the driver of a scheduled trip invites a matching open pin's owner through this SECURITY DEFINER RPC since ride_requests has no client write; it begins with private.assert_driver, the trip must be the caller's, the pin open, its owner active, accepting invites and not blocked either way (else not_found), with the cool-down, the caps and the invite quote checked, the row holding no point until accepted, proved by 58-invites and the generated matrix (B32 part 3a)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_settings_p_group text
+    reason: the settings list (06 §9.9, §9.10); it begins with private.require_staff('moderator') (MFA, good standing), a moderator gets the rules groups only and any other group is forbidden, proved by supabase/tests/database/70-admin-settings.test.sql (B45)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_update_settings_p_changes jsonb, p_reason text
+    reason: the settings save (06 §9.9, §11); it begins with private.require_staff('admin') and a 10 to 500 character reason, a wallet or auth.* key also needs a step-up SSO, whole or nothing, audited per key, proved by supabase/tests/database/70-admin-settings.test.sql (B45)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_settings_history_p_key text
+    reason: the history of one registry key (06 §10); it begins with private.require_staff('admin') (MFA, good standing), an unknown key is not_found, it returns the 100 newest settings.update audit rows as {version, old, new, reason, at} with no actor, proved by supabase/tests/database/71-settings-history-rules.test.sql (B45 part 2c)

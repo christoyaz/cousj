@@ -226,9 +226,10 @@ select is(pg_temp.blocked(), 'not_found not_found pending 0', 'the driver blocke
 delete from public.blocks where blocker_id = pg_temp.uid('U-DRV') and blocked_id = pg_temp.uid('U-REQ');
 -- An invite (kind invite, B32's) on T1: the driver is not its counterpart, so it is not_found (review round 1: it
 -- replaces a test that repeated "an unknown request"). Without the kind rule it would reach the quote check.
-insert into public.ride_requests (id, kind, trip_id, passenger_id, driver_id, pickup_point, pickup_label, expires_at)
+insert into public.ride_requests (id, kind, trip_id, passenger_id, driver_id, passenger_request_id, pickup_point,
+  pickup_label, expires_at)
 select 'a3100000-0000-4000-8000-0000000000e2', 'invite', t.id, pg_temp.uid('U-INV'), t.driver_id,
-  'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit', t.departure_at - interval '15 minutes'
+  'a3200000-0000-4000-8000-000000000001', 'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit', t.departure_at - interval '15 minutes'
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.out(pg_temp.accept('U-DRV', 'a3100000-0000-4000-8000-0000000000e2', 'a1500000-0000-4000-8000-000000000002')),
   'not_found', 'an invite on its trip: the driver accepts no invite (its passenger does, with B32)');

@@ -256,3 +256,36 @@ export function parseReportDetail(answer: unknown): ReportDetail | null {
     })),
   };
 }
+
+const action = z.object({
+  id: z.uuid(),
+  status: z.enum(REPORT_STATUSES),
+  escalated: z.boolean(),
+  closed_at: at.nullable(),
+  updated_at: at,
+  assigned_to: person,
+});
+
+/** What the four report actions answer (take, release, dismiss, escalate, reopen): the report as it now stands. */
+export interface ReportAction {
+  id: string;
+  status: ReportStatus;
+  escalated: boolean;
+  closedAt: string | null;
+  updatedAt: string;
+  assignedTo: ReportPerson;
+}
+
+export function parseReportAction(answer: unknown): ReportAction | null {
+  const parsed = action.safeParse(answer);
+  if (!parsed.success) return null;
+  const v = parsed.data;
+  return {
+    id: v.id,
+    status: v.status,
+    escalated: v.escalated,
+    closedAt: v.closed_at,
+    updatedAt: v.updated_at,
+    assignedTo: v.assigned_to,
+  };
+}

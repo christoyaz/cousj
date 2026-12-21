@@ -60,6 +60,20 @@ language sql as $$
   select pg_temp.read_as(p_code, 'select private.rls_conversation_topic(''conversation:a3500000-0000-4000-8000-000000000001'')::text')
 $$;
 
+-- B33 (branch (3) of the ride context): U-ACC's seat B1 on U-DRV's T1 links them by itself while it is live. The
+-- sections below test branch (2) alone, so the seat is first made old news: cancelled 3 days ago, as the owner, with the
+-- status trigger off for this write only.
+create function pg_temp.seat_past() returns void
+language plpgsql as $$
+begin
+  alter table public.bookings disable trigger bookings_status;
+  update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now() - interval '3 days'
+  where id = 'a3300000-0000-4000-8000-000000000001';
+  alter table public.bookings enable trigger bookings_status;
+end;
+$$;
+set constraints all immediate;
+
 -- 1. Before the date (the fixtures' C1, U-DRV and U-ACC, purged 30 days after the window): both read it, see each
 -- other, and join the topic.
 select is(pg_temp.reads('U-DRV') || ' | ' || pg_temp.reads('U-ACC'), '1 3 | 1 3', 'C1 is read by both members before its purge date');
@@ -69,8 +83,9 @@ select is(pg_temp.card('U-DRV', 'U-ACC') || ' ' || pg_temp.card('U-ACC', 'U-DRV'
 select is(pg_temp.topic('U-DRV') || ' ' || pg_temp.topic('U-ACC'), 'true true', 'and both join its topic');
 
 -- 2. Past purge_after, not held: the thread is gone for both, and so is the link it gave (no other context links
--- U-DRV and U-ACC: RQ1 is U-DRV's and U-REQ's).
+-- U-DRV and U-ACC once the seat is past: RQ1 is U-DRV's and U-REQ's).
 savepoint purged;
+select pg_temp.seat_past();
 update public.conversations set read_only_at = now() - interval '2 days', purge_after = now() - interval '1 day'
 where id = 'a3500000-0000-4000-8000-000000000001';
 select is(pg_temp.reads('U-DRV') || ' | ' || pg_temp.reads('U-ACC'), '0 0 | 0 0',
@@ -92,6 +107,7 @@ rollback to savepoint purged;
 
 -- 3. Past purge_after and held (a report or a contest holds it): the same, the held row is not a way back in.
 savepoint held;
+select pg_temp.seat_past();
 update public.conversations set read_only_at = now() - interval '40 days', purge_after = now() - interval '5 days',
   legal_hold = true
 where id = 'a3500000-0000-4000-8000-000000000001';
@@ -112,6 +128,7 @@ rollback to savepoint held_early;
 -- 5. The boundary, like the RPCs'' purge_after <= now(): at the instant it is purged, one second before it is not.
 -- now() is fixed inside the transaction.
 savepoint edge;
+select pg_temp.seat_past();
 update public.conversations set read_only_at = now() - interval '1 day', purge_after = now()
 where id = 'a3500000-0000-4000-8000-000000000001';
 select is(pg_temp.reads('U-DRV') || ' | ' || pg_temp.reads('U-ACC'), '0 0 | 0 0', 'purge_after = now() is purged');

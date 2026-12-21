@@ -95,6 +95,13 @@ export {
   type MessagePageQuery,
   type SendMessageClient,
 } from './src/chat.ts';
+// B38 part 1d: the trip: topic.
+export {
+  subscribeTrip,
+  type TripChannel,
+  type TripTopicClient,
+  type TripTopicHandlers,
+} from './src/trip-topic.ts';
 export { getPublicConfig, type PublicConfigClient } from './src/public-config.ts';
 // B19: the console's staff calls.
 export type { SessionStart, StaffAccountStatus, StaffRole, StaffWhoami } from '@cousj/schemas';
@@ -106,6 +113,7 @@ export {
 } from './src/console-staff.ts';
 // B40: the console's report reads.
 export type {
+  ReportAction,
   ReportCategory,
   ReportDetail,
   ReportList,
@@ -114,8 +122,12 @@ export type {
   ReportStatus,
 } from '@cousj/schemas';
 export {
+  adminAssignReport,
+  adminDismissReport,
+  adminEscalateReport,
   adminGetReport,
   adminListReports,
+  adminReopenReport,
   DEFAULT_REPORT_STATUSES,
   REPORT_CATEGORIES,
   REPORT_SOURCES,
@@ -123,6 +135,7 @@ export {
   reportFilterArgs,
   type GetReportClient,
   type ListReportsClient,
+  type ReportActionClient,
   type ReportFilter,
   type ReportListRequest,
 } from './src/console-reports.ts';
@@ -160,6 +173,7 @@ export {
 // B28: the publish write, the driver's trip page and the live-location grant.
 export type {
   Campus,
+  CampusPoint,
   ConsentPurpose,
   ConsentRecord,
   DriverTrip,
@@ -172,6 +186,7 @@ export type {
 export {
   getTrip,
   listCampuses,
+  listCampusPoints,
   publishSeries,
   publishTrip,
   recordConsent,
@@ -215,12 +230,19 @@ export {
   type RideRequestClient,
   type RideRequestReadsClient,
 } from './src/ride-requests.ts';
+export type { PassengerPin, PassengerPinTimeKind } from '@cousj/schemas';
+export { searchPassengerRequests, type PassengerPinsClient } from './src/passenger-pins.ts';
+export { createInvite, type CreateInviteInput, type InviteClient } from './src/invites.ts';
 export type { PinQuotePlace } from '@cousj/schemas';
 export {
   quoteInsert,
+  quoteInvite,
+  quoteInviteForRequest,
   quotePin,
   quotePublish,
   type InsertQuote,
+  type InviteQuote,
+  type InviteQuoteInput,
   type PinQuote,
   type PinQuoteInput,
   type PublishQuote,
@@ -242,12 +264,32 @@ export { CONSENT_LIST_PURPOSES } from '@cousj/schemas';
 
 // B38a: the driver's end of the live: topic.
 export {
+  LIVE_ENDED_EVENT,
   LIVE_POS_EVENT,
   openLiveChannel,
   type LiveChannel,
   type LiveChannelClient,
   type LiveRealtimeChannel,
 } from './src/live.ts';
+
+// B38a client part 4: the driver's session restart after a roster change.
+export {
+  getOwnLiveSession,
+  startLiveSession,
+  subscribeLiveRestart,
+  type LiveRestartChannel,
+  type LiveRestartClient,
+  type LiveRestartHandlers,
+  type LiveSessionClient,
+} from './src/live-session.ts';
+
+// B25: the member's own user: topic, shared by its listeners (live.restart now, notification.created next).
+export {
+  subscribeNotifications,
+  type NotificationHandlers,
+  type UserTopicChannel,
+  type UserTopicClient,
+} from './src/user-topic.ts';
 
 /** What bindRealtimeAuth needs of a client: its auth events and its socket (a SupabaseClient has both). */
 export interface RealtimeAuthTarget {
@@ -444,6 +486,52 @@ export {
   type DisputeResolutionInput,
   type DisputeResolveClient,
 } from './src/admin-disputes.ts';
+// B40: the console's sanction calls (member search, preview, warn or suspend, lift).
+export type {
+  SanctionAction,
+  SanctionApplied,
+  SanctionHit,
+  SanctionLifted,
+  SanctionMember,
+  SanctionPreview,
+  SanctionSearch,
+} from '@cousj/schemas';
+export { SANCTION_ACTIONS } from '@cousj/schemas';
+export {
+  adminApplySanction,
+  adminGetMember,
+  adminLiftSanction,
+  adminPreviewSanction,
+  adminSearchMembers,
+  type ApplySanctionClient,
+  type GetMemberClient,
+  type LiftSanctionClient,
+  type PreviewSanctionClient,
+  type SanctionInput,
+  type SearchMembersClient,
+} from './src/admin-sanctions.ts';
 // B46: the console's Overview counts.
 export type { AdminOverview, OverviewCampus } from '@cousj/schemas';
 export { adminOverview, type OverviewClient } from './src/admin-overview.ts';
+// B45: the console's settings registry (Rules and App settings pages).
+export type { JsonValue, SettingRow, SettingSaved, SettingVersion } from '@cousj/schemas';
+export {
+  adminListSettings,
+  adminSettingsHistory,
+  adminUpdateSettings,
+  type HistorySettingsClient,
+  type ListSettingsClient,
+  type SettingChange,
+  type UpdateSettingsClient,
+} from './src/admin-settings.ts';
+// B41: the console's Staff list.
+export type { StaffMember } from '@cousj/schemas';
+export { adminListStaff, type ListStaffClient } from './src/admin-staff.ts';
+// B41: the console's Users search and detail.
+export type { UserDetail, UserHit, UserSearch } from '@cousj/schemas';
+export {
+  adminGetUser,
+  adminSearchUsers,
+  type GetUserClient,
+  type SearchUsersClient,
+} from './src/admin-users.ts';

@@ -3,9 +3,12 @@
 import assert from 'node:assert/strict';
 import {
   assess,
+  BACKUP_AGE_MAX_H,
   cronPeriodSeconds,
+  DISK_USED_MAX_PCT,
   opsHealthHandler,
   OUTBOX_LAG_MAX_S,
+  type HostReading,
   type Snapshot,
 } from './health.ts';
 
@@ -61,9 +64,11 @@ Deno.test('a healthy snapshot is ok, with the checks 01 §14.5 names', () => {
     outbox_failed_24h: 0,
     cron_failed_24h: 0,
     cron_stale: [],
-    // B17 (the backup job) and the routing profile's functions bring these; until then they are not checked.
+    // Not monitored (no status folder, no OSRM): null, never false.
     backup_age_h: null,
+    backup_fresh: null,
     disk_used_pct: null,
+    disk_ok: null,
     osrm: null,
   });
 });
@@ -196,3 +201,153 @@ Deno.test('a database that does not answer is db false, with no error text', asy
   assert.doesNotMatch(text, /secret|refused|postgres/);
   assert.doesNotMatch(logs.join('\n'), /secret|postgres:/);
 });
+
+const ABOUT = { env: 'staging', version: '' };
+const freshHost = (): HostReading => ({
+  backup_at: iso(3 * 3600),
+  disk_at: iso(2 * 3600),
+  disk_used_pct: 55,
+});
+
+Deno.test('a monitored host with a fresh backup and room on the disk is ok', () => {
+  const body = assess(healthy(), NOW, ABOUT, freshHost());
+  assert.equal(body.ok, true);
+  assert.equal(body.checks.backup_age_h, 3);
+  assert.equal(body.checks.backup_fresh, true);
+  assert.equal(body.checks.disk_used_pct, 55);
+  assert.equal(body.checks.disk_ok, true);
+});
+
+Deno.test(
+  'a backup a minute past 26 h reads 26.1, never the limit itself, and is not fresh',
+  () => {
+    const body = assess(healthy(), NOW, ABOUT, {
+      ...freshHost(),
+      backup_at: iso(BACKUP_AGE_MAX_H * 3600 + 60),
+    });
+    assert.equal(body.checks.backup_age_h, 26.1);
+    assert.equal(body.checks.backup_fresh, false);
+  },
+);
+
+Deno.test('backup age is reported in tenths of an hour and turns ok false past 26 h', () => {
+  const limit = assess(healthy(), NOW, ABOUT, {
+    ...freshHost(),
+    backup_at: iso(BACKUP_AGE_MAX_H * 3600),
+  });
+  assert.equal(limit.ok, true);
+  assert.equal(limit.checks.backup_age_h, BACKUP_AGE_MAX_H);
+  const late = assess(healthy(), NOW, ABOUT, {
+    ...freshHost(),
+    backup_at: iso(BACKUP_AGE_MAX_H * 3600 + 360),
+  });
+  assert.equal(late.ok, false);
+  assert.equal(late.checks.backup_age_h, 26.1);
+  assert.equal(late.checks.backup_fresh, false);
+  assert.equal(late.checks.disk_ok, true);
+});
+
+Deno.test('a monitored host with no readable backup time is not fresh, never a silent pass', () => {
+  for (const backup_at of [null, 'garbage', iso(-3600)]) {
+    const body = assess(healthy(), NOW, ABOUT, { ...freshHost(), backup_at });
+    assert.equal(body.ok, false, String(backup_at));
+    assert.equal(body.checks.backup_age_h, null);
+    assert.equal(body.checks.backup_fresh, false);
+  }
+  // a few minutes ahead of this clock is skew, not the future
+  const skew = assess(healthy(), NOW, ABOUT, { ...freshHost(), backup_at: iso(-120) });
+  assert.equal(skew.ok, true);
+  assert.equal(skew.checks.backup_age_h, 0);
+});
+
+Deno.test('disk use over 80 % turns ok false; 80 % itself does not', () => {
+  const atLimit = assess(healthy(), NOW, ABOUT, {
+    ...freshHost(),
+    disk_used_pct: DISK_USED_MAX_PCT,
+  });
+  assert.equal(atLimit.ok, true);
+  const over = assess(healthy(), NOW, ABOUT, {
+    ...freshHost(),
+    disk_used_pct: DISK_USED_MAX_PCT + 1,
+  });
+  assert.equal(over.ok, false);
+  assert.equal(over.checks.disk_used_pct, 81);
+  assert.equal(over.checks.disk_ok, false);
+  assert.equal(over.checks.backup_fresh, true);
+});
+
+Deno.test(
+  'a disk figure that is missing, unreadable or older than two days is unknown, so not ok',
+  () => {
+    const cases: Partial<HostReading>[] = [
+      { disk_used_pct: null },
+      { disk_at: null },
+      { disk_at: iso(49 * 3600) },
+      { disk_at: iso(-3600) },
+      { disk_used_pct: 101 },
+      { disk_used_pct: Number.NaN },
+    ];
+    for (const change of cases) {
+      const body = assess(healthy(), NOW, ABOUT, { ...freshHost(), ...change });
+      assert.equal(body.ok, false, JSON.stringify(change));
+      assert.equal(body.checks.disk_used_pct, null);
+      assert.equal(body.checks.disk_ok, false);
+    }
+    assert.equal(
+      assess(healthy(), NOW, ABOUT, { ...freshHost(), disk_at: iso(47 * 3600) }).ok,
+      true,
+    );
+  },
+);
+
+Deno.test('OSRM false turns ok false; true and null do not', () => {
+  assert.equal(assess(healthy(), NOW, ABOUT, undefined, true).ok, true);
+  assert.equal(assess(healthy(), NOW, ABOUT, undefined, null).ok, true);
+  const down = assess(healthy(), NOW, ABOUT, undefined, false);
+  assert.equal(down.ok, false);
+  assert.equal(down.checks.osrm, false);
+});
+
+Deno.test('with the database down the host and OSRM answers are still reported', () => {
+  const body = assess(undefined, NOW, ABOUT, freshHost(), true);
+  assert.equal(body.ok, false);
+  assert.equal(body.checks.db, false);
+  assert.equal(body.checks.backup_age_h, 3);
+  assert.equal(body.checks.osrm, true);
+});
+
+Deno.test(
+  'the handler reads the host and OSRM, and a reader that fails does not leak its error',
+  async () => {
+    const logs: string[] = [];
+    const serve = (
+      host: () => Promise<HostReading | undefined>,
+      osrm: () => Promise<boolean | null>,
+    ) =>
+      opsHealthHandler({
+        config: { token: TOKEN, env: 'staging', version: '' },
+        snapshot: () => Promise.resolve(healthy()),
+        host,
+        osrm,
+        now: () => NOW,
+        log: (line) => logs.push(line),
+      });
+    const good = await serve(
+      () => Promise.resolve(freshHost()),
+      () => Promise.resolve(true),
+    )(get());
+    assert.equal(good.status, 200);
+    assert.equal(((await good.json()) as { checks: { osrm: boolean } }).checks.osrm, true);
+
+    const broken = await serve(
+      () => Promise.reject(new Error('EACCES /status/secret-path')),
+      () => Promise.reject(new Error('http://osrm:5000/route/33.9,35.6')),
+    )(get());
+    assert.equal(broken.status, 503);
+    const text = await broken.text();
+    const body = JSON.parse(text) as { checks: Record<string, unknown> };
+    assert.equal(body.checks['backup_fresh'], false);
+    assert.equal(body.checks['osrm'], false);
+    assert.doesNotMatch(text + logs.join('\n'), /EACCES|secret-path|osrm:5000|33\.9/);
+  },
+);

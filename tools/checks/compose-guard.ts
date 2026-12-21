@@ -6,14 +6,30 @@
 // - an image, or a FROM line of a built image, is not pinned by digest or is missing from images.lock;
 // - a published port binds anything but 127.0.0.1, except Caddy's 80 and 443 (Docker-published ports
 //   bypass ufw, 01 §5.4.3);
-// - our override mounts a file of the release checkout read-write (state lives under COUSJ_DATA_DIR).
+// - our override mounts a file of the release checkout read-write (state lives under COUSJ_DATA_DIR);
+// - either file uses a YAML merge key (<<), an alias (other than the shared `logging` block), `extends`, or a
+//   service that is not a plain mapping, a second YAML document or `include`: Compose follows them, this reader
+//   does not, so a rule could be hidden;
+// - the db command does not set the Postgres log settings of 01 §14.1 (DB_SETTINGS below), or sets log_statement
+//   to anything but ddl.
 // Usage: node tools/checks/compose-guard.ts
 import { dirname, join } from 'node:path';
-import { isMap, isScalar, isSeq, parseDocument, type Document } from 'yaml';
+import {
+  isMap,
+  isNode,
+  isPair,
+  isScalar,
+  isSeq,
+  parseAllDocuments,
+  parseDocument,
+  visit,
+  type Document,
+} from 'yaml';
 import { exists, read } from './lib/repo.ts';
 
 export const UPSTREAM = 'infra/supabase-docker/docker-compose.yml';
 export const OVERRIDE = 'infra/compose/docker-compose.cousj.yml';
+export const WRAPPER = 'infra/compose/docker-compose.yml';
 export const LOCK = 'infra/compose/images.lock';
 
 export const PROFILES = [
@@ -44,6 +60,16 @@ export interface Service {
   /** `privileged: true` and the namespace keys set to `host` (network_mode, pid, ipc, userns_mode). */
   hostPowers: string[];
   capAdd: string[];
+  /** The `command` list, one word per item; empty when the service sets none or writes a shell string. */
+  command: string[];
+  /** false when the service writes a `command` that is not a plain list (a shell string, `!reset`). */
+  commandReadable: boolean;
+  /** true when the service sets an `env_file`, whose variables (PGOPTIONS) this reader cannot see. */
+  envFile: boolean;
+  /** The names of the `environment` variables (a map's keys, or a list's `NAME=value` names). */
+  environment: string[];
+  /** true when the service sets an `entrypoint`, which would take the words of `command` as its own arguments. */
+  entrypoint: boolean;
 }
 
 const HOST_NAMESPACES = ['network_mode', 'pid', 'ipc', 'userns_mode'];
@@ -58,6 +84,17 @@ function parse(text: string): Document {
 function strings(node: unknown): string[] {
   if (!isSeq(node)) return [];
   return node.items.map((item) => (isScalar(item) ? String(item.value) : JSON.stringify(item)));
+}
+
+function environmentNames(node: unknown): string[] {
+  if (isMap(node))
+    return node.items.map((pair) => (isScalar(pair.key) ? String(pair.key.value) : '?'));
+  return strings(node).map((item) => item.split('=')[0] ?? item);
+}
+
+function commandReadable(node: unknown): boolean {
+  if (node === undefined) return true;
+  return isSeq(node) && node.tag === undefined && node.items.every((item) => isScalar(item));
 }
 
 export function services(text: string): Map<string, Service> {
@@ -84,9 +121,146 @@ export function services(text: string): Map<string, Service> {
         ...HOST_NAMESPACES.filter((key) => map.get(key) === 'host').map((key) => `${key}: host`),
       ],
       capAdd: strings(map.get('cap_add', true)),
+      command: strings(map.get('command', true)),
+      commandReadable: commandReadable(map.get('command', true)),
+      envFile: map.has('env_file'),
+      environment: environmentNames(map.get('environment', true)),
+      entrypoint: map.has('entrypoint'),
     });
   }
   return out;
+}
+
+/**
+ * The database service, and the Postgres log settings that must hold on its command line (01 §14.1, AR-7).
+ * log_min_messages stays upstream's `fatal` here: the entrypoint starts the temporary init server with these flags,
+ * and the init scripts run as postgres with `ALTER USER ... PASSWORD '...'`, which the image's log_statement=ddl would
+ * write at any level below fatal (shown on the pinned image). deploy.sh raises it to `log` for the postgres database
+ * after the init. auto_explain is preloaded by the image: its plans show bound values, so it is switched off.
+ */
+const DB_SERVICE = 'db';
+export const DB_SETTINGS: ReadonlyArray<readonly [name: string, value: string, why: string]> = [
+  ['log_min_messages', 'fatal', 'the init scripts hold the database password; 01 §14.1'],
+  ['log_min_duration_statement', '1000', '01 §14.1'],
+  ['log_parameter_max_length', '0', '01 §14.1, AR-7'],
+  ['log_parameter_max_length_on_error', '0', '01 §14.1, AR-7'],
+  ['auto_explain.log_parameter_max_length', '0', '01 §14.1, AR-7'],
+  // A plan that auto_explain logs (the image's threshold is 10 s) shows a bound value inline in its Filter line.
+  ['auto_explain.log_min_duration', '-1', '01 §14.1, AR-7'],
+];
+/** Set on the command line only to this value (the image's postgresql.conf already has it). */
+const DB_LOG_STATEMENT = 'ddl';
+
+/**
+ * The server settings a Postgres command line sets, the last one winning as Postgres reads it:
+ * `-c name=value`, `-cname=value` and `--name=value`.
+ */
+export function commandSettings(command: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const set = (text: string | undefined): void => {
+    const at = text?.indexOf('=') ?? -1;
+    if (text === undefined || at < 1) return;
+    out.set(text.slice(0, at).trim().toLowerCase().replaceAll('-', '_'), text.slice(at + 1).trim());
+  };
+  command.forEach((word, index) => {
+    if (word === '-c') set(command[index + 1]);
+    else if (word.startsWith('-c') && word.length > 2) set(word.slice(2));
+    else if (word.startsWith('--')) set(word.slice(2));
+  });
+  return out;
+}
+
+/**
+ * The words of a command line that commandSettings cannot read with certainty: a single-dash word other than
+ * `-c` and `-cNAME=VALUE` (Postgres reads `-Fc NAME=VALUE` as `-F -c NAME=VALUE`, which this reader would miss).
+ */
+export function unreadableWords(command: string[]): string[] {
+  return command.filter((word) => /^-[^-]/.test(word) && !/^-c(?:.+=.*)?$/.test(word));
+}
+
+/**
+ * What Compose follows and `services()` does not: a merge key (`<<`) or an alias can bring in a port, a mount or a
+ * command that no rule sees; `extends` takes a service's keys from another file or service; a service that is an
+ * alias or a scalar has no keys to read at all. The one alias allowed is the shared `logging` block, which holds no
+ * rule's subject. Each finding names where it sits (`services.db`, `x-base`).
+ */
+export function unseenYaml(text: string, file: string, allowInclude = false): string[] {
+  const findings: string[] = [];
+  const doc = parse(text);
+  const where = (path: readonly unknown[]): string =>
+    path
+      .map((node) => (isPair(node) && isScalar(node.key) ? String(node.key.value) : undefined))
+      .filter((key): key is string => key !== undefined)
+      .join('.');
+  visit(doc, {
+    Pair(_, pair, path) {
+      const key = isScalar(pair.key) ? String(pair.key.value) : undefined;
+      const here = where(path);
+      if (key === '<<') {
+        findings.push(
+          `${file}: ${here === '' ? 'the top level' : here} uses a YAML merge key (<<), which compose-guard cannot read through`,
+        );
+      }
+      if (key === 'extends' && here.split('.').length === 2 && here.startsWith('services.')) {
+        findings.push(`${file}: ${here} uses extends, which compose-guard cannot read through`);
+      }
+    },
+    Alias(_, alias, path) {
+      const parent = path[path.length - 1];
+      const key = isPair(parent) && isScalar(parent.key) ? String(parent.key.value) : '';
+      // The merge key is reported once, by its own pair.
+      if (key === 'logging' || key === '<<') return;
+      const here = where(path);
+      findings.push(
+        `${file}: ${here} uses a YAML alias (*${alias.source}), which compose-guard cannot read through`,
+      );
+    },
+  });
+  // Compose reads a file with several documents, or loads other files with `include`; this reader sees one file.
+  if (parseAllDocuments(text).length > 1) {
+    findings.push(`${file}: has more than one YAML document, which compose-guard cannot read`);
+  }
+  if (!allowInclude && isMap(doc.contents) && doc.has('include')) {
+    findings.push(`${file}: uses include, which compose-guard cannot read through`);
+  }
+  const root = doc.get('services', true);
+  if (isMap(root)) {
+    for (const pair of root.items) {
+      if (isNode(pair.value) && isMap(pair.value)) continue;
+      const name = isScalar(pair.key) ? String(pair.key.value) : '?';
+      findings.push(
+        `${file}: services.${name} is not a plain mapping (an alias or a scalar), so compose-guard cannot read it`,
+      );
+    }
+  }
+  return findings;
+}
+
+/**
+ * The wrapper compose file (`infra/compose/docker-compose.yml`) is what Compose loads, and it must stay a bare
+ * `include` of the two files this guard reads: a `services:` block there would be merged over them unseen.
+ */
+export function wrapperFindings(text: string, file: string): string[] {
+  const doc = parse(text);
+  const findings = unseenYaml(text, file, true);
+  const root = doc.contents;
+  if (!isMap(root)) return [`${file}: is not a mapping`, ...findings];
+  for (const pair of root.items) {
+    const key = isScalar(pair.key) ? String(pair.key.value) : '?';
+    if (key !== 'name' && key !== 'include') {
+      findings.push(
+        `${file}: has a ${key} key; only name and include are allowed, so nothing is merged unseen`,
+      );
+    }
+  }
+  const paths = JSON.stringify((doc.toJS() as { include?: unknown }).include);
+  const want = JSON.stringify([
+    { path: ['../supabase-docker/docker-compose.yml', 'docker-compose.cousj.yml'] },
+  ]);
+  if (paths !== want) {
+    findings.push(`${file}: include must list exactly the two stack files this guard reads`);
+  }
+  return findings;
 }
 
 export function lockLines(text: string): Set<string> {
@@ -100,7 +274,8 @@ export function lockLines(text: string): Set<string> {
 
 /** The host address of a Compose short-syntax port ("127.0.0.1:8000:8000", "8000:8000"). */
 export function portBinding(spec: string): { host: string; published: string } {
-  const parts = spec.replace(/\/(?:tcp|udp)$/, '').split(':');
+  // A Compose variable (`${EDGE_BIND_ADDRESS:-0.0.0.0}`) holds colons of its own: it is one part, the host.
+  const parts = spec.replace(/\/(?:tcp|udp)$/, '').split(/:(?![^{]*\})/);
   if (parts.length >= 3) return { host: parts[0] ?? '', published: parts[1] ?? '' };
   return { host: '0.0.0.0', published: parts.length === 2 ? (parts[0] ?? '') : (parts[0] ?? '') };
 }
@@ -169,6 +344,65 @@ export function checkStack(
         findings.push(`${name}: ${volume} mounts the Docker socket (01 §5.4.3)`);
       }
     }
+    if (name === DB_SERVICE) {
+      // Compose replaces a command, never merges it: the override's wins when it sets one.
+      if (!ours.commandReadable) {
+        findings.push(
+          `${name}: the command in ${OVERRIDE} is not a plain list of words, so its settings cannot be read (01 §14.1, AR-7)`,
+        );
+      }
+      // PGOPTIONS reaches every psql session of the image's init scripts, which run as postgres with the database
+      // password: `-c log_min_messages=log` there would log it, past the command line's fatal.
+      for (const variable of [...(up?.environment ?? []), ...ours.environment]) {
+        if (variable === 'PGOPTIONS') {
+          findings.push(
+            `${name}: the environment sets PGOPTIONS, which can undo the command's log settings`,
+          );
+        }
+      }
+      if (up?.envFile === true || ours.envFile) {
+        findings.push(
+          `${name}: an env_file on the database could set PGOPTIONS, which this guard cannot read`,
+        );
+      }
+      // An entrypoint, or a command that does not start with `postgres`, would wrap the words below and could
+      // drop them: neither is allowed on the database (the image's own entrypoint runs `postgres` directly).
+      if (up?.entrypoint === true || ours.entrypoint) {
+        findings.push(`${name}: an entrypoint on the database could drop the command's settings`);
+      }
+      const base = up?.command ?? [];
+      const effective = ours.command.length > 0 ? ours.command : base;
+      if (effective.length > 0 && effective[0] !== 'postgres') {
+        findings.push(
+          `${name}: the command must start with postgres (not ${String(effective[0])})`,
+        );
+      }
+      for (const word of unreadableWords(effective)) {
+        findings.push(`${name}: command word ${word} cannot be read (use -c NAME=VALUE)`);
+      }
+      const settings = commandSettings(effective);
+      for (const [setting, value, why] of DB_SETTINGS) {
+        if (ours.commandReadable && settings.get(setting) !== value) {
+          findings.push(`${name}: ${setting} is not ${value} on the command line (${why})`);
+        }
+      }
+      const logStatement = settings.get('log_statement');
+      if (ours.commandReadable && logStatement !== undefined && logStatement !== DB_LOG_STATEMENT) {
+        findings.push(`${name}: log_statement is not ddl on the command line (01 §14.1)`);
+      }
+      // Upstream's own flags stay: a new vendored flag the override leaves out would be dropped silently.
+      // The settings above are the one place the override differs on purpose (log_min_messages).
+      if (ours.command.length > 0) {
+        for (const [key, value] of commandSettings(base)) {
+          if (DB_SETTINGS.some(([setting]) => setting === key)) continue;
+          if (settings.get(key) !== value) {
+            findings.push(
+              `${name}: upstream's command sets ${key}=${value} and the override's command does not (Compose replaces a command)`,
+            );
+          }
+        }
+      }
+    }
     const ports = [...(ours.portsReplaced ? [] : (up?.ports ?? [])), ...ours.ports];
     for (const spec of ports) {
       const { host, published } = portBinding(spec);
@@ -202,7 +436,12 @@ function main(): void {
     const path = join(dirname(UPSTREAM), service.build, 'Dockerfile').split('\\').join('/');
     dockerfiles.set(name, exists(path) ? read(path) : undefined);
   }
-  const findings = checkStack(upstream, override, lockLines(read(LOCK)), dockerfiles);
+  const findings = [
+    ...unseenYaml(read(UPSTREAM), UPSTREAM),
+    ...unseenYaml(read(OVERRIDE), OVERRIDE),
+    ...wrapperFindings(read(WRAPPER), WRAPPER),
+    ...checkStack(upstream, override, lockLines(read(LOCK)), dockerfiles),
+  ];
   if (findings.length > 0) {
     console.error('compose-guard: failed (design 01 §5.4.3, §5.4.4)');
     for (const finding of findings) console.error(`  - ${finding}`);

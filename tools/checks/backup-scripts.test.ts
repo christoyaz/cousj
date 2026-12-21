@@ -87,7 +87,7 @@ function host(overrides: Record<string, string | undefined> = {}): Host {
   // Free space and inodes of the data filesystem, set by the tests (a lot by default).
   writeFileSync(
     join(root, 'bin/df'),
-    `#!/usr/bin/env bash\nf=df-avail; [[ "$*" == *iavail* ]] && f=df-iavail\nprintf 'Avail\\n%s\\n' "$(cat "$COUSJ_ROOT/$f" 2>/dev/null || echo 9000000000000)"\n`,
+    `#!/usr/bin/env bash\nif [[ "$*" == *pcent* ]]; then [[ -e "$COUSJ_ROOT/df-pcent-fails" ]] && exit 1; printf 'Use%%\\n %s%%\\n' "$(cat "$COUSJ_ROOT/df-pcent" 2>/dev/null || echo 37)"; exit 0; fi\nf=df-avail; [[ "$*" == *iavail* ]] && f=df-iavail\nprintf 'Avail\\n%s\\n' "$(cat "$COUSJ_ROOT/$f" 2>/dev/null || echo 9000000000000)"\n`,
   );
   chmodSync(join(root, 'bin/df'), 0o755);
   writeFileSync(join(root, 'bin/docker'), DOCKER);
@@ -278,6 +278,67 @@ describe('backup.sh (01 §13.2)', () => {
       expect(stampOf(h), failing).toBe('old');
       if (failing !== '^backup ') expect(out).toMatch(/error: restic (forget|check) /);
     }
+  });
+
+  describe('the status folder ops-health reads (01 §14.5; B17)', () => {
+    const statusOf = (h: Host, name: string): string | undefined => {
+      const file = join(h.root, 'data/status', name);
+      return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+    };
+
+    it('leaves backup_ok and the disk use in data/status, readable by the functions container', () => {
+      const h = host();
+      writeFileSync(join(h.root, 'df-pcent'), '61');
+      const { status, out } = h.run('backup.sh');
+      expect(status, out).toBe(0);
+      const stamp = (stampOf(h) ?? '').trim();
+      expect(stamp).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+      expect(statusOf(h, 'backup_ok')).toBe(`${stamp}\n`);
+      expect(statusOf(h, 'disk')).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ 61\n$/);
+      expect(statSync(join(h.root, 'data/status')).mode & 0o777).toBe(0o755);
+      for (const name of ['backup_ok', 'disk'])
+        expect(statSync(join(h.root, 'data/status', name)).mode & 0o777, name).toBe(0o644);
+      expect(readdirSync(join(h.root, 'data/status')).sort()).toEqual(['backup_ok', 'disk']);
+      expect(
+        secretsIn(out + (statusOf(h, 'disk') ?? '') + (statusOf(h, 'backup_ok') ?? '')),
+      ).toEqual([]);
+    });
+
+    it("sets the folder to 0755 itself, whatever mode it had or the caller's umask gives", () => {
+      const h = host();
+      mkdirSync(join(h.root, 'data/status'), { recursive: true, mode: 0o700 });
+      chmodSync(join(h.root, 'data/status'), 0o700);
+      expect(h.run('backup.sh').status).toBe(0);
+      expect(statSync(join(h.root, 'data/status')).mode & 0o777).toBe(0o755);
+    });
+
+    it('writes the disk use first, so a backup that dies on a full disk still reports it', () => {
+      const h = host();
+      writeFileSync(join(h.root, 'df-pcent'), '93');
+      writeFileSync(join(h.root, 'dump-fails'), '');
+      expect(h.run('backup.sh').status).not.toBe(0);
+      expect(statusOf(h, 'disk')).toMatch(/ 93\n$/);
+      expect(statusOf(h, 'backup_ok')).toBeUndefined();
+    });
+
+    it('keeps an older status backup_ok when restic fails, as it does for backups/backup_ok', () => {
+      const h = host();
+      mkdirSync(join(h.root, 'data/status'), { recursive: true });
+      writeFileSync(join(h.root, 'data/status/backup_ok'), '2026-12-17T02:00:00Z\n');
+      writeFileSync(join(h.root, 'restic-fails'), '^forget ');
+      expect(h.run('backup.sh').status).not.toBe(0);
+      expect(statusOf(h, 'backup_ok')).toBe('2026-12-17T02:00:00Z\n');
+    });
+
+    it('does not fail the backup when the disk use cannot be read, and writes no figure then', () => {
+      const h = host();
+      writeFileSync(join(h.root, 'df-pcent-fails'), '');
+      const { status, out } = h.run('backup.sh');
+      expect(status, out).toBe(0);
+      expect(out).toContain('the disk use could not be read');
+      expect(statusOf(h, 'disk')).toBeUndefined();
+      expect(statusOf(h, 'backup_ok')).toBeDefined();
+    });
   });
 
   it('runs restic check on Sundays only, on a 5 % sample', () => {

@@ -8,6 +8,8 @@
 #   default value (compared by SHA-256, so no default secret is written here);
 # - SUPABASE_PUBLIC_URL, API_EXTERNAL_URL or SITE_URL is not https://, or the hostnames do not follow
 #   PUBLIC_BASE_DOMAIN (01 §7.1), or TRUSTED_PROXY_CIDRS trusts everyone (01 §7.2);
+# - EDGE_TLS_MODE is not acme, files or http, or the mode lacks what it needs: files, a certificate that covers
+#   the edge names, has not expired and matches an owner-only key; http, a named proxy and a bind address (01 §7.4);
 # - the AI assistant of Studio has a key (01 §5.4.3).
 # The last-backup age check arrives with the backups (B17). No value is ever printed.
 set -uo pipefail
@@ -140,6 +142,75 @@ for cidr in $(env_get TRUSTED_PROXY_CIDRS); do
   fi
   refuse 'TRUSTED_PROXY_CIDRS must never trust every address (each entry a CIDR of /8 or narrower, /16 for IPv6)'
 done
+# How TLS ends at the edge (01 §7.4): acme (the default), STI's own certificate, or plain HTTP from the WAF.
+tls_mode="$(env_get EDGE_TLS_MODE)"
+bind="$(env_get EDGE_BIND_ADDRESS)"
+[[ -z "$(env_get EDGE_SITE_SCHEME)" ]] || refuse 'EDGE_SITE_SCHEME is derived from EDGE_TLS_MODE: leave it empty'
+if [[ -n "$bind" ]]; then
+  octet='(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])'
+  if [[ ! "$bind" =~ ^$octet\.$octet\.$octet\.$octet$ || "$bind" == 0.0.0.0 ]]; then
+    refuse 'EDGE_BIND_ADDRESS must be one IPv4 address of this host (empty = every address)'
+  fi
+fi
+case "${tls_mode:-acme}" in
+  acme) ;;
+  http)
+    [[ -n "$(env_get TRUSTED_PROXY_CIDRS)" ]] || refuse 'EDGE_TLS_MODE=http needs TRUSTED_PROXY_CIDRS (the WAF is the only client)'
+    if [[ -z "$bind" ]]; then
+      refuse "EDGE_TLS_MODE=http needs EDGE_BIND_ADDRESS (the isolated network's address)"
+    elif [[ ! "$bind" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.) ]]; then
+      # Plain HTTP carries tokens and sign-in codes: never on a public or loopback address (Docker NATs a loopback
+      # publish, so Caddy would see the bridge gateway, not the WAF).
+      refuse 'EDGE_BIND_ADDRESS must be a private address (10/8, 172.16/12, 192.168/16) in the http mode'
+    fi
+    ;;
+  files)
+    # STI's certificate and key, supplied by the operator and mounted read-only at /certs. Only openssl reads them,
+    # and nothing of them is printed, not even a path.
+    certs="$(env_get COUSJ_DATA_DIR)/certs"
+    cert="$certs/fullchain.pem"
+    key="$certs/privkey.pem"
+    have_cert=false
+    have_key=false
+    [[ -s "$cert" ]] && have_cert=true || refuse 'EDGE_TLS_MODE=files needs certs/fullchain.pem in the data folder'
+    [[ -s "$key" ]] && have_key=true || refuse 'EDGE_TLS_MODE=files needs certs/privkey.pem in the data folder'
+    # A link may point outside the folder compose mounts: the container would see it dangling.
+    if [[ -L "$cert" || -L "$key" ]]; then
+      have_cert=false
+      have_key=false
+      refuse 'certs/fullchain.pem and certs/privkey.pem must be files, not links'
+    fi
+    if [[ "$have_key" == true ]]; then
+      [[ "$(stat -c %a "$key" 2>/dev/null)" =~ ^[0-7]00$ ]] ||
+        refuse 'certs/privkey.pem must be readable by its owner only (mode 600)'
+    fi
+    if [[ "$have_cert" == true ]]; then
+      if ! openssl x509 -in "$cert" -noout >/dev/null 2>&1; then
+        refuse 'certs/fullchain.pem is not a readable certificate'
+      else
+        # -checkhost falls back to the subject name: a certificate without subjectAltName is refused (browsers do too).
+        [[ -n "$(openssl x509 -in "$cert" -noout -ext subjectAltName 2>/dev/null)" ]] ||
+          refuse 'the certificate has no subjectAltName'
+        openssl x509 -in "$cert" -noout -checkend 86400 >/dev/null 2>&1 ||
+          refuse 'the certificate has expired or expires within a day'
+        names=(api console tiles www)
+        [[ "$(env_get CADDY_IDP_SITE)" == on ]] && names+=(idp)
+        for label in "${names[@]}"; do
+          openssl x509 -in "$cert" -noout -checkhost "$label.$domain" 2>/dev/null | grep -q 'does match' ||
+            refuse "the certificate does not cover $label.$domain"
+        done
+        if [[ "$have_key" == true ]]; then
+          cert_pub="$(openssl x509 -in "$cert" -noout -pubkey 2>/dev/null)"
+          key_pub="$(openssl pkey -in "$key" -passin pass: -pubout 2>/dev/null </dev/null)"
+          if [[ "$cert_pub" != *'BEGIN PUBLIC KEY'* || "$cert_pub" != "$key_pub" ]]; then
+            refuse 'certs/privkey.pem is not the key of certs/fullchain.pem'
+          fi
+        fi
+      fi
+    fi
+    ;;
+  *) refuse 'EDGE_TLS_MODE must be acme, files or http' ;;
+esac
 for name in EDGE_RATE_AUTH_PER_MIN EDGE_RATE_REALTIME_PER_MIN EDGE_RATE_API_PER_MIN; do
   value="$(env_get "$name")"
   [[ -z "$value" || "$value" =~ ^[1-9][0-9]{0,5}$ ]] || refuse "$name must be a positive number"

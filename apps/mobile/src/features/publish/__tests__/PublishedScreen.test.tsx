@@ -50,7 +50,7 @@ describe('PublishedScreen (M21)', () => {
     expect(screen.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
   });
 
-  it('draws no Find passengers now while its screen does not exist', async () => {
+  it('draws no Find passengers now without an action (a series with no trip yet)', async () => {
     await renderWithI18n(
       <PublishedScreen {...trip} direction="to_campus" onDone={handlers.onDone} />,
     );

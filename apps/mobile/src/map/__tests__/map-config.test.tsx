@@ -134,6 +134,24 @@ describe('useMapUrls', () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
+  it('says so once the read answered with no usable config, and not when it gave URLs', async () => {
+    const onNone = jest.fn();
+    let answer: (value: { data: unknown; error: unknown }) => void = () => undefined;
+    mockRpc.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result } = await renderHook(() => useMapUrls(true, onNone));
+    expect(onNone).not.toHaveBeenCalled(); // still reading
+    answer({ data: null, error: { code: '500' } });
+    await settle();
+    expect(result.current).toBeNull();
+    expect(onNone).toHaveBeenCalledTimes(1);
+    forgetMapConfig();
+    const gave = jest.fn();
+    mockRpc.mockResolvedValue({ data: ROWS, error: null });
+    await renderHook(() => useMapUrls(true, gave));
+    await settle();
+    expect(gave).not.toHaveBeenCalled();
+  });
+
   it('stays null when the read fails', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { code: '500' } });
     const { result } = await renderHook(() => useMapUrls());

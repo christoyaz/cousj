@@ -6,7 +6,8 @@
 # write the manifest (row counts taken before and after the dump) → restic backup of the dumps and of
 # data/storage → keep 7 daily and 4 weekly snapshots (28 days) → on Sundays, restic check of a 5 % sample →
 # backup_ok (last, so it stays old when the repository or its retention is unhealthy; the freshness checks read
-# it).
+# it). ops-health (01 §14.5) reads two small files in $COUSJ_DATA_DIR/status: `disk` (the share of the data disk in
+# use, written first so a backup that dies on a full disk still reports it) and a copy of backup_ok.
 # It never prints a value from the environment file; restic gets its settings from the environment.
 # Run as root, by the nightly timer (docs/runbooks/backups.md) or by hand.
 set -euo pipefail
@@ -26,6 +27,10 @@ data_dir="$(env_get COUSJ_DATA_DIR)"
 mkdir -p "$COUSJ_ROOT/backups"
 exec 9>"$COUSJ_ROOT/backup.lock"
 flock -n 9 || die 'another backup or restore is running'
+status_dir="$data_dir/status"
+mkdir -p "$status_dir"
+chmod 0755 "$status_dir"
+record_disk "$status_dir" "$data_dir"
 umask 077
 mkdir -p "$STAGE_DIR"
 
@@ -61,6 +66,9 @@ restic_run -- forget --keep-daily 7 --keep-weekly 4 --prune ||
 if [[ "$(date -u +%u)" == 7 ]]; then
   restic_run -- check --read-data-subset=5% || die 'restic check failed: the repository may be damaged'
 fi
-date -u +%Y-%m-%dT%H:%M:%SZ >"$COUSJ_ROOT/backups/backup_ok.partial"
+stamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+printf '%s\n' "$stamp" >"$COUSJ_ROOT/backups/backup_ok.partial"
 mv "$COUSJ_ROOT/backups/backup_ok.partial" "$COUSJ_ROOT/backups/backup_ok"
+record_disk "$status_dir" "$data_dir"
+status_put "$status_dir" backup_ok "$stamp" || die 'backup_ok is written, but its copy for ops-health is not'
 log 'backup: done'

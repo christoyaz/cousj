@@ -1,33 +1,150 @@
 # 14 · Behind USJ's WAF and reverse proxy
 
-> Sources: design 01 §7.4 (the STI integration sheet); design 08 §16.6 owns the security rules. Written at: B50a (draft), B52 (part of the DG draft), B99 (measured values), B101 (the measured traffic profile, 09 §4.13), B108 (final).
+> Sources: design 01 §7.4 (the STI integration sheet), §7.2 (the client-IP chain, `/healthz`) and §7.1 (hostnames); design 08 §16.6 (the security rules and the evidence), §19.1 (WAF logs) and §25.4 (PT-WAF-01 to PT-WAF-06); design 09 §4.13 (load testing). `infra/caddy/Caddyfile.tmpl`, `infra/compose/docker-compose.cousj.yml`, `infra/compose/.env.example`, `infra/scripts/preflight.sh`, `smoke.sh`, `tools/ci/uptime-probe.ts`, `packages/api-client`. Written at: B50a (draft), B52 (this draft, from the design and the files as merged), B99 (measured values), B101 (the measured traffic profile, 09 §4.13), B108 (final).
 
-TODO(docs): the STI integration sheet of 01 §7.4, in the order STI needs; its one-page summary is the SD's Annex I (08 §24).
+**Draft status.** This chapter is the STI integration sheet as the design sets it, checked against the files on `main`. The WAF lane (step B50a) is **not built**: there is no `infra/waf/` folder, no `waf` service in the compose file, no `waf-*` name in the Caddy template and no `evidence/waf/` folder. So every "measured" value of the design is still a design value here. A line marked UNVERIFIED has no run behind it, and a line marked NOT BUILT describes something the design asks for that the repository does not have yet. No WAF, STI's or ours, has seen CoUSJ at this draft's date.
+
+Who does what. CoUSJ delivers the application, the Caddy configuration and this sheet. STI owns its WAF or ADC, its certificates and its DNS. Which WAF STI runs is not known: the design only infers an F5 product from a block page on `usj.edu.lb` (design 01 §7.4; open question OQ-WAF-1). Nothing below depends on one product.
 
 ## 14.1 What sits in front of CoUSJ
 
-TODO(docs): STI's WAF or ADC; TLS ending there on STI's HARICA certificate (the full chain, cross-certificate included, tested on the oldest Android), re-encrypted to Caddy or sent over an isolated network; Caddy on STI's certificates without ACME and with HTTP/3 off.
+The design's default for production is that USJ's WAF fronts every public name, ends TLS and passes the request on to Caddy (design 01 §7.4, from the addendum of 7 October 2026). Staging has no WAF: clients reach Caddy directly, and `TRUSTED_PROXY_CIDRS` stays empty.
+
+What the default means, and what the files do today:
+
+| Topic                      | Design                                                                                                                                                                                                                                    | State on `main`                                                                                                                                                                                                                                                       |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where TLS ends             | At the WAF, with STI's HARICA certificate. The WAF serves the **full chain, cross-certificate included**, because the app trusts the system's certificate authorities only. The oldest Android of the device matrix is tested against it. | The chain test is UNVERIFIED: nothing has run. Chapter 04 says what the app trusts.                                                                                                                                                                                   |
+| From the WAF to Caddy      | STI's choice: re-encrypted to Caddy, or plain HTTP on an isolated network. STI records the choice in this chapter.                                                                                                                        | Built, both, off by default (`EDGE_TLS_MODE`, chapter 04, "Production"): `files` re-encrypts with STI's certificate, `http` takes plain HTTP on one address of an isolated network. UNVERIFIED on a real host: only a Caddy build and the host-script tests have run. |
+| Caddy's certificates       | STI's own, with no ACME, so port 80 need not cross the WAF.                                                                                                                                                                               | Built in both modes: `files` mounts `$COUSJ_DATA_DIR/certs` read-only and starts no ACME for names it covers; `http` asks for no certificate at all. Port 80 serves only a redirect in `files` mode.                                                                  |
+| HTTP/3                     | Off, so Caddy sends no `Alt-Svc` that the WAF may not carry.                                                                                                                                                                              | Built: `protocols h1 h2` in the template, and the compose file publishes TCP ports only.                                                                                                                                                                              |
+| HSTS                       | Set once, by Caddy.                                                                                                                                                                                                                       | Built: Caddy sets `Strict-Transport-Security` on every site. STI's WAF must not add a second header (chapter 04).                                                                                                                                                     |
+| STI measures the TLS grade | testssl's grade A on the WAF endpoint.                                                                                                                                                                                                    | A design target (AC-ARCH-3); the sheet asks STI to measure it.                                                                                                                                                                                                        |
+
+The network around Caddy: the host's firewall opens 22, 80 and 443 (chapter 02). In production STI narrows 80 and 443 to the WAF's addresses; Caddy itself trusts only `TRUSTED_PROXY_CIDRS` (14.3).
 
 ## 14.2 The sheet
 
-TODO(docs): hostnames and paths; methods `GET`, `HEAD`, `POST`, `OPTIONS`; content types (JSON; the photo as `multipart/form-data` with a filename; the Sentry envelope on `errors.*`; `.pmtiles` and `.pbf` with HTTP `Range`); body, header and URL limits; WebSocket rules (the pinned protocol version and its frame types, idle timeout ≥ 60 s, the 25 s heartbeat, no caching); the scoped exclusions (CRS 931130 on the console's `redirect_to`); the exemptions (the wallet partner's webhooks by HMAC and address allow-list, the uptime probe, k6); no bot defence, JavaScript challenge or CAPTCHA on `api.*`; the JSON 403 block page with a support ID.
+This is the page STI's security team configures its WAF from. Its one-page summary is the dossier's Annex I (`docs/sd/annex-i-waf-integration-summary.md`, still a stub). The values are the design's; the lane replaces the ones marked "to be measured" when B50a, B99 and B101 have run.
+
+**Hostnames.** `api.*`, `console.*`, `tiles.*` and `www.*`, all under the production base domain (chapter 04 lists them). `idp.*` never exists in production (`CADDY_IDP_SITE=off`, and `preflight.sh` refuses anything else). `pay.*` never exists either. The design also lists `errors.*` for an error-tracking server, but the project runs none (ADR 0017), so there is **no `errors.*` name** and the Sentry-envelope rows of the design do not apply. STI configures four names, not five.
+
+**Methods.** `GET`, `HEAD`, `POST` and `OPTIONS` only (the OWASP Core Rule Set's default list). `OPTIONS` is the CORS preflight from the console's origin to `api.*`. The design's integration suite records every method the apps use and fails on any other; that suite is not built (14.6).
+
+**Paths on `api.*`.** Caddy forwards only these prefixes to the gateway and answers 404 to the rest (`Caddyfile.tmpl`, the `@api` matcher):
+
+| Path                     | Use                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/auth/v1/*`             | sign-in: authorize, the callback with `code` and `state`, token, logout, user, settings                                                                                                                                                                                                                                                                          |
+| `/rest/v1/rpc/*`         | every RPC, `POST` with JSON                                                                                                                                                                                                                                                                                                                                      |
+| `/rest/v1/<view>`        | reads from the console, with PostgREST filter syntax in the query string                                                                                                                                                                                                                                                                                         |
+| `/realtime/v1/websocket` | the WebSocket (`GET` with `Upgrade`)                                                                                                                                                                                                                                                                                                                             |
+| `/storage/v1/*`          | signed photo URLs (extra X1; the design names `/storage/v1/object/sign/*`)                                                                                                                                                                                                                                                                                       |
+| `/functions/v1/*`        | `POST`, except `ops-health`, which answers `GET` and `HEAD` only (header `x-ops-token`; design 01 §7.4 listed it under `POST` until the 18 December 2026 correction). On `main` the functions with an entry point are `ops-health`, `notify-dispatch`, `push-receipts` and `trip-quote` (`eta-live` has its planner only and no HTTP entry point yet: NOT BUILT) |
+| `/healthz`               | the health URL (14.4)                                                                                                                                                                                                                                                                                                                                            |
+
+The design also names `media-upload` (the photo) and `wallet-webhook` (the wallet partner, extra X6, production only). Neither function exists on `main`: **NOT BUILT**. The sheet keeps their rows so STI can plan, and says so.
+
+**Other names.** `tiles.*`: `GET` and `HEAD` with `Range` (206 answers) for `.pmtiles`, plus `.pbf`, `.json` and `.png` files, and Caddy answers with `Access-Control-Allow-Origin: *`. The map files arrive with B14a (chapter 15), so the folder is empty today. `console.*` and `www.*`: `GET` and `HEAD` of static files; the console's content security policy forbids injected scripts (chapter 07).
+
+**Content types.** `application/json` for every RPC and function call. The photo (extra X1, not built) is `multipart/form-data` **with a filename**, one `image/jpeg` part: never a raw `image/*` body, which the Core Rule Set blocks at paranoia level 1 (rule 920420).
+
+**Request headers.** `apikey` (the publishable key, public by design), `Authorization: Bearer <JWT>` (about 1 to 2 KB), `x-client-info`, `Prefer`, `Content-Profile` and `Accept-Profile`, `Range` (tiles) and `x-ops-token` (`ops-health` only). The WAF drops any `Sb-Forwarded-For` from a client; Caddy overwrites it anyway (14.3).
+
+**Size limits.**
+
+| Limit                  | Value                                                                                 | Who enforces it on `main`                                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JSON bodies            | 64 KiB (design value; "the largest RPC body is measured in the lane": to be measured) | Caddy: `request_body` caps `/rest/v1/*` and `/functions/v1/*` (except `media-upload`) at 64 KiB. The test WAF's own rule is NOT BUILT.                        |
+| Any other request body | 6 MB                                                                                  | Caddy, on `api.*`. The photo is at most 2 MB plus the multipart overhead.                                                                                     |
+| Slow requests          | headers within 10 s, body within 60 s                                                 | Caddy's server timeouts (the design wrote 30 s for the body; the template uses 60 s so a photo still fits at 0.3 Mbit/s). PT-EDGE-01 is the test; UNVERIFIED. |
+| Headers and URLs       | headers up to 16 KB, URLs up to 4 KB (design values, to be confirmed in the lane)     | the WAF; Caddy sets no such limit                                                                                                                             |
+
+**WebSocket.** `wss://api.<host>/realtime/v1/websocket`. `Upgrade` allowed; idle timeout of at least 60 s, because the client heartbeat is every 25 s (the design's figure for the Realtime protocol); no caching, no buffering. The app pins the Realtime protocol to `vsn=1.0.0` (`REALTIME_VSN` in `packages/api-client`, with a test that turns red if the pin changes), so every frame is JSON **text**. Version 2.0.0 would add binary broadcast frames, which a "text only" WAF rule would refuse. Frames carry live positions and join tokens: STI logs no frames, or masks them (14.5). The largest frame and the `Origin` that React Native sends are to be measured (PT-WS-01, PT-WAF-05); the console opens no WebSocket. Caddy also counts new WebSocket connections per client address (`EDGE_RATE_REALTIME_PER_MIN`, 14.3).
+
+**No bot defence.** None on `api.*` or `tiles.*`: no JavaScript challenge, client-side integrity check, CAPTCHA or JavaScript-based denial-of-service mitigation. A native app cannot run them. On `console.*` nothing may be injected into pages.
+
+**The block page.** On `api.*`, STI's WAF is asked to answer a block with an HTTP 403 and `Content-Type: application/json`: `{"code":"edge_blocked","support_id":"…"}`. The client survives anything else too: `packages/api-client/src/transport-error.ts` turns a JSON body with a `support_id`, or an HTML page (often sent with status 200), into the app's `edge_blocked` error with the support ID read from the page when there is a plain one, and keeps no body. The console's `ErrorMessage` shows the same. So a default HTML block page degrades to a message, not a crash; the JSON form is the better one.
+
+**Scoped exclusions (expected).** One is expected in production: Core Rule Set rule 931130 (off-domain reference, paranoia level 2) on `api.*` path `/auth/v1/authorize`, argument `redirect_to` only, because the console sends `redirect_to=https://console.<host>/auth/callback`. In staging it also fires on `idp.*`, argument `redirect_uri`. Candidates the lane may keep or drop: rules 942430 and 942440 on the free-text arguments of the chat, note and report RPCs; the PostgREST filter syntax of the console's reads. Each exclusion will name host, path, argument and rule ID, with its reason and the test that needs it, in `infra/waf/cousj-exclusions.conf`. **NOT BUILT**: the file does not exist, so the list above is a forecast, not a measurement.
+
+**Exemptions** (from bot and denial-of-service features only; attack signatures still apply):
+
+- the wallet partner's webhooks, `/functions/v1/wallet-webhook` (extra X6, production only): signed with an HMAC and limited to the partner's address ranges (NOT BUILT, as above);
+- the uptime probe: `/healthz`, `HEAD /style.json` on `tiles.*` and `ops-health`, by path, or by source address if STI runs its own monitor (14.4);
+- the load-test source during an announced test (B101);
+- STI's own scanners.
+
+**Traffic profile.** Morning peak 06:45 to 08:15 Beirut: about 10 requests a second on average, bursts of 100, about 2,000 WebSocket connections (design 01 §15.1). B101's measured k6 profile is meant to replace these figures so STI can set its thresholds; B101 has not run and is planned for after the freeze (decisions log, 17 December 2026), so STI gets the design figures until then.
+
+**API description.** The design promises an offline OpenAPI 3.1 file of the public surface, generated from `security/rpc-matrix.yaml` and the zod schemas and never served. The generator is **NOT BUILT** (B50a).
 
 ## 14.3 The client-IP chain
 
-TODO(docs): `TRUSTED_PROXY_CIDRS`; how Caddy, GoTrue and Envoy read it.
+One client address must reach every per-IP limit and the sign-in audit, and no client may choose it (design 01 §7.2). What is built:
+
+- **`TRUSTED_PROXY_CIDRS`** is the only list of sources whose `X-Forwarded-For` Caddy believes. Staging leaves it empty, so the client address is the TCP peer. In production STI gives the WAF's egress ranges, space-separated, in single quotes in the host's environment file (`infra/compose/.env.example` has the example; chapter 03 lists what `preflight.sh` refuses). `preflight.sh` refuses an entry that is not a CIDR of /8 or narrower (/16 for IPv6), which also rules out `0.0.0.0/0` and `::/0`.
+- **Caddy** reads `X-Forwarded-For` from the right (`trusted_proxies_strict`, `client_ip_headers X-Forwarded-For`) and never takes a value a client wrote before a trusted proxy appended its own. STI's WAF therefore **overwrites or appends** `X-Forwarded-For` and never passes a client's own value as the last entry. The line `trusted_proxies static {$TRUSTED_PROXY_CIDRS}` is imported only when the list is not empty (compose sets `CADDY_TRUSTED_PROXIES=-on` then; nobody types that name). With an empty list the Caddyfile has no such line, no proxy is trusted and `{client_ip}` is the TCP peer; a run on Caddy 2.11.9 with a forged `X-Forwarded-For` showed that (18 Dec 2026).
+- **Sb-Forwarded-For.** On `api.*` Caddy sets `header_up Sb-Forwarded-For {client_ip}`, which replaces any value a client sent. GoTrue reads it (`GOTRUE_SECURITY_SB_FORWARDED_FOR_ENABLED=true` in the compose file), so its own limits and its audit log record the client's address, not Caddy's. Envoy listens on the Docker network and the host's loopback only (`127.0.0.1:8000`), and passes the header unchanged. That the limiter and the audit row really take the address is the design's spike S-EDGE-1 (B16c); UNVERIFIED until it runs.
+- **Edge limits** count per full client address, and the log masks the address after the fact. `EDGE_RATE_AUTH_PER_MIN` applies to `/auth/v1/*`, `EDGE_RATE_REALTIME_PER_MIN` to `/realtime/v1/*` and `EDGE_RATE_API_PER_MIN` to every request on `api.*` (auth and Realtime requests count against it as well). The design's starting values are 30 and 600 for the first and last. Campus Wi-Fi and mobile carriers put many members behind few addresses, so B100 checks these values against the load profile and STI's answer on campus NAT (OQ-WAF-3); both are open. Every business limit is per member, so a shared address only matters for floods.
+- **Access logs** mask client addresses (`ip_mask 16 32`), drop the query string and delete the credential headers, including `X-Forwarded-For` and `Sb-Forwarded-For` (chapter 04).
 
 ## 14.4 The health URL
 
-TODO(docs): `/healthz`.
+`GET` or `HEAD https://api.<domain>/healthz` answers 200 with no key and `Cache-Control: no-store`. Caddy rewrites it to the gateway's `/auth/v1/health` and adds the publishable key itself, so 200 means Caddy, Envoy and GoTrue all answer. The body holds no personal data. It is the address for a WAF or load-balancer pool monitor: STI should poll it, and it should never be rate-limited by the WAF's bot features. `smoke.sh` checks it after every deploy (chapter 06a), and so does the uptime probe (chapter 10).
+
+Other probes by design: `HEAD /style.json` on `tiles.*` and `GET /` on `console.*` and `www.*`. The uptime probe on `main` is a **staging** probe (it reads `STAGING_PUBLIC_DOMAIN`): it always checks `/healthz` and the identity provider's discovery document (`idp.*`, which never exists in production), and can add the console, tiles (`style.json`), `www` and `ops-health`, each switched on by name (chapter 10). A probe of production is NOT BUILT. It runs from GitHub's servers, so a host behind a WAF that only admits STI's addresses needs a probe inside STI's network, or the exemption above for the probe's source. Caddy's per-address `api` rate limit has no path exception, so `/healthz` counts against it too: STI's pool monitor should poll at a modest rate from its own address.
 
 ## 14.5 WAF logs
 
-TODO(docs): masking, retention, who reads them.
+A WAF log is a personal-data sink: tokens travel in headers, coordinates and message text in bodies and WebSocket frames (design 08 §19.1). The sheet asks STI to:
+
+- mask `Authorization`, `apikey`, `Cookie`, `access_token`, `refresh_token`, `code`, `code_verifier`, `state`, `lat`, `lng` and the free-text arguments;
+- log no WebSocket frame payloads;
+- keep the log 30 days or less;
+- let STI's security team read it and nobody else;
+- say how long its SIEM keeps a copy.
+
+What CoUSJ's own side logs is chapter 04's list (masked addresses, no query string, no credential headers). The design's test WAF would keep a JSON log of relevant requests only, 14 days, on the staging host; it is NOT BUILT, so staging has no WAF log at all. PT-LOG-01 greps the log sinks that exist (design 08 §19.2).
 
 ## 14.6 The evidence
 
-TODO(docs): the Coraza + OWASP CRS lane, its exclusions and its claim.
+The design's claim, from the WAF lane's last green run in blocking mode: "passes the OWASP CRS 4.25 LTS at paranoia level _n_ with _N_ documented exclusions", with the exclusions listed. It never says "compatible with USJ's WAF" before STI has tested it (design 08 §16.6). **NOT BUILT, so no such claim can be made yet.** What the lane will be (B50a, planned):
+
+- a second Caddy build with `coraza-caddy` and the Core Rule Set 4.25 LTS, on the `waf` Compose profile, staging only (never production: `preflight.sh` already refuses a `waf` profile when `APP_ENV` is production);
+- separate `waf-api`, `waf-console` and `waf-tiles` names, so the demo, the ZAP scan and the self-pentest keep testing the application without the WAF;
+- the weekly `waf-lane` job (named in a comment of `.github/workflows/weekly.yml`; no job exists yet): the Android suite and the console Playwright run through the `waf-*` names, the integration HTTP-surface suite, the `/healthz` probe and a short k6 smoke. PT-WAF-01 to PT-WAF-06 are its cases (attack payloads blocked at the WAF and still refused without it; the 64 KiB cap and the multipart photo; a spoofed `X-Forwarded-For`; ten idle minutes on a WebSocket and a live-location broadcast);
+- detection-only mode first, then blocking mode at the start of B99, aiming at paranoia level 2 on `waf-api` and `waf-console`.
+
+Two limits stay even then. The Coraza module does not inspect WebSocket frames, so the lane cannot show compatibility with a WAF's frame limits: the sheet gives the measured frame types and sizes instead. And no open-source WAF stands in for STI's product: only STI's own run closes the question.
+
+The defence does not depend on the WAF: every control of design 08 §5 to §15 holds with the WAF bypassed, and PT-WAF-01 is meant to prove both halves.
 
 ## 14.7 After a WAF policy change
 
-TODO(docs): what to re-check after a WAF policy change (the integration suite through the WAF); the traffic profile.
+Today, with no lane, the check is manual and short. After STI changes a WAF policy, a rule set or a certificate:
+
+1. `https://api.<domain>/healthz` answers 200 through the WAF.
+2. Sign in on a phone and in the console (the `redirect_to` of rule 931130 is the usual victim).
+3. Open a trip, send a chat message and watch a live trip: the WebSocket must stay up past 60 s idle.
+4. Check the client address: two phones on different networks get separate rate buckets, and a sign-in's audit row shows each phone's own address, not the WAF's.
+5. If a member reports a block, the support ID in the message is what STI looks up in its log.
+
+When the lane exists, the same check is the integration suite run through the WAF, followed by the weekly lane's report.
+
+**What a production installation still needs** (each a change of its own):
+
+1. STI's answer on the TLS choice (14.1). The Caddy side of both choices is built; the answer sets `EDGE_TLS_MODE` and, for `http`, `EDGE_BIND_ADDRESS` (chapter 04).
+2. The WAF lane and its evidence (B50a), then blocking mode (B99).
+3. The `media-upload` and `wallet-webhook` functions (extras X1 and X6), whose paths the sheet already lists.
+4. The measured traffic profile (B101) and the edge limits fixed against STI's answer on campus NAT (B100).
+5. STI's answers to the open questions: which product, which egress ranges, which TLS choice, whether it runs its own monitor.
+
+## Checks
+
+- [ ] STI has the sheet (14.2) and its one-page summary, Annex I.
+- [ ] STI's choice of TLS ending is written down here, and the host's `EDGE_TLS_MODE` matches it (14.1; chapter 04).
+- [ ] `TRUSTED_PROXY_CIDRS` holds exactly the WAF's egress ranges and `preflight.sh` accepts it.
+- [ ] `/healthz` answers 200 through the WAF, and the WAF's pool monitor uses it.
+- [ ] The full certificate chain, cross-certificate included, passes on the oldest Android of the device matrix.
+- [ ] A run through the WAF (14.7) is green, and the page that counts as "WAF-compatible" says what was run and on what date.

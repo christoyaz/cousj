@@ -49,6 +49,9 @@ function pointOf(trip: DriverTrip, seq: number): LatLng | undefined {
   return point === null || point === undefined ? undefined : { lat: point.lat, lng: point.lng };
 }
 
+/** The longest one sharing session runs (04 §5.2). */
+const SHARE_LIMIT_MS = 2 * 3_600_000;
+
 export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDayScreenProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -93,6 +96,9 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
       ? t('tripday.row.noTime', { n: stop.n })
       : t('tripday.row', { n: stop.n, time: at });
   };
+  // A session lasts 2 h at most (04 §5.2): a trip 2 h old has used its limit, so no second window is invited.
+  const withinShareLimit =
+    trip.startedAt === null || now.getTime() < Date.parse(trip.startedAt) + SHARE_LIMIT_MS;
   const over = TRIP_OVER[trip.status];
   const next = day.next;
   const notice = actions.notice;
@@ -173,6 +179,17 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
             ) : (
               <StatusStrip kind="error" text={t(notice.key, notice.params)} />
             )}
+            {day.bar === 'navigate' && actions.canResume && withinShareLimit ? (
+              // The app was closed in a started trip, or sharing stopped: only the driver's tap shares again (04 §5.1)
+              <StatusStrip
+                kind="warning"
+                icon="mapOff"
+                text={t('live.resume.text')}
+                detail={t('live.resume.detail')}
+                onPress={actions.resume}
+                testID="tripday.share"
+              />
+            ) : null}
             {day.bar === 'start_blocked' ? (
               <AppText role="secondary">{t('tripday.noSeat')}</AppText>
             ) : null}

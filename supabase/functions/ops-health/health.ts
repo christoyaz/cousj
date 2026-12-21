@@ -4,15 +4,24 @@
 // the status also sees it. The caller sends x-ops-token, compared in constant time; with no token set, or
 // one under 32 characters, nothing is answered. No answer or log line holds a token or an error text.
 //
-// Not checked yet (null, never false): backup_age_h and disk_used_pct come with the backup job (B17),
-// osrm with the routing profile's functions (B15's trip-quote). 01 §14.5's idle_margin is Oracle-only and
-// the staging host is not on Oracle (ADR 0017).
+// The host's two facts come from the backup job's status files (./host.ts): backup_age_h turns ok false past
+// 26 h, disk_used_pct past 80 %; each has a boolean next to it (backup_fresh, disk_ok) so the watchdog's alert
+// can name the check. With no status folder (local, CI) both are null, never false; so is osrm when OSRM_URL
+// is unset. 01 §14.5's idle_margin is Oracle-only and the staging host is not on Oracle (ADR 0017).
 
 /** 01 §14.5: an outbox row due longer than this turns ok false. */
 export const OUTBOX_LAG_MAX_S = 300;
 /** 01 §14.5 cron_stale: a job with no success for three of its periods. */
 export const STALE_PERIODS = 3;
 export const MIN_TOKEN_LENGTH = 32;
+/** 01 §14.5: a backup older than this turns ok false. */
+export const BACKUP_AGE_MAX_H = 26;
+/** 01 §14.5: a data disk fuller than this turns ok false. */
+export const DISK_USED_MAX_PCT = 80;
+/** The backup job measures the disk each night; a figure older than this is unknown, not current. */
+export const DISK_READING_MAX_H = 48;
+/** A stamp this far ahead of this clock is skew; further ahead is not a time we can trust. */
+const SKEW_S = 300;
 
 const DAY_S = 86_400;
 
@@ -31,6 +40,13 @@ export interface Snapshot {
   jobs: JobSnapshot[];
 }
 
+/** What the backup job left in the status folder, parsed (./host.ts); null is a file missing or malformed. */
+export interface HostReading {
+  backup_at: string | null;
+  disk_at: string | null;
+  disk_used_pct: number | null;
+}
+
 export interface Checks {
   db: boolean;
   outbox_lag_s: number | null;
@@ -38,7 +54,9 @@ export interface Checks {
   cron_failed_24h: number | null;
   cron_stale: string[];
   backup_age_h: number | null;
+  backup_fresh: boolean | null;
   disk_used_pct: number | null;
+  disk_ok: boolean | null;
   osrm: boolean | null;
 }
 
@@ -81,11 +99,48 @@ export function cronPeriodSeconds(schedule: string): number {
   return DAY_S;
 }
 
+/** Hours in tenths, rounded up, so a figure at or under the limit is also fresh by the raw seconds. */
+const hours = (seconds: number): number => Math.ceil(seconds / 360) / 10;
+
+/** The host's checks. undefined: not monitored, so nothing is false. */
+function hostChecks(
+  host: HostReading | undefined,
+  now: number,
+): Pick<Checks, 'backup_age_h' | 'backup_fresh' | 'disk_used_pct' | 'disk_ok'> {
+  if (host === undefined) {
+    return { backup_age_h: null, backup_fresh: null, disk_used_pct: null, disk_ok: null };
+  }
+  const since = (stamp: string | null): number | null => {
+    const seconds = stamp === null ? Number.NaN : (now - Date.parse(stamp)) / 1000;
+    return Number.isFinite(seconds) && seconds >= -SKEW_S ? Math.max(0, seconds) : null;
+  };
+  const backup = since(host.backup_at);
+  const diskAge = since(host.disk_at);
+  const pct = host.disk_used_pct;
+  const diskKnown =
+    diskAge !== null &&
+    diskAge <= DISK_READING_MAX_H * 3600 &&
+    pct !== null &&
+    Number.isInteger(pct) &&
+    pct >= 0 &&
+    pct <= 100;
+  return {
+    backup_age_h: backup === null ? null : hours(backup),
+    backup_fresh: backup !== null && backup <= BACKUP_AGE_MAX_H * 3600,
+    disk_used_pct: diskKnown ? pct : null,
+    disk_ok: diskKnown && pct <= DISK_USED_MAX_PCT,
+  };
+}
+
 export function assess(
   snapshot: Snapshot | undefined,
   now: number,
   about: { env: string; version: string },
+  host?: HostReading,
+  osrm: boolean | null = null,
 ): Health {
+  const onHost = hostChecks(host, now);
+  const outside = onHost.backup_fresh !== false && onHost.disk_ok !== false && osrm !== false;
   if (snapshot === undefined) {
     return {
       ok: false,
@@ -96,9 +151,8 @@ export function assess(
         outbox_failed_24h: null,
         cron_failed_24h: null,
         cron_stale: [],
-        backup_age_h: null,
-        disk_used_pct: null,
-        osrm: null,
+        ...onHost,
+        osrm,
       },
     };
   }
@@ -118,11 +172,11 @@ export function assess(
     outbox_failed_24h: snapshot.outbox_failed_24h,
     cron_failed_24h: cronFailed,
     cron_stale: stale,
-    backup_age_h: null,
-    disk_used_pct: null,
-    osrm: null,
+    ...onHost,
+    osrm,
   };
-  const ok = snapshot.outbox_lag_s <= OUTBOX_LAG_MAX_S && cronFailed === 0 && stale.length === 0;
+  const ok =
+    snapshot.outbox_lag_s <= OUTBOX_LAG_MAX_S && cronFailed === 0 && stale.length === 0 && outside;
   return { ok, ...about, checks };
 }
 
@@ -135,6 +189,10 @@ export interface OpsConfig {
 export interface OpsOptions {
   config: OpsConfig;
   snapshot: (now: number) => Promise<Snapshot>;
+  /** The backup job's status files; undefined when no folder is configured. A failure counts as no files. */
+  host?: () => Promise<HostReading | undefined>;
+  /** The OSRM liveness probe: null when OSRM is not deployed. A failure counts as false. */
+  osrm?: () => Promise<boolean | null>;
   now?: () => number;
   log?: (line: string) => void;
 }
@@ -184,16 +242,25 @@ export function opsHealthHandler(options: OpsOptions): (request: Request) => Pro
       return reply(401, { error: 'forbidden' });
     }
     const at = now();
-    let snapshot: Snapshot | undefined;
-    try {
-      snapshot = await options.snapshot(at);
-    } catch {
-      log('ops-health: the database did not answer');
-    }
-    const health = assess(snapshot, at, {
-      env: options.config.env,
-      version: options.config.version,
-    });
+    const [snapshot, host, osrm] = await Promise.all([
+      options.snapshot(at).catch(() => {
+        log('ops-health: the database did not answer');
+        return undefined;
+      }),
+      (options.host ? options.host() : Promise.resolve(undefined)).catch((): HostReading => ({
+        backup_at: null,
+        disk_at: null,
+        disk_used_pct: null,
+      })),
+      (options.osrm ? options.osrm() : Promise.resolve(null)).catch(() => false),
+    ]);
+    const health = assess(
+      snapshot,
+      at,
+      { env: options.config.env, version: options.config.version },
+      host,
+      osrm,
+    );
     return reply(health.ok ? 200 : 503, health);
   };
 }

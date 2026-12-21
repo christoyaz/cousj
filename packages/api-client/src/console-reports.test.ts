@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adminAssignReport,
+  adminDismissReport,
+  adminEscalateReport,
   adminGetReport,
   adminListReports,
+  adminReopenReport,
   createClient,
   reportFilterArgs,
   type Database,
   type GetReportClient,
   type ListReportsClient,
+  type ReportActionClient,
 } from '../index.ts';
 
 const ID = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
@@ -16,7 +21,7 @@ type Answer = () => Promise<{ data: unknown; error: unknown; status: number }>;
 
 function rpcClient(answer: Answer) {
   const calls: { name: string; args: unknown; signal: AbortSignal }[] = [];
-  const client: ListReportsClient & GetReportClient = {
+  const client: ListReportsClient & GetReportClient & ReportActionClient = {
     rpc: (name: string, args?: unknown) => ({
       abortSignal: (signal: AbortSignal) => {
         calls.push({ name, args, signal });
@@ -190,13 +195,90 @@ describe('adminGetReport', () => {
 });
 
 describe('the typed client', () => {
-  it('fits both calls as it is (checked by tsc)', () => {
+  it('fits the reads and the four actions as it is (checked by tsc)', () => {
     const client = createClient<Database>('http://127.0.0.1:54321', 'publishable-key-placeholder', {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const lister: ListReportsClient = client;
     const getter: GetReportClient = client;
+    const actor: ReportActionClient = client;
     expect(lister).toBe(client);
     expect(getter).toBe(client);
+    expect(actor).toBe(client);
+  });
+});
+
+const ACTION = {
+  id: ID,
+  status: 'in_review',
+  escalated: false,
+  closed_at: null,
+  updated_at: AT,
+  assigned_to: { user_id: '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f', display_name: 'Lina Fares' },
+};
+const REASON = 'The evidence is clear enough.';
+
+describe('the four report actions', () => {
+  it('takes a report for the caller and releases it with a null assignee', async () => {
+    const take = rpcClient(ok(ACTION));
+    const taken = await adminAssignReport(
+      take.client,
+      ID,
+      ACTION.assigned_to.user_id,
+      new AbortController().signal,
+    );
+    expect(take.calls[0]).toMatchObject({
+      name: 'admin_assign_report',
+      args: { p_report_id: ID, p_assignee: ACTION.assigned_to.user_id },
+    });
+    expect(taken.data).toMatchObject({
+      status: 'in_review',
+      assignedTo: { displayName: 'Lina Fares' },
+    });
+    const release = rpcClient(ok({ ...ACTION, status: 'open', assigned_to: null }));
+    const released = await adminAssignReport(
+      release.client,
+      ID,
+      null,
+      new AbortController().signal,
+    );
+    expect(release.calls[0]?.args).toEqual({ p_report_id: ID, p_assignee: null });
+    expect(released.data).toMatchObject({ status: 'open', assignedTo: null });
+  });
+
+  it.each([
+    ['admin_dismiss_report', adminDismissReport],
+    ['admin_escalate_report', adminEscalateReport],
+    ['admin_reopen_report', adminReopenReport],
+  ] as const)('%s sends the report and the reason, under the caller signal', async (name, call) => {
+    const { client, calls } = rpcClient(ok(ACTION));
+    const signal = new AbortController().signal;
+    const answer = await call(client, ID, REASON, signal);
+    expect(calls).toEqual([{ name, args: { p_report_id: ID, p_reason: REASON }, signal }]);
+    expect(answer.data).toMatchObject({
+      id: ID,
+      status: 'in_review',
+      assignedTo: { displayName: 'Lina Fares' },
+    });
+  });
+
+  it('hands back the server error and an unknown error for a malformed answer', async () => {
+    const refused = rpcClient(() =>
+      Promise.resolve({
+        data: null,
+        error: {
+          code: 'PT409',
+          message: 'invalid_state',
+          details: null,
+          hint: 'errors.invalid_state',
+        },
+        status: 409,
+      }),
+    );
+    const no = await adminDismissReport(refused.client, ID, REASON, new AbortController().signal);
+    expect(no.error?.code).toBe('invalid_state');
+    const odd = rpcClient(ok({ id: ID }));
+    const bad = await adminEscalateReport(odd.client, ID, REASON, new AbortController().signal);
+    expect(bad.error?.code).toBe('unknown');
   });
 });

@@ -1,0 +1,64 @@
+# push-test (B13c; design 01 §5.4.5, 05 §18): sends ONE test push from the staging host, with no login to the server.
+# The student signs in on the phone as one of the fictitious Keycloak personas below (infra/keycloak/personas.example.md),
+# allows notifications, then runs this workflow from GitHub (Actions, push-test, Run workflow, a persona).
+# The host's deploy.sh takes the request "push-test <persona> <run>" over the same forced-command key as deploy-staging
+# and queues one `request.created` event for that persona: the generic lock-screen text "You have a new ride request".
+# No step checks out or runs repository code, and the request holds no SQL: the list of personas is fixed in
+# infra/scripts/deploy.sh (a test keeps the two lists equal). The `staging` environment holds the key and allows the
+# branch main only (docs/runbooks/staging-host.md step 9); the `if` below keeps a copy of this file on another branch
+# from running, and the environment's branch rule is the real control.
+name: push-test
+
+on:
+  workflow_dispatch:
+    inputs:
+      persona:
+        description: 'The fictitious persona the phone is signed in as'
+        required: true
+        type: choice
+        options:
+          - karim.haddad
+          - maya.khoury
+          - jad.tannous
+          - rana.nassar
+
+permissions: {}
+
+# Its own group, not deploy-staging's: GitHub lets a newly queued run cancel the one pending in the same group, so a test
+# push must never sit there beside a queued deploy. The host's flock refuses a test push while a deploy runs
+# ("another deploy is running"), and it can be run again.
+concurrency:
+  group: push-test
+  cancel-in-progress: false
+
+jobs:
+  send:
+    if: >-
+      vars.STAGING_DEPLOY == 'on' &&
+      github.repository == 'christoyaz/cousj' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    steps:
+      - name: Ask the host to send one test push
+        id: send
+        env:
+          PERSONA: ${{ inputs.persona }}
+          RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$PERSONA" =~ ^[a-z]+\.[a-z]+$ ]] || { echo 'not a persona name: refusing'; exit 1; }
+          [[ -n "$STAGING_SSH_KEY" && -n "$STAGING_HOST" && -n "$STAGING_KNOWN_HOSTS" ]] ||
+            { echo 'the staging environment lacks STAGING_SSH_KEY, STAGING_HOST or STAGING_KNOWN_HOSTS'; exit 1; }
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          umask 077
+          printf '%s\n' "$STAGING_SSH_KEY" > "$dir/key"
+          printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$dir/known_hosts"
+          ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes -o ConnectTimeout=20 \
+            "deploy@$STAGING_HOST" "push-test $PERSONA $RUN"

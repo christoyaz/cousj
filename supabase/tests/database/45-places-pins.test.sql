@@ -176,9 +176,10 @@ select pg_temp.trip('U-DRV', 35.5800, 33.8900, 'Jdeideh', 13, 5);
 select is(pg_temp.labels('U-DRV'), 'Jdeideh|Antelias|Kaslik corner', 'at most three, the newest');
 select pg_temp.trip('U-DRV', null, null, 'Old pin', 14, 6, 'completed');
 select is(pg_temp.labels('U-DRV'), 'Jdeideh|Antelias|Kaslik corner', 'a pin nulled by retention is left out');
-insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, pickup_point, pickup_label, expires_at, created_at)
-select 'invite', t.id, pg_temp.uid('U-UNR'), t.driver_id, 'SRID=4326;POINT(35.6100 33.9600)', 'Invited pickup',
-  now() + interval '1 hour', now() + interval '20 seconds'
+insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, passenger_request_id, pickup_point,
+  pickup_label, expires_at, created_at)
+select 'invite', t.id, pg_temp.uid('U-UNR'), t.driver_id, 'a3200000-0000-4000-8000-000000000001',
+  'SRID=4326;POINT(35.6100 33.9600)', 'Invited pickup', now() + interval '1 hour', now() + interval '20 seconds'
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000002';
 select is(pg_temp.labels('U-UNR'), '', 'an invite U-UNR received is not a pin it chose');
 insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, pickup_point, pickup_label, status,

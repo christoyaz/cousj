@@ -4,9 +4,12 @@
 # sudo runs it as root (it reads the root-only environment file and drives Docker) with a clean environment:
 #   command="sudo -n /opt/cousj/bin/deploy.sh \"$SSH_ORIGINAL_COMMAND\"",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty
 #   (sudoers: deploy ALL=(root) NOPASSWD: /opt/cousj/bin/deploy.sh; docs/runbooks/staging-host.md)
-# so the request arrives as one argument, "deploy <40-hex sha>". An administrator may run `deploy.sh <sha>`.
+# so the request arrives as one argument, "deploy <40-hex sha>" (or "push-test <persona> <run id>", below). An
+# administrator may run `deploy.sh <sha>`.
 # One more request uses the same key and line (B18c): "console-rollback" puts the previous console back. The console
 # itself is built by a deploy, on the host, from the commit (see build_console below).
+# The same key may also send "mapdata tiles <yyyymmdd> <sha256>" with a tar on standard input: the monthly map files
+# (B15, RD; see mapdata_main below). Nothing else is accepted.
 #
 # Steps: fetch the commit and refuse it unless it is on main → preflight.sh → check its host files → build its console
 # → a pre-deploy dump → the
@@ -26,21 +29,207 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/host-install.sh
 . "$SCRIPT_DIR/lib/host-install.sh"
 
-REPO_URL="${COUSJ_REPO_URL:-https://github.com/ChristoYusj/cousj.git}"
+REPO_URL="${COUSJ_REPO_URL:-https://github.com/christoyaz/cousj.git}"
 KEEP_RELEASES=5
 KEEP_DUMPS=5
 
+# --- mapdata: the monthly map files arrive over the deploy key (B15; design 01 §9.3; RD) ---
+# `mapdata tiles <yyyymmdd> <sha256>` reads ONE tar from standard input (the files of tools/tiles/build.ts: the
+# archive, the glyphs and the sprite, never its sources/ cache) and puts them where Caddy serves tiles.<domain>. The
+# host holds no registry login, token or download tool: the build workflow runs from main in the `staging`
+# environment and sends the tar over the same SSH key that deploys. The digest is checked against the one in the
+# request (it catches a cut stream; who may send is the key's business, as for a deploy). Everything is refused before
+# the served folder changes unless: the stream is at most MAPDATA_MAX_BYTES, the digest matches, it is an
+# uncompressed tar whose members are all regular files or folders, every name is one of the exact names a tiles build
+# writes for that date (so no `..`, absolute, link, device or stray name can exist), none is repeated, and the set is
+# complete (the archive, 3 x 256 glyph ranges, 4 sprite files). The files are written by the script's own reader,
+# never extracted by tar. Fonts and sprites are swapped in by two renames, the dated archive by one, last; this
+# archive, the one the previous run installed and the newest other one stay (the app reads the one `map.tiles_url` names). A sparse member is refused;
+# the same date with other bytes is refused.
+MAPDATA_MAX_BYTES="${COUSJ_MAPDATA_MAX_BYTES:-268435456}"
+MAPDATA_WORK=''
+
+mapdata_main() {
+  local date="$1" want="$2" data_dir domain tiles size got part new old others keep previous newest
+  [[ "$(date -u -d "${date:0:4}-${date:4:2}-${date:6:2}" +%Y%m%d 2>/dev/null)" == "$date" ]] ||
+    die 'usage: deploy.sh mapdata tiles <yyyymmdd of a real day> <sha256 of the tar>'
+  exec 9>"$COUSJ_ROOT/deploy.lock"
+  flock -n 9 || die 'another deploy is running'
+  env_lint || die 'the environment file is not in the strict subset (lines above): nothing was changed'
+  data_dir="$(env_get COUSJ_DATA_DIR)"
+  [[ "$data_dir" == /* ]] || die 'COUSJ_DATA_DIR must be an absolute path'
+  domain="$(env_get PUBLIC_BASE_DOMAIN)"
+  [[ "$domain" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || die 'PUBLIC_BASE_DOMAIN must be a plain lower-case host name'
+  [[ "$MAPDATA_MAX_BYTES" =~ ^[1-9][0-9]{0,11}$ ]] || die 'COUSJ_MAPDATA_MAX_BYTES must be a plain number'
+  umask 022
+  # A date already installed is never replaced by other bytes (the archive name is meant to be immutable: 01 §9.3).
+  if [[ -f "$COUSJ_ROOT/mapdata.log" ]] &&
+    awk -v d="$date" -v h="$want" '$2 == "tiles" && $3 == d && $4 != h { found = 1 } END { exit !found }' \
+      "$COUSJ_ROOT/mapdata.log"; then
+    die "tiles $date was installed with other bytes: send a new date (nothing was changed)"
+  fi
+  previous=''
+  [[ ! -f "$COUSJ_ROOT/mapdata.log" ]] ||
+    previous="$(awk -v d="$date" '$2 == "tiles" && $3 != d { p = $3 } END { print p }' "$COUSJ_ROOT/mapdata.log")"
+  tiles="$data_dir/tiles"
+  mkdir -p "$tiles"
+  MAPDATA_WORK="$(mktemp -d "$data_dir/.mapdata.XXXXXX")"
+  trap 'rm -rf "$MAPDATA_WORK"' EXIT
+
+  head -c "$((MAPDATA_MAX_BYTES + 1))" >"$MAPDATA_WORK/in.tar"
+  size="$(stat -c %s "$MAPDATA_WORK/in.tar")"
+  ((size <= MAPDATA_MAX_BYTES)) || die "the stream is larger than $MAPDATA_MAX_BYTES bytes: nothing was changed"
+  got="$(sha256sum <"$MAPDATA_WORK/in.tar")"
+  [[ "${got%% *}" == "$want" ]] || die 'the archive digest is not the one asked for: nothing was changed'
+
+  # Check every member against the exact list, then write the files into a new folder, all in one reader.
+  python3 -I - "$MAPDATA_WORK/in.tar" "$MAPDATA_WORK/set" "$date" <<'PY' ||
+import shutil, sys, tarfile, os
+tar_path, out, date = sys.argv[1], sys.argv[2], sys.argv[3]
+FONTS = ("Noto Sans Regular", "Noto Sans Italic", "Noto Sans Bold")
+SPRITE_DIR = "sprites/ofm_f384"
+SPRITES = ("ofm.json", "ofm.png", "ofm@2x.json", "ofm@2x.png")
+ARCHIVE = f"lebanon-{date}.pmtiles"
+files = {ARCHIVE}
+files |= {f"fonts/{f}/{i * 256}-{i * 256 + 255}.pbf" for f in FONTS for i in range(256)}
+files |= {f"{SPRITE_DIR}/{n}" for n in SPRITES}
+dirs = {"fonts", "sprites", SPRITE_DIR} | {f"fonts/{f}" for f in FONTS}
+
+def fail(why):
+    sys.exit("mapdata: " + why)
+
+try:
+    tf = tarfile.open(tar_path, "r:")
+except (tarfile.TarError, OSError, EOFError):
+    fail("not a tar archive (a plain, uncompressed one is expected)")
+seen, total, regular = set(), 0, []
+try:
+    for m in tf:
+        if m.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
+            fail("a member is not a plain file or folder: " + ascii(m.name)[:80])
+        if m.sparse is not None or any(k.startswith("GNU.sparse") for k in m.pax_headers):
+            fail("a sparse member is not accepted: " + ascii(m.name)[:80])
+        if m.name not in (dirs if m.isdir() else files):
+            fail("not a name of a tiles build: " + ascii(m.name)[:80])
+        if m.name in seen:
+            fail("a member appears twice: " + ascii(m.name)[:80])
+        seen.add(m.name)
+        if m.isreg():
+            total += m.size
+            regular.append(m)
+except (tarfile.TarError, EOFError):
+    fail("not a tar archive (a plain, uncompressed one is expected)")
+if total > os.path.getsize(tar_path):
+    fail("the members claim more bytes than the stream holds")
+if not files <= seen:
+    fail("incomplete: %d of %d files" % (len(files & seen), len(files)))
+head = tf.extractfile(ARCHIVE).read(8)
+if head[:7] != b"PMTiles" or head[7:8] != b"\x03":
+    fail(ARCHIVE + " is not a PMTiles version 3 archive")
+for m in regular:
+    dest = os.path.join(out, m.name)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    with os.fdopen(fd, "wb") as dst, tf.extractfile(m) as src:
+        shutil.copyfileobj(src, dst)
+print("mapdata: %d files, %d bytes checked" % (len(regular), total), file=sys.stderr)
+PY
+    die 'the archive was refused: nothing was changed'
+
+  # An archive of this date already on disk (a run that died before its log line, or a lost log) is never replaced by
+  # other bytes either: the name is served as immutable (01 §9.3).
+  if [[ -e "$tiles/lebanon-$date.pmtiles" ]] &&
+    ! cmp -s "$MAPDATA_WORK/set/lebanon-$date.pmtiles" "$tiles/lebanon-$date.pmtiles"; then
+    die "lebanon-$date.pmtiles is already served with other bytes: send a new date (nothing was changed)"
+  fi
+  # Glyphs and sprites do not depend on the date: a failure between the two renames below leaves new fonts with the
+  # old sprites until the next run, which is harmless for the style (it names both, and they change rarely).
+  for part in fonts sprites; do
+    new="$MAPDATA_WORK/set/$part"
+    old="$tiles/$part.old"
+    rm -rf "$old"
+    [[ ! -e "$tiles/$part" ]] || mv -T "$tiles/$part" "$old"
+    if ! mv -T "$new" "$tiles/$part"; then
+      [[ ! -e "$old" ]] || mv -T "$old" "$tiles/$part"
+      die "could not install $part: the previous one was put back"
+    fi
+    rm -rf "$old"
+  done
+  mv -T "$MAPDATA_WORK/set/lebanon-$date.pmtiles" "$tiles/lebanon-$date.pmtiles"
+  # The log line comes before the retention step, so a failure after the archive is in place never leaves it unlogged.
+  printf '%s tiles %s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$date" "$want" "$size" >>"$COUSJ_ROOT/mapdata.log"
+  # Keep this archive, the one the previous run installed, and the newest other one on disk (the setting may still
+  # name either, e.g. after a lost log or an older date sent again); drop the rest.
+  newest="$(find "$tiles" -maxdepth 1 -type f -name 'lebanon-????????.pmtiles' ! -name "lebanon-$date.pmtiles" \
+    -printf '%f\n' | sort | tail -n 1)"
+  mapfile -t others < <(find "$tiles" -maxdepth 1 -type f -name 'lebanon-????????.pmtiles' \
+    ! -name "lebanon-$date.pmtiles" ! -name "lebanon-$previous.pmtiles" ! -name "${newest:-none}" -printf '%f\n')
+  for keep in "${others[@]}"; do rm -f "$tiles/$keep" || die "installed and logged, but $keep could not be removed"; done
+  log "tiles $date installed (lebanon-$date.pmtiles, glyphs, sprites)"
+  log "the app reads it once the setting map.tiles_url is pmtiles://https://tiles.$domain/lebanon-$date.pmtiles"
+}
+
+# push-test (B13c): the one other request the forced command allows. It queues one `request.created` event
+# for one of a fixed list of fictitious personas (the Keycloak `sub` of packages/test-fixtures/personas.json), so the
+# student's phone, signed in as that persona, gets one test push. The list is here, never taken from the request, and
+# the request holds no SQL: the SQL below is fixed text, and the persona and the run reach psql as variables.
+declare -A PUSH_TEST_PERSONAS=(
+  [karim.haddad]='5b000000-0000-4000-8000-000000000001'
+  [maya.khoury]='5b000000-0000-4000-8000-000000000002'
+  [jad.tannous]='5b000000-0000-4000-8000-000000000003'
+  [rana.nassar]='5b000000-0000-4000-8000-000000000004'
+)
+
+# push_test PERSONA RUN: RUN is "<GitHub run id>-<attempt>", the dedupe key of the event (one push per run).
+push_test() {
+  local persona="$1" run="$2" sub current uid tokens
+  sub="${PUSH_TEST_PERSONAS[$persona]:-}"
+  [[ -n "$sub" ]] || die "push-test: unknown persona (allowed: $(printf '%s\n' "${!PUSH_TEST_PERSONAS[@]}" | sort | paste -sd' '))"
+  # Same strict reading of the environment file as a deploy gets (env_get below must read what Compose reads).
+  env_lint || die 'the environment file is not in the strict subset (lines above): nothing was changed'
+  [[ "$(env_get APP_ENV)" == staging ]] || die 'push-test runs on staging only'
+  [[ -L "$COUSJ_ROOT/current" ]] || die 'push-test: no release is deployed yet'
+  current="$(readlink -f "$COUSJ_ROOT/current")"
+  exec 9>"$COUSJ_ROOT/deploy.lock"
+  flock -n 9 || die 'another deploy is running'
+  psql_in() { compose "$current" exec -T db psql -X -q -At -v ON_ERROR_STOP=1 -U supabase_admin -d postgres "$@"; }
+
+  uid="$(psql_in -v sub="$sub" <<'SQL'
+select user_id from auth.identities where provider = 'keycloak' and provider_id = :'sub';
+SQL
+  )"
+  [[ "$uid" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] ||
+    die "push-test: $persona has not signed in on staging yet (sign in as that persona on the phone first)"
+  tokens="$(psql_in -v uid="$uid" <<'SQL'
+select count(*) from public.push_tokens where user_id = :'uid'::uuid;
+SQL
+  )"
+  [[ "$tokens" =~ ^[1-9][0-9]*$ ]] ||
+    die "push-test: $persona has no push token (allow notifications in the app on the phone, then run it again)"
+  psql_in -v uid="$uid" -v key="push-test:$run" <<'SQL'
+select private.emit('request.created', :'uid'::uuid, '{}'::jsonb, :'key', now());
+SQL
+  log "push-test: queued one request.created for $persona (run $run)"
+}
+
 request="${SSH_ORIGINAL_COMMAND:-${1:-}}"
+if [[ "$request" =~ ^mapdata\ tiles\ ([0-9]{8})\ ([0-9a-f]{64})$ ]]; then
+  mapdata_main "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+  exit 0
+fi
 [[ "$request" =~ ^[0-9a-f]{40}$ ]] && request="deploy $request"
 mode=''
 sha=''
-if [[ "$request" =~ ^deploy\ ([0-9a-f]{40})$ ]]; then
+if [[ "$request" =~ ^push-test\ ([a-z]+\.[a-z]+)\ ([0-9]{1,20}-[0-9]{1,3})$ ]]; then
+  push_test "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+  exit 0
+elif [[ "$request" =~ ^deploy\ ([0-9a-f]{40})$ ]]; then
   mode=deploy
   sha="${BASH_REMATCH[1]}"
 elif [[ "$request" == console-rollback ]]; then
   mode=console-rollback
 else
-  die 'usage: deploy.sh <40-character commit sha> (or "console-rollback")'
+  die 'usage: deploy.sh <40-character commit sha>, "console-rollback", or push-test <persona> <run id>-<attempt>'
 fi
 
 exec 9>"$COUSJ_ROOT/deploy.lock"
@@ -223,7 +412,7 @@ host_stage "$release"
 
 data_dir="$(env_get COUSJ_DATA_DIR)"
 [[ "$data_dir" == /* ]] || die 'COUSJ_DATA_DIR must be an absolute path'
-mkdir -p "$data_dir"/{db,storage,functions,snippets,caddy,caddy-config,console,tiles,www} \
+mkdir -p "$data_dir"/{db,storage,functions,snippets,caddy,caddy-config,console,tiles,www,status} \
   "$COUSJ_ROOT/backups/pre-deploy"
 
 # write_console_config: the console's public values, one file the console loads before it starts (design 06
@@ -347,6 +536,11 @@ dump="$COUSJ_ROOT/backups/pre-deploy/$(date -u +%Y%m%dT%H%M%SZ)-$sha.dump"
 )
 mv "$dump.partial" "$dump"
 compose "$release" up -d --wait db
+# 01 §14.1: slow queries and DDL statements are logged by the sessions of the postgres database. Raised here, after
+# the image's init scripts have run: they run as postgres with the database password in ALTER USER statements, and
+# the db command keeps log_min_messages=fatal so that none of them is written. A database setting holds from the
+# next connection and across restarts; the server's own LOG lines (checkpoints, workers) stay off.
+psql_as supabase_admin -c "alter database postgres set log_min_messages = 'log'"
 # shellcheck disable=SC2012
 ls -1t "$COUSJ_ROOT/backups/pre-deploy/"*.dump 2>/dev/null | tail -n +$((KEEP_DUMPS + 1)) | xargs -r rm -f
 log 'pre-deploy dump written'
@@ -359,10 +553,13 @@ if [[ ",$(env_get COMPOSE_PROFILES)," == *,idp-dev,* ]]; then
   kc_sets="$(secret_sets kc_password KC_DB_PASSWORD "$(env_get KC_DB_PASSWORD)")"
   {
     printf '%s\n' "$kc_sets"
-    # A failed statement is never logged with its text, which would hold the password.
+    # A failed or slow statement is never logged with its text, which would hold the password (01 §14.1: slow
+    # statements are logged from 1 s, and log_statement=none does not stop that).
     cat <<'SQL'
 set log_min_error_statement = panic;
 set log_statement = none;
+set log_min_duration_statement = -1;
+set auto_explain.log_min_duration = -1;
 select format('create role %I login', :'kc_user')
   where not exists (select 1 from pg_roles where rolname = :'kc_user') \gexec
 select format('alter role %I with login password %L', :'kc_user', :'kc_password') \gexec
@@ -370,6 +567,33 @@ select format('create database keycloak owner %I', :'kc_user')
   where not exists (select 1 from pg_database where datname = 'keycloak') \gexec
 SQL
   } | psql_as supabase_admin -v kc_user="$kc_user"
+fi
+
+# Realtime's own migrations make realtime.messages, realtime.topic() and realtime.send(jsonb, text, text, boolean),
+# which our migrations use (b12_realtime), and only the Realtime service runs them: on a fresh database they are
+# not there yet, because the stack comes up in step 5. So the service is started first when any of the three is
+# missing, and the script waits for all three (a healthy container is no proof: its health route answers while its
+# migrations are still running). Where all three exist (every later deploy), nothing here changes.
+realtime_wait="${COUSJ_REALTIME_WAIT_SECONDS:-300}"
+[[ "$realtime_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_REALTIME_WAIT_SECONDS must be a number of seconds'
+# realtime_schema_ready: true when the three exist (to_regclass and to_regprocedure answer null, not an error, for a
+# schema that does not exist yet).
+realtime_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select to_regclass('realtime.messages') is not null and to_regprocedure('realtime.topic()') is not null and to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null")" ||
+    die 'could not read the Realtime tables from the database (psql failed: the log above says why)'
+  [[ "$answer" == t ]]
+}
+if ! realtime_schema_ready; then
+  log 'Realtime has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait realtime || die 'Realtime did not start'
+  realtime_deadline=$((SECONDS + realtime_wait))
+  until realtime_schema_ready; do
+    ((SECONDS < realtime_deadline)) ||
+      die "Realtime did not create realtime.messages, realtime.topic() and realtime.send() within ${realtime_wait} s: read its log (docker logs realtime-dev.supabase-realtime)"
+    sleep 2
+  done
+  log 'Realtime made its tables'
 fi
 
 # The migrations, in version order, each in its own transaction with its row in the CLI's own table, so
@@ -424,6 +648,8 @@ vault_sets="$(secret_sets fn_secret INTERNAL_FUNCTIONS_SECRET "$(env_get INTERNA
   cat <<'SQL'
 set log_min_error_statement = panic;
 set log_statement = none;
+set log_min_duration_statement = -1;
+set auto_explain.log_min_duration = -1;
 create temporary table wanted (name text primary key, secret text not null);
 insert into wanted values
   ('internal_functions_url', :'fn_url'),
@@ -471,6 +697,17 @@ for key in ("max_concurrent_users", "max_events_per_second", "max_joins_per_seco
 PY
 )
 [[ "${#limits[@]}" -eq 5 ]] || die "infra/realtime/tenant.json: the $tenant_env limits could not be read"
+# Realtime upserts its tenant realtime-dev with upstream's defaults (private_only false, upstream's limits) every time it
+# starts (SEED_SELF_HOST), so the row is written only after its last start of this run: written before the restart
+# below, it was lost and the smoke test found private_only false (B16c, found on a real fresh stack). Auth and the
+# functions runtime read their settings when they start; the functions runtime mounts its folder by path, so it
+# sees the staged folder only after a restart. Between that restart and the row below, and for up to 30 s after it (Realtime
+# caches the tenant it served last), the tenant is the seeded one: public channels allowed, upstream's limits. Channel data
+# stays behind the policies of realtime.messages.
+compose "$release" restart realtime auth functions >/dev/null
+compose "$release" up -d --wait
+
+# The tenant row, after the last start of Realtime (it is seeded again by every start, see above).
 psql_as supabase_admin -v users="${tenant_users:-${limits[0]}}" -v events="${limits[1]}" \
   -v joins="${limits[2]}" -v bytes="${limits[3]}" -v channels="${limits[4]}" <<'SQL'
 update _realtime.tenants set private_only = true,
@@ -485,10 +722,6 @@ begin
   end if;
 end $$;
 SQL
-# Realtime and Auth read the tenant row and the settings when they connect; the functions runtime mounts
-# its folder by path when it starts, so it sees the staged folder only after a restart.
-compose "$release" restart realtime auth functions >/dev/null
-compose "$release" up -d --wait
 
 # --- 6. The smoke test, then the switch (a failure rolls back through the EXIT trap) ---
 "$release/infra/scripts/smoke.sh" || die "the smoke test failed for $sha"

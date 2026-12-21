@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseReportDetail, parseReportList, REPORT_CATEGORIES } from './admin-reports.ts';
+import {
+  parseReportAction,
+  parseReportDetail,
+  parseReportList,
+  REPORT_CATEGORIES,
+} from './admin-reports.ts';
 
 const ID = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const TARGET = '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c';
@@ -172,5 +177,61 @@ describe('parseReportDetail (admin_get_report)', () => {
     expect(parseReportDetail({ ...detail, status: 'closed' })).toBeNull();
     expect(parseReportDetail({ ...detail, target_history: null })).toBeNull();
     expect(parseReportDetail('x')).toBeNull();
+  });
+});
+
+const action = {
+  id: ID,
+  status: 'in_review',
+  escalated: false,
+  closed_at: null,
+  updated_at: AT,
+  assigned_to: { user_id: REPORTER, display_name: 'Lina Fares' },
+};
+
+describe('parseReportAction (the four report actions answer)', () => {
+  it('reads the report as the action left it', () => {
+    expect(parseReportAction(action)).toEqual({
+      id: ID,
+      status: 'in_review',
+      escalated: false,
+      closedAt: null,
+      updatedAt: AT,
+      assignedTo: { id: REPORTER, displayName: 'Lina Fares' },
+    });
+  });
+
+  it('keeps a released report with no assignee and a closed one with its time', () => {
+    const closed = parseReportAction({
+      ...action,
+      status: 'dismissed',
+      closed_at: AT,
+      assigned_to: null,
+    });
+    expect(closed).toMatchObject({ status: 'dismissed', closedAt: AT, assignedTo: null });
+  });
+
+  it('keeps only the DTO keys, at both levels', () => {
+    const wide = {
+      ...action,
+      email: 'x@example.test',
+      origin_lat: 33.9,
+      assigned_to: { ...action.assigned_to, email: 'y@example.test', lat: 33.9 },
+    };
+    expect(parseReportAction(wide)).toEqual(parseReportAction(action));
+    expect(Object.keys(parseReportAction(wide) ?? {}).sort()).toEqual([
+      'assignedTo',
+      'closedAt',
+      'escalated',
+      'id',
+      'status',
+      'updatedAt',
+    ]);
+  });
+
+  it('is null for an unknown status or a missing key', () => {
+    expect(parseReportAction({ ...action, status: 'banned' })).toBeNull();
+    expect(parseReportAction({ ...action, escalated: undefined })).toBeNull();
+    expect(parseReportAction(null)).toBeNull();
   });
 });

@@ -15,7 +15,7 @@ const failed = { ok: false, error: UNKNOWN } as const;
 /** accept_ride_request's outcome: the booking, or why the request is closed (an outcome, not an error: 03 §1.3). */
 export type AcceptResult =
   | { ok: true; outcome: 'accepted'; bookingId: string }
-  | { ok: true; outcome: 'expired' | 'unavailable' }
+  | { ok: true; outcome: 'expired' | 'unavailable' | 'invite_stale' }
   | { ok: false; error: AppError };
 export type DeclineResult =
   { ok: true; status: RideRequestDeclined['status'] } | { ok: false; error: AppError };

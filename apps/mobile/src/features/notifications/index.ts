@@ -7,5 +7,6 @@ export {
   type InboxState,
 } from './screens/InboxScreen';
 export { useBellCount, type BellCount } from './queries';
+export { useNotificationTopic } from './useNotificationTopic';
 export { usePushOpen } from './usePushOpen';
 export { usePushRegistration } from './usePushRegistration';

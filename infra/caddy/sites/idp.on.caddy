@@ -1,6 +1,7 @@
 # The fictitious identity provider, Keycloak realm usj-dev (design 01 §7.1, §7.2; 08 §5.1). Staging only:
 # CADDY_IDP_SITE=on goes with the idp-dev profile, and preflight refuses it in production.
-idp.{$PUBLIC_BASE_DOMAIN} {
+{$EDGE_SITE_SCHEME}idp.{$PUBLIC_BASE_DOMAIN} {
+	import edge_tls
 	import headers
 	import access_log
 	# The admin console and the master realm are never public (01 §7.2, 08 §5.1).

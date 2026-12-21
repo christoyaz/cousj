@@ -1,5 +1,108 @@
 # 06a · First deployment
 
-> Sources: design 09 §9.2; the first admin is design 06 §5.7, through AG 09. Written at: B52 (core draft), B108 (final; the DG rehearsal follows it).
+> Sources: design 09 §9.2 (06a), §6.2; design 01 §5.4.5; design 06 §5.7; `infra/scripts/deploy.sh`, `preflight.sh`, `smoke.sh`, `host-audit.sh`, `bootstrap-admin.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 13 to 15 and Verification); `.github/workflows/deploy-staging.yml`; ADR 0017, 0020, 0023. The first admin is design 06 §5.7, through AG 09. Written at: B52 (core draft), B108 (final; the DG rehearsal follows it).
 
-TODO(docs): `deploy.sh` on an empty host: preflight, migrations, functions, cron jobs, the first admin of AG 09.
+**Draft status.** The steps below follow the scripts as merged on `main`. The staging host's first deployment (B16c) and the DG rehearsal (B108) have not run yet, so a line marked UNVERIFIED has no run behind it.
+
+## What this chapter does
+
+It takes the prepared host (chapter 02) with its environment file (chapter 03) to a running CoUSJ: database, migrations, functions, scheduled jobs, the console, and a first administrator. After it, every later release is chapter 06b, and a failed one is chapter 06c.
+
+## Before you start
+
+- [ ] Chapter 02 is done: `sudo infra/scripts/host-audit.sh` fails only on the environment file (it does not exist before chapter 03).
+- [ ] Chapter 03 is done: `/opt/cousj/.env` exists and `sudo infra/scripts/preflight.sh` prints `preflight: OK`.
+- [ ] The public names of design 01 §7.1 (`api`, `console` and, on staging, `idp` under `PUBLIC_BASE_DOMAIN`) point to the host, and ports 80 and 443 reach it, so Caddy can obtain its certificates (chapter 04). On a first deployment `smoke.sh` waits up to two minutes for the first certificate.
+- [ ] The host can reach `github.com` (the commit is fetched from the public repository), `registry-1.docker.io` (the Node image and the stack's images) and `registry.npmjs.org` (the console's packages, checked against the lockfile's hashes). It needs some 1 GB of disk for the console's package store and build, and at least 2.5 GB of available memory when the console is built: the deployment is refused, with nothing changed, below that.
+- [ ] You know the commit to deploy: a full 40-character hash of a commit of `main`. The host refuses any other.
+
+## How a deployment is started
+
+The one entry point is `/opt/cousj/bin/deploy.sh`. It takes one request, `deploy <40-hex commit>`, and runs as root through the `deploy` account's one sudo line (chapter 02).
+
+- **Staging, automatic.** After a change lands on `main`, the `deploy-staging` workflow asks the host over SSH to deploy that commit. It runs only when the repository variable `STAGING_DEPLOY` is `on` and the `staging` environment holds the three secrets of chapter 03. The first run can be started by hand: GitHub, Actions, `deploy-staging`, Run workflow (leave the commit empty for the head of `main`, or give one).
+- **An administrator, by hand** (the first deployment on a new host, production): `sudo /opt/cousj/bin/deploy.sh <40-hex commit>` as `admin`. In production this is how STI deploys; the guide does not assume any workflow on USJ's side.
+
+Only one deployment runs at a time (`/opt/cousj/deploy.lock`); a second one stops with `another deploy is running`.
+
+## What the deployment does
+
+In order. `deploy.sh` logs each step with a time stamp and never prints a value from the environment file.
+
+1. **Checks the file.** `env_lint` (the strict format, chapter 03), then `APP_ENV` is `staging` or `production` and `PUBLIC_HOST_MODE` is `subdomains`.
+2. **Fetches the commit.** Into a bare repository at `/opt/cousj/repo.git`, only from `main`: a commit that is not an ancestor of `main` is refused. It is unpacked to `/opt/cousj/releases/<commit>`. Docker Compose 2.24.4 or later is required.
+3. **Runs the release's own `preflight.sh`** (chapter 03). The release's host scripts and systemd units are checked here too, and installed only after the smoke test (see below): a library or unit file outside the allowed lists, a link or a script with a syntax error refuses the deployment before anything changes (a top-level script that is not on the list is simply not installed).
+4. **Builds the console on the host.** The host has no Node, so the console is built in two short-lived containers of the Node image pinned by digest in the release's `infra/compose/images.lock`: one installs the packages with no dependency script, with network; the other builds, with no network and no package store. Both drop every capability, have a read-only root, a memory and time cap, and see no host value and no Docker socket. The result waits in `/opt/cousj/console-incoming` with the public `config.js` (chapter 03); nothing from the environment file is baked into it. A failed build refuses the deployment with nothing changed (ADR 0023; chapter 07).
+5. **Takes a dump before touching the database.** Every deployment, the first one included, writes `pg_dump -Fc` of the database to `/opt/cousj/backups/pre-deploy/<time>-<commit>.dump` (mode 0600; the five newest are kept). It is taken through the running release, or through the new one on a first deployment. This is the file chapter 06c restores from; the nightly backup of chapter 09 is separate.
+6. **Prepares the database.** On the staging profile, Keycloak's own database and role. Then every migration of `supabase/migrations/` that is not yet in `supabase_migrations.schema_migrations`, in version order, each in its own transaction with its row written in the same transaction, so the Supabase tool reads the same history. Then the database settings and the Vault entries of chapter 03, and the closing of `pg_net` to members. Migrations are forward-only: there is no down-migration (design 09 §6.2).
+7. **Stages the functions.** Upstream's router and the release's Edge Functions, side by side in the functions folder.
+8. **Starts the stack** with `docker compose up -d --wait`, then sets the Realtime tenant's limits from `infra/realtime/tenant.json` (the `staging` limits, or the `production-pilot` limits when `APP_ENV` is `production`) and restarts Realtime, Auth and the functions runtime so they read them.
+9. **Runs `smoke.sh`** against the real stack, through Caddy and the real certificate. A failed check fails the deployment.
+10. **Switches.** Only after the smoke test passes: the release's host scripts and units are installed (chapter 02 and the staging runbook, step 14), the new console goes live (the old one is saved for `console-rollback`), the link `/opt/cousj/current` points to the release, and releases beyond the five newest are removed.
+
+**If a step fails** after the database was touched, the script puts the previous release back (its functions, its stack, its host scripts, its console) and fails the run. On a first deployment there is no previous release: it stops the stack and keeps the data. Chapter 06c (still a stub at this draft's date) covers what to do next.
+
+**The scheduled jobs.** There is no separate step: the migrations register the `pg_cron` jobs that run the product (for example `trip-tick`, `auto-close`, `outbox-sweep`, `push-receipts`, `materialise-series`, `moderation-expiry` and the nightly `core-invariants` check). Each job takes the time as an argument and business time is Asia/Beirut (design 03 §6). The backup and restore-drill timers of chapter 09 are systemd timers on the host, installed by the first deployment of a commit that carries the units.
+
+## What the smoke test checks
+
+`smoke.sh` prints one `PASS` or `FAIL` line per check and ends with `smoke: OK`. It checks, among others, that:
+
+- `/healthz` answers 200 without a key, is not cached, carries HSTS and has no `Server` header;
+- the API root, Studio's routes and the pg-meta and analytics routes are not public (404), and the REST API refuses a call without a key (401);
+- PostgREST answers `get_public_config()` with the publishable key, and the functions runtime serves our functions;
+- `ops-health` refuses a call without its token and, with it, reports this release and a database that answers;
+- Auth allows SSO only (no e-mail, phone or anonymous sign-up) and has a provider on;
+- Realtime accepts private channels only, and `pg_net` is closed to `anon` and `authenticated`;
+- on staging, Keycloak publishes the public issuer and its admin routes are not public.
+
+The TLS grade (testssl) and the Realtime non-member test are not in `smoke.sh`; they run against staging in the gates (B16c and later).
+
+## After the deployment
+
+1. **Check the host.** `sudo infra/scripts/host-audit.sh` now ends with `host-audit: OK`: the environment-file control passes, the deploy account has no Docker group, and its one sudo line is `deploy.sh`.
+2. **Check the host's own scripts.** `ls -l /opt/cousj/bin` shows a link into `/opt/cousj/bin-releases/`, and `systemctl list-timers 'cousj-*'` lists the timers whose scripts exist in the release (the DNS timer, the backup and the restore drill; the DNS timer is installed on every host and only works with a DuckDNS name, see chapter 02).
+3. **Check the jobs.** From the host, as `admin` (UNVERIFIED: not yet run on a host):
+
+   ```
+   sudo docker compose --project-name cousj --env-file /opt/cousj/.env \
+     -f /opt/cousj/current/infra/compose/docker-compose.yml \
+     exec -T db psql -X -U postgres -d postgres -c 'select jobname, schedule, active from cron.job order by jobname'
+   ```
+
+   Every job is `active`. `ops-health` (chapter 10) reports a job that stops running.
+
+4. **Make the first administrator** (next section).
+5. **First backup.** Run the first backup by hand and check it (chapter 09), so that the first night's timer is not the first proof.
+
+## The first administrator
+
+Nobody is an administrator until the host's owner makes one: there is no hidden account (design 06 §5.7). This is also the break-glass when every administrator is locked out.
+
+1. **The person signs in once**, on the console (`https://console.<domain>`), so that their account and their identity link exist. They see "No access". Until step B19's console sign-in has landed (chapter 07), the console has no sign-in screen on `main`, and the first sign-in can be made only in the mobile app, which creates the same account and link (UNVERIFIED). Before the next step they have signed USJ's staff confidentiality commitment (design 08 §13.1).
+2. **Find their tenant id and object id**, both UUIDs. In production STI reads the Object ID in the Entra admin centre (Users, the person, Object ID) and the tenant id of USJ's directory. On staging, the Keycloak personas carry an `oid` attribute. **Never use an e-mail address**: it can change and is never used for authorisation (design 08 §5.2); the script refuses an argument that contains `@`.
+3. **Run the script** on the host, as `admin` (UNVERIFIED: not yet run on a host). It runs from the deployed release, since the host's own script folder holds only the deployment scripts:
+
+   ```
+   rel=$(basename "$(readlink -f /opt/cousj/current)")
+   sudo env COUSJ_RELEASE="$rel" \
+     BOOTSTRAP_PSQL='docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml exec -T db psql -U postgres -d postgres' \
+     /opt/cousj/current/infra/scripts/bootstrap-admin.sh --tid <tenant-id> --oid <object-id>
+   ```
+
+   The script finds the one identity link with that tenant and object id, and refuses if there is none (the person has not signed in yet), if the account is not active, or if the person is already an administrator. It writes the `admin` role and a `role.bootstrap` row in the audit log, with no actor and the reason "deployment bootstrap".
+
+4. **The person signs in again** and sees the console. Granting later roles, the last-admin guard and a lost authenticator are in AG 09 (system administration).
+
+## Verification
+
+- `sudo infra/scripts/preflight.sh` printed `preflight: OK` before, and the deployment's log ends with `deployed <commit>`.
+- Every `smoke.sh` line reads `PASS`, and the run ends with `smoke: OK`.
+- `readlink /opt/cousj/current` names the release you asked for.
+- `sudo infra/scripts/host-audit.sh` ends with `host-audit: OK`.
+- The first administrator signs in to the console and sees its pages.
+- The mobile app reaches the host: a member signs in on the phone (staging: through Keycloak). Device behaviour is checked in the phone sessions of the gates, not by this chapter.
+
+## Rollback
+
+A deployment that fails by itself puts the previous release back; on a first deployment it stops the stack and keeps the data (above). To go back by hand, or to undo a deployment that passed its smoke test, see chapter 06c. To start over on an empty host, rebuild it (chapter 02) and restore a backup (chapter 09), or run the first deployment again: the migrations that already ran are not run twice.

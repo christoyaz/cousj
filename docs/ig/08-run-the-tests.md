@@ -1,5 +1,96 @@
 # 08 · Run the tests
 
-> Sources: design 09 §4.1 (layers and tools). Written at: B52 (draft), B107 (complete).
+> Sources: design 09 §4.1 (layers and tools), §4.11 (flake policy); the root `package.json` scripts `test`, `lint`, `typecheck`, `tokens:test`, `verify:fast`, `verify`, `db:test`, `functions:test`, `int:test`, `idp:test`, `e2e:android`, `e2e:console`; `tools/vitest*.config.ts`; `tools/ci/functions-test.ts`; `tools/e2e-android.ts`; `tools/e2e-console.ts`; `apps/console/playwright.config.ts`; `e2e/maestro/launch.yaml`; `.githooks/pre-push`; `.github/workflows/pr-checks.yml` (jobs `unit`, `db`), on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete).
 
-TODO(docs): run every test layer.
+**Draft status.** Written from the scripts, their configuration and the CI workflow. **No test command was run** for this chapter, so no duration, test count or result below comes from a run. A statement that depends on a run says UNVERIFIED.
+
+## 8.1 The layers at a glance
+
+| Command                              | Layer (design 09 §4.1)                                                                                                         | Needs the stack (chapter 04)?           | Needs else                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- | ---------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`        | ESLint (no warning allowed); `tsc` for the packages, the app and the console                                                   | no                                      | `pnpm install`                                             |
+| `pnpm test`                          | Unit: Vitest in `packages/*`, `tools/` and the console, Jest (`jest-expo`) with React Native Testing Library in the app        | no                                      | gitleaks on the PATH for some `tools/` tests (section 8.2) |
+| `pnpm tokens:test`                   | The design tokens, including every contrast pair                                                                               | no                                      |                                                            |
+| `pnpm db:test`                       | Database: pgTAP through `supabase test db`                                                                                     | **yes**                                 |                                                            |
+| `pnpm functions:test`                | Edge Functions: `deno check`, `deno lint`, `deno test`                                                                         | no (it opens sockets on 127.0.0.1 only) | Deno at the pinned version                                 |
+| `pnpm int:test`                      | Integration: personas sign in through Keycloak and call the real RPCs, Realtime and push-token paths; the demo seed; the races | **yes**, with Keycloak (`pnpm dev:up`)  |                                                            |
+| `pnpm idp:test`                      | Sign-in claims, GoTrue and the two auth hooks against Keycloak                                                                 | **yes**, with Keycloak                  |                                                            |
+| `pnpm e2e:console`                   | Console end to end: Playwright and axe behind Caddy                                                                            | **yes**                                 | Docker, Playwright's browsers                              |
+| `pnpm e2e:android -- --suite <name>` | App end to end: Maestro flows                                                                                                  | the backend if the flow signs in        | an Android emulator or phone, a development build, Maestro |
+
+Design 09 §4.1 puts the integration tests under `tests/integration/`; as built, they are `*.int.test.ts` files next to the code they test under `tools/` (`tools/realtime`, `tools/push`, `tools/seed`, `tools/races`, `tools/keycloak`). The design table also lists the nightly, compose smoke, load and security layers, which have their own chapters of the deployment and security guides, not this one.
+
+## 8.2 Without the stack: the fast layers
+
+Nothing here starts Docker.
+
+```text
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm tokens:test
+```
+
+`pnpm test` runs the `test` script of every workspace package that has one (`pnpm -r --if-present test`): Vitest for `packages/*`, `tools/` and the console, Jest for the app. The app's and the console's scripts also collect coverage, and the Vitest configuration of `tools/` fails below 90 % lines and branches (design 09 §4.12 has the floors per area).
+
+**Some `tools/` tests run the real `gitleaks` binary** (for example `tools/checks/gitleaks-rules.test.ts` and `tools/seed/seed.test.ts`) and need it on the `PATH`. On a Linux or CI machine, `node tools/ci/fetch-tool.ts gitleaks` downloads the pinned build (SHA-256 checked) into `node_modules/.cache/tools/bin`, which you then add to the `PATH`; `pnpm setup:tools` installs every pinned tool once per user instead. Chapter 01 has the platform caveat: `tools/ci/versions.json` pins gitleaks for `linux-x64` only, so on Windows or macOS you install it by hand. A test that cannot find it fails (with an error about a missing report file, not about gitleaks) (UNVERIFIED: not run for this chapter).
+
+Before every push the repository's `pre-push` hook runs a scope of these checks (design 09 §2.7). Run the whole fast set yourself with:
+
+```text
+pnpm verify:fast
+```
+
+It is `lint`, `typecheck`, `test` and then the repository checks: `docs:check`, `env:check`, `profile-guard`, `compose-guard`, `tokens:check`, `i18n:check` and `migrations-order`. The hook runs it, or a narrower version for a push that only touches docs or packages; allow up to 10 minutes.
+
+## 8.3 With the stack: the database, the integration and the sign-in tests
+
+Start the backend first (chapter 04: `pnpm dev:up`). Then:
+
+```text
+pnpm db:test
+pnpm functions:test
+pnpm int:test
+pnpm idp:test
+```
+
+- **`pnpm db:test`** runs every `.sql` file of `supabase/tests/` with pgTAP. `database/` and `hooks/` are written by hand, one file per step; `rls/` and `rpc/` are **generated** from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` by `pnpm rls:gen` and never edited by hand (`pnpm rls:gen --check` fails on a stale file). Each file runs in its own rolled-back transaction, so a normal run leaves the database as it was; whether the demo data of chapter 05 survives a whole run was not tried (UNVERIFIED). If you need a clean state, run `pnpm demo:reset --target local` again afterwards.
+- **`pnpm functions:test`** needs Deno at the version `tools/ci/versions.json` pins: it refuses another version. `pnpm setup:tools` installs it (chapter 01).
+- **`pnpm int:test`** and **`pnpm idp:test`** both sign personas in through Keycloak, so the sidecar must be up. Each sets the sign-in allow-lists first (and `int:test` the Realtime tenant too) in its own set-up step, so a `pnpm db:reset` before them does no harm, and `int:test` runs one file at a time on purpose (its configuration sets `fileParallelism: false`), so the realm does not see a burst a phone would not send; the `idp:test` configuration says the same in a comment but does not set it, so its four files may run in parallel. They do need Keycloak running.
+
+CI runs the same commands in its `db` job: pgTAP, Deno, the integration suite and the sign-in tests, plus the console end-to-end run, on a fresh stack.
+
+## 8.4 The console end to end
+
+```text
+pnpm e2e:console
+```
+
+The stack must already run. The script reads only the stack's API URL and publishable key from `supabase status`, builds the console against them, serves the built files with Caddy in a container named `cousj-console-e2e` on **port 8088**, runs Playwright (`apps/console/e2e`: the response headers and the shell page so far) and stops the container. Port 8088 must be free: a local tile server on the same port would clash (design 01 §5.2.2 plans one; chapter 04 says it is not built). The specs check that the page sends no content-security-policy violation, run axe for accessibility, and check what the console stores in the browser (design 06 §13.3).
+
+By default only Chromium runs, as in CI pull requests; the nightly adds Firefox and WebKit through `CONSOLE_E2E_BROWSERS=chromium,firefox,webkit`. Playwright's browsers must be installed once: CI runs `pnpm --filter @cousj/console exec playwright install --with-deps <browsers>`; on a developer machine the same command without `--with-deps` is the likely form (UNVERIFIED: not run for this chapter).
+
+## 8.5 The app end to end
+
+```text
+pnpm e2e:android -- --suite launch
+```
+
+This runs the Maestro flows of `e2e/maestro` that carry the tag you name, on the running emulator or the connected phone. It needs the Android toolchain of design 01 §5.2.1, Maestro (`MAESTRO_BIN` if set, else the pinned 2.11.0 install under `%LOCALAPPDATA%\cousj-tools` on Windows, else `maestro` on the `PATH`; `docs/devices.md` has the setup), the development build installed, the Expo dev server up (`pnpm mobile:dev`) and `adb reverse tcp:8081 tcp:8081`. No usage report is sent to Maestro's maker (`MAESTRO_CLI_NO_ANALYTICS`, ADR 0007).
+
+**Only one flow exists**, `launch` (tags `launch` and `smoke`), and its own header says it cannot pass yet while the sign-in screens are missing (issue #184). The full set of flows of design 05 §19.2 is NOT BUILT. iOS has no local run: it is tested only on cloud simulators (the `ios-lane`), and nothing about iOS behaviour is claimed without a lane video.
+
+## 8.6 The whole suite
+
+```text
+pnpm verify
+```
+
+runs everything CI runs, locally: the fast layer, formatting, the PR-title check, the commands of section 8.3 (not the end-to-end runs), the security scans (Semgrep, OSV, `pnpm audit`, licences, gitleaks on the branch), the app and console builds, and the generated-file checks. It needs the full stack and the tools of chapter 01, takes much longer than `verify:fast`, and is meant to be run once per milestone or to reproduce a red `ci-ok`. The title check needs a pull-request title: `PR_TITLE="…" pnpm verify`, or `$env:PR_TITLE = '…'` in PowerShell. It was not run for this chapter.
+
+## 8.7 When a test fails
+
+- The deterministic layers (Vitest, Jest, pgTAP, Deno, integration) never retry: a failure is a real bug in the code or in the test (design 09 §4.11). Read the first failure, not the last.
+- Run only the failing file while you fix it: for Vitest, `pnpm --filter @cousj/tools exec vitest run <file>` (an integration file ends in `.int.test.ts`, which the default configuration leaves out: add `--config vitest.int.config.ts`, or `vitest.idp.config.ts` for the sign-in tests); for pgTAP, `pnpm db:test` runs every file, so a single file is run with `supabase test db <path>` through the pinned CLI (UNVERIFIED: not tried).
+- A `db:test` or `int:test` failure that is not about your change often means the stack is stale: `pnpm db:reset`, then `pnpm dev:up`, then the command again.
+- Chapter 09 collects the usual causes (memory, ports, name resolution).

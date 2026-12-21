@@ -99,6 +99,15 @@ const DETAIL = {
   },
 };
 
+/** An invite to me (the passenger), as get_ride_request answers it: the pin's point stays hidden until I accept. */
+const INVITE = {
+  ...DETAIL,
+  kind: 'invite',
+  note: null,
+  pickup: { label: 'Jal el Dib', point: null },
+  other_member: { ...MAYA, verified: false },
+};
+
 const T = (hhmm: string) => `2026-12-18T${hhmm}:00+00:00`;
 const stop = (seq: number, kind: string, label: string, lat: number) => ({
   seq,
@@ -389,7 +398,8 @@ describe('RequestRoute (M29)', () => {
   it.each([
     ['accepted', { ...DETAIL, status: 'accepted', decided_at: '2026-12-17T04:00:00+00:00' }],
     ['expired', { ...DETAIL, status: 'expired', decided_at: '2026-12-17T04:00:00+00:00' }],
-    ['an invite', { ...DETAIL, kind: 'invite' }],
+    ['an invite that is accepted', { ...INVITE, status: 'accepted', decided_at: T('04:00') }],
+    ['an invite that is withdrawn', { ...INVITE, status: 'withdrawn', decided_at: T('04:00') }],
   ])('a request that is %s shows the closed state and asks no quote', async (_name, detail) => {
     mockRespond = reads(detail);
     const rendered = renderRequest();
@@ -413,5 +423,99 @@ describe('RequestRoute (M29)', () => {
     expect(
       await screen.findByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' }),
     ).toBeOnTheScreen();
+  });
+
+  describe('an invite to me', () => {
+    // trip-quote's answer in mode invite: the numbers of the card and nothing to draw (S0-96).
+    beforeEach(() => {
+      mockQuote = () =>
+        Promise.resolve({
+          data: {
+            quote_id: QUOTE_ID,
+            expires_at: FUTURE,
+            route_version: 1,
+            detour_s: 240,
+            pickup_window: { from: '2026-12-18T05:29:00.000Z', to: '2026-12-18T05:33:00.000Z' },
+            arrival_at: '2026-12-18T06:20:00.000Z',
+            latest_arrival_at: '2026-12-18T06:30:00.000Z',
+            breaks_promise: false,
+            late_by_s: 0,
+            estimated: false,
+          },
+          error: null,
+        });
+    });
+
+    it("asks the passenger's invite quote, accepts with its id and never the late-risk answer, then opens the trip", async () => {
+      mockRespond = reads(INVITE, () => ok({ outcome: 'accepted', booking_id: BOOKING_ID }));
+      const rendered = renderRequest();
+      await Promise.resolve(rendered);
+      expect(
+        await screen.findByRole('header', { name: 'Maya Khoury invites you' }),
+      ).toBeOnTheScreen();
+      const accept = await readyAccept();
+      expect(mockQuotes).toHaveLength(1);
+      expect(mockQuotes[0]?.body).toEqual({ mode: 'invite', request_id: REQUEST_ID });
+      // The server's window, 05:29 – 05:33 UTC, is 07:29 – 07:33 in Beirut (UTC+2 in December); the promise is 08:30.
+      expect(screen.getByText(/Pickup 07:29.+07:33 · arrives by 08:30/u)).toBeOnTheScreen();
+      await fireEvent.press(accept);
+      await fireEvent.press(accept);
+      await waitFor(() => expect(rendered.getPathname()).toBe(`/trip/${TRIP_ID}`));
+      expect(answered('accept_ride_request')).toHaveLength(1);
+      expect(answered('accept_ride_request')[0]?.args).toEqual({
+        p_request_id: REQUEST_ID,
+        p_route_quote_id: QUOTE_ID,
+        p_ack_late_risk: false,
+        p_client_request_id: '00000001-0000-4000-8000-000000000000',
+      });
+      // No map: the driver's trip is not read for a passenger's invite.
+      expect(answered('get_trip')).toHaveLength(0);
+    });
+
+    it('an accept that comes back invite_stale shows the invite closed, with its own words', async () => {
+      mockRespond = reads(INVITE, () => ok({ outcome: 'invite_stale' }));
+      const rendered = renderRequest();
+      await Promise.resolve(rendered);
+      await fireEvent.press(await readyAccept());
+      expect(
+        await screen.findByText(/The trip changed, so this invite is no longer open/),
+      ).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+      expect(answered('accept_ride_request')).toHaveLength(1);
+      expect(rendered.getPathname()).toBe(`/request/${REQUEST_ID}`);
+    });
+
+    it.each(['expired', 'unavailable'])(
+      'an accept that comes back %s shows the closed state',
+      async (outcome) => {
+        mockRespond = reads(INVITE, () => ok({ outcome }));
+        const rendered = renderRequest();
+        await Promise.resolve(rendered);
+        await fireEvent.press(await readyAccept());
+        expect(await screen.findByText('This request is no longer open.')).toBeOnTheScreen();
+      },
+    );
+
+    it('declines without waiting for a quote, then goes back to the Requests tab', async () => {
+      mockQuote = () => new Promise(() => undefined);
+      mockRespond = reads(INVITE, () => ok({ request_id: REQUEST_ID, status: 'declined' }));
+      const rendered = renderRequest();
+      await Promise.resolve(rendered);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Decline' }));
+      await waitFor(() => expect(rendered.getPathname()).toBe('/requests'));
+      expect(answered('decline_ride_request')).toHaveLength(1);
+      expect(answered('accept_ride_request')).toHaveLength(0);
+    });
+
+    it('a refused quote keeps Accept off and shows Try again, which asks once more', async () => {
+      mockQuote = () => Promise.resolve({ data: null, error: new TypeError('offline') });
+      mockRespond = reads(INVITE);
+      const rendered = renderRequest();
+      await Promise.resolve(rendered);
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
+      await fireEvent.press(retry);
+      await waitFor(() => expect(mockQuotes).toHaveLength(2));
+    });
   });
 });

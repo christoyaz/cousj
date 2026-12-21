@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(100);
+select plan(132);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.passenger_requests'::regclass), 'RLS is enabled on public.passenger_requests');
 select tests.check_select('anon', 'public.passenger_requests', 'true', false, 'anon reads no row of public.passenger_requests');
@@ -56,6 +56,38 @@ select tests.check_select('U-NEW', 'public.passenger_requests', 'id = ''a3200000
 select tests.check_select('U-BAN', 'public.passenger_requests', 'id = ''a3200000-0000-4000-8000-000000000003''', false, 'U-BAN reads nothing of r3 of public.passenger_requests');
 select tests.check_select('MOD', 'public.passenger_requests', 'id = ''a3200000-0000-4000-8000-000000000003''', false, 'MOD reads nothing of r3 of public.passenger_requests');
 select tests.check_select('ADM', 'public.passenger_requests', 'id = ''a3200000-0000-4000-8000-000000000003''', false, 'ADM reads nothing of r3 of public.passenger_requests');
+select matches(tests.call_as('anon', $$select pin from public.passenger_requests where false$$), '^42501:', 'anon may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-DRV', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-DRV may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-ACC', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-ACC may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-REQ', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-REQ may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-INV', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-INV may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-PIN', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-PIN may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-UNR', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-UNR may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-BLK', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-BLK may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-SUS', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-SUS may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-PAST', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-PAST may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-CXL', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-CXL may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-NEW', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-NEW may not select public.passenger_requests.pin');
+select matches(tests.call_as('U-BAN', $$select pin from public.passenger_requests where false$$), '^42501:', 'U-BAN may not select public.passenger_requests.pin');
+select matches(tests.call_as('MOD', $$select pin from public.passenger_requests where false$$), '^42501:', 'MOD may not select public.passenger_requests.pin');
+select matches(tests.call_as('ADM', $$select pin from public.passenger_requests where false$$), '^42501:', 'ADM may not select public.passenger_requests.pin');
+select matches(tests.call_as('svc', $$select pin from public.passenger_requests where false$$), '^42501:', 'svc may not select public.passenger_requests.pin');
+select matches(tests.call_as('anon', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'anon may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-DRV', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-DRV may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-ACC', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-ACC may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-REQ', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-REQ may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-INV', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-INV may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-PIN', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-PIN may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-UNR', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-UNR may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-BLK', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-BLK may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-SUS', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-SUS may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-PAST', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-PAST may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-CXL', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-CXL may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-NEW', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-NEW may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('U-BAN', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'U-BAN may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('MOD', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'MOD may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('ADM', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'ADM may not select public.passenger_requests.pin_label');
+select matches(tests.call_as('svc', $$select pin_label from public.passenger_requests where false$$), '^42501:', 'svc may not select public.passenger_requests.pin_label');
 select ok(tests.no_write_privilege('public.passenger_requests'), 'anon, authenticated and service_role hold no write privilege on public.passenger_requests, truncate and column grants included (02 DM-1)');
 select matches(tests.call_as('anon', tests.write_sql('insert', 'public.passenger_requests')), '^42501:', 'anon may not insert on public.passenger_requests');
 select matches(tests.call_as('U-DRV', tests.write_sql('insert', 'public.passenger_requests')), '^42501:', 'U-DRV may not insert on public.passenger_requests');

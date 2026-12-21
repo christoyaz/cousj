@@ -4,7 +4,7 @@
 // get_trip is read through useTrip (a fake here; its page goes through the real parsePassengerTrip); every other
 // call goes to a fake Supabase client.
 import { parsePassengerTrip } from '@cousj/schemas';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripDayRoute } from '../screens/TripDayRoute';
 
@@ -26,6 +26,13 @@ jest.mock('expo-crypto', () => ({
   },
 }));
 jest.mock('../useNow', () => ({ useNow: () => mockNow }));
+// The live refresh joins trip:<id> (useTripTopic.test.tsx); here the test fires its callback.
+let mockTopicChanged: (() => void) | undefined;
+jest.mock('../useTripTopic', () => ({
+  useTripTopic: (_tripId: string, onChanged: () => void) => {
+    mockTopicChanged = onChanged;
+  },
+}));
 jest.mock('../useTrip', () => ({
   useTrip: () => ({ query: { status: 'ready', trip: mockTrip }, refetch: mockRefetch }),
 }));
@@ -164,6 +171,7 @@ beforeEach(() => {
   mockCalls.length = 0;
   mockPush.mockClear();
   mockRefetch.mockClear();
+  mockTopicChanged = undefined;
   mockKeys = 0;
   mockNow = at('07:00');
   mockTrip = page();
@@ -202,6 +210,13 @@ describe('TripDayRoute for a booked passenger', () => {
     expect(await screen.findByText('Leaves CST 07:25')).toBeOnTheScreen();
     expect(screen.getByText('Your drop-off')).toBeOnTheScreen();
     expect(screen.queryByText('Your pickup')).not.toBeOnTheScreen();
+  });
+
+  it('reads the trip again when the trip topic says it changed', async () => {
+    await renderWithI18n(<TripDayRoute />);
+    expect(mockRefetch).not.toHaveBeenCalled();
+    await act(() => mockTopicChanged?.());
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 
   it("« I'm on board » sends one fresh event id and reads the trip again", async () => {

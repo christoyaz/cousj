@@ -90,7 +90,7 @@ select is(pg_temp.ids('U-DRV', pg_temp.k('t2')), '{}'::text[], 'T2 to CSM finds 
 
 -- The row: an area, the name and verified, the needed time and the note; never the point or the label (S0-96).
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.search('U-DRV', pg_temp.k('t1')) #> '{ok,0}') as k),
-  array['area', 'est_detour_s', 'needed_at', 'note', 'passenger', 'passenger_request_id', 'time_delta_s', 'time_kind'],
+  array['area', 'est_detour_s', 'invited', 'needed_at', 'note', 'passenger', 'passenger_request_id', 'time_delta_s', 'time_kind'],
   'each row carries exactly these keys: no pin, no label, no id of the person');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.search('U-DRV', pg_temp.k('t1')) #> '{ok,0,passenger}') as k),
   array['first_name', 'last_name', 'verified'], 'the passenger is the name and verified only (T-ONB-1: no role, badge or faculty)');
@@ -326,9 +326,9 @@ select is((select e - 'area' - 'est_detour_s' from jsonb_array_elements(pg_temp.
            where e ->> 'passenger_request_id' = pg_temp.k('r2')::text),
   (select jsonb_build_object('passenger_request_id', p.id,
      'passenger', jsonb_build_object('first_name', pr.first_name, 'last_name', pr.last_name, 'verified', true),
-     'time_kind', p.time_kind, 'needed_at', p.needed_at, 'note', 'Two bags', 'time_delta_s', 300)
+     'time_kind', p.time_kind, 'needed_at', p.needed_at, 'note', 'Two bags', 'time_delta_s', 300, 'invited', false)
    from public.passenger_requests as p join public.profiles as pr on pr.id = p.passenger_id where p.id = pg_temp.k('r2')),
-  'R2''s row: the name and verified true, the kind, the needed time, the note and the 5 min delta');
+  'R2''s row: the name and verified true, the kind, the needed time, the note, the 5 min delta and invited false');
 update public.profiles set verified_at = null where id = pg_temp.uid('U-PIN');
 update public.passenger_requests set note = null where id = pg_temp.k('r2');
 

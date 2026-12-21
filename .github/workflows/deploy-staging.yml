@@ -1,0 +1,85 @@
+# deploy-staging (design 01 §5.4.5, 09 §5.7; B16b; ADR 0020): puts main's head on the staging host after every
+# change to main, until the student's rc.1 tag (the student's choice of Tue 15 Dec 2026: automatic; the safety
+# net is infra/scripts/deploy.sh's preflight, smoke test and rollback). It runs on:
+# - a push to main: every landing is one (the merge queue's merge, or a merge clicked on GitHub). land.yml only
+#   enqueues, with the lander App's token, and sends nothing (ADR 0020);
+# - a manual dispatch, for main's head or an older commit of main (deploy.sh refuses any other commit).
+# The job log shows deploy.sh's and smoke.sh's own lines: the PASS or FAIL name of each smoke check, never a value.
+# No step checks out or runs repository code: the runner only asks the host, over SSH, to deploy one commit.
+# The key it uses can run nothing but deploy.sh (a forced command; docs/runbooks/staging-host.md), and the
+# `staging` environment holds it with the host's name and pinned host key.
+name: deploy-staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "A commit of main (40 hex characters); empty for main's head"
+        required: false
+        default: ''
+
+permissions: {}
+
+# One deploy at a time, in order; a deploy already running is never cancelled halfway.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # STAGING_DEPLOY (a repository variable, not a secret) is set to `on` by the student once the host is
+    # ready (B16c); until then every run is skipped, so no merge waits on an approval for a host not there.
+    # The staging environment also allows the branch main only (runbook step 13): this condition cannot stop a
+    # copy of the workflow edited on another branch, the environment's branch rule does.
+    if: >-
+      vars.STAGING_DEPLOY == 'on' &&
+      github.repository == 'christoyaz/cousj' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    permissions:
+      contents: read # main's head commit
+    steps:
+      - name: The commit to deploy
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PUSHED_SHA: ${{ github.sha }}
+          ASKED_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == push ]]; then
+            sha="$PUSHED_SHA"
+          elif [[ "$EVENT" == workflow_dispatch && -n "$ASKED_SHA" ]]; then
+            sha="$ASKED_SHA"
+          else
+            sha="$(gh api "repos/$GH_REPO/commits/main" --jq .sha)"
+          fi
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "not a 40-character commit: refusing"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $sha"
+
+      - name: Deploy it on the host (preflight, smoke test and rollback run there)
+        id: deploy
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ -n "$STAGING_SSH_KEY" && -n "$STAGING_HOST" && -n "$STAGING_KNOWN_HOSTS" ]] ||
+            { echo 'the staging environment lacks STAGING_SSH_KEY, STAGING_HOST or STAGING_KNOWN_HOSTS'; exit 1; }
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          umask 077
+          printf '%s\n' "$STAGING_SSH_KEY" > "$dir/key"
+          printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$dir/known_hosts"
+          ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=30 "deploy@$STAGING_HOST" "deploy $SHA"

@@ -1,0 +1,5 @@
+# EDGE_TLS_MODE=files (01 §7.4): STI's own certificate, no ACME. The operator puts the full chain (leaf first,
+# cross-certificate included) and the key in $COUSJ_DATA_DIR/certs; compose mounts that folder read-only at
+# /certs. One pair serves every name, so it must cover api, console, tiles and www (and idp on staging):
+# preflight.sh checks that. The pair is read when Caddy starts: a renewed certificate takes a restart.
+tls /certs/fullchain.pem /certs/privkey.pem

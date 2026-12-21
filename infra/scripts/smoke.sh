@@ -14,6 +14,9 @@ domain="$(env_get PUBLIC_BASE_DOMAIN)"
 key="$(env_get SUPABASE_PUBLISHABLE_KEY)"
 idp="$(env_get CADDY_IDP_SITE)"
 app_env="$(env_get APP_ENV)"
+# Read once: request() runs dozens of times and each env_get is a process start (01 §7.4).
+tls_mode="$(env_get EDGE_TLS_MODE)"
+bind="$(env_get EDGE_BIND_ADDRESS)"
 failures=0
 
 pass() { printf 'PASS %s\n' "$1"; }
@@ -22,15 +25,22 @@ fail() {
   failures=$((failures + 1))
 }
 
-# request HOST PATH [CURL ARGS...]: status line, headers and body of an HTTPS call to this host's Caddy.
+# request HOST PATH [CURL ARGS...]: status line, headers and body of an HTTPS call to this host's Caddy (on its bind
+# address when EDGE_BIND_ADDRESS names one, which Docker then publishes on that address alone); in the http
+# mode (01 §7.4) a plain HTTP call to its bind address on port 80, the only way the WAF reaches it.
 request() {
   local host="$1" path="$2"
   shift 2
-  curl -sS --max-time 15 --resolve "$host:443:127.0.0.1" -D - "$@" "https://$host$path" 2>/dev/null
+  if [[ "$tls_mode" == http ]]; then
+    curl -sS --max-time 15 --resolve "$host:80:$bind" -D - "$@" "http://$host$path" 2>/dev/null
+  else
+    curl -sS --max-time 15 --resolve "$host:443:${bind:-127.0.0.1}" -D - "$@" "https://$host$path" 2>/dev/null
+  fi
 }
 status_of() { head -n 1 <<<"$1" | tr -d '\r' | awk '{print $2}'; }
 has_header() { grep -qi "^$2:" <<<"$1"; }
-sql() { compose "$RELEASE" exec -T db psql -X -At -U supabase_admin -d postgres -c "$1" 2>/dev/null; }
+sql() { sql_as supabase_admin "$1"; }
+sql_as() { compose "$RELEASE" exec -T db psql -X -At -U "$1" -d postgres -c "$2" 2>/dev/null; }
 
 # Caddy may still be fetching a certificate on a first deploy: wait for /healthz, two minutes by default.
 health="$(request "api.$domain" /healthz)"
@@ -117,6 +127,47 @@ if [[ "$(sql "select current_setting('app.env', true)")" == "$app_env" ]]; then
   pass 'app.env matches APP_ENV'
 else
   fail 'app.env does not match APP_ENV'
+fi
+
+# 01 §14.1, AR-7: both parameter limits are 0 in the running server (pg_settings reports the base unit, so a
+# value of 0 reads "0"), so no slow-query or error line prints a bind value such as a coordinate or a name; and
+# no role or database overrides either limit (a limit is settable per role and per database, which this session's
+# pg_settings would not show). The answer is "<limits at 0>,<overrides>", wanted "2,0".
+param_check="$(sql "select (select count(*) from pg_settings
+    where name in ('log_parameter_max_length', 'log_parameter_max_length_on_error') and setting = '0')
+  || ',' || (select count(*) from pg_db_role_setting
+    where array_to_string(setconfig, ',') ilike '%log_parameter_max_length%')")"
+if [[ "$param_check" == 2,0 ]]; then
+  pass 'Postgres logs no query parameters'
+else
+  fail 'Postgres logs query parameters (log_parameter_max_length*)'
+fi
+
+# 01 §14.1: in the running server slow queries are logged from 1 s (log_min_duration_statement), DDL statements are
+# logged (log_statement, the image's own value), the sessions of the postgres database log at level LOG (the
+# database setting deploy.sh makes; the server itself keeps upstream's fatal, so the init scripts' passwords are
+# never written), and auto_explain is off (its plans show bound values). Asked as the role the migrations run as: the image sets
+# log_statement=none for supabase_admin, supabase_auth_admin and supabase_storage_admin (their statements may hold
+# a password), so supabase_admin's session would show none. The only role or database overrides of these settings
+# allowed are that log_statement=none on those three roles and log_min_messages=log on the postgres database. The
+# answer is "<settings right>,<other overrides>", wanted "5,0".
+log_check="$(sql_as postgres "select (select count(*) from pg_settings
+    where (name = 'log_min_duration_statement' and setting = '1000')
+       or (name = 'log_statement' and setting = 'ddl')
+       or (name = 'log_min_messages' and setting = 'log')
+       or (name = 'auto_explain.log_parameter_max_length' and setting = '0')
+       or (name = 'auto_explain.log_min_duration' and setting = '-1'))
+  || ',' || (select count(*) from pg_db_role_setting s
+    left join pg_roles r on r.oid = s.setrole
+    left join pg_database d on d.oid = s.setdatabase, unnest(s.setconfig) c
+    where c ~* '^(log_statement|log_min_duration_statement|log_min_messages|auto_explain\\.log_parameter_max_length|auto_explain\\.log_min_duration)='
+      and not (c = 'log_statement=none'
+        and coalesce(r.rolname, '') in ('supabase_admin', 'supabase_auth_admin', 'supabase_storage_admin'))
+      and not (c = 'log_min_messages=log' and s.setrole = 0 and coalesce(d.datname, '') = 'postgres'))")"
+if [[ "$log_check" == 5,0 ]]; then
+  pass 'Postgres logs slow queries and DDL statements'
+else
+  fail 'Postgres does not log slow queries and DDL (01 §14.1)'
 fi
 
 net_open="$(sql "select count(*) from (values ('anon'), ('authenticated')) r(role)

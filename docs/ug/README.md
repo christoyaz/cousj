@@ -20,6 +20,10 @@ The brief asks for _un guide utilisateur_ (a user guide). This guide is for memb
 
 Chapters 07 and 08 (the moderator and administrator chapters) moved to the Administration & moderation guide on Wed 7 Oct 2026 (ADD-DOC-ADMIN). Their two numbers stay reserved, so the other chapter numbers do not change.
 
+## Status
+
+Chapters 01 to 04 (the core loop) have a first draft, written on Fri 18 Dec 2026 from the screens and strings on `main` and from the designs; no device was used. Each says in a status box what is built and what is not yet. Chapters 05 (safety and privacy), 06 (extras) and 09 (FAQ) have a first draft, written the same day in the same way: 05 says which parts are built (the Privacy centre, Consents, Settings, Help) and which are not (Block, Report, Download my data, Delete my account, Emergency); 06 has no how-to section yet because no extra is built; 09 repeats the six questions of the in-app help page and adds more.
+
 ## French « Synthèse »: the member quick-start
 
 [synthese.fr.md](synthese.fr.md) is the French member quick-start (1–2 pages). The PDF template places it after the title page, and it is also built on its own as `CoUSJ-Demarrage-rapide-v<version>.pdf` (09 §9.2, §9.4). It is written when the guide is finished (B109) and checked against it at sign-off. A full French edition of this guide is added only if AT-4 fires (USJ requires French; 09 §9.4, `BUILD-STEPS.md` AT-4).

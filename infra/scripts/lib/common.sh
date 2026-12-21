@@ -107,6 +107,10 @@ compose() {
   local release="$1"
   shift
   # The release folder is named by its commit; ops-health reports it (01 §14.5).
-  COUSJ_RELEASE="${release##*/}" docker compose --project-name cousj --env-file "$ENV_FILE" \
-    -f "$release/infra/compose/docker-compose.yml" "$@"
+  # The edge sites are http:// addresses in the http mode only (01 §7.4). Set here, empty or not, so the shell wins over
+  # a value in the environment file (preflight refuses a typed one): Caddy's template reads it, compose passes it.
+  local scheme=''
+  [[ "$(env_get EDGE_TLS_MODE)" == http ]] && scheme='http://'
+  EDGE_SITE_SCHEME="$scheme" COUSJ_RELEASE="${release##*/}" docker compose --project-name cousj \
+    --env-file "$ENV_FILE" -f "$release/infra/compose/docker-compose.yml" "$@"
 }

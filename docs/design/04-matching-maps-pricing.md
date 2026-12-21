@@ -661,8 +661,8 @@ await Location.startLocationUpdatesAsync(LIVE_TASK, {
 | Capacity | Supabase Free: 200 concurrent connections and 100 msg/s, so about 40–50 shared trips at once; a self-hosted stack has no plan quota [V, research 09 §3.3] |
 
 ### 5.5 RLS on `realtime.messages` (section 02 §7.2 owns the SQL)
-- `SELECT` on topics `live:*` when `private.rls_can_watch_live(private.topic_uuid(topic))`; `INSERT` when `private.rls_can_send_live(…)`. Each policy checks its own topic prefix, because policies are OR-combined and a chat policy must never open a `live:` topic [research 09 §3.2]. No staff branch.
-- pgTAP matrix: accepted passenger ✓; pending, declined or cancelled passenger ✗; another trip's passenger ✗; driver send ✓; stranger ✗; admin ✗; expired session ✗; malformed topic ✗.
+- `SELECT` on topics `live:*` when `private.rls_live_topic(topic)`: `private.rls_can_watch_live` (a confirmed or boarded passenger while the session is active) and no block between the viewer and the driver, in either direction, or the driver sending; `INSERT` when `private.rls_can_send_live(…)`. Each policy checks its own topic prefix, because policies are OR-combined and a chat policy must never open a `live:` topic [research 09 §3.2]. No staff branch.
+- pgTAP matrix: confirmed or boarded passenger ✓; a passenger blocked by the driver, or who blocked the driver ✗; pending, declined or cancelled passenger ✗; another trip's passenger ✗; driver send ✓; stranger ✗; admin ✗; expired session ✗; malformed topic ✗.
 
 ### 5.6 Live ETA
 Inside the driver's task, every `live.eta_refresh_s` (60 s) or after moving `live.eta_refresh_move_m` (500 m), `POST eta-live {session_id, pos: {lng, lat} (5 dp), remaining_seqs}`:
@@ -756,7 +756,7 @@ The student chose "Core: detected live" (S0-58): the detector, the `geofence` so
 | Situation | What happens |
 |---|---|
 | The driver never started sharing | no geofence; the driver's "Arrived" tap is the evidence; reminder at planned arrival + 30 min (03); auto-close at + 2 h → `not_measured` |
-| Sharing stopped mid-trip (battery, app killed) | passengers see "Last position … ago" (§5.7; was "Sharing paused" until S0-58); on next open the driver's app shows a sticky "Trip in progress — tap Arrived when you arrive"; the tap is the evidence |
+| Sharing stopped mid-trip (battery, app killed) | passengers see "Last position … ago" (§5.7; was "Sharing paused" until S0-58); on next open the driver's app shows a sticky "Trip in progress — tap Arrived when you arrive"; the tap is the evidence. *As built Fri 18 Dec 2026, B38a client part 7: in a started trip with nothing shared, M36 also shows a tappable strip, « You're not sharing your position — Tap to share it with your passengers »; only that tap shares again (the consent asked first if it is due, §5.1), and the reason sharing last stopped by itself stays on the screen until the driver's next tap, even after they left it* |
 | OS permission revoked mid-trip | as "never started" from that moment |
 | No fix with accuracy ≤ 50 m inside the campus | no geofence event; the local prompt still appears at the first inside fix with accuracy ≤ 100 m, and its tap is a `driver_tap` |
 | Network lost at arrival | the event waits in a small durable queue on the device (kind, trip, `client_event_id`, `client_ts`, buckets; **no coordinates**) and is replayed; the contest window starts at `received_at` |

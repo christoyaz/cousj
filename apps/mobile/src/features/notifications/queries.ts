@@ -5,7 +5,9 @@
 // keep their dot for this visit. markAllSeen marks every unread row read (`mark_notifications_read('all')`),
 // once per visit and best effort, never before the newest page has answered. useBellCount reads
 // get_unread_counts for Home's bell. The calls and their parsing are @cousj/api-client's; a client that
-// throws reads as the `unknown` error.
+// throws reads as the `unknown` error. Both read again when the shell hears a notification.created, or joins the
+// user: topic (lib/notification-signal, useNotificationTopic): the inbox open on the screen takes the new rows in
+// front of the ones it holds, and marks them read as it did the rest, since the member sees them.
 import {
   getUnreadCounts,
   listNotifications,
@@ -19,6 +21,7 @@ import {
 } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
+import { useNotificationTick } from '../../lib/notification-signal';
 
 /** 05 §6.1's limit: a call that has not answered in 10 s is aborted and reads as `timeout`. */
 export const INBOX_TIMEOUT_MS = 10_000;
@@ -118,6 +121,10 @@ export function useInbox(client: InboxClient): InboxQuery {
   // markAllSeen was called in this visit; the mark was sent.
   const wanted = useRef(false);
   const marked = useRef(false);
+  // The visit's first mark waits for a read of the newest page again (see `refresh`): markAllSeen sends nothing meanwhile.
+  const firstPending = useRef(false);
+  // Counts the replacements of the held rows; an older page asked for before one is dropped when it answers.
+  const replaced = useRef(0);
 
   // Sends the mark once, when it is wanted. Not tied to the mount: leaving the inbox at once still marks it
   // read. Its outcome is not shown.
@@ -135,14 +142,67 @@ export function useInbox(client: InboxClient): InboxQuery {
     setState(next);
   }, []);
 
+  // The newest page again, its rows not yet held put in front of the held ones (a notification came in while the
+  // inbox is open); older pages already loaded stay as they are. A failed read changes nothing: the next signal,
+  // or the next visit, reads again. Rows that came in are marked read, as the visit's first mark did for the rest.
+  // `first`: the visit's mark is still unsent (the signal came while the page loaded); it goes only once this read
+  // has answered, for the reason `shown` gives, whatever the answer was.
+  const refresh = useCallback(
+    (run: Life, first = false) => {
+      void timed((signal) => listNotifications(client, {}, signal), run).then(({ data }) => {
+        // The run ended (closed, or a new client began): the close, or the new run's page, sends the mark.
+        if (run.ended) return;
+        if (first) firstPending.current = false;
+        const held = current.current;
+        const fresh =
+          data === null || held.kind !== 'ready'
+            ? []
+            : data.notifications.filter(
+                (notification) => !held.notifications.some((known) => known.id === notification.id),
+              );
+        if (data !== null && held.kind === 'ready' && fresh.length > 0) {
+          // A whole page of new rows with more behind it: rows between it and the held ones could be missed, so
+          // the newest page replaces the held ones (the member scrolls for the older ones again).
+          const gap = data.hasMore && fresh.length === data.notifications.length;
+          if (gap) replaced.current += 1;
+          put(
+            run,
+            gap
+              ? {
+                  ...held,
+                  notifications: data.notifications,
+                  hasMore: true,
+                  loadingOlder: false,
+                  olderError: null,
+                }
+              : { ...held, notifications: [...fresh, ...held.notifications] },
+          );
+          if (!run.ended) marked.current = false;
+        }
+        if (first || fresh.length > 0) mark();
+      });
+    },
+    [client, mark, put],
+  );
+  // A signal that came while the newest page was still loading: the page may have missed that row.
+  const stale = useRef(false);
+
   // Puts the newest page's state. The mark waits for a ready page: sent while the page loads, it could reach
   // the server first and the page would come back with every row read, so no dot would show.
   const shown = useCallback(
     (run: Life, next: InboxQueryState) => {
       put(run, next);
-      if (!run.ended && next.kind === 'ready') mark();
+      if (!run.ended && next.kind === 'ready') {
+        // A signal came while this page loaded: it may have missed that row, so the page is read again before the
+        // mark goes, or the missed row could come back already read.
+        if (stale.current) {
+          stale.current = false;
+          firstPending.current = true;
+          refresh(run, true);
+        } else mark();
+      }
     },
-    [mark, put],
+    [mark, put, refresh],
   );
 
   // The newest page's state; the caller puts it, from the answer's callback.
@@ -165,6 +225,7 @@ export function useInbox(client: InboxClient): InboxQuery {
   useEffect(() => {
     const run = begin();
     life.current = run;
+    firstPending.current = false;
     void newest(run).then((next) => shown(run, next));
     return () => end(run);
   }, [newest, shown]);
@@ -172,6 +233,17 @@ export function useInbox(client: InboxClient): InboxQuery {
   useEffect(() => {
     markOnClose.current = mark;
   }, [mark]);
+
+  // A new notification came in (or the user: topic joined again): read the newest page again once the held one
+  // is shown. While the page loads, or after it failed, the signal is kept for the page that is shown next.
+  const tick = useNotificationTick();
+  const seenTick = useRef(tick);
+  useEffect(() => {
+    if (seenTick.current === tick) return;
+    seenTick.current = tick;
+    if (current.current.kind === 'ready') refresh(life.current);
+    else stale.current = true;
+  }, [tick, refresh]);
 
   // Only when the inbox closes (a new client starts a new page instead): a mark still waiting goes now, as
   // the page in flight has just been aborted.
@@ -191,11 +263,12 @@ export function useInbox(client: InboxClient): InboxQuery {
     const last = now.notifications[now.notifications.length - 1];
     if (last === undefined) return;
     const run = life.current;
+    const generation = replaced.current;
     put(run, { ...now, loadingOlder: true, olderError: null });
     void timed((signal) => listNotifications(client, { before: last.id }, signal), run).then(
       ({ data, error }) => {
         const held = current.current;
-        if (held.kind !== 'ready') return;
+        if (held.kind !== 'ready' || generation !== replaced.current) return;
         const settled = { ...held, loadingOlder: false };
         if (data !== null) {
           put(run, {
@@ -215,7 +288,7 @@ export function useInbox(client: InboxClient): InboxQuery {
 
   const markAllSeen = useCallback(() => {
     wanted.current = true;
-    if (current.current.kind === 'ready') mark();
+    if (current.current.kind === 'ready' && !firstPending.current) mark();
   }, [mark]);
 
   return { state, retry, loadOlder, markAllSeen };
@@ -245,6 +318,15 @@ export function useBellCount(client: UnreadCountsClient): BellCount {
     read(run);
     return () => end(run);
   }, [read]);
+
+  // A new notification came in (or the user: topic joined again): the count is read again.
+  const tick = useNotificationTick();
+  const seenTick = useRef(tick);
+  useEffect(() => {
+    if (seenTick.current === tick) return;
+    seenTick.current = tick;
+    read(life.current);
+  }, [tick, read]);
 
   const refetch = useCallback(() => {
     read(life.current);

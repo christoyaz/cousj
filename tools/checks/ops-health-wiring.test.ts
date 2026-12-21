@@ -24,6 +24,31 @@ describe('ops-health wiring', () => {
     );
   });
 
+  it("the functions container sees the backup job's status folder, read-only, and nothing else of the host (B17)", () => {
+    const compose = read('infra/compose/docker-compose.cousj.yml');
+    const functions = compose.slice(compose.indexOf('\n  functions:'), compose.indexOf('\n  db:'));
+    expect(functions).toContain('      - ${COUSJ_DATA_DIR:?}/status:/home/deno/status:ro,z');
+    expect(functions).toContain('      COUSJ_STATUS_DIR: /home/deno/status');
+    // the backups folder holds database dumps: it is never mounted into a function
+    const code = functions.replace(/^\s*#.*$/gm, '');
+    expect(code).not.toMatch(/backups|COUSJ_ROOT|\/opt\/cousj/);
+    const mounts = functions.split('\n').filter((line) => /^\s+- \$\{COUSJ_DATA_DIR/.test(line));
+    expect(mounts).toHaveLength(2);
+    for (const mount of mounts) expect(mount).toMatch(/:ro,z$/);
+  });
+
+  it('deploy.sh makes the status folder, and the writer and the reader use the same two names', () => {
+    expect(read('infra/scripts/deploy.sh')).toMatch(
+      /mkdir -p "\$data_dir"\/\{[a-z,-]*\bstatus\b[a-z,-]*\}/,
+    );
+    const writer = read('infra/scripts/backup.sh');
+    expect(writer).toContain('status_put "$status_dir" backup_ok "$stamp"');
+    expect(read('infra/scripts/lib/backup.sh')).toContain('status_put "$dir" disk ');
+    const reader = read('supabase/functions/ops-health/host.ts');
+    expect(reader).toContain("text('backup_ok')");
+    expect(reader).toContain("text('disk')");
+  });
+
   it('the local function environment lists the token by name only', () => {
     expect(read('supabase/functions/.env.example')).toMatch(/^OPS_HEALTH_TOKEN=$/m);
   });

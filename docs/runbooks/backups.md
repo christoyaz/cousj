@@ -18,7 +18,7 @@
 2. **A private container.** In the account: Data storage, Containers, New container, name `cousj-backups`, access
    level Private.
 3. **The credential: a SAS token for that one container** (a storage account needs no Entra object for this). In the
-   portal, open the container `cousj-backups`, then Settings, Shared access tokens. Signing method: **Account key**
+   portal, open the container `cousj-backups`, then Settings, Shared access tokens. Signing method: **Account key**, signing key `key1`, stored access policy left empty
    (not "User delegation key", which needs Entra). Permissions: Read, Add, Create, Write, Delete, List. Expiry: 1 March
    2027 or later (the competition ends 18 January 2027). Allowed protocols: HTTPS only. Click "Generate SAS token and
    URL" and copy the **Blob SAS token** (the first box, `sp=…&sig=…`, not the URL). It goes only into the host file
@@ -76,8 +76,10 @@ seconds)`; write N in the password manager's note for this entry (the restore ti
 
 - `sudo cat /opt/cousj/backups/backup_ok` shows last night's time. The file is written last: only after restic
   saved the snapshot, applied the retention and, on Sundays, checked a sample. A stale time therefore means a failed
-  step. Look at it weekly until the `ops-health` check reads it. `journalctl -u cousj-backup --since yesterday` shows a
-  failed run's reason, with no secret in it.
+  step. `ops-health` reads a copy of it (and the disk use) from `/opt/cousj/data/status/`
+  (`backup_ok` and `disk`, world-readable, mounted read-only into the functions container): a backup older than 26 hours or a disk
+  above 80 % turns the watchdog red, and so does a host that has never made a backup, until the first one.
+  `journalctl -u cousj-backup --since yesterday` shows a failed run's reason, with no secret in it.
 - Monthly: step 7 again (the deploy also installs a monthly drill timer once the scripts are on the host). Sundays, the job itself runs `restic check` on a 5 % sample.
 - Retention is 7 daily and 4 weekly snapshots (about 28 days, inside the 30 days of design 01 §13.1); the job prunes them.
 
@@ -125,6 +127,8 @@ database restore_<time>"` when done.
 ## Rollback
 
 - Stop backups: `sudo systemctl disable --now cousj-backup.timer`. Nothing else changes.
-- Replace the credential: make a new SAS (step 3), put it in `/opt/cousj/.env`, run step 6. Then delete the old
-  SAS's access policy or rotate the account key in Azure.
+- Replace the credential: make a new SAS (step 3) with the **other** signing key (key2 if the old one used key1),
+  put it in `/opt/cousj/.env`, run step 6. Then rotate the old key in Azure (Security + networking, Access keys,
+  Rotate key beside key1): the old SAS stops working (anything else that uses key1 stops too; nothing in CoUSJ does). A SAS made in the portal's Shared access tokens has no stored
+  access policy, so there is none to delete; without a rotation it stays valid until its expiry.
 - Delete everything: delete the container in Azure. A new first backup then starts a fresh repository.

@@ -263,8 +263,8 @@ select is(pg_temp.store(pg_temp.iq2(jsonb_build_object('shifts', jsonb_build_arr
   'a shift''s stop id is lower case too (round 1)');
 
 -- The publish path is as B15 made it.
-select is(pg_temp.store(pg_temp.iq2('{"mode": "refine"}')), 'PT400 invalid_input mode/publish_or_insert',
-  'a refine result is never stored; edit, invite and recompute come with their steps');
+select is(pg_temp.store(pg_temp.iq2('{"mode": "refine"}')), 'PT400 invalid_input mode/publish_insert_or_invite',
+  'a refine result is never stored; edit and recompute come with their steps');
 
 -- 2. private.check_insert_quote (03 §3.7 step 3, §4.5): the quote accept_ride_request applies.
 create function pg_temp.check(p_quote uuid, p_request uuid default 'a3100000-0000-4000-8000-000000000001',

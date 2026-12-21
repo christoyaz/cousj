@@ -6,12 +6,25 @@ import {
   lockLines,
   OVERRIDE,
   portBinding,
+  type Service,
   services,
   UPSTREAM,
+  unseenYaml,
+  WRAPPER,
+  wrapperFindings,
 } from './compose-guard.ts';
 import { read } from './lib/repo.ts';
 
 const pin = (image: string): string => `${image}@sha256:${'a'.repeat(64)}`;
+
+/**
+ * The Postgres log settings of 01 §14.1: no bind values (auto_explain's own limit too), slow queries from 1 s,
+ * and upstream's fatal kept so that the init scripts' passwords are not logged.
+ */
+const LOG_FLAGS =
+  "'-c', 'log_min_messages=fatal', '-c', 'log_min_duration_statement=1000', '-c', 'log_parameter_max_length=0', '-c', 'log_parameter_max_length_on_error=0', '-c', 'auto_explain.log_parameter_max_length=0', '-c', 'auto_explain.log_min_duration=-1'";
+/** A db command that keeps 01 §14.1. */
+const DB_COMMAND = `['postgres', ${LOG_FLAGS}]`;
 
 const upstream = services(`
 services:
@@ -19,6 +32,12 @@ services:
     image: envoyproxy/envoy:v1
     ports:
       - \${API_GW_HTTP_PORT:-8000}:8000/tcp
+  db:
+    image: supabase/postgres:17
+    command: ${DB_COMMAND}
+`);
+const bareUpstream = services(`
+services:
   db:
     image: supabase/postgres:17
 `);
@@ -42,7 +61,127 @@ services:
       volumes: [],
       hostPowers: [],
       capAdd: [],
+      command: [],
+      commandReadable: true,
+      envFile: false,
+      environment: [],
+      entrypoint: false,
     });
+  });
+
+  it('reads the environment variable names of a map and of a list', () => {
+    const ours = services(`
+services:
+  a:
+    environment:
+      PGOPTIONS: -c x=1
+      B: 2
+  b:
+    environment: ['PGOPTIONS=-c x=1', C]
+`);
+    expect(ours.get('a')?.environment).toEqual(['PGOPTIONS', 'B']);
+    expect(ours.get('b')?.environment).toEqual(['PGOPTIONS', 'C']);
+  });
+
+  it('reads a service command, one word per list item', () => {
+    const ours = services(`
+services:
+  db:
+    image: ${pin('supabase/postgres:17')}
+    command: ['postgres', '-c', 'log_parameter_max_length=0']
+`);
+    expect(ours.get('db')?.command).toEqual(['postgres', '-c', 'log_parameter_max_length=0']);
+  });
+});
+
+describe('unseenYaml (what the guard cannot read through)', () => {
+  const file = 'x.yml';
+  it('refuses a merge key, anywhere, and names where it is', () => {
+    expect(
+      unseenYaml(
+        `
+services:
+  api-gw:
+    <<: *base
+    image: envoy
+`,
+        file,
+      ),
+    ).toEqual([
+      'x.yml: services.api-gw uses a YAML merge key (<<), which compose-guard cannot read through',
+    ]);
+    expect(unseenYaml('x-base:\n  <<: {a: 1}\n', file)).toEqual([
+      'x.yml: x-base uses a YAML merge key (<<), which compose-guard cannot read through',
+    ]);
+    // A merge key inside a nested map of a service (a healthcheck, a build) hides keys the same way.
+    expect(unseenYaml('services:\n  db:\n    build:\n      <<: {x: 1}\n', file)).toEqual([
+      'x.yml: services.db.build uses a YAML merge key (<<), which compose-guard cannot read through',
+    ]);
+  });
+
+  it('refuses extends, and a service that is not a plain mapping', () => {
+    expect(unseenYaml('services:\n  db:\n    extends:\n      file: other.yml\n', file)).toEqual([
+      'x.yml: services.db uses extends, which compose-guard cannot read through',
+    ]);
+    expect(unseenYaml('services:\n  db: &d\n    image: x\n  api: *d\n', file)).toEqual([
+      'x.yml: services.api uses a YAML alias (*d), which compose-guard cannot read through',
+      'x.yml: services.api is not a plain mapping (an alias or a scalar), so compose-guard cannot read it',
+    ]);
+  });
+
+  it("refuses an alias anywhere but the shared 'logging' block", () => {
+    expect(
+      unseenYaml(
+        'x-logging: &logging\n  driver: json-file\nx-ports: &p [0.0.0.0:80:80]\nservices:\n  a:\n    logging: *logging\n    ports: *p\n',
+        file,
+      ),
+    ).toEqual([
+      'x.yml: services.a.ports uses a YAML alias (*p), which compose-guard cannot read through',
+    ]);
+  });
+
+  it('refuses include and a second YAML document, which Compose reads and this guard does not', () => {
+    expect(unseenYaml('include:\n  - other.yml\nservices: {}\n', file)).toEqual([
+      'x.yml: uses include, which compose-guard cannot read through',
+    ]);
+    expect(unseenYaml('services: {}\n---\nservices:\n  a:\n    ports: [5432]\n', file)).toEqual([
+      'x.yml: has more than one YAML document, which compose-guard cannot read',
+    ]);
+  });
+
+  it('passes the stack files as they are', () => {
+    expect(unseenYaml(read(UPSTREAM), UPSTREAM)).toEqual([]);
+    expect(unseenYaml(read(OVERRIDE), OVERRIDE)).toEqual([]);
+  });
+});
+
+describe('wrapperFindings (the file Compose loads)', () => {
+  const file = 'w.yml';
+  const good =
+    'name: cousj\ninclude:\n  - path:\n      - ../supabase-docker/docker-compose.yml\n      - docker-compose.cousj.yml\n';
+  it('passes the bare include of the two stack files, and the repository file', () => {
+    expect(wrapperFindings(good, file)).toEqual([]);
+    expect(wrapperFindings(read(WRAPPER), WRAPPER)).toEqual([]);
+  });
+
+  it('refuses a services block, another key, a third included file or a changed path', () => {
+    expect(
+      wrapperFindings(`${good}services:\n  db:\n    environment:\n      PGOPTIONS: -c x=1\n`, file),
+    ).toEqual([
+      'w.yml: has a services key; only name and include are allowed, so nothing is merged unseen',
+    ]);
+    expect(wrapperFindings(`${good.replace('name: cousj\n', '')}x-a: 1\n`, file)).toEqual([
+      'w.yml: has a x-a key; only name and include are allowed, so nothing is merged unseen',
+    ]);
+    for (const text of [
+      `${good}      - other.yml\n`,
+      good.replace('docker-compose.cousj.yml', 'elsewhere.yml'),
+      'include:\n  - docker-compose.cousj.yml\n',
+    ]) {
+      expect(wrapperFindings(text, file)).toEqual([
+        'w.yml: include must list exactly the two stack files this guard reads',
+      ]);
+    }
   });
 });
 
@@ -52,6 +191,8 @@ describe('portBinding', () => {
     ['0.0.0.0:443:443', '0.0.0.0', '443'],
     ['8000:8000/tcp', '0.0.0.0', '8000'],
     ['5432', '0.0.0.0', '5432'],
+    ['${EDGE_BIND_ADDRESS:-0.0.0.0}:80:80', '${EDGE_BIND_ADDRESS:-0.0.0.0}', '80'],
+    ['${EDGE_BIND_ADDRESS:-0.0.0.0}:443:443/tcp', '${EDGE_BIND_ADDRESS:-0.0.0.0}', '443'],
   ])('%s binds %s, published %s', (spec, host, published) => {
     expect(portBinding(spec)).toEqual({ host, published });
   });
@@ -78,6 +219,7 @@ services:
   db:
     image: ${pin('supabase/postgres:17')}
     profiles: [core]
+    command: ${DB_COMMAND}
     volumes:
       - \${COUSJ_DATA_DIR:?}/db:/var/lib/postgresql/data:Z
   caddy:
@@ -93,6 +235,142 @@ services:
 
   it('passes a stack that keeps every rule', () => {
     expect(checkStack(upstream, good, lock, dockerfiles)).toEqual([]);
+  });
+
+  it('refuses a db that does not switch parameter logging off (01 §14.1, AR-7)', () => {
+    const withCommand = (command: string): Map<string, Service> =>
+      services(`
+services:
+  db:
+    image: ${pin('supabase/postgres:17')}
+    profiles: [core]
+    ${command}
+`);
+    const run = (ours: Map<string, Service>): string[] =>
+      checkStack(bareUpstream, new Map([...good, ...ours]), lock, dockerfiles);
+    // No setting: upstream's command, kept because the override says nothing.
+    expect(run(withCommand(''))).toEqual([
+      'db: log_min_messages is not fatal on the command line (the init scripts hold the database password; 01 §14.1)',
+      'db: log_min_duration_statement is not 1000 on the command line (01 §14.1)',
+      'db: log_parameter_max_length is not 0 on the command line (01 §14.1, AR-7)',
+      'db: log_parameter_max_length_on_error is not 0 on the command line (01 §14.1, AR-7)',
+      'db: auto_explain.log_parameter_max_length is not 0 on the command line (01 §14.1, AR-7)',
+      'db: auto_explain.log_min_duration is not -1 on the command line (01 §14.1, AR-7)',
+    ]);
+    // Each setting wrong in turn: a hidden slow query, a password logged at init, bind values printed.
+    const flag = (name: string, value: string): string =>
+      LOG_FLAGS.replace(new RegExp(`'${name.replaceAll('.', '\\.')}=[^']*'`), `'${name}=${value}'`);
+    for (const [name, value, want, why] of [
+      ['log_min_messages', 'log', 'fatal', 'the init scripts hold the database password; 01 §14.1'],
+      [
+        'log_min_messages',
+        'warning',
+        'fatal',
+        'the init scripts hold the database password; 01 §14.1',
+      ],
+      ['log_min_duration_statement', '-1', '1000', '01 §14.1'],
+      ['log_min_duration_statement', '5000', '1000', '01 §14.1'],
+      ['log_parameter_max_length', '-1', '0', '01 §14.1, AR-7'],
+      ['log_parameter_max_length_on_error', '64', '0', '01 §14.1, AR-7'],
+      ['auto_explain.log_parameter_max_length', '-1', '0', '01 §14.1, AR-7'],
+      ['auto_explain.log_min_duration', '10000', '-1', '01 §14.1, AR-7'],
+    ] as const) {
+      expect(run(withCommand(`command: ['postgres', ${flag(name, value)}]`))).toEqual([
+        `db: ${name} is not ${want} on the command line (${why})`,
+      ]);
+    }
+    // The settings missing altogether (both auto_explain ones): the shape of the earlier command.
+    expect(
+      run(
+        withCommand(
+          "command: ['postgres', '-c', 'log_min_messages=fatal', '-c', 'log_min_duration_statement=1000', '-c', 'log_parameter_max_length=0', '-c', 'log_parameter_max_length_on_error=0']",
+        ),
+      ),
+    ).toEqual([
+      'db: auto_explain.log_parameter_max_length is not 0 on the command line (01 §14.1, AR-7)',
+      'db: auto_explain.log_min_duration is not -1 on the command line (01 §14.1, AR-7)',
+    ]);
+    // A later "-c" that turns one back on wins in Postgres, so the last one counts.
+    expect(
+      run(withCommand(`command: ['postgres', ${LOG_FLAGS}, '-c', 'log_parameter_max_length=-1']`)),
+    ).toEqual(['db: log_parameter_max_length is not 0 on the command line (01 §14.1, AR-7)']);
+    // A shell string (not a list) cannot be read, so it is refused rather than guessed at.
+    expect(
+      run(withCommand('command: postgres -c log_parameter_max_length=0')).length,
+    ).toBeGreaterThan(0);
+    // PGOPTIONS (a map key or a list item) would let the init scripts' psql sessions log at a lower level.
+    for (const environment of ['{PGOPTIONS: -c log_min_messages=log}', "['PGOPTIONS=-c x=1']"]) {
+      expect(run(withCommand(`command: ${DB_COMMAND}\n    environment: ${environment}`))).toEqual([
+        "db: the environment sets PGOPTIONS, which can undo the command's log settings",
+      ]);
+    }
+    // An env_file could carry PGOPTIONS from a host file this guard cannot read.
+    expect(run(withCommand(`command: ${DB_COMMAND}\n    env_file: [/opt/cousj/db.env]`))).toEqual([
+      'db: an env_file on the database could set PGOPTIONS, which this guard cannot read',
+    ]);
+    // log_statement may be set here only to ddl (the image's own value); anything else hides or floods the log.
+    for (const value of ['none', 'all', 'mod']) {
+      expect(
+        run(withCommand(`command: ['postgres', ${LOG_FLAGS}, '-c', 'log_statement=${value}']`)),
+      ).toEqual(['db: log_statement is not ddl on the command line (01 §14.1)']);
+    }
+    expect(
+      run(withCommand(`command: ['postgres', ${LOG_FLAGS}, '-c', 'log_statement=ddl']`)),
+    ).toEqual([]);
+    expect(run(withCommand(`command: ${DB_COMMAND}`))).toEqual([]);
+    // Upstream's own command is enough when it carries both limits and the override sets none.
+    expect(checkStack(upstream, new Map([...good, ...withCommand('')]), lock, dockerfiles)).toEqual(
+      [],
+    );
+  });
+
+  it('refuses a db command the guard cannot read, or one that drops an upstream flag', () => {
+    const run = (command: string, up = upstream): string[] =>
+      checkStack(
+        up,
+        new Map([
+          ...good,
+          ...services(`
+services:
+  db:
+    image: ${pin('supabase/postgres:17')}
+    profiles: [core]
+    ${command}
+`),
+        ]),
+        lock,
+        dockerfiles,
+      );
+    const withFlag = services(`
+services:
+  db:
+    image: supabase/postgres:17
+    command: ['postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf', ${LOG_FLAGS}]
+`);
+    const flags = `'-c', 'config_file=/etc/postgresql/postgresql.conf', ${LOG_FLAGS}`;
+    // A shell string, and \`!reset\`: Compose would use them, the guard cannot read them, so even an upstream
+    // command that carries both limits must not stand in for them.
+    for (const command of ['command: postgres -c x=1', 'command: !reset []']) {
+      expect(run(command, withFlag)).toEqual([
+        'db: the command in infra/compose/docker-compose.cousj.yml is not a plain list of words, so its settings cannot be read (01 §14.1, AR-7)',
+      ]);
+    }
+    // Grouped getopt flags: Postgres reads "-Fc NAME=VALUE" as "-F -c NAME=VALUE".
+    expect(run(`command: ['postgres', ${flags}, '-Fc', 'log_parameter_max_length=-1']`)).toEqual([
+      'db: command word -Fc cannot be read (use -c NAME=VALUE)',
+    ]);
+    // A wrapper: an entrypoint, or a command that starts with something other than postgres.
+    expect(run(`command: ['postgres', ${flags}]\n    entrypoint: ['sh', '-c', 'exec x']`)).toEqual([
+      "db: an entrypoint on the database could drop the command's settings",
+    ]);
+    expect(
+      run(`command: ['sh', '-c', 'exec postgres -c log_parameter_max_length=-1 #', ${flags}]`),
+    ).toEqual(['db: the command must start with postgres (not sh)']);
+    // An upstream flag the override leaves out (a vendored bump) is a finding; one kept is not.
+    expect(run(`command: ['postgres', ${LOG_FLAGS}]`, withFlag)).toEqual([
+      "db: upstream's command sets config_file=/etc/postgresql/postgresql.conf and the override's command does not (Compose replaces a command)",
+    ]);
+    expect(run(`command: ['postgres', ${flags}]`, withFlag)).toEqual([]);
   });
 
   it('refuses an upstream service the override leaves out, and one with no profile', () => {
@@ -169,6 +447,31 @@ services:
     ]);
   });
 
+  it('reads a bind-address variable as its own host: Caddy may publish 80 and 443 on it, nothing else may', () => {
+    const ours = services(`
+services:
+  api-gw:
+    image: ${pin('envoyproxy/envoy:v1')}
+    profiles: [core]
+    ports: !override
+      - \${EDGE_BIND_ADDRESS:-127.0.0.1}:8000:8000
+  db:
+    image: ${pin('supabase/postgres:17')}
+    profiles: [core]
+  caddy:
+    build: ../caddy
+    profiles: [edge]
+    ports:
+      - \${EDGE_BIND_ADDRESS:-0.0.0.0}:80:80
+      - \${EDGE_BIND_ADDRESS:-0.0.0.0}:443:443
+      - \${EDGE_BIND_ADDRESS:-0.0.0.0}:2019:2019
+`);
+    expect(checkStack(upstream, ours, lock, dockerfiles)).toEqual([
+      'api-gw: port ${EDGE_BIND_ADDRESS:-127.0.0.1}:8000:8000 is published beyond 127.0.0.1 (01 §5.4.3)',
+      'caddy: port ${EDGE_BIND_ADDRESS:-0.0.0.0}:2019:2019 is published beyond 127.0.0.1 (01 §5.4.3)',
+    ]);
+  });
+
   it('refuses an unpinned or unlocked FROM line and a missing Dockerfile', () => {
     const findings = (dockerfile: string | undefined): string[] =>
       checkStack(upstream, good, lock, new Map([['caddy', dockerfile]]));
@@ -191,6 +494,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
   db:
     image: supabase/postgres:17
+    command: ${DB_COMMAND}
 `);
     const ours = services(`
 services:
@@ -286,6 +590,22 @@ describe('the repository stack (B16a)', () => {
     expect(byProfile('studio')).toEqual(['studio']);
     expect(byProfile('pooler')).toEqual(['supavisor']);
     expect(byProfile('edge')).toEqual(['caddy']);
+  });
+
+  it("keeps upstream's db flags and sets the Postgres log settings of 01 §14.1, AR-7", () => {
+    const command = services(read(OVERRIDE)).get('db')?.command ?? [];
+    expect(command).toContain('config_file=/etc/postgresql/postgresql.conf');
+    // Upstream's own settings are all kept (checkStack enforces it on the real files too). log_min_messages stays
+    // fatal: the init scripts run as postgres with the database password, and any lower level would write them.
+    const upstreamDb = services(read(UPSTREAM)).get('db')?.command ?? [];
+    expect(upstreamDb).toContain('log_min_messages=fatal');
+    expect(command).toContain('log_min_messages=fatal');
+    expect(command).toContain('log_min_duration_statement=1000');
+    expect(command.some((word) => word.startsWith('log_statement'))).toBe(false);
+    expect(command).toContain('log_parameter_max_length=0');
+    expect(command).toContain('log_parameter_max_length_on_error=0');
+    expect(command).toContain('auto_explain.log_parameter_max_length=0');
+    expect(command).toContain('auto_explain.log_min_duration=-1');
   });
 
   it("turns off the self-host router's JWT check only while every function opts out of it", () => {

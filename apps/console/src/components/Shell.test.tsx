@@ -71,6 +71,18 @@ describe('the console shell (design 06 §8.1)', () => {
     expect(screen.getByRole('main')).toBeTruthy();
   });
 
+  it('lists Members in the sidebar, and the link opens the member search', async () => {
+    await renderAt('/');
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    const link = within(nav).getByRole('link', { name: 'Members' });
+    expect(link.getAttribute('href')).toBe('/users');
+    act(() => {
+      link.click();
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeTruthy();
+    expect(link.getAttribute('aria-current')).toBe('page');
+  });
+
   it('opens and closes the sidebar from the menu button, which names what it controls', async () => {
     await renderAt('/');
     const menu = screen.getByRole('button', { name: 'Menu' });

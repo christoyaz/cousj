@@ -1,0 +1,2 @@
+# The default (EDGE_TLS_MODE=acme or unset): no tls line, so Caddy's automatic HTTPS gets a Let's Encrypt
+# certificate per name (01 §7.2). Nothing is imported into the sites.

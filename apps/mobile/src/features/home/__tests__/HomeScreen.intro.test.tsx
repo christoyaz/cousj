@@ -34,6 +34,7 @@ function MockBottomSheetModal({
   useImperativeHandle(ref, () => ({ present: jest.fn(), dismiss: () => onDismiss?.() }));
   return createElement(View, null, children);
 }
+jest.mock('../../campuses', () => ({ useCampusPoints: () => ({ status: 'loading' }) }));
 jest.mock('@gorhom/bottom-sheet', () => ({
   ...jest.requireActual<Record<string, unknown>>('@gorhom/bottom-sheet/mock'),
   BottomSheetModal: MockBottomSheetModal,

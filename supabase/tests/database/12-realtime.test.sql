@@ -166,11 +166,12 @@ select is(pg_temp.error_of(format(
   '{"state": "none"}', 'account.changed with its status');
 
 select is(pg_temp.error_of(format(
-    $$select private.broadcast(%L, 'live.started', '{}')$$, 'live:' || pg_temp.uid('U-DRV'))),
-  pg_temp.invalid('topic', 'prefix'), 'a prefix without its policy branch is refused (live: comes in B38a)');
+    $$select private.broadcast(%L, 'live.started', '{}')$$, 'wallet:' || pg_temp.uid('U-DRV'))),
+  pg_temp.invalid('topic', 'prefix'), 'a prefix without its policy branch is refused (wallet: has none)');
 select is(pg_temp.error_of(format(
     $$select private.broadcast(%L, 'pos', '{}')$$, 'live:' || pg_temp.uid('U-DRV'))),
-  pg_temp.invalid('topic', 'prefix'), 'live: is never sent by the database (02 §7.2)');
+  pg_temp.invalid('event', 'catalogue'),
+  'live: is sent by the database for live.ended only, never the driver''s pos (02 §7.2; 56-live-ended-broadcast)');
 select is(pg_temp.error_of($$select private.broadcast('user:not-a-uuid', 'account.changed', '{}')$$),
   pg_temp.invalid('topic', 'format'), 'a topic that is not <prefix>:<uuid> is refused');
 select is(pg_temp.error_of(format(

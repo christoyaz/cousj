@@ -153,7 +153,7 @@ select is(pg_temp.assign('ADM', 'a3900000-0000-4000-8000-000000000204', pg_temp.
 select is(pg_temp.audit_row('report.assign', 'a3900000-0000-4000-8000-000000000204') -> 'diff',
   jsonb_build_object('status', jsonb_build_array('in_review', 'in_review'),
     'assigned_to', jsonb_build_array(pg_temp.uid('U-PAST'), pg_temp.uid('MOD'))), 'and that is audited');
-select is(pg_temp.assign('ADM', 'a3900000-0000-4000-8000-000000000203', pg_temp.uid('U-PAST')::text) ->> 'status',
+select is(pg_temp.assign('ADM', 'a3900000-0000-4000-8000-000000000203', pg_temp.uid('U-PIN')::text) ->> 'status',
   'escalated', 'an admin assigns an escalated report without leaving the state');
 select is(pg_temp.assign('ADM', 'a3900000-0000-4000-8000-000000000204', pg_temp.uid('ADM')::text) ->> 'status',
   'in_review', 'an admin takes a report for themself, whoever has it');

@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(246);
+select plan(248);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.profiles'::regclass), 'RLS is enabled on public.profiles');
 select tests.check_select('anon', 'public.profiles', 'true', false, 'anon reads no row of public.profiles');
@@ -85,7 +85,8 @@ select tests.check_select('U-UNR', 'public.profiles', 'id = ''5b000000-0000-4000
 select tests.check_select('U-BLK', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000002''', false, 'U-BLK reads nothing of acc_row of public.profiles');
 select tests.check_select('U-SUS', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000002''', false, 'U-SUS reads nothing of acc_row of public.profiles');
 select tests.check_select('U-PAST', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000002''', false, 'U-PAST reads nothing of acc_row of public.profiles');
-select tests.check_select('U-CXL', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000002''', false, 'U-CXL reads nothing of acc_row of public.profiles');
+select tests.persona_has_rows('public.profiles', 'id = ''5b000000-0000-4000-8000-000000000002''', true, 'U-CXL owns a fixture row of acc_row of public.profiles, so its read is not "0 of 0" (pass 2)');
+select tests.check_select('U-CXL', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000002''', true, 'U-CXL reads acc_row of public.profiles');
 select tests.check_select('U-NEW', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000002''', false, 'U-NEW reads nothing of acc_row of public.profiles');
 select tests.check_select('U-BAN', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000002''', false, 'U-BAN reads nothing of acc_row of public.profiles');
 select tests.check_select('MOD', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000002''', false, 'MOD reads nothing of acc_row of public.profiles');
@@ -93,7 +94,8 @@ select tests.check_select('ADM', 'public.profiles', 'id = ''5b000000-0000-4000-8
 select tests.selector_has_rows('public.profiles', array['id = ''5b000000-0000-4000-8000-000000000010'''], 'cxl_row of public.profiles matches a fixture row for at least one persona (F3)');
 select tests.persona_has_rows('public.profiles', 'id = ''5b000000-0000-4000-8000-000000000010''', true, 'U-DRV owns a fixture row of cxl_row of public.profiles, so its read is not "0 of 0" (pass 2)');
 select tests.check_select('U-DRV', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000010''', true, 'U-DRV reads cxl_row of public.profiles');
-select tests.check_select('U-ACC', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000010''', false, 'U-ACC reads nothing of cxl_row of public.profiles');
+select tests.persona_has_rows('public.profiles', 'id = ''5b000000-0000-4000-8000-000000000010''', true, 'U-ACC owns a fixture row of cxl_row of public.profiles, so its read is not "0 of 0" (pass 2)');
+select tests.check_select('U-ACC', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000010''', true, 'U-ACC reads cxl_row of public.profiles');
 select tests.check_select('U-REQ', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000010''', false, 'U-REQ reads nothing of cxl_row of public.profiles');
 select tests.check_select('U-INV', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000010''', false, 'U-INV reads nothing of cxl_row of public.profiles');
 select tests.check_select('U-PIN', 'public.profiles', 'id = ''5b000000-0000-4000-8000-000000000010''', false, 'U-PIN reads nothing of cxl_row of public.profiles');

@@ -445,7 +445,8 @@ select is(
    where s.visibility = 'staff' and s.key not like 'fixture.%'),
   array['arrival.too_early_floor_s', 'arrival.too_early_leg_factor', 'chat.max_per_minute', 'chat.purge_after_trip',
     'chat.read_only_after_cancel', 'chat.read_only_after_trip', 'eta.long_leg_slice_s', 'eta.tod_factors',
-    'invite.max_detour_growth_s', 'invite.max_pending_per_trip', 'limits.blocks_per_day',
+    'invite.max_created_per_day', 'invite.max_detour_growth_s', 'invite.max_pending_per_passenger',
+    'invite.max_pending_per_trip', 'limits.blocks_per_day',
     'limits.consents_per_day', 'limits.exports_per_day', 'limits.pin_search_per_10min', 'limits.pin_search_per_day',
     'limits.push_tokens_per_day', 'limits.quotes_per_min',
     'limits.reports_per_day',
@@ -455,8 +456,8 @@ select is(
     'moderation.denylist', 'moderation.involved_report_days', 'moderation.involved_ride_days', 'moderation.suspend_days',
     'notify.max_attempts', 'notify.quiet_hours', 'pin.max_created_per_day',
     'pin.max_open_per_passenger', 'pin.nearby_places_radius_m',
-    'release.t1_window', 'release.t2_window', 'reliability.window', 'request.expiry_before_departure',
-    'request.max_created_per_day',
+    'release.t1_window', 'release.t2_window', 'reliability.window', 'request.decline_cooldown_days',
+    'request.expiry_before_departure', 'request.max_created_per_day',
     'request.max_pending_per_passenger', 'request.ttl', 'route.max_snap_m', 'route.min_distance_m',
     'route.osrm_dataset_version', 'route.quote_ttl', 'route.shift_notify_threshold_s', 'route.simplify_tolerance_m',
     'series.max_unfunded_renewals', 'series.renewal_funds_deadline', 'trip.arrival_reminder_after',
@@ -471,10 +472,10 @@ select is((select count(*)::int from public.app_settings as s where s.visibility
 select is(
   (select array_agg(s.key order by s.key) from public.app_settings as s where not s.editable and s.key not like 'fixture.%'
      and s.key not like 'features.%'),
-  array['cancel.driver_reason_max_chars', 'chat.purge_after_trip', 'chat.read_only_after_trip', 'moderation.ban_requires_admin',
-    'moderation.suspend_days', 'reliability.window', 'wallet.enabled', 'wallet.legal.max_balance_minor',
-    'wallet.legal.max_inflow_month_minor', 'wallet.provider'],
-  'the read-only rows: 06 §9.9''s read-only rules, the legal ceilings, wallet.enabled (its own RPC, 06 §11), wallet.provider');
+  array['cancel.driver_reason_max_chars', 'chat.purge_after_trip', 'chat.read_only_after_trip',
+    'moderation.ban_requires_admin', 'moderation.suspend_days', 'reliability.window',
+    'wallet.enabled', 'wallet.legal.max_balance_minor', 'wallet.legal.max_inflow_month_minor', 'wallet.provider'],
+  'the read-only rows: 06 §9.9''s read-only rules, the legal ceilings, wallet.enabled (its own RPC, 06 §11) and wallet.provider (the four object keys became editable with their shape rules, B45 part 2c)');
 select is(
   (select count(*)::int from public.app_settings as s
    where s.description_key <> 'settings.' || s.key || '.help' and s.key not like 'fixture.%'),

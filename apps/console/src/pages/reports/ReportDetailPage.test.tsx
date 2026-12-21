@@ -78,7 +78,9 @@ describe('ReportDetailPage', () => {
     const { client, calls } = fakeClient(() => ok(report()));
     renderPage(client, routes, `/reports/${ID}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Harassment' })).toBeTruthy();
-    expect(calls).toEqual([{ name: 'admin_get_report', args: { p_report_id: ID } }]);
+    expect(calls.filter((c) => c.name === 'admin_get_report')).toEqual([
+      { name: 'admin_get_report', args: { p_report_id: ID } },
+    ]);
     const header = screen.getByRole('region', { name: 'Report' });
     expect(within(header).getByText('In review')).toBeTruthy();
     expect(within(header).getByText('Chat')).toBeTruthy();

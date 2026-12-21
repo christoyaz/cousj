@@ -4916,6 +4916,40 @@ entries:
     retention_job: 'private.job_privacy_retention, its route_quotes sub-step (03 §6; B43): older than 1 day'
     on_account_deletion: 'purged within 1 day (02 gives requested_by no FK)'
     tag: Core
+  # B32 part 3a (02 §6.4.1-§6.4.3, 08 §20.4): the invite's link to its pin and its quote, and the invite quote's pin.
+  - table: private.route_quotes
+    column: subject_passenger_request_id
+    purpose: 'the passenger pin an invite quote prices'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'deleted 1 day after it was made (02 §6.4.2)'
+    retention_job: 'private.job_privacy_retention, its route_quotes sub-step (03 §6; B43): older than 1 day'
+    on_account_deletion: 'purged within 1 day (02 gives requested_by no FK)'
+    tag: Core
+  - table: public.ride_requests
+    column: passenger_request_id
+    purpose: 'the passenger pin an invite comes from (null for a request); set null when the pin is deleted'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), the inviting driver]
+    legal_basis: membership
+    retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
+    retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
+    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    tag: Core
+  - table: public.ride_requests
+    column: invite_quote_id
+    purpose: "the invite's quote (no FK: quotes are purged daily)"
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
+    retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
+    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    tag: Core
   # B35 part 1a (02 §6.5, §10.1; 08 §20.4 :1444, §20.7 :1483): the 1:1 chat of a booking, P (02 §6.5.1 and §6.5.2
   # class both tables P, every column with it, as bookings follow their table's class); its two members only.
   - table: public.conversations
@@ -5737,7 +5771,11 @@ entries:
     sensitivity: X
     source: system
     visible_to:
-      [the trip's driver, "the trip's confirmed or boarded passengers while the session is active"]
+      [
+        the trip's driver,
+        "the trip's confirmed or boarded passengers while the session is active, unless a block separates them from the driver",
+        'staff, as dispute metadata only, through admin_get_dispute (02 §6.10.1)',
+      ]
     legal_basis: membership
     retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.1)'
     retention_job: 'private.job_retention_trip_events (B43)'
@@ -5749,7 +5787,11 @@ entries:
     sensitivity: X
     source: system
     visible_to:
-      [the trip's driver, "the trip's confirmed or boarded passengers while the session is active"]
+      [
+        the trip's driver,
+        "the trip's confirmed or boarded passengers while the session is active, unless a block separates them from the driver",
+        'staff, as dispute metadata only, through admin_get_dispute (02 §6.10.1)',
+      ]
     legal_basis: membership
     retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.1)'
     retention_job: 'private.job_retention_trip_events (B43)'
@@ -5761,7 +5803,11 @@ entries:
     sensitivity: X
     source: system
     visible_to:
-      [the trip's driver, "the trip's confirmed or boarded passengers while the session is active"]
+      [
+        the trip's driver,
+        "the trip's confirmed or boarded passengers while the session is active, unless a block separates them from the driver",
+        'staff, as dispute metadata only, through admin_get_dispute (02 §6.10.1)',
+      ]
     legal_basis: membership
     retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.1)'
     retention_job: 'private.job_retention_trip_events (B43)'
@@ -5773,7 +5819,11 @@ entries:
     sensitivity: X
     source: system
     visible_to:
-      [the trip's driver, "the trip's confirmed or boarded passengers while the session is active"]
+      [
+        the trip's driver,
+        "the trip's confirmed or boarded passengers while the session is active, unless a block separates them from the driver",
+        'staff, as dispute metadata only, through admin_get_dispute (02 §6.10.1)',
+      ]
     legal_basis: membership
     retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.1)'
     retention_job: 'private.job_retention_trip_events (B43)'
@@ -5785,7 +5835,11 @@ entries:
     sensitivity: X
     source: system
     visible_to:
-      [the trip's driver, "the trip's confirmed or boarded passengers while the session is active"]
+      [
+        the trip's driver,
+        "the trip's confirmed or boarded passengers while the session is active, unless a block separates them from the driver",
+        'staff, as dispute metadata only, through admin_get_dispute (02 §6.10.1)',
+      ]
     legal_basis: membership
     retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.1)'
     retention_job: 'private.job_retention_trip_events (B43)'
@@ -5797,7 +5851,11 @@ entries:
     sensitivity: X
     source: system
     visible_to:
-      [the trip's driver, "the trip's confirmed or boarded passengers while the session is active"]
+      [
+        the trip's driver,
+        "the trip's confirmed or boarded passengers while the session is active, unless a block separates them from the driver",
+        'staff, as dispute metadata only, through admin_get_dispute (02 §6.10.1)',
+      ]
     legal_basis: membership
     retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.1)'
     retention_job: 'private.job_retention_trip_events (B43)'
@@ -5809,7 +5867,11 @@ entries:
     sensitivity: X
     source: system
     visible_to:
-      [the trip's driver, "the trip's confirmed or boarded passengers while the session is active"]
+      [
+        the trip's driver,
+        "the trip's confirmed or boarded passengers while the session is active, unless a block separates them from the driver",
+        'staff, as dispute metadata only, through admin_get_dispute (02 §6.10.1)',
+      ]
     legal_basis: membership
     retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.1)'
     retention_job: 'private.job_retention_trip_events (B43)'
@@ -5821,7 +5883,11 @@ entries:
     sensitivity: X
     source: system
     visible_to:
-      [the trip's driver, "the trip's confirmed or boarded passengers while the session is active"]
+      [
+        the trip's driver,
+        "the trip's confirmed or boarded passengers while the session is active, unless a block separates them from the driver",
+        'staff, as dispute metadata only, through admin_get_dispute (02 §6.10.1)',
+      ]
     legal_basis: membership
     retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.1)'
     retention_job: 'private.job_retention_trip_events (B43)'

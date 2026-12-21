@@ -190,7 +190,9 @@ async function sha256Hex(text: string): Promise<string> {
 const sum = (legs: Leg[], k: keyof Leg): number => legs.reduce((a, l) => a + l[k], 0);
 
 /**
- * The pin at every position between the trip's ends, the existing order kept (D4-4). Each position is one OSRM
+ * The pin at every position between the trip's ends, the existing order kept (D4-4). `mode` is `insert` for a
+ * request's quote and `invite` for a pin's (invite.ts: the stored quote names the pin, and the hash its own mode).
+ * Each position is one OSRM
  * `route` through all its stops (03 §3.7 step 2 allows it), so every leg comes from one dataset; OSRM down gives
  * 04 §3.7's straight line for the two legs at the pin and the stored legs elsewhere (`estimated`).
  */
@@ -198,6 +200,7 @@ export async function insertQuote(
   ctx: InsertContext,
   osrm: Osrm,
   requestedBy: string,
+  mode: 'insert' | 'invite' = 'insert',
 ): Promise<InsertQuote> {
   const s = ctx.settings;
   const toCampus = ctx.direction === 'to_campus';
@@ -343,14 +346,16 @@ export async function insertQuote(
   const newStopEtaAt = win.arrivals[win.at - 1]!.toISOString();
 
   const stored = {
-    mode: 'insert',
+    mode,
     trip_id: ctx.trip_id,
     route_version: ctx.route_version,
-    subject_request_id: ctx.request.id,
+    ...(mode === 'invite'
+      ? { subject_passenger_request_id: ctx.request.id }
+      : { subject_request_id: ctx.request.id }),
     requested_by: requestedBy,
     inputs_hash: await sha256Hex(
       JSON.stringify([
-        'insert',
+        mode,
         ctx.trip_id,
         ctx.route_version,
         ctx.request.id,

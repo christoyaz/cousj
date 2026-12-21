@@ -9,6 +9,7 @@ import {
   createClient,
   getTrip,
   listCampuses,
+  listCampusPoints,
   publishSeries,
   publishTrip,
   recordConsent,
@@ -511,5 +512,56 @@ describe('publishSeries', () => {
     const result = await publishSeries(client, series, signal());
     expect(result.data).toBeNull();
     expect(result.error?.code).toBe('invalid_input');
+  });
+});
+
+describe('listCampusPoints', () => {
+  const row = {
+    id: CAMPUS,
+    code: 'CST',
+    short_name: 'CST Mar Roukoz',
+    location: '0101000020E6100000B98D06F016C84140499D8026C2EE4040',
+  };
+  const serve =
+    (body: unknown, urls: string[] = []): Fetch =>
+    (request) => {
+      urls.push(request instanceof Request ? request.url : request.toString());
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    };
+
+  it('reads the active campuses by sort: id, code, short name and the point only', async () => {
+    const urls: string[] = [];
+    const result = await listCampusPoints(
+      realClient(serve([row], urls)),
+      new AbortController().signal,
+    );
+    expect(result).toEqual({
+      data: [
+        {
+          id: CAMPUS,
+          code: 'CST',
+          shortName: 'CST Mar Roukoz',
+          at: { lat: 33.8653, lng: 35.5632 },
+        },
+      ],
+      error: null,
+    });
+    const url = new URL(urls[0] ?? '');
+    expect(url.pathname).toBe('/rest/v1/campuses');
+    expect(url.searchParams.get('select')).toBe('id,code,short_name,location');
+    expect(url.searchParams.get('active')).toBe('eq.true');
+    expect(url.searchParams.get('order')).toBe('sort.asc');
+  });
+
+  it('is unknown on a malformed list, keeping nothing the server sent', async () => {
+    const signal = new AbortController().signal;
+    expect(
+      await listCampusPoints(realClient(serve([{ ...row, location: 'POINT(1 2)' }])), signal),
+    ).toEqual({ data: null, error: unknownError });
   });
 });

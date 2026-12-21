@@ -1,0 +1,96 @@
+// The member search of the sanctions page (design 06 §9.5 search, §9.3): by name (three characters or more) or by a whole
+// e-mail address, through admin_search_users (a moderator or an admin with MFA; rate limited and audited by the server).
+// A hit is a name and an account state, never an e-mail or a role. Choosing one hands its id to the page.
+import { adminSearchMembers } from '@cousj/api-client';
+import { useQuery } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useConsoleClient } from '../../api/client-context';
+import { ReadFailure, unwrap } from '../../api/read-failure';
+import { ErrorMessage } from '../../components/ErrorMessage';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Field';
+import { statusLabel } from './labels';
+
+type Mode = 'name' | 'email';
+
+export function MemberSearch({ onChoose }: { onChoose: (userId: string) => void }) {
+  const { t } = useTranslation();
+  const client = useConsoleClient();
+  const [mode, setMode] = useState<Mode>('name');
+  const [query, setQuery] = useState('');
+  const [submitted, setSubmitted] = useState<{ mode: Mode; query: string } | null>(null);
+  const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
+  const found = useQuery({
+    queryKey: ['sanction', 'search', submitted],
+    enabled: submitted !== null,
+    // One search per submit: the server rate limits it, so it is never repeated by a refocus.
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      unwrap(await adminSearchMembers(client, submitted as NonNullable<typeof submitted>, signal)),
+  });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const text = query.trim();
+    if (text !== '') setSubmitted({ mode, query: text });
+  };
+
+  return (
+    <section aria-label={t('console.sanctions.search.title')} className="grid gap-4">
+      <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
+        <label className="grid gap-1 text-sm font-medium">
+          {t('console.sanctions.search.mode')}
+          <select
+            className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            value={mode}
+            onChange={(event) => setMode(event.target.value === 'email' ? 'email' : 'name')}
+          >
+            <option value="name">{t('console.sanctions.search.name')}</option>
+            <option value="email">{t('console.sanctions.search.email')}</option>
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          {t('console.sanctions.search.query')}
+          <Input
+            value={query}
+            maxLength={254}
+            autoComplete="off"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <Button type="submit">{t('console.sanctions.search.submit')}</Button>
+      </form>
+      {found.isError ? (
+        <ErrorMessage
+          code={found.error instanceof ReadFailure ? found.error.code : 'unknown'}
+          reference={reference}
+        />
+      ) : null}
+      {found.data === undefined ? null : found.data.rows.length === 0 ? (
+        <p>{t('console.sanctions.search.none')}</p>
+      ) : (
+        <>
+          <ul aria-label={t('console.sanctions.search.results')} className="grid gap-2">
+            {found.data.rows.map((hit) => (
+              <li key={hit.user_id} className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => onChoose(hit.user_id)}
+                  aria-label={t('console.sanctions.search.choose', { name: hit.display_name })}
+                >
+                  {hit.display_name}
+                </Button>
+                <span className="text-muted-foreground">{statusLabel(t, hit.account_status)}</span>
+              </li>
+            ))}
+          </ul>
+          {found.data.more_results ? <p>{t('console.sanctions.search.more')}</p> : null}
+        </>
+      )}
+    </section>
+  );
+}

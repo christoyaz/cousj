@@ -1,8 +1,8 @@
 -- B40 part 3 (FC2), the ban (design 06 §9.3, 03 §3.17; 02 §6.1.11; 08 §5.9): admin_apply_sanction's 'ban' and the preview's
 -- count. An admin with a fresh sign-in bans; a moderator or a stale sign-in is refused; without ban_hash_key (Vault) nothing
 -- is written; with it the member's trips, seats, requests, pins and series end, the account is banned, staff roles go, the
--- identity's keyed hash is kept, and the member and the reports' reporters are told. The lift of a ban and the sign-in
--- hook's rule B8 are later parts. Fictitious people only; everything rolls back.
+-- identity's keyed hash is kept, and the member and the reports' reporters are told. The lift of a ban is part 5 (62), the sign-in
+-- hook's rule B8 a later part. Fictitious people only; everything rolls back.
 -- T1, T2 are U-DRV's trips, B1 U-ACC's seat on T1, RQ1 U-REQ's request, R1 U-INV's pin, S1 U-DRV's series.
 begin;
 \set cousj_fixtures true
@@ -145,8 +145,8 @@ select is(pg_temp.apply('ADM', 'U-DRV', 'ban', p_key => 'a4400000-0000-4000-8000
   'a banned member is refused again, whatever the retry key');
 
 select is(pg_temp.apply('ADM', 'U-DRV', 'ban') ->> 'message', 'invalid_state', 'a banned member cannot be banned again');
-select is(pg_temp.lift('ADM', (pg_temp.act('U-DRV', 'ban')).id::text) ->> 'message', 'invalid_state',
-  'lifting a ban is the next part: it is refused for now');
+select is(pg_temp.lift('MOD', (pg_temp.act('U-DRV', 'ban')).id::text) ->> 'message', 'forbidden',
+  'lifting a ban is an admin''s (62 lifts one)');
 select private.recompute_account_status(pg_temp.uid('U-DRV'), now() + interval '60 days');
 select is(pg_temp.acct('U-DRV') ->> 'status', 'banned', 'a recompute leaves a banned account alone');
 

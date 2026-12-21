@@ -143,9 +143,9 @@ select is(pg_temp.store(pg_temp.quote('{"price_seen_minor": 250}')), 'PT400 inva
   'no price before X3');
 select is(pg_temp.store(pg_temp.quote('{"mode": "insert"}')), 'PT400 invalid_input trip_id/required',
   'a publish-shaped quote in mode insert has no trip (B33 part 2a stores insert quotes; 27-insert-quote proves them)');
-select is(pg_temp.store(pg_temp.quote('{"mode": "invite"}')), 'PT400 invalid_input mode/publish_or_insert',
-  'an invite quote, which the table allows, is not stored before B32 (2a round 1)');
-select is(pg_temp.store(pg_temp.quote('{"mode": "refine"}')), 'PT400 invalid_input mode/publish_or_insert',
+select is(pg_temp.store(pg_temp.quote('{"mode": "invite"}')), 'PT400 invalid_input trip_id/required',
+  'a publish-shaped quote in mode invite has no trip either (B32 part 4 stores invite quotes; 70-invite-quote proves them)');
+select is(pg_temp.store(pg_temp.quote('{"mode": "refine"}')), 'PT400 invalid_input mode/publish_insert_or_invite',
   'a refine result is never stored');
 select is(pg_temp.store(pg_temp.quote(p_drop => array['inputs_hash'])), 'PT400 invalid_input inputs_hash/sha256_hex',
   'the inputs hash is required');
@@ -246,8 +246,8 @@ select is(pg_temp.store(pg_temp.quote('{"route_line": {"type": "LineString", "bb
   'PT400 invalid_input route_line/linestring', 'a member other than type and coordinates is refused');
 select is(pg_temp.store(pg_temp.quote('{"breaks_promise": "yes"}')), 'PT400 invalid_input breaks_promise/boolean',
   'breaks_promise is a JSON boolean');
-select is((select count(*)::int from private.route_quotes), 6,
-  'a refused quote stores nothing (the fixtures'' Q0 and Q1, since B33, and four)');
+select is((select count(*)::int from private.route_quotes), 7,
+  'a refused quote stores nothing (the fixtures'' Q0, Q1 and QI2 and four)');
 
 -- 4. private.check_publish_quote (03 §4.2 step 3): the caller's own publish quote, the same pin (≤ 1 m), campus
 -- and direction, not expired.

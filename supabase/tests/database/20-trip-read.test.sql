@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(63);
+select plan(64);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -61,7 +61,7 @@ begin
     perform tests.authenticate_as(p_code);
     perform pg_catalog.set_config('realtime.topic', p_topic, true);
     raise exception using errcode = 'P0U01', message = (
-      select count(*)::text from realtime.messages as m where m.topic = p_topic and m.extension = 'broadcast');
+      select count(*)::text from realtime.messages as m where m.topic = p_topic and m.extension = 'broadcast' and m.event = 'probe');
   exception when others then
     get stacked diagnostics v_state = returned_sqlstate, v_message = message_text;
   end;
@@ -197,10 +197,12 @@ select is(private.topic_uuid('trip:not-a-uuid'), null, 'a word is malformed');
 select is(private.topic_uuid('trip:a2800000-0000-4000-8000-000000000001:x'), null, 'a suffix is malformed');
 select is(private.topic_uuid(null), null, 'null is null');
 
--- 5. The trip: branch of realtime_select (02 §7.2): the trip's participants, the driver alone until B33.
+-- 5. The trip: branch of realtime_select (02 §7.2): the trip's participants, the driver and (B33 part 1b) a booked
+-- passenger; 64-trip-participant proves the passenger's rules.
 select is(pg_temp.reads('U-DRV', 'trip:a2800000-0000-4000-8000-000000000001'), '1',
   'the driver reads trip:<T1> (suggested; waits for the student, doc item 15)');
-select is(pg_temp.reads('U-ACC', 'trip:a2800000-0000-4000-8000-000000000001'), '0', 'U-ACC reads nothing on it (B33 adds the car)');
+select is(pg_temp.reads('U-ACC', 'trip:a2800000-0000-4000-8000-000000000001'), '1', 'U-ACC, booked on T1, reads it (B33 part 1b)');
+select is(pg_temp.reads('U-REQ', 'trip:a2800000-0000-4000-8000-000000000001'), '0', 'a pending requester reads nothing on it');
 select is(pg_temp.reads('MOD', 'trip:a2800000-0000-4000-8000-000000000001'), '0', 'no staff branch');
 select is(pg_temp.reads('U-DRV', 'trip:not-a-uuid'), '0', 'a malformed trip: topic reads nothing and does not error');
 select is(pg_temp.reads('U-DRV', 'trip:' || pg_temp.uid('U-DRV')), '0', 'the driver''s own id is no trip');

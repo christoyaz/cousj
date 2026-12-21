@@ -72,6 +72,52 @@ rpcs:
       ADM_aal1: mfa_required # private.require_staff checks MFA (06 §4.5, §5.2)
       svc: '42501' # 03 §1.1: service_role calls svc.* only
     others: forbidden
+  # B45 part 1 (06 §9.9, §9.10, §11; 08 §23): the settings registry. Behaviour is proven by 70-admin-settings.test.sql.
+  admin_list_settings: # the registry rows; a moderator reads the rules groups only, an admin every group
+    call: 'public.admin_list_settings(null)'
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501' # 03 §1.1: service_role calls svc.* only
+    others: forbidden # a moderator asking for a group outside the rules is forbidden too
+  admin_update_settings: # a save of one or more keys, whole or nothing, one audit row per key
+    call: 'public.admin_update_settings(''[{"key":"app.maintenance","value":true,"expected_version":1}]'', ''matrix check of the settings save'')'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden # a moderator reads the rules but never saves (06 §9.9)
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      unknown_key: not_found
+      read_only_key: setting_not_editable
+      stale_expected_version: version_conflict
+      value_outside_the_schema_or_a_console_rule_or_unchanged_or_a_failed_pair: invalid_input
+    audit: settings.update
+  admin_settings_history: # B45 part 2c (06 §10): the saved versions of one key; admin only, never who saved
+    call: "public.admin_settings_history('app.maintenance')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden # the history is for admins; a moderator reads the rules page without it (06 §9.9)
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      unknown_key: not_found
   # B19 (06 §4.2, §4.5, §5.2, §10; 08 §23 P1.3): the console's sign-in pair, drafted by Claude from 06 §10's
   # rows (cells that follow the design are Claude's, the hand-over of Tue 15 Dec 2026).
   admin_whoami: # 06 §4.2 step 4: who the caller is, so the console can route; before MFA, about no one else
@@ -672,6 +718,39 @@ rpcs:
       trip_not_scheduled: invalid_state
       trip_full: seat_unavailable # as accept_ride_request
       more_than_limits_quotes_per_min_a_minute: rate_limited # shared with begin_trip_quote
+  begin_invite_quote: # B32 part 4; 03 §3.7, §4.3: trip-quote's invite mode calls it with the member's own token
+    call: public.begin_invite_quote('a2800000-0000-4000-8000-000000000001', 'a3200000-0000-4000-8000-000000000002')
+    # The trip's driver quoting an open pin that matches the trip; the pin's owner quoting its pending invite (the rules
+    # are proven by 70-invite-quote). Everyone else is not_found.
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive # 03 §1.2: an active member (onboarding_incomplete)
+      U-SUS: account_inactive # 02 §12.1
+      U-BAN: account_inactive # 02 §12.1
+      svc: '42501'
+    others: not_found
+    rules:
+      not_the_driver_or_the_invited_owner_or_blocked_either_way_or_pin_not_open: not_found # 08 §9.2, 03 §1.3
+      trip_not_scheduled: invalid_state
+      pin_not_matching_the_trip: invalid_input # no_match, T-CAMP-5
+      trip_full: trip_full # the owner: seat_unavailable, as accept answers
+      more_than_limits_quotes_per_min_a_minute: rate_limited # shared with begin_trip_quote
+  begin_invite_quote_for_request: # B32 part 4; 03 §4.3: the passenger's form, from the invite's own request id
+    call: public.begin_invite_quote_for_request('a3100000-0000-4000-8000-000000000002')
+    # IV1 does not exist in the shared fixtures yet (58-invites builds it), so every persona gets not_found here; the
+    # allowed path is proven by 70-invite-quote.
+    allow: []
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: not_found
+    rules:
+      not_the_invites_passenger_or_not_a_pending_invite_or_blocked: not_found
+      more_than_limits_quotes_per_min_a_minute: rate_limited # as begin_invite_quote
   search_trips:
     call: >-
       public.search_trips('to_campus', (select c.id from public.campuses as c where c.code = 'CST'), 33.97, 35.60,
@@ -760,6 +839,7 @@ rpcs:
       pin_outside_lebanon_or_not_1_to_100_km: pin_out_of_area
       pending_or_accepted_for_the_pair: duplicate_request # 23505 on the pending key maps to it too
       a_trip_the_caller_drives_meets_it: booking_conflict # bookings join with B33 (the overlap helper is B29's, not built yet)
+      within_request_decline_cooldown_days_of_a_decline_between_the_pair: rate_limited # 08 §9.2, AC-04; detail names request.decline_cooldown_days (B32 part 3b)
       the_6th_pending_or_the_21st_of_a_beirut_day: rate_limited # T-RQ-3; the pending cap names its setting (as 05 §4.4 expects)
       weekly_a_pin_or_a_price: invalid_input # not_available until B29, B32, X3
       label_empty_or_over_80_note_over_200: invalid_input
@@ -824,10 +904,13 @@ rpcs:
       U-SUS: account_inactive
       U-BAN: account_inactive
       svc: '42501'
-    others: not_found # the driver included: an invite's creator, the driver, comes with B32
+    others: not_found # the driver included (an invite's creator, the driver, withdraws it: B32 part 3b, 58-invite-decline-withdraw)
     rules:
       not_pending: invalid_state
       unknown_request: not_found
+      an_invite_not_the_drivers_own_or_a_request_not_the_passengers: not_found
+      past_its_expiry: status expired # committed and returned; an invite's driver is not told (the caller), nobody is
+      the_invite_withdrawn: status withdrawn # the passenger is told request.withdrawn in-app; the pin stays open
   # B32 part 1b, B (03 §3.3 PR-1; 05 M24): posting a pin, proven by supabase/tests/database/40-passenger-pins.test.sql.
   # Drafted by Claude from 03 §4.4's create row (an active member); an inactive member gets account_inactive, as the
   # request RPCs.
@@ -862,6 +945,29 @@ rpcs:
       a_trip_not_scheduled: invalid_state
       past_the_invite_cut_off: an empty list
       the_limits_of_08_14_2: rate_limited
+  create_invite: # B32 part 3a, 03 §4.5, 08 §9.2: the driver of a scheduled trip invites a matching pin's owner; proven by 58-invites
+    call: "public.create_invite('a2800000-0000-4000-8000-000000000001', 'a3200000-0000-4000-8000-000000000002', null, 'a1500000-0000-4000-8000-000000000003', false)"
+    allow: [U-DRV] # T1's driver invites U-PIN from R2 on QI2 (02 §12.1)
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: driver_attestation_required # assert_driver (03 §4.5 Auth): U-DRV alone holds the attestation
+    rules:
+      another_drivers_or_an_unknown_trip: not_found
+      an_unknown_own_blocked_closed_or_uninvitable_pin_or_an_invitee_with_a_live_seat_for_the_need: not_found # 08 §9.2: no arbitrary member id; the live seat gives no detail
+      a_pin_of_another_campus_direction_day_time_corridor_or_detour: invalid_input # no_match (T-CAMP-5)
+      a_trip_not_scheduled: invalid_state
+      past_the_invite_cut_off_or_the_pins_expiry: too_late
+      a_full_trip: trip_full
+      a_pending_or_accepted_link: duplicate_request
+      a_decline_between_the_two_within_7_days: rate_limited
+      the_trips_pending_invites_the_invitees_pending_invites_or_the_daily_cap: rate_limited
+      a_quote_not_the_drivers_invite_quote_for_this_trip_and_pin: invalid_input # quote_unknown, quote_mismatch
+      a_stale_or_expired_quote: route_changed # or quote_expired
+      a_late_stop_without_ack: late_risk_not_acknowledged
   # B31 part 1c (02 §7.1; 05 M29, M13's requests boxes): the request reads, proven by
   # supabase/tests/database/25-request-reads.test.sql. An inactive member gets account_inactive (suggested; waits for
   # the student, doc item 20 (d)); the history shows the other member's name for 7 days (doc item 20 (c), waiting).
@@ -931,7 +1037,7 @@ rpcs:
       U-BAN: account_inactive
       svc: '42501'
     others: account_inactive
-  accept_ride_request: # 03 §4.5: the counterpart of a request, its trip's driver (an invite's passenger with B32)
+  accept_ride_request: # 03 §4.5: the counterpart of a request, its trip's driver, or of an invite, its passenger (B32 part 3b, 58-invite-respond)
     call: "public.accept_ride_request('a3100000-0000-4000-8000-000000000001', 'a1500000-0000-4000-8000-000000000002')"
     allow: [U-DRV] # RQ1 with Q1 (suggested; waits for the student, doc item 21)
     deny:
@@ -942,9 +1048,11 @@ rpcs:
       svc: '42501'
     others: not_found # the passenger itself included; the request is never revealed (suggested; doc item 21)
     rules:
-      unknown_request_an_invite_or_not_the_trips_driver: not_found
+      unknown_request_an_invite_not_its_passenger_or_a_request_not_the_trips_driver: not_found
       not_pending: invalid_state
-      past_its_expiry: outcome expired # committed and returned; the passenger is told (T-RQ-5)
+      past_its_expiry: outcome expired # committed and returned; the passenger is told (T-RQ-5), an invite's driver too
+      an_invite_whose_fresh_quote_breaks_the_promise_or_grows_the_detour_by_over_300_s: outcome invite_stale # DL-13: expired (route_changed), the driver told
+      an_invites_pin_no_longer_open: outcome unavailable # cancelled (pin_closed)
       the_passenger_inactive: outcome unavailable # the request is cancelled, nobody told
       a_block_either_way: not_found # as every read of the request; nothing is cancelled (the block's own job, RQ-6)
       trip_not_scheduled: invalid_state
@@ -1227,7 +1335,7 @@ rpcs:
   # B33 part 2c (03 §1.3, §1.4, §3.4 RQ-3, RQ-5, RQ-6, §4.5): the driver declines a pending request. The rules rows
   # are proven by supabase/tests/database/29-decline.test.sql. Who may call it: suggested; waits for the student
   # (doc item 21). No reason code is taken: it would sit where the passenger reads it (waits for the student).
-  decline_ride_request: # 03 §4.5: the counterpart of a request, its trip's driver (an invite's passenger with B32)
+  decline_ride_request: # 03 §4.5: the counterpart of a request, its trip's driver, or of an invite, its passenger (B32 part 3b, 58-invite-decline-withdraw)
     call: "public.decline_ride_request('a3100000-0000-4000-8000-000000000001')"
     allow: [U-DRV] # RQ1 (suggested; waits for the student, doc item 21)
     deny:
@@ -1238,11 +1346,12 @@ rpcs:
       svc: '42501'
     others: not_found # the passenger itself included; the request is never revealed (suggested; doc item 21)
     rules:
-      unknown_request_an_invite_or_not_the_trips_driver: not_found
+      unknown_request_an_invite_not_its_passenger_or_a_request_not_the_trips_driver: not_found
       not_pending: invalid_state # an accepted request included (T-RQ-6)
       past_its_expiry: status expired # committed and returned; the passenger is told (RQ-5)
-      the_passenger_inactive: status cancelled # as accept's unavailable; nobody told
+      the_other_member_inactive: status cancelled # as accept's unavailable; nobody told
       a_block_either_way: not_found # as every read of the request; nothing is cancelled (RQ-6 is the block's)
+      an_invite_declined: status declined # the driver is told invite.declined; the pin stays open; the pair is kept apart (AC-04)
       same_key_other_arguments: idempotency_key_reused
   # B36 part 1 (03 §1.3, §1.4, §1.8, §3.1 TR-5, §3.5 BK-9, BK-10, §3.13, §4.2, §4.6): the cancellations and their
   # terms. The cells follow the design (03 §4.2, §4.6: the booking's passenger, the trip's driver; assert_not_deleted,
@@ -1526,7 +1635,8 @@ rpcs:
     rules:
       not_a_json_object: invalid_input
       an_unknown_key: invalid_input # a traffic value or a price is never stored (04 PV-3; X3 adds its own)
-      a_mode_other_than_publish_or_insert: invalid_input # invite, edit and recompute come with their steps (B32, B36)
+      a_mode_other_than_publish_insert_or_invite: invalid_input # edit and recompute come with their steps (B36)
+      an_invite_quote_naming_a_request_or_no_open_pin_of_the_trip: invalid_input # B32 part 4; 70-invite-quote
       a_missing_or_mistyped_field: invalid_input
       a_negative_distance_or_duration: invalid_input
       publish_with_a_trip_route_version_or_shifts: invalid_input
@@ -1588,6 +1698,16 @@ rpcs:
     rules:
       request_missing: not_found
       request_not_pending: invalid_state
+      trip_not_scheduled: invalid_state
+      trip_full: seat_unavailable
+  svc.invite_quote_context: # B32 part 4; 03 §4.3: trip-quote's invite read with the service key
+    call: svc.invite_quote_context('a2800000-0000-4000-8000-000000000001', 'a3200000-0000-4000-8000-000000000002')
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      trip_or_pin_missing_or_pin_closed_without_invite: not_found
       trip_not_scheduled: invalid_state
       trip_full: seat_unavailable
   svc.pin_context: # B15 pin mode; 03 §4.3, 04 §3.3.6: trip-quote's pin check reads it with the service key
@@ -1659,6 +1779,9 @@ private:
     - private.lock_key(text, uuid)
     - private.rl_hit(text, text, integer, interval)
     - private.check_settings_registry()
+    - private.check_setting_rules(text, jsonb) # B45 part 1, 06 §9.10, §11: the per-key rules of a settings save (e-mail, label length, x.y.z, https)
+    - private.check_eta_tod_factors(text, jsonb) # B45 part 2c, 06 §9.10: the shape rule of eta.tod_factors (windows, factors, overlap)
+    - private.hhmm_seconds(jsonb, boolean) # B45 part 2c: "HH:MM" (or "24:00" as an end) in seconds, for the time rules of a settings save
     # B12, 03 §1.7, 02 §7.2, 08 §6.8 (drafted by Claude from 03 §1.7 and 02 §5.1's internal-helper family): the
     # status-only Realtime send; SECURITY DEFINER RPCs call it, never a client.
     - private.broadcast(text, text, jsonb)
@@ -1705,6 +1828,9 @@ private:
     - private.request_trip(uuid)
     - private.passenger_request_json(passenger_requests) # B32 part 1b, A: the owner's view of its pin
     - private.point_area(geography) # B32 part 2: 08 V-9's area of one point
+    # B32 part 3a (03 §4.5 create_invite): the decline cool-down between two members, and an invite quote's checks.
+    - private.decline_cooldown_until(uuid, uuid)
+    - private.check_invite_quote(uuid, uuid, uuid, uuid, timestamp with time zone)
     # B31 part 1d (03 §3.4 RQ-5, §6 trip-tick; drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron
     # (owner)"): the request expiry and the minute tick that runs it.
     - private.job_expire_requests(timestamp with time zone)
@@ -1813,6 +1939,8 @@ private:
     - private.live_ends_booking()
     - private.live_ends_block()
     - private.live_ends_switch()
+    # B38a M1 (17 Dec re-review): tells the open live: channel (and the driver, on a roster change) that a session ended.
+    - private.notify_live_ended(uuid, uuid, live_end_reason)
     # B38 pickup code (03 §4.7, DL-19; drafted by Claude from 02 §5.1's internal-helper family): a new code, the
     # booking's code row, and whether the driver boarded a seat without its code.
     - private.new_pickup_code()
@@ -1821,6 +1949,9 @@ private:
     # B35 part 1b, 02 §7.2, 03 §4.8 (drafted by Claude from 02 §5.1's internal-helper family): the trigger that sends
     # message.created {message_id} on conversation:<id> when a message is written.
     - private.broadcast_message_created()
+    # B38 part 1e, 02 §7.2, 05 §8 (drafted by Claude from 02 §5.1's internal-helper family): the statement trigger that
+    # sends roster.changed {trip_id} on trip:<id> when a seat enters or leaves the live set.
+    - private.broadcast_roster_changed()
     # B35 part 2b, 03 §4.8, 05 M14, M42 (drafted by Claude from 02 §5.1's internal-helper family): who may read chat
     # (active or suspended), and one thread as its member sees it.
     - private.assert_chat_reader(uuid)
@@ -1864,6 +1995,7 @@ private:
     # only until B31 (pending requests and invites) and B33 (bookings) re-create them (BUILD-STEPS §0).
     - private.rls_trip_driver(uuid)
     - private.rls_trip_participant(uuid)
+    - private.rls_pin_inviter(uuid) # B32 part 3a, 02 §6.4.1's second branch: the caller sent a live invite from the pin
     - private.rls_trip_linked(uuid)
     # B31 part 1a, 02 §5.3 (drafted by Claude): a pending request or invite of the caller on the trip, its driver not
     # in the caller's block set (DM-7).
@@ -1879,6 +2011,9 @@ private:
     # B38 part 1c, 02 §5.3: a live seat of the caller on the trip (no awaiting_funds before X6); arrival_events_select
     # only until B33 part 1b wires it into rls_trip_participant.
     - private.rls_trip_passenger(uuid)
+    # B33 part 1b, 02 §5.3 (drafted by Claude from 02 §5.1's RLS-helper family): every rider of the trip's live stops is the
+    # caller or one private.person shows them; the passenger branch of trip_stops_select.
+    - private.rls_trip_stops_shown(uuid)
     # B38a part 1, 02 §5.3 (drafted by Claude from 02 §5.1's RLS-helper family): an active session the caller may
     # watch (a confirmed or boarded seat on its trip); live_sessions_select.
     - private.rls_can_watch_live(uuid)

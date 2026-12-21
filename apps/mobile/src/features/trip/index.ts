@@ -40,3 +40,8 @@ export {
   type NavApp,
   type PreferenceStore,
 } from './nav-preference';
+export { FindPassengersRoute } from './screens/FindPassengersRoute';
+export {
+  FindPassengersScreen,
+  type FindPassengersScreenProps,
+} from './screens/FindPassengersScreen';

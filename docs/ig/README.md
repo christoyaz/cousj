@@ -1,6 +1,6 @@
 # Installation guide (IG)
 
-French subtitle: TODO(docs): the cover's French subtitle (09 §9.4 gives every PDF cover one; 09 §9.1–§9.2 name none for the IG).
+French subtitle: « Guide d'installation » (design 09 §9.1–§9.2: « un guide d'installation et de déploiement »; §9.4 gives every PDF cover a French subtitle).
 
 How a developer or evaluator installs CoUSJ and runs it locally, from `git clone` to the seeded app; with the DG, the brief's _un guide d'installation et de déploiement_ (an installation and deployment guide) (design 09 §9.1).
 

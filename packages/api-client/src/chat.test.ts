@@ -406,6 +406,17 @@ describe('subscribeConversation', () => {
     expect(onMessageCreated.mock.calls).toEqual([[1579]]);
   });
 
+  it("hands on a message.created that carries Realtime's own message id, as the server delivers it", () => {
+    const fake = topicClient();
+    const onMessageCreated = vi.fn();
+    subscribeConversation(fake.client, conversationId, { onMessageCreated, onStatus: vi.fn() });
+    fake.send({
+      event: 'message.created',
+      payload: { id: '0f5c1a2e-7b3d-4e8a-9c6b-2d4f6a8c0e1b', message_id: 1579 },
+    });
+    expect(onMessageCreated.mock.calls).toEqual([[1579]]);
+  });
+
   it("reports 'joined' when subscribed and 'lost' on an error, a time-out or a close", () => {
     const fake = topicClient();
     const onStatus = vi.fn();

@@ -53,6 +53,29 @@ backup_config() {
   [[ -n "$B_IMAGE" ]] || die 'infra/compose/images.lock pins no restic image'
 }
 
+# status_put DIR NAME CONTENT: one small world-readable file of ops-health's status folder (01 §14.5), written
+# whole and renamed into place. The folder is mounted read-only into the functions container; it holds a time
+# and a percentage, never a secret or a name.
+status_put() {
+  local dir="$1" name="$2" content="$3"
+  printf '%s\n' "$content" >"$dir/$name.partial" && chmod 0644 "$dir/$name.partial" && mv -f "$dir/$name.partial" "$dir/$name"
+}
+
+# record_disk DIR DATA_DIR: the share of the data disk in use, as `<UTC time> <whole percentage>`. A figure that
+# cannot be read is logged and left out (the file then goes stale, which ops-health reports); it never fails
+# the backup.
+record_disk() {
+  local dir="$1" data="$2" pct
+  pct="$(df --output=pcent "$data" 2>/dev/null | tail -n 1 | tr -dc '0-9' || true)"
+  # 0 to 100 as df prints it (no leading zero); anything else is left out
+  case "$pct" in
+    [0-9] | [1-9][0-9] | 100)
+      status_put "$dir" disk "$(date -u +%Y-%m-%dT%H:%M:%SZ) $pct" || log 'backup: the disk use could not be written'
+      ;;
+    *) log 'backup: the disk use could not be read' ;;
+  esac
+}
+
 # restic_run [DOCKER OPTIONS...] -- RESTIC ARGUMENTS...  (the subshell's `export` keeps the values off every command line)
 restic_run() {
   local opts=()

@@ -117,8 +117,8 @@ values ('a3800000-0000-4000-8000-0000000000d2', 'interrupted_trip', 'a2800000-00
 select tests.authenticate_as('U-ACC');
 select is((select count(*)::int from public.disputes where id = 'a3800000-0000-4000-8000-0000000000d1'), 1,
   'U-ACC (the opener, B1''s passenger) reads DP1');
-select is((select count(*)::int from public.disputes where booking_id is null), 0,
-  'U-ACC reads no trip-level dispute (rls_trip_participant is the driver until it widens)');
+select is((select count(*)::int from public.disputes where booking_id is null), 1,
+  'U-ACC reads the trip-level dispute (rls_trip_participant: the booked passenger since B33 part 1b)');
 select is((select count(*)::int from public.disputes where booking_id = 'a3300000-0000-4000-8000-000000000001'), 2,
   'U-ACC reads both of B1''s disputes, the decided one too');
 select throws_ok($$select resolution_reason from public.disputes$$, '42501', null,

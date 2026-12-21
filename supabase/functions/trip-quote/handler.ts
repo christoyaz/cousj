@@ -1,8 +1,9 @@
-// trip-quote's HTTP shell (B15 parts 3d and 5b, pin mode; 03 §4.3): POST with the member's token. Modes `publish`,
-// `insert` and `pin` (the pin picker's check, pin.ts: svc.pin_context, nothing stored); the other modes come with
-// their steps. Order: the body's shape; the member's own call with the member's
-// token, public.begin_trip_quote or public.begin_insert_quote (PostgREST checks the token; the caller, the campus or
-// the request, the pin's area and the limit are checked in SQL); svc.quote_context or svc.insert_quote_context and,
+// trip-quote's HTTP shell (B15 parts 3d and 5b, pin mode, B32 part 4; 03 §4.3): POST with the member's token. Modes
+// `publish`, `insert`, `invite` (invite.ts: a pin's quote, narrowed) and `pin` (the pin picker's check, pin.ts:
+// svc.pin_context, nothing stored); the other modes come with their steps. Order: the body's shape; the member's own
+// call with the member's token, public.begin_trip_quote, public.begin_insert_quote or public.begin_invite_quote
+// (PostgREST checks the token; the caller, the campus, the request or the pin, the pin's area and the limit are
+// checked in SQL); svc.quote_context, svc.insert_quote_context or svc.invite_quote_context and,
 // after the computation, svc.store_route_quote with the server's key; the answer. An error
 // is 03 §1.3's body {code, message, details, hint}, so the app reads it as an RPC's. The one log line holds the
 // outcome only, never a coordinate, a token or a body (04 §3.1 PV-2, CLAUDE.md).
@@ -10,6 +11,7 @@ import { osrmClient, type Osrm } from '../_shared/osrm.ts';
 import { round5 } from '../_shared/geo.ts';
 import { publishQuote, QuoteError, type Direction, type QuoteContext } from './quote.ts';
 import { insertQuote, readInsertContext } from './insert.ts';
+import { inviteQuote, readInviteContext } from './invite.ts';
 import { parsePin, pinCheck, type ParsedPin, type PinContext, type PinRouter } from './pin.ts';
 
 export interface TripQuoteConfig {
@@ -51,6 +53,8 @@ function instant(text: string): Date | null {
 }
 const KEYS = new Set(['mode', 'campus_id', 'direction', 'point', 'departure_at']);
 const INSERT_KEYS = new Set(['mode', 'request_id']);
+const INVITE_KEYS = new Set(['mode', 'trip_id', 'passenger_request_id']);
+const INVITE_REQUEST_KEYS = new Set(['mode', 'request_id']);
 const DAY_MS = 86_400_000;
 
 const json = (status: number, body: unknown): Response =>
@@ -73,13 +77,26 @@ interface ParsedInsert {
   requestId: string;
 }
 
-function parse(raw: unknown, now: number): Parsed | ParsedInsert | ParsedPin {
+/** By a trip and a pin (the inviting driver), or by the invite's request id (its passenger: the app has no pin id). */
+type ParsedInvite = { mode: 'invite' } & (
+  | { tripId: string; pinId: string; requestId?: undefined }
+  | { requestId: string; tripId?: undefined; pinId?: undefined }
+);
+
+function parse(raw: unknown, now: number): Parsed | ParsedInsert | ParsedInvite | ParsedPin {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
     throw invalid('body', 'object');
   const body = raw as Record<string, unknown>;
   // The mode picks the keys: pin.ts checks only a body whose mode is exactly `pin`.
   if (body.mode === 'pin') return parsePin(body);
-  const keys = body.mode === 'insert' ? INSERT_KEYS : KEYS;
+  const keys =
+    body.mode === 'insert'
+      ? INSERT_KEYS
+      : body.mode === 'invite'
+        ? 'request_id' in body
+          ? INVITE_REQUEST_KEYS
+          : INVITE_KEYS
+        : KEYS;
   const unknown = Object.keys(body)
     .filter((k) => !keys.has(k))
     .sort()[0];
@@ -88,6 +105,22 @@ function parse(raw: unknown, now: number): Parsed | ParsedInsert | ParsedPin {
     if (typeof body.request_id !== 'string' || !UUID.test(body.request_id))
       throw invalid('request_id', 'uuid');
     return { mode: 'insert', requestId: body.request_id.toLowerCase() };
+  }
+  if (body.mode === 'invite') {
+    if ('request_id' in body) {
+      if (typeof body.request_id !== 'string' || !UUID.test(body.request_id))
+        throw invalid('request_id', 'uuid');
+      return { mode: 'invite', requestId: body.request_id.toLowerCase() };
+    }
+    if (typeof body.trip_id !== 'string' || !UUID.test(body.trip_id))
+      throw invalid('trip_id', 'uuid');
+    if (typeof body.passenger_request_id !== 'string' || !UUID.test(body.passenger_request_id))
+      throw invalid('passenger_request_id', 'uuid');
+    return {
+      mode: 'invite',
+      tripId: body.trip_id.toLowerCase(),
+      pinId: body.passenger_request_id.toLowerCase(),
+    };
   }
   if (body.mode !== 'publish') throw invalid('mode', 'one_of');
   if (typeof body.campus_id !== 'string' || !UUID.test(body.campus_id))
@@ -275,6 +308,85 @@ export function tripQuoteHandler(
     );
   }
 
+  /**
+   * Mode `invite` (B32 part 4; 03 §4.3): begin_invite_quote (or _for_request) with the member's token checks the
+   * caller, the pin, the trip, the match and the limit; the context and the store use the ids it answered. A store
+   * that finds the route moved is route_changed, a pin no longer open not_found; any other refusal is a fault. The
+   * answer is invite.ts's narrowed view: never the route or the pin's point.
+   */
+  async function invite(input: ParsedInvite, auth: string): Promise<Response> {
+    const byRequest = input.requestId !== undefined;
+    const begun = await fetcher(
+      `${supabaseUrl!.replace(/\/+$/, '')}/rest/v1/rpc/${byRequest ? 'begin_invite_quote_for_request' : 'begin_invite_quote'}`,
+      {
+        method: 'POST',
+        headers: { apikey: publicKey!, authorization: auth, 'content-type': 'application/json' },
+        body: JSON.stringify(
+          byRequest
+            ? { p_request_id: input.requestId }
+            : { p_trip_id: input.tripId, p_passenger_request_id: input.pinId },
+        ),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!begun.ok) return done(await passThrough(begun), 'refused');
+    const ids = (await begun.json()) as {
+      requested_by?: unknown;
+      trip_id?: unknown;
+      pin_id?: unknown;
+    };
+    if (
+      typeof ids.requested_by !== 'string' ||
+      !UUID.test(ids.requested_by) ||
+      typeof ids.trip_id !== 'string' ||
+      !UUID.test(ids.trip_id) ||
+      typeof ids.pin_id !== 'string' ||
+      !UUID.test(ids.pin_id)
+    )
+      throw new Fault('begin');
+
+    const tripId = ids.trip_id.toLowerCase();
+    const pinId = ids.pin_id.toLowerCase();
+    if (!byRequest && (tripId !== input.tripId || pinId !== input.pinId)) throw new Fault('begin');
+    let raw: unknown;
+    try {
+      raw = await svc<unknown>('invite_quote_context', {
+        p_trip_id: tripId,
+        p_passenger_request_id: pinId,
+      });
+    } catch (error) {
+      // Only the function's own refusals (PT404, PT409), never PostgREST's (PGRST202 "no such function" is a 404).
+      if (
+        error instanceof SvcRefusal &&
+        (error.status === 404 || error.status === 409) &&
+        error.body.code === `PT${String(error.status)}`
+      )
+        return done(json(error.status, error.body), 'refused');
+      throw error;
+    }
+    const ctx = readInviteContext(raw);
+    if (ctx.trip_id.toLowerCase() !== tripId || ctx.request.id.toLowerCase() !== pinId)
+      throw new Fault('context');
+    const quote = await inviteQuote(ctx, osrm, ids.requested_by);
+    let stored: { quote_id: string; expires_at: string };
+    try {
+      stored = await svc<{ quote_id: string; expires_at: string }>('store_route_quote', {
+        p_quote: quote.stored,
+      });
+    } catch (error) {
+      const r = error instanceof SvcRefusal ? error.rule() : {};
+      if (r.field === 'route_version' && r.rule === 'stale')
+        throw new QuoteError(409, 'route_changed', { field: 'trip_id' });
+      if (r.field === 'subject_passenger_request_id' && r.rule === 'open_pin_on_trip')
+        throw new QuoteError(404, 'not_found', { field: 'passenger_request_id' });
+      throw error;
+    }
+    return done(
+      json(200, { quote_id: stored.quote_id, expires_at: stored.expires_at, ...quote.view }),
+      quote.view.estimated ? 'ok_estimated' : 'ok',
+    );
+  }
+
   return async (request) => {
     if (request.method !== 'POST') {
       return done(
@@ -299,6 +411,7 @@ export function tripQuoteHandler(
       }
       const parsed = parse(raw, now());
       if (parsed.mode === 'insert') return await insert(parsed.requestId, auth);
+      if (parsed.mode === 'invite') return await invite(parsed, auth);
       const input = parsed;
       const lat = round5(input.lat);
       const lng = round5(input.lng);

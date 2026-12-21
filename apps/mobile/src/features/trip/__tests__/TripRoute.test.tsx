@@ -48,6 +48,15 @@ jest.mock('expo-crypto', () => ({
   },
 }));
 
+// The live refresh joins trip:<id> (subscribeTrip is tested in @cousj/api-client, useTripTopic in its own test):
+// here the test drives the handlers the page hands over.
+type TopicHandlers = { onUpdated: (u: unknown) => void; onStatus: (s: 'joined' | 'lost') => void };
+const mockSubscribe = jest.fn<{ unsubscribe: () => void } | null, [string, TopicHandlers]>();
+jest.mock('@cousj/api-client', () => ({
+  ...jest.requireActual<object>('@cousj/api-client'),
+  subscribeTrip: (_client: unknown, id: string, handlers: TopicHandlers) =>
+    mockSubscribe(id, handlers),
+}));
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args?: unknown) => ({
@@ -170,6 +179,8 @@ beforeEach(() => {
   mockParams = { tripId: TRIP };
   mockFocus = undefined;
   mockKeys = 0;
+  mockSubscribe.mockReset();
+  mockSubscribe.mockReturnValue({ unsubscribe: jest.fn() });
 });
 
 describe('TripRoute (M26 wired)', () => {
@@ -248,6 +259,72 @@ describe('TripRoute (M26 wired)', () => {
     await renderWithI18n(<TripRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Get help' }));
     expect(mockPush).toHaveBeenLastCalledWith('/help');
+  });
+
+  describe("the trip's topic (B38; 05 §8, D7)", () => {
+    it("joins the driver's trip topic and reads the trip again when it says the trip changed", async () => {
+      await renderWithI18n(<TripRoute />);
+      await screen.findByRole('button', { name: 'Edit trip' });
+      await act(() => mockFocus?.());
+      expect(mockSubscribe).toHaveBeenCalledTimes(1);
+      expect(mockSubscribe.mock.calls[0]?.[0]).toBe(TRIP);
+      expect(mockCalls).toHaveLength(1);
+      const topic = mockSubscribe.mock.calls[0]?.[1];
+      await act(() => topic?.onUpdated({ tripId: TRIP, editSeq: 2, routeVersion: 0 }));
+      await waitFor(() => expect(mockCalls).toHaveLength(2));
+      await act(() => topic?.onStatus('joined'));
+      await waitFor(() => expect(mockCalls).toHaveLength(3));
+      expect(mockCalls.map(({ name }) => name)).toEqual(['get_trip', 'get_trip', 'get_trip']);
+    });
+
+    it("joins a booked passenger's trip topic too", async () => {
+      mockRespond = () => Promise.resolve(ok(passengerPage));
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() =>
+        expect(lastPassenger()).toMatchObject({ page: { relation: 'passenger' } }),
+      );
+      await act(() => mockFocus?.());
+      expect(mockSubscribe).toHaveBeenCalledTimes(1);
+      expect(mockSubscribe.mock.calls[0]?.[0]).toBe(TRIP);
+    });
+
+    it("joins no topic for a requester: the server lets in only the trip's driver and passengers", async () => {
+      mockRespond = () => Promise.resolve(ok(requesterPage));
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() =>
+        expect(lastPassenger()).toMatchObject({ page: { relation: 'requester' } }),
+      );
+      await act(() => mockFocus?.());
+      expect(mockSubscribe).not.toHaveBeenCalled();
+      // The page still reads again when it comes back into view.
+      await act(() => mockFocus?.());
+      await waitFor(() => expect(mockCalls).toHaveLength(2));
+      expect(mockSubscribe).not.toHaveBeenCalled();
+    });
+
+    it('joins no topic while the first read is out', async () => {
+      mockRespond = () => new Promise(() => undefined);
+      await renderWithI18n(<TripRoute />);
+      await act(() => mockFocus?.());
+      expect(mockSubscribe).not.toHaveBeenCalled();
+    });
+
+    it('joins no topic for not_found', async () => {
+      mockRespond = () => Promise.resolve(raised('not_found', 404, { field: 'trip_id' }));
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() => expect(mockPassenger).toHaveBeenCalled());
+      await act(() => mockFocus?.());
+      expect(mockSubscribe).not.toHaveBeenCalled();
+    });
+  });
+
+  it('opens Find passengers (M28) from its row', async () => {
+    await renderWithI18n(<TripRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Find passengers' }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/trip/[tripId]/passengers',
+      params: { tripId: TRIP },
+    });
   });
 
   describe("the driver's Edit trip and Cancel trip (B36 part 4c)", () => {

@@ -4,6 +4,9 @@ import { ContestDetailPage } from './pages/contests/ContestDetailPage';
 import { ContestsPage } from './pages/contests/ContestsPage';
 import { OverviewPage } from './pages/overview/OverviewPage';
 import { ReportDetailPage } from './pages/reports/ReportDetailPage';
+import { StaffPage } from './pages/staff/StaffPage';
+import { UserDetailPage } from './pages/users/UserDetailPage';
+import { UsersPage } from './pages/users/UsersPage';
 import { createRoutes } from './router';
 
 describe('createRoutes', () => {
@@ -36,5 +39,26 @@ describe('createRoutes', () => {
     const lazy = shell?.children?.find((route) => route.path === 'reports/:id')?.lazy;
     if (typeof lazy !== 'function') throw new Error('the report route is not lazy');
     expect((await lazy()).Component).toBe(ReportDetailPage);
+  });
+
+  it('has the staff list under /staff, loaded lazily', async () => {
+    const shell = createRoutes('local')[0];
+    const lazy = shell?.children?.find((route) => route.path === 'staff')?.lazy;
+    if (typeof lazy !== 'function') throw new Error('the staff route is not lazy');
+    expect((await lazy()).Component).toBe(StaffPage);
+  });
+
+  it('has the member search under /users, loaded lazily', async () => {
+    const shell = createRoutes('local')[0];
+    const lazy = shell?.children?.find((route) => route.path === 'users')?.lazy;
+    if (typeof lazy !== 'function') throw new Error('the users route is not lazy');
+    expect((await lazy()).Component).toBe(UsersPage);
+  });
+
+  it('has the member page under /users/:id, loaded lazily', async () => {
+    const shell = createRoutes('local')[0];
+    const lazy = shell?.children?.find((route) => route.path === 'users/:id')?.lazy;
+    if (typeof lazy !== 'function') throw new Error('the member route is not lazy');
+    expect((await lazy()).Component).toBe(UserDetailPage);
   });
 });

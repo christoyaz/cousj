@@ -27,11 +27,11 @@ import {
 } from '../../../ui';
 import { formatDate, formatTime } from '../../../lib/time';
 import { MemberName } from '../components/parts';
-import type { RequestDetail, RequestToQuote } from '../types';
+import type { InviteToQuote, RequestDetail, RequestToQuote } from '../types';
 
 /** A request on my trip before its insert quote is in, or after it was refused. */
 export type QuotePending = { status: 'loading' } | { status: 'error'; error: AppError };
-export type AwaitingQuote = RequestToQuote & { pending: QuotePending };
+export type AwaitingQuote = (RequestToQuote | InviteToQuote) & { pending: QuotePending };
 
 /** The references `errors.unknown` shows for a refused insert quote and a refused accept. */
 const QUOTE_REF = 'M29-quote';
@@ -161,16 +161,19 @@ export function RequestDetailScreen({
         });
     }
   } else if (toCampus) {
-    const values = {
-      from: formatTime(new Date(detail.pickupFrom)),
-      to: formatTime(new Date(detail.pickupTo)),
-      time: formatTime(new Date(detail.arrivesBy)),
-    };
-    lines.push({
-      icon: 'time',
-      text: t('invite.pickupLine', values),
-      label: t('invite.pickupLine.a11y', values),
-    });
+    // The pickup range waits for the invite quote (the state below says so).
+    if (!('pending' in detail)) {
+      const values = {
+        from: formatTime(new Date(detail.pickupFrom)),
+        to: formatTime(new Date(detail.pickupTo)),
+        time: formatTime(new Date(detail.arrivesBy)),
+      };
+      lines.push({
+        icon: 'time',
+        text: t('invite.pickupLine', values),
+        label: t('invite.pickupLine.a11y', values),
+      });
+    }
   } else {
     const time = formatTime(new Date(trip.departureAt));
     lines.push({
@@ -235,7 +238,9 @@ export function RequestDetailScreen({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
                 <AppProgress />
                 <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-                  {t('request.detail.quoting')}
+                  {detail.kind === 'invite'
+                    ? t('request.detail.quoting.invite')
+                    : t('request.detail.quoting')}
                 </AppText>
               </View>
             ) : null}

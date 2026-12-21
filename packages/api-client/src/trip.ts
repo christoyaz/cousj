@@ -10,12 +10,14 @@
 // local times and the first date, never an instant or a date list, since the server makes the dates. The point is personal data: never log the input.
 import {
   parseCampuses,
+  parseCampusPoints,
   parseConsentRecord,
   parseDriverTrip,
   parsePassengerTrip,
   parseRequesterTrip,
   parsePublishedTrip,
   type Campus,
+  type CampusPoint,
   type ConsentAction,
   type ConsentPurpose,
   type ConsentRecord,
@@ -224,4 +226,21 @@ export async function listCampuses(
     .order('sort')
     .abortSignal(signal);
   return settle(answer, signal, parseCampuses);
+}
+
+/**
+ * Where each active campus is, by `sort`, for Home's map (05 M11): the id, code, short name and the point. A campus
+ * is a public place, and campuses_select lets every signed-in member read the whole row (02 §6.14).
+ */
+export async function listCampusPoints(
+  client: SupabaseClient<Database>,
+  signal: AbortSignal,
+): Promise<RpcResult<CampusPoint[]>> {
+  const answer = await client
+    .from('campuses')
+    .select('id,code,short_name,location')
+    .eq('active', true)
+    .order('sort')
+    .abortSignal(signal);
+  return settle(answer, signal, parseCampusPoints);
 }

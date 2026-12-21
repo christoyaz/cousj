@@ -205,6 +205,7 @@ describe('RPC_ERROR_CODES', () => {
       'route_changed',
       'seat_unavailable',
       'self_action_forbidden',
+      'setting_not_editable',
       'target_not_active',
       'too_early',
       'too_late',

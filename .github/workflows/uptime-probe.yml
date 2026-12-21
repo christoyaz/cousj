@@ -1,0 +1,52 @@
+# uptime-probe, the watchdog (design 01 §14.4, 09 §5.1; B17): every two hours, from a GitHub runner (a second
+# provider), it asks every public staging host for its health, reads each certificate's end date (fail under 14
+# days) and, once ops-health exists, reads `ops-health` (tools/ci/uptime-probe.ts holds the monitors). A failed
+# run is the alert: GitHub e-mails whoever last edited the cron line about a failed scheduled run (runbook step 7;
+# UNVERIFIED until the student proves it once). It uses the environment
+# `staging-probe`, not `staging` (a deploy key, a reviewer) and not `staging-e2e` (the reset key and the ZAP key):
+# it holds only OPS_HEALTH_TOKEN, and its deployment branches are main alone (docs/runbooks/uptime-probe.md).
+# The job is skipped, which counts as a pass and sends no e-mail, until the student sets STAGING_DEPLOY to `on`
+# (a repository variable; deploy-staging reads the same one). No step prints a URL or a value, and no run line holds an expression.
+name: uptime-probe
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# One probe at a time; a probe already running is never cancelled halfway.
+concurrency:
+  group: uptime-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: >-
+      vars.STAGING_DEPLOY == 'on' &&
+      github.repository == 'christoyaz/cousj' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging-probe
+    permissions:
+      contents: read # the checkout of the probe's script
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # The only step that holds the token. STAGING_PROBES names the optional monitors once they exist
+      # (console, tiles, www, ops-health, idle-margin); an unknown name fails the run.
+      - name: Probe every public staging host
+        env:
+          STAGING_PUBLIC_DOMAIN: ${{ vars.STAGING_PUBLIC_DOMAIN }}
+          STAGING_PROBES: ${{ vars.STAGING_PROBES }}
+          OPS_HEALTH_TOKEN: ${{ secrets.OPS_HEALTH_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: node tools/ci/uptime-probe.ts

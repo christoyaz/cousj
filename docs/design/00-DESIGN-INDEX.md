@@ -362,7 +362,7 @@ Retired names: `route-compute`, `eta-compute`, `match-trips`, `match-passengers`
 | Topic | Events and payload | Step |
 |---|---|---|
 | `user:<uid>` | `notification.created` `{notification_id}`, `account.changed` `{status}` (ids and states only) | B12 |
-| `trip:<trip_id>` | `trip.updated` `{trip_id, edit_seq, route_version}`, `roster.changed`, `eta.updated` (core since S0-58, B38b; was X2) | B28 |
+| `trip:<trip_id>` | `trip.updated` `{trip_id, edit_seq, route_version}`, `roster.changed` `{trip_id}` (*as built Fri 18 Dec 2026, B38 part 1e: no `eta.updated` on `trip:`; live ETAs ride `live:`, B38b*) | B28 |
 | `conversation:<id>` | `message.created` `{message_id}` (the body is fetched under RLS) | B35 |
 | `live:<live_session_id>` (core since S0-58; was X2) | client broadcast `pos`, payload v2 of 04 §5.4: v1's `{v, seq, ts, status, lat, lng, acc, hdg, eta}` plus `eta.stops`, the ETA of every remaining stop, at most 4 (S0-58); never stored | B38a (`eta.stops`: B38b) |
 

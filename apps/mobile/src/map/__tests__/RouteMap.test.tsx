@@ -1,7 +1,8 @@
 // RouteMap (05 §4.4 RouteMap, §4.9; 07 §5.3, §6.4; B14b part D): CousjMap with the trip drawn on it, the
 // route line on its white casing, the trip's campus and the markers, as symbol layers in 07 §6.4's order.
 import { tokens } from '@cousj/design-tokens';
-import { screen, within } from '@testing-library/react-native';
+import { useState } from 'react';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../test/render';
 import type { MapLocationPorts } from '../map-location';
 import type { MapUrls } from '../map-style';
@@ -52,6 +53,8 @@ const JDEIDEH = { lat: 33.8939, lng: 35.5612 };
 const CST = { lat: 33.8653, lng: 35.5632 };
 const CREDIT = 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap';
 
+// The disc and its outline are always mounted, first, so a disc that arrives later never lands above the route.
+const DISC_LAYERS = ['cousj-area-fill', 'cousj-area-line'];
 const layers = () =>
   screen.getAllByTestId(/^layer:/, HIDDEN).map((l) => String(l.props.testID).slice(6));
 interface Drawn {
@@ -76,7 +79,7 @@ describe('RouteMap', () => {
         campus={{ at: CST, code: 'CST' }}
       />,
     );
-    expect(layers()).toEqual([...ROUTE_LAYER_IDS]);
+    expect(layers()).toEqual([...DISC_LAYERS, ...ROUTE_LAYER_IDS]);
     expect(data('cousj-route').features.map((f) => f.geometry.coordinates.length)).toEqual([4]);
     expect(data('cousj-campus').features.map((f) => f.properties)).toEqual([{ code: 'CST' }]);
     expect(data('cousj-markers').features.map((f) => f.properties.kind)).toEqual([
@@ -175,7 +178,7 @@ describe('RouteMap', () => {
         campus={{ at: CST, code: 'CST' }}
       />,
     );
-    expect(layers()).toEqual([...ROUTE_LAYER_IDS]);
+    expect(layers()).toEqual([...DISC_LAYERS, ...ROUTE_LAYER_IDS]);
     expect(data('cousj-route').features).toEqual([]);
     expect(data('cousj-markers').features).toEqual([]);
   });
@@ -247,6 +250,7 @@ describe('RouteMap', () => {
       />,
     );
     expect(layers()).toEqual([
+      ...DISC_LAYERS,
       'cousj-route-casing',
       'cousj-route',
       'cousj-preview-casing',
@@ -275,5 +279,145 @@ describe('RouteMap', () => {
     );
     expect(screen.queryByTestId('source:cousj-preview', HIDDEN)).toBeNull();
     expect(screen.queryByTestId('source:cousj-request-pin', HIDDEN)).toBeNull();
+  });
+
+  describe('request areas (M28)', () => {
+    const AREA_A = { id: 'pin-a', centre: ZOUK, radiusM: 500, label: 'by 07:55', selected: false };
+    const AREA_B = {
+      id: 'pin-b',
+      centre: JDEIDEH,
+      radiusM: 1000,
+      label: 'by 08:10',
+      selected: true,
+    };
+
+    it('draws each area as a disc under the route and its badge above the markers', async () => {
+      await renderWithI18n(
+        <RouteMap
+          urls={URLS}
+          locationPorts={NEVER_ASKED}
+          route={[KASLIK, ZOUK, CST]}
+          campus={{ at: CST, code: 'CST' }}
+          requestAreas={[AREA_A, AREA_B]}
+          onSelectArea={jest.fn()}
+        />,
+      );
+      const ids = layers();
+      expect(ids).toEqual([
+        'cousj-area-fill',
+        'cousj-area-line',
+        ...ROUTE_LAYER_IDS,
+        'cousj-area-badge',
+      ]);
+      expect(data('cousj-areas').features.map((f) => f.properties)).toEqual([
+        { id: 'pin-a', selected: false },
+        { id: 'pin-b', selected: true },
+      ]);
+      expect(data('cousj-area-badges').features.map((f) => f.geometry.coordinates)).toEqual([
+        [ZOUK.lng, ZOUK.lat],
+        [JDEIDEH.lng, JDEIDEH.lat],
+      ]);
+    });
+
+    it('keeps the disc source mounted, empty, when there is no area, and still draws the one-pin dot (M29)', async () => {
+      await renderWithI18n(
+        <RouteMap
+          urls={URLS}
+          locationPorts={NEVER_ASKED}
+          route={null}
+          campus={{ at: CST, code: 'CST' }}
+          requestPin={ZOUK}
+        />,
+      );
+      expect(data('cousj-areas').features).toEqual([]);
+      expect(screen.queryByTestId('source:cousj-area-badges', HIDDEN)).toBeNull();
+      expect(screen.getByTestId('source:cousj-request-pin', HIDDEN)).toBeTruthy();
+    });
+
+    it('keeps the disc source before the route when the areas arrive after the map is mounted', async () => {
+      let setAreas: (areas: (typeof AREA_A)[]) => void = () => undefined;
+      function Late() {
+        const [areas, set] = useState<(typeof AREA_A)[]>([]);
+        setAreas = set;
+        return (
+          <RouteMap
+            urls={URLS}
+            locationPorts={NEVER_ASKED}
+            route={[KASLIK, CST]}
+            campus={{ at: CST, code: 'CST' }}
+            requestAreas={areas}
+          />
+        );
+      }
+      await renderWithI18n(<Late />);
+      const before = layers();
+      await act(() => {
+        setAreas([AREA_A]);
+        return Promise.resolve();
+      });
+      expect(before.slice(0, 2)).toEqual(['cousj-area-fill', 'cousj-area-line']);
+      expect(layers()).toEqual([...before, 'cousj-area-badge']);
+    });
+
+    it('gives the tapped area id from its badge or its disc, and ignores a tap on nothing of ours', async () => {
+      const onSelectArea = jest.fn();
+      await renderWithI18n(
+        <RouteMap
+          urls={URLS}
+          locationPorts={NEVER_ASKED}
+          route={null}
+          campus={{ at: CST, code: 'CST' }}
+          requestAreas={[AREA_A, AREA_B]}
+          onSelectArea={onSelectArea}
+        />,
+      );
+      const press = (source: string, features: object[]) =>
+        fireEvent(screen.getByTestId(`source:${source}`, HIDDEN), 'press', {
+          nativeEvent: { features },
+        });
+      await press('cousj-area-badges', [{ properties: { id: 'pin-a' } }]);
+      await press('cousj-areas', [{ properties: { id: 'pin-b' } }]);
+      await press('cousj-areas', []);
+      await press('cousj-area-badges', [{ properties: { selected: true } }]);
+      expect(onSelectArea.mock.calls).toEqual([['pin-a'], ['pin-b']]);
+    });
+
+    it('frames the whole of every disc together with the route and the campus', async () => {
+      await renderWithI18n(
+        <RouteMap
+          urls={URLS}
+          locationPorts={NEVER_ASKED}
+          route={[JDEIDEH, CST]}
+          campus={{ at: CST, code: 'CST' }}
+          requestAreas={[{ ...AREA_B, centre: KASLIK }]}
+        />,
+      );
+      const view = screen.getByTestId('maplibre-camera', HIDDEN).props.initialViewState as {
+        bounds: number[];
+      };
+      const [, south = NaN, , north = NaN] = view.bounds;
+      // The disc is 1000 m wide: the frame reaches 0.009 degrees north of its centre, the route's own extent.
+      expect(north).toBeGreaterThan(KASLIK.lat + 0.0085);
+      expect(south).toBeLessThanOrEqual(CST.lat);
+    });
+
+    it('logs no coordinate of an area', async () => {
+      const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+        jest.spyOn(console, m).mockImplementation(() => undefined),
+      );
+      await renderWithI18n(
+        <RouteMap
+          urls={URLS}
+          locationPorts={NEVER_ASKED}
+          route={null}
+          campus={{ at: CST, code: 'CST' }}
+          requestAreas={[AREA_A]}
+        />,
+      );
+      for (const spy of spies) {
+        expect(JSON.stringify(spy.mock.calls)).not.toContain(String(ZOUK.lat));
+        spy.mockRestore();
+      }
+    });
   });
 });

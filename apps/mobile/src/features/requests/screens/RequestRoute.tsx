@@ -2,11 +2,12 @@
 // gives RequestAnswer the insert quoter, the accept port and the decline. RequestAnswer re-enables Accept once
 // its port answers, so after a successful answer the route leaves (an accept to the trip page, a decline to the
 // Requests tab) and shows a blank page in its place: a second Accept cannot be sent (`answered` also refuses a
-// late press in the render before). Closed states (05 M29 States): a request no longer pending, an invite
-// (B32), not_found, accept's expired and unavailable outcomes, and invalid_state, trip_full or not_found from
-// either write. route_changed and quote_expired stay S-STALE in RequestAnswer. get_ride_request carries no role:
+// late press in the render before). An invite to me (B32 part 4) is answered the same way by its passenger:
+// InviteAnswer asks the passenger's own invite quote, and accept's invite_stale outcome (03 DL-13) shows its own
+// closed text. Closed states (05 M29 States): a request or invite no longer pending, not_found, accept's expired,
+// unavailable and invite_stale outcomes, and invalid_state, trip_full or not_found from either write. route_changed and quote_expired stay S-STALE in RequestAnswer and InviteAnswer. get_ride_request carries no role:
 // only To answer cards open this route, and a passenger on a sent request's id gets a refused quote.
-import { quoteInsert } from '@cousj/api-client';
+import { quoteInsert, quoteInviteForRequest } from '@cousj/api-client';
 import type { RideRequestDetail } from '@cousj/schemas';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -20,7 +21,9 @@ import { EmptyState, ErrorState } from '../../../ui';
 import { useTrip } from '../../trip/useTrip';
 import { useRideRequest } from '../request-query';
 import { useAnswerRequest } from '../request-mutations';
-import type { RequestToQuote } from '../types';
+import type { InviteToQuote, RequestToQuote } from '../types';
+import type { InviteQuoter } from '../insert-quote';
+import { InviteAnswer } from './InviteAnswer';
 import { RequestAnswer, type AcceptWithQuote } from './RequestAnswer';
 
 const REF = 'M29';
@@ -32,6 +35,8 @@ const CLOSED_CODES: ReadonlySet<AppError['code']> = new Set([
 ]);
 
 const quoter = (id: string, signal: AbortSignal) => quoteInsert(getSupabase(), id, signal);
+/** The passenger's own quote for an invite (03 §4.3 invite): the accept's DL-13 re-quote. */
+const inviteQuoter: InviteQuoter = (id, signal) => quoteInviteForRequest(getSupabase(), id, signal);
 
 /** The request on my trip as RequestAnswer takes it; null for an invite or a request no longer pending. */
 export function toRequestToQuote(request: RideRequestDetail): RequestToQuote | null {
@@ -60,6 +65,31 @@ export function toRequestToQuote(request: RideRequestDetail): RequestToQuote | n
   };
 }
 
+/** The invite to me as InviteAnswer takes it; null for a request or an invite no longer pending. */
+export function toInviteToQuote(request: RideRequestDetail): InviteToQuote | null {
+  const { otherMember, trip } = request;
+  if (request.kind !== 'invite' || request.status !== 'pending' || otherMember === null) {
+    return null;
+  }
+  return {
+    kind: 'invite',
+    id: request.id,
+    otherMember: {
+      name: `${otherMember.firstName} ${otherMember.lastName}`,
+      verified: otherMember.verified,
+    },
+    trip: {
+      departureAt: trip.departureAt,
+      campusCode: trip.campus.code,
+      campus: trip.campus.shortName,
+      direction: trip.direction,
+    },
+    // The driver's fixed promise; from a campus there is none and the screen reads the departure.
+    arrivesBy: trip.latestArrivalAt ?? trip.departureAt,
+    ...(request.note === null ? {} : { note: request.note }),
+  };
+}
+
 export function RequestRoute() {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -69,7 +99,7 @@ export function RequestRoute() {
   const requestId = typeof params.requestId === 'string' ? params.requestId : '';
   const { query, retry } = useRideRequest(requestId);
   const { accept: sendAccept, decline: sendDecline, declining } = useAnswerRequest(requestId);
-  const [outcome, setOutcome] = useState<'left' | 'closed' | null>(null);
+  const [outcome, setOutcome] = useState<'left' | 'closed' | 'stale' | null>(null);
   const [declineError, setDeclineError] = useState<AppError | undefined>(undefined);
   /** Set the moment an answer succeeded, before the next render: no second answer can go out from here. */
   const answered = useRef(false);
@@ -77,7 +107,7 @@ export function RequestRoute() {
   const sending = useRef(false);
 
   const toRequests = useCallback(() => router.replace('/requests'), [router]);
-  const finish = useCallback((next: 'left' | 'closed', to?: () => void) => {
+  const finish = useCallback((next: 'left' | 'closed' | 'stale', to?: () => void) => {
     answered.current = true;
     setOutcome(next);
     to?.();
@@ -108,6 +138,8 @@ export function RequestRoute() {
       if (!result.ok && !CLOSED_CODES.has(result.error.code)) return result.error;
       if (result.ok && result.outcome === 'accepted') {
         finish('left', () => router.replace(`/trip/${tripId}`));
+      } else if (result.ok && result.outcome === 'invite_stale') {
+        finish('stale');
       } else {
         finish('closed');
       }
@@ -134,14 +166,14 @@ export function RequestRoute() {
     <View style={{ ...page, justifyContent: 'center' }}>
       <EmptyState
         icon="status.info"
-        text={t('request.closed.text')}
+        text={outcome === 'stale' ? t('request.closed.invite.stale') : t('request.closed.text')}
         primary={{ label: t('request.closed.back'), onPress: toRequests }}
         testID="request.closed"
       />
     </View>
   );
 
-  if (outcome === 'closed' || query.status === 'notFound') return closed;
+  if (outcome === 'closed' || outcome === 'stale' || query.status === 'notFound') return closed;
   // Answered: the route is leaving, and nothing on this page can send again.
   if (outcome === 'left' || query.status === 'loading') return <View style={page} />;
   if (query.status === 'error') {
@@ -156,6 +188,19 @@ export function RequestRoute() {
           testID="request.error"
         />
       </View>
+    );
+  }
+  const invite = toInviteToQuote(query.request);
+  if (invite !== null) {
+    return (
+      <InviteAnswer
+        invite={invite}
+        accept={accept}
+        onDecline={onDecline}
+        declining={declining}
+        declineError={declineError}
+        quoter={inviteQuoter}
+      />
     );
   }
   const request = toRequestToQuote(query.request);
