@@ -213,6 +213,20 @@ rpcs:
       unknown_report: not_found
       caller_is_a_party: not_found # the reporter, the target, the driver or a passenger of the trip (06 R-11)
     audit: report.view
+  admin_entity_audit: # B20 (06 §8.2, §10): the 20 newest audit rows of one report; no audit row of its own
+    call: "public.admin_entity_audit('report', 'a3900000-0000-4000-8000-000000000001')"
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      unknown_report: not_found
+      caller_is_a_party: not_found # the reporter, the target, the driver or a passenger of the trip (06 R-11)
+      entity_other_than_report: invalid_input
   # B40 part 2 (06 §9.3, §5.3; 03 §3.17): take/release and dismiss (escalate and reopen follow). The calls act on the fixture
   # report RP1 (in_review, taken by MOD, filed by U-ACC about U-DRV). The rules rows are proven by 53-report-triage.test.sql.
   admin_assign_report: # a moderator takes an open report or releases their own; an admin assigns anyone
