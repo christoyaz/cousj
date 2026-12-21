@@ -4,7 +4,7 @@
 # with the `ios-lane` label (when it is added, and on each later push while the PR carries it). The token is
 # CODEMAGIC_API_TOKEN, read in the `ios-lane` environment (08 P1.8: only there, never as a repository
 # secret); the Codemagic app id is the repository variable CODEMAGIC_APP_ID (09 §5.12). The push trigger of 09
-# §5.1 (merges touching apps/mobile, at most once every two days) waits for the first real run (ADR 0003).
+# §5.1 (merges touching apps/mobile, at most once a week, 250 free minutes a month) waits for the first real run (ADR 0003).
 name: ios-sim
 
 on:

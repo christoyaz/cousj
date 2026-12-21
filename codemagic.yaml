@@ -2,9 +2,10 @@
 # prebuilt and built for the simulator with no signing (no Apple account), then tools/ci/ios-sim-run.ts checks
 # the privacy manifest, boots iPhone 17 and the small device of 05 §17, runs the Maestro suite, records the
 # screen and names every file with the commit SHA. Never started by a push: ios-sim.yml starts it through the
-# Codemagic builds API (tools/ci/codemagic-trigger.ts), or the student starts it by hand. 500 free macOS M2
-# minutes a month on the student's personal account (09 §5.10). No variable group yet: the e2e build reads no
-# value until the app talks to staging (the `ios_lane` group of 09 §5.5 comes with that step).
+# Codemagic builds API (tools/ci/codemagic-trigger.ts), or the student starts it by hand. 250 free macOS M2
+# minutes a month on the student's personal account (09 §5.10; Codemagic's pricing page, 500 until 16 Dec
+# 2026). No variable group yet: the e2e build reads no value until the app talks to staging (the `ios_lane`
+# group of 09 §5.5 comes with that step).
 workflows:
   ios-sim-lane:
     name: iOS simulator lane

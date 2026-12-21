@@ -609,7 +609,7 @@ These settle every conflict found between sections. They follow APP-CONCEPT v2 f
 | SDK 57 supports Android 7+, iOS 16.4+, Xcode 26.4+, target/compile API 36; its template pins TypeScript ~6.0.3 | [V] | https://docs.expo.dev/versions/latest/ · https://raw.githubusercontent.com/expo/expo/sdk-57/templates/expo-template-default/package.json | 05 §1, 09 §2.3 |
 | Google Play requires target API 36 for new apps and updates from 31 Aug 2026 | [V] | https://support.google.com/googleplay/android-developer/answer/11926878 | 05 §1.2 |
 | EAS Free: 15 Android + 15 iOS builds a month, no Maestro jobs; iOS simulator builds need no Apple account | [V] | https://expo.dev/pricing · https://docs.expo.dev/build-reference/simulators/ | 01 §16 |
-| Codemagic: 500 free macOS M2 minutes a month on a personal account (not on a Team) | [V] | https://docs.codemagic.io/billing/pricing/ | 01 AR-9, 09 §5.5 |
+| Codemagic: 250 free macOS M2 minutes a month on a personal account (not on a Team); 500 until 16 Dec 2026 | [V] | https://docs.codemagic.io/billing/pricing/ (read 21 Dec 2026) | 01 AR-9, 09 §5.5 |
 | Expo Push is free, 600 notifications a second per project, batches of ≤ 100 | [V] | https://docs.expo.dev/push-notifications/faq/ · https://docs.expo.dev/push-notifications/sending-notifications/ | 01 §10 |
 | **Deep links:** the Google Maps universal URL takes up to 9 waypoints in the app and 3 in a mobile browser; Waze deep links take one destination (no waypoints) | [V] | https://developers.google.com/maps/documentation/urls/get-started · https://developers.google.com/waze/deeplinks | 04 §4.4 |
 | Our app links: schemes `cousj`, `cousj-staging`, `cousj-dev`; links only navigate; universal links on `cousj.usj.edu.lb` later | [I] | 05 §12, 01 §7.3 | 05 §12 |

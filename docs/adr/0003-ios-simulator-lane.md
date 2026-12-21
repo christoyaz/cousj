@@ -9,7 +9,7 @@
 ## Context
 
 No Mac is available, so iOS evidence comes from cloud simulators (01 AR-9). A simulator build needs no Apple
-account. 01 §16 picks Codemagic's personal free tier (500 macOS M2 minutes a month, no card) as the primary
+account. 01 §16 picks Codemagic's personal free tier (250 macOS M2 minutes a month since 16 Dec 2026, 500 before; no card) as the primary
 lane, with EAS simulator builds and GitHub `macos-26` as fallbacks. Expo SDK 57 needs Xcode 26.4 or later;
 Codemagic offers Xcode 26.4 to 26.6 (09 §4.9). The B06 card asks for Xcode 26.6 to be asserted, and for the
 built `.app` to be checked for `PrivacyInfo.xcprivacy` (S0-144). The PLAN §4.5 note and 05's stack table record that Expo 57.0.23
@@ -53,7 +53,7 @@ SDK.
 ## Consequences
 
 - No new dependency: the runner and the trigger use Node's own modules; Maestro is ADR 0007's; Codemagic is
-  the free service already in 01 §16 (cost $0 within 500 minutes a month, 09 §5.10).
+  the free service already in 01 §16 (cost $0 within 250 minutes a month, 09 §5.10).
 - The student creates the personal Codemagic account, connects the repository, creates the API token and
   stores it as `CODEMAGIC_API_TOKEN` in the `ios-lane` environment (no reviewer, every branch; never as a repository secret), and sets the
   repository variable `CODEMAGIC_APP_ID`. Until then the weekly `ios-sim` job fails at the trigger with a
@@ -62,6 +62,6 @@ SDK.
   pattern, the device types and runtimes on the Xcode 26.6 image, Java for Maestro on the image, and the cold
   and warm minutes. The first run's log and summary confirm or correct each, in a note of the pull request that records the run.
 - Left for later, recorded here: the push trigger of 09 §5.1 (merges touching
-  `apps/mobile`, at most once every two days), whose cap needs the time of the last real start; and
+  `apps/mobile`, at most once a week since the allowance fell to 250 minutes, 09 §5.1), whose cap needs the time of the last real start; and
   `ios-fallback.yml` (the EAS `e2e` build, `maestro-ios`, `ios-older-runtime`), which needs an Expo account,
   `EXPO_TOKEN` and the EAS CLI (a new dependency with its own ADR).

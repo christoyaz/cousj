@@ -2400,7 +2400,7 @@ describe('the B06 iOS simulator lane (design 09 §5.1, §5.5; ADR 0003)', () => 
   });
 
   it('gates on exactly the ios-lane label and always runs by hand or weekly (B06 review R1-1)', () => {
-    // Pinned whole: `||` for the label's `&&` would start Codemagic on any label (the 500 free minutes),
+    // Pinned whole: `||` for the label's `&&` would start Codemagic on any label (the 250 free minutes),
     // and `==` for `!=` on the event name would skip the weekly and manual runs.
     expect(lane().jobs['trigger']?.if).toBe(
       "github.event_name != 'pull_request' || " +
