@@ -6,6 +6,7 @@
 // of the terms shown. Each under 05 §4.4's 10 s, one idempotency key per thing asked (request-mutations' useWrite,
 // 03 §4.5). The note and the reason text are personal data: sent, never logged.
 import {
+  cancelBooking,
   cancelTrip,
   getCancelTerms,
   updateTrip,
@@ -25,9 +26,25 @@ export type TermsQuery =
   | { status: 'error'; error: AppError }
   | { status: 'ready'; terms: CancelTerms };
 
-/** The trip's cancel terms, read each time `open` turns true; loading until the answer. */
+/** The trip's cancel terms (the driver's), read each time `open` turns true; loading until the answer. */
 export function useCancelTerms(
   tripId: string,
+  open: boolean,
+): { query: TermsQuery; refetch: () => void } {
+  return useTermsRead('tripId', tripId, open);
+}
+
+/** The seat's cancel terms (the passenger's, by booking), read each time `open` turns true. */
+export function useBookingCancelTerms(
+  bookingId: string,
+  open: boolean,
+): { query: TermsQuery; refetch: () => void } {
+  return useTermsRead('bookingId', bookingId, open);
+}
+
+function useTermsRead(
+  kind: 'tripId' | 'bookingId',
+  id: string,
   open: boolean,
 ): { query: TermsQuery; refetch: () => void } {
   // Each opening and each refetch is its own read: an answer is kept with the read it belongs to, so a sheet
@@ -39,14 +56,15 @@ export function useCancelTerms(
     if (open) setOpens((count) => count + 1);
   }
   const [attempt, setAttempt] = useState(0);
-  const read = `${tripId}:${String(opens)}:${String(attempt)}`;
+  const read = `${id}:${String(opens)}:${String(attempt)}`;
   const [state, setState] = useState<{ read: string; query: TermsQuery } | null>(null);
   useEffect(() => {
     if (!open) return undefined;
     let live = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), LIMIT_MS);
-    void getCancelTerms(getSupabase(), { tripId }, controller.signal)
+    const target = kind === 'tripId' ? { tripId: id } : { bookingId: id };
+    void getCancelTerms(getSupabase(), target, controller.signal)
       .then(
         (result): TermsQuery =>
           result.error === null
@@ -63,7 +81,7 @@ export function useCancelTerms(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [tripId, open, read]);
+  }, [kind, id, open, read]);
   const refetch = useCallback(() => setAttempt((count) => count + 1), []);
   return { query: state?.read === read ? state.query : { status: 'loading' }, refetch };
 }
@@ -157,6 +175,39 @@ export function useCancelTrip(): {
         (answer) => answer.ok,
       );
     },
+    [run],
+  );
+  return { submitting, cancel };
+}
+
+export type CancelBookingResult = { ok: true; late: boolean } | { ok: false; error: AppError };
+
+/** M31's Cancel my seat for the passenger: the late acknowledgement is true only once the notice was shown. */
+export function useCancelBooking(): {
+  submitting: boolean;
+  cancel: (input: { bookingId: string; ackLate: boolean }) => Promise<CancelBookingResult | null>;
+} {
+  const { submitting, run } = useWrite();
+  const cancel = useCallback(
+    (input: { bookingId: string; ackLate: boolean }) =>
+      run(
+        JSON.stringify([input.bookingId, input.ackLate]),
+        async (clientRequestId, signal): Promise<CancelBookingResult> => {
+          try {
+            const result = await cancelBooking(
+              getSupabase(),
+              { ...input, clientRequestId },
+              signal,
+            );
+            return result.error === null
+              ? { ok: true, late: result.data.late }
+              : { ok: false, error: appError(result.error) };
+          } catch {
+            return { ok: false, error: UNKNOWN };
+          }
+        },
+        (answer) => answer.ok,
+      ),
     [run],
   );
   return { submitting, cancel };

@@ -96,7 +96,7 @@ describe('PassengerCancelSheet (M31, the passenger)', () => {
 
   it('cannot cancel when the terms could not be read, and offers Try again', async () => {
     const p = props({
-      terms: { status: 'error', error: { code: 'network_error', params: {} } },
+      terms: { status: 'error', error: { code: 'network', params: {} } },
     });
     await renderWithI18n(<PassengerCancelSheet {...p} />);
     expect(screen.getByRole('button', { name: 'Cancel my seat' })).toBeDisabled();

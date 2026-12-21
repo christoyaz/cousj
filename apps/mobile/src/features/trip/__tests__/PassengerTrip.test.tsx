@@ -291,6 +291,14 @@ describe('PassengerTrip (M26, a passenger)', () => {
   });
 });
 
+/** The sheet's own button: it comes after the page's action of the same name. */
+function lastButton(name: string | RegExp) {
+  const buttons = screen.getAllByRole('button', { name });
+  const last = buttons[buttons.length - 1];
+  if (last === undefined) throw new Error('no button');
+  return last;
+}
+
 describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
   const freeTerms = {
     free: true,
@@ -315,7 +323,7 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     expect(screen.queryByText('Cancel your seat?')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
     expect(screen.getByRole('header', { name: 'Cancel your seat?' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getAllByRole('button', { name: 'Cancel my seat' }).at(-1)!);
+    await fireEvent.press(lastButton('Cancel my seat'));
     expect(mockCancel).toHaveBeenCalledWith({ bookingId: REQUEST, ackLate: false });
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Seat cancelled. Karim Haddad was notified.')).toBeOnTheScreen();
@@ -332,7 +340,7 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
     expect(screen.getByText(/counts as a late cancellation/)).toBeOnTheScreen();
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Cancel my seat/ }).at(-1)!);
+    await fireEvent.press(lastButton(/^Cancel my seat/));
     expect(mockCancel).toHaveBeenCalledWith({ bookingId: REQUEST, ackLate: true });
   });
 
@@ -346,7 +354,7 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
       <PassengerTrip tripId={TRIP} page={booked} onChanged={onChanged} now={NOW} />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
-    await fireEvent.press(screen.getAllByRole('button', { name: 'Cancel my seat' }).at(-1)!);
+    await fireEvent.press(lastButton('Cancel my seat'));
     expect(screen.getByTestId('trip.cancel.refusal')).toBeOnTheScreen();
     expect(mockRefetch).toHaveBeenCalledTimes(1);
     expect(onChanged).not.toHaveBeenCalled();

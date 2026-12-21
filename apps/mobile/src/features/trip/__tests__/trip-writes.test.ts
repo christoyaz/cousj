@@ -308,7 +308,8 @@ describe('useBookingCancelTerms (M31, the passenger)', () => {
 
 describe('useCancelBooking', () => {
   it('sends the booking and the late acknowledgement with a key', async () => {
-    mockRespond = () => Promise.resolve(ok({ booking_id: BOOKING, late: true }));
+    mockRespond = () =>
+      Promise.resolve(ok({ booking_id: BOOKING, status: 'cancelled_by_passenger', late: true }));
     const { result } = await renderHook(() => useCancelBooking());
     let outcome: unknown;
     await act(async () => {

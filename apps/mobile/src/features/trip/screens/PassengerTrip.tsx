@@ -17,12 +17,17 @@ import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
 import { prospectTrip, type Prospect } from '../../find';
 import { PersonCardScreen } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
+import { useBookingCancelTerms, useCancelBooking } from '../trip-writes';
+import { PassengerCancelSheet } from './PassengerCancelSheet';
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
 import { TripDetailSheet, type TripDetailSheetProps } from './TripDetailSheet';
 
 /** The error reference of M27's and M26's refusals (05 §4.4). */
 const REF_REQUEST = 'M27';
 const REF_PAGE = 'M26';
+const REF_CANCEL = 'M31';
+/** The refusal that means the terms shown are no longer the server's (cancel_booking, BK-9). */
+const TERMS_CHANGED = 'late_fee_not_acknowledged';
 const SECONDS_PER_MINUTE = 60;
 
 export interface PassengerTripProps {
@@ -49,6 +54,8 @@ interface Shown {
   stop: RequestStop | null;
   /** The pending request's id, for a requester only. */
   requestId: string | null;
+  /** The booking's id, for a booked passenger only (M31's Cancel my seat). */
+  bookingId: string | null;
   /** The caller's seat state, for a booked passenger only (B38). */
   seat: BookedTrip['myBooking']['status'] | null;
   pickup: Prospect['place'] | null;
@@ -85,8 +92,24 @@ function fromPage(page: RequesterTrip | BookedTrip): Shown | null {
     };
   }
   return page.relation === 'passenger'
-    ? { trip, driver, stop: null, requestId: null, seat: page.myBooking.status, pickup: null }
-    : { trip, driver, stop: null, requestId: page.myRequest.id, seat: null, pickup: null };
+    ? {
+        trip,
+        driver,
+        stop: null,
+        requestId: null,
+        bookingId: page.myBooking.id,
+        seat: page.myBooking.status,
+        pickup: null,
+      }
+    : {
+        trip,
+        driver,
+        stop: null,
+        requestId: page.myRequest.id,
+        bookingId: null,
+        seat: null,
+        pickup: null,
+      };
 }
 
 function fromProspect({ trip: row, campus, place }: Prospect): Shown | null {
@@ -106,6 +129,7 @@ function fromProspect({ trip: row, campus, place }: Prospect): Shown | null {
       driver,
       stop: { direction: 'from_campus', label: place.label },
       requestId: null,
+      bookingId: null,
       seat: null,
       pickup: place,
     };
@@ -128,6 +152,7 @@ function fromProspect({ trip: row, campus, place }: Prospect): Shown | null {
       detourMinDisplay: Math.round(row.estDetourS / SECONDS_PER_MINUTE),
     },
     requestId: null,
+    bookingId: null,
     seat: null,
     pickup: place,
   };
@@ -149,6 +174,10 @@ export function PassengerTrip({
   const [asking, setAsking] = useState(false);
   const [requestError, setRequestError] = useState<ErrorText | null>(null);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<ErrorText | null>(null);
+  /** "Seat cancelled…": kept at the page level, since the next read of get_trip no longer finds the seat. */
+  const [cancelled, setCancelled] = useState<string | null>(null);
   const [sheetHeight, setSheetHeight] = useState(0);
 
   const prospect = page === null ? prospectTrip(tripId) : null;
@@ -162,6 +191,35 @@ export function PassengerTrip({
     return searchTripMap([trip], trip.tripId, campus.code, place);
   }, [page, prospect]);
 
+  const bookingId = shown?.bookingId ?? null;
+  const cancelTerms = useBookingCancelTerms(bookingId ?? '', cancelling && bookingId !== null);
+  const cancelBooking = useCancelBooking();
+
+  // The snackbar sits above the bottom inset, over the page.
+  const message = refusal === null ? (cancelled ?? '') : t(refusal.key, refusal.params);
+  const snackbar = (
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        top: theme.space['0'],
+        start: theme.space['0'],
+        end: theme.space['0'],
+        bottom,
+      }}
+    >
+      <AppSnackbar
+        visible={message !== ''}
+        message={message}
+        onDismiss={() => {
+          setRefusal(null);
+          setCancelled(null);
+        }}
+        testID="trip.refusal"
+      />
+    </View>
+  );
+
   if (shown === null) {
     return (
       <View
@@ -172,9 +230,28 @@ export function PassengerTrip({
         }}
       >
         <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
+        {snackbar}
       </View>
     );
   }
+
+  const onConfirmCancel = () => {
+    if (bookingId === null || cancelTerms.query.status !== 'ready') return;
+    setCancelError(null);
+    void cancelBooking
+      .cancel({ bookingId, ackLate: cancelTerms.query.terms.countsAsLate })
+      .then((result) => {
+        if (result === null) return;
+        if (result.ok) {
+          setCancelling(false);
+          setCancelled(t('trip.cancel.seat.done', { name: shown.driver.name }));
+          onChanged();
+          return;
+        }
+        setCancelError(errorText(result.error, REF_CANCEL));
+        if (result.error.code === TERMS_CHANGED) cancelTerms.refetch();
+      });
+  };
 
   const onSubmit = ({ note }: { note: string }) => {
     if (shown.pickup === null) return;
@@ -205,7 +282,14 @@ export function PassengerTrip({
 
   const viewer: TripDetailSheetProps['viewer'] =
     shown.seat !== null
-      ? { role: 'booked', status: shown.seat }
+      ? {
+          role: 'booked',
+          status: shown.seat,
+          onCancel: () => {
+            setCancelError(null);
+            setCancelling(true);
+          },
+        }
       : shown.requestId === null
         ? {
             role: 'prospect',
@@ -254,24 +338,19 @@ export function PassengerTrip({
           weeklyDays={null}
         />
       </ModalSheet>
-      {/* The snackbar sits above the bottom inset, over the page. */}
-      <View
-        pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          top: theme.space['0'],
-          start: theme.space['0'],
-          end: theme.space['0'],
-          bottom,
-        }}
-      >
-        <AppSnackbar
-          visible={refusal !== null}
-          message={refusal === null ? '' : t(refusal.key, refusal.params)}
-          onDismiss={() => setRefusal(null)}
-          testID="trip.refusal"
+      {bookingId === null ? null : (
+        <PassengerCancelSheet
+          visible={cancelling}
+          terms={cancelTerms.query}
+          driverName={shown.driver.name}
+          submitting={cancelBooking.submitting}
+          error={cancelError === null ? undefined : t(cancelError.key, cancelError.params)}
+          onConfirm={onConfirmCancel}
+          onKeep={() => setCancelling(false)}
+          onRetry={cancelTerms.refetch}
         />
-      </View>
+      )}
+      {snackbar}
     </View>
   );
 }

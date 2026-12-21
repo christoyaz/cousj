@@ -21,8 +21,11 @@ type WithoutHandlers<T> = T extends unknown
 export type TripDetailViewer =
   | { role: 'prospect'; onRequest: () => void }
   | { role: 'requested'; onWithdraw: () => void; withdrawing?: boolean }
-  /** A booked passenger (B38): the seat's state, and no action until the trip-day screen (M36) brings its own. */
-  | { role: 'booked'; status: SeatStatus };
+  /**
+   * A booked passenger (B38): the seat's state. A confirmed seat can be cancelled (M31, B36) when the page gives
+   * `onCancel`; a boarded or finished seat has no action here (the trip-day screen, M36, brings its own).
+   */
+  | { role: 'booked'; status: SeatStatus; onCancel?: () => void };
 
 export interface TripDetailSheetProps {
   /** The trip as the card shows it, with its departure for the title's day. */
@@ -52,7 +55,13 @@ export function TripDetailSheet({ trip, viewer, now, onDriverPress }: TripDetail
             loading: viewer.withdrawing ?? false,
             variant: 'tertiary' as const,
           }
-        : null;
+        : viewer.role === 'booked' && viewer.status === 'confirmed' && viewer.onCancel !== undefined
+          ? {
+              label: t('trip.actions.cancelSeat'),
+              onPress: viewer.onCancel,
+              variant: 'tertiary' as const,
+            }
+          : null;
   // Nothing for a no-show or a dispute, whose words come with B39.
   const bookedStrip =
     viewer.role !== 'booked'
