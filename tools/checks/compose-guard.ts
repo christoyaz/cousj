@@ -59,7 +59,7 @@ export interface Healthcheck {
   startPeriod?: number;
   /** `disable: true`: Compose runs no check, so `up --wait` waits for the container to run only. */
   disabled?: boolean;
-  /** Durations the guard could not read, as `key value`. */
+  /** Durations the guard could not read, as `key value`, and a Compose tag on the mapping. */
   unreadable?: string[];
 }
 
@@ -133,6 +133,8 @@ function healthcheck(node: unknown): Healthcheck | undefined {
   if (!isMap(node)) return undefined;
   const out: Healthcheck = {};
   const unreadable: string[] = [];
+  // !reset drops upstream's mapping and !override replaces it whole (test included): neither is a key-by-key merge.
+  if (typeof node.tag === 'string' && node.tag.startsWith('!')) unreadable.push(`@tag ${node.tag}`);
   const duration = (key: string): number | undefined => {
     const raw = node.get(key);
     if (raw === undefined) return undefined;
@@ -364,6 +366,12 @@ export function healthFindings(
   const merged: Healthcheck = { ...upstream, ...override };
   if (merged.disabled === true) return [];
   const unreadable = [...(upstream?.unreadable ?? []), ...(override?.unreadable ?? [])];
+  const tags = unreadable.filter((item) => item.startsWith('@tag '));
+  if (tags.length > 0) {
+    return [
+      `${name}: the healthcheck carries the Compose tag ${tags[0]?.slice(5) ?? ''}, which this guard cannot read through`,
+    ];
+  }
   if (unreadable.length > 0) {
     return [
       `${name}: the healthcheck has a duration this guard cannot read (${unreadable.join(', ')})`,

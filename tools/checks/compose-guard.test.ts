@@ -637,6 +637,17 @@ services:
     ]);
   });
 
+  it('refuses a Compose tag on a healthcheck: !reset and !override change what the merge keeps', () => {
+    for (const tag of ['!reset', '!override']) {
+      const tagged = withCheck(
+        `    healthcheck: ${tag}\n      start_period: 90s\n      retries: 10`,
+      );
+      expect(checkStack(bare, tagged, lock, new Map())).toEqual([
+        `meta: the healthcheck carries the Compose tag ${tag}, which this guard cannot read through`,
+      ]);
+    }
+  });
+
   it('refuses a duration it cannot read, and ignores a service whose healthcheck is switched off', () => {
     const odd = withCheck('    healthcheck:\n      start_period: soon');
     expect(checkStack(bare, odd, lock, new Map())).toEqual([

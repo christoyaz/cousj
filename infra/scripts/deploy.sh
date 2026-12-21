@@ -504,6 +504,8 @@ secret_sets() {
 # side by side in the runtime's folder. The rollback stages the previous release's own files, never a leftover of
 # an earlier run. Deploy 50810846294 staged the router and the functions only: the import map and the packages were
 # missing, so no function could start.
+# Every step ends in `|| return 1`: a caller that writes `stage_functions ... || die` runs it with errexit off, so a
+# failed copy would not stop the function by itself (it would go on to swap a partial folder in).
 stage_functions() {
   local from="$1" staged="$data_dir/functions.next" dir name
   functions_tree_ok "$from" || {
@@ -511,24 +513,24 @@ stage_functions() {
     return 1
   }
   rm -rf "$staged"
-  mkdir -p "$staged/_packages"
-  cp -R "$from/infra/supabase-docker/volumes/functions/main" "$staged/main"
-  cp "$from/infra/supabase-docker/volumes/functions/deno.jsonc" "$staged/deno.jsonc"
+  mkdir -p "$staged/_packages" || return 1
+  cp -R "$from/infra/supabase-docker/volumes/functions/main" "$staged/main" || return 1
+  cp "$from/infra/supabase-docker/volumes/functions/deno.jsonc" "$staged/deno.jsonc" || return 1
   for dir in "$from"/supabase/functions/*/; do
     [[ -d "$dir" ]] || continue
     name="$(basename "$dir")"
     [[ "$name" == main || "$name" == _packages ]] && die "a function named $name would replace the router or the packages"
-    cp -R "$dir" "$staged/$name"
+    cp -R "$dir" "$staged/$name" || return 1
   done
   for name in "${FUNCTION_PACKAGES[@]}"; do
     # The sources only: no installed modules, tests or tool settings. A package.json in the tree would make Deno
     # resolve the workspace's `workspace:*` dependencies, which no host has.
     tar -C "$from/packages" --exclude=node_modules --exclude='*.test.ts' --exclude=vitest.config.ts \
-      --exclude=tsconfig.json --exclude=package.json -cf - "$name" | tar -C "$staged/_packages" -xf -
+      --exclude=tsconfig.json --exclude=package.json -cf - "$name" | tar -C "$staged/_packages" -xf - || return 1
   done
   rm -rf "$data_dir/functions.old"
-  if [[ -d "$data_dir/functions" ]]; then mv "$data_dir/functions" "$data_dir/functions.old"; fi
-  mv "$staged" "$data_dir/functions"
+  if [[ -d "$data_dir/functions" ]]; then mv "$data_dir/functions" "$data_dir/functions.old" || return 1; fi
+  mv "$staged" "$data_dir/functions" || return 1
   rm -rf "$data_dir/functions.old"
 }
 

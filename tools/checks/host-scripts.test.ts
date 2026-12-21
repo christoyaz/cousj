@@ -1461,6 +1461,22 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(unloadableImports(dataDir())).toEqual([]);
   });
 
+  it('fails the deploy, and swaps nothing in, when copying the packages fails half way', () => {
+    const repo = origin();
+    const a = repo.commit('A', functionsRuntimeFiles());
+    const h = deployHost();
+    // A tar that fails for the packages (a full disk, an unreadable file) and is the real one otherwise.
+    writeFileSync(
+      join(h.bin, 'tar'),
+      '#!/usr/bin/env bash\n[[ "$*" == *--exclude=node_modules* ]] && exit 1\nexec /usr/bin/tar "$@"\n',
+    );
+    chmodSync(join(h.bin, 'tar'), 0o755);
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(`the functions of ${a} could not be staged`);
+    expect(existsSync(join(h.root, 'current'))).toBe(false);
+  });
+
   it('refuses a release whose functions are missing a package or the import map, before the stack changes', () => {
     for (const missing of [
       'packages/net/src/index.ts',
@@ -2294,6 +2310,28 @@ ${inner}`;
       expect(late.status).toBe(1);
       expect(late.out).toContain('FAIL Keycloak does not publish');
       expect(counted(idp)).toBe(4);
+    });
+
+    // curl's own --max-time (15 s) is not part of the five-second rounds: the bound is a deadline, not a round count.
+    it('counts the time the requests take against the bound', { timeout: 40_000 }, () => {
+      const slow = `
+url="\${@: -1}"
+if [[ "$url" == */functions/v1/push-receipts ]]; then
+  n=$(( $(cat "$COUSJ_ROOT/n.count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$COUSJ_ROOT/n.count"
+  sleep 6
+  exit 28
+fi
+${healthyCurl()}`;
+      const h = host(stagingEnv(), {
+        curl: slow.replace(/^ {2}sleep 6$/m, '  /bin/sleep 6'),
+        docker: healthyDocker,
+        ...sleepStub,
+      });
+      const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '10' });
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL the functions runtime does not serve our functions');
+      // Two rounds would allow three calls; the first two take 12 s, which is past the 10 s deadline.
+      expect(counted(h)).toBe(2);
     });
 
     it('does not wait for a wrong final status: a 200 or a 404 where a 405 is wanted fails at once', () => {

@@ -43,17 +43,19 @@ sql() { sql_as supabase_admin "$1"; }
 sql_as() { compose "$RELEASE" exec -T db psql -X -At -U "$1" -d postgres -c "$2" 2>/dev/null; }
 
 # settled HOST PATH [CURL ARGS...]: request(), asked again every five seconds while nothing serves yet (no answer at
-# all, as when a certificate is not ready, or a 5xx), for at most SMOKE_WAIT_SECONDS; the last answer is printed.
+# all, as when a certificate is not ready, or a 5xx), for at most SMOKE_WAIT_SECONDS (one request more may still be in flight, 15 s at most); the last answer is printed.
 # Only "nothing serves yet" is waited for: any other status, a wrong one included, is returned at once and judged by
 # the caller exactly as before. Deploy 50810846294 came up with the functions runtime, the idp certificate and
 # Keycloak still starting on 2 CPUs; the container health checks cannot see these (the runtime's is a TCP port check,
 # and its router only loads our functions, and their imports, on the first call).
 settled() {
-  local answer code
+  local answer code deadline=$((SECONDS + ${SMOKE_WAIT_SECONDS:-120}))
   answer="$(request "$@")"
   for _ in $(seq 1 $((${SMOKE_WAIT_SECONDS:-120} / 5))); do
     code="$(status_of "$answer")"
     [[ -z "$code" || "$code" == 5?? ]] || break
+    # The bound is a deadline, not a count of rounds: a request that hangs takes up to curl's --max-time.
+    ((SECONDS < deadline)) || break
     sleep 5
     answer="$(request "$@")"
   done
