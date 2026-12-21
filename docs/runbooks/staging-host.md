@@ -53,7 +53,7 @@ unattended-upgrades`, then Docker Engine and the Compose plugin from Docker's ow
 7. **Users** (done by the script). `admin` (the `sudo` group, key only, `sudo` without a password since it has none) and
    `deploy` (`adduser --disabled-password --gecos '' deploy`, no privileged group: not `sudo`, not `docker`; the script
    stops if it finds one; Ubuntu's own `users` group, which grants nothing, is accepted). Google's Ubuntu image already has a
-   group `admin`, and `adduser` refuses a user whose own group exists, so the script passes `--ingroup admin` then.
+   group `admin`, and `adduser` refuses a user whose own group exists, so the script passes `--ingroup admin` then. A group `deploy` that already exists stops the script (remove it by hand with `groupdel deploy`, then run again).
 8. **SSH** (done by the script: `/etc/ssh/sshd_config.d/10-cousj.conf`): `PasswordAuthentication no`,
    `KbdInteractiveAuthentication no`, `PermitRootLogin no`, `AllowUsers deploy admin`; tested with `sshd -t` (the old
    settings come back if it fails), then `systemctl reload ssh`. It is the last thing the script does.

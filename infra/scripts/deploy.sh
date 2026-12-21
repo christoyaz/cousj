@@ -693,7 +693,10 @@ import json, sys
 tenant = json.load(open(sys.argv[1]))["environments"][sys.argv[2]]["tenant"]
 for key in ("max_concurrent_users", "max_events_per_second", "max_joins_per_second",
             "max_bytes_per_second", "max_channels_per_client"):
-    print(int(tenant[key]))
+    value = int(tenant[key])
+    if not 1 <= value <= 2147483647:  # the trigger casts each to an int4: a larger one would block every write
+        sys.exit(f"{key} out of range")
+    print(value)
 PY
 )
 [[ "${#limits[@]}" -eq 5 ]] || die "infra/realtime/tenant.json: the $tenant_env limits could not be read"
@@ -710,9 +713,10 @@ compose "$release" restart realtime auth functions >/dev/null
 compose "$release" up -d --wait
 
 # The guard and the tenant row, after the last start of Realtime of this run. The limits are the trigger's arguments
-# (psql variables, never built into SQL text); a later deploy replaces the trigger, so a changed limit takes effect.
+# (psql variables, never built into SQL text), all in one transaction so a bad value leaves no trigger behind; a later deploy replaces the trigger, so a changed limit takes effect.
 psql_as supabase_admin -v users="${tenant_users:-${limits[0]}}" -v events="${limits[1]}" \
   -v joins="${limits[2]}" -v bytes="${limits[3]}" -v channels="${limits[4]}" <<'SQL'
+begin;
 create or replace function _realtime.cousj_tenant_guard() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -737,6 +741,7 @@ begin
     raise exception 'the Realtime tenant realtime-dev is missing';
   end if;
 end $$;
+commit;
 SQL
 
 # --- 6. The smoke test, then the switch (a failure rolls back through the EXIT trap) ---

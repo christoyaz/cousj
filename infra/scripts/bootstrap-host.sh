@@ -132,11 +132,13 @@ mount -o remount,hidepid=2 /proc
 # --- 2. The two accounts ---
 log 'step 2: accounts'
 # adduser refuses a new user whose own group already exists ("The group `admin' already exists", found on Google's
-# Ubuntu image on 21 Dec 2026), so it is told to use that group; otherwise it makes the group too.
+# Ubuntu image on 21 Dec 2026), so for admin (a sudoer by design) it is told to use that group. For deploy a group that
+# already exists is refused: it could carry rights (a sudoers line, other members) the group-name check below cannot see.
 ensure_user() {
   if id "$1" >/dev/null 2>&1; then
     return 0
   elif getent group "$1" >/dev/null 2>&1; then
+    [[ "$1" == admin ]] || die "a group $1 already exists, and $1 must have a group of its own: remove it by hand (groupdel $1) and run again"
     adduser --disabled-password --gecos '' --ingroup "$1" "$1" >/dev/null
   else
     adduser --disabled-password --gecos '' "$1" >/dev/null

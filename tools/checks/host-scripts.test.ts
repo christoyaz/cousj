@@ -1253,6 +1253,33 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     );
   });
 
+  it('installs the guard and writes the row in one transaction, so a bad value leaves no trigger (B16c)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    expect(h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir }).status).toBe(0);
+    const sql = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    const start = sql.indexOf('create or replace function _realtime.cousj_tenant_guard');
+    const end = sql.indexOf('smoke', start);
+    const block = sql.slice(start - 20, end > 0 ? end : undefined);
+    expect(block).toMatch(/begin;\s*create or replace function _realtime\.cousj_tenant_guard/);
+    expect(block).toMatch(/end \$\$;\s*commit;/);
+  });
+
+  it('refuses a Realtime limit that is not an int4 before it touches the database tenant row', () => {
+    const repo = origin();
+    const bad = JSON.parse(read('infra/realtime/tenant.json')) as {
+      environments: Record<string, { tenant: Record<string, number> }>;
+    };
+    bad.environments.staging!.tenant.max_events_per_second = 99999999999;
+    const a = repo.commit('A', { 'infra/realtime/tenant.json': JSON.stringify(bad) });
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('the staging limits could not be read');
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('cousj_tenant_guard');
+  });
+
   it('stops with its own message, and starts nothing, when psql cannot read the Realtime tables', () => {
     const repo = origin();
     const a = repo.commit('A');
@@ -2542,10 +2569,16 @@ echo "adduser $*" >> "${log}"; touch "${marks}/user-\${!#}"`,
     // A re-run finds both accounts and adds nobody.
     expect(b.run(good(b), { FAKE_EXISTING_GROUPS: 'admin' }).status).toBe(0);
     expect(b.calls().filter((c) => c.startsWith('adduser'))).toHaveLength(2);
-    // The deploy account still gets no privileged group, a group of its own name apart.
-    const c = boot();
-    expect(c.run(good(c), { FAKE_EXISTING_GROUPS: 'deploy admin' }).status).toBe(0);
-    expect(c.calls()).toContain('adduser --disabled-password --gecos  --ingroup deploy deploy');
+  });
+
+  it('refuses to take over an existing group deploy (it could carry sudo rights or other members)', () => {
+    const b = boot();
+    const { status, out } = b.run(good(b), { FAKE_EXISTING_GROUPS: 'deploy admin' });
+    expect(status).toBe(1);
+    expect(out).toContain('a group deploy already exists');
+    expect(b.calls().filter((c) => c.includes('deploy deploy') || c.endsWith(' deploy'))).toEqual(
+      [],
+    );
   });
 
   it('refuses a deploy account that is in the sudo or docker group', () => {
