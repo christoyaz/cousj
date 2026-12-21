@@ -698,23 +698,39 @@ PY
 )
 [[ "${#limits[@]}" -eq 5 ]] || die "infra/realtime/tenant.json: the $tenant_env limits could not be read"
 # Realtime upserts its tenant realtime-dev with upstream's defaults (private_only false, upstream's limits) every time it
-# starts (SEED_SELF_HOST), so the row is written only after its last start of this run: written before the restart
-# below, it was lost and the smoke test found private_only false (B16c, found on a real fresh stack). Auth and the
-# functions runtime read their settings when they start; the functions runtime mounts its folder by path, so it
-# sees the staged folder only after a restart. Between that restart and the row below, and for up to 30 s after it (Realtime
-# caches the tenant it served last), the tenant is the seeded one: public channels allowed, upstream's limits. Channel data
-# stays behind the policies of realtime.messages.
+# starts (SEED_SELF_HOST), in a deploy and outside one (a crash, a reboot, `docker restart`). So the values are not only
+# written once: a trigger on the row forces them on every insert and update, and the seed of a later start runs through
+# it (B16c; written once after the restart, a restart outside a deploy left private_only false until the next deploy).
+# Auth and the functions runtime read their settings when they start; the functions runtime mounts its folder by path, so
+# it sees the staged folder only after a restart. On a first deploy the seeded row exists from Realtime's first start
+# until the statement below runs; there, and for up to 30 s after the statement (Realtime caches the tenant it served
+# last), the tenant is the seeded one: public channels allowed, upstream's limits. Channel data stays behind the policies
+# of realtime.messages.
 compose "$release" restart realtime auth functions >/dev/null
 compose "$release" up -d --wait
 
-# The tenant row, after the last start of Realtime (it is seeded again by every start, see above).
+# The guard and the tenant row, after the last start of Realtime of this run. The limits are the trigger's arguments
+# (psql variables, never built into SQL text); a later deploy replaces the trigger, so a changed limit takes effect.
 psql_as supabase_admin -v users="${tenant_users:-${limits[0]}}" -v events="${limits[1]}" \
   -v joins="${limits[2]}" -v bytes="${limits[3]}" -v channels="${limits[4]}" <<'SQL'
-update _realtime.tenants set private_only = true,
-  max_concurrent_users = :'users'::int, max_events_per_second = :'events'::int,
-  max_joins_per_second = :'joins'::int, max_bytes_per_second = :'bytes'::int,
-  max_channels_per_client = :'channels'::int
-  where external_id = 'realtime-dev';
+create or replace function _realtime.cousj_tenant_guard() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.private_only := true;
+  new.max_concurrent_users := tg_argv[0]::int;
+  new.max_events_per_second := tg_argv[1]::int;
+  new.max_joins_per_second := tg_argv[2]::int;
+  new.max_bytes_per_second := tg_argv[3]::int;
+  new.max_channels_per_client := tg_argv[4]::int;
+  return new;
+end
+$$;
+drop trigger if exists cousj_tenant_guard on _realtime.tenants;
+create trigger cousj_tenant_guard
+  before insert or update on _realtime.tenants
+  for each row when (new.external_id = 'realtime-dev')
+  execute function _realtime.cousj_tenant_guard(:'users', :'events', :'joins', :'bytes', :'channels');
+update _realtime.tenants set private_only = true where external_id = 'realtime-dev';
 do $$
 begin
   if not exists (select 1 from _realtime.tenants where external_id = 'realtime-dev' and private_only) then

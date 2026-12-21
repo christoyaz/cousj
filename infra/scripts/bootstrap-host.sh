@@ -131,7 +131,17 @@ mount -o remount,hidepid=2 /proc
 
 # --- 2. The two accounts ---
 log 'step 2: accounts'
-ensure_user() { id "$1" >/dev/null 2>&1 || adduser --disabled-password --gecos '' "$1" >/dev/null; }
+# adduser refuses a new user whose own group already exists ("The group `admin' already exists", found on Google's
+# Ubuntu image on 21 Dec 2026), so it is told to use that group; otherwise it makes the group too.
+ensure_user() {
+  if id "$1" >/dev/null 2>&1; then
+    return 0
+  elif getent group "$1" >/dev/null 2>&1; then
+    adduser --disabled-password --gecos '' --ingroup "$1" "$1" >/dev/null
+  else
+    adduser --disabled-password --gecos '' "$1" >/dev/null
+  fi
+}
 ensure_user deploy
 ensure_user admin
 usermod -aG sudo admin
