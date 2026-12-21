@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkStack,
+  durationSeconds,
   fromLines,
   LOCK,
   lockLines,
@@ -568,7 +569,130 @@ services:
   });
 });
 
+describe('durationSeconds (Compose durations)', () => {
+  it('reads seconds, minutes, hours and their sequences, and refuses what it cannot read', () => {
+    expect(durationSeconds('90s')).toBe(90);
+    expect(durationSeconds('1m30s')).toBe(90);
+    expect(durationSeconds('2m')).toBe(120);
+    expect(durationSeconds('1h')).toBe(3600);
+    expect(durationSeconds('500ms')).toBe(0.5);
+    expect(durationSeconds('soon')).toBeUndefined();
+    expect(durationSeconds('')).toBeUndefined();
+  });
+});
+
+describe('health windows (a deploy waits for every healthcheck; 13 containers start together on 2 CPUs)', () => {
+  const lock = new Set([pin('supabase/meta:1')]);
+  const withCheck = (check: string): Map<string, Service> =>
+    services(`
+services:
+  meta:
+    image: ${pin('supabase/meta:1')}
+    profiles: [core]
+${check}
+`);
+  const bare = services(`
+services:
+  meta:
+    image: supabase/meta:1
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 5s
+      timeout: 5s
+      retries: 3
+`);
+
+  it("refuses upstream's healthcheck with no start period (the 15 s window that failed deploy 50810846294)", () => {
+    expect(checkStack(bare, withCheck(''), lock, new Map())).toEqual([
+      'meta: the healthcheck has start_period 0s and a window of 15s; it needs a start_period of at least 30s and start_period + interval x retries of at least 120s (a deploy starts 13 containers on 2 CPUs)',
+    ]);
+  });
+
+  it("merges the override's keys over upstream's, so one key of the override is enough", () => {
+    const ours = withCheck('    healthcheck:\n      start_period: 90s\n      retries: 10');
+    expect(checkStack(bare, ours, lock, new Map())).toEqual([]);
+  });
+
+  it('refuses a start period under 30 s and a window under 120 s, each on its own', () => {
+    const shortStart = withCheck('    healthcheck:\n      start_period: 20s\n      retries: 30');
+    expect(checkStack(bare, shortStart, lock, new Map())).toEqual([
+      'meta: the healthcheck has start_period 20s and a window of 170s; it needs a start_period of at least 30s and start_period + interval x retries of at least 120s (a deploy starts 13 containers on 2 CPUs)',
+    ]);
+    const shortWindow = withCheck('    healthcheck:\n      start_period: 60s\n      retries: 3');
+    expect(checkStack(bare, shortWindow, lock, new Map())).toEqual([
+      'meta: the healthcheck has start_period 60s and a window of 75s; it needs a start_period of at least 30s and start_period + interval x retries of at least 120s (a deploy starts 13 containers on 2 CPUs)',
+    ]);
+  });
+
+  it("uses Compose's defaults for a key nobody sets (30 s interval, 3 retries, no start period)", () => {
+    const noKeys = services(`
+services:
+  meta:
+    image: supabase/meta:1
+    healthcheck:
+      test: ['CMD', 'true']
+`);
+    expect(checkStack(noKeys, withCheck(''), lock, new Map())).toEqual([
+      'meta: the healthcheck has start_period 0s and a window of 90s; it needs a start_period of at least 30s and start_period + interval x retries of at least 120s (a deploy starts 13 containers on 2 CPUs)',
+    ]);
+  });
+
+  it('refuses a Compose tag on a healthcheck: !reset and !override change what the merge keeps', () => {
+    for (const tag of ['!reset', '!override']) {
+      const tagged = withCheck(
+        `    healthcheck: ${tag}\n      start_period: 90s\n      retries: 10`,
+      );
+      expect(checkStack(bare, tagged, lock, new Map())).toEqual([
+        `meta: the healthcheck carries the Compose tag ${tag}, which this guard cannot read through`,
+      ]);
+    }
+  });
+
+  it('refuses a healthcheck that is not a mapping, such as `!reset null`', () => {
+    for (const value of ['!reset null', '!reset', 'null']) {
+      const odd = withCheck(`    healthcheck: ${value}`);
+      expect(checkStack(bare, odd, lock, new Map())).toEqual([
+        'meta: the healthcheck is not a plain mapping of keys, which this guard cannot read through',
+      ]);
+    }
+  });
+
+  it('refuses a duration it cannot read, and ignores a service whose healthcheck is switched off', () => {
+    const odd = withCheck('    healthcheck:\n      start_period: soon');
+    expect(checkStack(bare, odd, lock, new Map())).toEqual([
+      'meta: the healthcheck has a duration this guard cannot read (start_period soon)',
+    ]);
+    const off = withCheck('    healthcheck:\n      disable: true');
+    expect(checkStack(bare, off, lock, new Map())).toEqual([]);
+  });
+});
+
 describe('the repository stack (B16a)', () => {
+  it('gives every waited service a health window that survives a 13-container start (deploy 50810846294)', () => {
+    const merged = (name: string): Service['healthcheck'] => {
+      const up = services(read(UPSTREAM)).get(name)?.healthcheck;
+      const ours = services(read(OVERRIDE)).get(name)?.healthcheck;
+      return { ...up, ...ours };
+    };
+    // The services whose probes failed together in that deploy, and Realtime and the database beside them.
+    for (const name of [
+      'meta',
+      'auth',
+      'rest',
+      'imgproxy',
+      'functions',
+      'api-gw',
+      'storage',
+      'studio',
+      'realtime',
+      'db',
+    ]) {
+      const check = merged(name);
+      expect(check?.startPeriod ?? 0, `${name} start_period`).toBeGreaterThanOrEqual(90);
+      expect(check?.retries ?? 3, `${name} retries`).toBeGreaterThanOrEqual(10);
+    }
+  });
+
   it('keeps every rule', () => {
     const override = services(read(OVERRIDE));
     const dockerfiles = new Map([['caddy', read('infra/caddy/Dockerfile')]]);

@@ -455,6 +455,28 @@ print("window.__COUSJ_CONFIG__ = Object.freeze(" + json.dumps(config, sort_keys=
   mv -T "$tmp" "$file"
 }
 
+# The packages our functions import by relative path (../../../packages/<name>/...), which only the repository's
+# layout satisfies. The runtime sees them at /home/packages (docker-compose.cousj.yml mounts the staged
+# functions/_packages folder there), the one place that path lands from /home/deno/functions/<function>/.
+FUNCTION_PACKAGES=(push net i18n)
+# One file of each that a function imports (tools/checks/host-scripts.test.ts resolves every import of the staged tree).
+FUNCTION_PACKAGE_FILES=(push/src/index.ts net/src/index.ts i18n/index.ts i18n/en.json)
+
+# functions_tree_ok RELEASE: true when everything the runtime needs is in that release's checkout: upstream's router
+# and its import map (main/index.ts names /home/deno/functions/deno.jsonc), and the packages above.
+functions_tree_ok() {
+  local from="$1" file
+  [[ -f "$from/infra/supabase-docker/volumes/functions/main/index.ts" ]] || return 1
+  [[ -f "$from/infra/supabase-docker/volumes/functions/deno.jsonc" ]] || return 1
+  for file in "${FUNCTION_PACKAGE_FILES[@]}"; do
+    [[ -f "$from/packages/$file" ]] || return 1
+  done
+}
+
+# Refused now, before anything changes, rather than at step 4 with the database already migrated.
+functions_tree_ok "$release" ||
+  die 'the functions cannot be staged: the router, its import map or a package is missing from the release (nothing was changed)'
+
 # The console is built now, before anything changes and before the stack restarts; it goes live after the smoke test.
 build_console "$release"
 write_console_config "$COUSJ_ROOT/console-incoming"
@@ -478,22 +500,37 @@ secret_sets() {
   done
 }
 
-# stage_functions RELEASE: upstream's router and that release's functions, side by side in the runtime's
-# folder. The rollback stages the previous release's own files, never a leftover of an earlier run.
+# stage_functions RELEASE: upstream's router and import map, that release's functions and the packages they import,
+# side by side in the runtime's folder. The rollback stages the previous release's own files, never a leftover of
+# an earlier run. Deploy 50810846294 staged the router and the functions only: the import map and the packages were
+# missing, so no function could start.
+# Every step ends in `|| return 1`: a caller that writes `stage_functions ... || die` runs it with errexit off, so a
+# failed copy would not stop the function by itself (it would go on to swap a partial folder in).
 stage_functions() {
   local from="$1" staged="$data_dir/functions.next" dir name
+  functions_tree_ok "$from" || {
+    log 'the functions cannot be staged: the router, its import map or a package is missing from the release'
+    return 1
+  }
   rm -rf "$staged"
-  mkdir -p "$staged"
-  cp -R "$from/infra/supabase-docker/volumes/functions/main" "$staged/main"
+  mkdir -p "$staged/_packages" || return 1
+  cp -R "$from/infra/supabase-docker/volumes/functions/main" "$staged/main" || return 1
+  cp "$from/infra/supabase-docker/volumes/functions/deno.jsonc" "$staged/deno.jsonc" || return 1
   for dir in "$from"/supabase/functions/*/; do
     [[ -d "$dir" ]] || continue
     name="$(basename "$dir")"
-    [[ "$name" == main ]] && die 'a function named main would replace the router'
-    cp -R "$dir" "$staged/$name"
+    [[ "$name" == main || "$name" == _packages ]] && die "a function named $name would replace the router or the packages"
+    cp -R "$dir" "$staged/$name" || return 1
+  done
+  for name in "${FUNCTION_PACKAGES[@]}"; do
+    # The sources only: no installed modules, tests or tool settings. A package.json in the tree would make Deno
+    # resolve the workspace's `workspace:*` dependencies, which no host has.
+    tar -C "$from/packages" --exclude=node_modules --exclude='*.test.ts' --exclude=vitest.config.ts \
+      --exclude=tsconfig.json --exclude=package.json -cf - "$name" | tar -C "$staged/_packages" -xf - || return 1
   done
   rm -rf "$data_dir/functions.old"
-  if [[ -d "$data_dir/functions" ]]; then mv "$data_dir/functions" "$data_dir/functions.old"; fi
-  mv "$staged" "$data_dir/functions"
+  if [[ -d "$data_dir/functions" ]]; then mv "$data_dir/functions" "$data_dir/functions.old" || return 1; fi
+  mv "$staged" "$data_dir/functions" || return 1
   rm -rf "$data_dir/functions.old"
 }
 
@@ -678,7 +715,7 @@ end $$;
 SQL
 
 # --- 4. The functions ---
-stage_functions "$release"
+stage_functions "$release" || die "the functions of $sha could not be staged"
 
 # --- 5. The stack, then the Realtime tenant (its row exists once Realtime has started) ---
 compose "$release" build --pull=false caddy >/dev/null

@@ -18,9 +18,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, posix, relative } from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { OVERRIDE, services } from './compose-guard.ts';
 import { parseEnvNames } from './env-check.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
@@ -970,6 +971,11 @@ function origin(): {
     'infra/compose/docker-compose.yml': 'name: cousj\n',
     'infra/compose/images.lock': `# fixture\n${NODE_IMAGE}\n`,
     'infra/supabase-docker/volumes/functions/main/index.ts': '// router\n',
+    'infra/supabase-docker/volumes/functions/deno.jsonc': '{ "imports": {} }\n',
+    'packages/push/src/index.ts': 'export {};\n',
+    'packages/net/src/index.ts': 'export {};\n',
+    'packages/i18n/index.ts': 'export {};\n',
+    'packages/i18n/en.json': '{}\n',
     'infra/realtime/tenant.json': read('infra/realtime/tenant.json'),
     'supabase/migrations/20261201000000_b16a_stub.sql': 'select 1;\n',
   };
@@ -1017,6 +1023,95 @@ const REALTIME_STUB = [
   '  rm -f "$COUSJ_ROOT/realtime-absent"',
   'fi',
 ];
+
+/**
+ * The files of this repository a function needs on the host: the functions, the packages they import, and upstream's
+ * router and import map (deploy 50810846294: none of the last three was staged, so no function could start).
+ */
+function functionsRuntimeFiles(): Record<string, string> {
+  const listed = spawnSync(
+    'git',
+    [
+      '-C',
+      repoRoot,
+      'ls-files',
+      'supabase/functions',
+      'packages/push',
+      'packages/net',
+      'packages/i18n',
+      'infra/supabase-docker/volumes/functions',
+    ],
+    { encoding: 'utf8' },
+  );
+  return Object.fromEntries(
+    listed.stdout
+      .split('\n')
+      .filter((file) => file !== '')
+      .map((file) => [file, readFileSync(join(repoRoot, file), 'utf8')]),
+  );
+}
+
+/**
+ * Every import of the staged functions folder that the runtime could not load, given the mounts of the `functions`
+ * service in docker-compose.cousj.yml (a folder of the data directory to a path in the container): a relative
+ * import must land on a staged file inside a mounted folder, a bare one must be named in the import map, and the
+ * import map (main/index.ts's importMapPath) must be staged. Tests and their helpers are never loaded by the runtime.
+ */
+function unloadableImports(dataDir: string): string[] {
+  const mounts = (services(read(OVERRIDE)).get('functions')?.volumes ?? [])
+    // `${COUSJ_DATA_DIR:?}` holds a colon itself, so it is replaced before the volume is split.
+    .map((volume) => volume.replace('${COUSJ_DATA_DIR:?}', '@data@').split(':'))
+    .filter(([source]) => source?.startsWith('@data@'))
+    .map(([source = '', target = '/']) => ({
+      target,
+      host: join(dataDir, ...source.replace('@data@', '').split('/')),
+    }))
+    .sort((a, b) => b.target.length - a.target.length);
+  const toHost = (path: string): string | undefined => {
+    const mount = mounts.find((m) => path === m.target || path.startsWith(`${m.target}/`));
+    return mount === undefined
+      ? undefined
+      : join(mount.host, ...path.slice(mount.target.length).split('/'));
+  };
+  const problems: string[] = [];
+  const root = mounts.find((m) => m.target === '/home/deno/functions');
+  if (root === undefined) return ['the functions service mounts no folder at /home/deno/functions'];
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)],
+    );
+  const router = join(root.host, 'main/index.ts');
+  const mapPath = /importMapPath = `([^`]+)`/.exec(
+    existsSync(router) ? readFileSync(router, 'utf8') : '',
+  )?.[1];
+  const mapHost = mapPath === undefined ? undefined : toHost(mapPath);
+  let names: string[] = [];
+  if (mapHost === undefined || !existsSync(mapHost)) {
+    problems.push(`the import map ${String(mapPath)} is not staged`);
+  } else {
+    const map = JSON.parse(readFileSync(mapHost, 'utf8')) as { imports?: Record<string, string> };
+    names = Object.keys(map.imports ?? {});
+  }
+  // An import statement starts its line (a word `import` inside a comment or a string does not), a dynamic one is a call.
+  const specifier =
+    /^\s*(?:import|export)\s[\w\s*{},$]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/gm;
+  for (const file of walk(root.host)) {
+    const inContainer = posix.join(root.target, ...relative(root.host, file).split(/[\\/]/));
+    if (!/\.(ts|js)$/.test(file) || /\.test\.ts$|\/testing\//.test(inContainer)) continue;
+    for (const match of readFileSync(file, 'utf8').matchAll(specifier)) {
+      const wanted = match[1] ?? match[2] ?? match[3] ?? '';
+      const shown = `${inContainer.slice(root.target.length + 1)} imports ${wanted}`;
+      if (wanted.startsWith('.')) {
+        const target = toHost(posix.join(posix.dirname(inContainer), wanted));
+        if (target === undefined) problems.push(`${shown}: outside every mounted folder`);
+        else if (!existsSync(target)) problems.push(`${shown}: not staged`);
+      } else if (!/^(node|jsr|npm):/.test(wanted) && !names.includes(wanted)) {
+        problems.push(`${shown}: not in the import map`);
+      }
+    }
+  }
+  return problems;
+}
 
 describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout: RUN_MS }, () => {
   /** A host whose stub Docker logs its arguments and its standard input, and fails on a listed pattern. */
@@ -1330,6 +1425,71 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     });
     expect(run.status).toBe(1);
     expect(run.out).toContain('COUSJ_REALTIME_WAIT_SECONDS must be a number of seconds');
+  });
+
+  // Deploy 50810846294: stage_functions copied only upstream's main and supabase/functions, but the router names
+  // /home/deno/functions/deno.jsonc as its import map and our functions import ../../../packages/{push,net,i18n}.
+  it('stages the import map and the packages the functions import, so that every import loads', () => {
+    const repo = origin();
+    const a = repo.commit('A', functionsRuntimeFiles());
+    const b = repo.commit('B');
+    const h = deployHost();
+    const env = { COUSJ_REPO_URL: repo.dir };
+    const dataDir = (): string =>
+      readFileSync(join(h.root, '.env'), 'utf8').match(/^COUSJ_DATA_DIR=(.*)$/m)?.[1] ?? '';
+
+    expect(h.run('deploy.sh', [a], env).status).toBe(0);
+    expect(unloadableImports(dataDir())).toEqual([]);
+    // Tests and node_modules of a package are not shipped.
+    expect(existsSync(join(dataDir(), 'functions/_packages/push/src/index.ts'))).toBe(true);
+    expect(existsSync(join(dataDir(), 'functions/_packages/push/src/expo.test.ts'))).toBe(false);
+    expect(existsSync(join(dataDir(), 'functions/_packages/push/node_modules'))).toBe(false);
+
+    // The same check proves itself: with a staged file or the import map gone, it names what would not load.
+    rmSync(join(dataDir(), 'functions/_packages/net'), { recursive: true });
+    expect(unloadableImports(dataDir()).join('\n')).toContain(
+      '_shared/osrm.ts imports ../../../packages/net/src/index.ts: not staged',
+    );
+    rmSync(join(dataDir(), 'functions/deno.jsonc'));
+    expect(unloadableImports(dataDir()).join('\n')).toContain(
+      'the import map /home/deno/functions/deno.jsonc is not staged',
+    );
+
+    // The rollback stages the previous release's functions the same way (here `up` fails for B).
+    writeFileSync(join(h.root, 'docker-fails'), `releases/${b}/.* up -d --wait --remove-orphans\n`);
+    expect(h.run('deploy.sh', [b], env).status).toBe(1);
+    expect(unloadableImports(dataDir())).toEqual([]);
+  });
+
+  it('fails the deploy, and swaps nothing in, when copying the packages fails half way', () => {
+    const repo = origin();
+    const a = repo.commit('A', functionsRuntimeFiles());
+    const h = deployHost();
+    // A tar that fails for the packages (a full disk, an unreadable file) and is the real one otherwise.
+    writeFileSync(
+      join(h.bin, 'tar'),
+      '#!/usr/bin/env bash\n[[ "$*" == *--exclude=node_modules* ]] && exit 1\nexec /usr/bin/tar "$@"\n',
+    );
+    chmodSync(join(h.bin, 'tar'), 0o755);
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(`the functions of ${a} could not be staged`);
+    expect(existsSync(join(h.root, 'current'))).toBe(false);
+  });
+
+  it('refuses a release whose functions are missing a package or the import map, before the stack changes', () => {
+    for (const missing of [
+      'packages/net/src/index.ts',
+      'infra/supabase-docker/volumes/functions/deno.jsonc',
+    ]) {
+      const repo = origin();
+      const a = repo.commit('A', { ...functionsRuntimeFiles(), [missing]: null });
+      const h = deployHost();
+      const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('the functions cannot be staged');
+      expect(existsSync(join(h.root, 'current'))).toBe(false);
+    }
   });
 
   it('refuses a secret that could end its quotes, before psql runs', () => {
@@ -2057,6 +2217,137 @@ esac`;
     expect(out).toContain('PASS ops-health reports this release and a database that answers');
     expect(out).not.toContain(SECRET);
     expect(read('infra/scripts/smoke.sh')).not.toMatch(/-H "x-ops-token/i);
+  });
+
+  // Deploy 50810846294 came up with the functions runtime, Caddy's certificate for idp and Keycloak still starting
+  // on 2 CPUs. A check waits while its answer is empty or a 5xx (nothing serves yet), then judges the final
+  // status exactly as before; the wait is bounded (SMOKE_WAIT_SECONDS, five seconds a round).
+  describe('waits for what is still starting', () => {
+    const sleepStub = { sleep: 'echo "sleep $*" >> "$COUSJ_ROOT/sleeps.log"; exit 0' };
+    /**
+     * A curl that answers `answer` ("empty" = no reply at all, as when a certificate is not ready) to the first
+     * `times` calls of `path`, then like the healthy stack; every call of that path is counted.
+     */
+    const flaky = (path: string, times: number, answer: string, inner = healthyCurl()): string => `
+url="\${@: -1}"
+path="/\${url#https://*/}"
+if [[ "$path" == '${path}' ]]; then
+  n=$(( $(cat "$COUSJ_ROOT/n.count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$COUSJ_ROOT/n.count"
+  if (( n <= ${String(times)} )); then
+    ${answer === 'empty' ? 'exit 28' : `printf 'HTTP/2 ${answer}\\r\\n\\r\\n{"code":"BOOT_ERROR"}'; exit 0`}
+  fi
+fi
+${inner}`;
+    const counted = (h: Host): number => {
+      const file = join(h.root, 'n.count');
+      return existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0;
+    };
+    const slept = (h: Host): number => {
+      const file = join(h.root, 'sleeps.log');
+      return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').length : 0;
+    };
+
+    it('waits for the functions runtime while it answers 5xx or nothing, then checks the 405', () => {
+      for (const answer of ['503', '502', 'empty']) {
+        const h = host(stagingEnv(), {
+          curl: flaky('/functions/v1/push-receipts', 3, answer),
+          docker: healthyDocker,
+          ...sleepStub,
+        });
+        const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '30' });
+        expect(out).toContain('PASS the functions runtime serves our functions');
+        expect(out).toContain('smoke: OK');
+        expect(status).toBe(0);
+        expect(counted(h)).toBe(4);
+        expect(slept(h)).toBe(3);
+      }
+    });
+
+    it('waits for ops-health (the same runtime) while it answers 5xx or nothing, then checks the 401', () => {
+      const h = host(stagingEnv(), {
+        curl: flaky('/functions/v1/ops-health', 2, '503'),
+        docker: healthyDocker,
+        ...sleepStub,
+      });
+      const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '30' });
+      expect(out).toContain('PASS ops-health refuses a call without its token');
+      expect(out).toContain('PASS ops-health reports this release and a database that answers');
+      expect(status).toBe(0);
+    });
+
+    it('waits for idp (its own certificate, then Keycloak) before it reads the discovery document', () => {
+      for (const answer of ['empty', '502']) {
+        const h = host(stagingEnv(), {
+          curl: flaky('/realms/usj-dev/.well-known/openid-configuration', 3, answer),
+          docker: healthyDocker,
+          ...sleepStub,
+        });
+        const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '30' });
+        expect(out).toContain('PASS Keycloak publishes the public issuer');
+        expect(status).toBe(0);
+        expect(counted(h)).toBe(4);
+      }
+    });
+
+    it('stops waiting at the bound and fails with the same lines as before', () => {
+      const h = host(stagingEnv(), {
+        curl: flaky('/functions/v1/push-receipts', 999, '503'),
+        docker: healthyDocker,
+        ...sleepStub,
+      });
+      const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '15' });
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL the functions runtime does not serve our functions');
+      // /healthz answered at once; 15 s is three rounds of five seconds, then one last look.
+      expect(counted(h)).toBe(4);
+      expect(slept(h)).toBe(3);
+      const idp = host(stagingEnv(), {
+        curl: flaky('/realms/usj-dev/.well-known/openid-configuration', 999, 'empty'),
+        docker: healthyDocker,
+        ...sleepStub,
+      });
+      const late = idp.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '15' });
+      expect(late.status).toBe(1);
+      expect(late.out).toContain('FAIL Keycloak does not publish');
+      expect(counted(idp)).toBe(4);
+    });
+
+    // curl's own --max-time (15 s) is not part of the five-second rounds: the bound is a deadline, not a round count.
+    it('counts the time the requests take against the bound', { timeout: 40_000 }, () => {
+      const slow = `
+url="\${@: -1}"
+if [[ "$url" == */functions/v1/push-receipts ]]; then
+  n=$(( $(cat "$COUSJ_ROOT/n.count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$COUSJ_ROOT/n.count"
+  sleep 6
+  exit 28
+fi
+${healthyCurl()}`;
+      const h = host(stagingEnv(), {
+        curl: slow.replace(/^ {2}sleep 6$/m, '  /bin/sleep 6'),
+        docker: healthyDocker,
+        ...sleepStub,
+      });
+      const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '10' });
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL the functions runtime does not serve our functions');
+      // Two rounds would allow three calls; the first two take 12 s, which is past the 10 s deadline.
+      expect(counted(h)).toBe(2);
+    });
+
+    it('does not wait for a wrong final status: a 200 or a 404 where a 405 is wanted fails at once', () => {
+      for (const answer of ['200', '404', '401']) {
+        const h = host(stagingEnv(), {
+          curl: flaky('/functions/v1/push-receipts', 999, answer),
+          docker: healthyDocker,
+          ...sleepStub,
+        });
+        const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '30' });
+        expect(status).toBe(1);
+        expect(out).toContain('FAIL the functions runtime does not serve our functions');
+        expect(counted(h)).toBe(1);
+        expect(slept(h)).toBe(0);
+      }
+    });
   });
 });
 

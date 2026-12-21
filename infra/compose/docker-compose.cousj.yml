@@ -29,6 +29,13 @@ services:
     volumes:
       - ${COUSJ_DATA_DIR:?}/snippets:/app/snippets:z
       - ${COUSJ_DATA_DIR:?}/functions:/app/edge-functions:ro,z
+    # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
+    # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
+    # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
+    # and 10 failures in a row are needed after it; tools/checks/compose-guard.ts keeps every window long enough.
+    healthcheck:
+      start_period: 90s
+      retries: 10
     logging: *logging
 
   api-gw:
@@ -39,6 +46,13 @@ services:
     ports: !override
       - 127.0.0.1:8000:8000
     depends_on: !reset {}
+    # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
+    # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
+    # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
+    # and 10 failures in a row are needed after it; tools/checks/compose-guard.ts keeps every window long enough.
+    healthcheck:
+      start_period: 90s
+      retries: 10
     logging: *logging
 
   auth:
@@ -76,11 +90,25 @@ services:
       # The client-IP chain (01 §7.2): Auth's per-IP limits and audit rows take the address Caddy writes in
       # Sb-Forwarded-For. Only Caddy writes it; Envoy passes it unchanged (spike S-EDGE-1 proves it, B16c).
       GOTRUE_SECURITY_SB_FORWARDED_FOR_ENABLED: 'true'
+    # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
+    # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
+    # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
+    # and 10 failures in a row are needed after it; tools/checks/compose-guard.ts keeps every window long enough.
+    healthcheck:
+      start_period: 90s
+      retries: 10
     logging: *logging
 
   rest:
     image: postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf
     profiles: [core]
+    # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
+    # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
+    # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
+    # and 10 failures in a row are needed after it; tools/checks/compose-guard.ts keeps every window long enough.
+    healthcheck:
+      start_period: 90s
+      retries: 10
     logging: *logging
 
   realtime:
@@ -92,6 +120,13 @@ services:
       # infra/realtime/tenant.json, staging's listener_max_connections (01 §12). The tenant row itself
       # (private_only and the limits) is applied by deploy.sh.
       MAX_CONNECTIONS: '1000'
+    # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
+    # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
+    # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
+    # and 10 failures in a row are needed after it; tools/checks/compose-guard.ts keeps every window long enough.
+    healthcheck:
+      start_period: 90s
+      retries: 10
     logging: *logging
 
   storage:
@@ -102,6 +137,13 @@ services:
       JWT_JWKS: ${JWT_JWKS:-}
     volumes:
       - ${COUSJ_DATA_DIR:?}/storage:/var/lib/storage:z
+    # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
+    # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
+    # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
+    # and 10 failures in a row are needed after it; tools/checks/compose-guard.ts keeps every window long enough.
+    healthcheck:
+      start_period: 90s
+      retries: 10
     logging: *logging
 
   imgproxy:
@@ -109,23 +151,41 @@ services:
     profiles: [core]
     volumes:
       - ${COUSJ_DATA_DIR:?}/storage:/var/lib/storage:z
+    # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
+    # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
+    # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
+    # and 10 failures in a row are needed after it; tools/checks/compose-guard.ts keeps every window long enough.
+    healthcheck:
+      start_period: 90s
+      retries: 10
     logging: *logging
 
   meta:
     image: supabase/postgres-meta:v0.100.1@sha256:fb86956e979d155e44db9ab3a410177de84030472f71ef9119969c2cd50cc025
     profiles: [core]
+    # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
+    # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
+    # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
+    # and 10 failures in a row are needed after it; tools/checks/compose-guard.ts keeps every window long enough.
+    healthcheck:
+      start_period: 90s
+      retries: 10
     logging: *logging
 
   functions:
     image: supabase/edge-runtime:v1.79.2@sha256:24e7dcf98a5da18ee8bbb2f7ed9de8852bdc482a276d07a4a28312fc12b91deb
     profiles: [core]
     # deploy.sh fills this folder from the release (read-only here, so one function cannot rewrite another;
-    # UNVERIFIED until B16c boots it): upstream's router (volumes/functions/main) and our
-    # functions (supabase/functions).
+    # UNVERIFIED until B16c boots it): upstream's router (volumes/functions/main) and its import map
+    # (deno.jsonc, which main/index.ts names), our functions (supabase/functions) and, in _packages, the
+    # packages they import. Our functions import ../../../packages/<name>/..., which from
+    # /home/deno/functions/<function>/ is /home/packages: the same staged folder is mounted there too, so one
+    # swap of the folder keeps the router, the functions and their packages in step.
     # status: two small files the backup job leaves for ops-health (01 §14.5): the time of the last backup and the
     # share of the data disk in use. Read-only; the backups folder itself (database dumps) is never mounted here.
     volumes:
       - ${COUSJ_DATA_DIR:?}/functions:/home/deno/functions:ro,z
+      - ${COUSJ_DATA_DIR:?}/functions/_packages:/home/packages:ro,z
       - ${COUSJ_DATA_DIR:?}/status:/home/deno/status:ro,z
     environment:
       # Upstream's router checks a JWT for every function or for none. Ours all set verify_jwt = false in
@@ -144,6 +204,13 @@ services:
       EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
       EXPO_PUSH_URL: ${EXPO_PUSH_URL:-}
       INTERNAL_FUNCTIONS_SECRET: ${INTERNAL_FUNCTIONS_SECRET:?}
+    # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
+    # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
+    # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
+    # and 10 failures in a row are needed after it; tools/checks/compose-guard.ts keeps every window long enough.
+    healthcheck:
+      start_period: 90s
+      retries: 10
     logging: *logging
 
   db:
@@ -185,11 +252,18 @@ services:
       - auto_explain.log_min_duration=-1
     volumes:
       - ${COUSJ_DATA_DIR:?}/db:/var/lib/postgresql/data:Z
+    # As above: a first start runs the image's init scripts before the database answers.
+    healthcheck:
+      start_period: 90s
+      retries: 10
     logging: *logging
 
   supavisor:
     image: supabase/supavisor:2.10.2@sha256:f3b520dbbb6cac7963d82a59c853346e69d0fe1d1900128cfe104a1a0b0832cf
     profiles: [pooler]
+    # Upstream waits 30 s and 10 x 10 s; the same start period as the other services (see meta).
+    healthcheck:
+      start_period: 90s
     ports: !override
       - 127.0.0.1:${POSTGRES_PORT}:5432
       - 127.0.0.1:${POOLER_PROXY_PORT_TRANSACTION}:6543
