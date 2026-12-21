@@ -1,7 +1,7 @@
 // admin_list_staff() answer (B41; 06 §9.6). The console draws what is parsed here, so a malformed answer is null
 // (a fault, never a half-drawn Staff page), and a key the page does not name (an e-mail, say) is dropped.
 import { describe, expect, it } from 'vitest';
-import { parseAdminStaff } from './admin-staff.ts';
+import { parseAdminStaff, parseRoleGranted, parseRoleRevoked } from './admin-staff.ts';
 
 const ADMIN = '00000000-0000-4000-8000-0000000000a1';
 const MOD = '00000000-0000-4000-8000-0000000000b2';
@@ -58,5 +58,26 @@ describe('parseAdminStaff', () => {
     expect(parseAdminStaff([{ ...answer[0], mfa_enrolled: 'yes' }])).toBeNull();
     expect(parseAdminStaff([{ ...answer[0], roles: [{ role: 'admin' }] }])).toBeNull();
     expect(parseAdminStaff([{ ...answer[0], last_sign_in_at: '2026-12-17' }])).toBeNull();
+  });
+});
+
+describe('parseRoleGranted and parseRoleRevoked', () => {
+  it('parse the keys the server names and drop any other', () => {
+    expect(parseRoleGranted({ user_id: MOD, role: 'admin', granted_at: AT, extra: 1 })).toEqual({
+      user_id: MOD,
+      role: 'admin',
+      granted_at: AT,
+    });
+    expect(parseRoleRevoked({ user_id: MOD, role: 'moderator', extra: 1 })).toEqual({
+      user_id: MOD,
+      role: 'moderator',
+    });
+  });
+
+  it('settle a malformed answer as null', () => {
+    expect(parseRoleGranted({ user_id: 'x', role: 'admin', granted_at: AT })).toBeNull();
+    expect(parseRoleGranted({ user_id: MOD, role: 'admin', granted_at: 'soon' })).toBeNull();
+    expect(parseRoleRevoked({ user_id: MOD })).toBeNull();
+    expect(parseRoleRevoked(null)).toBeNull();
   });
 });

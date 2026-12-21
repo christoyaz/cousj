@@ -1,6 +1,6 @@
 // The console shell (design 06 §8.1, §3.3): the top bar with the product name and the environment badge,
 // the sidebar (a menu button opens it under 1024 px, Tailwind's lg) and the content area. The sidebar holds one
-// link per page that has landed (Members so far); the « MODE TEST » banner, the staff member's name and Sign out come
+// link per page that has landed (Members, Staff and roles so far); the « MODE TEST » banner, the staff member's name and Sign out come
 // with the steps that give them their data (whoami, get_public_config; B19 and later).
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -43,6 +43,14 @@ export function Shell({ appEnv }: { appEnv: AppEnv }) {
                 className="flex min-h-12 items-center rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
               >
                 {t('console.shell.nav.users')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink
+                to="/staff"
+                className="flex min-h-12 items-center rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+              >
+                {t('console.staff.title')}
               </NavLink>
             </li>
           </ul>

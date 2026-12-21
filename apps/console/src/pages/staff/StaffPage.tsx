@@ -1,27 +1,115 @@
 // C06 Staff and roles, read side (design 06 §9.6): every member who holds a staff role, one row each: name, account
 // state, roles with who granted them and when, last console sign-in, and whether MFA is enrolled (admin_list_staff;
-// a read, not audited). Granting and revoking a role are the next part's. The page has no guard of its own yet
-// (B19's AuthProvider is a separate pull request); the server's `require_staff` decides who may read (admin only),
-// and a refusal shows the console's sentence and no table. No e-mail, member role or id is read or shown.
-import { adminListStaff, type StaffMember } from '@cousj/api-client';
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+// a read, not audited), and the two writes: grant a role (admin_grant_role, after the §9.5 member search) and revoke
+// one (admin_revoke_role). Both go through the console's ReasonDialog (a grant also asks for the typed word GRANT), and
+// a refused call keeps the dialog and its text. The page has no guard of its own yet (B19's AuthProvider is a separate
+// pull request); the server's `require_staff` decides who may read or write (admin only, with a recent SSO sign-in)
+// and checks every rule again (self, last admin, active target, role already held). No e-mail or member role is read
+// or shown; a member's id is sent with a change and never shown.
+import {
+  adminGrantRole,
+  adminListStaff,
+  adminRevokeRole,
+  type StaffMember,
+} from '@cousj/api-client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
+import { Button } from '../../components/ui/Button';
 import { statusLabel } from '../sanctions/labels';
+import { GrantRole } from './GrantRole';
 import { roleLabel } from './labels';
+import { isStaffRole, type RoleChange } from './roleChange';
+
+// Long enough for a slow link, short enough that a stuck call frees the dialog.
+const CALL_LIMIT_MS = 20_000;
+// The word typed before a grant (06 §9.6); the same in every language, as the design writes it.
+const GRANT_WORD = 'GRANT';
+
+class CallFailed extends Error {}
 
 export function StaffPage() {
   const { t } = useTranslation();
   const client = useConsoleClient();
-  const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
+  const queryClient = useQueryClient();
+  const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
+  const [change, setChange] = useState<RoleChange | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  // A new key after each grant starts the member search again, empty.
+  const [grants, setGrants] = useState(0);
+  // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
+  const inFlight = useRef(false);
   const query = useQuery({
     queryKey: ['staff'],
     queryFn: async ({ signal }) => unwrap(await adminListStaff(client, signal)),
   });
+
+  const save = useMutation({
+    onMutate: ({ result }: { change: RoleChange; result: ReasonResult }) =>
+      setReference(result.clientRequestId.slice(0, 8)),
+    mutationFn: async ({
+      change: target,
+      result,
+    }: {
+      change: RoleChange;
+      result: ReasonResult;
+    }) => {
+      const call = target.kind === 'grant' ? adminGrantRole : adminRevokeRole;
+      const answer = await call(
+        client,
+        { userId: target.userId, role: target.role, reason: result.reason },
+        AbortSignal.timeout(CALL_LIMIT_MS),
+      );
+      if (answer.error !== null) throw new CallFailed(answer.error.code);
+      return target;
+    },
+    onSuccess: async (target) => {
+      setDone(
+        target.kind === 'grant'
+          ? t('console.staff.grant.done', values(target))
+          : t('console.staff.revoke.done', values(target)),
+      );
+      setChange(null);
+      if (target.kind === 'grant') setGrants((count) => count + 1);
+      await queryClient.invalidateQueries({ queryKey: ['staff'] });
+    },
+    // The roles changed under this admin (another admin acted first): read the list again so the table is true.
+    onError: async (error) => {
+      if (
+        error instanceof CallFailed &&
+        (error.message === 'invalid_state' || error.message === 'already_has_role')
+      ) {
+        await queryClient.invalidateQueries({ queryKey: ['staff'] });
+      }
+    },
+  });
+  // The words the dialogs and the status line put in their sentences.
+  const values = (target: RoleChange) => ({ name: target.name, role: roleLabel(t, target.role) });
+  const open = (next: RoleChange) => {
+    save.reset();
+    setDone(null);
+    setChange(next);
+  };
+  const confirm = (result: ReasonResult) => {
+    if (inFlight.current || change === null) return;
+    inFlight.current = true;
+    save.mutate(
+      { change, result },
+      {
+        onSettled: () => {
+          inFlight.current = false;
+        },
+      },
+    );
+  };
+  const failure = save.error instanceof CallFailed ? save.error.message : 'unknown';
+  const refusal =
+    save.error === null ? null : <ErrorMessage code={failure} reference={reference} />;
 
   let body;
   if (query.data === undefined && query.isError) {
@@ -33,17 +121,63 @@ export function StaffPage() {
   } else if (query.data.length === 0) {
     body = <p>{t('console.staff.empty')}</p>;
   } else {
-    body = <StaffTable staff={query.data} />;
+    body = <StaffTable staff={query.data} onRevoke={open} />;
   }
   return (
     <div className="grid gap-6">
       <h1 className="text-2xl font-semibold">{t('console.staff.title')}</h1>
+      {done === null ? null : (
+        <p role="status" className="rounded-md border border-border p-4">
+          {done}
+        </p>
+      )}
       {body}
+      <GrantRole key={grants} onGrant={open} />
+      <ReasonDialog
+        open={change !== null}
+        onOpenChange={(next) => {
+          if (!next) setChange(null);
+        }}
+        title={
+          change === null
+            ? ''
+            : change.kind === 'grant'
+              ? t('console.staff.grant.dialogTitle', values(change))
+              : t('console.staff.revoke.title', values(change))
+        }
+        confirmLabel={
+          change?.kind === 'grant'
+            ? t('console.staff.grant.confirm')
+            : t('console.staff.revoke.confirm')
+        }
+        confirmWord={change?.kind === 'grant' ? GRANT_WORD : undefined}
+        pending={save.isPending}
+        consequence={
+          <div className="grid gap-1">
+            {change === null ? null : change.kind === 'grant' ? (
+              <>
+                <p>{t('console.staff.grant.confidentiality')}</p>
+                <p>{t('console.staff.grant.mfa')}</p>
+              </>
+            ) : (
+              <p>{t('console.staff.revoke.summary', values(change))}</p>
+            )}
+            {refusal}
+          </div>
+        }
+        onConfirm={confirm}
+      />
     </div>
   );
 }
 
-function StaffTable({ staff }: { staff: StaffMember[] }) {
+function StaffTable({
+  staff,
+  onRevoke,
+}: {
+  staff: StaffMember[];
+  onRevoke: (change: RoleChange) => void;
+}) {
   const { t } = useTranslation();
   return (
     <table className="w-full max-w-5xl border-collapse text-start">
@@ -69,6 +203,9 @@ function StaffTable({ staff }: { staff: StaffMember[] }) {
                 {member.roles.map((role) => (
                   <li key={role.role} className="grid">
                     <span className="font-medium">{roleLabel(t, role.role)}</span>
+                    {isStaffRole(role.role) ? (
+                      <RevokeButton member={member} role={role.role} onRevoke={onRevoke} />
+                    ) : null}
                     <span className="text-muted-foreground">
                       {role.granted_by === null
                         ? t('console.staff.grantedByNone')
@@ -95,5 +232,31 @@ function StaffTable({ staff }: { staff: StaffMember[] }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+function RevokeButton({
+  member,
+  role,
+  onRevoke,
+}: {
+  member: StaffMember;
+  role: 'moderator' | 'admin';
+  onRevoke: (change: RoleChange) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      variant="outline"
+      aria-label={t('console.staff.revoke.title', {
+        role: roleLabel(t, role),
+        name: member.display_name,
+      })}
+      onClick={() =>
+        onRevoke({ kind: 'revoke', userId: member.user_id, name: member.display_name, role })
+      }
+    >
+      {t('console.staff.revoke.button')}
+    </Button>
   );
 }

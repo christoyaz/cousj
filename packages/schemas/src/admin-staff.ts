@@ -28,3 +28,19 @@ export function parseAdminStaff(answer: unknown): StaffMember[] | null {
   const parsed = z.array(staffMember).safeParse(answer);
   return parsed.success ? parsed.data : null;
 }
+
+// admin_grant_role and admin_revoke_role answers (06 §9.6): what was changed. The role stays text, like the list's.
+const roleGranted = z.object({ user_id: z.uuid(), role: z.string(), granted_at: instant });
+const roleRevoked = z.object({ user_id: z.uuid(), role: z.string() });
+export type RoleGranted = z.infer<typeof roleGranted>;
+export type RoleRevoked = z.infer<typeof roleRevoked>;
+
+export function parseRoleGranted(answer: unknown): RoleGranted | null {
+  const parsed = roleGranted.safeParse(answer);
+  return parsed.success ? parsed.data : null;
+}
+
+export function parseRoleRevoked(answer: unknown): RoleRevoked | null {
+  const parsed = roleRevoked.safeParse(answer);
+  return parsed.success ? parsed.data : null;
+}

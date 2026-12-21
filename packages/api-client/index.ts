@@ -525,8 +525,15 @@ export {
   type UpdateSettingsClient,
 } from './src/admin-settings.ts';
 // B41: the console's Staff list.
-export type { StaffMember } from '@cousj/schemas';
-export { adminListStaff, type ListStaffClient } from './src/admin-staff.ts';
+export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
+export {
+  adminGrantRole,
+  adminListStaff,
+  adminRevokeRole,
+  type ListStaffClient,
+  type RoleClient,
+  type RoleInput,
+} from './src/admin-staff.ts';
 // B41: the console's Users search and detail.
 export type { UserDetail, UserHit, UserSearch } from '@cousj/schemas';
 export {
