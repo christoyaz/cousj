@@ -7,7 +7,7 @@
 // kept in memory beside their key, never logged; a refusal shows only as `error` or `rate_limited` (03 §1.3: ≤ 10
 // reports a day).
 import { blockUser, createReport } from '@cousj/api-client';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
 // The write hook and the error shape of the request writes. Read from their own file, not the trip feature's index:
@@ -31,10 +31,12 @@ export function useReportMember(): {
   const reporting = useWrite();
   const blocking = useWrite();
   const [status, setStatus] = useState<ReportSendStatus>('idle');
+  // Held across the report and the block, so a tap between the two cannot file a second report.
+  const flight = useRef(false);
   const { run: runReport } = reporting;
   const { run: runBlock } = blocking;
 
-  const submit = useCallback(
+  const send = useCallback(
     async (userId: string, report: ReportSubmission): Promise<ReportOutcome | null> => {
       setStatus('sending');
       const filed = await runReport(
@@ -88,9 +90,24 @@ export function useReportMember(): {
         (answer) => answer.ok,
       );
       setStatus('idle');
-      return blocked?.ok === true ? 'sent_blocked' : 'sent_block_failed';
+      // Null: the screen went while the block ran; nothing is shown, and the block may have landed.
+      if (blocked === null) return null;
+      return blocked.ok ? 'sent_blocked' : 'sent_block_failed';
     },
     [runReport, runBlock],
+  );
+
+  const submit = useCallback(
+    async (userId: string, report: ReportSubmission): Promise<ReportOutcome | null> => {
+      if (flight.current) return null;
+      flight.current = true;
+      try {
+        return await send(userId, report);
+      } finally {
+        flight.current = false;
+      }
+    },
+    [send],
   );
 
   const reset = useCallback(() => setStatus('idle'), []);

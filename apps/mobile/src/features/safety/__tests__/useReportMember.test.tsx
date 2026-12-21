@@ -177,6 +177,47 @@ describe('useReportMember', () => {
     expect(mockReport).toHaveBeenCalledTimes(1);
   });
 
+  it('files no second report while the block of the first still runs', async () => {
+    let release: (value: RpcResult<{ blocked: boolean }>) => void = () => undefined;
+    mockBlock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    const { result } = await setup();
+    let first: Promise<unknown> = Promise.resolve();
+    await act(() => {
+      first = result.current.submit(KARIM, submission({ alsoBlock: true }));
+    });
+    expect(mockBlock).toHaveBeenCalledTimes(1);
+    let second: unknown = 'unset';
+    await act(async () => {
+      second = await result.current.submit(KARIM, submission({ alsoBlock: true }));
+    });
+    expect(second).toBeNull();
+    await act(async () => {
+      release(blocked);
+      await first;
+    });
+    expect(mockReport).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers null, and shows nothing, when the screen goes while the block runs', async () => {
+    mockBlock.mockImplementationOnce(
+      (_client, _input, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    const { result, unmount } = await setup();
+    let first: Promise<unknown> = Promise.resolve();
+    await act(() => {
+      first = result.current.submit(KARIM, submission({ alsoBlock: true }));
+    });
+    await unmount();
+    await expect(first).resolves.toBeNull();
+  });
+
   it('clears a failure on reset', async () => {
     mockReport.mockResolvedValueOnce(refusal('network'));
     const { result } = await setup();

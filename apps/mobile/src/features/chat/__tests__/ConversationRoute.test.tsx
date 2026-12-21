@@ -41,20 +41,37 @@ const mockHook = {
 };
 const mockUseConversation = jest.fn<ConversationQuery, [string, boolean]>();
 
-// The report's call is the safety feature's (useReportMember has its own suite): a fake with its state.
+// The report's call is the safety feature's (useReportMember has its own suite): a fake that keeps its own status
+// as the real hook does, so a failed send shows its strip and a reset clears it.
 const mockReportHook: {
-  status: ReportSendStatus;
   submit: jest.Mock<Promise<ReportOutcome | null>, [string, ReportSubmission]>;
   reset: jest.Mock;
 } = {
-  status: 'idle',
   submit: jest.fn<Promise<ReportOutcome | null>, [string, ReportSubmission]>(),
   reset: jest.fn(),
 };
-jest.mock('../../safety', () => ({
-  ...jest.requireActual<object>('../../safety'),
-  useReportMember: () => mockReportHook,
-}));
+jest.mock('../../safety', () => {
+  const { useState } = jest.requireActual<typeof import('react')>('react');
+  return {
+    ...jest.requireActual<object>('../../safety'),
+    useReportMember: () => {
+      const [status, setStatus] = useState<ReportSendStatus>('idle');
+      return {
+        status,
+        submit: async (id: string, submission: ReportSubmission) => {
+          const outcome = await mockReportHook.submit(id, submission);
+          setStatus(outcome === 'failed' ? 'error' : 'idle');
+          return outcome;
+        },
+        reset: () => {
+          setStatus('idle');
+          mockReportHook.reset();
+        },
+      };
+    },
+  };
+});
+
 jest.mock('../conversation-queries', () => ({
   useConversation: (id: string, focused: boolean) => ({
     query: mockUseConversation(id, focused),
@@ -136,7 +153,6 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   mockParams.conversationId = ID;
   mockRouter.canGoBack.mockReturnValue(true);
-  mockReportHook.status = 'idle';
   mockReportHook.submit.mockResolvedValue('sent');
 });
 
@@ -381,15 +397,21 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
   it('a failed send keeps the sheet open with the error, and reopening starts clean', async () => {
     reads();
     mockReportHook.submit.mockResolvedValue('failed');
-    mockReportHook.status = 'error';
     await renderWithI18n(<ConversationRoute />);
     await openReport();
     await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
+    await fireEvent.changeText(screen.getByLabelText('Add details (optional)'), 'Keep me');
     await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
-    expect(screen.getByText("Couldn't send your report. Try again.")).toBeOnTheScreen();
+    expect(await screen.findByText("Couldn't send your report. Try again.")).toBeOnTheScreen();
     expect(screen.queryByText('Report sent.')).toBeNull();
+    expect(screen.getByRole('header', { name: 'Other' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(mockReportHook.reset).toHaveBeenCalled();
+    await openReport();
+    expect(screen.getByText('What happened?')).toBeOnTheScreen();
+    expect(screen.queryByText("Couldn't send your report. Try again.")).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
+    expect(screen.getByLabelText('Add details (optional)').props.value).toBe('');
   });
 
   it('a second tap on Send while the first runs sends nothing (the hook answers null) and changes nothing', async () => {
