@@ -372,6 +372,21 @@ describe('HomeScreen (M11)', () => {
       ).not.toMatch(/passengers/);
     });
 
+    it('opens by itself when T−60 passes while Home stays open, with no new read', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-16T04:19:00Z') });
+      try {
+        mockQuery = { status: 'ready', readAt: new Date('2026-12-16T04:19:00Z'), home: riding };
+        await renderWithI18n(<HomeScreen />);
+        expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(2 * 60_000);
+        });
+        expect(screen.getByRole('button', { name: 'Open trip day' })).toBeOnTheScreen();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('no button on a cancelled seat or a cancelled trip', async () => {
       const seat = riding.next;
       if (seat === null || seat.side !== 'riding') throw new Error('fixture');

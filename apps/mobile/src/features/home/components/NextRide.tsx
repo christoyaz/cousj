@@ -19,12 +19,14 @@ import { opensTripDay } from '../trip-day-entry';
 export interface NextRideProps {
   next: HomeOccurrence;
   now: Date;
+  /** A clock that keeps moving while Home stays open: gates Open trip day, which `now` (the read's) would miss. */
+  clock: Date;
   onOpen: () => void;
   onDriver: () => void;
   onOpenDay: () => void;
 }
 
-export function NextRide({ next, now, onOpen, onDriver, onOpenDay }: NextRideProps) {
+export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: NextRideProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   if (next.side === 'riding' && next.driver === null) return null;
@@ -43,7 +45,7 @@ export function NextRide({ next, now, onOpen, onDriver, onOpenDay }: NextRidePro
     overflow: 'hidden' as const,
   };
   const grey = { color: theme.colors.onSurfaceVariant };
-  const openDay = opensTripDay(next, now) ? (
+  const openDay = opensTripDay(next, clock) ? (
     <AppButton
       label={t('home.nextRide.openDay')}
       variant="secondary"

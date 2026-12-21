@@ -28,6 +28,7 @@ import { HowItWorksSheet } from '../components/HowItWorksSheet';
 import { NextRide } from '../components/NextRide';
 import { useHomeFocus } from '../home-focus';
 import { useHome, useHomeBell } from '../home-queries';
+import { useClockSince } from '../useClockSince';
 import { useHowItWorksIntro } from '../how-it-works-intro';
 
 const ATTENTION_HREF = {
@@ -68,6 +69,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const home = query.status === 'ready' ? query.home : null;
   const now = fixed ?? (query.status === 'ready' ? query.readAt : new Date());
   const next = home?.next ?? null;
+  const clock = useClockSince(now);
   // The map is drawn once the campus points are read; where they cannot be (or there is no campus), its place is
   // "Map unavailable". While they are read, nothing is drawn.
   const drawn = points.status === 'ready' && points.points.length > 0;
@@ -130,6 +132,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
               <NextRide
                 next={next}
                 now={now}
+                clock={clock}
                 onOpen={() =>
                   router.push({ pathname: '/trip/[tripId]', params: { tripId: next.tripId } })
                 }
