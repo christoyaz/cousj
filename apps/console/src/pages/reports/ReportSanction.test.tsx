@@ -104,8 +104,8 @@ function setup(status: string, roles: string[], extra: (call: Call) => Answer | 
 
 const title = () => t('console.reports.sanction.title');
 const section = () => screen.findByRole('region', { name: title() });
-const warnButton = (scope: ReturnType<typeof within>) =>
-  scope.getByRole('button', { name: t('console.sanctions.button.warn') });
+const warnButton = (panel: HTMLElement) =>
+  within(panel).getByRole('button', { name: t('console.sanctions.button.warn') });
 
 describe('the report page offers Warn and Suspend', () => {
   afterEach(cleanup);
@@ -130,8 +130,8 @@ describe('the report page offers Warn and Suspend', () => {
   it('warns with a reason, names this report as the one to close, then shows the report as actioned', async () => {
     const { named } = setup('in_review', ['moderator']);
     const panel = await section();
-    await waitFor(() => expect(warnButton(within(panel))).toHaveProperty('disabled', false));
-    fireEvent.click(warnButton(within(panel)));
+    await waitFor(() => expect(warnButton(panel)).toHaveProperty('disabled', false));
+    fireEvent.click(warnButton(panel));
     const dialog = await screen.findByRole('dialog', { name: t('console.sanctions.button.warn') });
     fireEvent.change(within(dialog).getByRole('textbox', { name: t('console.reason.label') }), {
       target: { value: REASON },
