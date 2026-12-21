@@ -1000,6 +1000,23 @@ function origin(): {
   };
 }
 
+/**
+ * The part of a stub `docker` that answers deploy.sh's question whether Realtime's own migrations have made
+ * realtime.messages, realtime.topic() and realtime.send() (B16c; 01 §5.4.5). They exist unless the marker file
+ * `realtime-absent` is there (a fresh database); starting the realtime service creates them (removes the marker)
+ * unless `realtime-stuck` is also there (its migrations never finish).
+ */
+const REALTIME_STUB = [
+  'if [[ "$*" == *"to_regclass(\'realtime.messages\')"* ]]; then',
+  '  echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
+  '  if [[ -e "$COUSJ_ROOT/realtime-absent" ]]; then echo f; else echo t; fi',
+  '  exit 0',
+  'fi',
+  'if [[ "$*" == *" up -d --wait realtime" && ! -e "$COUSJ_ROOT/realtime-stuck" ]]; then',
+  '  rm -f "$COUSJ_ROOT/realtime-absent"',
+  'fi',
+];
+
 describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout: RUN_MS }, () => {
   /** A host whose stub Docker logs its arguments and its standard input, and fails on a listed pattern. */
   function deployHost(overrides: Record<string, string> = {}): Host {
@@ -1014,8 +1031,11 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
         docker: [
           'if [[ "$*" == "compose version --short" ]]; then echo "${COMPOSE_STUB_VERSION:-2.30.1}"; exit 0; fi',
           ...DOCKER_RUN_STUB,
+          ...REALTIME_STUB,
           'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
-          'cat >> "$COUSJ_ROOT/stdin.log"',
+          'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
+          // A marker in the call log where a statement writes the Realtime tenant row, to read the order of the run.
+          'if grep -q "update _realtime.tenants" <<<"$input"; then echo "TENANT-ROW-WRITTEN" >> "$COUSJ_ROOT/calls.log"; fi',
           'if [[ -s "$COUSJ_ROOT/docker-fails" ]] && grep -qEf "$COUSJ_ROOT/docker-fails" <<<"$*"; then exit 1; fi',
           'exit 0',
         ].join('\n'),
@@ -1147,6 +1167,89 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(stdin).toContain('set log_min_error_statement = panic;');
   });
 
+  it('starts Realtime before the migrations on a fresh database, where its tables are not there yet (B16c)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'realtime-absent'), '');
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir, REALTIME_WAIT_SECONDS: '0' });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    const compose = `releases/${a}/infra/compose/docker-compose.yml`;
+    const up = calls.indexOf(`${compose} up -d --wait realtime`);
+    expect(up).toBeGreaterThan(-1);
+    // Once only, after the db is up and before the first migration is applied as postgres.
+    expect(calls.indexOf(`${compose} up -d --wait realtime`, up + 1)).toBe(-1);
+    expect(calls.indexOf(`${compose} up -d --wait db`)).toBeLessThan(up);
+    expect(up).toBeLessThan(calls.indexOf('-U postgres'));
+    // The three names are asked for together, and again after Realtime started.
+    const asks = calls
+      .split('\n')
+      .filter((line) => line.includes("to_regclass('realtime.messages')"));
+    expect(asks.length).toBeGreaterThanOrEqual(2);
+    expect(asks[0]).toContain("to_regprocedure('realtime.topic()')");
+    expect(asks[0]).toContain("to_regprocedure('realtime.send(jsonb,text,text,boolean)')");
+    expect(calls.indexOf(asks[0] ?? '')).toBeLessThan(up);
+    expect(calls.lastIndexOf(asks[asks.length - 1] ?? '')).toBeGreaterThan(up);
+  });
+
+  it('writes the Realtime tenant row after the last start of Realtime, which seeds it again every time (B16c)', () => {
+    // Realtime upserts the tenant realtime-dev with upstream's defaults (private_only false) at every start, so a
+    // row written before the restart of step 5 is lost: the smoke test found private_only false on a real stack.
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    const compose = `releases/${a}/infra/compose/docker-compose.yml`;
+    const written = calls.indexOf('TENANT-ROW-WRITTEN');
+    expect(written).toBeGreaterThan(-1);
+    expect(calls.indexOf('TENANT-ROW-WRITTEN', written + 1)).toBe(-1);
+    // After the restart and the wait for the whole stack, and before the smoke test.
+    const restart = calls.indexOf(`${compose} restart realtime auth functions`);
+    expect(restart).toBeGreaterThan(-1);
+    expect(written).toBeGreaterThan(calls.indexOf(`${compose} up -d --wait\n`, restart));
+    expect(written).toBeLessThan(calls.indexOf(`smoke ${a}`));
+  });
+
+  it('changes nothing when the Realtime tables are already there (a later deploy)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    expect(calls).toContain("to_regclass('realtime.messages')");
+    expect(calls).not.toContain('up -d --wait realtime');
+  });
+
+  it('stops with a clear message, before any migration, when the Realtime tables never come', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'realtime-absent'), '');
+    writeFileSync(join(h.root, 'realtime-stuck'), '');
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir, REALTIME_WAIT_SECONDS: '0' });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('Realtime did not create realtime.messages');
+    expect(run.out).toContain('no previous release: the stack is stopped, its data kept');
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
+    expect(existsSync(join(h.root, 'current'))).toBe(false);
+  });
+
+  it('refuses a wait that is not a number of seconds', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      REALTIME_WAIT_SECONDS: 'soon',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('REALTIME_WAIT_SECONDS must be a number of seconds');
+  });
+
   it('refuses a secret that could end its quotes, before psql runs', () => {
     const repo = origin();
     const a = repo.commit('A');
@@ -1216,6 +1319,7 @@ describe(
           docker: [
             'if [[ "$*" == "compose version --short" ]]; then echo 2.30.1; exit 0; fi',
             ...DOCKER_RUN_STUB,
+            ...REALTIME_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             'cat >> "$COUSJ_ROOT/stdin.log"',
             'exit 0',
@@ -2429,6 +2533,7 @@ describe(
           docker: [
             'if [[ "$*" == "compose version --short" ]]; then echo 2.30.1; exit 0; fi',
             ...DOCKER_RUN_STUB,
+            ...REALTIME_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             'cat >> "$COUSJ_ROOT/stdin.log"',
             'exit 0',
