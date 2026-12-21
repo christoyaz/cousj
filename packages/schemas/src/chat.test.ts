@@ -370,6 +370,25 @@ describe('parseMessageCreated', () => {
     expect(parseMessageCreated({ message_id: 1579 })).toEqual({ messageId: 1579 });
   });
 
+  it("lets through Realtime's own id, as delivered, and drops it", () => {
+    expect(
+      parseMessageCreated({ id: '0f5c1a2e-7b3d-4e8a-9c6b-2d4f6a8c0e1b', message_id: 1579 }),
+    ).toEqual({ messageId: 1579 });
+  });
+
+  it('still refuses an id that is not a UUID, and any other extra field beside the id', () => {
+    for (const id of ['', 'abc', 1, null, { x: 1 }]) {
+      expect(parseMessageCreated({ id, message_id: 1579 })).toBeNull();
+    }
+    expect(
+      parseMessageCreated({
+        id: '0f5c1a2e-7b3d-4e8a-9c6b-2d4f6a8c0e1b',
+        message_id: 1579,
+        body: 'hello',
+      }),
+    ).toBeNull();
+  });
+
   it('is null for anything else: another key, a body, a string, zero or a fraction', () => {
     expect(parseMessageCreated({ message_id: 1579, body: 'hello' })).toBeNull();
     expect(parseMessageCreated({ message_id: '1579' })).toBeNull();

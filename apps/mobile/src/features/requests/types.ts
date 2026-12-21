@@ -118,6 +118,16 @@ export type RequestOnMyTrip = Extract<RequestDetail, { kind: 'request' }>;
  */
 export type RequestToQuote = Omit<RequestOnMyTrip, 'extraMinutes' | 'campusEtaAt' | 'lateMinutes'>;
 
+/** An invite to me as M29 shows it, its pickup range from the passenger's own invite quote (B32 part 4). */
+export type InviteOnMyRide = Extract<RequestDetail, { kind: 'invite' }>;
+
+/**
+ * An invite to me before its invite quote is in: what get_ride_request gives, without the pickup range that
+ * trip-quote's invite mode works out. `arrivesBy` is the driver's fixed promise (to the campus; from it the
+ * screen reads the trip's departure instead).
+ */
+export type InviteToQuote = Omit<InviteOnMyRide, 'pickupFrom' | 'pickupTo'>;
+
 export type RequestsState =
   | { status: 'loading' }
   | { status: 'error'; retrying?: boolean }

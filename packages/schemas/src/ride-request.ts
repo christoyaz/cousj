@@ -75,7 +75,9 @@ export interface RideRequestCreated {
 export type RideRequestAccepted =
   | { outcome: 'accepted'; bookingId: string; priceLockedMinor: number | null }
   | { outcome: 'expired' }
-  | { outcome: 'unavailable' };
+  | { outcome: 'unavailable' }
+  /** An invite whose fresh quote grew the detour or newly breaks the promise (03 DL-13): it expired, the driver is told. */
+  | { outcome: 'invite_stale' };
 
 /** decline_ride_request's answer: `expired` or `cancelled` when the request was already closed that way. */
 export interface RideRequestDeclined {
@@ -222,6 +224,7 @@ const accepted = z.discriminatedUnion('outcome', [
   }),
   z.object({ outcome: z.literal('expired') }),
   z.object({ outcome: z.literal('unavailable') }),
+  z.object({ outcome: z.literal('invite_stale') }),
 ]);
 
 export function parseRideRequestAccepted(answer: unknown): RideRequestAccepted | null {

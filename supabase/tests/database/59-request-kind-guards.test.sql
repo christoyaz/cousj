@@ -48,8 +48,10 @@ $$;
 -- T1 has RQ1, U-REQ's pending request. Add U-DRV's pending invite to U-INV on T1, with the driver's own note.
 select is(pg_temp.call('U-DRV', 'select public.get_trip(''a2800000-0000-4000-8000-000000000001'')') #>> '{ok,pending_requests_count}',
   '1', 'control: the driver counts RQ1, its one pending request');
-insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, scope, pickup_label, note, status, expires_at)
-select 'invite', t.id, pg_temp.uid('U-INV'), t.driver_id, 'occurrence', 'Kaslik', 'Driver invite note', 'pending',
+insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, scope, passenger_request_id, pickup_label, note,
+  status, expires_at)
+select 'invite', t.id, pg_temp.uid('U-INV'), t.driver_id, 'occurrence', 'a3200000-0000-4000-8000-000000000001', 'Kaslik',
+  'Driver invite note', 'pending',
   t.departure_at - interval '15 minutes'
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.call('U-DRV', 'select public.get_trip(''a2800000-0000-4000-8000-000000000001'')') #>> '{ok,pending_requests_count}',

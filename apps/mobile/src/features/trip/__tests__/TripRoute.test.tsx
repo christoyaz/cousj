@@ -318,6 +318,15 @@ describe('TripRoute (M26 wired)', () => {
     });
   });
 
+  it('opens Find passengers (M28) from its row', async () => {
+    await renderWithI18n(<TripRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Find passengers' }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/trip/[tripId]/passengers',
+      params: { tripId: TRIP },
+    });
+  });
+
   describe("the driver's Edit trip and Cancel trip (B36 part 4c)", () => {
     const lateTerms = {
       free: false,

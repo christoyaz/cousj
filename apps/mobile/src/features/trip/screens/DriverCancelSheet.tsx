@@ -1,6 +1,7 @@
 // M31 for the driver (05 M31, S0-67, S0-111; B36 part 4c): ConfirmSheet over the trip. "Cancel your trip?" (no
-// date: the sheet opens from the trip page, S0-111b), then "{{n}} passengers will be notified and fully refunded."
-// from the server's passengers_affected; on a late cancel the late line ("This counts as a late cancellation on
+// date: the sheet opens from the trip page, S0-111b), then "{{n}} passengers will be told." from the server's
+// passengers_affected, with " and fully refunded" only when the wallet is on (X6, S0-58, copy-notes conflict 21:
+// without it no money moves, so the sheet promises no refund); on a late cancel the late line ("This counts as a late cancellation on
 // your record.") and, when the terms ask for one, a required reason (Car problem · Illness · Emergency · Schedule
 // change · Other, one radio group) with an optional text of at most 140 characters, shown to the passengers
 // (03 `cancel.driver_reason_max_chars`). Cancel trip (filled red) over Keep my trip; the button's name repeats
@@ -34,6 +35,8 @@ export interface DriverCancelSheetProps {
   visible: boolean;
   /** The server's terms for this trip (get_cancel_terms). */
   terms: TermsQuery;
+  /** The wallet is on (X6): the line adds "and fully refunded". Off by default; no flag reader exists yet. */
+  walletOn?: boolean;
   /** The cancel runs. */
   submitting: boolean;
   /** A refused cancel, already translated. */
@@ -48,6 +51,7 @@ export interface DriverCancelSheetProps {
 export function DriverCancelSheet({
   visible,
   terms,
+  walletOn = false,
   submitting,
   error,
   onConfirm,
@@ -69,10 +73,13 @@ export function DriverCancelSheet({
   }
 
   const ready = terms.status === 'ready' ? terms.terms : null;
+  const count = ready?.passengersAffected ?? 0;
   const refund =
     ready === null
       ? null
-      : t('trip.cancel.driver.refund', { count: ready.passengersAffected ?? 0 });
+      : walletOn
+        ? t('trip.cancel.driver.refund', { count })
+        : t('trip.cancel.driver.notice', { count });
   const late = ready?.countsAsLate === true ? t('trip.cancel.driver.late') : null;
   const needsReason = ready?.reasonRequired === true;
   const failure = terms.status === 'error' ? errorText(terms.error, REF) : null;

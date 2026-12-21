@@ -80,6 +80,7 @@ export const icons = {
   locate: { mdi: 'crosshairs-gps', lucide: 'locate', mirrorInRtl: false },
   zoomIn: { mdi: 'plus', lucide: 'plus', mirrorInRtl: false },
   zoomOut: { mdi: 'minus', lucide: 'minus', mirrorInRtl: false },
+  mapOff: { mdi: 'map-marker-off-outline', lucide: 'map-pin-off', mirrorInRtl: false },
   fitRoute: { mdi: 'fit-to-screen-outline', lucide: 'scan', mirrorInRtl: false },
   // B05b part 3 (app only): the route card's swap button (07 §5.2, S0-68) and the seat stepper's − and +.
   'route.swap': { mdi: 'swap-vertical', lucide: null, mirrorInRtl: false },

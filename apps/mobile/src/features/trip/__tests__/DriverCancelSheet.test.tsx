@@ -1,5 +1,5 @@
 // M31 for the driver (05 M31, S0-67, S0-111; B36 part 4c): a confirmation sheet over the trip, "Cancel your
-// trip?", how many passengers will be notified and fully refunded (the server's passengers_affected), and on a
+// trip?", how many passengers will be told (the server's passengers_affected; "and fully refunded" only with the wallet), and on a
 // late cancel the late line and a required reason (Car problem, Illness, Emergency, Schedule change, Other) with
 // an optional text of at most 140 characters. Cancel trip (filled red, its name repeating the consequence) over
 // Keep my trip. The terms are the server's: until they come, and when they could not be read, Cancel trip
@@ -68,14 +68,18 @@ function Host({ initial }: { initial: DriverCancelSheetProps }) {
 }
 const show = (next: DriverCancelSheetProps) => host.show?.(next);
 
-const REFUND_2 = '2 passengers will be notified and fully refunded.';
+// Without the wallet (X6 off, the default) there is no money to give back: the sheet only says who is told
+// (copy-notes conflict 21, S0-58). The refund sentence is the wallet's, shown only when `walletOn`.
+const NOTICE_2 = '2 passengers will be told.';
+const REFUND_2 = '2 passengers will be told and fully refunded.';
 const LATE = 'This counts as a late cancellation on your record.';
 
 describe('DriverCancelSheet (M31, the driver)', () => {
-  it('asks "Cancel your trip?" and says who is refunded, from the server\'s terms', async () => {
+  it('asks "Cancel your trip?" and says who will be told, from the server\'s terms', async () => {
     await renderWithI18n(<DriverCancelSheet {...props()} />);
     expect(screen.getByRole('header', { name: 'Cancel your trip?' })).toBeOnTheScreen();
-    expect(screen.getByText(REFUND_2)).toBeOnTheScreen();
+    expect(screen.getByText(NOTICE_2)).toBeOnTheScreen();
+    expect(screen.queryByText(/refund/i)).toBeNull();
     expect(screen.queryByText(LATE)).toBeNull();
     expect(screen.queryByRole('radio')).toBeNull();
   });
@@ -90,13 +94,31 @@ describe('DriverCancelSheet (M31, the driver)', () => {
     await act(() =>
       show(props({ terms: { status: 'ready', terms: { ...free, passengersAffected: 1 } } })),
     );
-    expect(screen.getByText('1 passenger will be notified and fully refunded.')).toBeOnTheScreen();
+    expect(screen.getByText('1 passenger will be told.')).toBeOnTheScreen();
+  });
+
+  it('adds the refund sentence only when the wallet is on (X6)', async () => {
+    await renderWithI18n(<DriverCancelSheet {...props({ walletOn: true })} />);
+    expect(screen.getByText(REFUND_2)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: `Cancel trip: ${REFUND_2}` })).toBeOnTheScreen();
+  });
+
+  it('with the wallet on, still says so when no passenger has a seat', async () => {
+    await renderWithI18n(
+      <DriverCancelSheet
+        {...props({
+          walletOn: true,
+          terms: { status: 'ready', terms: { ...free, passengersAffected: 0 } },
+        })}
+      />,
+    );
+    expect(screen.getByText('No passenger has a seat on this trip.')).toBeOnTheScreen();
   });
 
   it('cancels a free trip with no reason, the button naming the consequence', async () => {
     const p = props();
     await renderWithI18n(<DriverCancelSheet {...p} />);
-    await fireEvent.press(screen.getByRole('button', { name: `Cancel trip: ${REFUND_2}` }));
+    await fireEvent.press(screen.getByRole('button', { name: `Cancel trip: ${NOTICE_2}` }));
     expect(p.onConfirm).toHaveBeenCalledWith({ reasonCode: null, reasonText: '' });
   });
 
@@ -113,7 +135,7 @@ describe('DriverCancelSheet (M31, the driver)', () => {
     await renderWithI18n(<DriverCancelSheet {...p} />);
     expect(screen.getByText(LATE)).toBeOnTheScreen();
     const confirm = screen.getByRole('button', {
-      name: `Cancel trip: 1 passenger will be notified and fully refunded. ${LATE}`,
+      name: `Cancel trip: 1 passenger will be told. ${LATE}`,
     });
     expect(confirm).toBeDisabled();
     const group = screen.getByTestId('trip.cancel.reasons');
@@ -167,7 +189,7 @@ describe('DriverCancelSheet (M31, the driver)', () => {
     await renderWithI18n(<DriverCancelSheet {...p} />);
     const confirm = screen.getByRole('button', { name: /^Cancel trip/ });
     expect(confirm).toBeDisabled();
-    expect(screen.queryByText(REFUND_2)).toBeNull();
+    expect(screen.queryByText(NOTICE_2)).toBeNull();
   });
 
   it('shows terms that could not be read as a failure with Try again, and cannot cancel', async () => {

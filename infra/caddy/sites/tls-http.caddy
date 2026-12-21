@@ -1,0 +1,1 @@
+# EDGE_TLS_MODE=http (01 §7.4): the sites are http:// addresses, so there is nothing to put a tls line on.

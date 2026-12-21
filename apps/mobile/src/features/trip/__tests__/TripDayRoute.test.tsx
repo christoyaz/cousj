@@ -20,6 +20,34 @@ jest.mock('expo-crypto', () => ({
     return `0000000${String(mockKeys)}-0000-4000-8000-000000000000`;
   },
 }));
+// Live sharing (live-start.test.ts) is mocked: its ports reach expo-location and the realtime client.
+const mockBegin = jest.fn<Promise<unknown>, [string]>();
+const mockEnd = jest.fn<Promise<void>, [string]>();
+// What a screen reads of it (useLiveSharing): the trip shared now, and why sharing last stopped by itself.
+let mockSharingTrip: string | undefined;
+let mockStop: 'expired' | 'restart_failed' | 'ended' | undefined;
+jest.mock('../../live/live-start', () => ({
+  beginLiveSharing: (tripId: string) => mockBegin(tripId),
+  endLiveSharing: (tripId: string) => mockEnd(tripId),
+  liveSharingTripId: () => mockSharingTrip,
+  liveStopReason: () => mockStop,
+  clearLiveStop: () => {
+    mockStop = undefined;
+  },
+  subscribeLiveSharing: () => () => undefined,
+}));
+// M38 over the day (the consent asked again at Start trip): the notice is a fake; the sheet is the global mock.
+const NOTICE = {
+  kind: 'live_location_notice',
+  version: 'live_location@v2',
+  title: 'Live location',
+  bodyMd: 'To offer rides, you share your live location while you drive.',
+  publishedAt: '2026-12-01T08:00:00Z',
+};
+jest.mock('../../legal', () => ({
+  ...jest.requireActual<object>('../../legal'),
+  useLegalDocument: () => ({ query: { status: 'ready', document: NOTICE }, retry: jest.fn() }),
+}));
 jest.mock('../useNow', () => ({ useNow: () => mockNow }));
 // The live refresh joins trip:<id> (useTripTopic.test.tsx); here the test fires its callback.
 let mockTopicChanged: (() => void) | undefined;
@@ -162,6 +190,10 @@ beforeEach(() => {
   mockPush.mockClear();
   mockBack.mockClear();
   mockKeys = 0;
+  mockBegin.mockReset().mockResolvedValue({ kind: 'sharing' });
+  mockEnd.mockReset().mockResolvedValue(undefined);
+  mockSharingTrip = undefined;
+  mockStop = undefined;
   mockNow = new Date('2026-12-18T07:00:00+02:00');
   current = page();
   serve();
@@ -338,6 +370,67 @@ describe('TripDayRoute: the sheet and the bar', () => {
     expect(calls('start_trip')[0]?.args).toEqual({ p_trip_id: TRIP });
   });
 
+  it('Start trip begins live sharing for the trip once start_trip worked, and says when it did not start', async () => {
+    mockBegin.mockResolvedValue({ kind: 'not_shared', reason: 'permission_denied' });
+    serve({
+      start_trip: () => ok({ trip_id: TRIP, status: 'in_progress', started_at: T('07:25') }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Start trip' }));
+    await waitFor(() => expect(mockBegin).toHaveBeenCalledWith(TRIP));
+    expect(
+      await screen.findByText(
+        "Location access wasn't allowed, so your position isn't shared with your passengers.",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  describe('the consent asked again at Start trip (04 §5.1, 05 M38)', () => {
+    const started = () => ok({ trip_id: TRIP, status: 'in_progress', started_at: T('07:25') });
+    const needConsent = () => {
+      mockBegin
+        .mockReset()
+        .mockResolvedValueOnce({ kind: 'not_shared', reason: 'consent_required' })
+        .mockResolvedValue({ kind: 'sharing' });
+      serve({
+        start_trip: started,
+        record_consent: () => ok({ purpose: 'live_location', action: 'grant', recorded: true }),
+      });
+    };
+
+    it('shows the live-location notice after Start trip; Share my location records it and shares', async () => {
+      needConsent();
+      await renderWithI18n(<TripDayRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Start trip' }));
+      expect(await screen.findByText(NOTICE.bodyMd)).toBeOnTheScreen();
+      expect(screen.queryByText(/consent is needed/)).not.toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Share my location' }));
+      await waitFor(() => expect(mockBegin).toHaveBeenCalledTimes(2));
+      expect(calls('record_consent')[0]?.args).toEqual({
+        p_purpose: 'live_location',
+        p_text_version: 'live_location@v2',
+        p_action: 'grant',
+      });
+      await waitFor(() => expect(screen.queryByText(NOTICE.bodyMd)).not.toBeOnTheScreen());
+    });
+
+    it('Not now closes the sheet, records nothing and says the trip runs without sharing', async () => {
+      needConsent();
+      await renderWithI18n(<TripDayRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Start trip' }));
+      await screen.findByText(NOTICE.bodyMd);
+      await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+      expect(
+        await screen.findByText(
+          'Your live-location consent is needed to share your position. Your trip still runs.',
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText(NOTICE.bodyMd)).not.toBeOnTheScreen();
+      expect(calls('record_consent')).toHaveLength(0);
+      expect(mockBegin).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('Start trip cannot be tapped with no live seat', async () => {
     current = page({ seats: [] });
     serve();
@@ -361,10 +454,99 @@ describe('TripDayRoute: the sheet and the bar', () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
+  it.each(['arrived', 'completed', 'cancelled'])(
+    'stops live sharing for the trip once it is over (%s)',
+    async (status) => {
+      current = page({ status });
+      serve();
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByRole('button', { name: 'Close' });
+      expect(mockEnd).toHaveBeenCalledWith(TRIP);
+    },
+  );
+
+  it('leaves live sharing alone while the trip runs', async () => {
+    mockNow = new Date('2026-12-18T07:20:00+02:00');
+    current = page({ status: 'in_progress', started_at: T('07:15') });
+    serve();
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByRole('button', { name: 'Arrived' });
+    expect(mockEnd).not.toHaveBeenCalled();
+  });
+
   it('the back button leaves the screen', async () => {
     await renderWithI18n(<TripDayRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Back' }));
     expect(mockBack).toHaveBeenCalled();
+  });
+});
+
+describe('TripDayRoute: sharing again in a started trip (04 §6.4, §5.1)', () => {
+  const SHARE = "You're not sharing your position, Tap to share it with your passengers";
+  const running = () => {
+    mockNow = new Date('2026-12-18T07:30:00+02:00');
+    current = page({ status: 'in_progress', started_at: T('07:25') });
+  };
+
+  it('a started trip with no sharing offers it, and the tap shares without starting the trip again', async () => {
+    running();
+    serve({ list_my_consents: () => ok([]) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: SHARE }));
+    await waitFor(() => expect(mockBegin).toHaveBeenCalledWith(TRIP));
+    expect(calls('start_trip')).toHaveLength(0);
+    expect(mockBegin).toHaveBeenCalledTimes(1);
+  });
+
+  it('the consent asked again opens its sheet first; Share my location records it and shares', async () => {
+    running();
+    serve({
+      list_my_consents: () =>
+        ok([
+          {
+            purpose: 'live_location',
+            state: 'withdrawn',
+            version: 'live_location@v1',
+            at: '2026-10-12T09:00:00+03:00',
+            current_version: 'live_location@v2',
+            up_to_date: false,
+          },
+        ]),
+      record_consent: () => ok({ purpose: 'live_location', action: 'grant', recorded: true }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: SHARE }));
+    expect(await screen.findByText(NOTICE.bodyMd)).toBeOnTheScreen();
+    expect(mockBegin).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Share my location' }));
+    await waitFor(() => expect(mockBegin).toHaveBeenCalledTimes(1));
+    expect(calls('record_consent')).toHaveLength(1);
+  });
+
+  it('a screen opened after sharing stopped by itself says so, with the offer to share again', async () => {
+    running();
+    mockStop = 'ended';
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Sharing stopped. Your trip still runs.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: SHARE })).toBeOnTheScreen();
+  });
+
+  it('the time limit used up, or a trip 2 hours old, gets no second window', async () => {
+    running();
+    mockStop = 'expired';
+    await renderWithI18n(<TripDayRoute />);
+    expect(
+      await screen.findByText('Sharing ended (time limit). Your trip still runs.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: SHARE })).not.toBeOnTheScreen();
+  });
+
+  it('offers nothing once the trip is 2 hours old, as no restart can give a second window', async () => {
+    mockNow = new Date('2026-12-18T09:26:00+02:00');
+    current = page({ status: 'in_progress', started_at: T('07:25') });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByRole('button', { name: 'Arrived' });
+    expect(screen.queryByRole('button', { name: SHARE })).not.toBeOnTheScreen();
   });
 });
 

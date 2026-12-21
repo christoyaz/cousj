@@ -3,8 +3,9 @@
 // 07:30 · at CST by 08:10", read as one sentence; from a campus "Leaves CST 17:30"), the passengers' header
 // with the seats left ("Passengers · 1 seat left", "Passengers · Full"), and the requests waiting as a row
 // that opens the Requests tab (05 M26: the driver's Requests). Fed by props; calls no server. The passengers'
-// rows come with B33's bookings; Find passengers with M28 (B32); the map, the three heights and the stop list
-// with B14b. At the foot (S0-110, T1; B36 part 4c): Edit trip (→ M30) while the trip is scheduled, and Cancel
+// rows come with B33's bookings; the map, the three heights and the stop list with B14b. Find passengers (→ M28,
+// B32) is the first row under the header while the trip is scheduled and has a seat left (M28 sends any other
+// trip back here; the matching-pin count of 05 M26 is not shown: the search is rate-limited, 08 §14.2). At the foot (S0-110, T1; B36 part 4c): Edit trip (→ M30) while the trip is scheduled, and Cancel
 // trip (red, last; → M31) while it is scheduled or boarding, as get_cancel_terms allows; each only when the
 // screen gives its action.
 import type { DriverTrip } from '@cousj/api-client';
@@ -22,6 +23,8 @@ export interface DriverTripSheetProps {
   now: Date;
   /** Opens the requests waiting (the Requests tab). */
   onRequests: () => void;
+  /** Opens M28, Find passengers. */
+  onFindPassengers?: () => void;
   /** Opens M30, Edit trip. */
   onEdit?: () => void;
   /** Opens M31, the driver's Cancel trip sheet. */
@@ -31,7 +34,14 @@ export interface DriverTripSheetProps {
 const EDITABLE: ReadonlySet<DriverTrip['status']> = new Set(['scheduled']);
 const CANCELLABLE: ReadonlySet<DriverTrip['status']> = new Set(['scheduled', 'boarding']);
 
-export function DriverTripSheet({ trip, now, onRequests, onEdit, onCancel }: DriverTripSheetProps) {
+export function DriverTripSheet({
+  trip,
+  now,
+  onRequests,
+  onFindPassengers,
+  onEdit,
+  onCancel,
+}: DriverTripSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const departure = new Date(trip.departureAt);
@@ -95,6 +105,13 @@ export function DriverTripSheet({ trip, now, onRequests, onEdit, onCancel }: Dri
         }
         testID="trip.driver.passengers"
       />
+      {onFindPassengers !== undefined && trip.status === 'scheduled' && trip.seatsLeft > 0 ? (
+        <ListRow
+          title={t('trip.driver.findPassengers')}
+          onPress={onFindPassengers}
+          testID="trip.driver.find"
+        />
+      ) : null}
       {trip.pendingRequestsCount > 0 ? (
         <ListRow
           title={t('trip.driver.requests', { count: trip.pendingRequestsCount })}

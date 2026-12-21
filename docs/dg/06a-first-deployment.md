@@ -79,7 +79,7 @@ The TLS grade (testssl) and the Realtime non-member test are not in `smoke.sh`; 
 
 Nobody is an administrator until the host's owner makes one: there is no hidden account (design 06 §5.7). This is also the break-glass when every administrator is locked out.
 
-1. **The person signs in once**, on the console (`https://console.<domain>`), so that their account and their identity link exist. They see "No access". Before the next step they have signed USJ's staff confidentiality commitment (design 08 §13.1).
+1. **The person signs in once**, on the console (`https://console.<domain>`), so that their account and their identity link exist. They see "No access". Until step B19's console sign-in has landed (chapter 07), the console has no sign-in screen on `main`, and the first sign-in can be made only in the mobile app, which creates the same account and link (UNVERIFIED). Before the next step they have signed USJ's staff confidentiality commitment (design 08 §13.1).
 2. **Find their tenant id and object id**, both UUIDs. In production STI reads the Object ID in the Entra admin centre (Users, the person, Object ID) and the tenant id of USJ's directory. On staging, the Keycloak personas carry an `oid` attribute. **Never use an e-mail address**: it can change and is never used for authorisation (design 08 §5.2); the script refuses an argument that contains `@`.
 3. **Run the script** on the host, as `admin` (UNVERIFIED: not yet run on a host). It runs from the deployed release, since the host's own script folder holds only the deployment scripts:
 

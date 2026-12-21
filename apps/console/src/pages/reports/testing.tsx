@@ -26,6 +26,26 @@ export const refused = (code: string, status: number): Answer => ({
   status,
 });
 
+/** The caller's own admin_whoami answer, with the roles a test gives them (the console reads it to show or hide controls). */
+export function staffWhoami(roles: string[]) {
+  return {
+    user_id: '00000000-0000-4000-8000-0000000000f1',
+    display_name: 'Staff Tester',
+    roles,
+    account_status: 'active',
+    aal: 'aal2',
+    mfa: { required: true, enrolled: true },
+    environment: null,
+    wallet_provider: null,
+    flags: {},
+  };
+}
+
+/** Answers admin_whoami with `roles` and every other call from `answer`; a test never has to list the caller's own read. */
+export function asStaff(roles: string[], answer: (call: Call) => Answer): (call: Call) => Answer {
+  return (call) => (call.name === 'admin_whoami' ? ok(staffWhoami(roles)) : answer(call));
+}
+
 export function fakeClient(answer: (call: Call) => Answer) {
   const calls: Call[] = [];
   const client = {

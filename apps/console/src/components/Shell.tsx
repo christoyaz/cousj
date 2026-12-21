@@ -1,7 +1,7 @@
 // The console shell (design 06 §8.1, §3.3): the top bar with the product name and the environment badge,
-// the sidebar (a menu button opens it under 1024 px, Tailwind's lg) and the content area. The sidebar's
-// other items, the « MODE TEST » banner, the staff member's name and Sign out come with the steps that give them
-// their data (whoami, get_public_config; B19 and later).
+// the sidebar (a menu button opens it under 1024 px, Tailwind's lg) and the content area. The sidebar holds one
+// link per page that has landed (Members, Staff and roles so far); the « MODE TEST » banner, the staff member's name and Sign out come
+// with the steps that give them their data (whoami, get_public_config; B19 and later).
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router';
@@ -36,13 +36,19 @@ export function Shell({ appEnv }: { appEnv: AppEnv }) {
           aria-label={t('console.shell.navigation')}
           className={`${menuOpen ? 'block' : 'hidden'} border-e border-border lg:block lg:min-h-screen lg:w-64`}
         >
-          {/* Every item is shown to every staff member until whoami (B19) tells the shell the role: the server
-              refuses a page the caller may not read. */}
-          <ul className="grid p-2">
+          <ul className="grid gap-1 p-2">
+            <li>
+              <NavLink
+                to="/users"
+                className="flex min-h-12 items-center rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+              >
+                {t('console.shell.nav.users')}
+              </NavLink>
+            </li>
             <li>
               <NavLink
                 to="/staff"
-                className="flex min-h-12 items-center rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold"
+                className="flex min-h-12 items-center rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
               >
                 {t('console.staff.title')}
               </NavLink>

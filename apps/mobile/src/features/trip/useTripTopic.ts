@@ -1,5 +1,7 @@
 // The trip day's live refresh (B38 part 1d; 05 §8, D7): while the screen is in view it joins trip:<id> and reads the
 // trip again (`onChanged`) on each trip.updated, so a booking, a cancel, an edit or an arrival shows without a pull.
+// roster.changed (a seat entered or left, B38 part 1e) reads it again too: the server also sends trip.updated for it,
+// so the second read only repeats the first, and a read that is still running is dropped for the newer one (useTrip).
 // The topic carries no data, so nothing is lost by a missed event as long as the trip is read again after a gap:
 // that is when a lost topic joins again, and when the screen comes back into view after being away (the channel
 // is removed on blur), and when the topic first joins, since a change made after useTrip's read and before the join
@@ -39,6 +41,7 @@ export function useTripTopic(tripId: string, onChanged: () => void, join = true)
     if (!inView || !join) return undefined;
     const topic = subscribeTrip(getSupabase(), tripId, {
       onUpdated: () => latest.current(),
+      onRosterChanged: () => latest.current(),
       onStatus: (status) => {
         if (status === 'joined') latest.current();
       },

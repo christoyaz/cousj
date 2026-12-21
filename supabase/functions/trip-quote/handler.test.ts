@@ -65,6 +65,14 @@ const INSERT_CTX = {
   request: { id: REQ, point: [35.595, 33.935], label: 'Fixture Pickup' },
 };
 
+const PIN = '9e000000-0000-4000-8000-000000000002';
+// svc.invite_quote_context's answer: the same trip, the pin as the new stop with its area's locality, the bucket.
+const INVITE_CTX = {
+  ...INSERT_CTX,
+  detour_bucket_s: 120,
+  request: { id: PIN, point: [35.595, 33.935], label: 'Dbayeh' },
+};
+
 interface Call {
   path: string;
   headers: Record<string, string>;
@@ -78,6 +86,9 @@ function fakeApi(
     store?: Response;
     beginInsert?: Response;
     insertCtx?: Response;
+    beginInvite?: Response;
+    beginInviteForRequest?: Response;
+    inviteCtx?: Response;
     pinCtx?: Response;
   } = {},
 ) {
@@ -114,6 +125,15 @@ function fakeApi(
         return over.beginInsert ?? Response.json({ requested_by: ME, trip_id: TRIP });
       case '/rest/v1/rpc/insert_quote_context':
         return over.insertCtx ?? Response.json(INSERT_CTX);
+      case '/rest/v1/rpc/begin_invite_quote':
+        return over.beginInvite ?? Response.json({ requested_by: ME, trip_id: TRIP, pin_id: PIN });
+      case '/rest/v1/rpc/begin_invite_quote_for_request':
+        return (
+          over.beginInviteForRequest ??
+          Response.json({ requested_by: ME, trip_id: TRIP, pin_id: PIN })
+        );
+      case '/rest/v1/rpc/invite_quote_context':
+        return over.inviteCtx ?? Response.json(INVITE_CTX);
       case '/rest/v1/rpc/pin_context':
         return (
           over.pinCtx ??
@@ -628,6 +648,278 @@ Deno.test(
       assert.deepEqual(await response.json(), { message: 'internal' });
       assert.deepEqual(logs, ['trip-quote: internal 500']);
     }
+  },
+);
+
+// B32 part 4: mode `invite`, the quote of an invite for a pin (03 §3.7, §4.3, §4.5; 08 V-3 as amended by S0-96).
+const inviteBody = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({ mode: 'invite', trip_id: TRIP, passenger_request_id: PIN, ...over });
+
+const runInvite = (text: string, api = fakeApi(), o: Osrm = legOsrm) => runInsert(text, api, o);
+
+Deno.test(
+  'an invite quote: begin_invite_quote with the member token, then svc with the server key, then the narrowed answer',
+  async () => {
+    const { response, logs, calls } = await runInvite(inviteBody());
+    assert.equal(response.status, 200);
+    const out = (await response.json()) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(out).sort(), [
+      'arrival_at',
+      'breaks_promise',
+      'detour_s',
+      'estimated',
+      'expires_at',
+      'late_by_s',
+      'latest_arrival_at',
+      'pickup_window',
+      'quote_id',
+      'route_version',
+    ]);
+    assert.equal(out.quote_id, 'q0000000-0000-4000-8000-000000000001');
+    assert.equal(out.detour_s, 120, '100 s, in a bucket of 120 s');
+    assert.deepEqual(out.pickup_window, {
+      from: '2026-10-06T04:11:00.000Z',
+      to: '2026-10-06T04:15:00.000Z',
+    });
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      [
+        '/rest/v1/rpc/begin_invite_quote',
+        '/rest/v1/rpc/invite_quote_context',
+        '/rest/v1/rpc/store_route_quote',
+      ],
+    );
+    const [begin, ctx, store] = calls as [Call, Call, Call];
+    assert.equal(begin.headers.authorization, TOKEN);
+    assert.equal(begin.headers.apikey, 'sb_publishable_fixture');
+    assert.deepEqual(begin.body, { p_trip_id: TRIP, p_passenger_request_id: PIN });
+    for (const c of [ctx, store]) {
+      assert.equal(c.headers.apikey, 'sb_secret_fixture');
+      assert.equal(c.headers['content-profile'], 'svc');
+      assert.equal(c.headers.authorization, undefined);
+    }
+    assert.deepEqual(ctx.body, { p_trip_id: TRIP, p_passenger_request_id: PIN });
+    const quote = store.body.p_quote as Record<string, unknown>;
+    assert.equal(quote.mode, 'invite');
+    assert.equal(quote.requested_by, ME);
+    assert.equal(quote.subject_passenger_request_id, PIN);
+    assert.equal(quote.subject_request_id, undefined);
+    assert.deepEqual(logs, ['trip-quote: ok 200']);
+    const text = JSON.stringify(out) + logs.join(' ');
+    assert.ok(!text.includes('33.9') && !text.includes('35.5'), 'no coordinate answered or logged');
+  },
+);
+
+Deno.test(
+  'an invite body: the mode, a trip id and a pin id, nothing else, before any call',
+  async () => {
+    const cases: [string, string, string][] = [
+      [inviteBody({ trip_id: 'T1' }), 'trip_id', 'uuid'],
+      [inviteBody({ passenger_request_id: 7 }), 'passenger_request_id', 'uuid'],
+      [JSON.stringify({ mode: 'invite', trip_id: TRIP }), 'passenger_request_id', 'uuid'],
+      [inviteBody({ request_id: REQ }), 'passenger_request_id', 'unknown_key'],
+      [inviteBody({ point: { lat: 33.9, lng: 35.5 } }), 'point', 'unknown_key'],
+    ];
+    for (const [text, field, rule] of cases) {
+      const { response, calls } = await runInvite(text);
+      assert.equal(response.status, 400, text);
+      const out = (await response.json()) as Record<string, string>;
+      assert.deepEqual(JSON.parse(out.details!), { field, rule }, text);
+      assert.equal(calls.length, 0);
+    }
+  },
+);
+
+Deno.test(
+  'begin_invite_quote refuses: its four fields pass through, nothing else is called',
+  async () => {
+    const refusal = Response.json(
+      {
+        code: 'PT404',
+        message: 'not_found',
+        details: '{"field":"passenger_request_id"}',
+        hint: 'errors.not_found',
+        x: 1,
+      },
+      { status: 404 },
+    );
+    const { response, calls, logs } = await runInvite(
+      inviteBody(),
+      fakeApi({ beginInvite: refusal }),
+    );
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), {
+      code: 'PT404',
+      message: 'not_found',
+      details: '{"field":"passenger_request_id"}',
+      hint: 'errors.not_found',
+    });
+    assert.equal(calls.length, 1);
+    assert.deepEqual(logs, ['trip-quote: refused 404']);
+  },
+);
+
+Deno.test(
+  'the pin or trip changed between the two calls: the context refusal passes through',
+  async () => {
+    const refusal = Response.json(
+      {
+        code: 'PT404',
+        message: 'not_found',
+        details: '{"field":"passenger_request_id"}',
+        hint: 'errors.not_found',
+      },
+      { status: 404 },
+    );
+    const { response, calls } = await runInvite(inviteBody(), fakeApi({ inviteCtx: refusal }));
+    assert.equal(response.status, 404);
+    assert.equal(((await response.json()) as Record<string, string>).message, 'not_found');
+    assert.equal(calls.length, 2);
+  },
+);
+
+Deno.test('the route moved before the store: route_changed; the pin gone: not_found', async () => {
+  const stale = Response.json(
+    {
+      code: 'PT400',
+      message: 'invalid_input',
+      details: '{"field": "route_version", "rule": "stale"}',
+      hint: 'x',
+    },
+    { status: 400 },
+  );
+  const first = await runInvite(inviteBody(), fakeApi({ store: stale }));
+  assert.equal(first.response.status, 409);
+  assert.deepEqual(await first.response.json(), {
+    code: 'PT409',
+    message: 'route_changed',
+    details: '{"field":"trip_id"}',
+    hint: 'errors.route_changed',
+  });
+  const gone = Response.json(
+    {
+      code: 'PT400',
+      message: 'invalid_input',
+      details: '{"field": "subject_passenger_request_id", "rule": "open_pin_on_trip"}',
+      hint: 'x',
+    },
+    { status: 400 },
+  );
+  const second = await runInvite(inviteBody(), fakeApi({ store: gone }));
+  assert.equal(second.response.status, 404);
+  assert.deepEqual(await second.response.json(), {
+    code: 'PT404',
+    message: 'not_found',
+    details: '{"field":"passenger_request_id"}',
+    hint: 'errors.not_found',
+  });
+});
+
+Deno.test(
+  'an invite fault is a bare 500: another trip or pin, a bad context, a store refusal',
+  async () => {
+    const otherTrip = { ...INVITE_CTX, trip_id: '7a000000-0000-4000-8000-000000000002' };
+    const otherPin = { ...INVITE_CTX, request: { ...INVITE_CTX.request, id: TRIP } };
+    for (const over of [
+      { inviteCtx: Response.json(otherTrip) },
+      { inviteCtx: Response.json(otherPin) },
+      { inviteCtx: Response.json({ ...INVITE_CTX, detour_bucket_s: 0 }) },
+      { inviteCtx: Response.json({ ...INVITE_CTX, stops: [] }) },
+      { inviteCtx: new Response('boom', { status: 500 }) },
+      { beginInvite: Response.json({ requested_by: ME, trip_id: TRIP }) },
+      {
+        store: Response.json(
+          { code: 'PT400', message: 'invalid_input', details: '{"field":"stops","rule":"label"}' },
+          { status: 400 },
+        ),
+      },
+    ]) {
+      const { response, logs } = await runInvite(inviteBody(), fakeApi(over));
+      assert.equal(response.status, 500, JSON.stringify(Object.keys(over)));
+      assert.deepEqual(await response.json(), { message: 'internal' });
+      assert.deepEqual(logs, ['trip-quote: internal 500']);
+    }
+  },
+);
+
+Deno.test(
+  'an invite quote by the request id of the invite: the server resolves the trip and the pin',
+  async () => {
+    const { response, calls, logs } = await runInvite(
+      JSON.stringify({ mode: 'invite', request_id: REQ }),
+    );
+    assert.equal(response.status, 200);
+    const out = (await response.json()) as Record<string, unknown>;
+    assert.equal(out.quote_id, 'q0000000-0000-4000-8000-000000000001');
+    assert.equal(out.route, undefined);
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      [
+        '/rest/v1/rpc/begin_invite_quote_for_request',
+        '/rest/v1/rpc/invite_quote_context',
+        '/rest/v1/rpc/store_route_quote',
+      ],
+    );
+    const [begin, ctx, store] = calls as [Call, Call, Call];
+    assert.equal(begin.headers.authorization, TOKEN);
+    assert.equal(begin.headers.apikey, 'sb_publishable_fixture');
+    assert.deepEqual(begin.body, { p_request_id: REQ });
+    assert.deepEqual(
+      ctx.body,
+      { p_trip_id: TRIP, p_passenger_request_id: PIN },
+      'the ids begin answered',
+    );
+    assert.equal((store.body.p_quote as Record<string, unknown>).subject_passenger_request_id, PIN);
+    assert.deepEqual(logs, ['trip-quote: ok 200']);
+  },
+);
+
+Deno.test(
+  'the request-id form takes no other key, and refuses a bad id before any call',
+  async () => {
+    const cases: [Record<string, unknown>, string, string][] = [
+      [{ mode: 'invite', request_id: 'R1' }, 'request_id', 'uuid'],
+      [{ mode: 'invite', request_id: REQ, trip_id: TRIP }, 'trip_id', 'unknown_key'],
+      [
+        { mode: 'invite', request_id: REQ, passenger_request_id: PIN },
+        'passenger_request_id',
+        'unknown_key',
+      ],
+    ];
+    for (const [body, field, rule] of cases) {
+      const { response, calls } = await runInvite(JSON.stringify(body));
+      assert.equal(response.status, 400, JSON.stringify(body));
+      const out = (await response.json()) as Record<string, string>;
+      assert.deepEqual(JSON.parse(out.details!), { field, rule });
+      assert.equal(calls.length, 0);
+    }
+  },
+);
+
+Deno.test(
+  'the request-id form: a refusal passes through; a context for other ids is a fault',
+  async () => {
+    const refusal = Response.json(
+      {
+        code: 'PT404',
+        message: 'not_found',
+        details: '{"field":"request_id"}',
+        hint: 'errors.not_found',
+      },
+      { status: 404 },
+    );
+    const refused = await runInvite(
+      JSON.stringify({ mode: 'invite', request_id: REQ }),
+      fakeApi({ beginInviteForRequest: refusal }),
+    );
+    assert.equal(refused.response.status, 404);
+    assert.equal(refused.calls.length, 1);
+    const other = { ...INVITE_CTX, trip_id: '7a000000-0000-4000-8000-000000000002' };
+    const fault = await runInvite(
+      JSON.stringify({ mode: 'invite', request_id: REQ }),
+      fakeApi({ inviteCtx: Response.json(other) }),
+    );
+    assert.equal(fault.response.status, 500);
   },
 );
 

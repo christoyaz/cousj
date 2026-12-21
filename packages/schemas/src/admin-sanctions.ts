@@ -1,7 +1,8 @@
 // The sanction calls' answers (B40; 06 §9.3, §10): admin_search_users, admin_get_user, admin_preview_sanction,
 // admin_apply_sanction and admin_lift_sanction. The console shows only what is parsed here: a malformed answer is
 // null (a fault, never a half-drawn page). The types are the answers' own keys (snake_case). zod drops every key not
-// named here, so the e-mail an admin's member read carries, and a staff member's roles, never reach the page.
+// named here, so the e-mail an admin's member read carries never reaches the page (a member's staff roles are named
+// below, for the member read only).
 import { z } from 'zod';
 
 const time = z.iso.datetime({ offset: true });
@@ -17,10 +18,13 @@ export type SanctionHit = z.infer<typeof hit>;
 export type SanctionSearch = z.infer<typeof search>;
 
 // `active_action_id` is the moderation action that stands against the member now (the unlifted ban, else the running
-// suspension that ends last); admin_get_user returns it to staff, and a missing key reads as none.
+// suspension that ends last); admin_get_user returns it to staff, and a missing key reads as none. `staff_roles` is
+// required: the console hides warn and suspend on a staff member from a moderator (06 §5.3), so an answer without it
+// is a fault, never "not staff". The roles are read only to decide that; the panel shows no role.
 const member = hit.extend({
   suspended_until: time.nullable(),
   active_action_id: z.uuid().nullable().default(null),
+  staff_roles: z.array(z.string()),
 });
 export type SanctionMember = z.infer<typeof member>;
 
@@ -54,9 +58,10 @@ const lifted = z.object({
 });
 export type SanctionLifted = z.infer<typeof lifted>;
 
-/** The steps the console offers; `ban` is the next part's (06 §9.3). */
+/** The ladder's steps, the radio list of the Decide controls (06 §9.3). */
 export const SANCTION_ACTIONS = ['warn', 'suspend_7d', 'suspend_30d'] as const;
-export type SanctionAction = (typeof SANCTION_ACTIONS)[number];
+/** A step of the ladder, or `ban`: an admin's step with its own button and typed confirmation. */
+export type SanctionAction = (typeof SANCTION_ACTIONS)[number] | 'ban';
 
 function parser<T>(schema: z.ZodType<T>) {
   return (answer: unknown): T | null => {

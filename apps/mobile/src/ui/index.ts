@@ -37,6 +37,7 @@ export { IconTile, type IconTileProps } from './IconTile';
 export { ListRow, type ListRowProps } from './ListRow';
 export { NotificationRow, type NotificationRowProps } from './NotificationRow';
 export { MapControls, type MapControlsProps } from './MapControls';
+export { MapUnavailable, type MapUnavailableProps } from './MapUnavailable';
 export { NOTE_MAX, NoteField, type NoteFieldProps } from './NoteField';
 export { OfflineBanner, type OfflineBannerProps } from './OfflineBanner';
 export { PermissionState, type PermissionKind, type PermissionStateProps } from './PermissionState';

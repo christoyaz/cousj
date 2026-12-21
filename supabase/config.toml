@@ -352,15 +352,20 @@ email_optional = false
 # the realm `usj-dev` that `pnpm dev:up` starts. GoTrue -> Keycloak is the confidential client
 # `cousj-supabase` with its secret and no PKCE; PKCE protects the app -> GoTrue leg (08 §5.4). On staging the
 # compose override fills the same settings from the 01 §6.2 names (KEYCLOAK_ENABLED, KEYCLOAK_CLIENT_ID,
-# KEYCLOAK_SECRET, KEYCLOAK_ISSUER_URL; B16). Here they are the local stack's own values, the ones
-# infra/compose/docker-compose.dev.yml gives the realm (not secrets, 01 §6.3): the CLI passes an unset
-# env(...) to GoTrue as the literal text, which would break every local sign-in.
+# KEYCLOAK_SECRET, KEYCLOAK_ISSUER_URL; B16). Here the client id and secret are the local stack's own values,
+# the ones infra/compose/docker-compose.dev.yml gives the realm (not secrets, 01 §6.3). The issuer `url` and
+# the `redirect_uri` hold the sign-in host, which is the PC's LAN name when a phone signs in (01 §5.2.3), so
+# they come from the environment: `pnpm dev:up` sets KEYCLOAK_ISSUER_URL and GOTRUE_CALLBACK_URL through
+# tools/dev/lan-env.ts (default: the 127.0.0.1.sslip.io names; COUSJ_LAN_IP=<the PC's private IPv4 address>
+# for a phone on the Wi-Fi), and the CI step that starts the stack sets the defaults. The CLI passes an
+# unset env(...) to GoTrue as the literal text, which breaks every local sign-in: never start the stack
+# with a bare `supabase start` (`node tools/dev/lan-env.ts --check` finds it).
 [auth.external.keycloak]
 enabled = true
 client_id = "cousj-supabase"
 secret = "cousj-local-dev"
-url = "http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev"
-redirect_uri = "http://api.127.0.0.1.sslip.io:54321/auth/v1/callback"
+url = "env(KEYCLOAK_ISSUER_URL)"
+redirect_uri = "env(GOTRUE_CALLBACK_URL)"
 
 # Allow Solana wallet holders to sign in to your project via the Sign in with Solana (SIWS, EIP-4361) standard.
 # You can configure "web3" rate limit in the [auth.rate_limit] section and set up [auth.captcha] if self-hosting.

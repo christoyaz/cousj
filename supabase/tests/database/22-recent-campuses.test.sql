@@ -85,9 +85,10 @@ select is(pg_temp.codes('U-REQ'), 'CST', 'U-REQ: CST, the trip of its pending re
 select is((select (r.x ->> 'last_chosen_at')::timestamptz from jsonb_array_elements(pg_temp.recent('U-REQ')) as r (x)),
   (select rr.created_at from public.ride_requests as rr where rr.id = 'a3100000-0000-4000-8000-000000000001'),
   'the date last chosen is the request''s creation');
-insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, pickup_label, expires_at, created_at)
-select 'invite', t.id, pg_temp.uid('U-UNR'), t.driver_id, 'Jounieh highway exit', now() + interval '1 hour',
-  now() + interval '5 seconds'
+insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, passenger_request_id, pickup_label, expires_at,
+  created_at)
+select 'invite', t.id, pg_temp.uid('U-UNR'), t.driver_id, 'a3200000-0000-4000-8000-000000000001', 'Jounieh highway exit',
+  now() + interval '1 hour', now() + interval '5 seconds'
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000002';
 select is(pg_temp.codes('U-UNR'), '', 'an invite U-UNR received is not a campus it chose');
 insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, pickup_label, expires_at, created_at)

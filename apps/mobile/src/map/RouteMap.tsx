@@ -3,7 +3,9 @@
 // draw), so their layers keep 07 §6.4's order when a stop appears later: the route on its white casing, the
 // trip's campus, then the numbered stops, the departure and my pickup (route-layers.ts), with the marker
 // images they name registered first (marker-images.ts). M29's driver adds two sources only when asked for
-// (request-layers.ts): the route through a new stop dashed above the current route, and the requester's dot. It opens framed on
+// (request-layers.ts): the route through a new stop dashed above the current route, and the requester's dot. M28's driver adds the
+// passengers' request AREAS (pin-areas.ts): a disc under the route and a badge above the markers for each, never the
+// exact point (08 V-9). It opens framed on
 // everything it draws, once, inside the padding the screen's sheet leaves free (mount it with the route, or
 // give it a new key, to frame a route that arrives later). Like every map it is hidden from
 // screen readers: the screen's StopList beside it says the same (05 §4.9). It never asks for the position.
@@ -14,12 +16,23 @@ import {
   Images,
   Layer,
   type LayerProps,
+  type PressEventWithFeatures,
   type ViewPadding,
 } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
+import type { NativeSyntheticEvent } from 'react-native';
 import { useAppTheme } from '../theme/theme';
 import { CousjMap, type LatLng } from './CousjMap';
 import { MARKER_IMAGES } from './marker-images';
+import {
+  AREA_LAYER_IDS,
+  areaBadgeFeatures,
+  areaBounds,
+  areaFeatures,
+  areaLayerStyles,
+  type AreaLayerId,
+  type PinArea,
+} from './pin-areas';
 import type { MapLocationPorts } from './map-location';
 import type { MapUrls } from './map-style';
 import {
@@ -44,6 +57,7 @@ import {
 } from './request-layers';
 
 const NO_STOPS: readonly RouteStop[] = [];
+const NO_AREAS: readonly PinArea[] = [];
 
 export interface RouteMapProps {
   /** The driver's planned route, in order; null while it is not known. */
@@ -60,6 +74,14 @@ export interface RouteMapProps {
   previewRoute?: readonly LatLng[];
   /** A request's exact point, for the driver answering it (M29); never another rider's point elsewhere. */
   requestPin?: LatLng;
+  /**
+   * The passenger requests the driver is choosing among (M28), each as the area the passenger chose, never the exact
+   * point (08 V-9): a disc and a badge, the selected one larger with a navy ring. Left out, none is drawn. Pass a
+   * memoized array: a new one each render rebuilds every ring.
+   */
+  requestAreas?: readonly PinArea[];
+  /** A tap on an area's badge or disc: the area's id. */
+  onSelectArea?: (id: string) => void;
   /** The trip's one campus. */
   campus: TripCampus;
   padding?: ViewPadding;
@@ -85,6 +107,24 @@ const REQUEST_SOURCE_OF: Record<RequestLayerId, 'cousj-preview' | 'cousj-request
   'cousj-request-pin': 'cousj-request-pin',
 };
 
+const AREA_SOURCE_OF: Record<AreaLayerId, 'cousj-areas' | 'cousj-area-badges'> = {
+  'cousj-area-fill': 'cousj-areas',
+  'cousj-area-line': 'cousj-areas',
+  'cousj-area-badge': 'cousj-area-badges',
+};
+
+function areaLayersOf(source: string, styles: ReturnType<typeof areaLayerStyles>) {
+  return AREA_LAYER_IDS.filter((id) => AREA_SOURCE_OF[id] === source).map((id) => (
+    <Layer key={id} {...(styles[id] as unknown as LayerProps)} id={id} />
+  ));
+}
+
+/** The id of the area under a tap, or null when the tap hit none of ours. */
+function areaIdOf(event: NativeSyntheticEvent<PressEventWithFeatures>): string | null {
+  const id: unknown = event.nativeEvent.features[0]?.properties?.id;
+  return typeof id === 'string' ? id : null;
+}
+
 function requestLayersOf(source: string, styles: Record<RequestLayerId, RequestLayerStyle>) {
   return REQUEST_LAYER_IDS.filter((id) => REQUEST_SOURCE_OF[id] === source).map((id) => (
     <Layer key={id} {...(styles[id] as unknown as LayerProps)} id={id} />
@@ -106,6 +146,8 @@ export function RouteMap({
   myStop,
   previewRoute,
   requestPin,
+  requestAreas = NO_AREAS,
+  onSelectArea,
   campus,
   padding,
   attributionBottom,
@@ -134,11 +176,24 @@ export function RouteMap({
     () => (requestPin === undefined ? null : requestPinFeatures(requestPin)),
     [requestPin],
   );
+  const areaStyles = useMemo(() => areaLayerStyles(theme.map), [theme.map]);
+  // Always mounted, empty when there is no area: MapLibre adds a layer that arrives later on top of the style, so
+  // a disc added after the route would cover it (the same reason the route and marker sources never unmount).
+  const areaData = useMemo(() => areaFeatures(requestAreas), [requestAreas]);
+  const badgeData = useMemo(
+    () => (requestAreas.length === 0 ? null : areaBadgeFeatures(requestAreas)),
+    [requestAreas],
+  );
+  const onPressArea = (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
+    const id = areaIdOf(event);
+    if (id !== null) onSelectArea?.(id);
+  };
   const campusData = useMemo(() => campusFeatures(campus), [campus]);
   const markerData = useMemo(
     () => markerFeatures({ departure, stops, myStop }),
     [departure, stops, myStop],
   );
+  const areasBox = useMemo(() => areaBounds(requestAreas), [requestAreas]);
   const bounds = routeBounds([
     ...(routeParts ? routeParts.flat() : (route ?? [])),
     departure,
@@ -147,6 +202,13 @@ export function RouteMap({
     ...(previewRoute ?? []),
     requestPin,
     campus.at,
+    // The corners of the disc's box, so the frame holds every disc whole.
+    ...(areasBox
+      ? [
+          { lng: areasBox[0], lat: areasBox[1] },
+          { lng: areasBox[2], lat: areasBox[3] },
+        ]
+      : []),
   ]);
 
   return (
@@ -160,6 +222,9 @@ export function RouteMap({
       testID={testID}
     >
       <Images images={MARKER_IMAGES} />
+      <GeoJSONSource id="cousj-areas" data={areaData} onPress={onPressArea}>
+        {areaLayersOf('cousj-areas', areaStyles)}
+      </GeoJSONSource>
       <GeoJSONSource id="cousj-route" data={routeData}>
         {layersOf('cousj-route', styles)}
       </GeoJSONSource>
@@ -179,6 +244,11 @@ export function RouteMap({
       <GeoJSONSource id="cousj-markers" data={markerData}>
         {layersOf('cousj-markers', styles)}
       </GeoJSONSource>
+      {badgeData === null ? null : (
+        <GeoJSONSource id="cousj-area-badges" data={badgeData} onPress={onPressArea}>
+          {areaLayersOf('cousj-area-badges', areaStyles)}
+        </GeoJSONSource>
+      )}
     </CousjMap>
   );
 }

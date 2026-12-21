@@ -92,6 +92,9 @@ function stagingEnv(overrides: Record<string, string> = {}): Record<string, stri
     ENABLE_PHONE_AUTOCONFIRM: 'false',
     OPENAI_API_KEY: '',
     TRUSTED_PROXY_CIDRS: '',
+    EDGE_TLS_MODE: '',
+    EDGE_BIND_ADDRESS: '',
+    EDGE_SITE_SCHEME: '',
     EDGE_RATE_AUTH_PER_MIN: '30',
     EDGE_RATE_REALTIME_PER_MIN: '60',
     EDGE_RATE_API_PER_MIN: '600',
@@ -205,6 +208,31 @@ const JWT = [
   b64url('{"role":"anon"}'),
   'fictitious-signature_0123456789',
 ].join('.');
+
+describe('lib/common.sh compose: the scheme of the edge sites comes from the mode (01 §7.4)', () => {
+  // The stub Docker prints what Compose would read from the shell; the env file's own value must lose.
+  const scheme = (values: Record<string, string>): string => {
+    const h = host(values, { docker: 'printf "scheme=[%s]\\n" "${EDGE_SITE_SCHEME-unset}"' });
+    const script = join(h.root, 'compose.sh');
+    writeFileSync(
+      script,
+      `. "${join(SCRIPTS, 'lib/common.sh').split('\\').join('/')}"\ncompose "${h.root}/release" config\n`,
+    );
+    const result = spawnSync(bash(), [script], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${h.bin}:${process.env['PATH'] ?? ''}`, COUSJ_ROOT: h.root },
+    });
+    return result.stdout.trim();
+  };
+
+  it('is http:// for the http mode only, empty (set, so the env file cannot fill it) for the others', () => {
+    expect(scheme({ EDGE_TLS_MODE: 'http' })).toBe('scheme=[http://]');
+    for (const mode of ['', 'acme', 'files', 'bogus']) {
+      expect(scheme({ EDGE_TLS_MODE: mode, EDGE_SITE_SCHEME: 'http://' })).toBe('scheme=[]');
+    }
+    expect(scheme({})).toBe('scheme=[]');
+  });
+});
 
 describe('lib/common.sh env_lint: one strict subset that preflight and Compose read the same way (B16a)', () => {
   it.each([
@@ -555,6 +583,255 @@ describe('preflight.sh (01 §5.4.4)', () => {
   });
 });
 
+/**
+ * A fictitious certificate and key in `dir`, as STI would supply them (never a real one, never committed):
+ * a self-signed EC pair whose names are `names`, valid for `days`, the key readable by its owner only.
+ */
+function makeCert(dir: string, names: string[], days = 30): void {
+  mkdirSync(dir, { recursive: true });
+  const key = join(dir, 'privkey.pem');
+  const made = spawnSync(
+    'openssl',
+    [
+      ...['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes'],
+      ...['-keyout', key, '-out', join(dir, 'fullchain.pem'), '-days', String(days)],
+      ...[
+        '-subj',
+        '/CN=fictitious-sti-test',
+        '-addext',
+        `subjectAltName=${names.map((n) => `DNS:${n}`).join(',')}`,
+      ],
+    ],
+    { encoding: 'utf8' },
+  );
+  expect(made.status, made.stderr).toBe(0);
+  chmodSync(key, 0o600);
+}
+
+const EDGE_NAMES = ['api', 'console', 'tiles', 'www'].map((label) => `${label}.${DOMAIN}`);
+
+describe('preflight.sh: the edge TLS mode (01 §7.4)', () => {
+  const run = (overrides: Record<string, string>): { status: number | null; out: string } =>
+    host(
+      stagingEnv({
+        CADDY_IDP_SITE: 'off',
+        COMPOSE_PROFILES: 'core,pooler,studio,edge',
+        ...overrides,
+      }),
+    ).run('preflight.sh');
+  // File modes are POSIX: these tests need a POSIX file system (CI, WSL, Linux), like the scripts themselves.
+  const certDir = (names: string[] = [...EDGE_NAMES], days = 30): string => {
+    const data = mkdtempSync(join(tmpdir(), 'cousj-certs-'));
+    makeCert(join(data, 'certs'), names, days);
+    return data;
+  };
+
+  it("takes no mode, or acme, as today: the certificates are Caddy's own", () => {
+    for (const mode of ['', 'acme']) {
+      const { status, out } = run({ EDGE_TLS_MODE: mode, EDGE_BIND_ADDRESS: '' });
+      expect(out).toContain('preflight: OK');
+      expect(status).toBe(0);
+    }
+  });
+
+  it.each(['file', 'FILES', 'plain', 'true', 'http '])('refuses the mode "%s"', (mode) => {
+    const { status, out } = run({ EDGE_TLS_MODE: `'${mode}'` });
+    expect(status).toBe(1);
+    expect(out).toContain('EDGE_TLS_MODE must be acme, files or http');
+  });
+
+  it('refuses a typed EDGE_SITE_SCHEME: the host script derives it from the mode', () => {
+    const { status, out } = run({ EDGE_SITE_SCHEME: 'http://' });
+    expect(status).toBe(1);
+    expect(out).toContain('EDGE_SITE_SCHEME is derived from EDGE_TLS_MODE: leave it empty');
+  });
+
+  it.each(['0.0.0.0', '::', '10.0.0', 'localhost', '10.0.0.1/8', '${X}', '10.0.0.999'])(
+    'refuses the bind address "%s"',
+    (address) => {
+      const { status, out } = run({ EDGE_BIND_ADDRESS: `'${address}'` });
+      expect(status).toBe(1);
+      expect(out).toContain('EDGE_BIND_ADDRESS must be one IPv4 address of this host');
+    },
+  );
+
+  it('files mode: accepts STI certificates that cover every name Caddy serves', () => {
+    const data = certDir();
+    const { status, out } = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(out).toContain('preflight: OK');
+    expect(status).toBe(0);
+    expect(out).not.toContain(data);
+  });
+
+  it('files mode: the idp name counts too when the idp site is on', () => {
+    const data = certDir();
+    const { status, out } = host(stagingEnv({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data })).run(
+      'preflight.sh',
+    );
+    expect(status).toBe(1);
+    expect(out).toContain(`the certificate does not cover idp.${DOMAIN}`);
+  });
+
+  it('files mode: refuses a missing certificate or key, naming the file but no path', () => {
+    const data = mkdtempSync(join(tmpdir(), 'cousj-certs-'));
+    const { status, out } = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(status).toBe(1);
+    expect(out).toContain('EDGE_TLS_MODE=files needs certs/fullchain.pem in the data folder');
+    expect(out).toContain('EDGE_TLS_MODE=files needs certs/privkey.pem in the data folder');
+    expect(out).not.toContain(data);
+  });
+
+  it('files mode: refuses a key that group or others can read', () => {
+    const data = certDir();
+    chmodSync(join(data, 'certs/privkey.pem'), 0o640);
+    const { status, out } = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(status).toBe(1);
+    expect(out).toContain('certs/privkey.pem must be readable by its owner only (mode 600)');
+  });
+
+  it('files mode: refuses a name the certificate does not cover', () => {
+    const data = certDir([`api.${DOMAIN}`, `www.${DOMAIN}`]);
+    const { status, out } = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(status).toBe(1);
+    expect(out).toContain(`the certificate does not cover console.${DOMAIN}`);
+    expect(out).toContain(`the certificate does not cover tiles.${DOMAIN}`);
+    expect(out).not.toContain(`does not cover api.${DOMAIN}`);
+  });
+
+  it('files mode: accepts a wildcard certificate', () => {
+    const data = certDir([`*.${DOMAIN}`]);
+    expect(run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data }).status).toBe(0);
+  });
+
+  it('files mode: refuses a certificate that expires within a day', () => {
+    const data = certDir([...EDGE_NAMES], 1);
+    const { status, out } = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(status).toBe(1);
+    expect(out).toContain('the certificate has expired or expires within a day');
+  });
+
+  it("files mode: refuses a key that is not the certificate's, and a file that is no certificate", () => {
+    const data = certDir();
+    const other = certDir();
+    writeFileSync(join(data, 'certs/privkey.pem'), readFileSync(join(other, 'certs/privkey.pem')));
+    chmodSync(join(data, 'certs/privkey.pem'), 0o600);
+    const mismatch = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(mismatch.status).toBe(1);
+    expect(mismatch.out).toContain('certs/privkey.pem is not the key of certs/fullchain.pem');
+    writeFileSync(join(data, 'certs/fullchain.pem'), 'not a certificate\n');
+    const junk = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(junk.status).toBe(1);
+    expect(junk.out).toContain('certs/fullchain.pem is not a readable certificate');
+    expect(junk.out).not.toContain('is not the key of');
+  });
+
+  it('files mode: never prints the key or the certificate', () => {
+    const data = certDir();
+    chmodSync(join(data, 'certs/privkey.pem'), 0o644);
+    const { out } = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(out).not.toMatch(/BEGIN|PRIVATE KEY/);
+    expect(out).not.toContain(
+      readFileSync(join(data, 'certs/privkey.pem'), 'utf8').split('\n')[1] ?? 'x',
+    );
+  });
+
+  it('http mode: needs a named proxy and a private bind address, and then passes', () => {
+    const bare = run({ EDGE_TLS_MODE: 'http' });
+    expect(bare.status).toBe(1);
+    expect(bare.out).toContain(
+      'EDGE_TLS_MODE=http needs TRUSTED_PROXY_CIDRS (the WAF is the only client)',
+    );
+    expect(bare.out).toContain(
+      "EDGE_TLS_MODE=http needs EDGE_BIND_ADDRESS (the isolated network's address)",
+    );
+    const ok = run({
+      EDGE_TLS_MODE: 'http',
+      TRUSTED_PROXY_CIDRS: '10.20.0.0/24',
+      EDGE_BIND_ADDRESS: '10.20.0.5',
+    });
+    expect(ok.out).toContain('preflight: OK');
+    expect(ok.status).toBe(0);
+  });
+
+  it.each(['127.0.0.1', '8.8.8.8', '172.32.0.1', '192.169.0.1', '100.64.0.1'])(
+    'http mode: refuses the address %s, which is not private (plain HTTP must not leave the isolated network)',
+    (address) => {
+      const { status, out } = run({
+        EDGE_TLS_MODE: 'http',
+        TRUSTED_PROXY_CIDRS: '10.20.0.0/24',
+        EDGE_BIND_ADDRESS: address,
+      });
+      expect(status).toBe(1);
+      expect(out).toContain('EDGE_BIND_ADDRESS must be a private address');
+    },
+  );
+
+  it.each(['10.0.0.1', '172.16.9.9', '172.31.255.1', '192.168.1.1'])(
+    'http mode: takes the private address %s',
+    (address) => {
+      const { status } = run({
+        EDGE_TLS_MODE: 'http',
+        TRUSTED_PROXY_CIDRS: '10.20.0.0/24',
+        EDGE_BIND_ADDRESS: address,
+      });
+      expect(status).toBe(0);
+    },
+  );
+
+  it('files mode: refuses a certificate with no subjectAltName, even when its common name matches', () => {
+    const data = mkdtempSync(join(tmpdir(), 'cousj-certs-'));
+    const dir = join(data, 'certs');
+    mkdirSync(dir);
+    writeFileSync(
+      join(data, 'req.cnf'),
+      `[req]\ndistinguished_name = dn\nprompt = no\n[dn]\nCN = *.${DOMAIN}\n`,
+    );
+    const made = spawnSync(
+      'openssl',
+      [
+        ...['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes'],
+        ...['-keyout', join(dir, 'privkey.pem'), '-out', join(dir, 'fullchain.pem')],
+        ...['-days', '30', '-config', join(data, 'req.cnf')],
+      ],
+      { encoding: 'utf8' },
+    );
+    expect(made.status, made.stderr).toBe(0);
+    chmodSync(join(dir, 'privkey.pem'), 0o600);
+    const { status, out } = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(status).toBe(1);
+    expect(out).toContain('the certificate has no subjectAltName');
+  });
+
+  it('files mode: refuses a linked certificate or key', () => {
+    const data = certDir();
+    const real = join(data, 'real.pem');
+    writeFileSync(real, readFileSync(join(data, 'certs/privkey.pem')));
+    chmodSync(real, 0o600);
+    rmSync(join(data, 'certs/privkey.pem'));
+    symlinkSync(real, join(data, 'certs/privkey.pem'));
+    const { status, out } = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(status).toBe(1);
+    expect(out).toContain('certs/fullchain.pem and certs/privkey.pem must be files, not links');
+    expect(out).not.toContain('mode 600');
+  });
+
+  it('files mode: refuses an encrypted key at once, without waiting for a pass phrase', () => {
+    const data = certDir();
+    const key = join(data, 'certs/privkey.pem');
+    const sealed = spawnSync(
+      'openssl',
+      ['pkey', '-in', key, '-aes256', '-passout', 'pass:fictitious', '-out', `${key}.new`],
+      { encoding: 'utf8' },
+    );
+    expect(sealed.status, sealed.stderr).toBe(0);
+    writeFileSync(key, readFileSync(`${key}.new`));
+    chmodSync(key, 0o600);
+    const { status, out } = run({ EDGE_TLS_MODE: 'files', COUSJ_DATA_DIR: data });
+    expect(status).toBe(1);
+    expect(out).toContain('certs/privkey.pem is not the key of certs/fullchain.pem');
+  });
+});
+
 describe('deploy.sh (01 §5.4.5, 09 §5.7)', () => {
   const sha = 'a'.repeat(40);
 
@@ -723,6 +1000,24 @@ function origin(): {
   };
 }
 
+/**
+ * The part of a stub `docker` that answers deploy.sh's question whether Realtime's own migrations have made
+ * realtime.messages, realtime.topic() and realtime.send() (B16c; 01 §5.4.5). They exist unless the marker file
+ * `realtime-absent` is there (a fresh database); starting the realtime service creates them (removes the marker)
+ * unless `realtime-stuck` is also there (its migrations never finish).
+ */
+const REALTIME_STUB = [
+  'if [[ "$*" == *"to_regclass(\'realtime.messages\')"* ]]; then',
+  '  echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
+  '  [[ -e "$COUSJ_ROOT/realtime-psql-fails" ]] && exit 1',
+  '  if [[ -e "$COUSJ_ROOT/realtime-absent" ]]; then echo f; else echo t; fi',
+  '  exit 0',
+  'fi',
+  'if [[ "$*" == *" up -d --wait realtime" && ! -e "$COUSJ_ROOT/realtime-stuck" ]]; then',
+  '  rm -f "$COUSJ_ROOT/realtime-absent"',
+  'fi',
+];
+
 describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout: RUN_MS }, () => {
   /** A host whose stub Docker logs its arguments and its standard input, and fails on a listed pattern. */
   function deployHost(overrides: Record<string, string> = {}): Host {
@@ -737,8 +1032,11 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
         docker: [
           'if [[ "$*" == "compose version --short" ]]; then echo "${COMPOSE_STUB_VERSION:-2.30.1}"; exit 0; fi',
           ...DOCKER_RUN_STUB,
+          ...REALTIME_STUB,
           'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
-          'cat >> "$COUSJ_ROOT/stdin.log"',
+          'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
+          // A marker in the call log where a statement writes the Realtime tenant row, to read the order of the run.
+          'if grep -q "update _realtime.tenants" <<<"$input"; then echo "TENANT-ROW-WRITTEN" >> "$COUSJ_ROOT/calls.log"; fi',
           'if [[ -s "$COUSJ_ROOT/docker-fails" ]] && grep -qEf "$COUSJ_ROOT/docker-fails" <<<"$*"; then exit 1; fi',
           'exit 0',
         ].join('\n'),
@@ -764,6 +1062,15 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(h.run('deploy.sh', [a], env).status).toBe(0);
     expect(current()).toBe(join(h.root, 'releases', a));
     expect(calls()).toContain(`releases/${a}/infra/compose/docker-compose.yml exec -T db pg_dump`);
+    // 01 §14.1: log_min_messages is raised for the postgres database after the db is up (its init scripts hold the
+    // database password, so the db command itself keeps fatal), before any migration runs as postgres.
+    const raise =
+      "-U supabase_admin -d postgres -c alter database postgres set log_min_messages = 'log'";
+    expect(calls()).toContain(raise);
+    expect(
+      calls().indexOf(`releases/${a}/infra/compose/docker-compose.yml up -d --wait db`),
+    ).toBeLessThan(calls().indexOf(raise));
+    expect(calls().indexOf(raise)).toBeLessThan(calls().indexOf('-U postgres'));
     expect(version()).toBe('A');
     expect(calls()).toContain(
       `releases/${a}/infra/compose/docker-compose.yml restart realtime auth functions`,
@@ -861,6 +1168,107 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(stdin).toContain('set log_min_error_statement = panic;');
   });
 
+  it('starts Realtime before the migrations on a fresh database, where its tables are not there yet (B16c)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'realtime-absent'), '');
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_REALTIME_WAIT_SECONDS: '0',
+    });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    const compose = `releases/${a}/infra/compose/docker-compose.yml`;
+    const up = calls.indexOf(`${compose} up -d --wait realtime`);
+    expect(up).toBeGreaterThan(-1);
+    // Once only, after the db is up and before the first migration is applied as postgres.
+    expect(calls.indexOf(`${compose} up -d --wait realtime`, up + 1)).toBe(-1);
+    expect(calls.indexOf(`${compose} up -d --wait db`)).toBeLessThan(up);
+    expect(up).toBeLessThan(calls.indexOf('-U postgres'));
+    // The three names are asked for together, and again after Realtime started.
+    const asks = calls
+      .split('\n')
+      .filter((line) => line.includes("to_regclass('realtime.messages')"));
+    expect(asks.length).toBeGreaterThanOrEqual(2);
+    expect(asks[0]).toContain("to_regprocedure('realtime.topic()')");
+    expect(asks[0]).toContain("to_regprocedure('realtime.send(jsonb,text,text,boolean)')");
+    expect(calls.indexOf(asks[0] ?? '')).toBeLessThan(up);
+    expect(calls.lastIndexOf(asks[asks.length - 1] ?? '')).toBeGreaterThan(up);
+  });
+
+  it('writes the Realtime tenant row after the last start of Realtime, which seeds it again every time (B16c)', () => {
+    // Realtime upserts the tenant realtime-dev with upstream's defaults (private_only false) at every start, so a
+    // row written before the restart of step 5 is lost: the smoke test found private_only false on a real stack.
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    const compose = `releases/${a}/infra/compose/docker-compose.yml`;
+    const written = calls.indexOf('TENANT-ROW-WRITTEN');
+    expect(written).toBeGreaterThan(-1);
+    expect(calls.indexOf('TENANT-ROW-WRITTEN', written + 1)).toBe(-1);
+    // After the restart and the wait for the whole stack, and before the smoke test.
+    const restart = calls.indexOf(`${compose} restart realtime auth functions`);
+    expect(restart).toBeGreaterThan(-1);
+    expect(written).toBeGreaterThan(calls.indexOf(`${compose} up -d --wait\n`, restart));
+    expect(written).toBeLessThan(calls.indexOf(`smoke ${a}`));
+  });
+
+  it('stops with its own message, and starts nothing, when psql cannot read the Realtime tables', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'realtime-psql-fails'), '');
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('could not read the Realtime tables from the database');
+    expect(readFileSync(h.log, 'utf8')).not.toContain('up -d --wait realtime');
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
+  });
+
+  it('changes nothing when the Realtime tables are already there (a later deploy)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    expect(calls).toContain("to_regclass('realtime.messages')");
+    expect(calls).not.toContain('up -d --wait realtime');
+  });
+
+  it('stops with a clear message, before any migration, when the Realtime tables never come', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'realtime-absent'), '');
+    writeFileSync(join(h.root, 'realtime-stuck'), '');
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_REALTIME_WAIT_SECONDS: '0',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('Realtime did not create realtime.messages');
+    expect(run.out).toContain('no previous release: the stack is stopped, its data kept');
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
+    expect(existsSync(join(h.root, 'current'))).toBe(false);
+  });
+
+  it('refuses a wait that is not a number of seconds', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_REALTIME_WAIT_SECONDS: 'soon',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('COUSJ_REALTIME_WAIT_SECONDS must be a number of seconds');
+  });
+
   it('refuses a secret that could end its quotes, before psql runs', () => {
     const repo = origin();
     const a = repo.commit('A');
@@ -930,6 +1338,7 @@ describe(
           docker: [
             'if [[ "$*" == "compose version --short" ]]; then echo 2.30.1; exit 0; fi',
             ...DOCKER_RUN_STUB,
+            ...REALTIME_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             'cat >> "$COUSJ_ROOT/stdin.log"',
             'exit 0',
@@ -1399,6 +1808,9 @@ case "$sql" in
   *private_only*) echo t ;;
   *app.env*) echo staging ;;
   *has_schema_privilege*) echo 0 ;;
+  # The log-settings query also names auto_explain.log_parameter_max_length, so it is matched first.
+  *log_min_duration_statement*) [[ "$*" == *"-U postgres"* ]] && echo "\${FAKE_LOG_SETTINGS:-5,0}" || exit 1 ;;
+  *log_parameter_max_length*) echo "\${FAKE_PARAM_LIMITS_ZERO:-2,0}" ;;
   *) exit 1 ;;
 esac`;
 
@@ -1408,6 +1820,42 @@ esac`;
     expect(out).toContain('smoke: OK');
     expect(out).not.toContain('FAIL');
     expect(status).toBe(0);
+  });
+
+  it('in http mode calls the bind address on port 80, never TLS, and still passes', () => {
+    const log = join(mkdtempSync(join(tmpdir(), 'cousj-curl-')), 'args.log');
+    const logging = `printf '%s\\n' "$*" >> '${log.split('\\').join('/')}'\n${healthyCurl().replace('#https://*/', '#http://*/')}`;
+    const h = host(stagingEnv({ EDGE_TLS_MODE: 'http', EDGE_BIND_ADDRESS: '10.20.0.5' }), {
+      curl: logging,
+      docker: healthyDocker,
+    });
+    const { status, out } = h.run('smoke.sh');
+    expect(out).toContain('smoke: OK');
+    expect(status).toBe(0);
+    const calls = readFileSync(log, 'utf8');
+    expect(calls).toContain(`--resolve api.${DOMAIN}:80:10.20.0.5`);
+    expect(calls).toContain(`http://api.${DOMAIN}/healthz`);
+    expect(calls).not.toMatch(/https:|:443:/);
+  });
+
+  it('in the other modes calls port 443 on the bind address, or on this host when none is named', () => {
+    for (const [mode, bind, target] of [
+      ['', '', '127.0.0.1'],
+      ['acme', '', '127.0.0.1'],
+      ['files', '10.20.0.5', '10.20.0.5'],
+      ['acme', '10.20.0.5', '10.20.0.5'],
+    ] as const) {
+      const log = join(mkdtempSync(join(tmpdir(), 'cousj-curl-')), 'args.log');
+      const logging = `printf '%s\\n' "$*" >> '${log.split('\\').join('/')}'\n${healthyCurl()}`;
+      const h = host(stagingEnv({ EDGE_TLS_MODE: mode, EDGE_BIND_ADDRESS: bind }), {
+        curl: logging,
+        docker: healthyDocker,
+      });
+      expect(h.run('smoke.sh').status).toBe(0);
+      const calls = readFileSync(log, 'utf8');
+      expect(calls).toContain(`--resolve api.${DOMAIN}:443:${target}`);
+      expect(calls).not.toContain(':80:');
+    }
   });
 
   it('fails when Studio or the Keycloak admin console answers, or pg_net is open', () => {
@@ -1421,6 +1869,59 @@ esac`;
     expect(out).toContain('FAIL idp /admin/ answers');
     expect(out).toContain('FAIL pg_net is open to members');
     expect(out).toContain('smoke: 3 check(s) failed');
+  });
+
+  // 01 §14.1, AR-7: the running Postgres, not only the compose file, must keep bind values out of its logs.
+  it('fails when Postgres still logs query parameters (a limit above 0, or one set for a role or database)', () => {
+    for (const zero of ['1,0', '0,0', '2,1', '2', '']) {
+      const h = host(stagingEnv(), {
+        curl: healthyCurl(),
+        docker: healthyDocker.replace('"${FAKE_PARAM_LIMITS_ZERO:-2,0}"', `"${zero}"`),
+      });
+      const { status, out } = h.run('smoke.sh');
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL Postgres logs query parameters (log_parameter_max_length*)');
+    }
+    const healthy = host(stagingEnv(), { curl: healthyCurl(), docker: healthyDocker }).run(
+      'smoke.sh',
+    );
+    expect(healthy.out).toContain('PASS Postgres logs no query parameters');
+  });
+
+  // 01 §14.1: slow queries from 1 s, DDL statements, session-level LOG lines and auto_explain's parameter limit
+  // are really set in the running server, as the role the migrations use (the image sets log_statement=none for
+  // its own three internal roles), and nothing else overrides them per role or database.
+  it('fails when Postgres does not log slow queries and DDL (a setting off, or overridden for a role or database)', () => {
+    for (const settings of ['4,0', '5,1', '0,0', '5', '']) {
+      const h = host(stagingEnv(), {
+        curl: healthyCurl(),
+        docker: healthyDocker.replace('"${FAKE_LOG_SETTINGS:-5,0}"', `"${settings}"`),
+      });
+      const { status, out } = h.run('smoke.sh');
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL Postgres does not log slow queries and DDL (01 §14.1)');
+    }
+    const healthy = host(stagingEnv(), { curl: healthyCurl(), docker: healthyDocker }).run(
+      'smoke.sh',
+    );
+    expect(healthy.out).toContain('PASS Postgres logs slow queries and DDL statements');
+  });
+
+  // 01 §14.1 logs slow statements from 1 s; log_statement=none does not stop that, so the two blocks of deploy.sh
+  // that hold a secret in their SQL also switch it and auto_explain's duration off for their session.
+  it('keeps secret-bearing SQL out of the slow-statement log in deploy.sh', () => {
+    const deploy = read('infra/scripts/deploy.sh');
+    const blocks = deploy
+      .split("cat <<'SQL'\n")
+      .slice(1)
+      .filter((block) => /password|secret/i.test(block.split('\nSQL\n')[0] ?? ''));
+    expect(blocks.length).toBeGreaterThanOrEqual(2);
+    for (const block of blocks) {
+      const head = block.split('\n').slice(0, 6).join('\n');
+      expect(head).toContain('set log_statement = none;');
+      expect(head).toContain('set log_min_duration_statement = -1;');
+      expect(head).toContain('set auto_explain.log_min_duration = -1;');
+    }
   });
 
   it('fails when PostgREST or the functions runtime is down behind a healthy gateway', () => {
@@ -2051,6 +2552,7 @@ describe(
           docker: [
             'if [[ "$*" == "compose version --short" ]]; then echo 2.30.1; exit 0; fi',
             ...DOCKER_RUN_STUB,
+            ...REALTIME_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             'cat >> "$COUSJ_ROOT/stdin.log"',
             'exit 0',

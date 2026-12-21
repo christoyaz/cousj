@@ -7,7 +7,7 @@
 // back to a third-party host on its own (01 AR-6). The answer is kept for the launch; a failed read is not
 // kept, so the next map reads again. Nothing of the answer is logged.
 import { getMapConfig, type MapConfig, type PublicConfigClient } from '@cousj/api-client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getSupabase } from '../lib/supabase';
 import type { MapUrls } from './map-style';
 
@@ -59,14 +59,25 @@ export function forgetMapConfig(): void {
   shared = null;
 }
 
-/** The map's URLs: null while they are read, and when there is no usable config. Off, it reads nothing. */
-export function useMapUrls(enabled = true): MapUrls | null {
+/**
+ * The map's URLs: null while they are read, and when there is no usable config. Off, it reads nothing.
+ * `onNone` runs once the read has answered with no usable config (the read failed or the source is not usable), so a
+ * map can tell "none" from "still reading".
+ */
+export function useMapUrls(enabled = true, onNone?: () => void): MapUrls | null {
   const [urls, setUrls] = useState<MapUrls | null>(null);
+  const none = useRef(onNone);
+  useEffect(() => {
+    none.current = onNone;
+  });
   useEffect(() => {
     if (!enabled) return;
     let live = true;
     void readMapConfig().then((config) => {
-      if (live) setUrls(mapUrlsFor(config));
+      if (!live) return;
+      const next = mapUrlsFor(config);
+      setUrls(next);
+      if (next === null) none.current?.();
     });
     return () => {
       live = false;

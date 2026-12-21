@@ -19,7 +19,7 @@ Caddyfile template variables, the EAS build profiles and the `features.*` defaul
 
 | Name | Notes |
 | --- | --- |
-| `EXPO_PUBLIC_SUPABASE_URL` | — |
+| `EXPO_PUBLIC_SUPABASE_URL` | For a phone on the same Wi-Fi as the PC: start the stack with COUSJ_LAN_IP set to the PC's private IPv4 address, then `pnpm dev:lan` prints this value and the one below for the same address. |
 | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | — |
 | `EXPO_PUBLIC_IDP_END_SESSION_URL` | Keycloak's end-session endpoint (<issuer>/protocol/openid-connect/logout), on the test server only: Sign out then also opens its logout page. Leave it empty in the production build (Entra). |
 
@@ -137,6 +137,10 @@ Caddyfile template variables, the EAS build profiles and the `features.*` defaul
 | `AZURE_ACCOUNT_SAS` | secret; the SAS token of the backup container (read, add, create, write, delete, list; expiry after 18 Jan 2027). Preferred: it reaches one container only. When set, AZURE_ACCOUNT_KEY is ignored. |
 | `AZURE_ACCOUNT_KEY` | secret; the storage account's access key: the fallback when no SAS is set |
 | `TRUSTED_PROXY_CIDRS` | Edge and WAF (design 01 §7.2, §7.4) the only sources whose X-Forwarded-For Caddy believes; never 0.0.0.0/0 or ::/0 (several, space-separated: put them in single quotes, TRUSTED_PROXY_CIDRS='10.0.0.0/8 192.168.1.10/32') |
+| `CADDY_TRUSTED_PROXIES` | derived by compose from the list above (`-on` when it is not empty); leave empty, a value here is ignored |
+| `EDGE_TLS_MODE` | how TLS ends (design 01 §7.4): acme (empty means this: Caddy's own Let's Encrypt certificates), files (STI's certificate and key in $COUSJ_DATA_DIR/certs: fullchain.pem and privkey.pem, owner-readable only) or http (plain HTTP from USJ's WAF on an isolated network: needs TRUSTED_PROXY_CIDRS and EDGE_BIND_ADDRESS) |
+| `EDGE_BIND_ADDRESS` | the one IPv4 address of this host that serves ports 80 and 443; empty = every address (not in the http mode) |
+| `EDGE_SITE_SCHEME` | derived by lib/common.sh (http:// in the http mode, else empty); leave empty, a value here is ignored |
 | `EDGE_RATE_AUTH_PER_MIN` | — |
 | `EDGE_RATE_REALTIME_PER_MIN` | new WebSocket connections per client IP a minute on /realtime/v1 (Caddy, B16a) |
 | `EDGE_RATE_API_PER_MIN` | — |

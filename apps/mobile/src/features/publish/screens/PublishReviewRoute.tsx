@@ -19,8 +19,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, type AppError } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
-import { useLegalDocument } from '../../legal';
-import { LiveConsentSheet, type LiveConsentText } from '../components/LiveConsentSheet';
+import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { PageSnackbar } from '../components/PageSnackbar';
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
 import { seriesInput, tripInput } from '../publish-server';
@@ -28,50 +27,12 @@ import { usePublishDraft } from '../PublishDraftProvider';
 import { PublishReviewScreen } from './PublishReviewScreen';
 
 const REF = 'M20';
-const CONSENT_REF = 'M38';
 
 // A draft that lost a part cannot be sent; M16's Next keeps this from happening.
 const INCOMPLETE: RpcResult<PublishedTrip> = {
   data: null,
   error: { code: 'invalid_input', params: {}, hint: null },
 };
-
-interface ConsentHostProps {
-  recording: boolean;
-  grantError: AppError | undefined;
-  onAccept: (version: string) => void;
-  onNotNow: () => void;
-}
-
-/** M38 while it is open: the notice is read when the sheet opens. */
-function ConsentHost({ recording, grantError, onAccept, onNotNow }: ConsentHostProps) {
-  const { t } = useTranslation();
-  const { query, retry } = useLegalDocument('live_location_notice');
-  let text: LiveConsentText;
-  let onRetry = retry;
-  if (query.status === 'loading') text = { status: 'loading' };
-  else if (query.status === 'error') {
-    const failure = errorText(query.error, CONSENT_REF);
-    text = { status: 'error', message: t(failure.key, failure.params) };
-  } else if (grantError !== undefined) {
-    const failure = errorText(grantError, CONSENT_REF);
-    text = { status: 'error', message: t(failure.key, failure.params) };
-    const { version } = query.document;
-    onRetry = () => onAccept(version);
-  } else {
-    text = { status: 'ready', version: query.document.version, bodyMd: query.document.bodyMd };
-  }
-  return (
-    <LiveConsentSheet
-      visible
-      text={text}
-      recording={recording}
-      onAccept={onAccept}
-      onNotNow={onNotNow}
-      onRetry={onRetry}
-    />
-  );
-}
 
 export function PublishReviewRoute() {
   const router = useRouter();
@@ -140,7 +101,7 @@ export function PublishReviewRoute() {
         onPublish={() => void flow.publish()}
       />
       {consentOpen ? (
-        <ConsentHost
+        <LiveConsentHost
           recording={state.step === 'granting'}
           grantError={state.step === 'consent' ? state.error : undefined}
           onAccept={(version) => void flow.accept(version)}

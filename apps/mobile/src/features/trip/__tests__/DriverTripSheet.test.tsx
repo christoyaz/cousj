@@ -2,7 +2,7 @@
 // a strip for a cancelled or completed trip, the driver's time line ("Leaves 07:30 · at CST by 08:10", read
 // "Leaves at 07:30, promises arrival at CST by 08:10"; from a campus "Leaves CST 17:30"), the passengers'
 // header with the seats left, and the requests waiting, a row that opens the Requests tab. No role, no
-// coordinate, no price. The edit and cancel rows (B36), Find passengers (B32), the map and the stop list
+// coordinate, no price. The edit and cancel rows (B36), Find passengers (B32 M28-P5), the map and the stop list
 // (B14b) come with their steps. Fed by props: the trip as @cousj/schemas parsed it, and the clock.
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
@@ -133,6 +133,43 @@ describe('DriverTripSheet (M26, the driver)', () => {
     await renderWithI18n(<DriverTripSheet trip={trip()} now={NOW} onRequests={jest.fn()} />);
     const texts = visibleTexts().join(' ');
     expect(texts).not.toMatch(/student|teacher|staff|\$|\d+\.\d{3}/i);
+  });
+
+  describe('Find passengers, the row that opens M28 (05 M26: the driver; B32 M28-P5)', () => {
+    const find = async (patch: Partial<DriverTrip>, onFindPassengers?: () => void) =>
+      renderWithI18n(
+        <DriverTripSheet
+          trip={trip(patch)}
+          now={NOW}
+          onRequests={jest.fn()}
+          onFindPassengers={onFindPassengers}
+        />,
+      );
+
+    it('opens Find passengers from its row on a scheduled trip with a seat left', async () => {
+      const onFindPassengers = jest.fn();
+      await find({ seatsLeft: 1 }, onFindPassengers);
+      await fireEvent.press(screen.getByRole('button', { name: 'Find passengers' }));
+      expect(onFindPassengers).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws no row while the screen gives no action', async () => {
+      await find({});
+      expect(screen.queryByRole('button', { name: 'Find passengers' })).toBeNull();
+    });
+
+    it('draws no row when the car is full', async () => {
+      await find({ seatsLeft: 0, isFull: true }, jest.fn());
+      expect(screen.queryByRole('button', { name: 'Find passengers' })).toBeNull();
+    });
+
+    it.each(['boarding', 'in_progress', 'arrived', 'completed', 'cancelled', 'lapsed'] as const)(
+      'draws no row on a trip that is %s (M28 sends such a trip back here)',
+      async (status) => {
+        await find({ status }, jest.fn());
+        expect(screen.queryByRole('button', { name: 'Find passengers' })).toBeNull();
+      },
+    );
   });
 
   describe('Edit trip and Cancel trip, rows at the foot of the sheet (S0-110; B36)', () => {

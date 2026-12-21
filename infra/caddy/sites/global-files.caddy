@@ -1,0 +1,1 @@
+# EDGE_TLS_MODE=files: no global option of its own (01 §7.4); Caddy still redirects port 80 to HTTPS.

@@ -282,8 +282,8 @@ select is((select row(r ->> 'message', r #>> '{detail,state}')::text
     from (select pg_temp.withdraw('U-UNR', (select id from rq), false) as r) as x), '(invalid_state,withdrawn)', 'twice: invalid_state');
 select is((select count(*)::int from public.notifications as n where n.user_id = pg_temp.uid('U-DRV') and n.type = 'request.withdrawn'
   and n.ctx ->> 'request_id' = (select id::text from rq)
-  and n.ctx ->> 'campus_id' = (select c.id::text from public.campuses as c where c.code = 'CSM') and n.ctx ->> 'direction' = 'to_campus'), 1,
-  'request.withdrawn in the driver''s inbox, with the campus id and direction (round 1)');
+  and n.ctx ->> 'campus_id' = (select c.id::text from public.campuses as c where c.code = 'CSM') and n.ctx ->> 'direction' = 'to_campus' and not n.ctx ? 'kind'), 1,
+  'request.withdrawn in the driver''s inbox, with the campus id and direction and no kind (round 1; only an invite names its kind)');
 select is(pg_temp.call('U-UNR', format('select public.withdraw_ride_request(%L, %L)', (select id from rq),
   'c3100000-0000-4000-8000-000000000009'), true), (select r from w), 'a replay of the withdrawal returns the stored response (round 1)');
 select is(pg_temp.out(pg_temp.call('U-UNR', format('select public.withdraw_ride_request(%L, %L)', gen_random_uuid(),

@@ -756,7 +756,7 @@ The student chose "Core: detected live" (S0-58): the detector, the `geofence` so
 | Situation | What happens |
 |---|---|
 | The driver never started sharing | no geofence; the driver's "Arrived" tap is the evidence; reminder at planned arrival + 30 min (03); auto-close at + 2 h → `not_measured` |
-| Sharing stopped mid-trip (battery, app killed) | passengers see "Last position … ago" (§5.7; was "Sharing paused" until S0-58); on next open the driver's app shows a sticky "Trip in progress — tap Arrived when you arrive"; the tap is the evidence |
+| Sharing stopped mid-trip (battery, app killed) | passengers see "Last position … ago" (§5.7; was "Sharing paused" until S0-58); on next open the driver's app shows a sticky "Trip in progress — tap Arrived when you arrive"; the tap is the evidence. *As built Fri 18 Dec 2026, B38a client part 7: in a started trip with nothing shared, M36 also shows a tappable strip, « You're not sharing your position — Tap to share it with your passengers »; only that tap shares again (the consent asked first if it is due, §5.1), and the reason sharing last stopped by itself stays on the screen until the driver's next tap, even after they left it* |
 | OS permission revoked mid-trip | as "never started" from that moment |
 | No fix with accuracy ≤ 50 m inside the campus | no geofence event; the local prompt still appears at the first inside fix with accuracy ≤ 100 m, and its tap is a `driver_tap` |
 | Network lost at arrival | the event waits in a small durable queue on the device (kind, trip, `client_event_id`, `client_ts`, buckets; **no coordinates**) and is replayed; the contest window starts at `received_at` |

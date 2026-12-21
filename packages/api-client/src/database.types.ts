@@ -1444,10 +1444,12 @@ export type Database = {
           driver_id: string | null;
           expires_at: string;
           id: string;
+          invite_quote_id: string | null;
           kind: Database['public']['Enums']['ride_request_kind'];
           latest_quote_id: string | null;
           note: string | null;
           passenger_id: string | null;
+          passenger_request_id: string | null;
           pickup_eta_at: string | null;
           pickup_label: string;
           pickup_point: unknown;
@@ -1469,10 +1471,12 @@ export type Database = {
           driver_id?: string | null;
           expires_at: string;
           id?: string;
+          invite_quote_id?: string | null;
           kind: Database['public']['Enums']['ride_request_kind'];
           latest_quote_id?: string | null;
           note?: string | null;
           passenger_id?: string | null;
+          passenger_request_id?: string | null;
           pickup_eta_at?: string | null;
           pickup_label: string;
           pickup_point?: unknown;
@@ -1493,10 +1497,12 @@ export type Database = {
           driver_id?: string | null;
           expires_at?: string;
           id?: string;
+          invite_quote_id?: string | null;
           kind?: Database['public']['Enums']['ride_request_kind'];
           latest_quote_id?: string | null;
           note?: string | null;
           passenger_id?: string | null;
+          passenger_request_id?: string | null;
           pickup_eta_at?: string | null;
           pickup_label?: string;
           pickup_point?: unknown;
@@ -1525,6 +1531,13 @@ export type Database = {
             columns: ['passenger_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ride_requests_passenger_request_id_fkey';
+            columns: ['passenger_request_id'];
+            isOneToOne: false;
+            referencedRelation: 'passenger_requests';
             referencedColumns: ['id'];
           },
           {
@@ -2055,6 +2068,7 @@ export type Database = {
         Args: { p_cursor?: string; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
+      admin_list_settings: { Args: { p_group?: string }; Returns: Json };
       admin_list_staff: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_overview: { Args: { p_campus_id?: string }; Returns: Json };
       admin_preview_sanction: { Args: { p_action: string; p_user_id: string }; Returns: Json };
@@ -2082,12 +2096,19 @@ export type Database = {
       };
       admin_search_users: { Args: { p_mode: string; p_query: string }; Returns: Json };
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_settings_history: { Args: { p_key: string }; Returns: Json };
+      admin_update_settings: { Args: { p_changes: Json; p_reason: string }; Returns: Json };
       admin_whoami: { Args: Record<PropertyKey, never>; Returns: Json };
       attest_driver: {
         Args: { p_has_insurance: boolean; p_has_licence: boolean; p_version: string };
         Returns: Json;
       };
       begin_insert_quote: { Args: { p_request_id: string }; Returns: Json };
+      begin_invite_quote: {
+        Args: { p_passenger_request_id: string; p_trip_id: string };
+        Returns: Json;
+      };
+      begin_invite_quote_for_request: { Args: { p_request_id: string }; Returns: Json };
       begin_trip_quote: {
         Args: {
           p_campus_id: string;
@@ -2123,6 +2144,17 @@ export type Database = {
       confirm_age_18: { Args: { p_is_adult: boolean }; Returns: Json };
       confirm_arrival: {
         Args: { p_booking_id: string; p_client_event_id: string; p_client_ts?: string };
+        Returns: Json;
+      };
+      create_invite: {
+        Args: {
+          p_ack_late_risk?: boolean;
+          p_client_request_id?: string;
+          p_note?: string;
+          p_passenger_request_id: string;
+          p_route_quote_id?: string;
+          p_trip_id: string;
+        };
         Returns: Json;
       };
       create_passenger_request: {

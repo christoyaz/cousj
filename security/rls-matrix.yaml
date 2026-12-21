@@ -72,8 +72,10 @@ tables:
       # U-DRV's row to U-ACC (C1) and U-CXL (Ccx); Cblk does not, because of the block (U-BLK's row stays unlinked).
       drv_row: [U-DRV, U-REQ, U-ACC, U-CXL] # 02 §12.2 profiles (U-DRV); B31 branch (1), RQ1; B35 branch (2), C1 and Ccx; B33 adds more
       req_row: [U-DRV, U-REQ] # branch (1) both ways (02 §5.3); drafted by Claude from 02 §12.2
-      acc_row: [U-ACC, U-DRV] # B35 branch (2) both ways through C1 (02 §5.3, 08 :605)
-      cxl_row: [U-CXL, U-DRV] # B35 branch (2) both ways through Ccx, a cancelled booking's thread kept until purge (08 :605)
+      # B33 branch (3) (02 §5.3 "two passengers, with live bookings"; 08 §6.4 line 3): U-ACC's seat B1 and U-CXL's seat B2
+      # (cancelled 1 h ago, still live) are on the same trip T1, so the two read each other as well.
+      acc_row: [U-ACC, U-DRV, U-CXL] # B35 branch (2) both ways through C1 (02 §5.3, 08 :605); B33 branch (3) with U-CXL
+      cxl_row: [U-CXL, U-DRV, U-ACC] # B35 branch (2) both ways through Ccx, a cancelled booking's thread kept until purge (08 :605); B33 branch (3) with U-ACC
       unlinked: [] # no directory (DM-5)
     columns:
       badge: { select: [] } # console totals only, never granted (S0-19, S0-37)
@@ -313,10 +315,13 @@ tables:
       pickup_eta_at: { select: [] }
       campus_eta_at: { select: [] }
       breaks_promise: { select: [] }
-  # B32 part 1a (02 §6.4.1, §12.2 rows "passenger_requests (R1)" and "(R2, R3)"; 08 §6.3, V-3): drafted by Claude from
-  # 02 §12.2. U-DRV's cell on R1 (the inviting driver, through IV1) joins with part 3, with the invite's link; until
-  # then the owner alone reads a pin. Drivers find pins only as areas, through search_passenger_requests (S0-96).
-  public.passenger_requests: # 02 §6.4.1: the owner
+      invite_quote_id: { select: [] } # B32 part 3a: the invite's quote, like latest_quote_id (02 §6.4.3)
+  # B32 part 1 (02 §6.4.1, §12.2 rows "passenger_requests (R1)" and "(R2, R3)"; 08 §6.3, V-3): drafted by Claude from
+  # 02 §12.2. Drivers find pins only as areas, through search_passenger_requests (S0-96). Part 3a takes the point and
+  # the label out of the column grant: S0-96 releases the exact point only once an invite is accepted, so the owner
+  # reads its own through the pin RPCs (fail closed). The inviting driver's cell on R1 (through IV1, 02 §6.4.1's second
+  # branch) joins with part B2's fixture; part B1's 58-invites proves that branch by hand until then.
+  public.passenger_requests: # 02 §6.4.1: the owner (and a driver who invited from the pin: B32 part 3a)
     rls: required
     rows:
       r1: "id = 'a3200000-0000-4000-8000-000000000001'" # R1: U-INV's pin, matching T1
@@ -326,6 +331,9 @@ tables:
       r1: [U-INV] # 02 §12.2 ✅ INV (DRV with part 3); no staff branch (DM-9)
       r2: [U-PIN] # 02 §12.2 ✅ PIN
       r3: [U-BLK] # 02 §12.2 ✅ BLK
+    columns:
+      pin: { select: [] } # B32 part 3a (S0-96, 08 V-3, V-4): the exact point only once an invite is accepted
+      pin_label: { select: [] } # typed by the passenger, it can name the place: as the point
   # B33 part 1a (02 §6.4.5, §12.2 row "bookings (B1)"): drafted by Claude from 02 §12.2. The trip, stop and profile
   # links of a booking (rls_trip_passenger, in_ride_context branch (3)) come with part 1b.
   public.bookings: # 02 §6.4.5: the passenger and the driver; co-passengers never read each other's bookings

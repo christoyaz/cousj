@@ -11,7 +11,7 @@ const updated = { trip_id: tripId, edit_seq: 3, route_version: 2 };
 interface FakeChannel extends TripChannel {
   topic: string;
   events: string[];
-  broadcast?: (message: { event: string; payload: unknown }) => void;
+  callbacks: Map<string, (message: { event: string; payload: unknown }) => void>;
   status?: (state: string, error?: Error) => void;
 }
 
@@ -39,9 +39,10 @@ function topicClient() {
       const channel: FakeChannel = {
         topic,
         events: [],
+        callbacks: new Map(),
         on(_type, filter, callback) {
           channel.events.push(filter.event);
-          channel.broadcast = callback;
+          channel.callbacks.set(filter.event, callback);
           return channel;
         },
         subscribe(callback) {
@@ -61,7 +62,9 @@ function topicClient() {
     topics,
     made,
     removeChannel,
-    send: (message: { event: string; payload: unknown }) => latest()?.broadcast?.(message),
+    // A message goes to the listener of its own event, as realtime-js does; with none, nowhere.
+    send: (message: { event: string; payload: unknown }) =>
+      latest()?.callbacks.get(message.event)?.(message),
     status: (state: string) => latest()?.status?.(state),
     async finishRemovals() {
       await flush();
@@ -94,6 +97,17 @@ describe('subscribeTrip', () => {
     fake.send({ event: 'trip.updated', payload: { ...updated, edit_seq: '4' } });
     fake.send({ event: 'trip.updated', payload: { ...updated, lat: 33.9 } });
     fake.send({ event: 'message.created', payload: updated });
+    expect(onUpdated.mock.calls).toEqual([[{ tripId, editSeq: 3, routeVersion: 2 }]]);
+  });
+
+  it("hands on a trip.updated that carries Realtime's own message id, as the server delivers it", () => {
+    const fake = topicClient();
+    const onUpdated = vi.fn();
+    subscribeTrip(fake.client, tripId, { onUpdated, onStatus: vi.fn() });
+    fake.send({
+      event: 'trip.updated',
+      payload: { ...updated, id: '0f5c1a2e-7b3d-4e8a-9c6b-2d4f6a8c0e1b' },
+    });
     expect(onUpdated.mock.calls).toEqual([[{ tripId, editSeq: 3, routeVersion: 2 }]]);
   });
 
@@ -168,5 +182,55 @@ describe('subscribeTrip', () => {
       expect(subscribeTrip(fake.client, id, { onUpdated: vi.fn(), onStatus: vi.fn() })).toBeNull();
     }
     expect(fake.topics).toEqual([]);
+  });
+});
+
+describe('subscribeTrip, roster.changed', () => {
+  it('listens to roster.changed only when asked to', () => {
+    const fake = topicClient();
+    subscribeTrip(fake.client, tripId, {
+      onUpdated: vi.fn(),
+      onStatus: vi.fn(),
+      onRosterChanged: vi.fn(),
+    });
+    expect(fake.made[0]?.events).toEqual(['trip.updated', 'roster.changed']);
+  });
+
+  it("hands on a well-formed roster.changed of this trip, and drops anything else (the topic's own id only)", () => {
+    const fake = topicClient();
+    const onRosterChanged = vi.fn();
+    const onUpdated = vi.fn();
+    subscribeTrip(fake.client, tripId, { onUpdated, onStatus: vi.fn(), onRosterChanged });
+    fake.send({ event: 'roster.changed', payload: { trip_id: tripId } });
+    fake.send({ event: 'roster.changed', payload: { trip_id: otherTripId } });
+    fake.send({ event: 'roster.changed', payload: { trip_id: tripId, seats_left: 1 } });
+    fake.send({ event: 'roster.changed', payload: updated });
+    fake.send({ event: 'roster.changed', payload: { trip_id: 'x' } });
+    expect(onRosterChanged.mock.calls).toEqual([[{ tripId }]]);
+    expect(onUpdated).not.toHaveBeenCalled();
+  });
+
+  it('hears roster.changed as Realtime delivers it, with the message id it adds', () => {
+    const fake = topicClient();
+    const onRosterChanged = vi.fn();
+    subscribeTrip(fake.client, tripId, { onUpdated: vi.fn(), onStatus: vi.fn(), onRosterChanged });
+    fake.send({
+      event: 'roster.changed',
+      payload: { id: 'f6c6d68a-749b-492a-a10f-f4afcf86e844', trip_id: tripId },
+    });
+    expect(onRosterChanged.mock.calls).toEqual([[{ tripId }]]);
+  });
+
+  it('hears nothing after the unsubscribe', () => {
+    const fake = topicClient();
+    const onRosterChanged = vi.fn();
+    const subscription = subscribeTrip(fake.client, tripId, {
+      onUpdated: vi.fn(),
+      onStatus: vi.fn(),
+      onRosterChanged,
+    });
+    subscription?.unsubscribe();
+    fake.send({ event: 'roster.changed', payload: { trip_id: tripId } });
+    expect(onRosterChanged).not.toHaveBeenCalled();
   });
 });

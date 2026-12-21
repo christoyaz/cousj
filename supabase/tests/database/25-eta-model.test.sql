@@ -47,7 +47,8 @@ select is((select jsonb_array_length(value -> 'windows') from public.app_setting
   'eta.tod_factors: the nine Mon-Fri windows and Saturday 10:00-20:00 of 04 §3.4');
 select is((select array_agg(visibility::text || ' ' || phase || ' ' || editable::text order by key)
   from public.app_settings where key in ('eta.tod_factors', 'eta.long_leg_slice_s')),
-  array['staff Core true', 'staff Core true'], 'both are staff settings of the Core phase, editable');
+  array['staff Core true', 'staff Core true'],
+  'both are editable staff settings of the Core phase (eta.tod_factors since its shape rules, B45 part 2c)');
 select is(left(pg_temp.error_of($$update public.app_settings set value = '"fast"' where key = 'eta.tod_factors'$$), 5),
   '23514',
   'eta.tod_factors must be an object (its value_schema)');

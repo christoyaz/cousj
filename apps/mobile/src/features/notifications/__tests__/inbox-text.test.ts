@@ -95,6 +95,22 @@ describe('inboxText: a sentence for every catalogue event (B34)', () => {
     expect(inboxText(t, 'invite.accepted', {}, codes).title).toBe('Invite accepted');
   });
 
+  it('titles a withdrawn invite "Invite withdrawn", and any other withdrawal "Request withdrawn" (B32)', () => {
+    const ctx: NotificationCtx = { campus_id: CAMPUS, direction: 'to_campus' };
+    expect(inboxText(t, 'request.withdrawn', { ...ctx, kind: 'invite' }, codes)).toMatchObject({
+      icon: 'cancel',
+      goodNews: false,
+      title: 'Invite withdrawn',
+    });
+    expect(inboxText(t, 'request.withdrawn', ctx, codes).title).toBe('Request withdrawn');
+    expect(inboxText(t, 'request.withdrawn', { ...ctx, kind: 'request' }, codes).title).toBe(
+      'Request withdrawn',
+    );
+    expect(inboxText(t, 'request.withdrawn', { ...ctx, kind: 7 }, codes).title).toBe(
+      'Request withdrawn',
+    );
+  });
+
   it('reminds the driver as well as the passenger, at T−60 and T−15 (B34 part 1 sends both)', () => {
     const driver: NotificationCtx = {
       campus_id: CAMPUS,

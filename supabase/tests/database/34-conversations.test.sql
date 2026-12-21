@@ -318,16 +318,17 @@ select ok(not private.in_ride_context(pg_temp.uid('U-DRV'), pg_temp.uid('U-BLK')
   and not private.in_ride_context(pg_temp.uid('U-BLK'), pg_temp.uid('U-DRV')), 'Cblk does not: the block wins');
 select ok(private.in_ride_context(pg_temp.uid('U-DRV'), pg_temp.uid('U-REQ'))
   and private.in_ride_context(pg_temp.uid('U-REQ'), pg_temp.uid('U-DRV')), 'branch (1), RQ1, still links U-DRV and U-REQ');
-select ok(not private.in_ride_context(pg_temp.uid('U-ACC'), pg_temp.uid('U-CXL')),
-  'two passengers of one driver are not linked');
+select ok(private.in_ride_context(pg_temp.uid('U-ACC'), pg_temp.uid('U-CXL'))
+  and private.in_ride_context(pg_temp.uid('U-CXL'), pg_temp.uid('U-ACC')),
+  'two passengers of one trip with live seats are linked by branch (3) (B33; 68-in-ride-context-bookings)');
 select is(pg_temp.read_as('U-ACC', format('select first_name from public.profiles where id = %L', pg_temp.uid('U-DRV'))), 'Karim',
   'U-ACC reads U-DRV''s profile');
 select is(pg_temp.read_as('U-DRV', format('select public.get_person_card(%L) ->> ''first_name''', pg_temp.uid('U-ACC'))), 'Maya',
   'and U-DRV gets U-ACC''s card');
 savepoint ctx;
 delete from public.conversations where id = 'a3500000-0000-4000-8000-000000000001';
-select ok(not private.in_ride_context(pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC')),
-  'once C1 is purged (deleted), the link ends');
+select ok(private.in_ride_context(pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC')),
+  'once C1 is purged (deleted), U-ACC''s live seat on U-DRV''s trip still links them (branch (3), B33)');
 select is((select count(*)::int from public.messages where conversation_id = 'a3500000-0000-4000-8000-000000000001'), 0,
   'and its messages go with it (on delete cascade)');
 rollback to savepoint ctx;

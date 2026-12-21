@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { LOCAL_CLIENT_SECRET } from '../keycloak/realm.ts';
+import { DEFAULT_LAN_IP, stackEnv } from '../dev/lan-env.ts';
 import { decide, RUNNING_LIMIT_MS } from './ci-ok.ts';
 import config from '../vitest.config.ts';
 
@@ -1057,9 +1058,15 @@ describe('the B03a db job, its static checks and the local stack', () => {
     expect(keycloak?.get('client_id')).toBe('"cousj-supabase"');
     // The realm's dev value, the one infra/compose/docker-compose.dev.yml gives Keycloak (01 §6.3).
     expect(keycloak?.get('secret')).toBe(`"${LOCAL_CLIENT_SECRET}"`);
-    expect(keycloak?.get('url')).toBe('"http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev"');
-    expect(keycloak?.get('redirect_uri')).toBe(
-      '"http://api.127.0.0.1.sslip.io:54321/auth/v1/callback"',
+    // The sign-in host comes from the environment (tools/dev/lan-env.ts, so that a phone can use the PC's LAN
+    // name); its default and the CI step's values are the local realm's, pinned in tools/dev/lan-env.test.ts.
+    expect(keycloak?.get('url')).toBe('"env(KEYCLOAK_ISSUER_URL)"');
+    expect(keycloak?.get('redirect_uri')).toBe('"env(GOTRUE_CALLBACK_URL)"');
+    expect(stackEnv(DEFAULT_LAN_IP).KEYCLOAK_ISSUER_URL).toBe(
+      'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev',
+    );
+    expect(stackEnv(DEFAULT_LAN_IP).GOTRUE_CALLBACK_URL).toBe(
+      'http://api.127.0.0.1.sslip.io:54321/auth/v1/callback',
     );
     expect(repoFile('infra/compose/docker-compose.dev.yml')).toContain(
       `KEYCLOAK_SECRET: ${LOCAL_CLIENT_SECRET}`,

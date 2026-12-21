@@ -5,24 +5,26 @@
 // again, for S-STALE (accept's route_changed or quote_expired); once the screen has gone neither asks. A quoter
 // that throws is `unknown`. The quoter is a port: RequestAnswer passes @cousj/api-client's quoteInsert, the
 // tests a fake. quotedDetail() writes the quote's numbers into what M29 shows.
-import type { InsertQuote, ReadError, RpcResult } from '@cousj/api-client';
+import type { InsertQuote, InviteQuote, ReadError, RpcResult } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
-import type { RequestOnMyTrip, RequestToQuote } from './types';
+import type { InviteOnMyRide, InviteToQuote, RequestOnMyTrip, RequestToQuote } from './types';
 
-export type InsertQuoter = (
-  requestId: string,
-  signal: AbortSignal,
-) => Promise<RpcResult<InsertQuote>>;
+/** A quote port: asks for the quote of one request and answers the quote or the refusal. */
+export type RequestQuoter<Q> = (requestId: string, signal: AbortSignal) => Promise<RpcResult<Q>>;
+export type InsertQuoter = RequestQuoter<InsertQuote>;
 
-export type InsertQuoteState =
-  | { status: 'loading' }
-  | { status: 'ready'; quote: InsertQuote }
-  | { status: 'error'; error: AppError };
+/** What M29 needs of a passenger's invite quote (trip-quote's invite mode): its id and the pickup window. */
+export type InviteQuoteView = Pick<InviteQuote, 'quoteId' | 'pickupWindow'>;
+export type InviteQuoter = RequestQuoter<InviteQuoteView>;
+
+export type RequestQuoteState<Q> =
+  { status: 'loading' } | { status: 'ready'; quote: Q } | { status: 'error'; error: AppError };
+export type InsertQuoteState = RequestQuoteState<InsertQuote>;
 
 export const INSERT_QUOTE_LIMIT_MS = 10_000;
 
-const LOADING: InsertQuoteState = { status: 'loading' };
+const LOADING = { status: 'loading' } as const;
 const UNKNOWN: AppError = { code: 'unknown', params: {} };
 
 /** The code and the detail's values; the hint and the HTTP status stay behind. */
@@ -32,12 +34,20 @@ export function useInsertQuote(
   quoter: InsertQuoter,
   requestId: string,
 ): { state: InsertQuoteState; retry: () => void; requote: () => void } {
+  return useRequestQuote(quoter, requestId);
+}
+
+/** The same ask for any quote port: the driver's insert quote, the passenger's invite quote. */
+export function useRequestQuote<Q>(
+  quoter: RequestQuoter<Q>,
+  requestId: string,
+): { state: RequestQuoteState<Q>; retry: () => void; requote: () => void } {
   // The state names the request it belongs to; another request's is never shown.
-  const [held, setHeld] = useState<{ requestId: string; state: InsertQuoteState }>({
+  const [held, setHeld] = useState<{ requestId: string; state: RequestQuoteState<Q> }>({
     requestId,
     state: LOADING,
   });
-  const state = held.requestId === requestId ? held.state : LOADING;
+  const state: RequestQuoteState<Q> = held.requestId === requestId ? held.state : LOADING;
   const latest = useRef({ quoter, requestId });
   useEffect(() => {
     latest.current = { quoter, requestId };
@@ -61,7 +71,7 @@ export function useInsertQuote(
     const timer = setTimeout(() => controller.abort(), INSERT_QUOTE_LIMIT_MS);
     setHeld({ requestId: id, state: LOADING });
     void (async () => {
-      let next: InsertQuoteState;
+      let next: RequestQuoteState<Q>;
       try {
         const result = await quote(id, controller.signal);
         next =
@@ -108,4 +118,17 @@ export function quotedDetail(request: RequestToQuote, quote: InsertQuote): Reque
     campusEtaAt: quote.campusEtaAt ?? quote.newStopEtaAt,
     ...(quote.breaksPromise && lateByS > 0 ? { lateMinutes: Math.ceil(lateByS / 60) } : {}),
   };
+}
+
+/**
+ * M29's invite with the passenger's quote: the pickup range, 4 minutes centred on the quoted stop time
+ * (03 §3.7: no promised pickup exists before acceptance, so the centre is the quoted time).
+ */
+export function quotedInvite(invite: InviteToQuote, quote: InviteQuoteView): InviteOnMyRide {
+  // From a campus there is no pickup (the screen says when the car leaves); the invite carries the departure.
+  const { from, to } = quote.pickupWindow ?? {
+    from: invite.trip.departureAt,
+    to: invite.trip.departureAt,
+  };
+  return { ...invite, pickupFrom: from, pickupTo: to };
 }

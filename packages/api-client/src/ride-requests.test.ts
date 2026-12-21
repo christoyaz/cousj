@@ -450,8 +450,8 @@ describe('acceptRideRequest', () => {
     ]);
   });
 
-  it('reads an expired request and an unavailable passenger as outcomes, not errors', async () => {
-    for (const outcome of ['expired', 'unavailable'] as const) {
+  it('reads an expired request, an unavailable passenger and a stale invite as outcomes, not errors', async () => {
+    for (const outcome of ['expired', 'unavailable', 'invite_stale'] as const) {
       const { client } = rpcClient(ok({ outcome }));
       const result = await acceptRideRequest(
         client,

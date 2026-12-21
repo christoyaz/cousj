@@ -18,7 +18,7 @@
 2. **A private container.** In the account: Data storage, Containers, New container, name `cousj-backups`, access
    level Private.
 3. **The credential: a SAS token for that one container** (a storage account needs no Entra object for this). In the
-   portal, open the container `cousj-backups`, then Settings, Shared access tokens. Signing method: **Account key**
+   portal, open the container `cousj-backups`, then Settings, Shared access tokens. Signing method: **Account key**, signing key `key1`, stored access policy left empty
    (not "User delegation key", which needs Entra). Permissions: Read, Add, Create, Write, Delete, List. Expiry: 1 March
    2027 or later (the competition ends 18 January 2027). Allowed protocols: HTTPS only. Click "Generate SAS token and
    URL" and copy the **Blob SAS token** (the first box, `sp=…&sig=…`, not the URL). It goes only into the host file
@@ -127,6 +127,8 @@ database restore_<time>"` when done.
 ## Rollback
 
 - Stop backups: `sudo systemctl disable --now cousj-backup.timer`. Nothing else changes.
-- Replace the credential: make a new SAS (step 3), put it in `/opt/cousj/.env`, run step 6. Then delete the old
-  SAS's access policy or rotate the account key in Azure.
+- Replace the credential: make a new SAS (step 3) with the **other** signing key (key2 if the old one used key1),
+  put it in `/opt/cousj/.env`, run step 6. Then rotate the old key in Azure (Security + networking, Access keys,
+  Rotate key beside key1): the old SAS stops working (anything else that uses key1 stops too; nothing in CoUSJ does). A SAS made in the portal's Shared access tokens has no stored
+  access policy, so there is none to delete; without a rotation it stays valid until its expiry.
 - Delete everything: delete the container in Azure. A new first backup then starts a fresh repository.

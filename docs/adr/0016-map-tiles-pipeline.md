@@ -67,3 +67,11 @@ tool on the host, and the host's own reader checks the stream against an exact l
 keeps no copy of its provenance beyond `mapdata.log`, and a rebuilt host waits for the next run of the workflow. The
 sender is the workflow run from main in the `staging` environment, the same principal that deploys; the digest in the
 request catches a cut or corrupted stream, not a forged sender. $0, no new dependency.
+
+*As built, Fri 18 Dec 2026 (B15, RD part 2): the sender is `.github/workflows/map-data.yml`, monthly and on demand, two
+jobs. `build` runs `tools/tiles/build.ts` with no environment, no secret and a read-only token, and leaves the tar in a
+three-day artifact with its date and SHA-256 as job outputs. `send` holds the `staging` environment, runs no repository
+code and no third-party action, fetches that artifact with the run's own token, refuses it unless it is exactly
+`tiles.tar` with the reported digest, and sends it (three tries, 90 seconds apart, for a deploy holding the lock). The
+repository code that runs next to no secret is thus never next to the key. Setting `map.tiles_url` stays a console
+change.

@@ -61,9 +61,10 @@ select has_trigger('public', 'passenger_requests', 'passenger_requests_touch', '
 select is((select relrowsecurity from pg_class where oid = 'public.passenger_requests'::regclass), true,
   'RLS is on (02 DM-1)');
 select policies_are('public', 'passenger_requests', array['passenger_requests_select'],
-  'one policy: the owner''s SELECT (the inviting driver''s branch joins with part 3)');
+  'one policy: the owner''s SELECT and the inviting driver''s branch (B32 part 3a)');
 select is((select qual from pg_policies where schemaname = 'public' and tablename = 'passenger_requests'),
-  '(passenger_id = ( SELECT auth.uid() AS uid))', 'the policy reads the caller from auth.uid() only');
+  '((passenger_id = ( SELECT auth.uid() AS uid)) OR private.rls_pin_inviter(id))',
+  'the policy reads the caller from auth.uid() only (the inviting driver''s branch is part 3a)');
 select is((select count(*)::int from information_schema.column_privileges where table_schema = 'public'
              and table_name = 'passenger_requests' and grantee in ('authenticated', 'anon', 'PUBLIC')
              and privilege_type in ('INSERT', 'UPDATE')) + (select count(*)::int from information_schema.role_table_grants

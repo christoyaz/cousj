@@ -1,5 +1,5 @@
-// M26 for the trip's driver, wired (B28 part 4; B36 part 4c): the driver's sheet, whose requests row opens the
-// Requests tab, whose Edit trip row opens M30 (`trip/[tripId]/edit`), and whose Cancel trip row opens M31's sheet
+// M26 for the trip's driver, wired (B28 part 4; B36 part 4c; B32 M28-P5): the driver's sheet, whose requests row opens the
+// Requests tab, whose Find passengers row opens M28 (`trip/[tripId]/passengers`), whose Edit trip row opens M30 (`trip/[tripId]/edit`), and whose Cancel trip row opens M31's sheet
 // over the trip (S0-67, S0-110). The sheet reads the server's terms each time it opens; Cancel trip sends
 // cancel_trip with the reason and the acknowledgement of the terms shown (ackLate = counts_as_late), then closes
 // and the trip is read again (its Cancelled strip shows). A refusal stays in the sheet; when the terms changed
@@ -67,6 +67,9 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
           trip={trip}
           now={now}
           onRequests={() => router.push('/requests')}
+          onFindPassengers={() =>
+            router.push({ pathname: '/trip/[tripId]/passengers', params: { tripId: trip.id } })
+          }
           onEdit={() =>
             router.push({ pathname: '/trip/[tripId]/edit', params: { tripId: trip.id } })
           }

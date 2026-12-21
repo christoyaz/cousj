@@ -82,6 +82,10 @@ export interface CousjMapProps {
   /** Where the map came to rest after a move (a pan, a zoom, or the camera's own move). */
   onMoveEnd?: (center: LatLng) => void;
   ref?: Ref<CousjMapHandle>;
+  /** Draws the position dot without asking: the OS permission was given earlier (Home, 04 §4.5 rule 2). */
+  showPosition?: boolean;
+  /** The style loaded or failed to load, or its URLs are unusable: Home shows "Map unavailable" over a failure. */
+  onLoadState?: (state: 'loaded' | 'failed') => void;
   /** Asks for the member's position on the first open (the pin picker only, 05 §10.1); off by default. */
   askLocation?: boolean;
   /** Called once when the OS location grant was just given (the pin picker records its consent then). */
@@ -113,6 +117,8 @@ export function CousjMap({
   onMoveEnd,
   ref,
   askLocation = false,
+  showPosition = false,
+  onLoadState,
   onLocationGranted,
   attributionBottom,
   children,
@@ -120,7 +126,8 @@ export function CousjMap({
   testID = 'cousj-map',
 }: CousjMapProps) {
   const theme = useAppTheme();
-  const configured = useMapUrls(given === undefined);
+  const loadStateRef = useRef(onLoadState);
+  const configured = useMapUrls(given === undefined, () => loadStateRef.current?.('failed'));
   const urls = given ?? configured;
   const mapStyle = useMemo(
     () => safeStyle(urls),
@@ -136,7 +143,13 @@ export function CousjMap({
   const grantedRef = useRef(onLocationGranted);
   useEffect(() => {
     grantedRef.current = onLocationGranted;
+    loadStateRef.current = onLoadState;
   });
+  // URLs were read and cannot make a style: the same as a style that failed. While they are read there is no news.
+  const unusable = urls !== null && mapStyle === null;
+  useEffect(() => {
+    if (unusable) loadStateRef.current?.('failed');
+  }, [unusable]);
 
   // The one explainer card: every ask that needs it waits on the same answer (a second card would orphan the
   // first ask), and leaving the map answers it "Not now" so no ask waits for ever.
@@ -211,6 +224,8 @@ export function CousjMap({
             const [lng, lat] = event.nativeEvent.lngLat;
             onPress?.({ lat, lng });
           }}
+          onDidFinishLoadingMap={() => onLoadState?.('loaded')}
+          onDidFailLoadingMap={() => onLoadState?.('failed')}
           onRegionDidChange={(event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
             const { center: rest, zoom: restZoom } = event.nativeEvent;
             restingZoom.current = restZoom;
@@ -221,10 +236,12 @@ export function CousjMap({
           <Camera
             ref={camera}
             initialViewState={
-              bounds ? { bounds: [...bounds], padding } : { center: [center.lng, center.lat], zoom }
+              bounds
+                ? { bounds: [...bounds], padding }
+                : { center: [center.lng, center.lat], zoom, ...(padding ? { padding } : {}) }
             }
           />
-          {access === 'granted' && <UserLocation />}
+          {(showPosition || access === 'granted') && <UserLocation />}
           {children}
         </Map>
       )}

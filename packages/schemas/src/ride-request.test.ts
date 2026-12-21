@@ -256,6 +256,12 @@ describe('parseRideRequestAccepted', () => {
     });
   });
 
+  it("reads an invite's stale answer as an outcome (03 DL-13; 20261221100000_b32_invite_respond.sql)", () => {
+    expect(parseRideRequestAccepted({ outcome: 'invite_stale' })).toEqual({
+      outcome: 'invite_stale',
+    });
+  });
+
   it('keeps a locked price as integer minor units (X3), never a fraction or a negative', () => {
     const accepted = { outcome: 'accepted', booking_id: BOOKING };
     expect(parseRideRequestAccepted({ ...accepted, price_locked_minor: 4500 })).toEqual({

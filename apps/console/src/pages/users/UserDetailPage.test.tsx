@@ -1,0 +1,355 @@
+// C05 Users, detail (design 06 §9.5): the blocks of one member as label and value rows: identity, verified,
+// attestations, reports, reliability, blocks and staff roles. One read (it is audited as user.view). The e-mail shows
+// only when the server sent it (admin), never a member role, a place or a trip list. Queried by role and name.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { I18nextProvider } from 'react-i18next';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ConsoleClientProvider } from '../../api/client-context';
+import { consoleI18n } from '../../i18n';
+import { fakeClient, ok, refused, renderPage, type Answer, type Call } from '../reports/testing';
+
+const t = (key: string, options?: Record<string, unknown>) => consoleI18n.t(key, options);
+import { SanctionsPage } from '../sanctions/SanctionsPage';
+import { UserDetailPage } from './UserDetailPage';
+
+const ID = '00000000-0000-4000-8000-0000000000a1';
+const detail = {
+  user_id: ID,
+  display_name: 'Maya Khoury',
+  faculty: 'Faculty of Engineering',
+  account_status: 'suspended',
+  suspended_until: '2026-12-25T09:00:00+00:00',
+  active_action_id: null,
+  member_since: '2026-09-14',
+  last_sign_in: '2026-12-17',
+  verified: true,
+  verified_on: '2026-10-02',
+  attestations: {
+    age_18_plus: '2026-09-14',
+    driving: null,
+    charter: { version: 'v1', on: '2026-09-15' },
+  },
+  reports: { received: 2, filed: 1 },
+  reliability: { window_months: 12, no_shows: 1, late_cancellations: 3, late_arrivals: 2 },
+  blocks: { system_cancellations: 4 },
+  staff_roles: ['moderator'],
+};
+
+function setup(answer: (call: Call) => Answer = () => ok(detail), path = `/users/${ID}`) {
+  const { client, calls } = fakeClient(answer);
+  renderPage(
+    client,
+    [
+      { path: '/users/:id', element: <UserDetailPage /> },
+      { path: '/users', element: null },
+    ],
+    path,
+  );
+  return { calls };
+}
+
+afterEach(cleanup);
+
+const block = (name: string) => screen.findByRole('region', { name });
+
+describe('UserDetailPage', () => {
+  it('reads the member once, as admin_get_user, and names them', async () => {
+    const { calls } = setup();
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Maya Khoury');
+    expect(calls.filter((c) => c.name === 'admin_get_user')).toEqual([
+      { name: 'admin_get_user', args: { p_user_id: ID } },
+    ]);
+  });
+
+  it('shows the identity: faculty, account state with the end of a suspension, since and last sign-in', async () => {
+    setup();
+    const identity = await block('Identity');
+    expect(within(identity).getByText('Faculty of Engineering')).toBeTruthy();
+    expect(within(identity).getByText('Suspended')).toBeTruthy();
+    expect(within(identity).getByText(/25 Dec 2026/)).toBeTruthy();
+    expect(within(identity).getByText('14 Sep 2026')).toBeTruthy();
+    expect(within(identity).getByText('17 Dec 2026')).toBeTruthy();
+  });
+
+  it('says "Not given" for a missing faculty and "Never" for no sign-in, and shows no e-mail row', async () => {
+    setup(() => ok({ ...detail, faculty: null, last_sign_in: null }));
+    const identity = await block('Identity');
+    expect(within(identity).getByText('Not given')).toBeTruthy();
+    expect(within(identity).getByText('Never')).toBeTruthy();
+    expect(within(identity).queryByText('E-mail')).toBeNull();
+  });
+
+  it('shows the e-mail only when the server sent it', async () => {
+    setup(() => ok({ ...detail, email: 'maya@usj.test' }));
+    const identity = await block('Identity');
+    expect(within(identity).getByText('E-mail')).toBeTruthy();
+    expect(within(identity).getByText('maya@usj.test')).toBeTruthy();
+  });
+
+  it('shows "Verified since" with the date, or "No completed trip yet"', async () => {
+    setup();
+    expect(within(await block('Verified')).getByText('Verified since 2 Oct 2026')).toBeTruthy();
+    cleanup();
+    setup(() => ok({ ...detail, verified: false, verified_on: null }));
+    expect(within(await block('Verified')).getByText('No completed trip yet')).toBeTruthy();
+  });
+
+  it('shows each attestation with its date or "Not given", and the charter version', async () => {
+    setup();
+    const attestations = await block('Attestations');
+    expect(within(attestations).getByText('14 Sep 2026')).toBeTruthy();
+    expect(within(attestations).getByText('Version v1, accepted 15 Sep 2026')).toBeTruthy();
+    expect(within(attestations).getByText('Not given')).toBeTruthy();
+  });
+
+  it('shows the counts of reports, reliability (with its window) and blocks', async () => {
+    setup();
+    const reports = await block('Reports');
+    expect(within(reports).getByText('Received')).toBeTruthy();
+    expect(within(reports).getByText('2')).toBeTruthy();
+    const reliability = await block('Reliability');
+    expect(within(reliability).getByText('Last 12 months')).toBeTruthy();
+    expect(within(reliability).getByText('3')).toBeTruthy();
+    expect(within(reliability).getByText('Late arrivals')).toBeTruthy();
+    expect(within(reliability).getByText('2')).toBeTruthy();
+    expect(within(await block('Blocks')).getByText('4')).toBeTruthy();
+  });
+
+  it('shows the staff roles, or says there is none', async () => {
+    setup();
+    expect(within(await block('Staff roles')).getByText('Moderator')).toBeTruthy();
+    cleanup();
+    setup(() => ok({ ...detail, staff_roles: [] }));
+    expect(within(await block('Staff roles')).getByText('No staff role')).toBeTruthy();
+  });
+
+  it('links back to the search, and no longer sends the moderator to the sanctions page', async () => {
+    setup();
+    await screen.findByRole('heading', { level: 1 });
+    expect(
+      screen.getByRole('link', { name: 'Back to the member search' }).getAttribute('href'),
+    ).toBe('/users');
+    expect(screen.queryByRole('link', { name: 'Warn, suspend or ban this member' })).toBeNull();
+  });
+
+  it('says no member has this id on not_found', async () => {
+    setup(() => refused('not_found', 404));
+    expect((await screen.findByRole('alert')).textContent).toBe('No member has this id.');
+  });
+
+  it('shows the console sentence on another refusal, and no blocks', async () => {
+    setup(() => refused('forbidden', 403));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Identity' })).toBeNull();
+  });
+
+  it('reads nothing for an address that is not an id', async () => {
+    const { calls } = setup(() => ok(detail), '/users/not-an-id');
+    expect((await screen.findByRole('alert')).textContent).toBe('No member has this id.');
+    expect(calls).toEqual([]);
+  });
+
+  it('does not read the member again when the window is focused again, even after a refusal', async () => {
+    const { calls } = setup(() => refused('rate_limited', 429));
+    await screen.findByRole('alert');
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toHaveLength(1);
+  });
+
+  it('does not read the member again on coming back to the same page', async () => {
+    const { client, calls } = fakeClient(() => ok(detail));
+    const router = renderPage(
+      client,
+      [
+        { path: '/users/:id', element: <UserDetailPage /> },
+        { path: '/users', element: null },
+      ],
+      `/users/${ID}`,
+    );
+    await screen.findByRole('heading', { level: 1 });
+    await act(() => router.navigate('/users'));
+    await act(() => router.navigate(`/users/${ID}`));
+    await screen.findByRole('heading', { level: 1 });
+    expect(calls.filter((c) => c.name === 'admin_get_user')).toHaveLength(1);
+  });
+
+  it('does not retry a refused read, with the console\u2019s own query defaults', async () => {
+    const { client, calls } = fakeClient(() => refused('forbidden', 403));
+    const router = createMemoryRouter([{ path: '/users/:id', element: <UserDetailPage /> }], {
+      initialEntries: [`/users/${ID}`],
+    });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <I18nextProvider i18n={consoleI18n}>
+          <ConsoleClientProvider client={client}>
+            <RouterProvider router={router} />
+          </ConsoleClientProvider>
+        </I18nextProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('alert');
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    expect(calls).toHaveLength(1);
+  });
+
+  describe('the Decide panel', () => {
+    const ACTION = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+    const REASON = 'Asked a rider for cash twice.';
+    const active = { ...detail, account_status: 'active', suspended_until: null, staff_roles: [] };
+    const preview = {
+      trips_cancelled: 2,
+      bookings_cancelled: 3,
+      passengers_affected: 2,
+      series_affected: 1,
+      held_amount_returned_minor: 0,
+      suggested: 'suspend_7d',
+    };
+    const applied = {
+      action_id: ACTION,
+      action: 'warn',
+      ends_at: null,
+      status: 'active',
+      trips_cancelled: 0,
+      bookings_cancelled: 0,
+      reports_actioned: 0,
+    };
+    const answers =
+      (over: Record<string, (call: Call) => Answer> = {}) =>
+      (call: Call): Answer => {
+        const table: Record<string, (call: Call) => Answer> = {
+          admin_get_user: () => ok(active),
+          admin_preview_sanction: () => ok(preview),
+          ...over,
+        };
+        const answer = table[call.name];
+        if (answer === undefined) throw new Error(`unexpected call ${call.name}`);
+        return answer(call);
+      };
+    const named = (calls: Call[], name: string) => calls.filter((c) => c.name === name);
+    const panel = () => screen.findByRole('region', { name: 'Decide' });
+    const dialog = (name: string) => screen.getByRole('dialog', { name });
+    const reasonBox = () => screen.getByRole('textbox', { name: t('console.reason.label') });
+
+    it('sits beside the blocks and reads the member once: no second user.view read for the panel', async () => {
+      const { calls } = setup(answers());
+      const decide = await panel();
+      expect(
+        within(decide).getByRole('radio', { name: t('console.sanctions.step.warn') }),
+      ).toBeTruthy();
+      await waitFor(() => expect(named(calls, 'admin_preview_sanction')).toHaveLength(1));
+      expect(named(calls, 'admin_get_user')).toHaveLength(1);
+    });
+
+    it('warns with no report ids, shows what was done, and reads the member again', async () => {
+      let reads = 0;
+      const { calls } = setup(
+        answers({
+          admin_get_user: () => ok({ ...active, display_name: `Maya ${String(++reads)}` }),
+          admin_apply_sanction: () => ok(applied),
+        }),
+      );
+      await screen.findByRole('heading', { level: 1, name: 'Maya 1' });
+      const warn = t('console.sanctions.button.warn');
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('region', { name: 'Decide' })).getByRole('button', {
+            name: warn,
+          }),
+        ).toHaveProperty('disabled', false),
+      );
+      fireEvent.click(
+        within(screen.getByRole('region', { name: 'Decide' })).getByRole('button', { name: warn }),
+      );
+      fireEvent.change(reasonBox(), { target: { value: REASON } });
+      fireEvent.click(
+        within(dialog(warn)).getByRole('button', { name: t('console.sanctions.confirm.warn') }),
+      );
+      const status = await screen.findByRole('status');
+      expect(status.textContent).toContain(t('console.sanctions.done.warn'));
+      expect(named(calls, 'admin_apply_sanction')[0]?.args).toMatchObject({
+        p_user_id: ID,
+        p_action: 'warn',
+        p_report_ids: [],
+      });
+      await screen.findByRole('heading', { level: 1, name: 'Maya 2' });
+      expect(named(calls, 'admin_get_user')).toHaveLength(2);
+    });
+
+    it('lifts the standing suspension with the action id this read carries', async () => {
+      const { calls } = setup(
+        answers({
+          admin_get_user: () => ok({ ...detail, active_action_id: ACTION, staff_roles: [] }),
+          admin_lift_sanction: () =>
+            ok({ action_id: ID, lifts_action_id: ACTION, status: 'active', suspended_until: null }),
+        }),
+      );
+      const lift = await screen.findByRole('button', { name: t('console.sanctions.lift.button') });
+      fireEvent.click(lift);
+      fireEvent.change(reasonBox(), { target: { value: 'Mistaken identity, confirmed.' } });
+      fireEvent.click(
+        within(dialog(t('console.sanctions.lift.title'))).getByRole('button', {
+          name: t('console.sanctions.lift.confirm'),
+        }),
+      );
+      await waitFor(() => expect(named(calls, 'admin_lift_sanction')).toHaveLength(1));
+      expect(named(calls, 'admin_lift_sanction')[0]?.args).toMatchObject({
+        p_moderation_action_id: ACTION,
+        p_reason: 'Mistaken identity, confirmed.',
+      });
+    });
+
+    it('offers no step for a banned, deleting or deleted account, and reads no preview', async () => {
+      for (const status of ['banned', 'deleting', 'deleted']) {
+        cleanup();
+        const { calls } = setup(
+          answers({ admin_get_user: () => ok({ ...active, account_status: status }) }),
+        );
+        const decide = await panel();
+        expect(within(decide).getByText(t('console.sanctions.member.closed'))).toBeTruthy();
+        expect(within(decide).queryByRole('radio')).toBeNull();
+        expect(named(calls, 'admin_preview_sanction')).toHaveLength(0);
+      }
+    });
+
+    it('reads the member again on coming back after a step was recorded on the Sanctions page', async () => {
+      const { client, calls } = fakeClient(answers({ admin_apply_sanction: () => ok(applied) }));
+      const router = renderPage(
+        client,
+        [
+          { path: '/users/:id', element: <UserDetailPage /> },
+          { path: '/sanctions', element: <SanctionsPage /> },
+        ],
+        `/users/${ID}`,
+      );
+      await screen.findByRole('heading', { level: 1, name: 'Maya Khoury' });
+      await act(() => router.navigate(`/sanctions?user=${ID}`));
+      const warn = t('console.sanctions.button.warn');
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: warn })).toHaveProperty('disabled', false),
+      );
+      fireEvent.click(screen.getByRole('button', { name: warn }));
+      fireEvent.change(reasonBox(), { target: { value: REASON } });
+      fireEvent.click(
+        within(dialog(warn)).getByRole('button', { name: t('console.sanctions.confirm.warn') }),
+      );
+      await screen.findByRole('status');
+      const before = named(calls, 'admin_get_user').length;
+      await act(() => router.navigate(`/users/${ID}`));
+      await screen.findByRole('heading', { level: 1, name: 'Maya Khoury' });
+      await waitFor(() => expect(named(calls, 'admin_get_user').length).toBeGreaterThan(before));
+    });
+
+    it('shows no panel while the member cannot be read', async () => {
+      setup(() => refused('forbidden', 403));
+      await screen.findByRole('alert');
+      expect(screen.queryByRole('region', { name: 'Decide' })).toBeNull();
+    });
+  });
+});

@@ -2,10 +2,12 @@
 // them all. A tap on a pin gives that campus's id (M22 opens with it chosen). It draws no other member's point,
 // route or position (05 M11 P1, P5), and, like every map, it is hidden from screen readers.
 import { fireEvent, screen } from '@testing-library/react-native';
+import { createRef } from 'react';
 import { renderWithI18n } from '../../test/render';
 import type { MapLocationPorts } from '../map-location';
 import type { MapUrls } from '../map-style';
 import { CampusesMap } from '../CampusesMap';
+import type { CousjMapHandle } from '../CousjMap';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -20,11 +22,25 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   return {
     Map: (props: Record<string, unknown>) => <View testID="maplibre-map" {...props} />,
     Camera: (props: Record<string, unknown>) => <View testID="maplibre-camera" {...props} />,
-    UserLocation: () => null,
+    UserLocation: () => <View testID="maplibre-user-location" />,
     Images: (props: Record<string, unknown>) => <View testID="maplibre-images" {...props} />,
     GeoJSONSource: named('source:'),
     Layer: named('layer:'),
     LocationManager: { requestPermissions: jest.fn() },
+  };
+});
+// The config read is the real one unless a test gives its answer: `mockNoConfig` makes it answer "none usable".
+let mockNoConfig = false;
+jest.mock('../map-config', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    ...jest.requireActual<object>('../map-config'),
+    useMapUrls: (_enabled: boolean, onNone?: () => void) => {
+      useEffect(() => {
+        if (mockNoConfig) onNone?.();
+      }, [onNone]);
+      return null;
+    },
   };
 });
 jest.mock('../../lib/supabase', () => ({
@@ -101,6 +117,25 @@ describe('CampusesMap', () => {
     expect(camera().bounds).toBeUndefined();
   });
 
+  it('opens on the focus: the rounded area with its campus, centred, zoom 9 to 13, and no bounds', async () => {
+    await render({ focus: { area: { lat: 33.84, lng: 35.88 }, campus: CST.at } });
+    const view = camera();
+    expect(view.bounds).toBeUndefined();
+    const [lng, lat] = view.center as number[];
+    expect(lng).toBeCloseTo((35.88 + 35.5632) / 2, 4);
+    expect(lat).toBeCloseTo((33.84 + 33.8653) / 2, 3);
+    expect(view.zoom as number).toBeGreaterThanOrEqual(9);
+    expect(view.zoom as number).toBeLessThanOrEqual(13);
+  });
+
+  it('draws the position dot only when told the permission was given earlier, and never asks', async () => {
+    await render();
+    expect(screen.queryByTestId('maplibre-user-location', HIDDEN)).toBeNull();
+    await screen.unmount();
+    await render({ showPosition: true });
+    expect(screen.getByTestId('maplibre-user-location', HIDDEN)).toBeTruthy();
+  });
+
   it('gives the tapped campus id, and ignores a tap that is not on a pin', async () => {
     const onSelect = jest.fn();
     await render({ onSelect });
@@ -113,6 +148,40 @@ describe('CampusesMap', () => {
       nativeEvent: { features: [{ properties: { code: 'CST' } }] },
     });
     expect(onSelect.mock.calls).toEqual([['csh-id']]);
+  });
+
+  it('gives the screen the camera handle, for the zoom buttons', async () => {
+    const handle = createRef<CousjMapHandle>();
+    await render({ ref: handle });
+    expect(handle.current?.zoomBy).toEqual(expect.any(Function));
+  });
+
+  it('tells when the style loaded or failed, and when the URLs cannot make one', async () => {
+    const onLoadState = jest.fn();
+    await render({ onLoadState });
+    const map = screen.getByTestId('maplibre-map', HIDDEN);
+    await fireEvent(map, 'didFailLoadingMap');
+    await fireEvent(map, 'didFinishLoadingMap');
+    expect(onLoadState.mock.calls).toEqual([['failed'], ['loaded']]);
+    await screen.unmount();
+    const unusable = jest.fn();
+    await render({
+      onLoadState: unusable,
+      urls: { ...URLS, tilesUrl: 'ftp://tiles.example.test' },
+    });
+    expect(unusable.mock.calls).toEqual([['failed']]);
+  });
+
+  it('tells when the map config could not be read, which draws no map at all', async () => {
+    mockNoConfig = true;
+    try {
+      const onLoadState = jest.fn();
+      await render({ onLoadState, urls: undefined });
+      expect(onLoadState.mock.calls[0]).toEqual(['failed']);
+      expect(screen.queryByTestId('maplibre-map', HIDDEN)).toBeNull();
+    } finally {
+      mockNoConfig = false;
+    }
   });
 
   it('is hidden from screen readers', async () => {

@@ -1,5 +1,109 @@
 # 07 · Run the console
 
-> Sources: design 06 (TODO(docs): 09 §9.2 names no section). Written at: B52 (draft), B107 (complete).
+> Sources: design 06 §3 (stack), §4 (sign-in, MFA), §6.2 (the Caddy headers), §7.1 to §7.3 (environments, build, CI) and §9 (pages); the root `package.json` scripts `console:dev`, `console:build` and `e2e:console`; `apps/console/package.json`, `vite.config.ts`, `.env.example`, `public/config.js`, `src/router.tsx`, `src/config.ts`, `src/boot/PublicConfigGate.tsx`; `infra/caddy/console-local.Caddyfile` and `sites/console.caddy`; `tools/e2e-console.ts`; `supabase/seed/demo.json`; `supabase/config.toml`, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete).
 
-TODO(docs): run the console.
+**Draft status.** Written from the code and the scripts. Neither the dev server nor `pnpm e2e:console` was run for this chapter, so no address, timing or screen below comes from a run unless it says so. Statements that depend on a run say UNVERIFIED; what the code does not do yet says NOT BUILT.
+
+**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser and see its shell, its environment badge and the pages that exist. You **cannot sign in to it yet**: the sign-in, callback, MFA and sign-out pages of design 06 §4 are not on `main` (NOT BUILT; they are the B19 steps still open). The pages behind the shell read staff-only data through `admin.*` calls, so without a sign-in they have nothing to show. Section 7.5 says what that means for you.
+
+## 7.1 What the console is
+
+The CoUSJ staff console is a web application for moderators and administrators (design 06 §1.1): reports, contests, users, sanctions and staff. It is React 19 with Vite, in `apps/console`. It never writes to a table directly: it calls the server's `admin_*` functions only, and keeps no token or personal data in browser storage (design 06 §2). Members never use it; the app (chapter 06) is their side.
+
+The pages that exist in the code today are the shell (top bar, environment badge, a "Menu" button under 1024 px wide), the Overview at `/`, Reports (`/reports`, `/reports/:id`), Contests (`/contests`, `/contests/:id`), Sanctions (`/sanctions`), Staff (`/staff`) and Users (`/users`, `/users/:id`), and a "Page not found" for everything else (`apps/console/src/router.tsx`). The sidebar has **no entries yet**: the shell's own header comment says the menu and the staff member's name arrive with the sign-in steps. The other pages of design 06 §9 (campuses, calendar, rules, settings, audit log, pricing, wallet and the rest) are not written (NOT BUILT).
+
+## 7.2 Before you start
+
+- The backend runs (chapter 04) and has the demo data if you want staff accounts to exist (chapter 05).
+- `pnpm install` has run (chapter 02). The console needs nothing else installed.
+- The console needs **two public values** and one label from your local stack. They are written in plain text into the page, so they are never secrets (chapter 03, section 3.5):
+
+| Name                            | Local value                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------- |
+| `VITE_API_URL`                  | the stack's API address, `http://127.0.0.1:54321`                               |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | the stack's publishable key (`sb_publishable_…`), from `supabase status -o env` |
+| `VITE_APP_ENV`                  | `local`                                                                         |
+
+Put them in `apps/console/.env` (git ignores every `.env`; only the `.env.example` is committed), or in the shell you start Vite from. `VITE_IDP_END_SESSION_URLS` may stay empty locally: only sign-out uses it. A secret key, a legacy JWT or a plain-HTTP address on any label other than `local` is refused at start-up, and the error names the variable and never prints its value (`apps/console/src/config.ts`).
+
+`apps/console/public/config.js` is an empty stub locally. On a host, `deploy.sh` replaces it with the host's public values, and those win over the build's (design 06 §7.2); that is the deployment guide's business, not yours.
+
+## 7.3 Run it with the dev server
+
+```text
+pnpm console:dev
+```
+
+This starts Vite for `@cousj/console`. Vite's default port is 5173 and Vite picks the next free one when it is taken; the design lists `http://localhost:5173` for this mode (design 06 §7.1), and the terminal prints the address it really used. Open that address.
+
+What to expect, from the code (UNVERIFIED until a run):
+
+1. A blank page for a moment, then the shell. The console reads `get_public_config()` from the stack **before** it draws anything (`PublicConfigGate`): it needs the stack to be up. While it waits, the only thing on the page is a status line for screen readers ("Loading the console"). It waits at most 10 seconds.
+2. The top bar says "CoUSJ Console" and an environment badge that reads "LOCAL".
+3. Any address the router does not know shows "Page not found", also on a reload: the single-page fallback is Vite's.
+
+The dev server runs **without** the Content Security Policy (design 06 §7.1). It is for working on the pages, not for judging the console's security headers; section 7.4 does that.
+
+## 7.4 Run it as staging serves it
+
+```text
+pnpm console:build
+```
+
+builds `dist/` in three steps (design 06 §7.2): `vite build`, then `inject-nonce.mjs` (which turns the `CSP_NONCE` placeholder into Caddy's per-request nonce), then `check-dist.mjs`, which fails the build if `dist/index.html` has an inline script or any file of `dist/` holds a secret key, a `service_role` word or a JWT. The built page is a **template for Caddy**: opening `dist/index.html` directly, or serving it with a plain file server, leaves the nonce placeholder (`{{placeholder "http.request.uuid"}}`) unrendered in the page.
+
+The way the repository serves the built console is its own end-to-end test:
+
+```text
+pnpm e2e:console
+```
+
+(`pnpm e2e:console -- <Playwright arguments>` passes arguments on). The script (`tools/e2e-console.ts`):
+
+1. reads **only** the API address and the publishable key from `supabase status -o env`, and refuses anything but a stack on this machine (`127.0.0.1` or `localhost`); it stops with "start the local stack first (pnpm dev:up)" when no stack answers;
+2. runs `pnpm console:build` with those two values and `VITE_APP_ENV=local`;
+3. starts Caddy in a Docker container named `cousj-console-e2e` (the image pinned by digest in `infra/compose/images.lock`, host networking, `dist/` mounted read-only) with the site block that staging uses (`infra/caddy/sites/console.caddy`), on **port 8088**, with `CSP_UPGRADE` empty so the page may call the plain-HTTP local API;
+4. runs Playwright (`apps/console/e2e`) against `http://localhost:8088/`, and then removes the container, printing its log first when a test failed.
+
+Two spec files exist today (plus a shared helper, `fixtures.ts`): the response headers of design 06 §6.2 and the per-response nonce (`headers.spec.ts`), and the shell: it starts after `get_public_config()`, a deep link shows "Page not found", the menu opens under 1024 px, the "service unavailable" screen with Retry, nothing in browser storage and no cookie (`shell.spec.ts`). The helper (`fixtures.ts`) gives the specs an axe accessibility check and a listener for CSP violations on the pages they open. The pull-request runs use Chromium; `CONSOLE_E2E_BROWSERS` (a comma list of `chromium`, `firefox`, `webkit`) picks others, and the nightly run uses all three (design 09 §5.2).
+
+Two things to know before you try it:
+
+- **Playwright's browsers** are not installed by `pnpm install`. CI installs them with `pnpm --filter @cousj/console exec playwright install --with-deps <browsers>`; the repository has no local instruction beyond that line, so on your machine run the same command once (UNVERIFIED locally; `--with-deps` installs system packages and needs the right to do so on Linux).
+- **Host networking** is how the container reaches the stack on `127.0.0.1`. It is the Linux behaviour CI relies on; whether Docker Desktop on Windows gives the container the same view is UNVERIFIED.
+
+No script keeps the Caddy-served console running for you to browse: the test removes it when it ends (NOT BUILT; a person who wants to click through the production headers needs a staging host, deployment guide chapter 07).
+
+## 7.5 Signing in: not possible yet, and what is ready for it
+
+Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin.whoami()` decides between the console, `/no-access` and `/mfa`. **None of those pages is in `router.tsx`** (NOT BUILT). The pieces that exist are the storage rule (`consoleAuthStorage`: the session lives in memory only; only the PKCE verifier uses `sessionStorage`) and the start-up configuration check. Without a sign-in, the staff pages cannot load their data and show whatever their error state is (UNVERIFIED: no one ran them signed out).
+
+What is already prepared on the database side:
+
+- The demo data gives two **staff** accounts, both fictitious (`supabase/seed/demo.json`, `packages/test-fixtures/personas.json`): `lina.fares@demo.usj.test`, a **moderator**, and `joseph.chahine@demo.usj.test`, an **administrator**. They exist only after `pnpm demo:reset --target local` (chapter 05). Their password in the local Keycloak realm is the one all demo personas share, `cousj-demo`, which is fictitious and works only against your own stack (`tools/keycloak/realm.ts`).
+- **MFA.** Staff calls need a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`; a missing setting counts as on (design 06 §4.5). The enrolment page is NOT BUILT, so a signed-in local staff member could not pass it today.
+- **The redirect allow-list.** Design 06 §4.1 says the local stack's allow-list must gain `http://localhost:5173/auth/callback` and `http://localhost:8088/auth/callback`. `supabase/config.toml`'s `additional_redirect_urls` holds only `https://127.0.0.1:3000` and the app's `cousj-dev://auth/callback` today, so a console sign-in would be refused until the sign-in step adds them. It is a change to the sign-in configuration and belongs to that step.
+
+When the sign-in lands, this section is rewritten with the real steps; until then, treat the console as something you can build, serve and test, not something you can use.
+
+## 7.6 Check it
+
+| Command                             | What it proves                                                                                                                                                   |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm console:build`                | the console compiles and the build assertions of design 06 §7.2 hold                                                                                             |
+| `pnpm --filter @cousj/console test` | the unit and component tests (Vitest with coverage: the tests under `apps/console/src` and the build-script tests under `apps/console/scripts`); no stack needed |
+| `pnpm e2e:console`                  | the built console behind Caddy, against your running stack (section 7.4)                                                                                         |
+
+Chapter 08 lists all the test commands and what each needs (still being written as this chapter is drafted).
+
+## 7.7 When it does not work
+
+| You see                                                       | Cause and fix                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A blank page that never fills in                              | A `VITE_*` value is missing or wrong: start-up throws `Invalid build-time configuration: <names>` and the page stays empty. Open the browser's developer console to read it (chapter 03, section 3.5). The error never prints a value. Design 06 §4.6 promises a full-page "Console configuration error"; that screen is NOT BUILT. |
+| "Service unavailable" and a Retry button                      | `get_public_config()` did not answer within 10 seconds: the stack is down, or `VITE_API_URL` points elsewhere. `pnpm dev:doctor`, then `pnpm dev:up` (chapter 04).                                                                                                                                                                  |
+| `e2e:console: start the local stack first (pnpm dev:up)`      | `supabase status` failed: no stack is running.                                                                                                                                                                                                                                                                                      |
+| `e2e:console: the API is not the local stack on this machine` | The reported API address is not `127.0.0.1` or `localhost`. The harness refuses to build against any other stack.                                                                                                                                                                                                                   |
+| Port 8088 or 5173 is taken                                    | Chapter 09, section 9.2.                                                                                                                                                                                                                                                                                                            |
+
+More in chapter 09.

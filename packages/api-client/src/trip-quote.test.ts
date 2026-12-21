@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   quoteInsert,
+  quoteInvite,
+  quoteInviteForRequest,
   quotePin,
   quotePublish,
   type PinQuoteInput,
@@ -389,5 +391,119 @@ describe('quotePin', () => {
       error: { code: 'unknown', params: {}, hint: null },
     });
     expect(JSON.stringify(result)).not.toContain('secret-text');
+  });
+});
+
+// Mode invite (B32 part 4): the quote of an invite for a pin, by the inviting driver or by the pin's owner.
+const inviteAnswer = {
+  quote_id: '6f0c1c52-8a57-4d0e-9a52-0d5d3a1f7b88',
+  expires_at: '2026-12-21T05:20:00.000Z',
+  route_version: 3,
+  detour_s: 120,
+  pickup_window: { from: '2026-12-21T05:29:00.000Z', to: '2026-12-21T05:33:00.000Z' },
+  arrival_at: '2026-12-21T05:50:00.000Z',
+  latest_arrival_at: '2026-12-21T06:00:00+00:00',
+  breaks_promise: false,
+  late_by_s: 0,
+  estimated: false,
+};
+const tripId = '9a0c1c52-8a57-4d0e-9a52-0d5d3a1f7b99';
+const pinId = 'ab0c1c52-8a57-4d0e-9a52-0d5d3a1f7baa';
+
+describe('quoteInvite', () => {
+  it('sends only the mode, the trip and the pin, and parses the answer', async () => {
+    const { client, calls } = fake(() => ({ data: inviteAnswer, error: null }));
+    const signal = new AbortController().signal;
+    const result = await quoteInvite(client, { tripId, passengerRequestId: pinId }, signal);
+    expect(result.error).toBeNull();
+    expect(result.data).toMatchObject({
+      quoteId: inviteAnswer.quote_id,
+      routeVersion: 3,
+      detourS: 120,
+      pickupWindow: inviteAnswer.pickup_window,
+      arrivalAt: inviteAnswer.arrival_at,
+      latestArrivalAt: inviteAnswer.latest_arrival_at,
+      breaksPromise: false,
+      lateByS: 0,
+      estimated: false,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.name).toBe('trip-quote');
+    expect(calls[0]?.signal).toBe(signal);
+    expect(calls[0]?.body).toStrictEqual({
+      mode: 'invite',
+      trip_id: tripId,
+      passenger_request_id: pinId,
+    });
+  });
+
+  it.each([
+    [404, 'not_found', '{"field":"passenger_request_id"}', { field: 'passenger_request_id' }],
+    [409, 'invalid_state', null, {}],
+    [409, 'route_changed', '{"field":"trip_id"}', { field: 'trip_id' }],
+    [409, 'trip_full', '{"trip_id":"x"}', { trip_id: 'x' }],
+    [409, 'seat_unavailable', null, {}],
+    [
+      400,
+      'invalid_input',
+      '{"field":"passenger_request_id","rule":"no_match"}',
+      { field: 'passenger_request_id', rule: 'no_match' },
+    ],
+    [400, 'pin_off_road', '{"field":"pin"}', { field: 'pin' }],
+    [429, 'rate_limited', null, {}],
+  ] as const)('reads a %i %s refusal', async (status, code, details, params) => {
+    const body = JSON.stringify({
+      code: `PT${String(status)}`,
+      message: code,
+      details,
+      hint: `errors.${code}`,
+    });
+    const { client } = fake(failure(status, body));
+    expect(
+      await quoteInvite(
+        client,
+        { tripId, passengerRequestId: pinId },
+        new AbortController().signal,
+      ),
+    ).toStrictEqual({ data: null, error: { code, params, hint: `errors.${code}` } });
+  });
+
+  it('refuses an answer that does not parse', async () => {
+    const { client } = fake(() => ({ data: { ...inviteAnswer, detour_s: -1 }, error: null }));
+    const result = await quoteInvite(
+      client,
+      { tripId, passengerRequestId: pinId },
+      new AbortController().signal,
+    );
+    expect(result.data).toBeNull();
+    expect(result.error).not.toBeNull();
+  });
+});
+
+describe('quoteInviteForRequest', () => {
+  it("sends only the mode and the invite's request id, and parses the same answer", async () => {
+    const { client, calls } = fake(() => ({ data: inviteAnswer, error: null }));
+    const signal = new AbortController().signal;
+    const result = await quoteInviteForRequest(client, requestId, signal);
+    expect(result.error).toBeNull();
+    expect(result.data).toMatchObject({ quoteId: inviteAnswer.quote_id, detourS: 120 });
+    expect(calls[0]?.signal).toBe(signal);
+    expect(calls[0]?.body).toStrictEqual({ mode: 'invite', request_id: requestId });
+  });
+
+  it('reads a not_found refusal', async () => {
+    const body = JSON.stringify({
+      code: 'PT404',
+      message: 'not_found',
+      details: '{"field":"request_id"}',
+      hint: 'errors.not_found',
+    });
+    const { client } = fake(failure(404, body));
+    expect(
+      await quoteInviteForRequest(client, requestId, new AbortController().signal),
+    ).toStrictEqual({
+      data: null,
+      error: { code: 'not_found', params: { field: 'request_id' }, hint: 'errors.not_found' },
+    });
   });
 });

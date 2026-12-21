@@ -9,10 +9,9 @@ import {
   adminDismissReport,
   adminEscalateReport,
   adminReopenReport,
-  adminWhoami,
   type ReportDetail,
 } from '@cousj/api-client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
@@ -20,6 +19,7 @@ import { ReadFailure, unwrap } from '../../api/read-failure';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
+import { useStaff } from '../../auth/useStaff';
 
 // Long enough for a slow link, short enough that a stuck call frees the dialog.
 const CALL_LIMIT_MS = 20_000;
@@ -30,20 +30,6 @@ const CALLS = {
   escalate: adminEscalateReport,
   reopen: adminReopenReport,
 } as const;
-
-/** The caller as the page needs them: their id and whether they hold the admin role (a hint; the server decides). Undefined while it loads, null when it cannot be read. */
-function useStaff() {
-  const client = useConsoleClient();
-  const query = useQuery({
-    queryKey: ['whoami'],
-    staleTime: 5 * 60_000,
-    queryFn: async ({ signal }) => unwrap(await adminWhoami(client, signal)),
-  });
-  if (query.isError) return null;
-  return query.data === undefined
-    ? undefined
-    : { id: query.data.userId, admin: query.data.roles.includes('admin') };
-}
 
 /** What the server would take for this state and role: moderators dismiss or escalate in review; admins the rest. */
 function actionsFor(status: ReportDetail['status'], admin: boolean): readonly Action[] {

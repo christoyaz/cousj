@@ -8,7 +8,11 @@ import { useTripTopic } from '../useTripTopic';
 const TRIP = '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f';
 const OTHER = '0b5a3c1e-7d2f-4e8a-9c6b-1f2e3d4c5b6a';
 
-type Handlers = { onUpdated: (u: unknown) => void; onStatus: (s: 'joined' | 'lost') => void };
+type Handlers = {
+  onUpdated: (u: unknown) => void;
+  onRosterChanged: (r: unknown) => void;
+  onStatus: (s: 'joined' | 'lost') => void;
+};
 const mockUnsubscribe = jest.fn();
 const mockSubscribe = jest.fn<{ unsubscribe: () => void } | null, [unknown, string, Handlers]>();
 let mockEffect: (() => void | (() => void)) | undefined;
@@ -76,6 +80,16 @@ describe('useTripTopic', () => {
     await act(() => handlers().onUpdated(update));
     await act(() => handlers().onUpdated({ ...update, editSeq: 5 }));
     expect(onChanged).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the trip again on each roster.changed, for a seat that came or went', async () => {
+    const onChanged = jest.fn();
+    await renderHook(() => useTripTopic(TRIP, onChanged));
+    await act(() => focus());
+    await act(() => handlers().onRosterChanged({ tripId: TRIP }));
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    await act(() => blur());
+    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it('reads the trip again each time the topic joins: the first join and every join after a loss', async () => {

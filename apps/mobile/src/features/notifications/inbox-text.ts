@@ -230,6 +230,11 @@ export function inboxText(
     case 'request.created':
       if (member === undefined) return plain;
       return { ...plain, title: t('notifications.request.created.title', { name: member }) };
+    case 'request.withdrawn':
+      // 03 §3.20: a driver's withdrawn invite reaches the passenger as request.withdrawn with ctx kind 'invite'.
+      return ctx['kind'] === 'invite'
+        ? { ...plain, title: t('notifications.invite.withdrawn.title') }
+        : plain;
     case 'invite.accepted':
       if (member === undefined) return plain;
       return { ...plain, title: t('notifications.invite.accepted.title', { name: member }) };

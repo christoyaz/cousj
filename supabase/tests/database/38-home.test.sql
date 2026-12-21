@@ -64,9 +64,11 @@ $$;
 -- An invite from U-DRV to U-INV on T2, pending, from a public corner.
 create function pg_temp.invite(p_expires interval) returns text
 language sql stable as $$
-  select format($s$insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, scope, pickup_point,
+  -- From R1's pin (B32 part 3a: a pending invite comes from a pin).
+  select format($s$insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, scope, passenger_request_id, pickup_point,
       pickup_label, status, expires_at) values ('invite', 'a2800000-0000-4000-8000-000000000002', %L, %L,
-      'occurrence', 'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit', 'pending', now() + %L::interval)$s$,
+      'occurrence', 'a3200000-0000-4000-8000-000000000001', 'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit',
+      'pending', now() + %L::interval)$s$,
     pg_temp.uid('U-INV'), pg_temp.uid('U-DRV'), p_expires)
 $$;
 

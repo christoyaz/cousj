@@ -5,6 +5,7 @@
 // A coordinate is held for one call, then dropped: never stored, never logged, never in an error (08 L-1).
 // Wiring into Start trip (M36) and the passenger's side are later parts.
 import { openLiveChannel, type LiveChannel } from '@cousj/api-client';
+import type { LiveEnded } from '@cousj/schemas';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
@@ -29,7 +30,8 @@ export interface LiveSession {
 
 /** What the task takes from outside, so tests need no phone and no network. */
 export interface LiveTaskPorts {
-  openChannel: (topic: string) => Promise<LiveChannel>;
+  /** `onEnded` is the task's listener for the live.ended the database sends on the topic (see `onLiveEnded`). */
+  openChannel: (topic: string, onEnded?: (ended: LiveEnded) => void) => Promise<LiveChannel>;
   eta: () => LiveEta;
   copy: () => { title: string; body: string };
   refreshAuth?: () => Promise<void>;
@@ -48,6 +50,31 @@ interface Active {
 }
 
 let active: Active | undefined;
+const endedListeners = new Set<(sessionId: string) => void>();
+
+/**
+ * Tells `listener` the id of a session whose topic carried live.ended (02 §7.2) while the task runs: the id is the
+ * server's word, so the listener judges it (is it the session shared on now?). Returns the way to take it back.
+ * Nothing is sent after the task stopped, and a listener that throws harms neither the task nor the others.
+ */
+export function onLiveEnded(listener: (sessionId: string) => void): () => void {
+  endedListeners.add(listener);
+  return () => {
+    endedListeners.delete(listener);
+  };
+}
+
+/** The handler every channel of the task gets: one live.ended goes to the listeners while sharing is on. */
+function emitLiveEnded(ended: LiveEnded): void {
+  if (active === undefined) return;
+  for (const listener of [...endedListeners]) {
+    try {
+      listener(ended.sessionId);
+    } catch {
+      // a listener's own fault: the others still hear it, nothing is logged
+    }
+  }
+}
 /** Counts stops: a start that finds it moved while it joined was stopped meanwhile and must not go on. */
 let generation = 0;
 /** Counts switches: of two overlapping `switchLiveTopic` calls only the last one may take the channel. */
@@ -55,7 +82,7 @@ let switchCount = 0;
 
 function defaultPorts(): LiveTaskPorts {
   return {
-    openChannel: (topic) => openLiveChannel(getSupabase(), topic),
+    openChannel: (topic, onEnded) => openLiveChannel(getSupabase(), topic, onEnded),
     eta: () => ({ stops: [], src: 'model' }),
     copy: () => ({
       title: appI18n.t('live.service.title'),
@@ -100,7 +127,7 @@ async function send(current: Active, fix: Fix): Promise<void> {
   let used = current.channel;
   try {
     if (used === undefined) {
-      const opened = await ports.openChannel(topic);
+      const opened = await ports.openChannel(topic, emitLiveEnded);
       if (active !== current || current.session.topic !== topic) {
         // sharing stopped, or moved to a new topic, while the join ran
         await opened.close();
@@ -176,7 +203,7 @@ export async function startLiveSharing(
   checkSession(session);
   await stopLiveSharing();
   const started = generation;
-  const channel = await ports.openChannel(session.topic);
+  const channel = await ports.openChannel(session.topic, emitLiveEnded);
   if (generation !== started) {
     await channel.close().catch(() => undefined); // stopped, or started again, while the join ran
     return;
@@ -239,7 +266,7 @@ export async function switchLiveTopic(session: LiveSession): Promise<void> {
   // move. Joining it again would hand back the channel already joined and never settle.
   if (session.topic === current.session.topic) return;
   const mine = ++switchCount;
-  const next = await current.ports.openChannel(session.topic);
+  const next = await current.ports.openChannel(session.topic, emitLiveEnded);
   if (active !== current || mine !== switchCount) {
     // stopped meanwhile, or a later switch was asked for: this channel is not wanted
     await next.close().catch(() => undefined);

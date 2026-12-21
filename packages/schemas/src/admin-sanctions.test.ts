@@ -46,6 +46,7 @@ describe('parseSanctionMember', () => {
       account_status: 'suspended',
       suspended_until: AT,
       active_action_id: ACTION,
+      staff_roles: ['moderator'],
       email: 'maya@demo.usj.test',
     };
     expect(parseSanctionMember(answer)).toEqual({
@@ -54,7 +55,24 @@ describe('parseSanctionMember', () => {
       account_status: 'suspended',
       suspended_until: AT,
       active_action_id: ACTION,
+      staff_roles: ['moderator'],
     });
+  });
+
+  it('keeps the staff roles, and refuses an answer without them or with a malformed list', () => {
+    const base = {
+      user_id: ID,
+      display_name: 'Maya Khoury',
+      account_status: 'active',
+      suspended_until: null,
+    };
+    expect(parseSanctionMember({ ...base, staff_roles: [] })?.staff_roles).toEqual([]);
+    expect(
+      parseSanctionMember({ ...base, staff_roles: ['admin', 'moderator'] })?.staff_roles,
+    ).toEqual(['admin', 'moderator']);
+    expect(parseSanctionMember(base)).toBeNull();
+    expect(parseSanctionMember({ ...base, staff_roles: 'admin' })).toBeNull();
+    expect(parseSanctionMember({ ...base, staff_roles: [1] })).toBeNull();
   });
 
   it('reads the standing sanction as null when there is none or the key is absent', () => {
@@ -63,6 +81,7 @@ describe('parseSanctionMember', () => {
       display_name: 'Maya Khoury',
       account_status: 'active',
       suspended_until: null,
+      staff_roles: [],
     };
     expect(parseSanctionMember({ ...base, active_action_id: null })?.active_action_id).toBeNull();
     expect(parseSanctionMember(base)?.active_action_id).toBeNull();
@@ -76,6 +95,7 @@ describe('parseSanctionMember', () => {
         display_name: 'Maya Khoury',
         account_status: 'active',
         suspended_until: null,
+        staff_roles: [],
       })?.suspended_until,
     ).toBeNull();
     expect(parseSanctionMember({ user_id: ID, account_status: 'active' })).toBeNull();

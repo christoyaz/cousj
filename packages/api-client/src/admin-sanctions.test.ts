@@ -48,7 +48,13 @@ describe('adminSearchMembers', () => {
 describe('adminGetMember and adminPreviewSanction', () => {
   it('read one member and preview one step', async () => {
     const member = fake(
-      ok({ user_id: ID, display_name: 'Maya K', account_status: 'active', suspended_until: null }),
+      ok({
+        user_id: ID,
+        display_name: 'Maya K',
+        account_status: 'active',
+        suspended_until: null,
+        staff_roles: [],
+      }),
     );
     expect((await adminGetMember(member.client, ID, signal)).data?.display_name).toBe('Maya K');
     expect(member.calls[0]).toMatchObject({ name: 'admin_get_user', args: { p_user_id: ID } });

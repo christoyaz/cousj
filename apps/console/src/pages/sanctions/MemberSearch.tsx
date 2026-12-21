@@ -30,6 +30,8 @@ export function MemberSearch({
     enabled: submitted !== null,
     // One search per submit: the server rate limits it, so it is never repeated by a refocus.
     staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     retry: false,
     queryFn: async ({ signal }) =>
       unwrap(await adminSearchMembers(client, submitted as NonNullable<typeof submitted>, signal)),

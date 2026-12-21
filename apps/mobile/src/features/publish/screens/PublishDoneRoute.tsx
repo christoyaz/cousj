@@ -1,8 +1,9 @@
 // M21 wired (05 M21, S0-103; B28 part 2b): what `(app)/publish/done.tsx` shows for the trip M20 published.
 // Done opens the trip's page (M26); Add the return trip, after a trip to the campus, starts M16 again from the
 // campus to the same point on the same day, the time empty (form.ts's returnTripForm). A weekly trip says so; its
-// Done opens its first trip, or My trips when its series has no date inside the horizon yet (B29). Find passengers waits
-// for M28 (B32), and the notifications sheet over this page for B25.
+// Done opens its first trip, or My trips when its series has no date inside the horizon yet (B29). Find passengers
+// now opens M28 (B32 M28-P5) on top of the trip's page, so its Back lands there; a series with no trip yet has no
+// such button. The notifications sheet over this page waits for B25.
 import { useRouter } from 'expo-router';
 import { returnTripForm } from '../form';
 import { usePublishDraft } from '../PublishDraftProvider';
@@ -23,6 +24,14 @@ export function PublishDoneRoute() {
       direction={form.direction}
       campus={campus}
       repeat={form.repeat}
+      onFindPassengers={
+        tripId === null
+          ? undefined
+          : () => {
+              router.replace(`/trip/${tripId}`);
+              router.push({ pathname: '/trip/[tripId]/passengers', params: { tripId } });
+            }
+      }
       onAddReturn={() => {
         dispatch({ type: 'replace', form: returnTripForm(form) });
         setPublished(null);

@@ -151,6 +151,38 @@ services:
     # (tools/checks/stack-parity.ts; 01 §6.5).
     image: supabase/postgres:17.12.0.002@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
     profiles: [core]
+    # Compose replaces a command, never merges it, so upstream's flags are repeated here (config_file, and
+    # log_min_messages=fatal). The Postgres log settings are 01 §14.1 and AR-7:
+    # - log_parameter_max_length and _on_error = 0, and auto_explain.log_parameter_max_length = 0 (the image
+    #   preloads auto_explain, which prints bind values on its own setting): no bind value reaches a log line;
+    # - auto_explain.log_min_duration = -1: the image preloads auto_explain with a 10 s threshold, and a plan it
+    #   logs shows a bound value inline (`Filter: (email = 'x'::text)`), whatever its parameter limit says;
+    # - log_min_duration_statement = 1000: a query slower than a second is logged;
+    # - log_statement = ddl: the image's postgresql.conf already says so, and it is not set here;
+    # - log_min_messages stays fatal here: the entrypoint starts the temporary init server with these flags, and
+    #   the init scripts run as postgres with the database password in `ALTER USER ... PASSWORD '...'`, which
+    #   ddl logging would write at any level below fatal (shown on the pinned image, B16a). deploy.sh raises it to
+    #   `log` for the postgres database after the init, so only sessions log (slow queries, DDL); the server's
+    #   own LOG lines (checkpoints, workers) stay off. The image sets log_statement=none for supabase_admin,
+    #   supabase_auth_admin and supabase_storage_admin, whose statements may hold a password.
+    # compose-guard fails when a setting is missing or different, when log_statement is set here to anything but
+    # ddl, or when upstream sets another flag that this command lacks.
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - log_min_messages=fatal
+      - -c
+      - log_min_duration_statement=1000
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+      - -c
+      - auto_explain.log_parameter_max_length=0
+      - -c
+      - auto_explain.log_min_duration=-1
     volumes:
       - ${COUSJ_DATA_DIR:?}/db:/var/lib/postgresql/data:Z
     logging: *logging
@@ -173,9 +205,11 @@ services:
       api-gw:
         condition: service_healthy
     ports:
-      # The only public ports (01 §5.4.3). TCP only: HTTP/3 is off (protocols h1 h2, 01 §7.4).
-      - 0.0.0.0:80:80
-      - 0.0.0.0:443:443
+      # The only public ports (01 §5.4.3). TCP only: HTTP/3 is off (protocols h1 h2, 01 §7.4). EDGE_BIND_ADDRESS
+      # names the one address of this host that serves them (the isolated network behind USJ's WAF, 01 §7.4);
+      # empty means every address, as on staging. In the http mode nothing listens on 443.
+      - ${EDGE_BIND_ADDRESS:-0.0.0.0}:80:80
+      - ${EDGE_BIND_ADDRESS:-0.0.0.0}:443:443
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     security_opt: ['no-new-privileges:true']
@@ -183,6 +217,14 @@ services:
       PUBLIC_BASE_DOMAIN: ${PUBLIC_BASE_DOMAIN:?}
       ACME_EMAIL: ${ACME_EMAIL:-}
       TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
+      # `-on` only when the list above is not empty: it picks sites/trusted-proxies-on.caddy, so with an
+      # empty list the Caddyfile has no trusted_proxies line (01 §7.2). Derived here, never in the host file.
+      CADDY_TRUSTED_PROXIES: ${TRUSTED_PROXY_CIDRS:+-on}
+      # How TLS ends (01 §7.4): acme (Caddy's automatic HTTPS, the default), files (STI's certificate from
+      # $COUSJ_DATA_DIR/certs) or http (plain HTTP from the WAF on an isolated network). The site scheme is
+      # derived from it by lib/common.sh's compose(), which sets EDGE_SITE_SCHEME to http:// for http only.
+      EDGE_TLS_MODE: ${EDGE_TLS_MODE:-acme}
+      EDGE_SITE_SCHEME: ${EDGE_SITE_SCHEME:-}
       EDGE_RATE_AUTH_PER_MIN: ${EDGE_RATE_AUTH_PER_MIN:-}
       EDGE_RATE_REALTIME_PER_MIN: ${EDGE_RATE_REALTIME_PER_MIN:-}
       EDGE_RATE_API_PER_MIN: ${EDGE_RATE_API_PER_MIN:-}
@@ -195,6 +237,8 @@ services:
       - ../caddy/sites:/etc/caddy/sites:ro
       - ${COUSJ_DATA_DIR:?}/caddy:/data
       - ${COUSJ_DATA_DIR:?}/caddy-config:/config
+      # STI's certificate and key for EDGE_TLS_MODE=files (fullchain.pem, privkey.pem); read-only, never in the repo.
+      - ${COUSJ_DATA_DIR:?}/certs:/certs:ro
       - ${COUSJ_DATA_DIR:?}/console:/srv/console:ro
       - ${COUSJ_DATA_DIR:?}/tiles:/srv/tiles:ro
       - ${COUSJ_DATA_DIR:?}/www:/srv/www:ro

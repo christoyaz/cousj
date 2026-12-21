@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import {
   LIVE_TASK,
   activeLiveSessionId,
+  onLiveEnded,
   startLiveSharing,
   stopLiveSharing,
   switchLiveTopic,
@@ -571,5 +572,90 @@ describe('stop and switch', () => {
     expect(activeLiveSessionId()).toBe(SESSION_2);
     await stopLiveSharing();
     expect(activeLiveSessionId()).toBeUndefined();
+  });
+});
+
+describe('live.ended on the session topic', () => {
+  /** Ports whose channels keep the handler the task hands to openChannel, so a test can fire it. */
+  function listening() {
+    const channels: MockChannel[] = [];
+    const handlers: Array<{
+      topic: string;
+      onEnded: ((e: { sessionId: string }) => void) | undefined;
+    }> = [];
+    const p: LiveTaskPorts = {
+      ...ports(),
+      openChannel: jest.fn((topic: string, onEnded?: (e: { sessionId: string }) => void) => {
+        handlers.push({ topic, onEnded });
+        const c = channel();
+        channels.push(c);
+        return Promise.resolve(c);
+      }),
+    };
+    return { p, handlers, channels };
+  }
+
+  it('hands the task listener to every channel it joins: the first, a switch, and a later one', async () => {
+    const { p, handlers } = listening();
+    await startLiveSharing(session(), p);
+    await switchLiveTopic(session(SESSION_2));
+    expect(handlers.map((h) => h.topic)).toEqual([`live:${SESSION}`, `live:${SESSION_2}`]);
+    expect(handlers.every((h) => typeof h.onEnded === 'function')).toBe(true);
+  });
+
+  it('tells each registered listener which session ended, until it is taken back', async () => {
+    const { p, handlers } = listening();
+    await startLiveSharing(session(), p);
+    const heard: string[] = [];
+    const off = onLiveEnded((id) => heard.push(id));
+    handlers[0]?.onEnded?.({ sessionId: SESSION });
+    expect(heard).toEqual([SESSION]);
+    off();
+    handlers[0]?.onEnded?.({ sessionId: SESSION });
+    expect(heard).toEqual([SESSION]);
+  });
+
+  it('gives the task listener to the channel a send reopens after a failed one', async () => {
+    const { p, handlers, channels } = listening();
+    await startLiveSharing(session(), p);
+    expect(handlers).toHaveLength(1);
+    const heard: string[] = [];
+    const off = onLiveEnded((id) => heard.push(id));
+    // the first channel's send fails, so the task drops it; the next due fix joins a new one
+    const first = channels[0];
+    if (first === undefined) throw new Error('no first channel');
+    first.failing = true;
+    await deliver(fixAt(33.9));
+    now = 31_000;
+    await deliver(fixAt(33.91, 10, now));
+    expect(handlers).toHaveLength(2);
+    handlers[1]?.onEnded?.({ sessionId: SESSION });
+    expect(heard).toEqual([SESSION]);
+    off();
+  });
+
+  it('says nothing for an event that arrives after the task stopped', async () => {
+    const { p, handlers } = listening();
+    await startLiveSharing(session(), p);
+    const heard: string[] = [];
+    const off = onLiveEnded((id) => heard.push(id));
+    await stopLiveSharing();
+    handlers[0]?.onEnded?.({ sessionId: SESSION });
+    expect(heard).toEqual([]);
+    off();
+  });
+
+  it('survives a listener that throws', async () => {
+    const { p, handlers } = listening();
+    await startLiveSharing(session(), p);
+    const heard: string[] = [];
+    const off1 = onLiveEnded(() => {
+      throw new Error('boom');
+    });
+    const off2 = onLiveEnded((id) => heard.push(id));
+    expect(() => handlers[0]?.onEnded?.({ sessionId: SESSION })).not.toThrow();
+    expect(heard).toEqual([SESSION]);
+    off1();
+    off2();
   });
 });

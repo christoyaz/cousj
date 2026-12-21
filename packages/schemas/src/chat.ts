@@ -218,8 +218,9 @@ const page = z.object({
 
 const sent = z.object({ message_id: messageId, created_at: timestamp });
 const read = z.object({ read_at: timestamp });
-// private.broadcast's row_id: the event carries the id and nothing else.
-const created = z.strictObject({ message_id: messageId });
+// private.broadcast's row_id: the event carries the id and nothing else, bar Realtime's own `id` (a UUID it adds to
+// every broadcast it delivers), which is let through and dropped.
+const created = z.strictObject({ id: z.uuid().optional(), message_id: messageId });
 
 function toConversation(c: z.infer<typeof thread>): Conversation {
   const m = c.last_message;

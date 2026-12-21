@@ -3,8 +3,11 @@
 // is the server's way to tell the driver's app, after a roster change, to start a session on a new topic.
 import { describe, expect, it, vi } from 'vitest';
 import {
+  createClient,
+  getOwnLiveSession,
   startLiveSession,
   subscribeLiveRestart,
+  type Database,
   type LiveRestartChannel,
   type LiveRestartClient,
   type LiveRestartHandlers,
@@ -159,6 +162,17 @@ describe('subscribeLiveRestart', () => {
     expect(onRestart.mock.calls).toEqual([[{ sessionId: session }]]);
   });
 
+  it('hears the event as Realtime delivers it, with the message id it adds', () => {
+    const fake = topicClient();
+    const onRestart = vi.fn();
+    subscribeLiveRestart(fake.client, uid, { ...quiet(), onRestart });
+    fake.send({
+      event: 'live.restart',
+      payload: { id: 'f6c6d68a-749b-492a-a10f-f4afcf86e844', session_id: session },
+    });
+    expect(onRestart.mock.calls).toEqual([[{ sessionId: session }]]);
+  });
+
   it('tells when the topic is joined, the first time and after each loss, and only then', () => {
     const fake = topicClient();
     const onJoined = vi.fn();
@@ -216,5 +230,71 @@ describe('subscribeLiveRestart', () => {
       removeChannel: vi.fn(),
     };
     expect(() => subscribeLiveRestart(client, uid, quiet())?.unsubscribe()).not.toThrow();
+  });
+});
+
+describe('getOwnLiveSession', () => {
+  const row = {
+    id: session,
+    driver_id: uid,
+    expires_at: started.expires_at,
+    ended_at: null,
+    end_reason: null,
+  };
+  type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  const client = (fetch: Fetch) =>
+    createClient<Database>('http://127.0.0.1:54321', 'publishable-key-placeholder', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch },
+    });
+  const serve =
+    (body: unknown, status = 200, urls: string[] = []): Fetch =>
+    (request) => {
+      urls.push(request instanceof Request ? request.url : request.toString());
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    };
+  const read = (fetch: Fetch, signal = new AbortController().signal) =>
+    getOwnLiveSession(client(fetch), { sessionId: session, driverId: uid }, signal);
+
+  it("selects the driver's own row of the session, its columns only, as a table read", async () => {
+    const urls: string[] = [];
+    expect(await read(serve([row], 200, urls))).toEqual({
+      data: { status: 'active', sessionId: session, expiresAt: row.expires_at },
+      error: null,
+    });
+    expect(urls).toHaveLength(1);
+    const url = new URL(urls[0] ?? '');
+    expect(url.pathname).toBe('/rest/v1/live_sessions');
+    expect(url.searchParams.get('select')).toBe('id,driver_id,expires_at,ended_at,end_reason');
+    expect(url.searchParams.get('id')).toBe(`eq.${session}`);
+    expect(url.searchParams.get('driver_id')).toBe(`eq.${uid}`);
+    expect(url.searchParams.get('limit')).toBe('1');
+  });
+
+  it('reads an ended row as ended and no row as missing', async () => {
+    const ended = { ...row, ended_at: '2026-12-19T08:00:00+00:00', end_reason: 'cap' };
+    expect((await read(serve([ended]))).data).toMatchObject({ status: 'ended', endReason: 'cap' });
+    expect(await read(serve([]))).toEqual({ data: { status: 'missing' }, error: null });
+  });
+
+  it('is an error, never a state, for a malformed answer, a refusal or an abort', async () => {
+    const unknown = { code: 'unknown', params: {}, hint: null };
+    expect(await read(serve([{ ...row, id: trip }]))).toEqual({ data: null, error: unknown });
+    expect(await read(serve({ code: 'PGRST301', message: 'JWT expired' }, 401))).toEqual({
+      data: null,
+      error: unknown,
+    });
+    const controller = new AbortController();
+    controller.abort();
+    const aborted: Fetch = () =>
+      Promise.reject(new DOMException('This operation was aborted', 'AbortError'));
+    const result = await read(aborted, controller.signal);
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe('timeout');
   });
 });

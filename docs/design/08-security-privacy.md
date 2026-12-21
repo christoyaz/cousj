@@ -872,6 +872,7 @@ APP-CONCEPT: the driver's live position is shown on the in-app map to everyone i
 | Max pending requests per passenger | 5 | `request.max_pending_per_passenger` [03 §1.6] |
 | Requests created per passenger per day | 20 | `request.max_created_per_day` [03 §1.6] |
 | Max pending invites per trip | 8 | `invite.max_pending_per_trip` [03 §1.6] |
+| Max pending invites per invited passenger (*as built Fri 18 Dec 2026, B32 part 3a; Claude's call*) | 5 | `invite.max_pending_per_passenger` (new) |
 | Invites created per driver per day | 20 | `invite.max_created_per_day` (new) |
 | One pending request or invite per (passenger, trip) | — | `duplicate_request` [03 §1.3] |
 | After a decline, no new request or invite between the same two members | 7 days | `request.decline_cooldown_days` (new) |

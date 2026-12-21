@@ -1,8 +1,8 @@
 // M21, the Published page (05 M21, S0-103; the S7-Published F0 board): a white page, the pale-teal disc with
 // the teal check (good news), "Your trip is published" (the page's header), the trip in one line ("Tue 15 Dec ·
 // To CST Mar Roukoz"), then at the bottom Find passengers now (filled, M28), Add the return trip (outlined; only
-// after a trip to the campus) and Done (a text button, M26). An action whose screen is not built yet has no
-// handler and is not drawn (05 M12: a dead link is not allowed): Find passengers now waits for M28 (B32). The
+// after a trip to the campus) and Done (a text button, M26). An action without a handler is not drawn
+// (05 M12: a dead link is not allowed): Find passengers now has none for a series with no trip yet. The
 // one-day line is the trip title's (`trip.title.*`); the weekly line ("…, then every Monday · To CST") is a repeating trip's (B29).
 // The first-publish notifications sheet (S0-78) belongs to the push lane (B25) and is drawn over this page by
 // the route. The disc is the 64 dp avatar size: the tokens have no 72 dp size (notes as built).
@@ -23,7 +23,7 @@ export interface PublishedScreenProps {
   campus: string;
   /** A weekly trip: the line says "then every Monday" (05 S0-103). */
   repeat?: boolean;
-  /** Opens M28; absent until M28 exists. */
+  /** Opens M28; absent when there is no trip to search for yet. */
   onFindPassengers?: () => void;
   /** Opens M16 for the trip back; offered only after a trip to the campus. */
   onAddReturn?: () => void;
