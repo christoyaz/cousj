@@ -302,3 +302,20 @@ describe('ReportSheet, the words', () => {
     ).toBeOnTheScreen();
   });
 });
+
+describe('ReportSheet, when the conversation is attached (B39 part 3b)', () => {
+  const LINE = `Your messages with ${NAME} are attached to this report.`;
+
+  it('says so on step 2 only, beside the moderator line', async () => {
+    await renderWithI18n(<ReportSheet {...props({ conversationAttached: true })} />);
+    expect(screen.queryByText(LINE)).toBeNull();
+    await openStep2('Other');
+    expect(screen.getByText(LINE)).toBeOnTheScreen();
+  });
+
+  it('says nothing about a conversation when none is attached (the default)', async () => {
+    await renderWithI18n(<ReportSheet {...props()} />);
+    await openStep2('Other');
+    expect(screen.queryByText(LINE)).toBeNull();
+  });
+});

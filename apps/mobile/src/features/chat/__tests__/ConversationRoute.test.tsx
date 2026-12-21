@@ -6,6 +6,7 @@
 import type { Conversation, Message } from '@cousj/schemas';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import type { ReportOutcome, ReportSendStatus, ReportSubmission } from '../../safety';
 import type { ConversationQuery } from '../conversation-queries';
 import { ConversationRoute } from '../screens/ConversationRoute';
 
@@ -39,6 +40,21 @@ const mockHook = {
   loadOlder: jest.fn(),
 };
 const mockUseConversation = jest.fn<ConversationQuery, [string, boolean]>();
+
+// The report's call is the safety feature's (useReportMember has its own suite): a fake with its state.
+const mockReportHook: {
+  status: ReportSendStatus;
+  submit: jest.Mock<Promise<ReportOutcome | null>, [string, ReportSubmission]>;
+  reset: jest.Mock;
+} = {
+  status: 'idle',
+  submit: jest.fn<Promise<ReportOutcome | null>, [string, ReportSubmission]>(),
+  reset: jest.fn(),
+};
+jest.mock('../../safety', () => ({
+  ...jest.requireActual<object>('../../safety'),
+  useReportMember: () => mockReportHook,
+}));
 jest.mock('../conversation-queries', () => ({
   useConversation: (id: string, focused: boolean) => ({
     query: mockUseConversation(id, focused),
@@ -120,6 +136,8 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   mockParams.conversationId = ID;
   mockRouter.canGoBack.mockReturnValue(true);
+  mockReportHook.status = 'idle';
+  mockReportHook.submit.mockResolvedValue('sent');
 });
 
 afterEach(() => {
@@ -242,7 +260,7 @@ describe('ConversationRoute: M42', () => {
     expect(screen.queryByLabelText('Message')).toBeNull();
   });
 
-  it('the header opens the person card and the trip; Back leaves; More opens the person card, which holds Report and Block', async () => {
+  it('the header opens the person card and the trip; Back leaves', async () => {
     reads();
     await renderWithI18n(<ConversationRoute />);
     await fireEvent.press(screen.getByRole('button', { name: /Karim Haddad/ }));
@@ -251,8 +269,6 @@ describe('ConversationRoute: M42', () => {
       nativeEvent: { actionName: 'openTrip' },
     });
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/trip/${TRIP}`);
-    await fireEvent.press(screen.getByRole('button', { name: 'More' }));
-    expect(mockRouter.push).toHaveBeenLastCalledWith(`/person/${KARIM}`);
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(mockRouter.back).toHaveBeenCalled();
   });
@@ -294,5 +310,96 @@ describe('ConversationRoute: M42', () => {
     await renderWithI18n(<ConversationRoute />);
     expect(mockUseConversation).toHaveBeenLastCalledWith('', true);
     expect(screen.getByTestId('not-found')).toBeOnTheScreen();
+  });
+});
+
+describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, DS-08)', () => {
+  const openReport = async () => {
+    await fireEvent.press(screen.getByRole('button', { name: 'More' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Report Karim Haddad' }));
+  };
+
+  it('⋯ opens the menu over the chat, not the person card', async () => {
+    reads();
+    await renderWithI18n(<ConversationRoute />);
+    expect(screen.queryByRole('button', { name: 'Report Karim Haddad' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByRole('button', { name: 'Report Karim Haddad' })).toBeOnTheScreen();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Report Karim Haddad' })).toBeNull();
+  });
+
+  it('Report opens the sheet for the other member, in full name, with the conversation said to be attached', async () => {
+    reads();
+    await renderWithI18n(<ConversationRoute />);
+    await openReport();
+    expect(screen.getByRole('header', { name: 'Report Karim Haddad' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Report Karim Haddad' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Asked for cash or more money' }));
+    expect(
+      screen.getByText('Your messages with Karim Haddad are attached to this report.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('Send report sends the category, the note and the block to the hook with the member id, then confirms with a snackbar and closes', async () => {
+    reads();
+    await renderWithI18n(<ConversationRoute />);
+    await openReport();
+    await fireEvent.press(screen.getByRole('button', { name: 'Asked for cash or more money' }));
+    await fireEvent.changeText(screen.getByLabelText('Add details (optional)'), '  Cash, please  ');
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+    expect(mockReportHook.submit).toHaveBeenCalledWith(KARIM, {
+      category: 'asked_for_cash_or_fare',
+      note: 'Cash, please',
+      alsoBlock: false,
+    });
+    expect(await screen.findByText('Report sent.')).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Report Karim Haddad' })).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sent_blocked', 'Report sent. Karim Haddad is blocked.'],
+    ['sent_block_failed', "Report sent, but Karim Haddad couldn't be blocked."],
+  ] as const)('says %s in its own words', async (outcome, text) => {
+    reads();
+    mockReportHook.submit.mockResolvedValue(outcome);
+    await renderWithI18n(<ConversationRoute />);
+    await openReport();
+    await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Also block Karim Haddad' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+    expect(mockReportHook.submit).toHaveBeenCalledWith(KARIM, {
+      category: 'other',
+      note: null,
+      alsoBlock: true,
+    });
+    expect(await screen.findByText(text)).toBeOnTheScreen();
+  });
+
+  it('a failed send keeps the sheet open with the error, and reopening starts clean', async () => {
+    reads();
+    mockReportHook.submit.mockResolvedValue('failed');
+    mockReportHook.status = 'error';
+    await renderWithI18n(<ConversationRoute />);
+    await openReport();
+    await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+    expect(screen.getByText("Couldn't send your report. Try again.")).toBeOnTheScreen();
+    expect(screen.queryByText('Report sent.')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(mockReportHook.reset).toHaveBeenCalled();
+  });
+
+  it('a second tap on Send while the first runs sends nothing (the hook answers null) and changes nothing', async () => {
+    reads();
+    mockReportHook.submit.mockResolvedValue(null);
+    await renderWithI18n(<ConversationRoute />);
+    await openReport();
+    await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+    expect(screen.queryByText('Report sent.')).toBeNull();
+    expect(screen.getByRole('header', { name: 'Other' })).toBeOnTheScreen();
   });
 });
