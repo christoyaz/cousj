@@ -43,6 +43,23 @@ function report(status: string, assigned: unknown = null) {
   };
 }
 
+const MEMBER = {
+  user_id: MAYA.user_id,
+  display_name: MAYA.display_name,
+  account_status: 'active',
+  suspended_until: null,
+  staff_roles: [] as string[],
+  active_action_id: null,
+};
+const PREVIEW = {
+  trips_cancelled: 0,
+  bookings_cancelled: 0,
+  passengers_affected: 0,
+  series_affected: 0,
+  held_amount_returned_minor: 0,
+  suggested: 'warn',
+};
+
 function whoami(roles: string[]) {
   return {
     user_id: ME.user_id,
@@ -73,6 +90,9 @@ function setup(
   const { client, calls } = fakeClient((call) => {
     if (call.name === 'admin_whoami') return ok(whoami(roles));
     if (call.name === 'admin_get_report') return ok(current);
+    // The Warn section (ReportSanction) reads the member for a report in review; these tests are about the Decide panel.
+    if (call.name === 'admin_get_user') return ok(MEMBER);
+    if (call.name === 'admin_preview_sanction') return ok(PREVIEW);
     const args = call.args as { p_assignee?: string | null };
     const answer = act(call);
     if (answer !== null) return answer;

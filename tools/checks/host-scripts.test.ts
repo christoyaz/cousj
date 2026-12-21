@@ -1217,6 +1217,69 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(written).toBeLessThan(calls.indexOf(`smoke ${a}`));
   });
 
+  it('installs a guard on the tenant row so that every later start of Realtime leaves it private (B16c)', () => {
+    // Realtime upserts the tenant realtime-dev with upstream's defaults at every start, also outside a deploy (a crash,
+    // a reboot). A BEFORE INSERT OR UPDATE trigger on the row forces the values, so no start can undo them.
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const sql = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    const guard =
+      sql.match(/create or replace function _realtime\.cousj_tenant_guard\(\)[\s\S]*?\$\$;/)?.[0] ??
+      '';
+    expect(guard).toContain('returns trigger');
+    expect(guard).toContain("set search_path = ''");
+    expect(guard).toContain('new.private_only := true');
+    for (const column of [
+      'max_concurrent_users',
+      'max_events_per_second',
+      'max_joins_per_second',
+      'max_bytes_per_second',
+      'max_channels_per_client',
+    ]) {
+      expect(guard).toMatch(new RegExp(`new\\.${column} := `));
+    }
+    // The limits are the trigger's arguments (psql variables, never string-built SQL).
+    expect(sql).toMatch(
+      /drop trigger if exists cousj_tenant_guard on _realtime\.tenants;\s*create trigger cousj_tenant_guard\s+before insert or update on _realtime\.tenants\s+for each row when \(new\.external_id = 'realtime-dev'\)\s+execute function _realtime\.cousj_tenant_guard\(:'users', :'events', :'joins', :'bytes', :'channels'\);/,
+    );
+    // One statement run installs the guard and writes the row, after the last start of Realtime, before the smoke test.
+    const calls = readFileSync(h.log, 'utf8');
+    expect(calls.match(/TENANT-ROW-WRITTEN/g)).toHaveLength(1);
+    expect(sql.indexOf('cousj_tenant_guard()')).toBeLessThan(
+      sql.indexOf('update _realtime.tenants'),
+    );
+  });
+
+  it('installs the guard and writes the row in one transaction, so a bad value leaves no trigger (B16c)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    expect(h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir }).status).toBe(0);
+    const sql = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    const start = sql.indexOf('create or replace function _realtime.cousj_tenant_guard');
+    const end = sql.indexOf('smoke', start);
+    const block = sql.slice(start - 20, end > 0 ? end : undefined);
+    expect(block).toMatch(/begin;\s*create or replace function _realtime\.cousj_tenant_guard/);
+    expect(block).toMatch(/end \$\$;\s*commit;/);
+  });
+
+  it('refuses a Realtime limit that is not an int4 before it touches the database tenant row', () => {
+    const repo = origin();
+    const bad = JSON.parse(read('infra/realtime/tenant.json')) as {
+      environments: { staging: { tenant: Record<string, number> } };
+    };
+    bad.environments.staging.tenant['max_events_per_second'] = 99999999999;
+    const a = repo.commit('A', { 'infra/realtime/tenant.json': JSON.stringify(bad) });
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('the staging limits could not be read');
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('cousj_tenant_guard');
+  });
+
   it('stops with its own message, and starts nothing, when psql cannot read the Realtime tables', () => {
     const repo = origin();
     const a = repo.commit('A');
@@ -1806,6 +1869,7 @@ esac`;
 sql="\${@: -1}"
 case "$sql" in
   *private_only*) echo t ;;
+  *cousj_tenant_guard*) echo "\${FAKE_GUARD:-1}" ;;
   *app.env*) echo staging ;;
   *has_schema_privilege*) echo 0 ;;
   # The log-settings query also names auto_explain.log_parameter_max_length, so it is matched first.
@@ -1869,6 +1933,25 @@ esac`;
     expect(out).toContain('FAIL idp /admin/ answers');
     expect(out).toContain('FAIL pg_net is open to members');
     expect(out).toContain('smoke: 3 check(s) failed');
+  });
+
+  // B16c: Realtime seeds its tenant again at every start; the trigger that keeps the row private must be there.
+  it('fails when the trigger that keeps the Realtime tenant private is missing or switched off', () => {
+    for (const count of ['0', '']) {
+      const h = host(stagingEnv(), {
+        curl: healthyCurl(),
+        docker: healthyDocker.replace('"${FAKE_GUARD:-1}"', `"${count}"`),
+      });
+      const { status, out } = h.run('smoke.sh');
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL Realtime tenant guard trigger is missing or off');
+    }
+    const healthy = host(stagingEnv(), { curl: healthyCurl(), docker: healthyDocker }).run(
+      'smoke.sh',
+    );
+    expect(healthy.out).toContain(
+      'PASS Realtime tenant stays private across restarts (guard trigger on)',
+    );
   });
 
   // 01 §14.1, AR-7: the running Postgres, not only the compose file, must keep bind values out of its logs.
@@ -2184,8 +2267,14 @@ describe('bootstrap-host.sh (01 §5.4; runbook steps 5 to 9)', { timeout: RUN_MS
       id: `if [ "$1" = -u ]; then echo "\${FAKE_UID:-0}"; exit 0; fi
 if [ "$1" = -nG ]; then echo "\${FAKE_GROUPS:-deploy}"; exit 0; fi
 [ -e "${marks}/user-$1" ]`,
-      getent: `echo "ubuntu:x:1000:1000::${prefix}/home/ubuntu:/bin/bash"`,
-      adduser: `echo "adduser $*" >> "${log}"; touch "${marks}/user-\${!#}"`,
+      // `getent group NAME` answers for the groups in FAKE_EXISTING_GROUPS (Google's Ubuntu image already has `admin`).
+      getent: `if [ "$1" = group ]; then [[ " \${FAKE_EXISTING_GROUPS:-} " == *" $2 "* ]]; exit; fi
+echo "ubuntu:x:1000:1000::${prefix}/home/ubuntu:/bin/bash"`,
+      // The real adduser refuses a new user whose own group already exists, unless it is told --ingroup.
+      adduser: `if [[ " \${FAKE_EXISTING_GROUPS:-} " == *" \${!#} "* && "$*" != *--ingroup* ]]; then
+  echo "adduser: The group already exists." >&2; exit 1
+fi
+echo "adduser $*" >> "${log}"; touch "${marks}/user-\${!#}"`,
       usermod: `echo "usermod $*" >> "${log}"`,
       chown: `echo "chown $*" >> "${log}"`,
       'apt-get': `echo "apt-get $*" >> "${log}"`,
@@ -2466,6 +2555,30 @@ if [ "$1" = -nG ]; then echo "\${FAKE_GROUPS:-deploy}"; exit 0; fi
     const { status, out } = old.run(good(old), { FAKE_COMPOSE: '2.24.3' });
     expect(status).toBe(1);
     expect(out).toContain('Docker Compose 2.24.4 or later is needed');
+  });
+
+  it('makes an account whose group already exists with --ingroup (Google\u2019s Ubuntu image has a group admin)', () => {
+    // Found on the real staging host (21 Dec 2026): `adduser admin` stops with "The group `admin' already exists".
+    const b = boot();
+    const first = b.run(good(b), { FAKE_EXISTING_GROUPS: 'admin' });
+    expect(first.status, first.out).toBe(0);
+    const calls = b.calls();
+    expect(calls).toContain('adduser --disabled-password --gecos  --ingroup admin admin');
+    expect(calls).toContain('adduser --disabled-password --gecos  deploy');
+    expect(calls.filter((c) => c.includes('--ingroup'))).toHaveLength(1);
+    // A re-run finds both accounts and adds nobody.
+    expect(b.run(good(b), { FAKE_EXISTING_GROUPS: 'admin' }).status).toBe(0);
+    expect(b.calls().filter((c) => c.startsWith('adduser'))).toHaveLength(2);
+  });
+
+  it('refuses to take over an existing group deploy (it could carry sudo rights or other members)', () => {
+    const b = boot();
+    const { status, out } = b.run(good(b), { FAKE_EXISTING_GROUPS: 'deploy admin' });
+    expect(status).toBe(1);
+    expect(out).toContain('a group deploy already exists');
+    expect(b.calls().filter((c) => c.includes('deploy deploy') || c.endsWith(' deploy'))).toEqual(
+      [],
+    );
   });
 
   it('refuses a deploy account that is in the sudo or docker group', () => {
