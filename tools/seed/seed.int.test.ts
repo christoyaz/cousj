@@ -4,7 +4,7 @@
 // transaction that is rolled back, so the local database keeps what it had.
 import { describe, expect, it } from 'vitest';
 import { psql } from '../security/db.ts';
-import { beirutClock, demoSql } from './seed.ts';
+import { beirutClock, demoPlan, demoSql } from './seed.ts';
 
 // The seed is dated from the moment it runs, as `pnpm demo:reset` dates it, since the helpers read its rows
 // against the database's own clock (`now()`): a fixed date here ran out when the 7-day suspension it gives
@@ -21,6 +21,17 @@ const TODAY = 'd2300000-0000-4000-8000-000000000003';
 const T1 = 'a2800000-0000-4000-8000-000000000001';
 const MAYA_RIDE = 'd2300000-0000-4000-8000-000000000016';
 const CSH_TRIP = 'd2300000-0000-4000-8000-000000000006';
+
+/**
+ * Whether today's trip, Karim's, leaves on a Monday in Beirut. It departs a few minutes after the reset (220 s), so
+ * for a reset in the last minutes of a Sunday or a Monday it is already on the next day: the weekday is that of the
+ * trip's own departure, never of the reset instant.
+ */
+const todayLeavesOnMonday = (reset: Date): boolean => {
+  const today = demoPlan(reset).trips.find((t) => t.id === TODAY);
+  if (today === undefined) throw new Error('the demo plan has no TODAY trip');
+  return beirutClock(today.departureAt).weekday === 1;
+};
 
 /** Karim's scheduled trips to a campus that leave on a Monday (Beirut); `butToday` leaves out today's trip. */
 const karimMondays = (butToday = false): string => `(select count(*) from public.trips
@@ -156,7 +167,7 @@ function seriesProblems(now: Date): string[] {
                 and tstzrange(a.departure_at, a.window_end_at) && tstzrange(b.departure_at, b.window_end_at)))`,
     now,
   ) as SeriesDay;
-  const monday = beirutClock(now.toISOString()).weekday === 1;
+  const monday = todayLeavesOnMonday(now);
   const bad: string[] = [];
   const expectEqual = (name: string, got: unknown, want: unknown): void => {
     if (JSON.stringify(got) !== JSON.stringify(want))
@@ -296,16 +307,19 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
     // Today's trip departs 220 s after the reset and is Karim's: on a Monday (Beirut) it is the one Monday trip he
     // holds, and nothing else of his is on a Monday (T1 and T2 skip Mondays, his series run Tuesday to Friday).
     const now = new Date();
-    const monday = beirutClock(now.toISOString()).weekday === 1;
+    const monday = todayLeavesOnMonday(now);
     expect(
-      seeded(`select json_build_object(
+      seeded(
+        `select json_build_object(
         'profile', (select value #>> '{}' from public.app_settings where key = 'profile'),
         'lead', (select value #>> '{}' from public.app_settings where key = 'trip.publish_min_lead'),
         'expiry', (select value #>> '{}' from public.app_settings where key = 'request.expiry_before_departure'),
         'find01_done', (select count(*) from public.trips
                         where driver_id = '${FIND01_DRIVER}' and status = 'completed'),
         'mondays', ${karimMondays()},
-        'mondays_not_today', ${karimMondays(true)})`),
+        'mondays_not_today', ${karimMondays(true)})`,
+        now,
+      ),
     ).toEqual({
       profile: 'demo',
       lead: '2',
@@ -375,7 +389,7 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
     expect(seriesProblems(new Date())).toEqual([]);
   });
 
-  it('IE2 and DS-02, for a reset on each of the next 28 days, morning and evening (every weekday, and the break of 24 Dec to 3 Jan while it is ahead)', () => {
+  it('IE2 and DS-02, for a reset on each of the next 28 days, morning, evening and just before midnight (every weekday, and the break of 24 Dec to 3 Jan while it is ahead)', () => {
     // Every weekday, and whatever the horizon reaches: the same checks as the test above. The clock is the reset
     // instant given to the seed and the job; a reset in the past is not tried, since the database's own `now()`
     // rules the requests the seed makes (a request window that has closed refuses them). Pure dates of the plan,
@@ -384,8 +398,9 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
     const failures: string[] = [];
     for (let day = first; day < first + 28 * 86_400_000; day += 86_400_000) {
       const date = new Date(day).toISOString().slice(0, 10);
-      for (const hour of ['04:00', '19:00']) {
-        // 06:00 and 21:00 in Beirut (UTC+2 in winter): before and after the 07:25 commutes.
+      for (const hour of ['04:00', '19:00', '21:58']) {
+        // 06:00, 21:00 and 23:58 in Beirut (UTC+2 in winter): before and after the 07:25 commutes, and in the last
+        // minutes of the day, when today's trip (220 s after the reset) already leaves on the next day.
         const now = new Date(Math.max(Date.parse(`${date}T${hour}:00Z`), Date.now()));
         for (const problem of seriesProblems(now))
           failures.push(`${now.toISOString()}: ${problem}`);
