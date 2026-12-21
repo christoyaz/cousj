@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(56);
+select plan(60);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -122,6 +122,8 @@ select is(pg_temp.apply('MOD', 'U-BLK', 'warn', 'Asked a rider for cash on the t
   '1', 'the same moderator warns another member with the same reason');
 select is(pg_temp.actions('MOD', 'a2000000-0000-4000-8000-000000000301'), array['moderation.warn', 'report.assign', 'report.create'],
   'that warn is not in the first report''s trail either');
+select is((select count(*) from private.audit_log as a where a.action = 'moderation.warn' and a.entity_id = pg_temp.uid('U-UNR')::text), 3::bigint,
+  'U-UNR has three warns before the older one');
 select lives_ok(format($$insert into private.audit_log (at, actor_id, actor_kind, action, entity, entity_id, diff, reason, prev_hash, row_hash)
   select now() - interval '1 minute', %L::uuid, a.actor_kind, 'moderation.warn', 'user', %L, '{"suggested": "warn", "reports": 1}'::jsonb,
     'Asked a rider for cash on the trip.', '\x00', '\x00'
@@ -129,6 +131,16 @@ select lives_ok(format($$insert into private.audit_log (at, actor_id, actor_kind
   'an older warn of the same member by the same moderator with the same reason is written');
 select is(pg_temp.actions('MOD', 'a2000000-0000-4000-8000-000000000301'), array['moderation.warn', 'report.assign', 'report.create'],
   'it is not in the first report''s trail: the time tells the decisions apart');
+select is((select count(*) from private.audit_log as a where a.action = 'moderation.warn' and a.entity_id = pg_temp.uid('U-UNR')::text), 4::bigint,
+  'and the older warn really was written');
+
+-- 5c. A sanction stays in the trail after the member it was about deletes their account (the report loses its target).
+select pg_temp.rep(12, 'in_review', 'MOD', 'U-REQ', 'U-CXL');
+select is(pg_temp.apply('MOD', 'U-CXL', 'warn', 'Shared a rider''s plans in the chat.', 'a2000000-0000-4000-8000-000000000312') ->> 'reports_actioned',
+  '1', 'a member is warned on the twelfth report');
+update public.reports set target_user_id = null where id = 'a2000000-0000-4000-8000-000000000312';
+select is(pg_temp.actions('MOD', 'a2000000-0000-4000-8000-000000000312'), array['moderation.warn'],
+  'the warn stays in the trail when the report has lost its target (the member deleted their account)');
 
 -- 6. A suspension and its lift are in the trail of the report that closed it.
 select pg_temp.rep(3, 'in_review', 'MOD', 'U-REQ', 'U-PAST');
@@ -169,7 +181,7 @@ select pg_temp.rep(7, 'open');
 select lives_ok($$select private.audit('a2999999-0000-4000-8000-000000000999'::uuid, 'report.assign', 'report', 'a2000000-0000-4000-8000-000000000307',
   jsonb_build_object('assigned_to', 'x'))$$, 'a row by an actor with no profile is written');
 select is(pg_temp.trail('MOD', 'a2000000-0000-4000-8000-000000000307') -> 0 -> 'actor',
-  '{"user_id": null, "display_name": null}'::jsonb, 'it names neither an id nor a name, so a deleted member links no two reports');
+  '{"user_id": null, "display_name": null}'::jsonb, 'it names neither an id nor a name when the actor has no profile');
 
 -- 9. Who may read it, and what is refused.
 select is(pg_temp.trail('ADM', 'a2000000-0000-4000-8000-000000000301') -> 0 ->> 'action', 'moderation.warn', 'an admin reads it too');
