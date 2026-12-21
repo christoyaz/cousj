@@ -9,7 +9,7 @@
 ## Context
 
 No Mac is available, so iOS evidence comes from cloud simulators (01 AR-9). A simulator build needs no Apple
-account. 01 §16 picks Codemagic's personal free tier (250 macOS M2 minutes a month since 16 Dec 2026, 500 before; no card) as the primary
+account. 01 §16 picks Codemagic's personal free tier (250 macOS M2 minutes a month, 500 when read on 21 Sep 2026; no card) as the primary
 lane, with EAS simulator builds and GitHub `macos-26` as fallbacks. Expo SDK 57 needs Xcode 26.4 or later;
 Codemagic offers Xcode 26.4 to 26.6 (09 §4.9). The B06 card asks for Xcode 26.6 to be asserted, and for the
 built `.app` to be checked for `PrivacyInfo.xcprivacy` (S0-144). The PLAN §4.5 note and 05's stack table record that Expo 57.0.23

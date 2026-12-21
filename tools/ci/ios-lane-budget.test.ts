@@ -1,6 +1,7 @@
-// The iOS simulator lane's free-minute budget (design 09 §5.10; 01 AR-9, §16; ADR 0003; B06). Codemagic cut the
-// free macOS M2 minutes on a personal account from 500 to 250 a month on 16 Dec 2026; its pricing page now says
-// 250 (https://docs.codemagic.io/billing/pricing/, read 21 Dec 2026). The lane's only guards are the label gate
+// The iOS simulator lane's free-minute budget (design 09 §5.10; 01 AR-9, §16; ADR 0003; B06). Codemagic's
+// free macOS M2 minutes on a personal account fell from 500 (read 21 Sep 2026) to 250 a month (the project's PC
+// manager reported the cut on 16 Dec 2026); its pricing page, https://docs.codemagic.io/billing/pricing/, says 250
+// when read on 21 Dec 2026 and gives no change date. The lane's only guards are the label gate
 // of ios-sim.yml (pinned in ios-sim-run.test.ts's workflow tests) and the absence of a push trigger, so the
 // numbers in the lane's files and docs are what keeps the student from planning on minutes that do not exist.
 import { readFileSync } from 'node:fs';
@@ -22,11 +23,17 @@ const FILES = [
   'docs/design/09-engineering-workflow.md',
 ];
 
-describe('iOS lane free-minute budget (Codemagic: 250 a month since 16 Dec 2026)', () => {
+describe('iOS lane free-minute budget (Codemagic: 250 a month)', () => {
   it.each(FILES)('%s no longer plans on 500 free macOS minutes', (path) => {
     const stale = read(path)
       .split('\n')
-      .filter((line) => /\b500 (free )?(macOS|minutes)\b/i.test(line));
+      .filter(
+        (line) =>
+          !line.includes('Amended Wed 11 Nov 2026') &&
+          /\b500 (free )?(macOS|minutes)\b|\bof 500\b|\b500 Codemagic|every two days|two-day/i.test(
+            line,
+          ),
+      );
     expect(stale).toEqual([]);
   });
 
@@ -48,7 +55,7 @@ describe('iOS lane free-minute budget (Codemagic: 250 a month since 16 Dec 2026)
     expect(lane.workflows['ios-sim-lane']?.max_build_duration).toBeLessThanOrEqual(60);
   });
 
-  it('ios-sim.yml has no push trigger: the two-day cap of 09 §5.1 is not built, so nothing spends minutes by itself', () => {
+  it('ios-sim.yml has no push trigger: the merge-triggered run of 09 §5.1 is not built, so nothing spends minutes by itself', () => {
     const on = (parse(read('.github/workflows/ios-sim.yml')) as { on: Record<string, unknown> }).on;
     expect(Object.keys(on).sort()).toEqual(['pull_request', 'workflow_call', 'workflow_dispatch']);
   });
