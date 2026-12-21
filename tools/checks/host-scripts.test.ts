@@ -1269,9 +1269,9 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
   it('refuses a Realtime limit that is not an int4 before it touches the database tenant row', () => {
     const repo = origin();
     const bad = JSON.parse(read('infra/realtime/tenant.json')) as {
-      environments: Record<string, { tenant: Record<string, number> }>;
+      environments: { staging: { tenant: Record<string, number> } };
     };
-    bad.environments.staging!.tenant.max_events_per_second = 99999999999;
+    bad.environments.staging.tenant['max_events_per_second'] = 99999999999;
     const a = repo.commit('A', { 'infra/realtime/tenant.json': JSON.stringify(bad) });
     const h = deployHost();
     const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
