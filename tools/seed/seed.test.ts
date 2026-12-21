@@ -272,6 +272,31 @@ describe('the trips (02 §14.4, demo script §8)', () => {
     // About 1,600 plans: about 2 s alone, more on a busy PC, so its own bound instead of the 5 s default.
   }, 30_000);
 
+  it('leaves Karim no Monday trip to a campus but his trip today, and that only when the reset is on a Monday (DS-02)', () => {
+    // Every Beirut weekday of the Christmas and New Year weeks and the weeks around them, at the nightly's 04:55, an
+    // afternoon and 23:58 (when today's trip already departs on the next day): nightly 21 Dec 2026 failed on a Monday.
+    const wrong: string[] = [];
+    for (let n = 0; n < 35; n += 1) {
+      for (const time of ['04:55', '13:55', '23:58']) {
+        const now = new Date(`${addDays('2026-12-14', n)}T${time}:00+02:00`);
+        const mondays = demoPlan(now)
+          .trips.filter(
+            (t) =>
+              t.driver === 'karim.haddad' &&
+              t.status === 'scheduled' &&
+              t.direction === 'to_campus',
+          )
+          .filter((t) => beirutClock(t.departureAt).weekday === 1)
+          .map((t) => t.key);
+        const todayIsMonday =
+          beirutClock(new Date(now.getTime() + 220_000).toISOString()).weekday === 1;
+        if (mondays.join() !== (todayIsMonday ? 'TODAY' : ''))
+          wrong.push(`${now.toISOString()}: ${mondays.join()}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it('uses the campus points of the reference seed', () => {
     const seed = read('supabase/seed.sql');
     for (const [code, [lon, lat]] of Object.entries(CAMPUS_POINTS)) {

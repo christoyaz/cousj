@@ -4,7 +4,7 @@
 // transaction that is rolled back, so the local database keeps what it had.
 import { describe, expect, it } from 'vitest';
 import { psql } from '../security/db.ts';
-import { demoSql } from './seed.ts';
+import { addDays, beirutDate, demoSql } from './seed.ts';
 
 // The seed is dated from the moment it runs, as `pnpm demo:reset` dates it, since the helpers read its rows
 // against the database's own clock (`now()`): a fixed date here ran out when the 7-day suspension it gives
@@ -26,9 +26,8 @@ const CSH_TRIP = 'd2300000-0000-4000-8000-000000000006';
  * Runs the seed on an emptied database inside a rolled-back transaction, then `query` (one JSON value). The
  * requests, seats and trips go first: a database that already holds a demo seed (`pnpm demo:reset`) cannot lose a driver.
  */
-function seeded(query: string): unknown {
+function seeded(query: string, now: Date = new Date()): unknown {
   // Dated per call: today's trip departs 220 s after the reset, so a reset instant fixed at load would be stale.
-  const now = new Date();
   const out = psql(`begin;
 delete from public.ride_requests;
 delete from public.bookings;
@@ -39,6 +38,113 @@ ${query};
 rollback;
 `);
   return JSON.parse(out.trim().split('\n').at(-1) ?? 'null');
+}
+
+/**
+ * DS-02's Monday: Karim's own Monday-morning trip is the one the demo publishes live, so no scheduled trip of his
+ * may sit on a Monday, except the trip the reset makes for today (it departs 220 s after the reset): on a reset
+ * made on a Monday that one is dated that Monday, by design (02 §14.4; the planner puts T1 and T2 on days that are
+ * not a Monday, and the series run Tuesday to Friday).
+ */
+function ds02Query(): string {
+  return `select json_build_object(
+        'profile', (select value #>> '{}' from public.app_settings where key = 'profile'),
+        'lead', (select value #>> '{}' from public.app_settings where key = 'trip.publish_min_lead'),
+        'expiry', (select value #>> '{}' from public.app_settings where key = 'request.expiry_before_departure'),
+        'find01_done', (select count(*) from public.trips
+                        where driver_id = '${FIND01_DRIVER}' and status = 'completed'),
+        'mondays', (select count(*) from public.trips
+                    where driver_id = '${KARIM}' and status = 'scheduled' and direction = 'to_campus'
+                      and id <> '${TODAY}'
+                      and extract(isodow from departure_at at time zone 'Asia/Beirut') = 1))`;
+}
+
+/**
+ * What the job made for a seed reset at `now`, against what it had to make: every (series, day) of the horizon whose
+ * weekday the series runs, that is past the publish lead and inside the horizon (03 §3.2, read here from the series
+ * rows by the same rules, not from the job), is either a trip, a holiday skip (a holiday of the series' campus) or a
+ * conflict skip (the driver already drives or rides that day). A fixed count of trips ran out with the break of
+ * 24 Dec to 3 Jan 2027 and with T1 and T2 taking Karim's Tuesday and Wednesday (nightly 20 and 21 Dec 2026).
+ */
+function seriesQuery(now: Date): string {
+  const at = `'${now.toISOString()}'::timestamptz`;
+  return `with horizon as (select private.publish_horizon_end(${at}) as ends),
+      due as (
+        select s.id, s.driver_id, s.campus_id, s.tz, g.d::date as day
+        from public.trip_series as s
+        cross join horizon as h
+        cross join lateral generate_series((${at} at time zone s.tz)::date, (h.ends at time zone s.tz)::date, interval '1 day') as g(d)
+        where s.status = 'active' and extract(isodow from g.d)::smallint = any (s.weekdays)
+          and (g.d::date + s.local_departure_time) at time zone s.tz
+              > ${at} + make_interval(mins => (private.setting('trip.publish_min_lead') #>> '{}')::integer)
+          and (g.d::date + s.local_departure_time) at time zone s.tz <= h.ends)
+      select json_build_object(
+        'series', (select count(*) from public.trip_series where status = 'active'),
+        'made', (select count(*) from public.trips where series_id is not null),
+        'due_holiday', (select count(*) from due where private.is_holiday(day, campus_id)),
+        'due_open', (select count(*) from due where not private.is_holiday(day, campus_id)),
+        'holiday_skips', (select count(*) from public.trip_series_exceptions where kind = 'holiday_skip'),
+        'conflict_skips', (select count(*) from public.trip_series_exceptions where kind = 'conflict_skip'),
+        'unexplained_skips', (select count(*) from public.trip_series_exceptions as x
+                              join public.trip_series as s on s.id = x.series_id
+                              where x.kind = 'conflict_skip'
+                                and not exists (select 1 from public.trips as t
+                                                where t.driver_id = s.driver_id and t.series_id is null
+                                                  and t.status <> 'cancelled'
+                                                  and (t.departure_at at time zone s.tz)::date = x.local_date)),
+        'on_holiday', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
+                       where private.is_holiday(t.occurrence_date, s.campus_id)),
+        's1_off_days', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
+                        where (s.driver_id = '${KARIM}' and s.direction = 'to_campus'
+                              and extract(isodow from t.departure_at at time zone 'Asia/Beirut') not in (2, 3, 4, 5))),
+        's1_off_time', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
+                        where s.driver_id = '${KARIM}' and s.direction = 'to_campus'
+                          and (t.departure_at at time zone 'Asia/Beirut')::time <> '07:25'),
+        'return_off_time', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
+                            where s.driver_id = '${KARIM}' and s.direction = 'from_campus'
+                              and (t.departure_at at time zone 'Asia/Beirut')::time <> '17:30'),
+        'mondays', (select count(*) from public.trips
+                    where driver_id = '${KARIM}' and status = 'scheduled' and direction = 'to_campus'
+                      and id <> '${TODAY}'
+                      and extract(isodow from departure_at at time zone 'Asia/Beirut') = 1),
+        'unrouted', (select count(*) from public.trips
+                     where series_id is not null and not (route_status = 'ready' and route_line is not null)),
+        -- at least one run: the database's own hourly job (pg_cron, at :05) may add a committed row beside the seed's
+        'job_ran', (select count(*) >= 1 from private.job_runs where job = 'materialise-series'),
+        'job_errors', (select count(*) from private.job_runs where job = 'materialise-series' and error is not null),
+        'clash', (select count(*) from public.trips as a join public.trips as b
+                  on a.driver_id = b.driver_id and a.id < b.id and a.status <> 'cancelled' and b.status <> 'cancelled'
+                  and tstzrange(a.departure_at, a.window_end_at) && tstzrange(b.departure_at, b.window_end_at)))
+      from horizon`;
+}
+
+interface SeriesRun {
+  series: number;
+  made: number;
+  due_holiday: number;
+  due_open: number;
+  holiday_skips: number;
+  conflict_skips: number;
+}
+
+/** The job made, or skipped for a holiday or a clash, exactly the dates due: none lost, none made on a holiday. */
+function expectSeriesMadeByTheJob(run: unknown): void {
+  expect(run).toMatchObject({
+    series: 6,
+    unexplained_skips: 0,
+    on_holiday: 0,
+    s1_off_days: 0,
+    s1_off_time: 0,
+    return_off_time: 0,
+    mondays: 0,
+    unrouted: 0,
+    job_ran: true,
+    job_errors: 0,
+    clash: 0,
+  });
+  const r = run as SeriesRun;
+  expect(r.holiday_skips).toBe(r.due_holiday);
+  expect(r.made + r.conflict_skips).toBe(r.due_open);
 }
 
 describe('the demo seed on the local database', () => {
@@ -155,16 +261,13 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
   });
 
   it('DS-02 and DS-03: the demo profile, no upcoming Monday trip for Karim, no completed drive for the find-01 driver', () => {
-    expect(
-      seeded(`select json_build_object(
-        'profile', (select value #>> '{}' from public.app_settings where key = 'profile'),
-        'lead', (select value #>> '{}' from public.app_settings where key = 'trip.publish_min_lead'),
-        'expiry', (select value #>> '{}' from public.app_settings where key = 'request.expiry_before_departure'),
-        'find01_done', (select count(*) from public.trips
-                        where driver_id = '${FIND01_DRIVER}' and status = 'completed'),
-        'mondays', (select count(*) from public.trips
-                    where driver_id = '${KARIM}' and status = 'scheduled' and direction = 'to_campus' and extract(isodow from departure_at at time zone 'Asia/Beirut') = 1))`),
-    ).toEqual({ profile: 'demo', lead: '2', expiry: '1', find01_done: 0, mondays: 0 });
+    expect(seeded(ds02Query())).toEqual({
+      profile: 'demo',
+      lead: '2',
+      expiry: '1',
+      find01_done: 0,
+      mondays: 0,
+    });
   });
 
   it('DS-04: Karim has two pending requests, Léa’s and Jad’s, both on T1', () => {
@@ -221,44 +324,10 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
   });
 
   it('IE2 series: Karim’s S1 and his return are made by the job, none on a Monday morning, none clashing', () => {
-    // Which weekdays fall in the 7-day horizon, and which a clash with T1, T2 or today's trip skips, depends on the
-    // day of the reset: the test holds for any of them.
-    expect(
-      seeded(`select json_build_object(
-        'series', (select count(*) from public.trip_series where status = 'active'),
-        'made', (select count(*) from public.trips where series_id is not null) > 10,
-        's1_off_days', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
-                        where (s.driver_id = '${KARIM}' and s.direction = 'to_campus'
-                              and extract(isodow from t.departure_at at time zone 'Asia/Beirut') not in (2, 3, 4, 5))),
-        's1_off_time', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
-                        where s.driver_id = '${KARIM}' and s.direction = 'to_campus'
-                          and (t.departure_at at time zone 'Asia/Beirut')::time <> '07:25'),
-        'return_time', (select json_agg(distinct (t.departure_at at time zone 'Asia/Beirut')::time::text)
-                        from public.trips as t join public.trip_series as s on s.id = t.series_id
-                        where s.driver_id = '${KARIM}' and s.direction = 'from_campus'),
-        'mondays', (select count(*) from public.trips
-                    where driver_id = '${KARIM}' and status = 'scheduled' and direction = 'to_campus'
-                      and extract(isodow from departure_at at time zone 'Asia/Beirut') = 1),
-        'routed', (select bool_and(route_status = 'ready' and route_line is not null) from public.trips
-                   where series_id is not null),
-        -- at least one run: the database's own hourly job (pg_cron, at :05) may add a committed row beside the seed's
-        'job_ran', (select count(*) >= 1 from private.job_runs where job = 'materialise-series'),
-        'job_errors', (select count(*) from private.job_runs where job = 'materialise-series' and error is not null),
-        'clash', (select count(*) from public.trips as a join public.trips as b
-                  on a.driver_id = b.driver_id and a.id < b.id and a.status <> 'cancelled' and b.status <> 'cancelled'
-                  and tstzrange(a.departure_at, a.window_end_at) && tstzrange(b.departure_at, b.window_end_at)))`),
-    ).toEqual({
-      series: 6,
-      made: true,
-      s1_off_days: 0,
-      s1_off_time: 0,
-      return_time: ['17:30:00'],
-      mondays: 0,
-      routed: true,
-      job_ran: true,
-      job_errors: 0,
-      clash: 0,
-    });
+    // Which weekdays fall in the 7-day horizon, which of them are holidays (the Christmas and New Year break of
+    // 24 Dec to 3 Jan) and which a clash with T1, T2 or today's trip skips, depends on the day of the reset: the
+    // test holds for any of them (the next describe runs it for every weekday and around the break).
+    expectSeriesMadeByTheJob(seeded(seriesQuery(new Date()), new Date()));
   });
 
   it('IE2 consents: every seeded driver holds the current live-location notice, so the series and Start trip can run', () => {
@@ -327,4 +396,35 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
       invariants: 0,
     });
   });
+});
+
+// A reset can be made on any day (the nightly runs at 04:55 Beirut time, the demo on a morning, an afternoon or at night),
+// so the date-sensitive checks run for every reset day of two weeks from today (each weekday twice) and for each day
+// around the Christmas and New Year break (24 Dec 2026 to 3 Jan 2027, seed.sql) that is still ahead, at three hours.
+// The database's own clock decides some of what a seed can load, so only instants ahead of it are tried.
+describe('the demo seed on every day of the week and around the holidays', () => {
+  const today = beirutDate(new Date());
+  const days = new Set<string>(Array.from({ length: 14 }, (_, n) => addDays(today, n)));
+  for (let n = 0; n <= 20; n += 1) days.add(addDays('2026-12-21', n)); // 21 Dec to 10 Jan
+  const resets = [...days]
+    .sort()
+    .flatMap((day) =>
+      ['04:55', '13:55', '23:58'].map((time) => ({
+        day,
+        time,
+        at: new Date(`${day}T${time}:00+02:00`),
+      })),
+    )
+    .filter((r) => r.at.getTime() > Date.now() + 3_600_000);
+
+  it('tries a Monday, and each other weekday, however far the clock has moved', () => {
+    expect(new Set(resets.map((r) => r.at.getUTCDay())).size).toBe(7);
+  });
+
+  for (const { day, time, at } of resets) {
+    it(`reset ${day} ${time} (Beirut): DS-02's Monday is free and the job makes, or skips, every date due`, () => {
+      expect(seeded(ds02Query(), at)).toMatchObject({ find01_done: 0, mondays: 0 });
+      expectSeriesMadeByTheJob(seeded(seriesQuery(at), at));
+    });
+  }
 });
