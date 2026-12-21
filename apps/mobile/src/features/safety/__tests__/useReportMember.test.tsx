@@ -47,6 +47,7 @@ const submission = (rest: Partial<ReportSubmission> = {}): ReportSubmission => (
   category: 'asked_for_cash_or_fare',
   note: null,
   alsoBlock: false,
+  includeConversation: true,
   ...rest,
 });
 const setup = () => renderHook(() => useReportMember());
@@ -84,6 +85,12 @@ describe('useReportMember', () => {
     });
     expect(mockBlock).not.toHaveBeenCalled();
     expect(result.current.status).toBe('idle');
+  });
+
+  it('leaves the conversation out when the reporter unticked it', async () => {
+    const { result } = await setup();
+    await send(result, submission({ includeConversation: false }));
+    expect(mockReport.mock.calls[0]?.[1]['includeConversation']).toBe(false);
   });
 
   it('sends no note when there is none (null becomes absent, never an empty text)', async () => {

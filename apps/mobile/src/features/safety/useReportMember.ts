@@ -1,6 +1,6 @@
 // The report of a member from the chat (05 M62 as amended by S0-127; 03 §4.9 create_report, block_user; B39 part
-// 3b): one create_report with the pair's conversation attached (`includeConversation`: the sheet says so, and the
-// server keeps only the pair's latest thread that is not purged), then, only after a filed report and only when
+// 3b): one create_report, with the pair's conversation attached when the reporter ticked it (`includeConversation`,
+// 03's "reporter's yes"; the server keeps only the pair's latest thread that is not purged), then, only after a filed report and only when
 // "Also block" was ticked, one block_user. One key per report, kept after a failure, so a retry of a report that
 // did reach the server returns it (useWrite, 03 §4.5); the block has its own key. A report that was filed stays
 // filed whatever the block says. A tap while a send runs sends nothing (null). The note and the ids are sent and
@@ -51,7 +51,7 @@ export function useReportMember(): {
                 category: report.category,
                 source: 'chat',
                 note: report.note ?? undefined,
-                includeConversation: true,
+                includeConversation: report.includeConversation,
                 clientRequestId,
               },
               signal,

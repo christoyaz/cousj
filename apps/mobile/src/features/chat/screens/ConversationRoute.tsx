@@ -217,7 +217,7 @@ export function ConversationRoute() {
           <ReportSheet
             subjectName={name}
             status={report.status}
-            conversationAttached
+            canAttachConversation
             onSubmit={(submission) => void sendReport(submission)}
             onClose={closeSheet}
           />

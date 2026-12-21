@@ -346,7 +346,7 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
     expect(screen.queryByRole('button', { name: 'Report Karim Haddad' })).toBeNull();
   });
 
-  it('Report opens the sheet for the other member, in full name, with the conversation said to be attached', async () => {
+  it('Report opens the sheet for the other member, in full name, with the choice to attach the conversation, ticked', async () => {
     reads();
     await renderWithI18n(<ConversationRoute />);
     await openReport();
@@ -354,8 +354,8 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
     expect(screen.queryByRole('button', { name: 'Report Karim Haddad' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Asked for cash or more money' }));
     expect(
-      screen.getByText('Your messages with Karim Haddad are attached to this report.'),
-    ).toBeOnTheScreen();
+      screen.getByRole('checkbox', { name: 'Attach my messages with Karim Haddad' }),
+    ).toBeChecked();
   });
 
   it('Send report sends the category, the note and the block to the hook with the member id, then confirms with a snackbar and closes', async () => {
@@ -369,10 +369,28 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
       category: 'asked_for_cash_or_fare',
       note: 'Cash, please',
       alsoBlock: false,
+      includeConversation: true,
     });
     expect(await screen.findByText('Report sent.')).toBeOnTheScreen();
     expect(screen.queryByRole('header', { name: 'Report Karim Haddad' })).toBeNull();
     expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('unticking the attach box sends the report without the conversation', async () => {
+    reads();
+    await renderWithI18n(<ConversationRoute />);
+    await openReport();
+    await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
+    await fireEvent.press(
+      screen.getByRole('checkbox', { name: 'Attach my messages with Karim Haddad' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+    expect(mockReportHook.submit).toHaveBeenCalledWith(KARIM, {
+      category: 'other',
+      note: null,
+      alsoBlock: false,
+      includeConversation: false,
+    });
   });
 
   it.each([
@@ -390,6 +408,7 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
       category: 'other',
       note: null,
       alsoBlock: true,
+      includeConversation: true,
     });
     expect(await screen.findByText(text)).toBeOnTheScreen();
   });
