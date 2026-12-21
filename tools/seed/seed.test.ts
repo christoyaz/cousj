@@ -272,6 +272,48 @@ describe('the trips (02 §14.4, demo script §8)', () => {
     // About 1,600 plans: about 2 s alone, more on a busy PC, so its own bound instead of the 5 s default.
   }, 30_000);
 
+  it('gives Karim no Monday trip but today’s, for a reset on every day of the weeks around the Christmas break (DS-02)', () => {
+    // The nightly of 21 Dec 2026 (a Monday) failed because today's trip, which departs minutes after the reset, is a
+    // Monday trip on a Monday: every day from Mon 14 Dec to Sun 10 Jan, at 06:00 and 21:00 in Beirut (UTC+2), with
+    // 24 Dec to 3 Jan between. T1, T2 and the series skip Mondays by themselves.
+    const wrong: string[] = [];
+    const days = new Set<number>();
+    for (
+      let day = Date.parse('2026-12-14T00:00:00Z');
+      day <= Date.parse('2027-01-10T00:00:00Z');
+      day += 86_400_000
+    ) {
+      for (const hour of ['04:00', '19:00']) {
+        const now = new Date(`${new Date(day).toISOString().slice(0, 10)}T${hour}:00Z`);
+        const weekday = beirutClock(now.toISOString()).weekday;
+        days.add(weekday);
+        const mondays = demoPlan(now).trips.filter(
+          (t) =>
+            t.driver === 'karim.haddad' &&
+            t.status === 'scheduled' &&
+            t.direction === 'to_campus' &&
+            beirutClock(t.departureAt).weekday === 1,
+        );
+        const keys = mondays.map((t) => t.key).join(',');
+        if (keys !== (weekday === 1 ? 'TODAY' : '')) wrong.push(`${now.toISOString()}: [${keys}]`);
+      }
+    }
+    expect([...days].sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(wrong).toEqual([]);
+  });
+
+  it('holds a holiday row for every day of the break, 24 Dec 2026 to 3 Jan 2027, that the series job skips (03 §3.2)', () => {
+    const seed = read('supabase/seed.sql');
+    for (
+      let day = Date.parse('2026-12-24T00:00:00Z');
+      day <= Date.parse('2027-01-03T00:00:00Z');
+      day += 86_400_000
+    ) {
+      const date = new Date(day).toISOString().slice(0, 10);
+      expect(seed, date).toContain(`('${date}', null,`);
+    }
+  });
+
   it('uses the campus points of the reference seed', () => {
     const seed = read('supabase/seed.sql');
     for (const [code, [lon, lat]] of Object.entries(CAMPUS_POINTS)) {
