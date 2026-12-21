@@ -159,6 +159,18 @@ describe('useReportMember', () => {
     );
   });
 
+  it('takes a new key when the reporter changes the attach choice after a failure (the server hashes it)', async () => {
+    mockReport.mockResolvedValueOnce(refusal('network'));
+    const { result } = await setup();
+    await send(result, submission({ includeConversation: true }));
+    mockReport.mockResolvedValueOnce(refusal('network'));
+    await send(result, submission({ includeConversation: false }));
+    await send(result, submission({ includeConversation: false }));
+    const keys = mockReport.mock.calls.map((call) => call[1]['clientRequestId']);
+    expect(keys[1]).not.toBe(keys[0]);
+    expect(keys[2]).toBe(keys[1]);
+  });
+
   it('ignores a second tap while one is running', async () => {
     let release: (value: RpcResult<{ reportId: string }>) => void = () => undefined;
     mockReport.mockReturnValueOnce(

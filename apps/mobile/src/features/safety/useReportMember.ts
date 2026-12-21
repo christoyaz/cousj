@@ -1,11 +1,12 @@
 // The report of a member from the chat (05 M62 as amended by S0-127; 03 §4.9 create_report, block_user; B39 part
 // 3b): one create_report, with the pair's conversation attached when the reporter ticked it (`includeConversation`,
-// 03's "reporter's yes"; the server keeps only the pair's latest thread that is not purged), then, only after a filed report and only when
-// "Also block" was ticked, one block_user. One key per report, kept after a failure, so a retry of a report that
-// did reach the server returns it (useWrite, 03 §4.5); the block has its own key. A report that was filed stays
-// filed whatever the block says. A tap while a send runs sends nothing (null). The note and the ids are sent and
-// kept in memory beside their key, never logged; a refusal shows only as `error` or `rate_limited` (03 §1.3: ≤ 10
-// reports a day).
+// 03's "reporter's yes"; the server keeps only the pair's latest thread that is not purged), then, only after a
+// filed report and only when "Also block" was ticked, one block_user. One key per report (the server hashes its
+// arguments, so a changed category, note or attach choice takes a new key), kept after a failure, so a retry of a
+// report that did reach the server returns it (useWrite, 03 §4.5); the block has its own key. A report that was
+// filed stays filed whatever the block says. A tap while a send runs sends nothing (null). The note and the ids
+// are sent and kept in memory beside their key, never logged; a refusal shows only as `error` or `rate_limited`
+// (03 §1.3: ≤ 10 reports a day).
 import { blockUser, createReport } from '@cousj/api-client';
 import { useCallback, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
@@ -40,7 +41,7 @@ export function useReportMember(): {
     async (userId: string, report: ReportSubmission): Promise<ReportOutcome | null> => {
       setStatus('sending');
       const filed = await runReport(
-        JSON.stringify([userId, report.category, report.note]),
+        JSON.stringify([userId, report.category, report.note, report.includeConversation]),
         async (clientRequestId, signal): Promise<Answer> => {
           try {
             const result = await createReport(
