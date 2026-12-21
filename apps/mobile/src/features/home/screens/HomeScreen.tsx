@@ -139,6 +139,9 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
                     params: { tripId: next.tripId, show: 'driver' },
                   })
                 }
+                onOpenDay={() =>
+                  router.push({ pathname: '/trip/[tripId]/day', params: { tripId: next.tripId } })
+                }
               />
             )}
           </WhereToCard>
