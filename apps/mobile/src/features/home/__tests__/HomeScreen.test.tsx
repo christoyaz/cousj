@@ -341,6 +341,55 @@ describe('HomeScreen (M11)', () => {
     ]);
   });
 
+  describe('Open trip day (S0-86: from T−60 a 48 dp button to M36)', () => {
+    const OPEN_AT = new Date('2026-12-16T04:20:00Z'); // 60 min before the seat's 05:20 departure
+    const DRIVING_OPEN_AT = new Date('2026-12-16T13:30:00Z'); // 60 min before the trip's 14:30
+
+    it('a booked seat: no button before T−60, the button from T−60 opens M36 and not M26', async () => {
+      mockQuery = { status: 'ready', readAt: new Date('2026-12-16T04:19:59Z'), home: riding };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+      await screen.unmount();
+      mockQuery = { status: 'ready', readAt: OPEN_AT, home: riding };
+      await renderWithI18n(<HomeScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Open trip day' }));
+      expect(mockPush.mock.calls).toEqual([
+        [{ pathname: '/trip/[tripId]/day', params: { tripId: TRIP } }],
+      ]);
+    });
+
+    it('a trip driven: the button sits beside the card, which still opens M26, not inside its button', async () => {
+      mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: driving };
+      await renderWithI18n(<HomeScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Open trip day' }));
+      await fireEvent.press(screen.getByRole('button', { name: /^Today · From CST Mar Roukoz,/ }));
+      expect(mockPush.mock.calls).toEqual([
+        [{ pathname: '/trip/[tripId]/day', params: { tripId: TRIP } }],
+        [{ pathname: '/trip/[tripId]', params: { tripId: TRIP } }],
+      ]);
+      expect(
+        screen.getByRole('button', { name: 'Open trip day' }).props.accessibilityLabel,
+      ).not.toMatch(/passengers/);
+    });
+
+    it('no button on a cancelled seat or a cancelled trip', async () => {
+      const seat = riding.next;
+      if (seat === null || seat.side !== 'riding') throw new Error('fixture');
+      const cancelledSeat: Home = { ...riding, next: { ...seat, status: 'cancelled_by_driver' } };
+      mockQuery = { status: 'ready', readAt: OPEN_AT, home: cancelledSeat };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+      await screen.unmount();
+      const cancelledTrip: Home = {
+        ...driving,
+        next: driving.next === null ? null : { ...driving.next, tripStatus: 'cancelled' },
+      };
+      mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: cancelledTrip };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+    });
+  });
+
   it('one kind waiting: the line names it and opens its page', async () => {
     mockQuery = {
       status: 'ready',
