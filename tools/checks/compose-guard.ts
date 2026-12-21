@@ -129,8 +129,10 @@ const shown = (value: unknown): string =>
     ? String(value)
     : JSON.stringify(value);
 
-function healthcheck(node: unknown): Healthcheck | undefined {
-  if (!isMap(node)) return undefined;
+/** `present`: the service writes a healthcheck key at all (a null or tagged scalar there is not a mapping to merge). */
+function healthcheck(node: unknown, present: boolean): Healthcheck | undefined {
+  if (!present) return undefined;
+  if (!isMap(node)) return { unreadable: ['@notmap'] };
   const out: Healthcheck = {};
   const unreadable: string[] = [];
   // !reset drops upstream's mapping and !override replaces it whole (test included): neither is a key-by-key merge.
@@ -164,7 +166,7 @@ export function services(text: string): Map<string, Service> {
     if (!isMap(body)) continue;
     const map = body;
     const ports = map.get('ports', true);
-    const health = healthcheck(map.get('healthcheck', true));
+    const health = healthcheck(map.get('healthcheck', true), map.has('healthcheck'));
     const image = map.get('image');
     const build = map.get('build');
     out.set(name, {
@@ -366,6 +368,11 @@ export function healthFindings(
   const merged: Healthcheck = { ...upstream, ...override };
   if (merged.disabled === true) return [];
   const unreadable = [...(upstream?.unreadable ?? []), ...(override?.unreadable ?? [])];
+  if (unreadable.includes('@notmap')) {
+    return [
+      `${name}: the healthcheck is not a plain mapping of keys, which this guard cannot read through`,
+    ];
+  }
   const tags = unreadable.filter((item) => item.startsWith('@tag '));
   if (tags.length > 0) {
     return [

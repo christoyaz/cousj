@@ -648,6 +648,15 @@ services:
     }
   });
 
+  it('refuses a healthcheck that is not a mapping, such as `!reset null`', () => {
+    for (const value of ['!reset null', '!reset', 'null']) {
+      const odd = withCheck(`    healthcheck: ${value}`);
+      expect(checkStack(bare, odd, lock, new Map())).toEqual([
+        'meta: the healthcheck is not a plain mapping of keys, which this guard cannot read through',
+      ]);
+    }
+  });
+
   it('refuses a duration it cannot read, and ignores a service whose healthcheck is switched off', () => {
     const odd = withCheck('    healthcheck:\n      start_period: soon');
     expect(checkStack(bare, odd, lock, new Map())).toEqual([
