@@ -123,6 +123,13 @@ else
   fail 'Realtime private_only is not true'
 fi
 
+# Realtime seeds its tenant with private_only false at every start; deploy.sh's trigger turns that back (enabled: 'O').
+if [[ "$(sql "select count(*) from pg_trigger where tgrelid = '_realtime.tenants'::regclass and tgname = 'cousj_tenant_guard' and tgenabled = 'O'")" == 1 ]]; then
+  pass 'Realtime tenant stays private across restarts (guard trigger on)'
+else
+  fail 'Realtime tenant guard trigger is missing or off'
+fi
+
 if [[ "$(sql "select current_setting('app.env', true)")" == "$app_env" ]]; then
   pass 'app.env matches APP_ENV'
 else

@@ -1,6 +1,6 @@
 // The member search of the sanctions page (design 06 §9.5 search, §9.3): by name (three characters or more) or by a whole
 // e-mail address, through admin_search_users (a moderator or an admin with MFA; rate limited and audited by the server).
-// A hit is a name and an account state, never an e-mail or a role. Choosing one hands its id to the page.
+// A hit is a name and an account state, never an e-mail or a role. Choosing one hands its id and name to the page.
 import { adminSearchMembers } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
@@ -14,7 +14,11 @@ import { statusLabel } from './labels';
 
 type Mode = 'name' | 'email';
 
-export function MemberSearch({ onChoose }: { onChoose: (userId: string) => void }) {
+export function MemberSearch({
+  onChoose,
+}: {
+  onChoose: (userId: string, displayName: string) => void;
+}) {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const [mode, setMode] = useState<Mode>('name');
@@ -79,7 +83,7 @@ export function MemberSearch({ onChoose }: { onChoose: (userId: string) => void 
               <li key={hit.user_id} className="flex flex-wrap items-center gap-3">
                 <Button
                   variant="outline"
-                  onClick={() => onChoose(hit.user_id)}
+                  onClick={() => onChoose(hit.user_id, hit.display_name)}
                   aria-label={t('console.sanctions.search.choose', { name: hit.display_name })}
                 >
                   {hit.display_name}

@@ -52,7 +52,8 @@ unattended-upgrades`, then Docker Engine and the Compose plugin from Docker's ow
    other accounts cannot read a secret that is briefly on a command line.
 7. **Users** (done by the script). `admin` (the `sudo` group, key only, `sudo` without a password since it has none) and
    `deploy` (`adduser --disabled-password --gecos '' deploy`, no privileged group: not `sudo`, not `docker`; the script
-   stops if it finds one; Ubuntu's own `users` group, which grants nothing, is accepted).
+   stops if it finds one; Ubuntu's own `users` group, which grants nothing, is accepted). Google's Ubuntu image already has a
+   group `admin`, and `adduser` refuses a user whose own group exists, so the script passes `--ingroup admin` then. A group `deploy` that already exists stops the script (remove it by hand with `groupdel deploy`, then run again).
 8. **SSH** (done by the script: `/etc/ssh/sshd_config.d/10-cousj.conf`): `PasswordAuthentication no`,
    `KbdInteractiveAuthentication no`, `PermitRootLogin no`, `AllowUsers deploy admin`; tested with `sshd -t` (the old
    settings come back if it fails), then `systemctl reload ssh`. It is the last thing the script does.
@@ -123,7 +124,9 @@ AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It refuses to overwrite
     `realtime.send(jsonb, text, text, boolean)` is missing, because only Realtime's own migrations create them, and
     waits up to five minutes for all three before it applies ours (`COUSJ_REALTIME_WAIT_SECONDS` is a test and maintenance knob: the deploy key's `sudo` cannot set it, only an administrator can). A database error while it asks stops the deploy with its own message. It writes the Realtime
     tenant row (private channels only, the limits) after the last start of Realtime, since Realtime seeds that row
-    again every time it starts.
+    again every time it starts, and installs a trigger (`cousj_tenant_guard` on `_realtime.tenants`) that puts the
+    private-only flag and the limits back whenever Realtime seeds the row, so a restart outside a deploy (a crash,
+    a reboot) cannot turn private channels off. The smoke test fails if the trigger is missing.
 15. **The console is built on the host, by the deploy.** The host has no Node, so after its preflight and before it
     touches the database or the stack, `deploy.sh` copies the release to `/opt/cousj/console-build` and builds the
     console in two `docker run` containers of the node image pinned in the release's `infra/compose/images.lock`

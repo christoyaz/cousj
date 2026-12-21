@@ -2044,6 +2044,7 @@ export type Database = {
       };
       admin_assign_report: { Args: { p_assignee?: string; p_report_id: string }; Returns: Json };
       admin_dismiss_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
+      admin_entity_audit: { Args: { p_entity: string; p_entity_id: string }; Returns: Json };
       admin_escalate_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_get_dispute: { Args: { p_dispute_id: string }; Returns: Json };
       admin_get_report: { Args: { p_report_id: string }; Returns: Json };
