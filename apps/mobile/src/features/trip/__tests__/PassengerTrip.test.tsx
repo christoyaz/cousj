@@ -23,6 +23,14 @@ jest.mock('../request-mutations', () => ({
   useWithdrawRequest: () => ({ submitting: false, withdraw: mockWithdraw }),
 }));
 
+const mockCancel = jest.fn<Promise<unknown>, [{ bookingId: string; ackLate: boolean }]>();
+let mockTerms: unknown = { status: 'ready', terms: {} };
+const mockRefetch = jest.fn();
+jest.mock('../trip-writes', () => ({
+  useBookingCancelTerms: () => ({ query: mockTerms, refetch: mockRefetch }),
+  useCancelBooking: () => ({ submitting: false, cancel: mockCancel }),
+}));
+
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const CAMPUS = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const REQUEST = '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c';
@@ -280,5 +288,97 @@ describe('PassengerTrip (M26, a passenger)', () => {
       />,
     );
     expect(screen.getByText('This trip is no longer available.')).toBeOnTheScreen();
+  });
+});
+
+/** The sheet's own button: it comes after the page's action of the same name. */
+function lastButton(name: string | RegExp) {
+  const buttons = screen.getAllByRole('button', { name });
+  const last = buttons[buttons.length - 1];
+  if (last === undefined) throw new Error('no button');
+  return last;
+}
+
+describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
+  const freeTerms = {
+    free: true,
+    reason: 'window',
+    countsAsLate: false,
+    feeMinor: null,
+    reasonRequired: false,
+    passengersAffected: null,
+  };
+  beforeEach(() => {
+    mockCancel.mockReset();
+    mockRefetch.mockReset();
+    mockTerms = { status: 'ready', terms: freeTerms };
+  });
+
+  it('a confirmed seat opens the sheet, and a free cancel sends the booking, tells the page and the driver was notified', async () => {
+    mockCancel.mockResolvedValue({ ok: true, late: false });
+    const onChanged = jest.fn();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={onChanged} now={NOW} />,
+    );
+    expect(screen.queryByText('Cancel your seat?')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    expect(screen.getByRole('header', { name: 'Cancel your seat?' })).toBeOnTheScreen();
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockCancel).toHaveBeenCalledWith({ bookingId: REQUEST, ackLate: false });
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Seat cancelled. Karim Haddad was notified.')).toBeOnTheScreen();
+  });
+
+  it('a late cancel sends the acknowledgement of the notice shown', async () => {
+    mockTerms = {
+      status: 'ready',
+      terms: { ...freeTerms, free: false, reason: 'late', countsAsLate: true },
+    };
+    mockCancel.mockResolvedValue({ ok: true, late: true });
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    expect(screen.getByText(/counts as a late cancellation/)).toBeOnTheScreen();
+    await fireEvent.press(lastButton(/^Cancel my seat/));
+    expect(mockCancel).toHaveBeenCalledWith({ bookingId: REQUEST, ackLate: true });
+  });
+
+  it('a refusal stays in the sheet; when the terms changed under it they are read again', async () => {
+    mockCancel.mockResolvedValue({
+      ok: false,
+      error: { code: 'late_fee_not_acknowledged', params: {} },
+    });
+    const onChanged = jest.fn();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={onChanged} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(screen.getByTestId('trip.cancel.refusal')).toBeOnTheScreen();
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Seat cancelled/)).toBeNull();
+  });
+
+  it('Keep my seat closes the sheet and sends nothing', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
+    expect(mockCancel).not.toHaveBeenCalled();
+  });
+
+  it('a seat that has boarded has no cancel action', async () => {
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={{ ...booked, myBooking: { ...booked.myBooking, status: 'boarded' } }}
+        onChanged={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Cancel my seat' })).toBeNull();
   });
 });

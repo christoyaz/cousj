@@ -161,7 +161,7 @@ describe('TripDetailSheet, the driver (05 §4.2 P1, §4.3)', () => {
 });
 
 describe('TripDetailSheet, a booked passenger (05 M26; B38)', () => {
-  it('shows "You\'re booked" with the card and no action bar', async () => {
+  it('shows "You\'re booked" with the card and no action bar when the page offers no cancel', async () => {
     await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'confirmed' } }));
     expect(screen.getByText("You're booked")).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: KARIM })).toBeOnTheScreen();
@@ -175,5 +175,19 @@ describe('TripDetailSheet, a booked passenger (05 M26; B38)', () => {
   ] as const)('a %s seat reads "%s"', async (status, text) => {
     await renderWithI18n(sheet({ viewer: { role: 'booked', status } }));
     expect(screen.getByText(text)).toBeOnTheScreen();
+  });
+});
+
+describe('TripDetailSheet, Cancel my seat (05 M26, M31; B36 part 5)', () => {
+  it('a confirmed seat has the Cancel my seat action, which asks the page', async () => {
+    const onCancel = jest.fn();
+    await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'confirmed', onCancel } }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['boarded', 'completed'] as const)('a %s seat has no cancel action', async (status) => {
+    await renderWithI18n(sheet({ viewer: { role: 'booked', status, onCancel: jest.fn() } }));
+    expect(screen.queryByRole('button', { name: 'Cancel my seat' })).toBeNull();
   });
 });
