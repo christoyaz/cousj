@@ -33,7 +33,12 @@ describe('ops-health wiring', () => {
     const code = functions.replace(/^\s*#.*$/gm, '');
     expect(code).not.toMatch(/backups|COUSJ_ROOT|\/opt\/cousj/);
     const mounts = functions.split('\n').filter((line) => /^\s+- \$\{COUSJ_DATA_DIR/.test(line));
-    expect(mounts).toHaveLength(2);
+    // The staged functions, their packages (mounted where ../../../packages lands) and the status folder: nothing else.
+    expect(mounts.map((line) => line.trim())).toEqual([
+      '- ${COUSJ_DATA_DIR:?}/functions:/home/deno/functions:ro,z',
+      '- ${COUSJ_DATA_DIR:?}/functions/_packages:/home/packages:ro,z',
+      '- ${COUSJ_DATA_DIR:?}/status:/home/deno/status:ro,z',
+    ]);
     for (const mount of mounts) expect(mount).toMatch(/:ro,z$/);
   });
 
