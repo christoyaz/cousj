@@ -569,6 +569,33 @@ SQL
   } | psql_as supabase_admin -v kc_user="$kc_user"
 fi
 
+# Realtime's own migrations make realtime.messages, realtime.topic() and realtime.send(jsonb, text, text, boolean),
+# which our migrations use (b12_realtime), and only the Realtime service runs them: on a fresh database they are
+# not there yet, because the stack comes up in step 5. So the service is started first when any of the three is
+# missing, and the script waits for all three (a healthy container is no proof: its health route answers while its
+# migrations are still running). Where all three exist (every later deploy), nothing here changes.
+realtime_wait="${REALTIME_WAIT_SECONDS:-300}"
+[[ "$realtime_wait" =~ ^[0-9]{1,5}$ ]] || die 'REALTIME_WAIT_SECONDS must be a number of seconds'
+# realtime_schema_ready: true when the three exist (to_regclass and to_regprocedure answer null, not an error, for a
+# schema that does not exist yet).
+realtime_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select to_regclass('realtime.messages') is not null and to_regprocedure('realtime.topic()') is not null and to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null")" ||
+    return 1
+  [[ "$answer" == t ]]
+}
+if ! realtime_schema_ready; then
+  log 'Realtime has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait realtime || die 'Realtime did not start'
+  realtime_deadline=$((SECONDS + realtime_wait))
+  until realtime_schema_ready; do
+    ((SECONDS < realtime_deadline)) ||
+      die "Realtime did not create realtime.messages, realtime.topic() and realtime.send() within ${realtime_wait} s: read its log (docker logs realtime-dev.supabase-realtime)"
+    sleep 2
+  done
+  log 'Realtime made its tables'
+fi
+
 # The migrations, in version order, each in its own transaction with its row in the CLI's own table, so
 # the Supabase CLI reads the same history (01 §5.4.5; ADR 0017 says why not `supabase db push` here).
 psql_as postgres <<'SQL'
@@ -670,6 +697,15 @@ for key in ("max_concurrent_users", "max_events_per_second", "max_joins_per_seco
 PY
 )
 [[ "${#limits[@]}" -eq 5 ]] || die "infra/realtime/tenant.json: the $tenant_env limits could not be read"
+# Realtime upserts its tenant realtime-dev with upstream's defaults (private_only false, upstream's limits) every time it
+# starts (SEED_SELF_HOST), so the row is written only after its last start of this run: written before the restart
+# below, it was lost and the smoke test found private_only false (B16c, found on a real fresh stack). Auth and the
+# functions runtime read their settings when they start; the functions runtime mounts its folder by path, so it
+# sees the staged folder only after a restart. Realtime keeps the tenant in a cache of up to 30 s.
+compose "$release" restart realtime auth functions >/dev/null
+compose "$release" up -d --wait
+
+# The tenant row, after the last start of Realtime (it is seeded again by every start, see above).
 psql_as supabase_admin -v users="${tenant_users:-${limits[0]}}" -v events="${limits[1]}" \
   -v joins="${limits[2]}" -v bytes="${limits[3]}" -v channels="${limits[4]}" <<'SQL'
 update _realtime.tenants set private_only = true,
@@ -684,10 +720,6 @@ begin
   end if;
 end $$;
 SQL
-# Realtime and Auth read the tenant row and the settings when they connect; the functions runtime mounts
-# its folder by path when it starts, so it sees the staged folder only after a restart.
-compose "$release" restart realtime auth functions >/dev/null
-compose "$release" up -d --wait
 
 # --- 6. The smoke test, then the switch (a failure rolls back through the EXIT trap) ---
 "$release/infra/scripts/smoke.sh" || die "the smoke test failed for $sha"

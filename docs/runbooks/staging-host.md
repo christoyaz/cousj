@@ -113,6 +113,17 @@ AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It refuses to overwrite
     a later one. A commit from before this change (no `lib/host-install.sh`) can no longer be deployed. If a bad
     `deploy.sh` ever blocks every deploy, run `sudo rm /opt/cousj/bin` (it is only a link) and run the bootstrap script (step 5) again from a
     good commit.
+    **After a failed first deploy the host still has the old scripts.** The copy in `bin` is replaced only after a
+    smoke test passes, so a first deploy that fails (the first one failed on 21 Dec 2026: `realtime.messages` did
+    not exist when migration `b12_realtime` ran) leaves the `deploy.sh` the bootstrap script copied, and the next
+    deploy runs that old script again. After a fix lands, update the checkout on the host (`cd ~/cousj && git pull`)
+    and run the bootstrap script again (step 5): it copies the fixed `deploy.sh` and `lib/` into `bin`, and the
+    data of the failed run is kept (the stack is stopped, not removed), so the new run carries on from it. On a fresh
+    database `deploy.sh` first starts Realtime alone when `realtime.messages`, `realtime.topic()` or
+    `realtime.send(jsonb, text, text, boolean)` is missing, because only Realtime's own migrations create them, and
+    waits up to five minutes (`REALTIME_WAIT_SECONDS`) for all three before it applies ours. It writes the Realtime
+    tenant row (private channels only, the limits) after the last start of Realtime, since Realtime seeds that row
+    again every time it starts.
 15. **The console is built on the host, by the deploy.** The host has no Node, so after its preflight and before it
     touches the database or the stack, `deploy.sh` copies the release to `/opt/cousj/console-build` and builds the
     console in two `docker run` containers of the node image pinned in the release's `infra/compose/images.lock`
