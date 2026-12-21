@@ -23,6 +23,8 @@ export interface ReportSubmission {
   note: string | null;
   /** The "Also block" checkbox; always false when the sheet was given `canBlock` false. */
   alsoBlock: boolean;
+  /** The reporter's yes to attaching the pair's conversation (03 `p_include_conversation`); always false when the sheet was not given `canAttachConversation`. */
+  includeConversation: boolean;
 }
 
 /** The caller's part of the send: nothing yet, running, failed, or refused by the daily limit (≤ 10, 03 DL). */
