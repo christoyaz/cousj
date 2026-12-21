@@ -2,6 +2,7 @@
 // fed by props: the Report and Block sheets (M62, M63) and the lists behind Profile's "My reports" and
 // "Blocked members" rows (M62b, M63b). The typed calls and the routes come with B39's database part.
 export { BlockSheet, type BlockSheetProps } from './components/BlockSheet';
+export { MemberMenuSheet, type MemberMenuSheetProps } from './components/MemberMenuSheet';
 export { REPORT_NOTE_MAX, ReportSheet, type ReportSheetProps } from './components/ReportSheet';
 export {
   BlockedMembersScreen,
@@ -13,6 +14,7 @@ export {
   type MyReportsScreenProps,
   type MyReportsState,
 } from './screens/MyReportsScreen';
+export { useReportMember, type ReportOutcome } from './useReportMember';
 export type {
   BlockEffect,
   BlockEffectsStatus,

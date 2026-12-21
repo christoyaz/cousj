@@ -42,6 +42,8 @@ export interface ReportSheetProps {
   showPaymentCategory?: boolean;
   /** False when there is nothing to block (a trip or a message of nobody blockable): no checkbox. */
   canBlock?: boolean;
+  /** True when the report carries the pair's conversation (a report from the chat): step 2 says so. */
+  conversationAttached?: boolean;
 }
 
 function Heading({ text }: { text: string }) {
@@ -66,6 +68,7 @@ export function ReportSheet({
   status,
   showPaymentCategory = false,
   canBlock = true,
+  conversationAttached = false,
 }: ReportSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -177,6 +180,11 @@ export function ReportSheet({
       <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
         {t('report.moderatorNote', { name: subjectName })}
       </AppText>
+      {conversationAttached ? (
+        <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+          {t('report.conversationAttached', { name: subjectName })}
+        </AppText>
+      ) : null}
       {status === 'error' ? (
         <StatusStrip kind="error" text={t('report.error.sendFailed')} testID="report-status" />
       ) : status === 'rate_limited' ? (
