@@ -574,14 +574,14 @@ fi
 # not there yet, because the stack comes up in step 5. So the service is started first when any of the three is
 # missing, and the script waits for all three (a healthy container is no proof: its health route answers while its
 # migrations are still running). Where all three exist (every later deploy), nothing here changes.
-realtime_wait="${REALTIME_WAIT_SECONDS:-300}"
-[[ "$realtime_wait" =~ ^[0-9]{1,5}$ ]] || die 'REALTIME_WAIT_SECONDS must be a number of seconds'
+realtime_wait="${COUSJ_REALTIME_WAIT_SECONDS:-300}"
+[[ "$realtime_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_REALTIME_WAIT_SECONDS must be a number of seconds'
 # realtime_schema_ready: true when the three exist (to_regclass and to_regprocedure answer null, not an error, for a
 # schema that does not exist yet).
 realtime_schema_ready() {
   local answer
   answer="$(psql_as supabase_admin -At -c "select to_regclass('realtime.messages') is not null and to_regprocedure('realtime.topic()') is not null and to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null")" ||
-    return 1
+    die 'could not read the Realtime tables from the database (psql failed: the log above says why)'
   [[ "$answer" == t ]]
 }
 if ! realtime_schema_ready; then
@@ -701,7 +701,9 @@ PY
 # starts (SEED_SELF_HOST), so the row is written only after its last start of this run: written before the restart
 # below, it was lost and the smoke test found private_only false (B16c, found on a real fresh stack). Auth and the
 # functions runtime read their settings when they start; the functions runtime mounts its folder by path, so it
-# sees the staged folder only after a restart. Realtime keeps the tenant in a cache of up to 30 s.
+# sees the staged folder only after a restart. Between that restart and the row below, and for up to 30 s after it (Realtime
+# caches the tenant it served last), the tenant is the seeded one: public channels allowed, upstream's limits. Channel data
+# stays behind the policies of realtime.messages.
 compose "$release" restart realtime auth functions >/dev/null
 compose "$release" up -d --wait
 

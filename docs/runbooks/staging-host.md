@@ -121,7 +121,7 @@ AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It refuses to overwrite
     data of the failed run is kept (the stack is stopped, not removed), so the new run carries on from it. On a fresh
     database `deploy.sh` first starts Realtime alone when `realtime.messages`, `realtime.topic()` or
     `realtime.send(jsonb, text, text, boolean)` is missing, because only Realtime's own migrations create them, and
-    waits up to five minutes (`REALTIME_WAIT_SECONDS`) for all three before it applies ours. It writes the Realtime
+    waits up to five minutes (`COUSJ_REALTIME_WAIT_SECONDS`) for all three before it applies ours. It writes the Realtime
     tenant row (private channels only, the limits) after the last start of Realtime, since Realtime seeds that row
     again every time it starts.
 15. **The console is built on the host, by the deploy.** The host has no Node, so after its preflight and before it

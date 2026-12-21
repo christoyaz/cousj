@@ -1009,6 +1009,7 @@ function origin(): {
 const REALTIME_STUB = [
   'if [[ "$*" == *"to_regclass(\'realtime.messages\')"* ]]; then',
   '  echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
+  '  [[ -e "$COUSJ_ROOT/realtime-psql-fails" ]] && exit 1',
   '  if [[ -e "$COUSJ_ROOT/realtime-absent" ]]; then echo f; else echo t; fi',
   '  exit 0',
   'fi',
@@ -1172,7 +1173,10 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     const a = repo.commit('A');
     const h = deployHost();
     writeFileSync(join(h.root, 'realtime-absent'), '');
-    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir, REALTIME_WAIT_SECONDS: '0' });
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_REALTIME_WAIT_SECONDS: '0',
+    });
     expect(run.status, run.out).toBe(0);
     const calls = readFileSync(h.log, 'utf8');
     const compose = `releases/${a}/infra/compose/docker-compose.yml`;
@@ -1213,6 +1217,18 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(written).toBeLessThan(calls.indexOf(`smoke ${a}`));
   });
 
+  it('stops with its own message, and starts nothing, when psql cannot read the Realtime tables', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'realtime-psql-fails'), '');
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('could not read the Realtime tables from the database');
+    expect(readFileSync(h.log, 'utf8')).not.toContain('up -d --wait realtime');
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
+  });
+
   it('changes nothing when the Realtime tables are already there (a later deploy)', () => {
     const repo = origin();
     const a = repo.commit('A');
@@ -1230,7 +1246,10 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     const h = deployHost();
     writeFileSync(join(h.root, 'realtime-absent'), '');
     writeFileSync(join(h.root, 'realtime-stuck'), '');
-    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir, REALTIME_WAIT_SECONDS: '0' });
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_REALTIME_WAIT_SECONDS: '0',
+    });
     expect(run.status).toBe(1);
     expect(run.out).toContain('Realtime did not create realtime.messages');
     expect(run.out).toContain('no previous release: the stack is stopped, its data kept');
@@ -1244,10 +1263,10 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     const h = deployHost();
     const run = h.run('deploy.sh', [a], {
       COUSJ_REPO_URL: repo.dir,
-      REALTIME_WAIT_SECONDS: 'soon',
+      COUSJ_REALTIME_WAIT_SECONDS: 'soon',
     });
     expect(run.status).toBe(1);
-    expect(run.out).toContain('REALTIME_WAIT_SECONDS must be a number of seconds');
+    expect(run.out).toContain('COUSJ_REALTIME_WAIT_SECONDS must be a number of seconds');
   });
 
   it('refuses a secret that could end its quotes, before psql runs', () => {
