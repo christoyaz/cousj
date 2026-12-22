@@ -268,6 +268,63 @@ describe('RouteMap', () => {
     ]);
   });
 
+  it("draws the driver's live car above everything, grey when stale, and mounts nothing without one (B38a)", async () => {
+    let setCar: (car: { at: typeof ZOUK; stale: boolean } | undefined) => void = () => undefined;
+    function WithCar() {
+      const [car, set] = useState<{ at: typeof ZOUK; stale: boolean } | undefined>(undefined);
+      setCar = set;
+      return (
+        <RouteMap
+          urls={URLS}
+          locationPorts={NEVER_ASKED}
+          route={[KASLIK, CST]}
+          campus={{ at: CST, code: 'CST' }}
+          {...(car === undefined ? {} : { car })}
+        />
+      );
+    }
+    await renderWithI18n(<WithCar />);
+    expect(screen.queryByTestId('source:cousj-driver-live', HIDDEN)).toBeNull();
+    await act(() => {
+      setCar({ at: ZOUK, stale: false });
+    });
+    expect(layers().at(-1)).toBe('cousj-driver-live');
+    expect(data('cousj-driver-live').features).toEqual([
+      {
+        type: 'Feature',
+        properties: { stale: false },
+        geometry: { type: 'Point', coordinates: [ZOUK.lng, ZOUK.lat] },
+      },
+    ]);
+    // the next position moves the car and a stale one greys it (the source is rebuilt on each new point)
+    await act(() => {
+      setCar({ at: JDEIDEH, stale: true });
+    });
+    expect(data('cousj-driver-live').features).toEqual([
+      {
+        type: 'Feature',
+        properties: { stale: true },
+        geometry: { type: 'Point', coordinates: [JDEIDEH.lng, JDEIDEH.lat] },
+      },
+    ]);
+  });
+
+  it('keeps the car above the areas badges too', async () => {
+    await renderWithI18n(
+      <RouteMap
+        urls={URLS}
+        locationPorts={NEVER_ASKED}
+        route={[KASLIK, CST]}
+        campus={{ at: CST, code: 'CST' }}
+        requestAreas={[
+          { id: 'pin-a', centre: ZOUK, radiusM: 500, label: 'by 07:55', selected: false },
+        ]}
+        car={{ at: ZOUK, stale: false }}
+      />,
+    );
+    expect(layers().at(-1)).toBe('cousj-driver-live');
+  });
+
   it('mounts neither extra source when the screen gives no preview and no dot', async () => {
     await renderWithI18n(
       <RouteMap

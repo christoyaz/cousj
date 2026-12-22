@@ -33,6 +33,7 @@ import {
   type AreaLayerId,
   type PinArea,
 } from './pin-areas';
+import { CAR_LAYER_ID, carFeatures, carLayerStyle, type LiveCar } from './car-layers';
 import type { MapLocationPorts } from './map-location';
 import type { MapUrls } from './map-style';
 import {
@@ -82,6 +83,12 @@ export interface RouteMapProps {
   requestAreas?: readonly PinArea[];
   /** A tap on an area's badge or disc: the area's id. */
   onSelectArea?: (id: string) => void;
+  /**
+   * The driver's live car (M36, B38a): grey when stale. Its source is mounted last, so it draws above the rest; a source that first mounts after it (a preview, a pin, a badge) would draw above it. The frame never follows it
+   * (a frame that moved with every position would fight the passenger's own panning). Left out, none is drawn.
+   * Pass a memoized object: a new one each render rebuilds the source.
+   */
+  car?: LiveCar;
   /** The trip's one campus. */
   campus: TripCampus;
   padding?: ViewPadding;
@@ -148,6 +155,7 @@ export function RouteMap({
   requestPin,
   requestAreas = NO_AREAS,
   onSelectArea,
+  car,
   campus,
   padding,
   attributionBottom,
@@ -184,6 +192,8 @@ export function RouteMap({
     () => (requestAreas.length === 0 ? null : areaBadgeFeatures(requestAreas)),
     [requestAreas],
   );
+  const carStyle = useMemo(() => carLayerStyle(theme.map), [theme.map]);
+  const carData = useMemo(() => carFeatures(car), [car]);
   const onPressArea = (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
     const id = areaIdOf(event);
     if (id !== null) onSelectArea?.(id);
@@ -247,6 +257,11 @@ export function RouteMap({
       {badgeData === null ? null : (
         <GeoJSONSource id="cousj-area-badges" data={badgeData} onPress={onPressArea}>
           {areaLayersOf('cousj-area-badges', areaStyles)}
+        </GeoJSONSource>
+      )}
+      {car === undefined ? null : (
+        <GeoJSONSource id="cousj-driver-live" data={carData}>
+          <Layer {...(carStyle as unknown as LayerProps)} id={CAR_LAYER_ID} />
         </GeoJSONSource>
       )}
     </CousjMap>
