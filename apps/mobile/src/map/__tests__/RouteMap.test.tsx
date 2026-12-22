@@ -268,6 +268,36 @@ describe('RouteMap', () => {
     ]);
   });
 
+  it("draws the driver's live car above everything, grey when stale, and mounts nothing without one (B38a)", async () => {
+    let setCar: (car: { at: typeof ZOUK; stale: boolean } | undefined) => void = () => undefined;
+    function WithCar() {
+      const [car, set] = useState<{ at: typeof ZOUK; stale: boolean } | undefined>(undefined);
+      setCar = set;
+      return (
+        <RouteMap
+          urls={URLS}
+          locationPorts={NEVER_ASKED}
+          route={[KASLIK, CST]}
+          campus={{ at: CST, code: 'CST' }}
+          {...(car === undefined ? {} : { car })}
+        />
+      );
+    }
+    await renderWithI18n(<WithCar />);
+    expect(screen.queryByTestId('source:cousj-live-car', HIDDEN)).toBeNull();
+    await act(() => {
+      setCar({ at: ZOUK, stale: false });
+    });
+    expect(layers().at(-1)).toBe('cousj-live-car');
+    expect(data('cousj-live-car').features).toEqual([
+      {
+        type: 'Feature',
+        properties: { stale: false },
+        geometry: { type: 'Point', coordinates: [ZOUK.lng, ZOUK.lat] },
+      },
+    ]);
+  });
+
   it('mounts neither extra source when the screen gives no preview and no dot', async () => {
     await renderWithI18n(
       <RouteMap

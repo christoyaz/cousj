@@ -108,6 +108,29 @@ describe('watchLiveCar', () => {
     expect(handlers.onPos).toHaveBeenCalledWith(POS);
   });
 
+  // Realtime adds the message's own uuid `id` to every payload it delivers (#587): without taking it off, the strict
+  // parser would refuse every real position (found with the passenger's own watcher, B38a part 2).
+  it("takes a position as Realtime delivers it, with the message's own id, and hands on a copy without it", async () => {
+    const { ports, handlers, channels } = setup([active(S1)]);
+    watchLiveCar(ports, handlers);
+    await settleReads();
+    channels[0]?.emit('pos', { ...POS, id: S2 });
+    expect(handlers.onPos).toHaveBeenCalledWith(POS);
+    expect(handlers.onPos.mock.calls[0]?.[0]).not.toHaveProperty('id');
+  });
+
+  it.each([
+    ['an id that is not a uuid', { ...POS, id: 'abc' }],
+    ['an id that is not a string', { ...POS, id: 7 }],
+    ['an id and another extra key', { ...POS, id: S2, speed: 12 }],
+  ])('still drops a position with %s', async (_name, payload) => {
+    const { ports, handlers, channels } = setup([active(S1)]);
+    watchLiveCar(ports, handlers);
+    await settleReads();
+    channels[0]?.emit('pos', payload);
+    expect(handlers.onPos).not.toHaveBeenCalled();
+  });
+
   it('hands on a copy built from the parsed fields, not the received object', async () => {
     const { ports, handlers, channels } = setup([active(S1)]);
     watchLiveCar(ports, handlers);
