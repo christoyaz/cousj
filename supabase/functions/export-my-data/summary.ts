@@ -35,11 +35,16 @@ function section(key: string, value: unknown): string {
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return `${title}<p>None.</p>`;
-    const rows = value.filter(isRecord);
+    // A list of anything but objects (not built today) is shown item by item, never dropped.
+    if (!value.every(isRecord)) {
+      return `${title}<ul>${value.map((item) => `<li>${cell(item)}</li>`).join('')}</ul>`;
+    }
+    const rows = value;
     const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
     const head = `<tr>${columns.map((c) => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
     const body = rows.map(
-      (row) => `<tr>${columns.map((c) => `<td>${cell(row[c])}</td>`).join('')}</tr>`,
+      (row) =>
+        `<tr>${columns.map((c) => `<td>${Object.hasOwn(row, c) ? cell(row[c]) : ''}</td>`).join('')}</tr>`,
     );
     return `${title}<table>${head}${body.join('')}</table>`;
   }

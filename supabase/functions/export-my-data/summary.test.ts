@@ -46,3 +46,35 @@ Deno.test('the summary has a section per part of the export, with its rows', () 
     'a nested value as JSON',
   );
 });
+
+Deno.test(
+  'the summary escapes keys and headings, quotes included, and shows every list item',
+  () => {
+    const html = summaryHtml({
+      "k<b>'ey": { "<i>a'b": '1' },
+      rows: [{ '<u>x"': 1 }, { y: 2 }],
+      tags: ['one', 'two', 3],
+      version: 7,
+      first_name: { constructor: 'C' },
+    });
+    assert.ok(!/<[biu]>/.test(html), 'no markup from a key');
+    assert.ok(html.includes('<h2>K&lt;b&gt;&#39;ey</h2>'), 'a heading is escaped');
+    assert.ok(html.includes('<th>&lt;i&gt;a&#39;b</th>'), 'an object key is escaped');
+    assert.ok(html.includes('<th>&lt;u&gt;x&quot;</th><th>y</th>'), 'columns from every row');
+    assert.ok(
+      html.includes('<td>1</td><td></td>') && html.includes('<td></td><td>2</td>'),
+      'a missing key is empty',
+    );
+    assert.ok(
+      html.includes('<li>one</li><li>two</li><li>3</li>'),
+      'a list of scalars is not dropped',
+    );
+    assert.ok(html.includes('<h2>Version</h2><p>7</p>'), 'a scalar section');
+    assert.ok(html.includes('<h2>First name</h2>'), 'underscores become spaces');
+  },
+);
+
+Deno.test('a row does not show an inherited property as a value', () => {
+  const html = summaryHtml({ l: [{ constructor: 'C' }, { b: 1 }] });
+  assert.ok(!html.includes('native code'));
+});

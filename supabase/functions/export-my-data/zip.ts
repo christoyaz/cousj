@@ -38,14 +38,19 @@ function dosDateTime(at: Date): { time: number; date: number } {
   };
 }
 
-/** A name that stays in the archive folder: relative, forward slashes, no `..`, not empty. */
-function checkName(name: string): void {
+const MAX16 = 0xffff;
+const MAX32 = 0xffffffff;
+
+/** A name that stays in the archive folder: relative, forward slashes, no `.` or `..` part, no drive or control character. */
+function checkName(name: string, bytes: number): void {
   if (
     name === '' ||
+    bytes > MAX16 ||
     name.startsWith('/') ||
     name.includes('\\') ||
-    name.includes('\0') ||
-    name.split('/').some((part) => part === '..' || part === '')
+    name.includes(':') ||
+    [...name].some((ch) => ch < ' ' || ch === '\u007f') ||
+    name.split('/').some((part) => part === '.' || part === '..' || part === '')
   ) {
     throw new Error('zip: name must be a relative path inside the archive');
   }
@@ -57,11 +62,17 @@ export async function zip(files: ZipFile[], at: Date): Promise<Uint8Array> {
   const { time, date } = dosDateTime(at);
   const parts: Uint8Array[] = [];
   const central: Uint8Array[] = [];
+  const seen = new Set<string>();
   let offset = 0;
+  // No zip64: the format's 16- and 32-bit fields would wrap, so refuse rather than write a corrupt archive.
+  if (files.length > MAX16) throw new Error('zip: too many files');
   for (const file of files) {
-    checkName(file.name);
     const name = encoder.encode(file.name);
+    checkName(file.name, name.length);
+    if (seen.has(file.name)) throw new Error('zip: duplicate name');
+    seen.add(file.name);
     const packed = await deflate(file.data);
+    if (file.data.length > MAX32 || packed.length > MAX32) throw new Error('zip: file too large');
     const crc = crc32(file.data);
     const local = new Uint8Array(30 + name.length);
     const lv = new DataView(local.buffer);
@@ -94,6 +105,7 @@ export async function zip(files: ZipFile[], at: Date): Promise<Uint8Array> {
     parts.push(local, packed);
     central.push(entry);
     offset += local.length + packed.length;
+    if (offset > MAX32) throw new Error('zip: archive too large');
   }
   const size = central.reduce((sum, entry) => sum + entry.length, 0);
   const end = new Uint8Array(22);

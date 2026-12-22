@@ -14,6 +14,8 @@ interface Entry {
   crc: number;
   data: Uint8Array;
   size: number;
+  time: number;
+  date: number;
 }
 
 async function inflate(data: Uint8Array): Promise<Uint8Array> {
@@ -49,10 +51,39 @@ async function unzip(bytes: Uint8Array): Promise<Entry[]> {
     assert.equal(view.getUint32(local + 18, true), compressed);
     const localName = view.getUint16(local + 26, true);
     const localExtra = view.getUint16(local + 28, true);
+    // The local header must say what the central one says, as a streaming unzipper reads only the local one.
+    for (const [label, localAt, centralAt] of [
+      ['version', 4, 6],
+      ['flags', 6, 8],
+      ['method', 8, 10],
+      ['time', 10, 12],
+      ['date', 12, 14],
+    ] as const) {
+      assert.equal(
+        view.getUint16(local + localAt, true),
+        view.getUint16(at + centralAt, true),
+        `${name}: ${label}`,
+      );
+    }
+    assert.equal(view.getUint32(local + 22, true), size, `${name}: the same size in both headers`);
+    assert.equal(
+      new TextDecoder().decode(bytes.subarray(local + 30, local + 30 + localName)),
+      name,
+      `${name}: the same name in both headers`,
+    );
     const start = local + 30 + localName + localExtra;
     const raw = bytes.subarray(start, start + compressed);
     const data = method === 8 ? await inflate(raw) : raw;
-    entries.push({ name, method, flags, crc, data, size });
+    entries.push({
+      name,
+      method,
+      flags,
+      crc,
+      data,
+      size,
+      time: view.getUint16(at + 12, true),
+      date: view.getUint16(at + 14, true),
+    });
     at += 46 + nameLength + extra + comment;
   }
   return entries;
@@ -71,6 +102,7 @@ Deno.test('zip writes deflated UTF-8 entries that read back byte for byte', asyn
     },
     { name: 'summary.html', data: text.encode('<!doctype html><p>Your CoUSJ data</p>'.repeat(50)) },
     { name: 'README.txt', data: text.encode('') },
+    { name: 'é✓/notes.txt', data: text.encode('non-ASCII name') },
   ];
   const archive = await zip(files, new Date(Date.UTC(2026, 11, 15, 18, 30, 4)));
   const entries = await unzip(archive);
@@ -86,11 +118,35 @@ Deno.test('zip writes deflated UTF-8 entries that read back byte for byte', asyn
     assert.deepEqual(entry.data, file.data);
     assert.equal(entry.size, file.data.byteLength);
     assert.equal(entry.crc, crc32(file.data));
+    // 2026-12-15 18:30:04 UTC, as the DOS fields (seconds in steps of two).
+    assert.equal(entry.date, ((2026 - 1980) << 9) | (12 << 5) | 15, 'DOS date');
+    assert.equal(entry.time, (18 << 11) | (30 << 5) | 2, 'DOS time');
   }
 });
 
 Deno.test('zip refuses a name that could leave the archive folder', async () => {
-  for (const name of ['../x.json', '/abs.json', 'a\\b.json', '', 'dir/../x']) {
+  const names = [
+    '../x.json',
+    '/abs.json',
+    'a\\b.json',
+    '',
+    'dir/../x',
+    'a\0b',
+    'a//b',
+    'dir/',
+    './x',
+    '.',
+    'C:/x',
+    'a\nb',
+  ];
+  for (const name of [...names, 'é'.repeat(40000)]) {
     await assert.rejects(zip([{ name, data: new Uint8Array() }], new Date()), /zip: name/);
   }
+});
+
+Deno.test('zip refuses a duplicate name and an archive the format cannot hold', async () => {
+  const file = { name: 'a.txt', data: new Uint8Array() };
+  await assert.rejects(zip([file, file], new Date()), /zip: duplicate name/);
+  const many = Array.from({ length: 65536 }, (_, i) => ({ name: `f${i}`, data: new Uint8Array() }));
+  await assert.rejects(zip(many, new Date()), /zip: too many files/);
 });
