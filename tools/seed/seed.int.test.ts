@@ -480,6 +480,7 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
     expect(
       seeded(`select json_build_object(
         'late_arrival', (select json_agg(json_build_object('role', r.role, 'status', r.status, 'minutes', r.minutes_late,
+                           'open_hours', round(extract(epoch from r.contest_until - now()) / 3600),
                            'band', t.late_status, 'trip_late_s', t.late_by_s,
                            'seat_late_s', (select max(b.late_by_s) from public.bookings as b where b.trip_id = t.id),
                            'disputes', (select count(*) from public.disputes as d where d.reliability_event_id = r.id),
@@ -502,6 +503,7 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
           role: 'driver',
           status: 'pending',
           minutes: 9,
+          open_hours: 24, // the standard window, not the demo profile's minutes
           band: 'half',
           trip_late_s: 540,
           seat_late_s: 540,
