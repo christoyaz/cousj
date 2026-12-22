@@ -208,6 +208,7 @@ function renderRequest() {
       'request/[requestId]': RequestRoute,
       'trip/[tripId]/index': () => <View testID="trip-stub" />,
       help: () => <View testID="help-stub" />,
+      'person/[userId]': () => <View testID="person-stub" />,
     },
     { initialUrl: `/request/${REQUEST_ID}` },
   );
@@ -329,6 +330,17 @@ describe('RequestRoute (M29)', () => {
     expect(await screen.findByText(/This trip changed while you were looking/)).toBeOnTheScreen();
     await waitFor(() => expect(mockQuotes).toHaveLength(2));
     expect(rendered.getPathname()).toBe(`/request/${REQUEST_ID}`);
+  });
+
+  it("the requester's name opens their person card", async () => {
+    mockRespond = reads(DETAIL, () => ok({}));
+    const rendered = renderRequest();
+    await Promise.resolve(rendered);
+    await fireEvent.press(
+      await screen.findByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' }),
+    );
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/person/${MAYA.id}`));
+    expect(await screen.findByTestId('person-stub')).toBeOnTheScreen();
   });
 
   it('declines, then goes back to the Requests tab with one decline sent', async () => {
