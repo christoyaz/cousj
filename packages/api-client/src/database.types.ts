@@ -358,6 +358,7 @@ export type Database = {
           short_name: string;
           sort: number;
           timezone: string;
+          updated_at: string;
         };
         ComputedFields: never;
         Insert: {
@@ -372,6 +373,7 @@ export type Database = {
           short_name: string;
           sort?: number;
           timezone?: string;
+          updated_at?: string;
         };
         Update: {
           active?: boolean;
@@ -385,6 +387,7 @@ export type Database = {
           short_name?: string;
           sort?: number;
           timezone?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -2148,6 +2151,10 @@ export type Database = {
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_settings_history: { Args: { p_key: string }; Returns: Json };
       admin_update_settings: { Args: { p_changes: Json; p_reason: string }; Returns: Json };
+      admin_upsert_campus: {
+        Args: { p_campus: Json; p_expected_updated_at: string; p_reason: string };
+        Returns: Json;
+      };
       admin_whoami: { Args: Record<PropertyKey, never>; Returns: Json };
       attest_driver: {
         Args: { p_has_insurance: boolean; p_has_licence: boolean; p_version: string };

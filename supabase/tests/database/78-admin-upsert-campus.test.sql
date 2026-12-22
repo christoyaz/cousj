@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(41);
+select plan(38);
 set local search_path = "$user", public, extensions;
 -- The fixtures below are written by hand as the owner, past the triggers; the calls run with them on again.
 set local session_replication_role = replica;
@@ -88,7 +88,8 @@ insert into public.passenger_requests (passenger_id, campus_id, direction, pin, 
 select p.passenger_id, pg_temp.campus('CSH'), p.direction, p.pin, p.pin_label, p.time_kind, p.local_date, p.local_time,
   p.needed_at, 'open', now() + interval '1 day'
 from (select * from public.passenger_requests as q where q.campus_id = pg_temp.campus('CST') limit 1) as p;
-select count(*) as audit_before from private.audit_log \gset
+set local session_replication_role = origin; -- the triggers (the audit chain, the touch) run again
+select coalesce(max(id), 0) as audit_before from private.audit_log \gset
 
 -- 1. Create: a new campus starts closed, and the answer is the list's row
 create temp table created as select pg_temp.save(pg_temp.new_campus()) as dto;
@@ -113,8 +114,8 @@ select is((pg_temp.save(pg_temp.new_campus('{"short_name": "x"}')) -> 'message')
 select is((pg_temp.save(pg_temp.new_campus('{"aliases": ["AA","BB","CC","DD","EE","FF"]}')) -> 'message'), '"invalid_input"'::jsonb, 'a sixth alias');
 select is((pg_temp.save(pg_temp.new_campus(jsonb_build_object('aliases', jsonb_build_array(repeat('a', 41))))) -> 'message'), '"invalid_input"'::jsonb, 'an alias over 40 characters');
 select is((pg_temp.save(pg_temp.new_campus(jsonb_build_object('location', pg_temp.pt(37, 33.9)))) -> 'message'), '"invalid_input"'::jsonb, 'a point outside the Lebanon box');
-select is((pg_temp.save(pg_temp.new_campus('{"active": true}')) -> 'message'), '"invalid_input"'::jsonb, 'a new campus cannot be created open');
-select is((pg_temp.save(pg_temp.new_campus('{"colour": "red"}')) -> 'message'), '"invalid_input"'::jsonb, 'an unknown key');
+select is((pg_temp.save(pg_temp.new_campus('{"code": "MXE", "active": true}')) -> 'message'), '"invalid_input"'::jsonb, 'a new campus cannot be created open');
+select is((pg_temp.save(pg_temp.new_campus('{"code": "MXF", "colour": "red"}')) -> 'message'), '"invalid_input"'::jsonb, 'an unknown key');
 select is((pg_temp.save(pg_temp.new_campus() - 'address') -> 'message'), '"invalid_input"'::jsonb, 'a missing required field');
 select is((pg_temp.save(pg_temp.new_campus(), null, 'short') -> 'message'), '"reason_required"'::jsonb, 'a reason under 10 characters');
 select is((pg_temp.save(pg_temp.new_campus(jsonb_build_object('code', 'MXD', 'geofence', pg_temp.square(35.7, 33.9, 0.001)))) -> 'message'),
@@ -134,7 +135,7 @@ select is((pg_temp.save(jsonb_build_object('id', pg_temp.campus('MXC'), 'name', 
   '"invalid_input"'::jsonb, 'an update without the updated_at to expect');
 select is((pg_temp.save(jsonb_build_object('id', pg_temp.campus('MXC'), 'name', 'Renamed matrix campus'), pg_temp.stamp('MXC')) -> 'message'),
   '"invalid_input"'::jsonb, 'a save that changes nothing');
-select is((pg_temp.save(jsonb_build_object('id', pg_temp.campus('MXC'), 'code', 'MXZ'), pg_temp.stamp('MXC')) -> 'message'),
+select is((pg_temp.save(jsonb_build_object('id', pg_temp.campus('MXC'), 'code', 'MXZ', 'name', 'Another name'), pg_temp.stamp('MXC')) -> 'message'),
   '"invalid_input"'::jsonb, 'the code cannot change after creation');
 select is((pg_temp.save(jsonb_build_object('id', gen_random_uuid(), 'name', 'Nobody'), now()) -> 'message'), '"not_found"'::jsonb,
   'an unknown campus is not_found');
