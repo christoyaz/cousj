@@ -30,7 +30,7 @@
 - **Then loaded:** the demo seed of the checked-out release (`current`), with the identities on this host's realm
   (`KEYCLOAK_ISSUER_URL`), so a persona's first sign-in lands on the seeded account.
 
-The wipe and the load are one transaction: if either fails, staging is as it was.
+The wipe and the load are one transaction: an SQL error in either rolls both back, so staging is never half-done.
 
 **For now the API keeps running during a reset** (a later change stops sign-in and the API for its duration and empties
 the exports bucket). Run it when nobody is using staging: a request that lands during the transaction waits for the
@@ -72,7 +72,8 @@ series make trips by the same job as production, and the holiday break of 24 Dec
   Nothing was changed; run a deploy.
 - `the wipe or the load failed`: psql's own message is above it. If it is an error of SQL, the transaction was rolled
   back and staging is as it was; do not run it again until the cause is fixed. If the message is about Docker or the
-  connection instead, the outcome is unknown (psql may have committed): run the Verification query before anything else.
+  connection instead, the outcome is unknown (psql may have committed): the simplest way out is to run the reset again (it is safe to repeat); the Verification query below cannot tell
+  an old reset from a new one on a host that already holds demo data.
 - The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is off. Until the
   student's real notice is published and the flag is on, the demo drivers hold no live-location consent and live
   sharing (DS-07) refuses; that is not a reset fault.

@@ -4,7 +4,7 @@
 # (`sudo /opt/cousj/bin/demo-reset.sh`), or later by the nightly's own key, restricted to this one command (09 §5.7;
 # that key and its sudoers line are the student's to add, runbook docs/runbooks/demo-reset.md). It accepts nothing
 # else: no argument is read as SQL, a path or a time.
-#   reset  (the default) wipes and reloads in ONE transaction: a failure anywhere leaves staging as it was.
+#   reset  (the default) wipes and reloads in ONE transaction: an SQL error anywhere rolls it all back.
 #   check  does everything `reset` does and rolls the transaction back: it proves the wipe and the load go
 #          through on this host's database, and changes nothing.
 # Refused unless the host's APP_ENV is staging AND the database itself says app.env = staging (tools/seed/demo-wipe.sql),
@@ -78,8 +78,11 @@ IFS= read -r first <"$work/seed.sql" || true
 [[ "$first" == '-- The CoUSJ demo seed'* ]] || die 'the demo SQL does not start like the demo seed: nothing was changed'
 # The wipe carries the database-side staging guard: an emptied or replaced file must not be sent without it.
 IFS= read -r first <"$release/tools/seed/demo-wipe.sql" || true
-[[ -s "$release/tools/seed/demo-wipe.sql" && "$first" == '-- The staging wipe that comes before the demo seed'* ]] ||
-  die 'tools/seed/demo-wipe.sql does not start like the staging wipe: nothing was changed'
+wipe="$release/tools/seed/demo-wipe.sql"
+[[ -s "$wipe" && "$first" == '-- The staging wipe that comes before the demo seed'* ]] &&
+  grep -qF 'demo wipe refused: app.env is' "$wipe" &&
+  [[ "$(tail -n 1 "$wipe")" == 'set local session_replication_role = origin;' ]] ||
+  die 'tools/seed/demo-wipe.sql is not the whole staging wipe (its header, its guard, its last line): nothing was changed'
 
 # One transaction for the wipe and the load, ended by a commit (reset) or a rollback (check). psql stops at the first
 # error, and a connection that ends without the commit rolls everything back. The SQL reaches psql on its standard

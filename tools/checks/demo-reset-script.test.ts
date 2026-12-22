@@ -224,14 +224,31 @@ describe('demo-reset.sh refuses what is not the staging host', () => {
     const lock = emptied.run();
     expect(lock.status).not.toBe(0);
     expect(lock.out).toMatch(/pins no node image/);
-    for (const content of ['', 'select 1;\n', '-- x\nbegin;\n']) {
+    const wipe = read('tools/seed/demo-wipe.sql');
+    const lines = wipe.trimEnd().split('\n');
+    for (const content of [
+      '',
+      'select 1;\n',
+      '-- x\nbegin;\n',
+      `${lines[0] ?? ''}\n`,
+      `${lines.slice(0, -1).join('\n')}\n`,
+      wipe.replaceAll('demo wipe refused: app.env is', 'ignored'),
+    ]) {
       const h = host();
       writeFileSync(join(h.release, 'tools/seed/demo-wipe.sql'), content);
       const r = h.run();
       expect(r.status, JSON.stringify(content)).not.toBe(0);
-      expect(r.out).toMatch(/does not start like the staging wipe/);
+      expect(r.out).toMatch(/is not the whole staging wipe/);
       expect(h.psqlInput()).toBe('');
     }
+    // a release file that is a link is refused
+    const linked = host();
+    spawnSync('rm', [join(linked.release, 'tools/seed/seed.ts')]);
+    symlinkSync(join(repoRoot, 'tools/seed/seed.ts'), join(linked.release, 'tools/seed/seed.ts'));
+    const linkRun = linked.run();
+    expect(linkRun.status).not.toBe(0);
+    expect(linkRun.out).toContain('has no tools/seed/seed.ts');
+    expect(linked.calls()).toBe('');
     for (const file of [
       'tools/seed/seed.ts',
       'tools/seed/demo-wipe.sql',
@@ -261,6 +278,8 @@ describe('demo-reset.sh builds the SQL in a locked-down container and sends it a
     expect(generate).toContain('--cap-drop=ALL');
     expect(generate).toContain('no-new-privileges');
     expect(generate).toContain('--pids-limit=256');
+    expect(generate).toContain('--rm');
+    expect(generate).toContain('--memory-swap=512m');
     expect(generate).toContain('--memory=512m');
     expect(generate).toContain(`-v ${h.release}:/work:ro`);
     const pinned = /^(node:\S+@sha256:[0-9a-f]{64})$/m.exec(read('infra/compose/images.lock'))?.[1];
@@ -355,8 +374,12 @@ describe('demo-reset.sh in the repository', () => {
     expect(read('infra/scripts/lib/host-install.sh')).toMatch(
       /HOST_SCRIPTS=\([^)]*\bdemo-reset\.sh\b/,
     );
-    const mode = spawnSync('stat', ['-c', '%a', SCRIPT], { encoding: 'utf8' }).stdout.trim();
-    expect(mode).toBe('755');
+    // the mode git records, not the one a checkout's umask gave
+    const recorded = spawnSync('git', ['ls-files', '-s', 'infra/scripts/demo-reset.sh'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    }).stdout;
+    expect(recorded).toMatch(/^100755 /);
   });
 
   it('is shellcheck clean', () => {
