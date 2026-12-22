@@ -15,4 +15,4 @@
 -- No data other than this one setting row; no function is re-created; nothing here stores or reads a coordinate.
 update public.app_settings
 set value = 'true'::jsonb, editable = true
-where key = 'features.live_location' and value = 'false'::jsonb;
+where key = 'features.live_location';
