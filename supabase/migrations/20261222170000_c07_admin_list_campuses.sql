@@ -5,8 +5,11 @@
 -- coordinate of a member (06 R-8); the reference point and the outline are the campus's own, a public place. A moderator
 -- and an admin read it (06 §10: the page is read-only for a moderator); not audited, as the other lists.
 -- Decided by Claude: "active series" is status `active` (a paused or ended series is not counted); "open pins" are the
--- open passenger requests that have not expired; "trips" are the scheduled and started occurrences, not the cancelled or
--- lapsed ones. The same counts decide `campus_in_use` when admin_upsert_campus (the next part) closes a campus.
+-- open passenger requests that have not expired; "trips" are the trips departing in the next 168 hours that are not
+-- cancelled or lapsed (the Overview's predicate). The campus-closing rule of 06 §9.7 (`campus_in_use`, the next part)
+-- uses the series and pin predicates as they are, but it needs every future trip, not the next 168 hours: it must not
+-- reuse `trips_next_7d`. The point and the outline come back to 5 decimals (02 §1.2), so a form must post back only
+-- what the admin changed.
 
 create function public.admin_list_campuses() returns jsonb
 language plpgsql stable security definer set search_path = ''

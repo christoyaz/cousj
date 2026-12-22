@@ -43,7 +43,8 @@ language sql immutable as $$
   select e from jsonb_array_elements(p_dto) as t (e) where e ->> 'code' = p_code
 $$;
 
--- At CLS (no fixture touches it): trips in the next 7 days (3 and 6 days from now: counted), one cancelled (4 days), one lapsed
+-- At CLS (no fixture touches it): trips in the next 7 days (3 and 6 days from now, and a boarding one at 5 days: counted),
+-- one cancelled (4 days), one lapsed
 -- (5 days), one in 10 days and one a day in the past (none counted), copies of the fixture trip T2.
 insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at,
   latest_arrival_at, planned_arrival_at, window_end_at, seats_total, seats_booked, status, cancelled_at, route_line,
@@ -58,7 +59,8 @@ select v.id::uuid, (pg_catalog.date_trunc('hour', now()) + v.days * interval '1 
 from public.trips as t
 cross join (values ('b7700000-0000-4000-8000-000000000001', 3, 'scheduled'), ('b7700000-0000-4000-8000-000000000002', 6, 'scheduled'),
                    ('b7700000-0000-4000-8000-000000000003', 4, 'cancelled'), ('b7700000-0000-4000-8000-000000000004', 5, 'lapsed'),
-                   ('b7700000-0000-4000-8000-000000000005', 10, 'scheduled'), ('b7700000-0000-4000-8000-000000000006', -1, 'scheduled')
+                   ('b7700000-0000-4000-8000-000000000005', 10, 'scheduled'), ('b7700000-0000-4000-8000-000000000006', -1, 'scheduled'),
+                   ('b7700000-0000-4000-8000-000000000007', 5, 'boarding')
      ) as v (id, days, status)
 where t.id = 'a2800000-0000-4000-8000-000000000002';
 -- Series at CLS: one active, one paused, one ended (only the active one counts), copies of the fixture series S1.
@@ -96,8 +98,8 @@ select is((select jsonb_agg(e ->> 'code' order by ord) from mod_list, jsonb_arra
   '["CSM","CFDSS","CST","CSH","CIS","CLN","CLS","CZB","CZB-TAA","FXTC"]'::jsonb,
   'in the sort order (then the code), the closed fixture campus (sort 99) last');
 select is((select dto from adm_list), (select dto from mod_list), 'an admin reads the same list as a moderator');
-select is((select pg_temp.row(dto, 'CLS') -> 'trips_next_7d' from mod_list), '2'::jsonb,
-  'CLS counts the 2 scheduled trips of the next 7 days, not the cancelled, lapsed, later or past ones');
+select is((select pg_temp.row(dto, 'CLS') -> 'trips_next_7d' from mod_list), '3'::jsonb,
+  'CLS counts the 3 trips of the next 7 days (2 scheduled, 1 boarding), not the cancelled, lapsed, later or past ones');
 select is((select pg_temp.row(dto, 'CLS') -> 'active_series' from mod_list), '1'::jsonb,
   'CLS counts its active series only, not the paused or the ended');
 select is((select pg_temp.row(dto, 'CLS') -> 'open_pins' from mod_list), '1'::jsonb,
@@ -118,8 +120,10 @@ select is((select pg_temp.row(dto, 'CST') #>> '{location,type}' from mod_list), 
   'the reference point is GeoJSON');
 select ok((select (pg_temp.row(dto, 'CST') #>> '{location,coordinates,1}')::numeric between 33.05 and 34.70 from mod_list),
   'GeoJSON order: longitude first, latitude second');
-select is((select pg_temp.row(dto, 'CST') ->> 'name' from mod_list), (select c.name from public.campuses as c where c.code = 'CST'),
-  'the name, short name, aliases and address come as stored');
+select is((select pg_temp.row(dto, 'CST') - 'id' - 'location' - 'geofence' - 'geofence_kind' - 'active' - 'sort' - 'trips_next_7d' - 'active_series' - 'open_pins' - 'active_gates'  from mod_list),
+  (select jsonb_build_object('code', c.code, 'name', c.name, 'short_name', c.short_name, 'aliases', to_jsonb(c.aliases), 'address', c.address)
+   from public.campuses as c where c.code = 'CST'),
+  'the code, name, short name, aliases and address come as stored');
 select ok((select not (dto::text ~* '(user|driver|passenger|email|mail)') from mod_list),
   'counts only: no member, driver, passenger or e-mail anywhere in the answer');
 select is((select count(*) from private.audit_log), :audit_before::bigint, 'a read writes no audit row');
