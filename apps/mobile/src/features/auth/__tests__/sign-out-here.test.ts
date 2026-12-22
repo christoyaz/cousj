@@ -196,4 +196,39 @@ describe('signOutOnThisPhone', () => {
     expect([...store.map.keys()]).toEqual([]);
     expect(events).toContain('SIGNED_OUT');
   });
+
+  it('does not wait longer than a second for auth-js to answer the emitting signOut', async () => {
+    const { store, ports } = await setup({ expired: false, online: true });
+    jest.useFakeTimers();
+    const signOut = jest.fn(() => new Promise<never>(() => undefined)); // auth-js busy with its start-up
+    let done = false;
+    void signOutOnThisPhone({
+      ...ports,
+      auth: { signOut } as unknown as SignOutHerePorts['auth'],
+    }).then(() => {
+      done = true;
+    });
+    await jest.advanceTimersByTimeAsync(500);
+    expect(done).toBe(false);
+    await jest.advanceTimersByTimeAsync(600);
+    expect(done).toBe(true);
+    expect([...store.map.keys()]).toEqual([]);
+  });
+
+  it('waits for the sharing to end before it touches the session', async () => {
+    const { store, ports } = await setup({ expired: false, online: false });
+    let release: () => void = () => undefined;
+    ports.endSharing = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const done = signOutOnThisPhone(ports);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(store.map.has(KEY)).toBe(true); // still signed in while the position is being stopped
+    release();
+    await done;
+    expect([...store.map.keys()]).toEqual([]);
+  });
 });
