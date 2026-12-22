@@ -157,6 +157,7 @@ erDiagram
     timestamptz effective_ts
     arrival_flag[] flags
     jsonb evidence
+    int4 late_by_s "nullable"
   }
   public_attestations {
     uuid id PK

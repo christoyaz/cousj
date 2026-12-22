@@ -566,7 +566,7 @@ describe('TripDayRoute for a booked passenger: the pickup code (03 BK-5; DS-07)'
     mockTrip = page({ status: 'completed' }, { status: 'completed' });
     serve({ get_pickup_code: code('used') });
     await renderWithI18n(<TripDayRoute />);
-    await screen.findByText('Completed');
+    await screen.findByText('Completed', { includeHiddenElements: true });
     expect(calls('get_pickup_code')).toHaveLength(0);
   });
 
@@ -582,5 +582,71 @@ describe('TripDayRoute for a booked passenger: the pickup code (03 BK-5; DS-07)'
     expect(await screen.findByText('Pickup')).toBeOnTheScreen();
     await waitFor(() => expect(calls('get_pickup_code')).toHaveLength(1));
     expect(screen.queryByText('Your pickup code')).not.toBeOnTheScreen();
+  });
+});
+
+describe('TripDayRoute for a passenger: the wrap-up sheet (M40, S0-116)', () => {
+  const wrapUp = (late: unknown) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: [
+      {
+        booking_id: BOOKING,
+        status: 'completed',
+        arrival: { at: T('08:21'), source: 'driver_tap' },
+        late,
+        no_show: null,
+      },
+    ],
+  });
+  const arrived = () => {
+    mockNow = at('08:25');
+    mockTrip = page({ status: 'arrived' }, { status: 'completed' });
+  };
+
+  it('opens over an arrived trip with my own seat: the arrival and the minutes after the promise', async () => {
+    arrived();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp({ minutes: 8, mark: true, contest_until: T('09:00') })),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Arrived at CST Mar Roukoz 08:21')).toBeOnTheScreen();
+    expect(screen.getByText('8 min after the promise')).toBeOnTheScreen();
+    // a passenger's own seat has no name line, and no word about the driver's mark
+    expect(screen.queryByText(/late-arrival mark/)).not.toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')[0]?.args).toEqual({ p_trip_id: TRIP });
+  });
+
+  it('says on time when the seat was measured with no minutes over', async () => {
+    arrived();
+    serve({ get_trip_wrap_up: () => ok(wrapUp({ minutes: 0, mark: false, contest_until: null })) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('On time')).toBeOnTheScreen();
+  });
+
+  it('is not read before the trip has arrived', async () => {
+    serve({ get_trip_wrap_up: () => ok(wrapUp(null)) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Pickup');
+    expect(calls('get_trip_wrap_up')).toHaveLength(0);
+  });
+
+  it('Done closes the sheet', async () => {
+    arrived();
+    serve({ get_trip_wrap_up: () => ok(wrapUp(null)) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByText('Dropped off')).not.toBeOnTheScreen());
+  });
+
+  it('hides the trip day from the screen reader while the sheet is open, and shows it after Done', async () => {
+    arrived();
+    serve({ get_trip_wrap_up: () => ok(wrapUp(null)) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('wrapup.seat');
+    expect(screen.queryByRole('button', { name: /^Maya Khoury/ })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
   });
 });

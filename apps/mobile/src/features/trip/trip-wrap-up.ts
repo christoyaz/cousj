@@ -1,0 +1,123 @@
+// M40's view model (05 M40, S0-116; B38, B38c): from get_trip_wrap_up's answer, the title (the server's arrival
+// instant, in Beirut time) and one line for each seat. Pure: no clock, no server. The minutes late are the server's
+// (`bookings.late_by_s`, rounded up); whether a late-arrival mark stands is the server's too, never recomputed here
+// (the 5-minute grace is a server setting). The mark is the driver's: a passenger reads the minutes after the
+// promise, not the mark. The driver sees every rider by full name and the mark (CLAUDE.md); a passenger reads only
+// their own seat, which carries no name.
+import type { TripWrapUp, WrapUpBooking } from '@cousj/api-client';
+import { tk } from '@cousj/i18n';
+import { formatTime } from '../../lib/time';
+
+export type WrapUpViewer = 'driver' | 'passenger';
+
+/** How a line reads: `ok` (teal check), `late` (red clock), `bad` (a no-show), `neutral` (plain). */
+export type LineTone = 'ok' | 'late' | 'bad' | 'neutral';
+
+export interface WrapUpLine {
+  key: string;
+  params?: { n: number };
+  tone: LineTone;
+}
+
+export interface WrapUpSeat {
+  bookingId: string;
+  /** The driver's view only: the full name and the ✓ Verified mark. */
+  rider: { name: string; verified: boolean } | null;
+  line: WrapUpLine;
+}
+
+export interface WrapUpView {
+  title: { key: string; params: { campus?: string; time?: string } };
+  seats: WrapUpSeat[];
+}
+
+export interface WrapUpContext {
+  viewer: WrapUpViewer;
+  /** The trip's campus, short name. */
+  campus: string;
+  direction: 'to_campus' | 'from_campus';
+}
+
+const TITLE = tk('wrapup.title');
+const TITLE_FROM = tk('wrapup.title.from');
+const TITLE_NO_TIME = tk('wrapup.title.noTime');
+const TITLE_FROM_NO_TIME = tk('wrapup.title.from.noTime');
+
+const DROPPED = tk('wrapup.seat.dropped');
+const ON_TIME = tk('wrapup.seat.onTime');
+const LATE_MARK = tk('wrapup.late.mark');
+const LATE_DRIVER = tk('wrapup.late.driver');
+const LATE_RIDER = tk('wrapup.late.rider');
+const NO_SHOW = {
+  driver: tk('wrapup.seat.noShow.driver'),
+  passenger: tk('wrapup.seat.noShow.rider'),
+};
+const DRIVER_NO_SHOW = {
+  driver: tk('wrapup.seat.driverNoShow.driver'),
+  passenger: tk('wrapup.seat.driverNoShow.rider'),
+};
+const REVIEW = tk('wrapup.seat.review');
+const BOARDED = tk('wrapup.seat.boarded');
+const WAITING = tk('wrapup.seat.waiting');
+
+/**
+ * A seat measured up to this many minutes late with no mark standing is on time (05 M40 "≤ 300 s nothing", 03 §3.10:
+ * the server's grace is 300 s at the least, and it rounds the minutes up, so 5 is exactly 300 s).
+ */
+const GRACE_MINUTES = 5;
+
+function lateLine(late: NonNullable<WrapUpBooking['late']>, viewer: WrapUpViewer): WrapUpLine {
+  if (!late.mark && late.minutes <= GRACE_MINUTES) return { key: ON_TIME, tone: 'ok' };
+  const params = { n: late.minutes };
+  if (viewer === 'passenger')
+    return { key: LATE_RIDER, params, tone: late.mark ? 'late' : 'neutral' };
+  return late.mark
+    ? { key: LATE_MARK, params, tone: 'late' }
+    : { key: LATE_DRIVER, params, tone: 'neutral' };
+}
+
+function seatLine(seat: WrapUpBooking, viewer: WrapUpViewer): WrapUpLine {
+  switch (seat.status) {
+    case 'completed':
+      return seat.late === null ? { key: DROPPED, tone: 'ok' } : lateLine(seat.late, viewer);
+    case 'no_show':
+      return { key: NO_SHOW[viewer], tone: 'bad' };
+    case 'driver_no_show':
+      return { key: DRIVER_NO_SHOW[viewer], tone: 'bad' };
+    case 'disputed':
+      return { key: REVIEW, tone: 'neutral' };
+    case 'boarded':
+      return { key: BOARDED, tone: 'neutral' };
+    default:
+      return { key: WAITING, tone: 'neutral' };
+  }
+}
+
+export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpView {
+  const { viewer, campus, direction } = context;
+  const to = direction === 'to_campus';
+  const time = wrapUp.arrivedAt === null ? null : formatTime(new Date(wrapUp.arrivedAt));
+  // A trip from a campus ends at a passenger's drop-off, not at the campus: the title does not name it.
+  const title =
+    time === null
+      ? to
+        ? { key: TITLE_NO_TIME, params: { campus } }
+        : { key: TITLE_FROM_NO_TIME, params: {} }
+      : to
+        ? { key: TITLE, params: { campus, time } }
+        : { key: TITLE_FROM, params: { time } };
+  return {
+    title,
+    seats: wrapUp.bookings.map((seat) => ({
+      bookingId: seat.bookingId,
+      rider:
+        viewer === 'driver' && seat.rider !== null
+          ? {
+              name: `${seat.rider.firstName} ${seat.rider.lastName}`,
+              verified: seat.rider.verified,
+            }
+          : null,
+      line: seatLine(seat, viewer),
+    })),
+  };
+}
