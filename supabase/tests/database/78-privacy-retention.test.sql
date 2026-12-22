@@ -63,7 +63,7 @@ select is((select e.object_path from public.data_exports as e where e.id = 'e430
   'an expired row keeps its object path, which is what the file sweep looks for');
 
 -- 3. The rows: gone 30 days after expires_at, not a minute before. The fixture row of U-DRV expired 2 days ago.
-select pg_temp.put('e4300000-0000-4000-8000-0000000000b1', 'expired', interval '-29 days 23 hours 59 minutes');
+select pg_temp.put('e4300000-0000-4000-8000-0000000000b1', 'expired', interval '-29 days -23 hours -59 minutes');
 select pg_temp.put('e4300000-0000-4000-8000-0000000000b2', 'expired', interval '-30 days');
 select is(private.job_retention_exports(now()), 1, 'an expired row 30 days past its expires_at goes (to the second)');
 select is((select count(*) from public.data_exports as e where e.id = 'e4300000-0000-4000-8000-0000000000b2'), 0::bigint,
@@ -124,8 +124,8 @@ select is((select array_agg(k.key::text order by k.key) from private.idempotency
   'a key is kept until it is 7 days old');
 select is(private.job_purge_counters(now()), 0, 'a second run changes nothing');
 select is(private.job_purge_counters(now() + interval '1 second'), 1, 'one second on, the counter of s2 is due');
-select is(private.job_purge_counters(now() + interval '4 days'), 2, 'four days on, the second key and the counter of s4 go');
-select is((select count(*) from private.rate_limit_counters as c), 1::bigint, 'the counter of this minute stays');
+select is(private.job_purge_counters(now() + interval '4 days'), 3, 'four days on, the second key and the counters of s4 and s5 go');
+select is((select count(*) from private.idempotency_keys as k), 1::bigint, 'a key made now is still there (4 days old)');
 -- A window of absurd length is capped, not a failure that stops the step.
 insert into private.rate_limit_counters (action, subject, window_start, hits)
 values ('a.long@99999999999999999999', 's6', now() - interval '1 year', 1);
@@ -145,7 +145,7 @@ create trigger t_refuse before delete on private.idempotency_keys for each state
 select pg_temp.put('e4300000-0000-4000-8000-0000000000d2', 'ready', interval '-1 minute');
 delete from private.job_runs where job = 'privacy-retention';
 select is(private.job_privacy_retention(now()), 1, 'with the counters step failing, the exports step still ran');
-select like((select r.error from private.job_runs as r where r.job = 'privacy-retention'), '%purge_counters: P0001%',
+select ok((select r.error from private.job_runs as r where r.job = 'privacy-retention') = 'purge_counters: P0001',
   'and the run names the step that failed, with its state only');
 select is(pg_temp.status('e4300000-0000-4000-8000-0000000000d2'), 'expired', 'the export of the other step is expired');
 drop trigger t_refuse on private.idempotency_keys;
