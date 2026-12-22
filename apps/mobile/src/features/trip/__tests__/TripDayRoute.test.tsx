@@ -1034,3 +1034,107 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
   });
 });
+
+describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', () => {
+  const MARKED = {
+    booking_id: BOOKING,
+    status: 'driver_no_show',
+    arrival: null,
+    late: null,
+    no_show: { by: 'driver', at: T('07:52'), contest_until: T('23:00'), status: 'pending' },
+    rider: person('Jad', 'Tannous', true),
+  };
+  const wrapUp = (seats: unknown[]) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: seats,
+  });
+  const over = () => {
+    mockNow = new Date('2026-12-18T08:25:00+02:00');
+    current = page({ status: 'arrived', started_at: T('07:25'), arrived_at: T('08:21') });
+  };
+  const open = async () => {
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Contest the mark' }));
+    await screen.findByRole('header', { name: 'What happened at the pickup?' });
+  };
+
+  it('shows Contest the mark on a seat the passenger reported, with the window', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    await open();
+    expect(screen.getByText('You can contest until Fri 18 Dec, 23:00')).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'I came' })).toBeOnTheScreen();
+  });
+
+  it('sends open_contest with one key, then shows the seat as under review', async () => {
+    over();
+    let opened = false;
+    serve({
+      get_trip_wrap_up: () =>
+        ok(
+          wrapUp([
+            opened
+              ? {
+                  ...MARKED,
+                  status: 'disputed',
+                  no_show: { ...MARKED.no_show, status: 'disputed' },
+                }
+              : MARKED,
+          ]),
+        ),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: OTHER, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'I came' }));
+    await fireEvent.changeText(screen.getByLabelText('Anything to add (optional)'), ' I waited ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Under review')).toBeOnTheScreen();
+    expect(calls('open_contest')).toHaveLength(1);
+    expect(calls('open_contest')[0]?.args).toEqual({
+      p_booking_id: BOOKING,
+      p_subject: 'driver_no_show',
+      p_reason_code: 'i_was_there',
+      p_note: 'I waited',
+      p_client_request_id: '00000001-0000-4000-8000-000000000000',
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('header', { name: 'What happened at the pickup?' }),
+      ).not.toBeOnTheScreen(),
+    );
+    expect(screen.queryByRole('button', { name: 'Contest the mark' })).not.toBeOnTheScreen();
+  });
+
+  it('keeps the sheet open and says why when the server refuses (too late)', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([MARKED])),
+      open_contest: () => raised('too_late', 409, { closed_at: T('23:00') }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('The time to do this has passed.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'What happened at the pickup?' })).toBeOnTheScreen();
+  });
+
+  it('shows no link once the window has closed, or on a mark the driver made', async () => {
+    over();
+    const closed = { ...MARKED, no_show: { ...MARKED.no_show, contest_until: T('08:00') } };
+    const own = {
+      ...MARKED,
+      booking_id: OTHER,
+      status: 'no_show',
+      no_show: { ...MARKED.no_show, by: 'passenger' },
+    };
+    serve({ get_trip_wrap_up: () => ok(wrapUp([closed, own])) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findAllByTestId('wrapup.seat');
+    expect(screen.queryByRole('button', { name: 'Contest the mark' })).not.toBeOnTheScreen();
+  });
+});
