@@ -51,7 +51,7 @@ export function ExportRoute() {
   const [notice, setNotice] = useState<string | null>(null);
   // Aborted when the member leaves the page: a link still being made is then never opened.
   const leaving = useRef(new AbortController());
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const signal = new AbortController();
@@ -79,7 +79,7 @@ export function ExportRoute() {
       Math.min(at - Date.now() + 500, MAX_DELAY_MS),
     );
     return () => clearTimeout(timer);
-  }, [query, reload]);
+  }, [query, tick, reload]);
 
   let state: ExportState;
   if (query.status === 'ready') state = { status: 'ready', read: query.read };
@@ -104,11 +104,11 @@ export function ExportRoute() {
   const unsure = useRef(false);
   const exportBefore = useRef<string | null>(null);
 
-  /** The read shows an export that this page's request made (a new one, not a failed one). */
+  /** The read shows an export that this page's request made: a new one, being built or ready. */
   const wasMade = (read: DataExportRead | null): boolean =>
     read?.export != null &&
     read.export.exportId !== exportBefore.current &&
-    read.export.status !== 'failed';
+    (read.export.status === 'preparing' || read.export.status === 'ready');
 
   const onRequest = () => {
     if (requestRunning.current) return;
@@ -137,11 +137,17 @@ export function ExportRoute() {
       const read = await reload();
       if (leaving.current.signal.aborted) return;
       finishRequest();
+      const undecided = result.error === null || UNDECIDED.has(result.error.code);
+      // Neither answer is known: the next press reads before it asks again.
+      if (undecided && read === null) {
+        unsure.current = true;
+        const { key, params } = errorText({ code: 'network' }, REF);
+        setNotice(t(key, params));
+        return;
+      }
       if (result.error === null) return;
-      const undecided = UNDECIDED.has(result.error.code);
       // A lost answer says nothing when the read shows the export was made; a definite refusal always does.
       if (undecided && wasMade(read)) return;
-      if (undecided && read === null) unsure.current = true;
       setNotice(refusal(result.error));
     })();
   };

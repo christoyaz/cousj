@@ -304,7 +304,7 @@ describe('ExportRoute (M60 wired)', () => {
     await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(2));
   });
 
-  it('treats a file whose time has passed as expired even when the read fails', async () => {
+  it('treats a file whose time has passed as expired', async () => {
     const past = new Date(Date.now() - 1000).toISOString();
     mockReads = [
       {
@@ -365,6 +365,80 @@ describe('ExportRoute (M60 wired)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
     expect(
       await screen.findByText('No connection. Check your network and try again.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('does not ask again while the read before it keeps failing', async () => {
+    const down = { data: null, error: { message: 'network' }, status: 0 };
+    mockReads = [readOf(null), down, down, readOf('preparing')];
+    mockInvoke.mockResolvedValue({ data: null, error: { message: 'Failed to send a request' } });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    await screen.findByText('No connection. Check your network and try again.');
+    // The press reads first, and that read fails: nothing is asked.
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(3));
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    // The next press reads again, finds the export being built, and asks nothing.
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(await screen.findByText("Preparing your file. We'll notify you.")).toBeOnTheScreen();
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('after a request that was made but whose read failed, reads before asking again', async () => {
+    const down = { data: null, error: { message: 'network' }, status: 0 };
+    mockReads = [readOf(null), down, readOf('ready')];
+    mockInvoke.mockResolvedValue(ready());
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    await screen.findByText('No connection. Check your network and try again.');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(await screen.findByText('Your file is ready')).toBeOnTheScreen();
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again when the read before it shows only a made export that has expired', async () => {
+    const down = { data: null, error: { message: 'network' }, status: 0 };
+    mockReads = [readOf(null), down, readOf('expired')];
+    mockInvoke.mockResolvedValue({ data: null, error: { message: 'Failed to send a request' } });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    await screen.findByText('No connection. Check your network and try again.');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledTimes(2));
+  });
+
+  it('says a lost answer when the read shows only a failed export', async () => {
+    mockReads = [readOf(null), readOf('failed')];
+    mockInvoke.mockResolvedValue({ data: null, error: { message: 'Failed to send a request' } });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(
+      await screen.findByText('No connection. Check your network and try again.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('draws the page again at the second boundary when the read at the first one failed', async () => {
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    mockReads = [
+      {
+        data: {
+          export: { ...exportRow('ready'), expires_at: at(700) },
+          next_allowed_at: at(100),
+        },
+        error: null,
+        status: 200,
+      },
+      { data: null, error: { message: 'network' }, status: 0 },
+    ];
+    await renderWithI18n(<ExportRoute />);
+    expect(await screen.findByText('Your file is ready')).toBeOnTheScreen();
+    expect(
+      await screen.findByText(
+        'Your last file has expired. You can ask for a new one.',
+        {},
+        { timeout: 3000 },
+      ),
     ).toBeOnTheScreen();
   });
 });
