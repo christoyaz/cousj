@@ -301,3 +301,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_settings_history_p_key text
     reason: the history of one registry key (06 §10); it begins with private.require_staff('admin') (MFA, good standing), an unknown key is not_found, it returns the 100 newest settings.update audit rows as {version, old, new, reason, at} with no actor, proved by supabase/tests/database/71-settings-history-rules.test.sql (B45 part 2c)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_request_data_export_
+    reason: by design (03 §1.1, §4.10; 05 M60), the member asks for their own data export; it takes no member id (auth.uid() only), refuses a member being deleted (account_inactive), allows one export a day (limits.exports_per_day, rate_limited) and audits export.requested, proved by supabase/tests/database/51-privacy-export.test.sql (B43)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_data_export_p_export_id uuid
+    reason: by design (03 §1.1, §4.10; 05 M60), the member reads the state of their own export; it reads only auth.uid()'s rows (another member's export id is not_found, like a missing one) and refuses a member being deleted, proved by supabase/tests/database/51-privacy-export.test.sql (B43)
