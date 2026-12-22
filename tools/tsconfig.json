@@ -1,8 +1,9 @@
 {
-  "//": "B10: rootDir is the repository, so the security/*.ts entry points the design names (they import tools/security/) are type-checked and linted with tools/.",
+  "//": "DOM types (fetch, RequestInfo, URLSearchParams, WebSocket) are in scope on purpose: the tests use them; they came by accident from @types/jsdom until jsdom 20 left (22 Dec 2026). B10: rootDir is the repository, so the security/*.ts entry points the design names (they import tools/security/) are type-checked and linted with tools/.",
   "extends": "@cousj/config/tsconfig.node.json",
   "compilerOptions": {
     "composite": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "rootDir": "..",
     "noEmit": false,
     "emitDeclarationOnly": true,

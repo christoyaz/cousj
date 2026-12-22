@@ -329,6 +329,7 @@ Root `package.json` scripts (cross-platform Node; names shared with 01 §5.2.5, 
 |---|---|
 | `packages/domain`, `schemas`, `test-fixtures`, `net`, `tools` | base + `"exactOptionalPropertyTypes": true`, `"erasableSyntaxOnly": true` (Node type stripping) [V] |
 | `apps/mobile` | `expo/tsconfig.base` + the base flags (not `exactOptionalPropertyTypes`, which fights React Native prop typings [I]); alias `@/*` → `src/*` (*amended Sun 18 Oct 2026, S0-157, B04b: not `noPropertyAccessFromIndexSignature` either, because Expo inlines only the `process.env.EXPO_PUBLIC_X` form; `types: ["jest", "node"]`, which TypeScript 6 needs; the alias waits until a path is long enough to need it*) |
+| `packages/api-client`, `tools` | the first row's `tsconfig.node.json` + `"lib": ["ES2023", "DOM", "DOM.Iterable"]` (*amended Tue 22 Dec 2026, for the whole project: their tests use `fetch`, `RequestInfo`, `URLSearchParams` and `WebSocket`; DOM types came by accident from `@types/jsdom` until jsdom 20 left the lockfile*) |
 | `apps/console` | base + `"jsx": "react-jsx"`, `"lib": ["ES2023", "DOM", "DOM.Iterable"]` |
 | `supabase/functions` | type-checked by `deno check`, not `tsc` |
 | Generated database types | `supabase gen types typescript --local` → `packages/api-client/src/database.types.ts`; CI regenerates and fails on any diff |
