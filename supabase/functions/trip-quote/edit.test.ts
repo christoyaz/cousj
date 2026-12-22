@@ -256,3 +256,264 @@ Deno.test('the context reader: up to six stops, no request, a fault on anything 
     'a drop-off on a trip to a campus',
   );
 });
+
+// Review round 1 (Opus): the tests above pass with the times, the lateness, the detour and the fallback broken,
+// so these pin them to exact numbers.
+const times = (stops: unknown): string[] => (stops as { eta_at: string }[]).map((s) => s.eta_at);
+
+Deno.test('the times are exact: each leg, then the 60 s pick-up dwell', async () => {
+  const { stored, view } = await editQuote(context(), EARLIER, legOsrm, ME);
+  assert.deepEqual(times(stored.stops), [
+    '2026-10-06T03:50:00.000Z',
+    '2026-10-06T04:03:20.000Z',
+    '2026-10-06T04:17:40.000Z',
+  ]);
+  assert.equal(view.arrival_at, '2026-10-06T04:17:40.000Z');
+  assert.equal(stored.campus_eta_at, '2026-10-06T04:17:40.000Z');
+});
+
+Deno.test(
+  'the time-of-day factors and the holiday calendar move the times (the day counts as a Sunday)',
+  async () => {
+    const busy = {
+      windows: [{ days: [1, 2, 3, 4, 5], start: '06:00', end: '09:00', factor: 1.5 }],
+      otherwise: 1,
+    };
+    const base = context();
+    const plain = await editQuote(
+      { ...base, settings: { ...base.settings, tod_factors: busy } },
+      EARLIER, // 06:50 in Beirut on a Tuesday
+      legOsrm,
+      ME,
+    );
+    // 800 s legs become 1200 s inside the window.
+    assert.equal(times(plain.stored.stops)[1], '2026-10-06T04:10:00.000Z');
+    const holiday = await editQuote(
+      { ...base, settings: { ...base.settings, tod_factors: busy }, holidays: ['2026-10-06'] },
+      EARLIER,
+      legOsrm,
+      ME,
+    );
+    assert.equal(
+      times(holiday.stored.stops)[1],
+      '2026-10-06T04:03:20.000Z',
+      'a holiday is not a weekday',
+    );
+  },
+);
+
+Deno.test('a leg longer than the slice is timed slice by slice', async () => {
+  const base = context();
+  const sliced = await editQuote(
+    { ...base, settings: { ...base.settings, slice_s: 100 } },
+    EARLIER,
+    legOsrm,
+    ME,
+  );
+  const whole = await editQuote(context(), EARLIER, legOsrm, ME);
+  assert.ok(times(sliced.stored.stops).every((t) => typeof t === 'string'));
+  assert.equal(
+    sliced.view.arrival_at,
+    whole.view.arrival_at,
+    'a flat factor makes the slices add up the same',
+  );
+});
+
+Deno.test('late by whole seconds, and arriving exactly on the promise is not late', async () => {
+  const depart = new Date('2026-10-06T04:10:00Z'); // reaches the campus at 04:37:40
+  const late = await editQuote(
+    context({ latest_arrival_at: '2026-10-06T04:30:00+00:00' }),
+    depart,
+    legOsrm,
+    ME,
+  );
+  assert.equal(late.stored.late_by_s, 460);
+  assert.equal(late.view.late_by_s, 460);
+  const on = await editQuote(
+    context({ latest_arrival_at: '2026-10-06T04:37:40+00:00' }),
+    depart,
+    legOsrm,
+    ME,
+  );
+  assert.equal(on.stored.breaks_promise, false);
+  assert.equal(on.stored.late_by_s, 0);
+  const second = await editQuote(
+    context({ latest_arrival_at: '2026-10-06T04:37:39+00:00' }),
+    depart,
+    legOsrm,
+    ME,
+  );
+  assert.equal(second.stored.breaks_promise, true, 'one second after the promise');
+  assert.equal(second.stored.late_by_s, 1);
+});
+
+Deno.test(
+  'a positive detour against the current totals, and totals missing from the trip',
+  async () => {
+    const longer = await editQuote(
+      context({ route_distance_m: 10_000, route_duration_s: 1_000 }),
+      EARLIER,
+      legOsrm,
+      ME,
+    );
+    assert.equal(longer.stored.detour_m, 6_000);
+    assert.equal(longer.stored.detour_s, 600);
+    // No totals: the sum of the stored legs (8 km and 800 s twice) is the trip as it runs.
+    const none = await editQuote(
+      context({ route_distance_m: null, route_duration_s: null }),
+      EARLIER,
+      legOsrm,
+      ME,
+    );
+    assert.equal(none.stored.detour_m, 0);
+    assert.equal(none.stored.detour_s, 0);
+  },
+);
+
+Deno.test(
+  'OSRM down: a missing stored leg is a straight-line estimate, the line is the stops',
+  async () => {
+    const base = context();
+    const ctx = context({
+      stops: base.stops.map((s) =>
+        s.seq === 2 ? { ...s, leg_distance_m: null, leg_duration_s: null } : s,
+      ),
+    });
+    const { stored } = await editQuote(ctx, EARLIER, downOsrm, ME);
+    const stops = stored.stops as { leg_distance_m?: number; leg_duration_s?: number }[];
+    assert.equal(stops[1]!.leg_distance_m, 8_000, 'a stored leg is kept');
+    // Dbayeh to CST: about 8 km straight, times 1.4, at 30 km/h.
+    const fromStops = stops[2]!.leg_distance_m!;
+    assert.ok(
+      fromStops > 5_000 && fromStops < 20_000 && fromStops !== 8_000,
+      `estimated ${String(fromStops)}`,
+    );
+    assert.equal(stops[2]!.leg_duration_s, Math.ceil(fromStops / (30_000 / 3_600)));
+    assert.deepEqual((stored.route_line as { coordinates: number[][] }).coordinates, [
+      [35.6, 33.95],
+      [35.595, 33.935],
+      [35.5635, 33.8654],
+    ]);
+  },
+);
+
+Deno.test(
+  'a route with the wrong number of legs is the estimate; any other fault is raised',
+  async () => {
+    const short: Osrm = {
+      nearest: () => Promise.resolve(10),
+      route: (points) =>
+        Promise.resolve({
+          distanceM: 8_000,
+          durationS: 800,
+          legs: [{ distanceM: 8_000, durationS: 800 }],
+          line: points,
+        }),
+    };
+    const { stored } = await editQuote(context(), EARLIER, short, ME);
+    assert.equal(stored.estimated, true);
+    const broken: Osrm = {
+      nearest: () => Promise.resolve(10),
+      route: () => Promise.reject(new Error('boom')),
+    };
+    await assert.rejects(editQuote(context(), EARLIER, broken, ME), /boom/);
+  },
+);
+
+Deno.test(
+  'the stored stops, line and legs are exactly the trip`s, and a dataset not yet built is none',
+  async () => {
+    const base = context();
+    const { stored } = await editQuote(
+      { ...base, settings: { ...base.settings, dataset_version: 'unset' } },
+      EARLIER,
+      legOsrm,
+      ME,
+    );
+    assert.equal(stored.osrm_dataset_version, null);
+    assert.deepEqual(stored.stops, [
+      {
+        seq: 0,
+        kind: 'origin',
+        stop_id: STOP(0),
+        point: [35.6, 33.95],
+        label: 'Fixture O',
+        eta_at: '2026-10-06T03:50:00.000Z',
+      },
+      {
+        seq: 1,
+        kind: 'pickup',
+        stop_id: STOP(1),
+        point: [35.595, 33.935],
+        label: 'Dbayeh',
+        eta_at: '2026-10-06T04:03:20.000Z',
+        leg_distance_m: 8_000,
+        leg_duration_s: 800,
+      },
+      {
+        seq: 2,
+        kind: 'destination',
+        stop_id: STOP(9),
+        point: [35.5635, 33.8654],
+        label: 'CST Mar Roukoz',
+        eta_at: '2026-10-06T04:17:40.000Z',
+        leg_distance_m: 8_000,
+        leg_duration_s: 800,
+      },
+    ]);
+    assert.deepEqual(stored.route_line, {
+      type: 'LineString',
+      coordinates: [
+        [35.6, 33.95],
+        [35.595, 33.935],
+        [35.5635, 33.8654],
+      ],
+    });
+  },
+);
+
+Deno.test('the line is simplified by the setting', async () => {
+  const base = context();
+  const straight: Osrm = {
+    nearest: () => Promise.resolve(10),
+    route: (points) =>
+      Promise.resolve({
+        distanceM: 16_000,
+        durationS: 1_600,
+        legs: points.slice(1).map(() => ({ distanceM: 8_000, durationS: 800 })),
+        // A bend of a few metres inside a straight run.
+        line: [points[0]!, [35.5975, 33.9425 + 0.00001], points[1]!, points[2]!],
+      }),
+  };
+  const { stored } = await editQuote(
+    { ...base, settings: { ...base.settings, simplify_tolerance_m: 50 } },
+    EARLIER,
+    straight,
+    ME,
+  );
+  const kept = (stored.route_line as { coordinates: number[][] }).coordinates;
+  assert.ok(kept.length < 4, 'the near-straight vertex is dropped');
+  assert.deepEqual(kept[0], [35.6, 33.95]);
+  assert.deepEqual(kept[kept.length - 1], [35.5635, 33.8654]);
+});
+
+Deno.test('the member`s view holds only what M30 shows: no point, no label, no asker', async () => {
+  const { view } = await editQuote(context(), EARLIER, legOsrm, ME);
+  assert.deepEqual(Object.keys(view).sort(), [
+    'arrival_at',
+    'breaks_promise',
+    'campus_eta_at',
+    'departure_at',
+    'estimated',
+    'late_by_s',
+    'route',
+    'route_version',
+    'shifts',
+    'stops',
+  ]);
+  for (const s of view.stops)
+    assert.deepEqual(Object.keys(s).sort(), ['eta_at', 'kind', 'seq', 'stop_id']);
+  assert.ok(view.route.length > 0);
+  assert.equal(view.route_version, 3);
+  assert.equal(view.departure_at, '2026-10-06T03:50:00.000Z');
+});

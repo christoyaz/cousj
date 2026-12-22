@@ -28,7 +28,7 @@ export interface EditQuote {
     /** Seconds after the promise (0 within it); null with no promise (from the campus). */
     late_by_s: number | null;
     estimated: boolean;
-    /** Every stop's move against its planned time, in order: who is told is update_trip's call (the threshold). */
+    /** The move against the planned time of every stop that has one, in order (update_trip decides who is told). */
     shifts: { stop_id: string; shift_s: number }[];
     route: string;
     stops: { seq: number; kind: string; stop_id: string; eta_at: string }[];
