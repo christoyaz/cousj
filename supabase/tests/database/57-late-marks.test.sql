@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(63);
+select plan(71);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -298,6 +298,27 @@ select pg_temp.event('geofence', '{}', '{"dist_bucket": "le150", "dwell_s": 200}
 do $$ begin perform private.evaluate_late('a2800000-0000-4000-8000-000000000001', now()); end $$;
 select is(((pg_temp.t1()).late_status)::text || ':' || (pg_temp.t1()).late_by_s, 'on_time:200',
   'the earliest entry is A, not the first event received');
+
+-- 8. Seats dropped one by one are still measured (the LOW of part 1): the last drop-off arrives the trip.
+select pg_temp.fresh(901);
+select is(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001',
+    array['a3300000-0000-4000-8000-000000000001']::uuid[], 'driver_tap', 'c6000000-0000-4000-8000-0000000000e5', null)$$),
+  'ok', 'the last seat is dropped off by a list');
+select is(((pg_temp.t1()).status)::text || ':' || (pg_temp.t1()).late_status || ':' || (pg_temp.t1()).late_by_s,
+  'arrived:full:901', 'the trip arrived and is measured at that drop-off');
+select is((pg_temp.b1()).late_by_s, 901, 'the seat carries the figure');
+select is(pg_temp.marks(), 1, 'with the driver''s mark');
+select is((select count(*)::int from public.arrival_events where trip_id = 'a2800000-0000-4000-8000-000000000001'
+    and booking_id is null and kind = 'arrived' and id > (select last_event from baseline)), 0,
+  'no trip-level event is stored: the sharing ends as last_dropoff, not campus_reached (03 §3.16)');
+-- The passenger's tap on the last seat after a list never measures (DL-12).
+select pg_temp.fresh(901);
+select is(pg_temp.run_as('U-ACC', $$select public.confirm_arrival('a3300000-0000-4000-8000-000000000001',
+    'c7000000-0000-4000-8000-0000000000e7')$$), 'ok', 'the passenger confirms the last seat');
+select is((pg_temp.t1()).late_status::text, 'not_measured', 'a passenger''s tap still never measures');
+-- The live session's end reason stays what 03 §3.16 has it: a list drop-off ends it as last_dropoff.
+select is(private.live_stop_reason('a2800000-0000-4000-8000-000000000001')::text, 'last_dropoff',
+  'the end reason of a trip arrived by a list is last_dropoff, whatever the measurement');
 
 select * from finish();
 rollback;
