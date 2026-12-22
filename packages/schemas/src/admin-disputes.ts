@@ -123,7 +123,8 @@ const resolution = z.object({
   status: z.literal('decided'),
   decision: z.string(),
   resolved_at: time,
-  booking_status: z.string(),
+  // Null for a trip-level late-arrival contest: it ends no booking (03 §3.12).
+  booking_status: z.string().nullable(),
   marks: z.array(z.object({ event_id: z.number().int(), decision: z.string() })),
 });
 

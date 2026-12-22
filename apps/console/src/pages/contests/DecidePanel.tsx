@@ -1,6 +1,7 @@
 // The Decide panel of the contest detail (design 06 §9.4 Decision, with S0-136's right-hand panel): the decisions the
 // subject allows as a radio list, the booking's end state when the decision leaves a choice, one confirm button named
-// after the choice, and the ReasonDialog for the reason and the optional message to both members. The call is
+// after the choice, and the ReasonDialog for the reason and the optional message to the members told (both, or the driver alone for a
+// late-arrival contest). The call is
 // admin_resolve_dispute through @cousj/api-client, with p_marks built from the contest's pending marks and no amount
 // (no money before X6). The dialog keeps one request id for its whole life (a retry replays the request, 03 §1.4) and
 // a refused decision keeps the dialog and its text. The server decides who may decide and checks every rule again
@@ -62,20 +63,24 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
   const [reference, setReference] = useState('');
 
   const decisions = decisionsFor(d.subject);
+  // A trip-level late-arrival contest has no booking: nothing to end, and the call sends a null state.
+  const late = d.subject === 'late_arrival';
   const ends = decision === null ? [] : bookingEndsFor(d.subject, decision);
   const chosenEnd =
     ends.length === 1 ? (ends[0] ?? null) : end !== null && ends.includes(end) ? end : null;
+  const ready = decision !== null && (late || chosenEnd !== null);
 
   const decide = useMutation({
     onMutate: (result: ReasonResult) => setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async (result: ReasonResult) => {
-      if (decision === null || chosenEnd === null) throw new DecisionFailed('invalid_input');
+      if (decision === null || (!late && chosenEnd === null))
+        throw new DecisionFailed('invalid_input');
       const answer = await adminResolveDispute(
         client,
         {
           disputeId: d.id,
           decision,
-          bookingStatus: chosenEnd,
+          bookingStatus: late ? null : chosenEnd,
           marks: marksFor(decision, d.pending_marks),
           reason: result.reason,
           userMessage: result.userMessage,
@@ -109,7 +114,7 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
   let body;
   if (done) {
     body = <p role="status">{t('console.contests.decide.done')}</p>;
-  } else if (decisions.length === 0 || d.booking === null) {
+  } else if (decisions.length === 0 || (d.booking === null && !late)) {
     body = <p>{t('console.contests.decide.unsupported')}</p>;
   } else {
     const chosenLabel = decision === null ? null : contestLabel(t, 'decision', decision);
@@ -147,7 +152,7 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
           </fieldset>
         )}
         <Button
-          disabled={decision === null || chosenEnd === null}
+          disabled={!ready}
           onClick={() => {
             decide.reset();
             setOpen(true);
@@ -170,18 +175,26 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
           pending={decide.isPending}
           consequence={
             <div className="grid gap-1">
-              {chosenLabel === null || chosenEnd === null ? null : (
+              {chosenLabel === null || !ready ? null : (
                 <>
                   <p>{t('console.contests.decide.summary', { decision: chosenLabel })}</p>
-                  <p>
-                    {t('console.contests.decide.endsAs', {
-                      end: t(`console.contests.bookingEnd.${chosenEnd}`),
-                    })}
-                  </p>
+                  {chosenEnd === null ? null : (
+                    <p>
+                      {t('console.contests.decide.endsAs', {
+                        end: t(`console.contests.bookingEnd.${chosenEnd}`),
+                      })}
+                    </p>
+                  )}
                   <p>{t('console.contests.decide.marks', { count: d.pending_marks.length })}</p>
                 </>
               )}
-              <p>{t('console.contests.decide.informed')}</p>
+              <p>
+                {t(
+                  late
+                    ? 'console.contests.decide.informedDriver'
+                    : 'console.contests.decide.informed',
+                )}
+              </p>
               {decide.error === null ? null : (
                 <ErrorMessage
                   code={decide.error instanceof DecisionFailed ? decide.error.message : 'unknown'}
