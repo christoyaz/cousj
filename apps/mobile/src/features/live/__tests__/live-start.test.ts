@@ -58,6 +58,7 @@ function fake() {
     shareError: undefined as Error | undefined,
   };
   const watches: Watch[] = [];
+  const accounts: { stop: jest.Mock; onGone: () => void }[] = [];
   const ports: LiveStartPorts = {
     readiness: jest.fn(() => {
       calls.push('readiness');
@@ -87,8 +88,13 @@ function fake() {
       calls.push('resetAuth');
       return Promise.resolve();
     }),
+    watchAccount: jest.fn((onGone: () => void) => {
+      const w = { stop: jest.fn(), onGone };
+      accounts.push(w);
+      return w;
+    }),
   };
-  return { ports, calls, state, watches };
+  return { ports, calls, state, watches, accounts };
 }
 
 beforeEach(async () => {
@@ -540,5 +546,52 @@ describe('the realtime socket after an end (04 §5.3)', () => {
     jest.advanceTimersByTime(2 * 3_600_000);
     await flush();
     expect(stopped).toEqual(['expired']);
+  });
+});
+
+describe('sign-out and the signed-in account (08 L-2, §5.7)', () => {
+  it('watches the account while sharing, and lets that watch go when the trip ends', async () => {
+    const f = fake();
+    await beginLiveSharing(TRIP, () => undefined, f.ports);
+    expect(f.accounts).toHaveLength(1);
+    expect(f.accounts[0]?.stop).not.toHaveBeenCalled();
+    await endLiveSharing(TRIP, f.ports);
+    expect(f.accounts[0]?.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('the account going away stops the task, quietly: no notice, no onStopped, nothing shared for the trip', async () => {
+    const f = fake();
+    const stopped = jest.fn();
+    await beginLiveSharing(TRIP, stopped, f.ports);
+    expect(liveSharingTripId()).toBe(TRIP);
+    f.accounts[0]?.onGone();
+    await flush();
+    expect(f.ports.stopSharing).toHaveBeenCalledTimes(1);
+    expect(f.watches[0]?.stop).toHaveBeenCalledTimes(1);
+    expect(f.accounts[0]?.stop).toHaveBeenCalledTimes(1);
+    expect(liveSharingTripId()).toBeUndefined();
+    expect(liveStopReason(TRIP)).toBeUndefined();
+    expect(stopped).not.toHaveBeenCalled();
+  });
+
+  it("an old begin's account watch cannot end a newer begin", async () => {
+    const f = fake();
+    await beginLiveSharing(TRIP, () => undefined, f.ports);
+    const old = f.accounts[0];
+    f.state.session = ok(started(S2));
+    await beginLiveSharing(OTHER_TRIP, () => undefined, f.ports);
+    expect(old?.stop).toHaveBeenCalledTimes(1);
+    old?.onGone();
+    await flush();
+    expect(liveSharingTripId()).toBe(OTHER_TRIP);
+  });
+
+  it("no account port, no watch: the other tests' ports are unchanged", async () => {
+    const f = fake();
+    const without: LiveStartPorts = { ...f.ports };
+    delete without.watchAccount;
+    await expect(beginLiveSharing(TRIP, () => undefined, without)).resolves.toEqual({
+      kind: 'sharing',
+    });
   });
 });
