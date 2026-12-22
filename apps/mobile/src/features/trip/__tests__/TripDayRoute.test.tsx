@@ -327,6 +327,11 @@ describe('TripDayRoute', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText('Jad Tannous can contest within 24 h.')).toBeOnTheScreen();
     expect(calls('mark_absent')).toHaveLength(0);
+    // behind the sheet the day is hidden from the screen reader
+    expect(screen.queryByRole('button', { name: "I'm here" })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: "I'm here", includeHiddenElements: true }),
+    ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Mark absent' }));
     await waitFor(() => expect(calls('mark_absent')).toHaveLength(1));
     expect(calls('mark_absent')[0]?.args).toMatchObject({ p_booking_id: BOOKING });
@@ -347,6 +352,7 @@ describe('TripDayRoute', () => {
       expect(screen.queryByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeNull(),
     );
     expect(calls('mark_absent')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: "I'm here" })).toBeOnTheScreen();
   });
 
   it("shows the server's too_early on « I'm here » with the time it opens", async () => {

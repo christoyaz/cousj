@@ -57,25 +57,31 @@ const SHARE_LIMIT_MS = 2 * 3_600_000;
 
 /** Absent asks first (05 M39): the sheet is drawn beside the day, which is hidden from the screen reader while it is up. */
 export function TripDayScreen(props: TripDayScreenProps) {
+  // `open` is separate from the seat so the sheet keeps its words while it slides away (it stays mounted until then).
   const [absentFor, setAbsentFor] = useState<{ bookingId: string; name: string | null } | null>(
     null,
   );
+  const [open, setOpen] = useState(false);
   const { actions } = props;
   return (
     <>
       <TripDayView
         {...props}
-        onAbsent={(bookingId, name) => setAbsentFor({ bookingId, name })}
-        asking={absentFor !== null}
+        onAbsent={(bookingId, name) => {
+          setAbsentFor({ bookingId, name });
+          setOpen(true);
+        }}
+        asking={open}
       />
       <AbsentSheet
-        visible={absentFor !== null}
+        visible={open}
         name={absentFor?.name ?? null}
         onConfirm={() => {
-          if (absentFor !== null) actions.absent(absentFor.bookingId);
-          setAbsentFor(null);
+          // One tap sends: `open` is false at once, so a second tap while the sheet closes sends nothing.
+          if (open && absentFor !== null) actions.absent(absentFor.bookingId);
+          setOpen(false);
         }}
-        onCancel={() => setAbsentFor(null)}
+        onCancel={() => setOpen(false)}
       />
     </>
   );
