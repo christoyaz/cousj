@@ -261,6 +261,8 @@ describe('demo-wipe.sql on the local database', () => {
 
   it('deletes nothing when it is run without its transaction or without stopping at the first error', () => {
     expect(admin(`begin;\n${TESTER_SQL}\ncommit;\n`).ok).toBe(true);
+    // Other tests of the suite leave sessions behind in a CI database: compare with the count before, not with 1.
+    const before = last(admin(`${SUMMARY}\n`).out);
     // No begin: `set local` only warns, the guard and the block must still refuse; session-level app.env as a
     // psql session that was not set up by the host script would have it.
     const bare = (env: string, body: string): ReturnType<typeof admin> =>
@@ -276,8 +278,9 @@ describe('demo-wipe.sql on the local database', () => {
     expect(prod.out).toMatch(/refused/);
     expect(noStop.out).toMatch(/refused/);
     expect(after['tester']).toBe(1);
-    expect(after['sessions']).toBe(1);
-    expect(after['flow']).toBe(1);
+    expect(after['sessions']).toBe(before['sessions']);
+    expect(after['flow']).toBe(before['flow']);
+    expect(after['users']).toBe(before['users']);
   });
 
   it('waits for a writer that is still running, so no row is left pointing at a deleted member', async () => {
