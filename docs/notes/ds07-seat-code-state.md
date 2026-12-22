@@ -8,7 +8,8 @@ adds the key `code_state` to the driver's seats in `get_trip` (open, used, locke
 code » at once for a waiting seat whose code is `locked` (it used to wait for the first wrong try after a restart).
 The passenger's « I'm on board » tap stays (BK-5, 16 Dec). Not changed: a driver's « Picked up without code » on a seat
 the passenger already boarded changes nothing on the server (`mark_boarded` returns the boarded seat), so that seat
-can only be left with « Not now ».
+leaves the peek only when its code is used or locked (the fifth wrong code frees the peek at once, on the app's own
+count), or with « Not now ». A wrong-code or closed-code notice goes when the peek moves on to another passenger.
 
 ## CHANGELOG
 

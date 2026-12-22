@@ -102,6 +102,8 @@ export interface TripDayActions {
   codeMisses: number;
   /** The seat whose code the server closed (five wrong codes): « Picked up without code » is offered for it. */
   codeLocked: string | null;
+  /** Drops a wrong-code or closed-code notice (it was about the passenger the peek just left). */
+  clearCodeNotice: () => void;
   /** « Picked up without code »: boards the seat but never earns the passenger the mark (03 BK-5). */
   boardWithoutCode: (bookingId: string) => void;
   /** `confirmEarly` after the driver confirmed an early tap. */
@@ -327,12 +329,23 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
     [run, onChanged],
   );
 
+  const clearCodeNotice = useCallback(
+    () =>
+      setNotice((n) =>
+        n !== null && n.kind === 'error' && (n.key === CODE_WRONG || n.key === CODE_LOCKED)
+          ? null
+          : n,
+      ),
+    [],
+  );
+
   return {
     busy: submitting,
     notice: notice ?? stopped,
     code: (bookingId, digits) => void sendCode(bookingId, digits),
     codeMisses,
     codeLocked,
+    clearCodeNotice,
     boardWithoutCode: (bookingId) =>
       void send(`boarded:${bookingId}`, (clientEventId, signal) =>
         markBoarded(getSupabase(), { bookingId, clientEventId }, signal),

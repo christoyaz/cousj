@@ -777,6 +777,41 @@ describe('TripDayRoute: boarding by code (03 BK-5; DS-07)', () => {
     expect(screen.queryByRole('button', { name: 'Not now' })).not.toBeOnTheScreen();
   });
 
+  it("drops the old passenger's wrong-code notice when « Not now » moves the peek on", async () => {
+    at0732();
+    current = page({
+      seats: [
+        { ...seat(BOOKING, 1, '07:31', '07:51'), status: 'boarded', code_state: 'open' },
+        seat(OTHER, 2, '07:43', '08:03'),
+      ],
+    });
+    serve({ submit_pickup_code: () => codeAnswer(false, 3) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '4271');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(await screen.findByText("That code doesn't match. 3 tries left.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    expect(await screen.findByText('Antelias church')).toBeOnTheScreen();
+    expect(screen.queryByText(/That code doesn't match/)).not.toBeOnTheScreen();
+  });
+
+  it('the fifth wrong code on a seat the passenger boarded frees the peek for the next stop, with no notice left', async () => {
+    at0732();
+    current = page({
+      seats: [
+        { ...seat(BOOKING, 1, '07:31', '07:51'), status: 'boarded', code_state: 'open' },
+        seat(OTHER, 2, '07:43', '08:03'),
+      ],
+    });
+    serve({ submit_pickup_code: () => codeAnswer(false, 0) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '4271');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(await screen.findByText('Antelias church')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Picked up without code' })).not.toBeOnTheScreen();
+    expect(screen.queryByText(/The code is locked/)).not.toBeOnTheScreen();
+  });
+
   it('a seat the passenger boarded whose code is used or locked leaves the peek', async () => {
     at0732();
     for (const code_state of ['used', 'locked']) {

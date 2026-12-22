@@ -8,7 +8,7 @@
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -60,7 +60,15 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
   const [sheetHeight, setSheetHeight] = useState(0);
   // Seats the passenger boarded whose code the driver left with « Not now » (this screen only; the server keeps it open).
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
-  const day = driverDay(trip, now, skipped);
+  // A seat the passenger boarded whose code the server closed has nothing left for the driver either.
+  const left = actions.codeLocked === null ? skipped : new Set(skipped).add(actions.codeLocked);
+  const day = driverDay(trip, now, left);
+  // A wrong-code or closed-code notice belongs to the passenger the peek was on: it goes when the peek moves on.
+  const peekSeat = day.next?.bookingId ?? null;
+  const clearCodeNotice = actions.clearCodeNotice;
+  useEffect(() => {
+    clearCodeNotice();
+  }, [peekSeat, clearCodeNotice]);
   const edge = tokens.layout.gutter;
   const route = useMemo(
     () => (trip.route === null ? null : decodePolyline(trip.route)),
