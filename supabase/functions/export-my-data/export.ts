@@ -4,7 +4,7 @@
 // server key, the zip stored at {user_id}/{export_id}.zip in the private `exports` bucket, svc.export_mark_ready, and a
 // signed link of 15 minutes. GET signs a ready export again, for what is left of its day. Any failure closes the
 // export as failed with a code (build_failed, upload_failed, too_large); a file whose export could not be marked ready
-// is deleted. The caller's id is read from the token only to compare it with what the build returns and to name the
+// is deleted, unless the state is unknown (the ready mark's answer was lost and nothing settles it): then it is kept. The caller's id is read from the token only to compare it with what the build returns and to name the
 // file: PostgREST is the check of the token (like trip-quote, 01 §4 row 3), and it is called, as the member, before
 // anything is built, stored or signed: POST by public.request_data_export, GET by public.get_data_export (another
 // member's export is not_found there). The log line holds no id, token, link or name, and no answer holds a token or
