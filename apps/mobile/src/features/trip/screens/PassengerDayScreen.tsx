@@ -31,6 +31,8 @@ import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { quickReplyKey, quickReplySet } from '../../chat';
 import { passengerDay } from '../trip-day-passenger';
 import type { PassengerDayActions } from '../usePassengerDayActions';
+import type { PickupCodeView } from '../usePickupCode';
+import { PickupCodeCard } from './PickupCodeCard';
 
 /** What the screen reads: get_trip's passenger page (parsePassengerTrip), whole. */
 export type PassengerDayPage = PassengerTrip;
@@ -39,6 +41,8 @@ export interface PassengerDayScreenProps {
   trip: PassengerDayPage;
   now: Date;
   actions: PassengerDayActions;
+  /** My pickup code, read by usePickupCode (03 BK-5). */
+  pickupCode: PickupCodeView;
   onBack: () => void;
   /** Opens the driver's person card (M35). */
   onDriver: (driverId: string) => void;
@@ -62,6 +66,7 @@ export function PassengerDayScreen({
   trip,
   now,
   actions,
+  pickupCode,
   onBack,
   onDriver,
   onMessage,
@@ -222,6 +227,11 @@ export function PassengerDayScreen({
                 </View>
               ) : null}
             </View>
+            {pickupCode.kind === 'none' ? null : (
+              <View style={{ paddingHorizontal: edge }}>
+                <PickupCodeCard code={pickupCode} driver={name} />
+              </View>
+            )}
           </View>
         }
         bar={bar}

@@ -631,6 +631,8 @@ create policy profile_private_select on public.profile_private for select to aut
 - **Grants:** `select` on all columns.
 - **Retention:** the object is deleted at `expires_at` (status `expired`); the row 30 days later. **Inventory:** the access right (Law 81 Art. 99) · **P** · self · legal.
 
+*As built Tue 22 Dec 2026 (B43 part 1; decisions log):* an export that failed, or was left unfinished 15 minutes after its request, does not count against the day; a CHECK ties `ready` and `expired` to a path and both times; `error_code` is a code (`^[a-z][a-z_]{0,39}$`). The file name is fixed by `svc.export_mark_ready` to `{user_id}/{export_id}.zip`. The bucket `exports` is private, 20 MB, zip only, with no policy on `storage.objects`. The deletion of the object at `expires_at` and of the row 30 days later is the retention job's, not built yet.
+
 #### 6.1.11 `private.banned_subjects` (private, Core, new; section 03)
 **Purpose:** keeps a ban effective after account deletion: the sign-in hook refuses a matching identity (section 08 §5.5 B8, §13.3).
 

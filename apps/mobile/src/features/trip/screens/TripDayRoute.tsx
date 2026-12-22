@@ -15,11 +15,13 @@ import { ErrorState } from '../../../ui';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { endLiveSharing } from '../../live/live-start';
 import { driverDay } from '../trip-day-driver';
+import { passengerDay } from '../trip-day-passenger';
 import { useNow } from '../useNow';
 import { useTrip } from '../useTrip';
 import { useTripDayActions } from '../useTripDayActions';
 import { useTripTopic } from '../useTripTopic';
 import { usePassengerDayActions } from '../usePassengerDayActions';
+import { usePickupCode } from '../usePickupCode';
 import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen';
 import { TripDayScreen } from './TripDayScreen';
 
@@ -31,11 +33,18 @@ function PassengerDayRoute({ trip, onChanged }: { trip: PassengerDayPage; onChan
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
   const now = useNow();
   const actions = usePassengerDayActions(tripId, trip.myBooking.id, onChanged);
+  const pickupCode = usePickupCode(
+    trip.myBooking.id,
+    passengerDay(trip, now).code,
+    trip.myBooking.status,
+    trip,
+  );
   return (
     <PassengerDayScreen
       trip={trip}
       now={now}
       actions={actions}
+      pickupCode={pickupCode}
       onBack={() => router.back()}
       onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
       onMessage={(conversationId) =>

@@ -528,6 +528,31 @@ rpcs:
     others: '42501'
     rules:
       account_deleting: account_inactive
+  # B43 part 1 (03 §4.10; 05 M60; 08 §20.10; 02 §6.1.10): drafted by Claude from those rows: the export is the
+  # member's own right of access, so every member state may ask, as for the other privacy-centre reads (03 §1.2),
+  # and only export-my-data builds it, with the service key. The rules rows are proven by the hand-written
+  # supabase/tests/database/51-privacy-export.test.sql.
+  request_data_export: # 05 M60: one export per 24 h (limits.exports_per_day); a failed one does not count
+    call: 'public.request_data_export()'
+    allow: [members] # U-NEW, U-SUS and U-BAN included (03 §1.2: suspended and banned members keep their privacy rights)
+    deny:
+      anon: '42501'
+      svc: '42501' # 03 §1.1: service_role calls svc.* only
+    others: '42501'
+    rules:
+      a_second_request_within_24_hours: rate_limited
+      a_fourth_request_the_same_day_after_failures: rate_limited
+      account_deleting: account_inactive
+  get_data_export: # 05 M60: the latest export, or the one named, and when the next may be asked
+    call: 'public.get_data_export()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      another_members_export: not_found
+      account_deleting: account_inactive
   # B25 (03 §1.2, §4.8; 05 M43, §7.2 ['counts'], §8; 02 §6.6.1): drafted by Claude from those rows and from
   # B13a's public.notifications row of rls-matrix.yaml (own rows, in any account state), the technical cells
   # the student delegated (Fri 13 Nov 2026). The caller's own rows only: the call takes no member id. The
@@ -1631,6 +1656,28 @@ rpcs:
     deny:
       anon: '42501'
     others: '42501'
+  # B43 part 1 (03 §4.10, §4.13; 02 §6.1.10): export-my-data only, with the service key. Each call names an
+  # export the member asked for (request_data_export), never a member. The calls use U-PAST's fixture exports.
+  svc.export_mark_ready:
+    call: "svc.export_mark_ready('e4300000-0000-4000-8000-000000000003', :U-PAST || '/e4300000-0000-4000-8000-000000000003.zip')"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      unknown_export: not_found
+      not_building: invalid_state
+      a_path_other_than_user_id_slash_export_id_dot_zip: invalid_input
+  svc.export_mark_failed:
+    call: "svc.export_mark_failed('e4300000-0000-4000-8000-000000000002', 'build_failed')"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      unknown_export: not_found
+      ready_expired_or_failed: invalid_state
+      an_error_that_is_not_a_code: invalid_input
   # B15 slice (03 §1.1, §3.7, §4.3; 02 §6.4.2): drafted by Claude from 03 §4.3's service-RPC table ("trip-quote |
   # Validates the shape and inserts the immutable quote"). The rules rows are proven by the hand-written
   # supabase/tests/database/18-route-quotes.test.sql. The call is a valid publish quote of U-DRV, to CST.
@@ -2002,6 +2049,11 @@ private:
     # bookings of a pair, the one predicate block_user and get_block_effects share.
     - private.block_shared_bookings(uuid, uuid, timestamp with time zone)
     - private.check_block_target(uuid, uuid) # the target check block_user and get_block_effects share
+    # B43 part 1 (03 §4.10, 08 §20.10; drafted by Claude from 02 §5.1's internal-helper family): the export's
+    # build window, its state as M60 shows it and when the next may be asked.
+    - private.export_build_window()
+    - private.export_view(data_exports)
+    - private.export_next_allowed(uuid)
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:
     - private.rls_in_ride_context(uuid)
