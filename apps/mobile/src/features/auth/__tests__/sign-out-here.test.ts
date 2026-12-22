@@ -3,7 +3,7 @@
 // fail: an expired access token whose refresh cannot reach GoTrue makes auth-js's own signOut answer an error BEFORE
 // it removes anything, so before this piece the session stayed stored, nothing was emitted and the sharing went on.
 import { createSupabase } from '../../../lib/supabase';
-import { SIGN_OUT_WAIT_MS, signOutOnThisPhone, type SignOutHerePorts } from '../sign-out-here';
+import { signOutOnThisPhone, type SignOutHerePorts } from '../sign-out-here';
 
 const KEY = 'sb-cousj-auth-token';
 const URL = 'http://api.test';
@@ -53,13 +53,19 @@ afterEach(async () => {
   for (const client of clients.splice(0)) await client.auth.stopAutoRefresh();
 });
 
-async function setup(options: { expired: boolean; online: boolean }) {
+async function setup(options: { expired: boolean; online: boolean; hangLogout?: boolean }) {
   // Opened with a valid session, as an app that has been running; the token then runs out while it is open.
   const store = memory(storedSession(nowSeconds() + 3600));
   const order: string[] = [];
+  const hung: (() => void)[] = [];
   const fetchMock = jest.fn((input: unknown) => {
     const path = new globalThis.URL(String(input)).pathname;
     order.push(`fetch ${path}`);
+    if (options.hangLogout === true && path.endsWith('/logout')) {
+      return new Promise<Response>((resolve) => {
+        hung.push(() => resolve(new Response(null, { status: 204 })));
+      });
+    }
     if (!options.online) return Promise.reject(new TypeError('Network request failed'));
     return Promise.resolve(new Response(null, { status: 204 }));
   });
@@ -93,10 +99,11 @@ async function setup(options: { expired: boolean; online: boolean }) {
       return Promise.resolve();
     }),
     auth: client.auth,
+    revoke: (token) => client.auth.admin.signOut(token, 'local'),
     store,
     storageKey: KEY,
   };
-  return { store, order, events, ports, client };
+  return { store, order, events, ports, client, hung };
 }
 
 describe('signOutOnThisPhone', () => {
@@ -121,6 +128,7 @@ describe('signOutOnThisPhone', () => {
     expect([...store.map.keys()]).toEqual([]);
     expect(events.filter((event) => event === 'SIGNED_OUT')).toHaveLength(1);
     expect(order.slice(0, 3)).toEqual(['endSharing', 'channels', 'push']);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(order).toContain('fetch /auth/v1/logout');
   });
 
@@ -150,37 +158,42 @@ describe('signOutOnThisPhone', () => {
     expect(signOut).toHaveBeenCalled();
   });
 
-  it('GoTrue that does not answer: the phone is signed out after the wait, and auth-js is told', async () => {
-    const { store, ports } = await setup({ expired: false, online: true });
-    jest.useFakeTimers();
-    let calls = 0;
-    const signOut = jest.fn(() => {
-      calls += 1;
-      return calls === 1 ? new Promise<never>(() => undefined) : Promise.resolve({ error: null });
+  it('GoTrue that never answers the logout: the page is released, and a later sign-in is not undone', async () => {
+    const { store, events, ports, client, hung } = await setup({
+      expired: false,
+      online: true,
+      hangLogout: true,
     });
-    const done = signOutOnThisPhone({
-      ...ports,
-      auth: { signOut } as unknown as SignOutHerePorts['auth'],
-    });
-    await jest.advanceTimersByTimeAsync(SIGN_OUT_WAIT_MS + 10);
-    await done;
+    await signOutOnThisPhone(ports); // the logout call hangs; the removal and SIGNED_OUT must not wait for it
     expect([...store.map.keys()]).toEqual([]);
-    expect(signOut).toHaveBeenCalledTimes(2);
+    expect(events).toContain('SIGNED_OUT');
+    expect(hung.length).toBeGreaterThan(0);
+    // the next member signs in (the client saves their session) while the first logout is still pending
+    for (const [key, value] of Object.entries(storedSession(nowSeconds() + 3600)))
+      store.map.set(key, value.replace('u1', 'u2'));
+    for (const release of hung) release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(store.map.has(KEY)).toBe(true);
+    expect((await client.auth.getSession()).data.session?.user.id).toBe('u2');
   });
 
-  it('an answer with an error removes the stored session and asks auth-js once more', async () => {
-    const { store, ports } = await setup({ expired: false, online: true });
-    const error = Object.assign(new Error('fetch failed'), { name: 'AuthRetryableFetchError' });
-    let calls = 0;
-    const signOut = jest.fn(() => {
-      calls += 1;
-      return Promise.resolve({ error: calls === 1 ? error : null });
-    });
-    await signOutOnThisPhone({
-      ...ports,
-      auth: { signOut } as unknown as SignOutHerePorts['auth'],
-    });
+  it('revokes the server session with the access token it held, and not with one that ran out', async () => {
+    const valid = await setup({ expired: false, online: true });
+    const revokeValid = jest.fn(() => Promise.resolve({ error: null }));
+    const held = JSON.parse(valid.store.map.get(KEY) ?? '{}') as { access_token: string };
+    await signOutOnThisPhone({ ...valid.ports, revoke: revokeValid });
+    expect(revokeValid).toHaveBeenCalledWith(held.access_token);
+    const expired = await setup({ expired: true, online: true });
+    const revokeExpired = jest.fn(() => Promise.resolve({ error: null }));
+    await signOutOnThisPhone({ ...expired.ports, revoke: revokeExpired });
+    expect(revokeExpired).not.toHaveBeenCalled();
+    expect([...expired.store.map.keys()]).toEqual([]);
+  });
+
+  it('a revoke that fails or throws changes nothing on the phone', async () => {
+    const { store, events, ports } = await setup({ expired: false, online: false });
+    await signOutOnThisPhone({ ...ports, revoke: () => Promise.reject(new Error('offline')) });
     expect([...store.map.keys()]).toEqual([]);
-    expect(signOut).toHaveBeenCalledTimes(2);
+    expect(events).toContain('SIGNED_OUT');
   });
 });

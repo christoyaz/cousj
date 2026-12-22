@@ -81,7 +81,6 @@ export function watchSignedIn(
       return 'kept';
     }
   };
-  const empty = async (auth: AccountSource): Promise<boolean> => (await read(auth)) === 'empty';
   const look = (auth: AccountSource): void => {
     void read(auth).then((answer) => {
       if (done) return;
@@ -94,8 +93,8 @@ export function watchSignedIn(
       confirm = setTimeout(() => {
         confirm = undefined;
         if (done) return;
-        void empty(auth).then((second) => {
-          if (second) gone();
+        void read(auth).then((second) => {
+          if (second !== 'kept') gone();
         });
       }, CONFIRM_AFTER_MS);
     });

@@ -181,4 +181,14 @@ describe('watchSignedIn for one account (a different member signing in is not th
     await jest.advanceTimersByTimeAsync(100_000);
     expect(gone).not.toHaveBeenCalled();
   });
+
+  it('ends sharing when the confirming look, a second after an empty one, finds another account', async () => {
+    const f = fake(null);
+    const gone = jest.fn();
+    watchSignedIn(gone, () => f.source, 'u');
+    await flush();
+    f.state.session = other;
+    await jest.advanceTimersByTimeAsync(1_100);
+    expect(gone).toHaveBeenCalledTimes(1);
+  });
 });

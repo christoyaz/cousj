@@ -1,12 +1,14 @@
 // Sign out on this phone (05 §6.1 Sign-out; 08 §5.7 logout; 08 L-2). It always ends in the same place: location sharing
 // stopped, the session gone from this phone and the app told (auth-js's SIGNED_OUT, which re-runs the boot gate), whatever
-// the network says. Sharing ends FIRST and needs no network, so even a sign-out that then waits on GoTrue has already
-// stopped the position. auth-js 2.118 `_signOut` answers an error before it removes anything when the stored access
-// token is expired and its refresh cannot reach GoTrue (that refresh retries for about 25 s), so the session stayed
-// stored and nothing was emitted; an expired session is therefore removed by hand before auth-js is asked, and any
-// answer that is not clean (an error, a throw, no answer in time) is followed by the same removal and one more
-// `signOut`, which then finds nothing stored, needs no network and emits SIGNED_OUT. It never rejects, so the screen
-// can always go to the index. This phone only: the server's own live session is left to its stop rules (03 §3.16).
+// the network says. Sharing ends FIRST and needs no network. auth-js 2.118 `signOut` is not used to end the session:
+// with an expired access token and no network its refresh retries for about 25 s and then answers an error BEFORE it
+// removes anything, so the session stayed stored and nothing was emitted; and any `signOut` left running past the page's
+// wait would later remove whatever is stored then, the next member's sign-in included. So the phone's copy is removed by
+// hand first, and `signOut` is asked only afterwards, with nothing stored: it needs no network and only emits SIGNED_OUT.
+// The server's session is then ended best effort with the access token read before the removal (the call
+// `signOut` itself makes): it changes nothing on the phone, so it may be left pending, and it is skipped for a token
+// that has run out (GoTrue refuses it; the refresh token then expires on its own). It never rejects, so the screen can
+// always go to the index. This phone only: the server's own live session is left to its stop rules (03 §3.16).
 import type { SupabaseClient, SupportedStorage } from '@cousj/api-client';
 import { LargeSecureStore } from '../../lib/large-secure-store';
 import { unregisterPush } from '../../lib/push-native';
@@ -17,9 +19,7 @@ import { removeStoredSession } from './sign-in';
 
 /** What each step may take before the sign-out goes on without it. */
 const STEP_WAIT_MS = 3_000;
-/** How long GoTrue is given to end the session; past it the phone's copy is removed and auth-js is told. */
-export const SIGN_OUT_WAIT_MS = 5_000;
-/** The second `signOut` after a forced removal reads only the empty store, so it is quick. */
+/** The `signOut` after the removal reads only the empty store, so it is quick (it can wait on auth-js's own lock). */
 const EMIT_WAIT_MS = 1_000;
 
 export interface SignOutHerePorts {
@@ -28,6 +28,8 @@ export interface SignOutHerePorts {
   removeChannels(): Promise<unknown>;
   unregisterPush(): Promise<void>;
   auth: Pick<SupabaseClient['auth'], 'signOut'>;
+  /** Ends this session on GoTrue with the access token the phone held; best effort, never awaited for long. */
+  revoke(accessToken: string): Promise<unknown>;
   /** The client's session store (LargeSecureStore) and its key (lib/supabase.ts SESSION_STORAGE_KEY). */
   store: Pick<SupportedStorage, 'getItem' | 'removeItem'>;
   storageKey: string;
@@ -56,31 +58,23 @@ async function clean(work: () => Promise<unknown>, ms: number): Promise<boolean>
   }
 }
 
-/** True when a session is stored and its access token has run out, so auth-js would refresh it before anything else. */
-async function expiredSession(
+/** The stored session's access token while it is still good (auth-js's `expires_at`, in seconds), else undefined. */
+async function liveAccessToken(
   store: SignOutHerePorts['store'],
   key: string,
   now: number,
-): Promise<boolean> {
+): Promise<string | undefined> {
   try {
     const raw = await store.getItem(key);
-    if (raw === null) return false;
-    const at = (JSON.parse(raw) as { expires_at?: unknown }).expires_at;
-    return typeof at === 'number' && at * 1000 <= now;
+    if (raw === null) return undefined;
+    const session = JSON.parse(raw) as { access_token?: unknown; expires_at?: unknown };
+    const { access_token: token, expires_at: at } = session;
+    return typeof token === 'string' && typeof at === 'number' && at * 1000 > now
+      ? token
+      : undefined;
   } catch {
-    return false; // unreadable: the clean path below still removes it when auth-js does not
+    return undefined; // unreadable: nothing to revoke with, and the removal below still runs
   }
-}
-
-/** The phone's copy removed by hand, then auth-js told: with nothing stored its `signOut` emits SIGNED_OUT at once. */
-async function forceOut(ports: SignOutHerePorts, wait: boolean): Promise<void> {
-  try {
-    await removeStoredSession(ports.store, ports.storageKey);
-  } catch {
-    // nothing more can be done here; the next boot reads whatever is left
-  }
-  const told = clean(() => ports.auth.signOut({ scope: 'local' }), EMIT_WAIT_MS);
-  if (wait) await told;
 }
 
 export async function signOutOnThisPhone(
@@ -92,30 +86,38 @@ export async function signOutOnThisPhone(
   await clean(() => ports.removeChannels(), STEP_WAIT_MS);
   // The push token goes while the session still holds it (B25): best effort under 3 s.
   await clean(() => ports.unregisterPush(), STEP_WAIT_MS);
-  if (await expiredSession(ports.store, ports.storageKey, now())) {
-    await forceOut(ports, true);
-    return;
+  const token = await liveAccessToken(ports.store, ports.storageKey, now());
+  try {
+    await removeStoredSession(ports.store, ports.storageKey);
+  } catch {
+    // a store that cannot be written: auth-js is still told below, the next boot reads what is left
   }
-  const first = Promise.resolve().then(() => ports.auth.signOut({ scope: 'local' }));
-  if (await clean(() => first, SIGN_OUT_WAIT_MS)) return;
-  await forceOut(ports, true);
-  // A slow answer that ends in an error later must not leave a session saved by a refresh that came back.
-  void first.then(
-    (answer) => (answer.error === null ? undefined : forceOut(ports, false)),
-    () => forceOut(ports, false),
-  );
+  // Nothing is stored now, so this needs no network; it makes auth-js emit SIGNED_OUT.
+  await clean(() => ports.auth.signOut({ scope: 'local' }), EMIT_WAIT_MS);
+  if (token !== undefined) {
+    void Promise.resolve()
+      .then(() => ports.revoke(token))
+      .catch(() => undefined);
+  }
+}
+
+/** Ends the position's sharing: the shared trip through live-start, then the task itself. Needs no network. */
+export async function endSharingNow(): Promise<void> {
+  const tripId = liveSharingTripId();
+  try {
+    if (tripId !== undefined) await endLiveSharing(tripId);
+  } finally {
+    await stopLiveSharing(); // the task and its channel, whatever live-start's own state said
+  }
 }
 
 function productionPorts(): SignOutHerePorts {
   return {
-    endSharing: async () => {
-      const tripId = liveSharingTripId();
-      if (tripId !== undefined) await endLiveSharing(tripId);
-      await stopLiveSharing(); // a task the module's own state no longer names
-    },
+    endSharing: endSharingNow,
     removeChannels: () => getSupabase().removeAllChannels(),
     unregisterPush,
     auth: getSupabase().auth,
+    revoke: (accessToken) => getSupabase().auth.admin.signOut(accessToken, 'local'),
     store: new LargeSecureStore(),
     storageKey: SESSION_STORAGE_KEY,
   };
