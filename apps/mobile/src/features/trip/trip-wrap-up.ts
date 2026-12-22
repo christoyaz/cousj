@@ -2,7 +2,7 @@
 // instant, in Beirut time) and one line for each seat. Pure: no clock, no server. The minutes late are the server's
 // (`bookings.late_by_s`, rounded up); whether a late-arrival mark stands is the server's too, never recomputed here
 // (the 5-minute grace is a server setting). The mark is the driver's: a passenger reads the minutes after the
-// promise, not the mark. The driver sees every rider by full name and the mark (CLAUDE.md); a passenger reads only
+// promise, not the mark, except that it is contested while the driver's contest is open (and never the driver's text). The driver sees every rider by full name and the mark (CLAUDE.md); a passenger reads only
 // their own seat, which carries no name.
 import type { TripWrapUp, WrapUpBooking } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
@@ -58,6 +58,7 @@ const LATE_MARK = tk('wrapup.late.mark');
 const LATE_DRIVER = tk('wrapup.late.driver');
 const LATE_RIDER = tk('wrapup.late.rider');
 const LATE_REVIEW = tk('wrapup.late.review');
+const LATE_RIDER_REVIEW = tk('wrapup.late.riderReview');
 const NO_SHOW = {
   driver: tk('wrapup.seat.noShow.driver'),
   passenger: tk('wrapup.seat.noShow.rider'),
@@ -83,8 +84,13 @@ function lateLine(
 ): WrapUpLine {
   if (!late.mark && late.minutes <= GRACE_MINUTES) return { key: ON_TIME, tone: 'ok' };
   const params = { n: late.minutes };
-  if (viewer === 'passenger')
+  if (viewer === 'passenger') {
+    // The mark is the driver's, and so is the contest's text: the passenger only learns that it is contested.
+    // Once decided, the mark either stands (the plain line) or is voided (the read leaves the mark out).
+    if (late.mark && late.markStatus === 'disputed')
+      return { key: LATE_RIDER_REVIEW, params, tone: 'late' };
     return { key: LATE_RIDER, params, tone: late.mark ? 'late' : 'neutral' };
+  }
   if (late.mark && (contested || late.markStatus === 'disputed')) {
     return { key: LATE_REVIEW, params, tone: 'late' };
   }
