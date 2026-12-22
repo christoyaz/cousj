@@ -68,13 +68,13 @@ export interface ExportFunctionClient {
   };
 }
 
-/** The error body: JSON when it is, else `{ message: <text> }` so a filter's page is told apart (05 §4.4). */
+/** The error body: JSON when it is, else `{ message: <text> }` so a filter's page is told apart (05 §4.4); undefined when it could not be read. */
 async function bodyOf(response: Response): Promise<unknown> {
   let text: string;
   try {
     text = await response.text();
   } catch {
-    return { message: '' };
+    return undefined;
   }
   try {
     return JSON.parse(text) as unknown;
@@ -113,6 +113,8 @@ async function invokeExport(
     if (response === undefined) return settle({ data: null, error, status: 0 }, signal, parse);
     // A filter's page or a transport fault first; else the function's own refusal, as the RPC error it stands for.
     const body = await bodyOf(response);
+    // A body that could not be read (the connection dropped or the call was aborted): no answer came.
+    if (body === undefined) return settle({ data: null, error, status: 0 }, signal, parse);
     return {
       data: null,
       error: transportError(body, response.status, signal) ?? parseRpcError(asRpcBody(body)),

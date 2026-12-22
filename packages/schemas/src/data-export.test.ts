@@ -112,9 +112,21 @@ describe('the link and the times', () => {
       'https://evil.test/anything',
       'https://api.cousj.test/storage/v1/object/public/exports/u/e.zip',
       `https://api.cousj.test/storage/v1/object/sign/exports/${'a'.repeat(2100)}`,
+      'https://:pw@api.cousj.test/storage/v1/object/sign/exports/u/e.zip',
+      'https://evil.test/?x=/storage/v1/object/sign/exports/',
+      'https://api.cousj.test/storage/v1/object/sign/avatars/u/e.zip',
+      'https://api.cousj.test/storage/v1/object/sign/exports/../../x',
+      'https:\\\\evil.test\\storage\\v1\\object\\sign\\exports\\x',
+      'https://a.test\\storage\\v1\\object\\sign\\exports\\@evil.test/x',
+      'https:api.cousj.test/storage/v1/object/sign/exports/u/e.zip',
     ]) {
       expect(parseExportFile({ ...ready, url }), url.slice(0, 60)).toBeNull();
     }
+  });
+
+  it('accepts a link of realistic length, with a port', () => {
+    const url = `https://api.cousj.test:8443/storage/v1/object/sign/exports/u/e.zip?token=${'t'.repeat(500)}`;
+    expect(parseExportFile({ ...ready, url })?.status).toBe('ready');
   });
 
   it('refuses a time that is not an instant, in every place one is read', () => {

@@ -71,6 +71,9 @@ function isExportLink(link: string): boolean {
   try {
     const url = new URL(link);
     return (
+      // The function's own link is already in canonical form: anything WHATWG parsing would rewrite (backslashes,
+      // a missing slash, tabs) is read differently by other parsers, so it is refused.
+      url.href === link &&
       url.protocol === 'https:' &&
       url.username === '' &&
       url.password === '' &&

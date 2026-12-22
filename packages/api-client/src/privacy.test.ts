@@ -286,6 +286,60 @@ describe('the answer is the export that was asked for', () => {
   });
 });
 
+describe('ids are compared in lower case', () => {
+  it('accepts an upper-case id for the same export, from the read and from the function', async () => {
+    const upper = EXPORT.toUpperCase();
+    const read: DataExportClient = {
+      rpc: () => ({
+        abortSignal: () =>
+          Promise.resolve({
+            data: { export: exportRow, next_allowed_at: null },
+            error: null,
+            status: 200,
+          }),
+      }),
+    };
+    expect(
+      (await getDataExport(read, new AbortController().signal, upper)).data?.export?.exportId,
+    ).toBe(EXPORT);
+    const fn: ExportFunctionClient = {
+      functions: {
+        invoke: () =>
+          Promise.resolve({
+            data: {
+              export_id: EXPORT,
+              status: 'ready',
+              url: 'https://api.cousj.test/storage/v1/object/sign/exports/u/e.zip?token=t',
+              url_expires_at: '2026-12-22T10:15:00.000Z',
+              expires_at: '2026-12-23T10:00:05+00:00',
+            },
+            error: null,
+          }),
+      },
+    };
+    expect((await signDataExport(fn, upper, new AbortController().signal)).data?.status).toBe(
+      'ready',
+    );
+  });
+
+  it('keeps a read of no export when one was named', async () => {
+    const none: DataExportClient = {
+      rpc: () => ({
+        abortSignal: () =>
+          Promise.resolve({
+            data: { export: null, next_allowed_at: null },
+            error: null,
+            status: 200,
+          }),
+      }),
+    };
+    expect((await getDataExport(none, new AbortController().signal, EXPORT)).data).toEqual({
+      export: null,
+      nextAllowedAt: null,
+    });
+  });
+});
+
 describe('what the calls hand to the client', () => {
   it('passes the caller signal and a fully encoded id, on both paths', async () => {
     const controller = new AbortController();
@@ -341,6 +395,26 @@ describe('what the calls hand to the client', () => {
     ).toMatchObject({
       code: 'edge_blocked',
       params: { supportId: '1234-5678' },
+    });
+  });
+
+  it('reads a refusal whose body could not be read as a lost connection or a timeout', async () => {
+    const broken = new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.error(new Error('aborted'));
+        },
+      }),
+      { status: 429 },
+    );
+    const fn: ExportFunctionClient = {
+      functions: {
+        invoke: () =>
+          Promise.resolve({ data: null, error: new Error('non-2xx'), response: broken }),
+      },
+    };
+    expect((await requestDataExport(fn, new AbortController().signal)).error).toMatchObject({
+      code: 'network',
     });
   });
 
