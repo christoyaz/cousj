@@ -112,6 +112,7 @@ export function AboutYouScreen({ faculty, campus, onContinue, saving }: AboutYou
     campus.selected !== null;
   return (
     <View
+      testID="about-you-screen"
       style={{ flex: 1, backgroundColor: theme.colors.surface, paddingTop: top + theme.space['6'] }}
     >
       <ScrollView

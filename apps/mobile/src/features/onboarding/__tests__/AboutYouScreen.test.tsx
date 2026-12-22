@@ -2,6 +2,8 @@
 // chips (no dropdown in `src/ui`, as M44's faculty is), each option by its name; Continue stays grey until both
 // are chosen. A group that has not loaded is a placeholder, a failed one S-ERR with Try again. Fictitious data.
 import { fireEvent, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
 import { renderWithI18n } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import {
@@ -163,6 +165,17 @@ describe('AboutYouScreen (M06b)', () => {
     expect(screen.getByRole('radio', { name: 'Campus One' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('radio', { name: 'Faculty of Testing' }));
     expect(onFaculty).not.toHaveBeenCalled();
+  });
+
+  // The page sat under the status bar in review: it draws its own top inset and the surface behind it.
+  it('starts below the status bar, at the top safe-area inset plus 24 dp', async () => {
+    const { frame, insets } = safeArea.initialWindowMetrics;
+    await renderWithI18n(
+      <SafeAreaProvider initialMetrics={{ frame, insets: { ...insets, top: 40 } }}>
+        <AboutYouScreen {...props()} />
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByTestId('about-you-screen')).toHaveStyle({ paddingTop: 64 });
   });
 
   it('each chip is a 48 dp target', async () => {
