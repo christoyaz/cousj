@@ -1,0 +1,71 @@
+# arr-01 (05 §19.2, §6.8; demo scene DS-07): the driver taps Arrived and the wrap-up (M40) opens; the passenger, signed
+# in on another run, sees the same wrap-up. One flow, two sides, chosen by ARR_SIDE (given with `maestro test -e
+# ARR_SIDE=passenger`; `pnpm e2e:android` passes none, so it runs the driver's side). Driver side (default; the sign-in
+# sub-flow's default persona karim.haddad): Home, "Open trip day", Start trip, then Arrived once the departure time has
+# passed, then the wrap-up sheet with one result per rider and Done, then the trip day's Close bar. Passenger side
+# (MAESTRO_PERSONA_USERNAME=maya.khoury, run after the driver's): Home, "Open trip day" (an arrived trip still offers it),
+# then the same wrap-up. State it needs: `pnpm demo:reset`, then the driver's side within minutes (the seed's TODAY trip
+# leaves minutes after the reset: Start trip opens at T-15 and Arrived at the departure, 03 §4.7; a late run starts
+# at once). UNVERIFIED: never run on a device. Not covered: the late-arrival mark and contest (arr-02, day-05), the
+# geofence arrival (day-04), the passenger's own "I've arrived" tap, the wrap-up on iOS, and the Android location
+# prompt, whose button text is taken from the system dialog ("While using the app").
+appId: app.cousj.dev
+tags:
+  - arrival
+  - core
+  - scene:DS-07
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+# Home's next ride offers the trip day from T-60 until the trip is over.
+- extendedWaitUntil:
+    visible:
+      id: 'home.nextRide.openDay'
+    timeout: 60000
+- tapOn:
+    id: 'home.nextRide.openDay'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.sheet'
+    timeout: 30000
+- takeScreenshot: arr-01-trip-day
+- runFlow:
+    when:
+      true: ${!(typeof ARR_SIDE !== 'undefined' && ARR_SIDE == 'passenger')}
+    commands:
+      # Start trip (the bar's primary button), then Arrived (its text button) once the departure has passed.
+      - tapOn: 'Start trip'
+      # The first start may ask for the foreground location permission.
+      - runFlow:
+          when:
+            visible: 'While using the app'
+          commands:
+            - tapOn: 'While using the app'
+      - extendedWaitUntil:
+          visible:
+            text: 'Arrived'
+            enabled: true
+          timeout: 300000
+      - takeScreenshot: arr-01-before-arrived
+      - tapOn: 'Arrived'
+# The wrap-up opens over the trip day for either side once the trip has arrived.
+- extendedWaitUntil:
+    visible:
+      id: 'wrapup.sheet'
+    timeout: 60000
+- assertVisible: 'Arrived at .*|Trip finished.*'
+- assertVisible:
+    id: 'wrapup.done'
+# One result per rider (a trip with no riders says so); no coordinate and no phone number anywhere.
+- assertNotVisible: '.*\+\d{3}.*'
+- takeScreenshot: arr-01-wrap-up
+- tapOn:
+    id: 'wrapup.done'
+- extendedWaitUntil:
+    notVisible:
+      id: 'wrapup.sheet'
+    timeout: 30000
+# Done closes the sheet and leaves the finished trip day: its bar now offers Close (driver) or the plain day (passenger).
+- assertVisible:
+    id: 'tripday.action'
+- takeScreenshot: arr-01-closed
