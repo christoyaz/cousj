@@ -8,7 +8,6 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { referenceRowsSql } from '../checks/lib/reference-rows.ts';
-import { read } from '../checks/lib/repo.ts';
 import {
   CAMPUS_POINTS,
   addDays,
