@@ -2,6 +2,7 @@
 // chips (no dropdown in `src/ui`, as M44's faculty is), each option by its name; Continue stays grey until both
 // are chosen. A group that has not loaded is a placeholder, a failed one S-ERR with Try again. Fictitious data.
 import { fireEvent, screen } from '@testing-library/react-native';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import safeArea from 'react-native-safe-area-context/jest/mock';
 import { renderWithI18n } from '../../../test/render';
@@ -176,6 +177,13 @@ describe('AboutYouScreen (M06b)', () => {
       </SafeAreaProvider>,
     );
     expect(screen.getByTestId('about-you-screen')).toHaveStyle({ paddingTop: 64 });
+  });
+
+  it("draws the route's notice (a refusal snackbar) above Continue", async () => {
+    await renderWithI18n(
+      <AboutYouScreen {...props({ notice: <View testID="fixture-notice" /> })} />,
+    );
+    expect(screen.getByTestId('fixture-notice')).toBeOnTheScreen();
   });
 
   it('each chip is a 48 dp target', async () => {

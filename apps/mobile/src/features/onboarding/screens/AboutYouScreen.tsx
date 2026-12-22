@@ -6,6 +6,7 @@
 // group stays usable. The page draws its own top inset and surface, as the other first-run pages do; while
 // the save runs the chips are locked. The chosen faculty shows on the member's profile and person card only; the campus is
 // for the member alone (02 `home_campus_id`).
+import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,6 +42,8 @@ export interface AboutYouScreenProps {
   onContinue: () => void;
   /** The save is running: Continue is busy. */
   saving: boolean;
+  /** A snackbar for the route (a refusal), drawn just above the action bar. */
+  notice?: ReactNode;
 }
 
 interface GroupProps {
@@ -101,7 +104,13 @@ function Group({ title, hint, loadingScreen, group, locked, testID }: GroupProps
   );
 }
 
-export function AboutYouScreen({ faculty, campus, onContinue, saving }: AboutYouScreenProps) {
+export function AboutYouScreen({
+  faculty,
+  campus,
+  onContinue,
+  saving,
+  notice,
+}: AboutYouScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top } = useSafeAreaInsets();
@@ -145,6 +154,15 @@ export function AboutYouScreen({ faculty, campus, onContinue, saving }: AboutYou
           testID="about-you-campus"
         />
       </ScrollView>
+      {/* A zero-height strip on the bar's top edge: the snackbar grows upward from it, 8 dp clear (07 §5.10). */}
+      <View pointerEvents="box-none" style={{ height: 0 }}>
+        <View
+          pointerEvents="box-none"
+          style={{ position: 'absolute', start: 0, end: 0, bottom: theme.space['2'] }}
+        >
+          {notice}
+        </View>
+      </View>
       <ActionBar
         primary={{
           label: t('common.continue'),

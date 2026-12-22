@@ -15,3 +15,6 @@ export {
   type ProfileScreenProps,
 } from './screens/ProfileScreen';
 export { ProfileTab } from './screens/ProfileTab';
+// M06b's page (onboarding) saves the first run's faculty and campus through the same two calls as M44.
+export { useFaculties } from './profile-reads-queries';
+export { useMyProfile, useSaveMyProfile, type MyProfile } from './queries';
