@@ -6,6 +6,7 @@
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import type { LiveCarView } from '../../live/live-car';
 import { TripDayRoute } from '../screens/TripDayRoute';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -47,9 +48,24 @@ jest.mock('../useTrip', () => {
     },
   };
 });
+// The live car is the hook's (useLiveCar.test.tsx); here the test hands the screen what the hook would.
+let mockCar: LiveCarView | null = null;
+const mockCarCalls: { tripId: string; enabled: boolean; readKey: unknown }[] = [];
+jest.mock('../../live/useLiveCar', () => ({
+  useLiveCar: (tripId: string, enabled: boolean, readKey: unknown) => {
+    mockCarCalls.push({ tripId, enabled, readKey });
+    return enabled ? mockCar : null;
+  },
+}));
+let mockMapProps: Record<string, unknown> = {};
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { RouteMap: () => <View testID="route-map" /> };
+  return {
+    RouteMap: (props: Record<string, unknown>) => {
+      mockMapProps = props;
+      return <View testID="route-map" />;
+    },
+  };
 });
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
@@ -186,6 +202,9 @@ beforeEach(() => {
   mockKeys = 0;
   mockNow = at('07:00');
   mockTrip = page();
+  mockCar = null;
+  mockCarCalls.length = 0;
+  mockMapProps = {};
   serve();
 });
 
@@ -213,6 +232,94 @@ describe('TripDayRoute for a booked passenger', () => {
     expect(await screen.findByText('On the way · live')).toBeOnTheScreen();
     expect(screen.getByText('by 08:30')).toBeOnTheScreen();
     expect(screen.queryByText('Pickup')).not.toBeOnTheScreen();
+  });
+
+  describe('the live car (B38a; 05 M36 ride status and live states)', () => {
+    const underWay = () => {
+      mockNow = at('07:50');
+      mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
+    };
+
+    it('asks for the car only while the trip is under way', async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText("Ride hasn't started yet");
+      expect(mockCarCalls.every((call) => !call.enabled)).toBe(true);
+      mockCarCalls.length = 0;
+      underWay();
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      // the trip itself is the key: each read of the trip reads the session row again
+      expect(mockCarCalls.at(-1)?.tripId).toBe(TRIP);
+      expect(mockCarCalls.at(-1)?.enabled).toBe(true);
+      expect(mockCarCalls.at(-1)?.readKey).toBe(mockTrip);
+    });
+
+    it.each(['confirmed', 'boarded'])(
+      'watches for a seat that is %s, the passenger who needs the car most among them',
+      async (status) => {
+        mockNow = at('07:50');
+        mockTrip = page({ status: 'in_progress' }, { status });
+        await renderWithI18n(<TripDayRoute />);
+        await waitFor(() => expect(mockCarCalls.at(-1)?.enabled).toBe(true));
+      },
+    );
+
+    it.each(['no_show', 'driver_no_show', 'disputed'])(
+      'does not watch for a seat that is %s (the server shows it no session)',
+      async (status) => {
+        mockNow = at('07:50');
+        mockTrip = page({ status: 'in_progress' }, { status });
+        await renderWithI18n(<TripDayRoute />);
+        await waitFor(() => expect(mockCarCalls.length).toBeGreaterThan(0));
+        expect(mockCarCalls.every((call) => !call.enabled)).toBe(true);
+      },
+    );
+
+    it('puts the car on the map, fresh or stale, and none when there is none', async () => {
+      underWay();
+      mockCar = {
+        marker: { lat: 33.9, lng: 35.4, stale: false },
+        line: { kind: 'live' },
+      };
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      expect(mockMapProps['car']).toEqual({ at: { lat: 33.9, lng: 35.4 }, stale: false });
+    });
+
+    it('draws no car while the driver is still starting (no marker)', async () => {
+      underWay();
+      mockCar = { marker: null, line: { kind: 'live' } };
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      expect(mockMapProps).not.toHaveProperty('car');
+    });
+
+    it.each([
+      [50_000, 'Last position 50 s ago'],
+      [60_000, 'Last position 1 min ago'],
+      [200_000, 'Last position 3 min ago'],
+    ])('counts the silence up (%s ms): "%s"', async (elapsedMs, text) => {
+      underWay();
+      mockCar = {
+        marker: { lat: 33.9, lng: 35.4, stale: true },
+        line: { kind: 'stale', elapsedMs },
+      };
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText(text)).toBeOnTheScreen();
+      expect(screen.queryByText('On the way · live')).not.toBeOnTheScreen();
+      expect(mockMapProps['car']).toEqual({ at: { lat: 33.9, lng: 35.4 }, stale: true });
+    });
+
+    it.each([
+      ['ended', 'Sharing ended'],
+      ['notShared', 'Live location not shared for this trip'],
+    ] as const)('says "%s" in words, with no car', async (kind, text) => {
+      underWay();
+      mockCar = { marker: null, line: { kind } };
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText(text)).toBeOnTheScreen();
+      expect(mockMapProps).not.toHaveProperty('car');
+    });
   });
 
   it('names my stop a drop-off and shows when the trip leaves, on a trip from the campus', async () => {

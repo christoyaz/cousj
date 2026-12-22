@@ -4,7 +4,8 @@
 // campus), the driver row and the ride status line; after my pickup only "by 07:55" stays. Half holds my pickup,
 // the buttons (I'm on board; Driver didn't come, greyed with its time until it opens) and the quick replies. The
 // bar is I've arrived once it opens, else Message the driver. The instants are the server's (trip-day-passenger.ts);
-// a refusal shows in the peek. Fed by props; calls no server. The live car and the live range are JB2's.
+// a refusal shows in the peek. Fed by props; calls no server. The live car (B38a: the marker on the map and the
+// status line under "On the way · live") comes in as `car`; the live range is JB2's.
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
@@ -29,6 +30,7 @@ import {
 } from '../../../ui';
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { quickReplyKey, quickReplySet } from '../../chat';
+import type { LiveCarView } from '../../live/live-car';
 import { passengerDay } from '../trip-day-passenger';
 import type { PassengerDayActions } from '../usePassengerDayActions';
 import type { PickupCodeView } from '../usePickupCode';
@@ -48,6 +50,8 @@ export interface PassengerDayScreenProps {
   onDriver: (driverId: string) => void;
   /** Opens the trip's conversation (M42). */
   onMessage: (conversationId: string) => void;
+  /** The driver's live car and its status line (B38a); left out, the line reads "On the way · live" and no car shows. */
+  car?: LiveCarView | null;
 }
 
 const TRIP_OVER: Record<string, string> = {
@@ -70,6 +74,7 @@ export function PassengerDayScreen({
   onBack,
   onDriver,
   onMessage,
+  car = null,
 }: PassengerDayScreenProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -81,6 +86,17 @@ export function PassengerDayScreen({
     () => (trip.route === null || trip.route === undefined ? null : decodePolyline(trip.route)),
     [trip.route],
   );
+  const carLat = car?.marker?.lat;
+  const carLng = car?.marker?.lng;
+  const carStale = car?.marker?.stale ?? false;
+  const carAt = useMemo(
+    () =>
+      carLat === undefined || carLng === undefined
+        ? undefined
+        : { at: { lat: carLat, lng: carLng }, stale: carStale },
+    [carLat, carLng, carStale],
+  );
+  const liveLine = car?.line ?? { kind: 'live' as const };
   const toCampus = trip.direction === 'to_campus';
   const campusAt = latLng(
     trip.stops.find((s) => s.kind === (toCampus ? 'destination' : 'origin'))?.point,
@@ -131,6 +147,7 @@ export function PassengerDayScreen({
           route={route}
           {...(departure === undefined ? {} : { departure })}
           {...(myStop === undefined ? {} : { myStop })}
+          {...(carAt === undefined ? {} : { car: carAt })}
           campus={{ at: campusAt, code: trip.campus.code }}
           attributionBottom={sheetHeight}
           testID="tripday.map"
@@ -215,15 +232,33 @@ export function PassengerDayScreen({
                     minHeight: theme.size.touchMin,
                   }}
                 >
-                  <View
-                    style={{
-                      width: DOT,
-                      height: DOT,
-                      borderRadius: theme.radius.full,
-                      backgroundColor: theme.colors.error,
-                    }}
-                  />
-                  <AppText role="body">{t('tripday.live')}</AppText>
+                  {liveLine.kind === 'ended' || liveLine.kind === 'notShared' ? null : (
+                    <View
+                      style={{
+                        width: DOT,
+                        height: DOT,
+                        borderRadius: theme.radius.full,
+                        // the red live dot, grey once the last position is old (05 §4.3, 07 `map.stale`)
+                        backgroundColor:
+                          liveLine.kind === 'stale' ? theme.colors.outline : theme.colors.error,
+                      }}
+                    />
+                  )}
+                  <AppText role="body">
+                    {liveLine.kind === 'ended'
+                      ? t('tripday.live.ended')
+                      : liveLine.kind === 'notShared'
+                        ? t('tripday.live.notShared')
+                        : liveLine.kind === 'stale'
+                          ? liveLine.elapsedMs < 60_000
+                            ? t('tripday.live.stale.seconds', {
+                                seconds: Math.floor(liveLine.elapsedMs / 1000),
+                              })
+                            : t('tripday.live.stale.minutes', {
+                                minutes: Math.floor(liveLine.elapsedMs / 60_000),
+                              })
+                          : t('tripday.live')}
+                  </AppText>
                 </View>
               ) : null}
             </View>
