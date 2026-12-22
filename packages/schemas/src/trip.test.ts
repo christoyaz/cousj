@@ -228,6 +228,7 @@ describe('parseDriverTrip', () => {
         boardedAt: null,
         hereOpensAt: '2026-12-16T05:26:00+00:00',
         absentOpensAt: '2026-12-16T05:46:00+00:00',
+        codeState: null,
         rider: null,
       },
       {
@@ -238,9 +239,27 @@ describe('parseDriverTrip', () => {
         boardedAt: null,
         hereOpensAt: '2026-12-16T05:26:00+00:00',
         absentOpensAt: '2026-12-16T05:46:00+00:00',
+        codeState: null,
         rider: { id: RIDER, firstName: 'Maya', lastName: 'Khoury', verified: true },
       },
     ]);
+  });
+
+  it("reads a seat's pickup-code state, and none from an older server or on a seat that is not live", () => {
+    const read = (c: unknown) =>
+      parseDriverTrip({ ...answer, seats: [{ ...seatAnswer, code_state: c }] })?.seats[0]
+        ?.codeState;
+    expect(read('open')).toBe('open');
+    expect(read('used')).toBe('used');
+    expect(read('locked')).toBe('locked');
+    expect(read(null)).toBeNull();
+    expect(parseDriverTrip({ ...answer, seats: [seatAnswer] })?.seats[0]?.codeState).toBeNull();
+    // Only the state reaches the app: never a code, however the server is read.
+    const keys = Object.keys(
+      parseDriverTrip({ ...answer, seats: [{ ...seatAnswer, code_state: 'open', code: '4821' }] })
+        ?.seats[0] ?? {},
+    );
+    expect(keys).not.toContain('code');
   });
 
   it("reads a seat's rider as the person fields, null across a block, and drops any other key of it", () => {
@@ -284,6 +303,7 @@ describe('parseDriverTrip', () => {
       { ...answer, seats: [{ ...seatAnswer, here_opens_at: null }] },
       { ...answer, seats: [{ ...seatAnswer, absent_opens_at: undefined }] },
       { ...answer, seats: [{ ...seatAnswer, pickup_seq: -1 }] },
+      { ...answer, seats: [{ ...seatAnswer, code_state: 'maybe' }] },
       { ...answer, seats: 'one' },
     ]) {
       expect(parseDriverTrip(bad)).toBeNull();
@@ -300,6 +320,7 @@ describe('parseDriverTrip', () => {
       'boardedAt',
       'hereOpensAt',
       'absentOpensAt',
+      'codeState',
       'rider',
     ]);
   });

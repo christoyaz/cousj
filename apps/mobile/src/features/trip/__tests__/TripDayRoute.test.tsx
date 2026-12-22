@@ -748,6 +748,64 @@ describe('TripDayRoute: boarding by code (03 BK-5; DS-07)', () => {
     expect(screen.getByRole('button', { name: 'Board by code' })).toBeDisabled();
   });
 
+  it('keeps the code field for a seat the passenger marked on board, and « Not now » moves on to the next stop', async () => {
+    at0732();
+    current = page({
+      seats: [
+        {
+          ...seat(BOOKING, 1, '07:31', '07:51', person('Jad', 'Tannous', true)),
+          status: 'boarded',
+          boarded_at: T('07:31'),
+          code_state: 'open',
+        },
+        seat(OTHER, 2, '07:43', '08:03'),
+      ],
+    });
+    serve({ submit_pickup_code: () => codeAnswer(true, 5) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Jdeideh bridge')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Jad Tannous, Verified')).toBeOnTheScreen();
+    // The passenger is in the car: no « I'm here » and no « Absent », only the code and « Not now ».
+    expect(screen.queryByRole('button', { name: "I'm here" })).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /Absent/ })).not.toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText(FIELD), '4271');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('submit_pickup_code')).toHaveLength(1));
+    expect(calls('submit_pickup_code')[0]?.args['p_booking_id']).toBe(BOOKING);
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    expect(await screen.findByText('Antelias church')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Not now' })).not.toBeOnTheScreen();
+  });
+
+  it('a seat the passenger boarded whose code is used or locked leaves the peek', async () => {
+    at0732();
+    for (const code_state of ['used', 'locked']) {
+      current = page({
+        seats: [
+          { ...seat(BOOKING, 1, '07:31', '07:51'), status: 'boarded', code_state },
+          seat(OTHER, 2, '07:43', '08:03'),
+        ],
+      });
+      const view = await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('Antelias church')).toBeOnTheScreen();
+      expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
+      await view.unmount();
+    }
+  });
+
+  it('shows « Picked up without code » at once when the server already closed the code (after a restart)', async () => {
+    at0732();
+    current = page({
+      seats: [
+        { ...seat(BOOKING, 1, '07:31', '07:51'), code_state: 'locked' },
+        seat(OTHER, 2, '07:43', '08:03'),
+      ],
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: 'Picked up without code' })).toBeOnTheScreen();
+    expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
+  });
+
   it('shows no code field for a seat the driver has no business with (nobody waiting)', async () => {
     at0732();
     current = page({ seats: [] });

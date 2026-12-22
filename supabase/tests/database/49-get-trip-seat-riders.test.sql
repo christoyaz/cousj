@@ -71,7 +71,7 @@ select is((select v #> '{seats,1,rider}' from d1),
   jsonb_build_object('id', pg_temp.uid('U-PIN'), 'first_name', 'Nour', 'last_name', 'Salameh',
     'verified', private.is_verified(pg_temp.uid('U-PIN'))),
   'seat 1 (a no_show seat with no pickup stop) names its rider as well');
-select is((select (v #> '{seats,0}') - 'rider' from d1),
+select is((select (v #> '{seats,0}') - 'rider' - 'code_state' from d1),
   (select jsonb_build_object('booking_id', 'a3300000-0000-4000-8000-000000000001'::uuid, 'status', 'confirmed',
     'pickup_seq', 1, 'at_pickup_at', null, 'boarded_at', null,
     'here_opens_at', s.promised_at - interval '15 minutes', 'absent_opens_at', s.promised_at + interval '5 minutes')
