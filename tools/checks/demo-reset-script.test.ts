@@ -231,6 +231,7 @@ describe('demo-reset.sh refuses what is not the staging host', () => {
       'select 1;\n',
       '-- x\nbegin;\n',
       `${lines[0] ?? ''}\n`,
+      `${lines.slice(1).join('\n')}\n`,
       `${lines.slice(0, -1).join('\n')}\n`,
       wipe.replaceAll('demo wipe refused: app.env is', 'ignored'),
     ]) {
@@ -356,7 +357,7 @@ describe('demo-reset.sh builds the SQL in a locked-down container and sends it a
     const run = h.run([], { STUB_PSQL_STATUS: '3' });
     expect(run.status).not.toBe(0);
     expect(run.out).toMatch(/An error of SQL leaves the database as it was/);
-    expect(run.out).toMatch(/outcome is unknown/);
+    expect(run.out).toMatch(/outcome of a reset is unknown/);
     expect(run.out).not.toMatch(/the demo data is loaded/);
   });
 

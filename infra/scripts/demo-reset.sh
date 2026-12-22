@@ -79,10 +79,13 @@ IFS= read -r first <"$work/seed.sql" || true
 # The wipe carries the database-side staging guard: an emptied or replaced file must not be sent without it.
 IFS= read -r first <"$release/tools/seed/demo-wipe.sql" || true
 wipe="$release/tools/seed/demo-wipe.sql"
-[[ -s "$wipe" && "$first" == '-- The staging wipe that comes before the demo seed'* ]] &&
+wipe_ok=0
+if [[ -s "$wipe" && "$first" == '-- The staging wipe that comes before the demo seed'* ]] &&
   grep -qF 'demo wipe refused: app.env is' "$wipe" &&
-  [[ "$(tail -n 1 "$wipe")" == 'set local session_replication_role = origin;' ]] ||
-  die 'tools/seed/demo-wipe.sql is not the whole staging wipe (its header, its guard, its last line): nothing was changed'
+  [[ "$(tail -n 1 "$wipe")" == 'set local session_replication_role = origin;' ]]; then
+  wipe_ok=1
+fi
+((wipe_ok)) || die 'tools/seed/demo-wipe.sql is not the whole staging wipe (its header, its guard, its last line): nothing was changed'
 
 # One transaction for the wipe and the load, ended by a commit (reset) or a rollback (check). psql stops at the first
 # error, and a connection that ends without the commit rolls everything back. The SQL reaches psql on its standard
@@ -104,7 +107,7 @@ log "demo-reset ($mode): wiping the members' data and loading the demo data, in 
 # No outer time limit (compose is a shell function, which timeout cannot run): the wipe sets its own statement timeout,
 # and the demo load is a few hundred small statements that need no more than seconds (design 09 §4.6: under 30 s).
 compose "$release" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres <"$work/all.sql" ||
-  die "the wipe or the load failed (the log above says why). An error of SQL leaves the database as it was (the transaction rolls back); if the message is about Docker or the connection, the outcome is unknown: run the check of docs/runbooks/demo-reset.md (Verification) before anything else"
+  die "the wipe or the load failed (the log above says why). An error of SQL leaves the database as it was (the transaction rolls back). If the message is about Docker or the connection instead, the outcome of a reset is unknown (psql may have committed): run it again, it is safe to repeat; after a failed check nothing changed"
 
 if [[ "$mode" == reset ]]; then
   log 'demo-reset: the demo data is loaded'

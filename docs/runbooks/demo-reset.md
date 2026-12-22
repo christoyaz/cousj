@@ -72,8 +72,9 @@ series make trips by the same job as production, and the holiday break of 24 Dec
   Nothing was changed; run a deploy.
 - `the wipe or the load failed`: psql's own message is above it. If it is an error of SQL, the transaction was rolled
   back and staging is as it was; do not run it again until the cause is fixed. If the message is about Docker or the
-  connection instead, the outcome is unknown (psql may have committed): the simplest way out is to run the reset again (it is safe to repeat); the Verification query below cannot tell
-  an old reset from a new one on a host that already holds demo data.
+  connection instead, the outcome of a `reset` is unknown (psql may have committed): the simplest way out is to run
+  the reset again, which is safe to repeat. The Verification query above cannot tell an old reset from a new one on a
+  host that already holds demo data. After a failed `check` nothing changed (its SQL never commits): run `check` again.
 - The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is off. Until the
   student's real notice is published and the flag is on, the demo drivers hold no live-location consent and live
   sharing (DS-07) refuses; that is not a reset fault.
