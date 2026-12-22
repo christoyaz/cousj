@@ -22,6 +22,8 @@ export interface ExportConfig {
   publicKey: string | undefined;
   /** The public https address of the API (SUPABASE_PUBLIC_URL): the link the member opens starts with it. */
   publicApiUrl: string | undefined;
+  /** http is accepted for that address only on a local run (APP_ENV local), never on staging or production. */
+  allowHttp?: boolean;
 }
 
 export interface ExportOptions {
@@ -131,7 +133,10 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
       !serverKey ||
       !publicKey ||
       !publicApiUrl ||
-      !publicApiUrl.startsWith('https://')
+      !(
+        publicApiUrl.startsWith('https://') ||
+        (options.config.allowHttp === true && publicApiUrl.startsWith('http://'))
+      )
     )
       return respond(500, 'config', { code: 'internal' });
     const base = supabaseUrl.replace(/\/+$/, '');
@@ -184,11 +189,13 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
       };
     }
 
-    async function fail(exportId: string, code: string): Promise<void> {
+    /** The export closed as failed; false if it would not close (already closed, or the database is down). */
+    async function fail(exportId: string, code: string): Promise<boolean> {
       try {
         await svc('export_mark_failed', { p_export_id: exportId, p_error_code: code });
+        return true;
       } catch {
-        // already closed (or the database is down): the 15-minute window shows it as failed all the same
+        return false; // the 15-minute window shows it as failed all the same
       }
     }
 
@@ -308,9 +315,9 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
       stored = false; // a lost answer: the file may be stored all the same
     }
     if (!stored) {
-      await removeFile(path);
+      const gone = await removeFile(path);
       await fail(id, 'upload_failed');
-      return failed('upload_failed');
+      return failed(gone ? 'upload_failed' : 'upload_failed_file_left');
     }
 
     let expiresAt: unknown;
@@ -321,10 +328,14 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
       });
       expiresAt = ready.expires_at;
     } catch (error) {
-      // A refusal (the export failed meanwhile): no file may outlive its state. An answer that never came (timeout,
-      // 5xx) may hide a committed mark: the member's own read tells, and a ready export keeps its file.
+      // A refusal (4xx: the export failed meanwhile): no file may outlive its state. An answer that never came
+      // (timeout, 5xx) may hide a committed mark: closing the export takes its row lock, so either it closes (the mark
+      // did not commit and never will) or it is refused, and the member's own read then tells whether the export is
+      // ready, which keeps its file.
+      const refused = error instanceof SvcError && error.status >= 400 && error.status < 500;
+      const closed = await fail(id, 'ready_refused');
       let recovered = false;
-      if (!(error instanceof SvcError && error.status >= 400 && error.status < 500)) {
+      if (!refused && !closed) {
         try {
           const read = await asMember('get_data_export', { p_export_id: id });
           const row = read.ok
@@ -343,9 +354,8 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
         }
       }
       if (!recovered) {
-        await removeFile(path);
-        await fail(id, 'ready_refused');
-        return failed('ready_refused');
+        const gone = await removeFile(path);
+        return failed(gone ? 'ready_refused' : 'ready_refused_file_left');
       }
     }
     let link: { url: string; at: Date } | null = null;

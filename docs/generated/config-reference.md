@@ -164,4 +164,4 @@ Caddyfile template variables, the EAS build profiles and the `features.*` defaul
 | `INTERNAL_FUNCTIONS_SECRET` | Shared secret for internal function calls and pg_net callers |
 | `OSRM_URL` | The OSRM routing engine's origin on the Docker network, e.g. http://osrm:5000 (trip-quote; B15, 04 §3.1); unset, every quote is the straight-line estimate of 04 §3.7 |
 | `COUSJ_STATUS_DIR` | The folder where the backup job leaves its two status files for ops-health (01 §14.5; B17); the host's compose file sets it, local runs leave it unset (the backup and disk checks are then null) |
-| `SUPABASE_PUBLIC_URL` | The public https address of the API, the origin of the links export-my-data hands out (08 §20.10; B43): the self-hosted stack sets it for the functions; a local run puts the address the phone reaches the API at |
+| `COUSJ_PUBLIC_API_URL` | The public address of the API, the origin of the links export-my-data hands out (08 §20.10; B43): a local run sets the address the phone reaches the API at (http is accepted only while APP_ENV is local). The self-hosted stack gives the functions SUPABASE_PUBLIC_URL (https), which is used when this is empty. |

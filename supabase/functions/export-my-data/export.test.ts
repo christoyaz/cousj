@@ -35,6 +35,7 @@ interface Call {
   apikey: string | null;
   authorization: string | null;
   profile: string | null;
+  upsert: string | null;
   body: unknown;
 }
 
@@ -61,6 +62,7 @@ class FakeSupabase {
       apikey: request.headers.get('apikey'),
       authorization: request.headers.get('authorization'),
       profile: request.headers.get('content-profile'),
+      upsert: request.headers.get('x-upsert'),
       body: isZip || raw.byteLength === 0 ? null : JSON.parse(new TextDecoder().decode(raw)),
     };
     this.calls.push(call);
@@ -491,6 +493,9 @@ Deno.test(
     fake.answers.set('POST /rest/v1/rpc/export_mark_ready', () => {
       throw new Error('timeout');
     });
+    fake.answers.set('POST /rest/v1/rpc/export_mark_failed', () =>
+      json(409, { message: 'invalid_state', details: '{}' }),
+    );
     fake.answers.set(
       'POST /rest/v1/rpc/get_data_export',
       readyRow('ready', '2026-12-16T18:30:00+00:00'),
@@ -502,7 +507,7 @@ Deno.test(
     assert.ok(body.url.startsWith('https://api.cousj.test/'));
     assert.equal(body.expires_at, '2026-12-16T18:30:00+00:00');
     assert.ok(!fake.calls.some((c) => c.method === 'DELETE'), 'the file stays');
-    assert.ok(!fake.calls.some((c) => c.path.endsWith('/export_mark_failed')));
+    assert.equal(fake.stored.size, 1, 'the file stays');
   },
 );
 
@@ -551,4 +556,113 @@ Deno.test('a failing mark_failed does not stop the answer', async () => {
     throw new Error('down');
   });
   assert.deepEqual(await (await handler(post())).json(), { export_id: EXPORT, status: 'failed' });
+});
+
+Deno.test('a 5xx on mark_ready that hid a committed mark keeps the file too', async () => {
+  const { fake, handler } = setUp();
+  fake.answers.set('POST /rest/v1/rpc/export_mark_ready', () => json(503, { message: 'down' }));
+  fake.answers.set('POST /rest/v1/rpc/export_mark_failed', () =>
+    json(409, { message: 'invalid_state', details: '{}' }),
+  );
+  fake.answers.set(
+    'POST /rest/v1/rpc/get_data_export',
+    readyRow('ready', '2026-12-16T18:30:00+00:00'),
+  );
+  const body = (await (await handler(post())).json()) as { status: string };
+  assert.equal(body.status, 'ready');
+  assert.equal(fake.stored.size, 1);
+});
+
+Deno.test('a refusal on mark_ready (4xx) is final: no second look, the file goes', async () => {
+  const { fake, handler } = setUp();
+  fake.answers.set('POST /rest/v1/rpc/export_mark_ready', () =>
+    json(409, { message: 'invalid_state', details: '{}' }),
+  );
+  fake.answers.set('POST /rest/v1/rpc/export_mark_failed', () =>
+    json(409, { message: 'invalid_state', details: '{}' }),
+  );
+  fake.answers.set(
+    'POST /rest/v1/rpc/get_data_export',
+    readyRow('ready', '2026-12-16T18:30:00+00:00'),
+  );
+  assert.deepEqual(await (await handler(post())).json(), { export_id: EXPORT, status: 'failed' });
+  assert.ok(!fake.rpcs().includes('get_data_export'), 'a 4xx is not read again');
+  assert.equal(fake.stored.size, 0);
+});
+
+Deno.test(
+  'a mark that closes the export first settles the race: the file goes, no read',
+  async () => {
+    const { fake, handler } = setUp();
+    fake.answers.set('POST /rest/v1/rpc/export_mark_ready', () => json(503, { message: 'down' }));
+    assert.deepEqual(await (await handler(post())).json(), { export_id: EXPORT, status: 'failed' });
+    assert.ok(!fake.rpcs().includes('get_data_export'));
+    assert.equal(fake.stored.size, 0);
+  },
+);
+
+Deno.test('a removal that answers 500 is asked again; one that never works is logged', async () => {
+  const { fake, logs, handler } = setUp();
+  fake.answers.set('POST /rest/v1/rpc/export_mark_ready', () =>
+    json(409, { message: 'invalid_state', details: '{}' }),
+  );
+  let deletes = 0;
+  fake.answers.set(`DELETE /storage/v1/object/exports/${PATH}`, () => {
+    deletes += 1;
+    return json(500, { message: 'down' });
+  });
+  assert.deepEqual(await (await handler(post())).json(), { export_id: EXPORT, status: 'failed' });
+  assert.equal(deletes, 2);
+  assert.equal(logs[0], 'export-my-data: POST 200 ready_refused_file_left');
+  const again = setUp();
+  again.fake.answers.set('POST /rest/v1/rpc/export_mark_ready', () =>
+    json(409, { message: 'invalid_state', details: '{}' }),
+  );
+  let tries = 0;
+  again.fake.answers.set(`DELETE /storage/v1/object/exports/${PATH}`, () => {
+    tries += 1;
+    if (tries === 1) return json(500, { message: 'down' });
+    again.fake.stored.delete(PATH);
+    return json(200, {});
+  });
+  await again.handler(post());
+  assert.equal(again.fake.stored.size, 0);
+  assert.equal(again.logs[0], 'export-my-data: POST 200 ready_refused');
+});
+
+Deno.test('a file that cannot be removed after a failed upload is logged', async () => {
+  const { fake, logs, handler } = setUp();
+  fake.answers.set(`POST /storage/v1/object/exports/${PATH}`, () => {
+    throw new Error('lost');
+  });
+  fake.answers.set(`DELETE /storage/v1/object/exports/${PATH}`, () =>
+    json(500, { message: 'down' }),
+  );
+  await handler(post());
+  assert.equal(logs[0], 'export-my-data: POST 200 upload_failed_file_left');
+});
+
+Deno.test(
+  'a link that throws after the export is ready is a 502; the file is stored without upsert',
+  async () => {
+    const { fake, handler } = setUp();
+    fake.answers.set(`POST /storage/v1/object/sign/exports/${PATH}`, () => {
+      throw new Error('lost');
+    });
+    const response = await handler(post());
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const upload = fake.calls.find((c) => c.path === `/storage/v1/object/exports/${PATH}`);
+    assert.equal(upload?.upsert, 'false');
+  },
+);
+
+Deno.test('the public address must be https, or http on a local run only', async () => {
+  const local = setUp({ publicApiUrl: 'http://10.0.2.2:54321', allowHttp: true });
+  assert.equal((await local.handler(post())).status, 200);
+  const staging = setUp({ publicApiUrl: 'http://api.cousj.test', allowHttp: false });
+  assert.equal((await staging.handler(post())).status, 500);
+  const other = setUp({ publicApiUrl: 'ftp://api.cousj.test', allowHttp: true });
+  assert.equal((await other.handler(post())).status, 500);
+  assert.equal(other.fake.calls.length, 0);
 });
