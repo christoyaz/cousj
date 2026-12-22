@@ -3,6 +3,7 @@
 // screen opened after an app restart, or again after the driver left it, reads the truth and not its own memory.
 import { useCallback, useSyncExternalStore } from 'react';
 import {
+  liveEarlyArrival,
   liveSharingTripId,
   liveStopReason,
   subscribeLiveSharing,
@@ -12,6 +13,8 @@ import {
 export function useLiveSharing(tripId: string): {
   sharing: boolean;
   stopReason: LiveStopReason | undefined;
+  /** The phone detected the campus arrival and the server found it early: the driver's yes confirms it (B38c). */
+  earlyArrival: boolean;
 } {
   const sharing = useSyncExternalStore(
     subscribeLiveSharing,
@@ -21,5 +24,9 @@ export function useLiveSharing(tripId: string): {
     subscribeLiveSharing,
     useCallback(() => liveStopReason(tripId), [tripId]),
   );
-  return { sharing, stopReason };
+  const earlyArrival = useSyncExternalStore(
+    subscribeLiveSharing,
+    useCallback(() => liveEarlyArrival(tripId), [tripId]),
+  );
+  return { sharing, stopReason, earlyArrival };
 }

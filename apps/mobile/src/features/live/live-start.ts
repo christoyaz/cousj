@@ -5,12 +5,31 @@
 // trip is over (`endLiveSharing`). Only a tap starts it: nothing here runs on a push, a timer or a rejoin, and any
 // refusal leaves the trip running without sharing, with no penalty (04 §5.1). Foreground use only: nothing asks for
 // a background permission. Nothing here holds, logs or sends a position.
-import { startLiveSession, type RpcResult } from '@cousj/api-client';
+import {
+  reportGeofenceArrival,
+  startLiveSession,
+  type ArrivalReport,
+  type GeofenceArrivalInput,
+  type RpcResult,
+} from '@cousj/api-client';
 import type { LiveSessionStarted } from '@cousj/schemas';
+import { randomUUID } from 'expo-crypto';
 import { getSupabase } from '../../lib/supabase';
+import {
+  createArrivalDetector,
+  type ArrivalDetector,
+  type ArrivalEvent,
+  type ArrivalTarget,
+} from './arrival-detector';
+import { readArrivalTarget } from './arrival-target';
 import { checkLiveReadiness, type LiveReadiness } from './live-readiness';
 import { watchLiveRestart, type LiveRestartHooks } from './live-restart';
-import { startLiveSharing, stopLiveSharing, type LiveSession } from './live-task';
+import {
+  startLiveSharing,
+  stopLiveSharing,
+  type ArrivalWatch,
+  type LiveSession,
+} from './live-task';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -36,6 +55,19 @@ export interface LiveStartPorts {
   stopSharing: () => Promise<void>;
   watch: (userId: string, tripId: string, hooks: LiveRestartHooks) => { stop(): void };
   now: () => number;
+  /**
+   * B38c: where the trip's campus is, or null when there is nothing to watch (a trip from the campus, no campus
+   * point). Left out, no detection: the driver's Arrived tap is the evidence (04 §6.4).
+   */
+  arrivalTarget?: (tripId: string, signal: AbortSignal) => Promise<ArrivalTarget | null>;
+  /** The geofence arrival's report (source `geofence`); left out, no detection. */
+  reportArrival?: (
+    input: GeofenceArrivalInput,
+    signal: AbortSignal,
+  ) => Promise<RpcResult<ArrivalReport>>;
+  /** One key per begin: a retry of the same arrival returns its first answer. */
+  newId?: () => string;
+  createDetector?: (target: ArrivalTarget) => ArrivalDetector;
   /** Hands the realtime socket back to the signed-in session once sharing ended (see `end`); optional for tests. */
   resetAuth?: () => Promise<void>;
 }
@@ -51,6 +83,10 @@ const defaultPorts: LiveStartPorts = {
   stopSharing: stopLiveSharing,
   watch: (userId, tripId, hooks) => watchLiveRestart(userId, tripId, undefined, hooks),
   now: () => Date.now(),
+  arrivalTarget: (tripId, signal) => readArrivalTarget(getSupabase(), tripId, signal),
+  reportArrival: (input, signal) => reportGeofenceArrival(getSupabase(), input, signal),
+  newId: () => randomUUID(),
+  createDetector: createArrivalDetector,
   // No token: the socket asks the client for the session's own again, and stops holding the one live-task handed it
   resetAuth: () => getSupabase().realtime.setAuth(),
 };
@@ -68,7 +104,17 @@ let starting: { tripId: string; gen: number } | undefined;
 let generation = 0;
 /** Why sharing last stopped by itself, kept so a screen opened later can still tell the driver (04 §5.7). */
 let lastStop: { tripId: string; reason: LiveStopReason } | undefined;
+/** The trip whose geofence arrival the server found early: the driver's tap confirms it (04 §6.1). */
+let earlyArrival: string | undefined;
 const listeners = new Set<() => void>();
+
+/** A geofence arrival that failed on the network is asked again this long after, at most three times in all. */
+const ARRIVAL_RETRY_MS = 60_000;
+const ARRIVAL_ATTEMPTS = 3;
+/** The longest a report may take. */
+const REPORT_TIMEOUT_MS = 15_000;
+/** The campus read must not hold sharing back: past this, the task starts with no detector and the tap is the evidence. */
+const TARGET_TIMEOUT_MS = 3000;
 
 function notify(): void {
   for (const listener of [...listeners]) {
@@ -96,6 +142,11 @@ export function liveSharingTripId(): string | undefined {
 /** Why sharing for the trip stopped by itself (the time limit, a failed restart, an ended session), if it did. */
 export function liveStopReason(tripId: string): LiveStopReason | undefined {
   return lastStop?.tripId === tripId ? lastStop.reason : undefined;
+}
+
+/** The server found this trip's detected arrival early (`confirm_early_required`): the screen asks for the tap. */
+export function liveEarlyArrival(tripId: string): boolean {
+  return earlyArrival === tripId;
 }
 
 /** The driver has read it, or acts again: forget the stop of that trip. */
@@ -157,6 +208,10 @@ export async function endLiveSharing(
   tripId: string,
   ports: LiveStartPorts = defaultPorts,
 ): Promise<void> {
+  if (earlyArrival === tripId) {
+    earlyArrival = undefined;
+    notify();
+  }
   clearLiveStop(tripId); // the trip is over: a stop notice kept for it (the time limit's) has nothing left to say
   if ((current?.tripId ?? starting?.tripId) !== tripId) return;
   await end(ports);
@@ -176,6 +231,101 @@ function deadline(
     if (generation !== mine) return;
     stopBy('expired');
   }, wait);
+}
+
+/** The campus to watch for this trip, or null: no port, a trip from the campus, a fault or a slow read. Never rejects. */
+async function readTarget(tripId: string, ports: LiveStartPorts): Promise<ArrivalTarget | null> {
+  if (
+    ports.arrivalTarget === undefined ||
+    ports.reportArrival === undefined ||
+    ports.createDetector === undefined
+  ) {
+    return null;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TARGET_TIMEOUT_MS);
+  try {
+    return await ports.arrivalTarget(tripId, controller.signal);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * The detector the task feeds and what happens when it confirms (04 §6.1): the arrival is reported as a geofence
+ * arrival, and sharing stops once the server has it. An early one (`confirm_early_required`) is left to the driver's
+ * tap, which the screen asks for; a network fault is sent again a minute later, three times at most, the same event with
+ * the same key; any other refusal ends the attempts, the driver's tap being the evidence then (04 §6.4). No position is held.
+ */
+function watchArrival(
+  tripId: string,
+  target: ArrivalTarget,
+  mine: number,
+  ports: LiveStartPorts,
+): { watch: ArrivalWatch; reporting: () => boolean } {
+  const detector = (ports.createDetector ?? createArrivalDetector)(target);
+  const key = (ports.newId ?? randomUUID)();
+  let reporting = false;
+  let sent = false;
+  let attempts = 0;
+
+  const report = async (event: ArrivalEvent): Promise<void> => {
+    const send = ports.reportArrival;
+    if (send === undefined) return;
+    attempts += 1;
+    reporting = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REPORT_TIMEOUT_MS);
+    let result: RpcResult<ArrivalReport>;
+    try {
+      result = await send(
+        {
+          tripId,
+          clientEventId: key,
+          clientTs: new Date(event.confirmedAtMs).toISOString(),
+          evidence: event.evidence,
+        },
+        controller.signal,
+      );
+    } catch {
+      result = { data: null, error: { code: 'network', params: {}, hint: null } as never };
+    } finally {
+      clearTimeout(timer);
+    }
+    if (generation !== mine) return;
+    if (result.error === null) {
+      await end(ports); // the arrival is on record: sharing is over (04 §5.7)
+      return;
+    }
+    const code = result.error.code;
+    if (code === 'confirm_early_required') {
+      earlyArrival = tripId; // sharing goes on; the driver's tap confirms it
+      notify();
+    } else if ((code === 'network' || code === 'timeout') && attempts < ARRIVAL_ATTEMPTS) {
+      // The first event again, with its key and its time: a new one would carry a longer dwell, which the server
+      // caps, and move the arrival later (04 §6.4: the queue replays the event, never a newer one).
+      reporting = false;
+      setTimeout(() => {
+        if (generation === mine) void report(event);
+      }, ARRIVAL_RETRY_MS);
+      return;
+    }
+    reporting = false;
+  };
+
+  return {
+    reporting: () => reporting,
+    watch: {
+      detector,
+      onArrival: (event) => {
+        if (generation !== mine || sent) return;
+        sent = true;
+        void report(event);
+      },
+    },
+  };
 }
 
 function notShared(error: { code: string }): LiveNotShared {
@@ -199,6 +349,7 @@ export async function beginLiveSharing(
   const mine = generation;
   starting = { tripId, gen: mine };
   lastStop = undefined; // a new tap: the earlier stop is old news
+  earlyArrival = undefined;
   notify();
   try {
     if (hadTask) await stopTask(ports);
@@ -211,6 +362,8 @@ export async function beginLiveSharing(
     // no id, no restart listener: sharing would go on for an ended session after a roster change
     if (userId === null || !UUID.test(userId)) return unavailable;
 
+    // B38c: where the campus is is read beside the session; it holds sharing back for 3 s at most (no detector then)
+    const targetRead = readTarget(tripId, ports);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), START_TIMEOUT_MS);
     let answer: RpcResult<LiveSessionStarted>;
@@ -223,9 +376,16 @@ export async function beginLiveSharing(
     if (answer.error !== null) return { kind: 'not_shared', reason: notShared(answer.error) };
     const session = answer.data;
     if (!(Date.parse(session.expiresAt) > ports.now())) return unavailable;
+    const target = await targetRead;
+    if (generation !== mine) return { kind: 'superseded' };
+    const arrival = target === null ? undefined : watchArrival(tripId, target, mine, ports);
 
     try {
-      await ports.startSharing({ sessionId: session.sessionId, topic: session.topic });
+      await ports.startSharing({
+        sessionId: session.sessionId,
+        topic: session.topic,
+        ...(arrival === undefined ? {} : { arrival: arrival.watch }),
+      });
     } catch {
       // Superseded: the end or the newer begin that did it has already stopped the task, and a stop now would
       // stop the newer begin's own. Otherwise a half-started task must not stay.
@@ -256,6 +416,11 @@ export async function beginLiveSharing(
       },
       ended: (reason) => {
         if (generation !== mine) return;
+        // the server ends the session on the arrival it was just told of: no « stopped » notice for that
+        if (reason === 'ended' && arrival?.reporting() === true) {
+          void end(ports);
+          return;
+        }
         stopBy(reason);
       },
     });

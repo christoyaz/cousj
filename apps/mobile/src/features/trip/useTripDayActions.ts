@@ -341,7 +341,7 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
 
   return {
     busy: submitting,
-    notice: notice ?? stopped,
+    notice: notice ?? (live.earlyArrival ? { kind: 'early' } : null) ?? stopped,
     code: (bookingId, digits) => void sendCode(bookingId, digits),
     codeMisses,
     codeLocked,
