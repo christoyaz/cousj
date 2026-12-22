@@ -11,6 +11,7 @@ const flush = async () => {
 function fake(session: unknown = { user: { id: 'u' } }) {
   const state = {
     session,
+    error: null as unknown,
     rejects: false,
     listener: undefined as ((e: string) => void) | undefined,
   };
@@ -23,7 +24,7 @@ function fake(session: unknown = { user: { id: 'u' } }) {
     getSession: jest.fn(() =>
       state.rejects
         ? Promise.reject(new Error('store unreadable'))
-        : Promise.resolve({ data: { session: state.session } }),
+        : Promise.resolve({ data: { session: state.session }, error: state.error }),
     ),
   };
   return { source, state, unsubscribe };
@@ -55,6 +56,8 @@ describe('watchSignedIn', () => {
     const gone = jest.fn();
     watchSignedIn(gone, () => f.source);
     await flush();
+    expect(gone).not.toHaveBeenCalled(); // a clean empty answer is confirmed a second later
+    await jest.advanceTimersByTimeAsync(1_100);
     expect(gone).toHaveBeenCalledTimes(1); // the first look: signed out between the tap and now
 
     const g = fake();
@@ -65,7 +68,7 @@ describe('watchSignedIn', () => {
     g.state.session = null; // the app removed the stored session itself: auth-js emits nothing (#209)
     await jest.advanceTimersByTimeAsync(19_000);
     expect(gone2).not.toHaveBeenCalled();
-    await jest.advanceTimersByTimeAsync(2_000);
+    await jest.advanceTimersByTimeAsync(3_000);
     expect(gone2).toHaveBeenCalledTimes(1);
     await jest.advanceTimersByTimeAsync(60_000);
     expect(gone2).toHaveBeenCalledTimes(1); // once, then it watches nothing
@@ -103,5 +106,27 @@ describe('watchSignedIn', () => {
     await jest.advanceTimersByTimeAsync(100_000);
     expect(gone).not.toHaveBeenCalled();
     watch.stop();
+  });
+
+  it('does not end sharing when the session is empty with an error: a refresh that could not reach GoTrue keeps it', async () => {
+    const f = fake(null);
+    f.state.error = new Error('AuthRetryableFetchError'); // token expired, network gone: auth-js answers null + error
+    const gone = jest.fn();
+    watchSignedIn(gone, () => f.source);
+    await jest.advanceTimersByTimeAsync(100_000);
+    expect(gone).not.toHaveBeenCalled();
+  });
+
+  it("does not end sharing on one empty read between a refreshed session's key and its blob", async () => {
+    const f = fake(null);
+    const gone = jest.fn();
+    watchSignedIn(gone, () => f.source);
+    await flush();
+    f.state.session = { user: { id: 'u' } }; // the second look, a second later, finds it
+    await jest.advanceTimersByTimeAsync(1_100);
+    expect(gone).not.toHaveBeenCalled();
+    f.state.session = null; // and a lasting removal is still found at a later look
+    await jest.advanceTimersByTimeAsync(25_000);
+    expect(gone).toHaveBeenCalledTimes(1);
   });
 });

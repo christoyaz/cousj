@@ -2,7 +2,7 @@
 // end a session, and a closed app or a lost signal leaves it to them). While sharing runs, this watches that the
 // account that started it is still signed in, and tells once when it is not: auth-js's SIGNED_OUT (the Sign out
 // buttons, a refresh the server refused after the token ran out, a ban or a suspension that revoked the sessions),
-// or a session that is no longer stored, since the app removes one itself without any event when GoTrue could not be
+// or a session that is no longer stored (twice, a second apart, with no error), since the app removes one itself without any event when GoTrue could not be
 // reached (sign-in.ts, #209). It holds no position, no token and no id: it asks only whether a session exists.
 import { getSupabase } from '../../lib/supabase';
 
@@ -11,11 +11,16 @@ export interface AccountSource {
   onAuthStateChange(callback: (event: string) => void): {
     data: { subscription: { unsubscribe(): void } };
   };
-  getSession(): Promise<{ data: { session: unknown } }>;
+  getSession(): Promise<{ data: { session: unknown }; error?: unknown }>;
 }
 
 /** The stored session is looked at this often: it covers a removal that emitted no event. */
 const LOOK_EVERY_MS = 20_000;
+/**
+ * A look that finds no session is made once more this long after: LargeSecureStore writes a refreshed session's key
+ * before its blob, so a read between the two answers none for a few milliseconds.
+ */
+const CONFIRM_AFTER_MS = 1_000;
 
 /**
  * Calls `onGone` once, the first time the account is found gone. `stop` lets the watch go (the trip ended, or
@@ -28,12 +33,15 @@ export function watchSignedIn(
 ): { stop(): void } {
   let done = false;
   let timer: ReturnType<typeof setInterval> | undefined;
+  let confirm: ReturnType<typeof setTimeout> | undefined;
   let subscription: { unsubscribe(): void } | undefined;
 
   const stop = (): void => {
     done = true;
     if (timer !== undefined) clearInterval(timer);
     timer = undefined;
+    if (confirm !== undefined) clearTimeout(confirm);
+    confirm = undefined;
     subscription?.unsubscribe();
     subscription = undefined;
   };
@@ -42,13 +50,26 @@ export function watchSignedIn(
     stop();
     onGone();
   };
+  /** One look: true only for a clean "no session" (no error: a refresh that could not reach GoTrue keeps the session). */
+  const empty = async (auth: AccountSource): Promise<boolean> => {
+    try {
+      const answer = await auth.getSession();
+      return answer.data.session === null && (answer.error === null || answer.error === undefined);
+    } catch {
+      return false;
+    }
+  };
   const look = (auth: AccountSource): void => {
-    auth.getSession().then(
-      (answer) => {
-        if (!done && answer.data.session === null) gone();
-      },
-      () => undefined,
-    );
+    void empty(auth).then((first) => {
+      if (done || !first) return;
+      confirm = setTimeout(() => {
+        confirm = undefined;
+        if (done) return;
+        void empty(auth).then((second) => {
+          if (second) gone();
+        });
+      }, CONFIRM_AFTER_MS);
+    });
   };
 
   let auth: AccountSource;
