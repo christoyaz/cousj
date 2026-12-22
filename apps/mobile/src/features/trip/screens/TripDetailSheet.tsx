@@ -162,7 +162,7 @@ export function TripDetailSheet({
       bar={
         primary === null ? (
           // No action for this seat: the sheet still sits above the bottom inset, as over a bar.
-          <View style={{ height: bottom + theme.space['4'] }} />
+          <View testID="trip.sheet-bar-inset" style={{ height: bottom + theme.space['4'] }} />
         ) : (
           <ActionBar primary={primary} testID="trip.action" />
         )

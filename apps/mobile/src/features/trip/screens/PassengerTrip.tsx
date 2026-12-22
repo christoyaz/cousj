@@ -269,17 +269,18 @@ export function PassengerTrip({
     setKeepError(null);
   }
 
-  // The snackbar sits just above the sheet, over the map (as M28's does).
+  // The snackbar sits just above the sheet, over the map (as M28's does); with no sheet (the seat is gone) it sits at the bottom inset.
   const message = refusal === null ? (cancelled ?? '') : t(refusal.key, refusal.params);
-  const snackbar = (
+  const snackbarAt = (offset: number) => (
     <View
       pointerEvents="box-none"
+      testID="trip.snackbar-slot"
       style={{
         position: 'absolute',
         top: theme.space['0'],
         start: theme.space['0'],
         end: theme.space['0'],
-        bottom: Math.max(sheetHeight, bottom),
+        bottom: offset,
       }}
     >
       <AppSnackbar
@@ -304,7 +305,7 @@ export function PassengerTrip({
         }}
       >
         <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
-        {snackbar}
+        {snackbarAt(bottom)}
       </View>
     );
   }
@@ -472,7 +473,7 @@ export function PassengerTrip({
           onRetry={cancelTerms.refetch}
         />
       )}
-      {snackbar}
+      {snackbarAt(Math.max(sheetHeight, bottom))}
     </View>
   );
 }

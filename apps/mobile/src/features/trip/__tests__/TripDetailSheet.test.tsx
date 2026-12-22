@@ -3,6 +3,7 @@
 // role: a prospect has "Request a seat", a requester the strip "Request pending" (no time) and "Withdraw
 // request". Fictitious personas; every instant is given in UTC and read in Beirut time.
 import { tokens } from '@cousj/design-tokens';
+import { StyleSheet } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
@@ -299,6 +300,14 @@ describe('TripDetailSheet, the three heights (05 §4.9, S0-66; M26)', () => {
     await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'boarded' } }));
     expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
     expect(screen.queryByTestId('trip.action-primary')).toBeNull();
+  });
+
+  it('puts a blank strip in the bar of such a viewer, so the sheet rests above the bottom inset', async () => {
+    await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'boarded' } }));
+    const strip = within(screen.getByTestId('trip.sheet-bar')).getByTestId('trip.sheet-bar-inset');
+    expect(
+      (StyleSheet.flatten(strip.props.style as object) as { height: number }).height,
+    ).toBeGreaterThan(0);
   });
 
   it('tells the page the height it rests at, so the map keeps its markers in the open part', async () => {
