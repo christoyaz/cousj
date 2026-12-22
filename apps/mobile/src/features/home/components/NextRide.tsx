@@ -25,22 +25,12 @@ export interface NextRideProps {
   now: Date;
   /** A clock that keeps moving while Home stays open: gates Open trip day, which `now` (the read's) would miss. */
   clock: Date;
-  /** The last re-read failed: what needs the connection (status line, Open trip day) waits for it (S0-88). */
-  stale?: boolean;
   onOpen: () => void;
   onDriver: () => void;
   onOpenDay: () => void;
 }
 
-export function NextRide({
-  next,
-  now,
-  clock,
-  stale = false,
-  onOpen,
-  onDriver,
-  onOpenDay,
-}: NextRideProps) {
+export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: NextRideProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   if (next.side === 'riding' && next.driver === null) return null;
@@ -59,16 +49,15 @@ export function NextRide({
     overflow: 'hidden' as const,
   };
   const grey = { color: theme.colors.onSurfaceVariant };
-  const status = stale ? 'none' : rideStatusLine(next, clock);
-  const openDay =
-    !stale && opensTripDay(next, clock) ? (
-      <AppButton
-        label={t('home.nextRide.openDay')}
-        variant="secondary"
-        onPress={onOpenDay}
-        testID="home.nextRide.openDay"
-      />
-    ) : null;
+  const status = rideStatusLine(next, clock);
+  const openDay = opensTripDay(next, clock) ? (
+    <AppButton
+      label={t('home.nextRide.openDay')}
+      variant="secondary"
+      onPress={onOpenDay}
+      testID="home.nextRide.openDay"
+    />
+  ) : null;
 
   if (next.side === 'riding' && next.driver !== null) {
     const driver = {

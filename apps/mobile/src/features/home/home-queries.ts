@@ -15,9 +15,7 @@ export type HomeQuery =
   | { status: 'loading' }
   | { status: 'error' }
   // readAt: when the answer came, Home's clock for "Today" and "Tomorrow" (a tab left open overnight).
-  // stale: a re-read on return to the foreground failed; the last Home stays, without what needs the connection
-  // (the T−60 status line and Open trip day, S0-88); the next answer clears it.
-  | { status: 'ready'; home: Home; readAt: Date; stale?: boolean };
+  | { status: 'ready'; home: Home; readAt: Date };
 
 export function useHome(): HomeQuery {
   const [query, setQuery] = useState<HomeQuery>({ status: 'loading' });
@@ -35,25 +33,18 @@ export function useHome(): HomeQuery {
         timer = setTimeout(() => own.abort(), READ_TIMEOUT_MS);
         void getHome(getSupabase(), own.signal)
           .then(
-            (result): HomeQuery | 'offline' =>
+            (result): HomeQuery =>
               result.error === null
-                ? { status: 'ready', home: result.data, readAt: new Date(), stale: false }
+                ? { status: 'ready', home: result.data, readAt: new Date() }
                 : { status: 'error' },
-            // A throw or a timeout: no answer at all (offline); a refusal is an answer and keeps nothing.
-            (): HomeQuery | 'offline' => 'offline',
+            (): HomeQuery => ({ status: 'error' }),
           )
           .then((next) => {
             if (!live || controller !== own) return;
-            // A re-read on return to the foreground that gets no answer keeps what Home shows, marked stale, with
-            // today's clock (the title's "Today"/"Tomorrow" must not stay on the old day); every other failure
-            // keeps nothing (the card at rest, S0-88).
-            setQuery((last) =>
-              next !== 'offline'
-                ? next
-                : foreground && last.status === 'ready'
-                  ? { ...last, readAt: new Date(), stale: true }
-                  : { status: 'error' },
-            );
+            // A re-read on return to the foreground that fails leaves what Home already shows: the member may be
+            // offline at the kerb, and the next focus or return reads again. A failed read on focus keeps nothing.
+            if (foreground && next.status === 'error') return;
+            setQuery(next);
           });
       };
       read(false);

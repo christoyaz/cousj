@@ -413,14 +413,6 @@ describe('HomeScreen (M11)', () => {
       expect(screen.getByRole('button', { name: 'Open trip day' })).toBeOnTheScreen();
     });
 
-    it('a stale Home (the last re-read failed) keeps the ride but hides the status line and Open trip day', async () => {
-      mockQuery = { status: 'ready', readAt: OPEN_AT, home: riding, stale: true };
-      await renderWithI18n(<HomeScreen />);
-      expect(screen.getByTestId('home.nextRide')).toBeOnTheScreen();
-      expect(screen.queryByText("Ride hasn't started yet")).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
-    });
-
     it('a trip driven draws no status line', async () => {
       mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: driving };
       await renderWithI18n(<HomeScreen />);
