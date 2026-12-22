@@ -40,10 +40,16 @@ const DOCKER = [
   '  done',
   '  exit 9',
   'fi',
+  'if [[ "$1" == compose && " $* " == *" exec -T storage "* ]]; then',
+  '  cat > "$STUB_STORAGE_INPUT"',
+  '  exit "${STUB_STORAGE_STATUS:-0}"',
+  'fi',
   'if [[ "$1" == compose && " $* " == *" exec "* ]]; then',
   '  cat > "$STUB_PSQL_INPUT"',
   '  exit "${STUB_PSQL_STATUS:-0}"',
   'fi',
+  'if [[ "$1" == compose && " $* " == *" stop "* ]]; then exit "${STUB_STOP_STATUS:-0}"; fi',
+  'if [[ "$1" == compose && " $* " == *" up "* ]]; then exit "${STUB_UP_STATUS:-0}"; fi',
   'exit 1',
 ].join('\n');
 
@@ -52,6 +58,7 @@ interface Host {
   release: string;
   calls: () => string;
   psqlInput: () => string;
+  storageInput: () => string;
   run: (args?: string[], env?: Record<string, string>) => { status: number | null; out: string };
 }
 
@@ -95,11 +102,13 @@ function host(values: Record<string, string> = {}, options: { release?: boolean 
   }
   const log = join(root, 'calls.log');
   const psql = join(root, 'psql-input.sql');
+  const storage = join(root, 'storage-input.js');
   return {
     root,
     release,
     calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : ''),
     psqlInput: () => (existsSync(psql) ? readFileSync(psql, 'utf8') : ''),
+    storageInput: () => (existsSync(storage) ? readFileSync(storage, 'utf8') : ''),
     run: (args = [], extra = {}) => {
       const result = spawnSync('bash', [SCRIPT, ...args], {
         encoding: 'utf8',
@@ -109,6 +118,7 @@ function host(values: Record<string, string> = {}, options: { release?: boolean 
           COUSJ_ROOT: root,
           STUB_LOG: log,
           STUB_PSQL_INPUT: psql,
+          STUB_STORAGE_INPUT: storage,
           STUB_NODE: process.execPath,
           STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
           ...extra,
@@ -367,6 +377,240 @@ describe('demo-reset.sh builds the SQL in a locked-down container and sends it a
       h.run([], env);
       expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
     }
+  });
+});
+
+// The calls of the log that name a compose action, in order, as one word each.
+function steps(h: Host): string[] {
+  const words: string[] = [];
+  for (const line of h.calls().split('\n')) {
+    if (line.startsWith('docker run ')) words.push('generate');
+    else if (line.includes(' exec -T db psql')) words.push('psql');
+    else if (line.includes(' exec -T storage node -')) words.push('exports');
+    else if (/ stop auth rest functions$/.test(line)) words.push('stop');
+    else if (/ up -d --wait --no-recreate auth rest functions$/.test(line)) words.push('start');
+  }
+  return words;
+}
+
+describe('demo-reset.sh stops the API and sign-in during a reset, and empties the exports bucket', () => {
+  it('reset: stops auth, rest and functions, runs the transaction, empties the bucket, starts them again', () => {
+    const h = host();
+    const run = h.run();
+    expect(run.status, run.out).toBe(0);
+    expect(steps(h)).toEqual(['generate', 'stop', 'psql', 'exports', 'start']);
+  });
+
+  it('check: stops nothing and empties nothing (the rolled-back transaction needs neither)', () => {
+    const h = host();
+    const run = h.run(['check']);
+    expect(run.status, run.out).toBe(0);
+    expect(steps(h)).toEqual(['generate', 'psql']);
+    expect(h.storageInput()).toBe('');
+  });
+
+  it('a failing psql still starts the services again, and the exports are left alone', () => {
+    const h = host();
+    const run = h.run([], { STUB_PSQL_STATUS: '3' });
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/the database was left as it was/);
+    expect(steps(h)).toEqual(['generate', 'stop', 'psql', 'start']);
+  });
+
+  it('a generator that fails stops nothing', () => {
+    const h = host();
+    h.run([], { STUB_RUN_FAIL: '1' });
+    expect(steps(h)).toEqual(['generate']);
+  });
+
+  it('a stop that fails still tries to start every service, and changes nothing else', () => {
+    const h = host();
+    const run = h.run([], { STUB_STOP_STATUS: '1' });
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/could not be stopped/);
+    expect(run.out).toMatch(NOTHING_CHANGED);
+    expect(steps(h)).toEqual(['generate', 'stop', 'start']);
+    expect(h.psqlInput()).toBe('');
+  });
+
+  it('services that do not come back make the run fail loudly, even after a good reset', () => {
+    const h = host();
+    const run = h.run([], { STUB_UP_STATUS: '1' });
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/did not come back/);
+    expect(run.out).toMatch(/the demo data is loaded/);
+  });
+
+  it('an exports bucket that cannot be emptied fails after the commit and says what is left', () => {
+    const h = host();
+    const run = h.run([], { STUB_STORAGE_STATUS: '1' });
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/exports bucket could not be emptied/);
+    expect(run.out).toMatch(/the demo data is loaded/);
+    expect(steps(h)).toEqual(['generate', 'stop', 'psql', 'exports', 'start']);
+  });
+
+  it('a signal ends the run through the same clean-up (services started, no work folder)', async () => {
+    const h = host();
+    const slow = join(h.root, 'stubs', 'docker');
+    const body = readFileSync(slow, 'utf8').replace(
+      'exit "${STUB_PSQL_STATUS:-0}"',
+      'sleep 30; exit "${STUB_PSQL_STATUS:-0}"',
+    );
+    writeFileSync(slow, body);
+    const child = spawn('bash', [SCRIPT], {
+      env: {
+        ...process.env,
+        PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
+        COUSJ_ROOT: h.root,
+        STUB_LOG: join(h.root, 'calls.log'),
+        STUB_PSQL_INPUT: join(h.root, 'psql-input.sql'),
+        STUB_STORAGE_INPUT: join(h.root, 'storage-input.js'),
+        STUB_NODE: process.execPath,
+        STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
+      },
+      stdio: 'ignore',
+      // Its own process group, signalled as a whole as a terminal's Ctrl-C does: bash runs its trap once the
+      // command it is waiting for has ended, so that command must get the signal too.
+      detached: true,
+    });
+    for (let i = 0; i < 200 && !steps(h).includes('psql'); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(steps(h)).toContain('psql');
+    process.kill(-(child.pid ?? 0), 'SIGTERM');
+    await new Promise((resolve) => child.once('exit', resolve));
+    expect(steps(h).at(-1)).toBe('start');
+    expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
+  });
+});
+
+describe('the script that empties the exports bucket (runs inside the storage container)', () => {
+  // A stand-in for the Storage API: a bucket with folders per member, listing by prefix, bulk delete by path.
+  async function withStorage(
+    files: string[],
+    options: { missing?: boolean } = {},
+  ): Promise<{
+    run: (key?: string) => Promise<{ status: number | null; out: string }>;
+    left: () => string[];
+    seen: string[];
+    stop: () => Promise<void>;
+  }> {
+    const { createServer } = await import('node:http');
+    const left = new Set(files);
+    const seen: string[] = [];
+    const server = createServer((req, res) => {
+      let raw = '';
+      req.on('data', (chunk: Buffer) => (raw += chunk.toString()));
+      req.on('end', () => {
+        seen.push(`${req.method ?? ''} ${req.url ?? ''} auth=${req.headers.authorization ?? ''}`);
+        const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+        if (options.missing) {
+          res.statusCode = 404;
+          res.end('{"error":"Bucket not found"}');
+          return;
+        }
+        if (req.method === 'POST' && req.url === '/object/list/exports') {
+          const prefix = typeof body['prefix'] === 'string' ? body['prefix'] : '';
+          const seenNames = new Set<string>();
+          const rows: { name: string; id: string | null }[] = [];
+          for (const path of left) {
+            if (prefix !== '' && !path.startsWith(`${prefix}/`)) continue;
+            const rest = prefix === '' ? path : path.slice(prefix.length + 1);
+            const [head, ...tail] = rest.split('/');
+            if (head === undefined || seenNames.has(head)) continue;
+            seenNames.add(head);
+            rows.push({ name: head, id: tail.length === 0 ? `id-${head}` : null });
+          }
+          res.end(JSON.stringify(rows));
+          return;
+        }
+        if (req.method === 'DELETE' && req.url === '/object/exports') {
+          for (const path of body['prefixes'] as string[]) left.delete(path);
+          res.end('[]');
+          return;
+        }
+        res.statusCode = 400;
+        res.end('{}');
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+    const h = host();
+    h.run();
+    const script = h.storageInput();
+    expect(script).not.toBe('');
+    const file = join(h.root, 'exports.js');
+    writeFileSync(
+      file,
+      script.replace(/http:\/\/127\.0\.0\.1:5000/g, `http://127.0.0.1:${String(port)}`),
+    );
+    return {
+      // Asynchronous: the stand-in API lives in this process, so a blocking spawn would never be answered.
+      run: (key = 'the-container-key') =>
+        new Promise((resolve) => {
+          const child = spawn(process.execPath, [file], {
+            env: { PATH: process.env['PATH'] ?? '', SERVICE_KEY: key },
+          });
+          let out = '';
+          child.stdout.on('data', (chunk: Buffer) => {
+            out += chunk.toString();
+          });
+          child.stderr.on('data', (chunk: Buffer) => {
+            out += chunk.toString();
+          });
+          child.on('close', (status) => {
+            resolve({ status, out });
+          });
+        }),
+      left: () => [...left],
+      seen,
+      stop: () =>
+        new Promise<void>((resolve) => {
+          server.close(() => {
+            resolve();
+          });
+        }),
+    };
+  }
+
+  it('deletes every file of every member folder, with the container key, and nothing else', async () => {
+    const api = await withStorage(['u1/a.zip', 'u1/b.zip', 'u2/c.zip', 'root.zip']);
+    try {
+      const result = await api.run();
+      expect(result.status, result.out).toBe(0);
+      expect(api.left()).toEqual([]);
+      expect(api.seen.every((line) => line.endsWith('auth=Bearer the-container-key'))).toBe(true);
+      expect(api.seen.some((line) => line.startsWith('DELETE /object/exports'))).toBe(true);
+    } finally {
+      await api.stop();
+    }
+  });
+
+  it('an empty bucket is fine, and a missing key or a missing bucket is not silently fine', async () => {
+    const empty = await withStorage([]);
+    try {
+      expect((await empty.run()).status).toBe(0);
+      expect((await empty.run('')).status).not.toBe(0);
+    } finally {
+      await empty.stop();
+    }
+    const missing = await withStorage([], { missing: true });
+    try {
+      const result = await missing.run();
+      expect(result.status).toBe(0);
+      expect(result.out).toMatch(/no exports bucket/);
+    } finally {
+      await missing.stop();
+    }
+  });
+
+  it('is sent on standard input and never carries a key on a command line', () => {
+    const h = host();
+    h.run();
+    expect(h.calls()).not.toMatch(/SERVICE_KEY|Bearer/);
+    expect(h.storageInput()).toContain('process.env.SERVICE_KEY');
   });
 });
 
