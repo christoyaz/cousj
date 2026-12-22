@@ -8,7 +8,7 @@ Notes as built:
 - Guard: a list whose seat events carry the `far`, `mocked` or `teleport` flag (set by `report_arrival` from the evidence) is a drop-off along the way, not the arrival, and leaves the trip unmeasured. The "latest call" is the latest per-seat event by id (the trip's row lock orders ids; `received_at` is only the start of the transaction). Design 03 §3.10 and 04 §6.3 are amended with an "as built" line, because they said only a trip-level « Arrived » measures.
 - No trip-level event is written for a list, so `private.live_stop_reason` still gives `last_dropoff` for it, not `campus_reached` (03 §3.16); `57-late-marks.test.sql` section 8 pins it (the trip is `arrived:full:901` with the seat's figure and the driver's mark, no trip-level row is stored, the end reason is `last_dropoff`; a far list, a trip arrived by a passenger's tap and the latest-call choice each have a case).
 - Known limit: with several passengers dropped off by separate lists, only the call that arrives the trip is measured, so an earlier call's seats get no figure. Not a regression, and the driver's one mark still follows the measured arrival.
-- Proofs: `pnpm db:test` with section 8 red first (3 of 71, then 2 of 78 failed) and green after (315 files, 14562 tests). Not proven: a device or a staging run of a list drop-off; the int suites ran only in CI.
+- Proofs: `pnpm db:test` with section 8 red first (3 of 71 failed, then 2 of 78 for the far case; mocked, teleport and the device stamp were added after review) and green after (315 files, 14569 tests). Not proven: a device or a staging run of a list drop-off; the int suites ran only in CI.
 
 ## CHANGELOG
 
