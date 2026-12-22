@@ -183,13 +183,14 @@ select pg_temp.fresh(901);
 do $$ begin perform pg_temp.tap(); end $$;
 select is(pg_temp.result_as('U-DRV', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$)
     #> '{bookings,0,late}', jsonb_build_object('minutes', 16, 'mark', true,
-    'contest_until', now() + interval '24 hours'), 'the driver reads minutes, mark and contest_until');
+    'mark_status', 'pending', 'contest_until', now() + interval '24 hours'),
+  'the driver reads minutes, mark, its status and contest_until');
 select is(pg_temp.result_as('U-ACC', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$)
     #> '{bookings,0,late,mark}', 'true'::jsonb, 'the passenger reads their own seat''s');
 select pg_temp.fresh(300);
 do $$ begin perform pg_temp.tap(); end $$;
 select is(pg_temp.result_as('U-ACC', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$)
-    #> '{bookings,0,late}', jsonb_build_object('minutes', 5, 'mark', false, 'contest_until', null),
+    #> '{bookings,0,late}', jsonb_build_object('minutes', 5, 'mark', false, 'mark_status', null, 'contest_until', null),
   'on time: no mark, no contest');
 
 -- 5. not_measured (T-LATE-6, DL-12): the passenger's tap and the auto-close never measure.
