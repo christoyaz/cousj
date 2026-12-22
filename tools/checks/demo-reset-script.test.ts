@@ -510,13 +510,15 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     expect(done()).toBe(true);
   }
 
+  // The stubs sleep (120 s) for longer than any test limit (60 s): a script that ignored the signal would wait out
+  // the sleep and fail the test by its limit, instead of passing after the sleep ended.
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     for (const phase of ['in the transaction', 'while the services start'] as const) {
       it(`${signal} ${phase}: services started, no work folder`, async () => {
         const h = host();
         const during = phase === 'in the transaction';
         const run = launch(h, {
-          STUB_PSQL_SLEEP: during ? '30' : '0',
+          STUB_PSQL_SLEEP: during ? '120' : '0',
           STUB_UP_SLEEP: during ? '0' : '3',
         });
         await until(() => steps(h).includes(during ? 'psql' : 'start'));
@@ -546,7 +548,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
 
   it('a hang-up with the output closed still starts the services (bash must not die of SIGPIPE first)', async () => {
     const h = host();
-    const run = launch(h, { STUB_PSQL_SLEEP: '30', STUB_UP_SLEEP: '1' });
+    const run = launch(h, { STUB_PSQL_SLEEP: '120', STUB_UP_SLEEP: '1' });
     await until(() => steps(h).includes('psql'));
     run.child.stdout.destroy();
     run.child.stderr.destroy();
@@ -560,7 +562,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
 
   it('two signals in a row still end in the start of the services', async () => {
     const h = host();
-    const run = launch(h, { STUB_PSQL_SLEEP: '30', STUB_UP_SLEEP: '1' });
+    const run = launch(h, { STUB_PSQL_SLEEP: '120', STUB_UP_SLEEP: '1' });
     await until(() => steps(h).includes('psql'));
     process.kill(-(run.child.pid ?? 0), 'SIGHUP');
     process.kill(-(run.child.pid ?? 0), 'SIGTERM');
@@ -573,7 +575,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
 
   it('a check that is interrupted does not claim an unknown outcome (nothing was stopped or committed)', async () => {
     const h = host();
-    const run = launch(h, { STUB_PSQL_SLEEP: '30' }, ['check']);
+    const run = launch(h, { STUB_PSQL_SLEEP: '120' }, ['check']);
     await until(() => steps(h).includes('psql'));
     process.kill(-(run.child.pid ?? 0), 'SIGTERM');
     const code = await run.exited;
@@ -612,12 +614,12 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
 
   it('a start that never finishes is ended by its time limit, loudly, and the run ends non-zero', async () => {
     const h = host();
-    const run = launch(h, { STUB_UP_SLEEP: '60', COUSJ_DEMO_START_SECONDS: '1' });
+    const run = launch(h, { STUB_UP_SLEEP: '120', COUSJ_DEMO_START_SECONDS: '1' });
     const code = await run.exited;
     expect(code).not.toBe(0);
     expect(run.output()).toMatch(/did not come back/);
     expect(h.calls()).not.toContain('docker UP-DONE');
-  }, 30000);
+  }, 60_000);
 });
 
 describe('the script that empties the exports bucket (runs inside the storage container)', () => {
