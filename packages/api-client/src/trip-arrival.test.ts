@@ -1,9 +1,14 @@
 // B38's arrival calls (03 §4.7; 05 M36, M40; 09 §2.6): reportArrival and confirmArrival. Each is one call under the
 // caller's abort signal; its answer is parsed with @cousj/schemas, and an answer for another trip, booking or seat
-// than the one sent is a malformed answer. The app's arrival is a driver tap only (the geofence is B38c's): it sends no source of its own choosing
-// and no evidence.
+// than the one sent is a malformed answer. A tap sends no evidence unless the caller gives some; the geofence's report
+// (B38c part 2a) is source `geofence`, trip-level, with the whitelist's evidence key by key and nothing else.
 import { describe, expect, it } from 'vitest';
-import { confirmArrival, reportArrival, type TripArrivalClient } from '../index.ts';
+import {
+  confirmArrival,
+  reportArrival,
+  reportGeofenceArrival,
+  type TripArrivalClient,
+} from '../index.ts';
 
 type Answer = () => Promise<{ data: unknown; error: unknown; status: number }>;
 
@@ -141,6 +146,88 @@ describe('reportArrival', () => {
       new AbortController().signal,
     );
     expect(state.error).toMatchObject({ code: 'invalid_state', params: { state: 'scheduled' } });
+  });
+});
+
+describe('reportGeofenceArrival', () => {
+  it('sends source geofence, no list, the key, the time and the evidence by its whitelisted names', async () => {
+    const { client, sent } = rpcClient(ok(report({ late_status: 'on_time' })));
+    const signal = new AbortController().signal;
+    const result = await reportGeofenceArrival(
+      client,
+      {
+        tripId: TRIP,
+        clientEventId: EVENT,
+        clientTs: TS,
+        evidence: { dwellS: 60, distBucket: 'le150', accBucket: 'le20', mockedSeen: false },
+      },
+      signal,
+    );
+    expect(sent).toEqual([
+      {
+        name: 'report_arrival',
+        args: {
+          p_trip_id: TRIP,
+          p_booking_ids: null,
+          p_source: 'geofence',
+          p_client_event_id: EVENT,
+          p_client_ts: TS,
+          p_evidence: {
+            dwell_s: 60,
+            dist_bucket: 'le150',
+            acc_bucket: 'le20',
+            mocked_seen: false,
+          },
+        },
+        signal,
+      },
+    ]);
+    expect(result.data).toMatchObject({ tripStatus: 'arrived', lateStatus: 'on_time' });
+  });
+
+  it('never sends a property outside the evidence whitelist (no coordinate can ride along)', async () => {
+    const { client, sent } = rpcClient(ok(report()));
+    const evidence = { dwellS: 30, latitude: 33.9, lng: 35.5, coords: [1, 2] };
+    await reportGeofenceArrival(
+      client,
+      { tripId: TRIP, clientEventId: EVENT, clientTs: TS, evidence },
+      new AbortController().signal,
+    );
+    expect((sent[0]?.args as { p_evidence: unknown }).p_evidence).toEqual({ dwell_s: 30 });
+  });
+
+  it('keeps the server refusals as they are (an early geofence needs the driver instead)', async () => {
+    const { client } = rpcClient(refused('confirm_early_required', 409, { field: 'arrival' }));
+    const result = await reportGeofenceArrival(
+      client,
+      { tripId: TRIP, clientEventId: EVENT, clientTs: TS, evidence: { dwellS: 60 } },
+      new AbortController().signal,
+    );
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({ code: 'confirm_early_required' });
+  });
+});
+
+describe('reportArrival evidence', () => {
+  it("sends a tap's evidence when the caller gives some, and none otherwise", async () => {
+    const { client, sent } = rpcClient(ok(report()));
+    const signal = new AbortController().signal;
+    await reportArrival(
+      client,
+      {
+        tripId: TRIP,
+        bookingIds: null,
+        clientEventId: EVENT,
+        clientTs: TS,
+        evidence: { distBucket: 'gt2000', teleportSeen: true },
+      },
+      signal,
+    );
+    expect((sent[0]?.args as Record<string, unknown>)['p_evidence']).toEqual({
+      dist_bucket: 'gt2000',
+      teleport_seen: true,
+    });
+    expect((sent[0]?.args as Record<string, unknown>)['p_source']).toBe('driver_tap');
   });
 });
 
