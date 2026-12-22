@@ -1,7 +1,7 @@
 -- B38a part 2 (EB2), the ends of live sharing (design 03 §3.16, §4.7 TR-3, T-START-1; 08 L-5, PT-LIVE-04, AC-09, AC-10):
 -- every stop rule ends the trip's active session with its reason, decided from the transaction's final state
 -- (the deferred triggers of private.live_ends_trip and private.live_ends_booking); a roster change, a block and the
--- kill switch end it too; start_trip sets driver_started_at once; the flag stays off. EB3 adds live.started (a new
+-- kill switch end it too; start_trip sets driver_started_at once; the flag is on as shipped (B38a switch-on). EB3 adds live.started (a new
 -- session tells the passengers with a live seat) and B47's fourth check (a session past its expiry).
 -- LS1 is T1's active session (fixture); U-DRV drives T1, U-ACC (booking B1) holds a confirmed seat, U-CXL (B2) a
 -- cancelled one. The triggers are deferred to the commit: pg_temp.settle() fires them as the commit would, after the
@@ -131,8 +131,8 @@ select is((select array_agg(t.tgname::text order by t.tgname) from pg_catalog.pg
     where not t.tgisinternal and t.tgname like 'live\_ends\_%' and t.tgdeferrable and t.tginitdeferred),
   array['live_ends_booking', 'live_ends_trip'], 'trips and bookings are deferred to the commit');
 
--- 2. The flag stays off until the app part (PT-LIVE-05, 06); the kill-switch case below turns it on as the owner.
-select is(private.feature('live_location'), false, 'features.live_location is still off');
+-- 2. The flag is on as shipped (74-live-switch-on); the kill-switch case below turns it off and on as the owner.
+select is(private.feature('live_location'), true, 'features.live_location is on as shipped');
 
 -- 3. private.end_live_sessions: ends the trip's active session only, once, with the reason; a trip with none: 0.
 select pg_temp.t1_running();

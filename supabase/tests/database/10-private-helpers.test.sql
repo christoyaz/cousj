@@ -288,11 +288,12 @@ select is(
   'the 12 features.* rows of 03 §1.6 exist');
 select is(
   (select count(*)::int from public.app_settings as s
-   where s.key like 'features.%' and (s.value <> 'false'::jsonb or s.editable or s.visibility <> 'member'
+   where s.key like 'features.%' and s.key <> 'features.live_location'
+     and (s.value <> 'false'::jsonb or s.editable or s.visibility <> 'member'
      or s.value_schema <> '{"type": "boolean"}'::jsonb)),
-  0, 'every features.* row is false, a boolean, member-visible and not editable until its step ships (06 §9.10)');
+  0, 'every features.* row but live_location is false, a boolean, member-visible and not editable until its step ships (06 §9.10)');
 select is(private.feature('wallet'), false, 'feature: wallet is off');
-select is(private.feature('live_location'), false, 'feature: live_location is off until B38a (03 §1.6)');
+select is(private.feature('live_location'), true, 'feature: live_location is on since B38a (03 §1.6; 74-live-switch-on)');
 select is(private.feature('no_such_feature'), false, 'feature: an unknown flag is off (fails closed)');
 select is(private.feature(null), false, 'feature: a null name is off');
 savepoint flag_on;
