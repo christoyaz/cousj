@@ -18,6 +18,13 @@ import { LIVE_ENDED_EVENT, LIVE_POS_EVENT } from './live.ts';
 
 /** The least time between two reads of the session row. */
 export const LIVE_WATCH_MIN_GAP_MS = 2_000;
+/** A read that has not answered by now is given up (the caller's signal is aborted). */
+export const LIVE_WATCH_READ_TIMEOUT_MS = 15_000;
+/** A failed read is tried again this many times, 5 s later each time, before the next signal is waited for. */
+const RETRIES = 3;
+const RETRY_STEP_MS = 5_000;
+/** No wait is longer than this, whatever the wall clock did (a clock set back must not block reads). */
+const MAX_WAIT_MS = 30_000;
 
 /** The part of a realtime-js channel the watcher uses. */
 export interface LiveWatchChannel {
@@ -88,63 +95,128 @@ export function watchLiveCar(ports: LiveWatchPorts, handlers: LiveWatchHandlers)
   let closed = false;
   let reading: AbortController | null = null;
   let again = false;
+  let failures = 0;
   let lastReadAt = Number.NEGATIVE_INFINITY;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let current: { id: string; channel: LiveWatchChannel; seq: number } | null = null;
+  // `ts` and `seq` are the last accepted position's, and a new one is taken only when it is later by (ts, seq): a driver
+  // who resumes sharing in the same session starts its count again (seq 0) at a later ts, while a replay or an older
+  // message is behind. A driver clock set back freezes the car until it catches up (accepted: the driver's own clock).
+  // `dead` is a channel the server closed: realtime-js does not rejoin it, the next read does.
+  let current: {
+    id: string;
+    channel: LiveWatchChannel;
+    seq: number;
+    ts: number;
+    dead: boolean;
+  } | null = null;
+
+  // A fault of a caller's handler or port is its own: the watcher goes on, and nothing is logged.
+  const safely = (run: () => void) => {
+    try {
+      run();
+    } catch {
+      // swallowed on purpose
+    }
+  };
 
   const leave = () => {
     const held = current;
     current = null;
-    if (held !== null)
+    if (held === null) return;
+    safely(() => {
       void Promise.resolve(ports.channels.removeChannel(held.channel)).catch(() => undefined);
+    });
   };
 
   const join = (sessionId: string, topic: string) => {
+    const previous = current?.id === sessionId ? current : null;
     leave();
-    const channel = ports.channels.channel(topic, { config: { private: true } });
-    const held = { id: sessionId, channel, seq: -1 };
-    current = held;
-    const live = () => !closed && current === held;
-    channel.on('broadcast', { event: LIVE_POS_EVENT }, ({ event, payload }) => {
-      if (!live() || event !== LIVE_POS_EVENT) return;
-      const pos = parseLivePos(payload);
-      if (pos === null || pos.seq <= held.seq) return;
-      held.seq = pos.seq;
-      handlers.onPos(pos);
-    });
-    channel.on('broadcast', { event: LIVE_ENDED_EVENT }, () => {
-      if (live()) refresh();
-    });
-    channel.subscribe((status) => {
-      if (!live()) return;
-      if (status === 'SUBSCRIBED') handlers.onJoin('joined');
-      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED')
+    let held: NonNullable<typeof current>;
+    try {
+      const channel = ports.channels.channel(topic, { config: { private: true } });
+      held = {
+        id: sessionId,
+        channel,
+        seq: previous?.seq ?? -1,
+        ts: previous?.ts ?? -1,
+        dead: false,
+      };
+      current = held;
+      const live = () => !closed && current === held;
+      channel.on('broadcast', { event: LIVE_POS_EVENT }, ({ event, payload }) => {
+        if (!live() || event !== LIVE_POS_EVENT) return;
+        const pos = parseLivePos(payload);
+        if (pos === null || pos.ts < held.ts || (pos.ts === held.ts && pos.seq <= held.seq)) return;
+        held.seq = pos.seq;
+        held.ts = pos.ts;
+        safely(() => {
+          handlers.onPos(pos);
+        });
+      });
+      channel.on('broadcast', { event: LIVE_ENDED_EVENT }, () => {
+        if (live()) refresh();
+      });
+      channel.subscribe((status) => {
+        if (!live()) return;
+        if (status === 'SUBSCRIBED')
+          safely(() => {
+            handlers.onJoin('joined');
+          });
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          if (status === 'CLOSED') held.dead = true;
+          safely(() => {
+            handlers.onJoin('lost');
+          });
+        }
+      });
+    } catch {
+      leave();
+      safely(() => {
         handlers.onJoin('lost');
-    });
+      });
+    }
   };
 
   const read = async () => {
     const controller = new AbortController();
     reading = controller;
     lastReadAt = Date.now();
-    let result: RpcResult<WatchedSession>;
+    const giveUp = setTimeout(() => {
+      controller.abort();
+    }, LIVE_WATCH_READ_TIMEOUT_MS);
+    let result: RpcResult<WatchedSession> | null;
     try {
       result = await ports.readSession(controller.signal);
     } catch {
-      result = { data: null, error: { code: 'network' } as never };
+      result = null;
     }
+    clearTimeout(giveUp);
     if (reading === controller) reading = null;
-    if (!closed && result.error === null) {
+    if (closed) return;
+    if (result === null || result.error !== null) {
+      // nothing is changed or reported, but a hint that met a failed read is not lost: a few tries, spaced out
+      if (failures < RETRIES) {
+        failures += 1;
+        lastReadAt = Date.now() + failures * RETRY_STEP_MS - LIVE_WATCH_MIN_GAP_MS;
+        again = true;
+      }
+    } else {
+      failures = 0;
       const session = result.data;
       if (session.status === 'none') {
         leave();
-        handlers.onSession({ status: 'none' });
+        safely(() => {
+          handlers.onSession({ status: 'none' });
+        });
       } else {
-        if (current?.id !== session.sessionId) join(session.sessionId, session.topic);
-        handlers.onSession({ status: 'active', sessionId: session.sessionId });
+        if (current?.id !== session.sessionId || current.dead)
+          join(session.sessionId, session.topic);
+        safely(() => {
+          handlers.onSession({ status: 'active', sessionId: session.sessionId });
+        });
       }
     }
-    if (again && !closed) {
+    if (again) {
       again = false;
       refresh();
     }
@@ -157,10 +229,13 @@ export function watchLiveCar(ports: LiveWatchPorts, handlers: LiveWatchHandlers)
       return;
     }
     if (timer !== null) return;
-    const wait = Math.max(0, lastReadAt + LIVE_WATCH_MIN_GAP_MS - Date.now());
+    const wait = Math.min(
+      MAX_WAIT_MS,
+      Math.max(0, lastReadAt + LIVE_WATCH_MIN_GAP_MS - Date.now()),
+    );
     timer = setTimeout(() => {
       timer = null;
-      if (!closed) void read();
+      if (!closed) void read().catch(() => undefined);
     }, wait);
   }
 

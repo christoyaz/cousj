@@ -40,21 +40,24 @@ const POS: LivePos = {
 
 type Listener = (message: { event: string; payload: unknown }) => void;
 
-function fakeChannel(status: string | null = 'SUBSCRIBED') {
+function fakeChannel(joinStatus: string | null = 'SUBSCRIBED') {
   const listeners = new Map<string, Listener>();
+  let report: ((status: string) => void) | null = null;
   const channel: LiveWatchChannel = {
     on: (_type, filter, callback) => {
       listeners.set(filter.event, callback);
       return channel;
     },
     subscribe: (callback) => {
-      if (status !== null) callback(status);
+      report = callback;
+      if (joinStatus !== null) callback(joinStatus);
       return channel;
     },
   };
   return {
     channel,
     emit: (event: string, payload: unknown) => listeners.get(event)?.({ event, payload }),
+    status: (status: string) => report?.(status),
   };
 }
 
@@ -66,7 +69,7 @@ function setup(reads: Array<WatchedSession | 'error'>, joinStatus: string | null
     const next = queue.length > 1 ? queue.shift() : queue[0];
     return Promise.resolve(
       next === 'error' || next === undefined
-        ? { data: null, error: { kind: 'transport', reason: 'network' } as unknown as ReadError }
+        ? { data: null, error: { code: 'network' } as unknown as ReadError }
         : { data: next, error: null },
     );
   });
@@ -244,6 +247,163 @@ describe('watchLiveCar', () => {
     await settleReads();
     expect(open).not.toHaveBeenCalled();
     expect(handlers.onSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('watchLiveCar, review findings', () => {
+  it('takes a position of a resumed share: the count starts again but the time is newer; a replay is dropped', async () => {
+    const { ports, handlers, channels } = setup([active(S1)]);
+    watchLiveCar(ports, handlers);
+    await settleReads();
+    channels[0]?.emit('pos', { ...POS, seq: 40, ts: 2_000 });
+    channels[0]?.emit('pos', { ...POS, seq: 1, ts: 3_000 });
+    channels[0]?.emit('pos', { ...POS, seq: 1, ts: 3_000 });
+    channels[0]?.emit('pos', { ...POS, seq: 39, ts: 2_500 });
+    expect(handlers.onPos.mock.calls.map(([p]) => (p as LivePos).seq)).toEqual([40, 1]);
+  });
+
+  it('joins the same session again after the server closed its channel, and keeps the count', async () => {
+    const { ports, handlers, channels, open, removeChannel } = setup([active(S1)]);
+    const watch = watchLiveCar(ports, handlers);
+    await settleReads();
+    channels[0]?.status('CLOSED');
+    expect(handlers.onJoin).toHaveBeenLastCalledWith('lost');
+    watch.refresh();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(removeChannel).toHaveBeenCalledTimes(1);
+    channels[1]?.emit('pos', POS);
+    channels[1]?.emit('pos', POS);
+    expect(handlers.onPos).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not join again for a channel that only errored (realtime-js retries those itself)', async () => {
+    const { ports, handlers, channels, open } = setup([active(S1)]);
+    const watch = watchLiveCar(ports, handlers);
+    await settleReads();
+    channels[0]?.status('CHANNEL_ERROR');
+    watch.refresh();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports lost, and goes on, when the channel cannot be made or joined', async () => {
+    const { ports, handlers, open, readSession } = setup([active(S1)]);
+    open.mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    const watch = watchLiveCar(ports, handlers);
+    await settleReads();
+    expect(handlers.onJoin).toHaveBeenCalledWith('lost');
+    watch.refresh();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(readSession).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes on when a handler or removeChannel throws', async () => {
+    const { ports, handlers, channels, removeChannel } = setup([active(S1), { status: 'none' }]);
+    handlers.onPos.mockImplementation(() => {
+      throw new Error('handler');
+    });
+    removeChannel.mockImplementation(() => {
+      throw new Error('remove');
+    });
+    const watch = watchLiveCar(ports, handlers);
+    await settleReads();
+    channels[0]?.emit('pos', POS);
+    channels[0]?.emit('pos', { ...POS, seq: 6 });
+    expect(handlers.onPos).toHaveBeenCalledTimes(2);
+    watch.refresh();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(handlers.onSession).toHaveBeenLastCalledWith({ status: 'none' });
+    expect(() => {
+      watch.close();
+    }).not.toThrow();
+  });
+
+  it('does not block reads for long when the wall clock was set back', async () => {
+    const { ports, readSession } = setup([active(S1)]);
+    const watch = watchLiveCar(ports, { onPos: vi.fn(), onSession: vi.fn(), onJoin: vi.fn() });
+    await settleReads();
+    vi.setSystemTime(Date.now() - 3_600_000);
+    watch.refresh();
+    vi.setSystemTime(Date.now() + 3_600_000);
+    await vi.advanceTimersByTimeAsync(30_000);
+    watch.refresh();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(readSession.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(ports).toBeDefined();
+  });
+
+  it('tries a failed read again a few times, spaced out, then waits for the next signal', async () => {
+    const { ports, readSession, open } = setup(['error', 'error', active(S1)]);
+    watchLiveCar(ports, { onPos: vi.fn(), onSession: vi.fn(), onJoin: vi.fn() });
+    await settleReads();
+    expect(readSession).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(readSession).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(readSession).toHaveBeenCalledTimes(3);
+    expect(open).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(readSession).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up on a read that never answers, and aborts its signal', async () => {
+    const { ports, readSession } = setup([active(S1)]);
+    let signal: AbortSignal | undefined;
+    readSession.mockImplementationOnce((given: AbortSignal) => {
+      signal = given;
+      return new Promise(() => undefined);
+    });
+    watchLiveCar(ports, { onPos: vi.fn(), onSession: vi.fn(), onJoin: vi.fn() });
+    await settleReads();
+    expect(signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('close with a read pending aborts it, and its late answer joins nothing', async () => {
+    const { ports, handlers, readSession, open } = setup([active(S1)]);
+    let release: (value: Awaited<ReturnType<LiveWatchPorts['readSession']>>) => void = () =>
+      undefined;
+    let signal: AbortSignal | undefined;
+    readSession.mockImplementationOnce((given: AbortSignal) => {
+      signal = given;
+      return new Promise((resolve) => {
+        release = resolve;
+      });
+    });
+    const watch = watchLiveCar(ports, handlers);
+    await settleReads();
+    watch.close();
+    expect(signal?.aborted).toBe(true);
+    release({ data: active(S1), error: null });
+    await settleReads();
+    expect(open).not.toHaveBeenCalled();
+    expect(handlers.onSession).not.toHaveBeenCalled();
+  });
+
+  it('a refresh during a pending read is one more read afterwards, two seconds on', async () => {
+    const { ports, readSession } = setup([active(S1)]);
+    let release: (value: Awaited<ReturnType<LiveWatchPorts['readSession']>>) => void = () =>
+      undefined;
+    readSession.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const watch = watchLiveCar(ports, { onPos: vi.fn(), onSession: vi.fn(), onJoin: vi.fn() });
+    await settleReads();
+    watch.refresh();
+    watch.refresh();
+    release({ data: active(S1), error: null });
+    await settleReads();
+    expect(readSession).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(readSession).toHaveBeenCalledTimes(2);
   });
 });
 

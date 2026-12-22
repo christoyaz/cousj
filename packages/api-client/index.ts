@@ -279,6 +279,7 @@ export {
 export {
   getWatchedSession,
   LIVE_WATCH_MIN_GAP_MS,
+  LIVE_WATCH_READ_TIMEOUT_MS,
   liveWatchPorts,
   watchLiveCar,
   type LiveWatch,
