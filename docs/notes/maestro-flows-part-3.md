@@ -6,7 +6,7 @@ DS-07 and the accessibility gate: the last two Maestro flows of this batch, `arr
 
 ### Added
 
-- B21: the Maestro flows `arr-01` (the driver taps Arrived and the wrap-up opens; the passenger's side with `ARR_SIDE=passenger`) and `a11y-01` (core screens, primary buttons visible and tappable, for a run at font scale 2.0), and `arrival/` and `a11y/` in the workspace `config.yaml`. They are written from the screens on main and have not run on a device.
+- B21: the Maestro flows `arr-01` (the driver taps Arrived, confirms an early arrival, and the wrap-up opens; the passenger's side with `ARR_SIDE=passenger` opens the finished trip day by its link) and `a11y-01` (core screens, primary buttons visible and tappable, for a run at font scale 2.0; the publish Next and the Search are checked as visible only), and `arrival/` and `a11y/` in the workspace `config.yaml`. They are written from the screens on main and have not run on a device.
 
 ## AI-USAGE
 
