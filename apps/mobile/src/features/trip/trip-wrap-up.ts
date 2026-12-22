@@ -7,6 +7,7 @@
 import type { TripWrapUp, WrapUpBooking } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { formatTime } from '../../lib/time';
+import { contestOffer, type ContestOffer } from './contest';
 
 export type WrapUpViewer = 'driver' | 'passenger';
 
@@ -24,6 +25,8 @@ export interface WrapUpSeat {
   /** The driver's view only: the full name and the ✓ Verified mark. */
   rider: { name: string; verified: boolean } | null;
   line: WrapUpLine;
+  /** The contest (M41) the viewer may open on this seat now; null when none. */
+  contest: ContestOffer | null;
 }
 
 export interface WrapUpView {
@@ -36,6 +39,10 @@ export interface WrapUpContext {
   /** The trip's campus, short name. */
   campus: string;
   direction: 'to_campus' | 'from_campus';
+  /** The clock a contest window is checked against; the view is pure, so the caller gives it. */
+  now: Date;
+  /** Bookings whose contest this phone sent and the server accepted: shown under review whatever the read says. */
+  contested?: readonly string[];
 }
 
 const TITLE = tk('wrapup.title');
@@ -94,7 +101,7 @@ function seatLine(seat: WrapUpBooking, viewer: WrapUpViewer): WrapUpLine {
 }
 
 export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpView {
-  const { viewer, campus, direction } = context;
+  const { viewer, campus, direction, now, contested = [] } = context;
   const to = direction === 'to_campus';
   const time = wrapUp.arrivedAt === null ? null : formatTime(new Date(wrapUp.arrivedAt));
   // A trip from a campus ends at a passenger's drop-off, not at the campus: the title does not name it.
@@ -117,7 +124,11 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
               verified: seat.rider.verified,
             }
           : null,
-      line: seatLine(seat, viewer),
+      // A contest sent from this phone reads as under review at once, even if the read after it is slow or fails.
+      line: contested.includes(seat.bookingId)
+        ? { key: REVIEW, tone: 'neutral' }
+        : seatLine(seat, viewer),
+      contest: contested.includes(seat.bookingId) ? null : contestOffer(seat, viewer, now),
     })),
   };
 }

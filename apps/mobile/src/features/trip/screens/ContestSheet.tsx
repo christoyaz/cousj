@@ -6,7 +6,7 @@
 // The late-arrival question ("Why were you late?") comes with the server's late_arrival subject (B38c part 2b).
 import { tokens } from '@cousj/design-tokens';
 import { CONTEST_REASON_CODES, type ContestReasonCode, type ContestSubject } from '@cousj/schemas';
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
@@ -28,6 +28,8 @@ export interface ContestSheetProps {
   /** Send: the chosen reason and the note, trimmed (empty when none). */
   onSubmit: (contest: { reasonCode: ContestReasonCode; note: string }) => void;
   onClose: () => void;
+  /** The title's header, where the host moves focus when the sheet shows. */
+  titleRef?: Ref<View>;
 }
 
 export function ContestSheet({
@@ -37,6 +39,7 @@ export function ContestSheet({
   error,
   onSubmit,
   onClose,
+  titleRef,
 }: ContestSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -54,9 +57,17 @@ export function ContestSheet({
       }}
     >
       <View>
-        <AppText role="screenTitle" accessibilityRole="header">
-          {t('contest.title')}
-        </AppText>
+        {/* Paper's Text gives its ref no node to focus, so the header is a View around the title. */}
+        <View
+          ref={titleRef}
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={t('contest.title')}
+        >
+          <AppText role="screenTitle" accessibilityRole="none">
+            {t('contest.title')}
+          </AppText>
+        </View>
         <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
           {t('contest.window', { when })}
         </AppText>

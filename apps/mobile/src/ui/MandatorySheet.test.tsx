@@ -26,6 +26,7 @@ interface MockModalProps {
   onChange?: (index: number) => void;
   onDismiss?: () => void;
   enablePanDownToClose?: boolean;
+  enableContentPanningGesture?: boolean;
   accessible?: boolean | null;
   accessibilityRole?: string | null;
   accessibilityLabel?: string | null;
@@ -104,6 +105,11 @@ describe('MandatorySheet (05 M11 S0-88)', () => {
     await show(true);
     expect(lastProps().enablePanDownToClose).toBe(false);
     expect(mockSheet.backdrop.mock.lastCall?.[0]).toMatchObject({ pressBehavior: 'none' });
+  });
+
+  it('does not take a drag on its content, so a scroll view inside it can scroll', async () => {
+    await show(true);
+    expect(lastProps().enableContentPanningGesture).toBe(false);
   });
 
   it('the Android back button does nothing while it is up', async () => {
