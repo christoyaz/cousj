@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(32);
+select plan(50);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -104,6 +104,8 @@ language sql as $$
     format('select svc.store_edit_quote(%s)', replace(p_expr, '@q', 'current_setting(''t.q'')::jsonb'))))
 $$;
 
+insert into public.holidays (local_date, name, kind) values ('2030-03-05', 'Test day', 'public');
+
 -- 1. begin_edit_quote: the trip's driver, the trip scheduled, the limit.
 select is(pg_temp.call('U-DRV', pg_temp.b()) -> 'ok' ->> 'requested_by', pg_temp.uid('U-DRV')::text,
   'begin_edit_quote answers the caller');
@@ -129,9 +131,10 @@ select ok(pg_temp.call('svc', pg_temp.ctx()) -> 'ok' ? 'route_version', 'and its
 select ok(not (pg_temp.call('svc', pg_temp.ctx()) -> 'ok' ? 'home_label'), 'the driver''s label stays the trip''s own');
 select is(jsonb_typeof(pg_temp.call('svc', pg_temp.ctx()) -> 'ok' -> 'settings' -> 'tod_factors'), 'object',
   'the settings come with it');
-select is(pg_temp.call('svc', pg_temp.ctx()) -> 'ok' -> 'holidays',
-  pg_temp.call('svc', pg_temp.ctx(p_at => '2030-01-07T05:00:00Z')) -> 'ok' -> 'holidays',
-  'the holidays are read around the departure asked for');
+select is(pg_temp.call('svc', pg_temp.ctx()) -> 'ok' -> 'holidays', '[]'::jsonb,
+  'no holiday near the trip''s own departure');
+select is(pg_temp.call('svc', pg_temp.ctx(p_at => '2030-03-05T05:00:00Z')) -> 'ok' -> 'holidays', '["2030-03-05"]'::jsonb,
+  'the holidays are read around the departure asked for, not the trip''s own');
 select is(pg_temp.out(pg_temp.call('svc', pg_temp.ctx('a2800000-0000-4000-8000-0000000000ff'))), 'not_found trip_id',
   'a missing trip is not_found');
 select is(pg_temp.out(pg_temp.after($$update public.trips set status = 'boarding' where id = 'a2800000-0000-4000-8000-000000000001'$$,
@@ -162,6 +165,41 @@ select is(pg_temp.store($$jsonb_set(@q, '{route_line,coordinates}', '[[35.6, 33.
   'the route line has two points at least');
 select is(pg_temp.store('@q', $$update public.trips set status = 'boarding' where id = 'a2800000-0000-4000-8000-000000000001'$$),
   'invalid_state trip boarding', 'a trip no longer scheduled is refused');
+
+select is(pg_temp.store($$@q || '{"inputs_hash": "abc"}'$$), 'invalid_input inputs_hash sha256_hex', 'the hash is a sha-256');
+select is(pg_temp.store($$@q || '{"provider": "mapbox"}'$$), 'invalid_input provider osrm_or_fallback', 'no traffic provider is stored');
+select is(pg_temp.store($$@q || '{"distance_m": -1}'$$), 'invalid_input distance_m non_negative_integer', 'distances are whole and not negative');
+select is(pg_temp.store($$@q || '{"duration_s": "1320"}'$$), 'invalid_input duration_s non_negative_integer', 'a duration is a number');
+select is(pg_temp.store($$@q || '{"detour_m": 1.5}'$$), 'invalid_input detour_m non_negative_integer', 'a detour is whole');
+select is(pg_temp.store($$@q || '{"estimated": "yes"}'$$), 'invalid_input estimated boolean', 'a flag is a boolean');
+select is(pg_temp.store($$@q || '{"osrm_dataset_version": "a b"}'$$), 'invalid_input osrm_dataset_version text_64',
+  'a dataset version is a short token');
+select is(pg_temp.store($$@q || '{"campus_eta_at": "2030-01-07 05:00"}'$$), 'invalid_input campus_eta_at timestamp',
+  'the campus time needs its offset');
+select is(pg_temp.store($$@q || '{"campus_eta_at": "2000-01-01T00:00:00Z"}'$$), 'invalid_input campus_eta_at last_stop',
+  'the campus time is the last stop''s: the late-risk check reads it');
+select is(pg_temp.store($$@q || '{"campus_eta_at": null}'$$), 'invalid_input campus_eta_at last_stop',
+  'and a trip to a campus has one');
+select is(pg_temp.store($$jsonb_set(@q, '{stops,1,x}', '1')$$), 'invalid_input stops keys', 'a stop has its own keys only');
+select is(pg_temp.store($$jsonb_set(@q, '{stops,1,label}', '""')$$), 'invalid_input stops label', 'a stop has a label');
+select is(pg_temp.store($$jsonb_set(@q, '{stops,1,point}', '[181, 33.9]')$$), 'invalid_input stops lng_lat', 'a point is a longitude and a latitude');
+select is(pg_temp.store($$jsonb_set(@q, '{stops,0,leg_distance_m}', '5')$$), 'invalid_input stops leg', 'the origin has no leg');
+select is(pg_temp.store($$jsonb_set(@q, '{route_line,crs}', '{"type": "name"}')$$), 'invalid_input route_line linestring',
+  'a route line carries only its type and coordinates');
+
+-- A trip from a campus: the drop-offs are the passenger stops, and it has no campus arrival to store.
+select is(pg_temp.out(pg_temp.after(
+  $$update public.trips set direction = 'from_campus', latest_arrival_at = null where id = 'a2800000-0000-4000-8000-000000000001';
+    update public.trip_stops set kind = 'dropoff', promised_at = null where trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup';
+    select set_config('t.q', (pg_temp.base() - 'campus_eta_at')::text, true)$$,
+  'svc', $$select svc.store_edit_quote(current_setting('t.q')::jsonb)$$)), 'ok',
+  'a trip from a campus is stored with its drop-offs and no campus time');
+select is(pg_temp.out(pg_temp.after(
+  $$update public.trips set direction = 'from_campus', latest_arrival_at = null where id = 'a2800000-0000-4000-8000-000000000001';
+    update public.trip_stops set kind = 'dropoff', promised_at = null where trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup';
+    select set_config('t.q', pg_temp.base()::text, true)$$,
+  'svc', $$select svc.store_edit_quote(current_setting('t.q')::jsonb)$$)), 'invalid_input campus_eta_at last_stop',
+  'and a campus time on it is refused');
 
 -- 4. The quote is spent by update_trip: stored by the service, then the driver moves the departure with it.
 select is(pg_temp.out(pg_temp.after(

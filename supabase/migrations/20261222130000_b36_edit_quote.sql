@@ -7,7 +7,8 @@
 --     30-a-minute limit that publish and insert quotes count too. It answers only {requested_by, trip_id}.
 --  2. svc.edit_quote_context(p_trip_id, p_departure_at): the function's read with the service key, after (1): the
 --     trip, its live stops in order with their legs, and svc.quote_context's campus end, settings and holidays
---     around the NEW departure. The same trip rules as (1), since the read comes in a later transaction.
+--     around the NEW departure. The same trip rules as (1), since the read comes in a later transaction; the campus
+--     is read here (an inactive one is not_found), after (1) has spent the limit.
 --  3. svc.store_edit_quote(p_quote): validates and stores an immutable `edit` quote. svc.store_route_quote is not
 --     widened for it: an edit quote has no request, no pin and no new stop, so it has its own, smaller shape (the
 --     trip's live stops, each by its id, in order); check_edit_quote still decides at commit (L11). It does not
@@ -250,6 +251,12 @@ begin
     end loop;
     v_seq := v_seq + 1;
   end loop;
+
+  -- The campus time is the destination's arrival to a campus and none from one: update_trip's late-risk check reads
+  -- it, so a quote cannot contradict its own last stop.
+  if v_campus_eta is distinct from (case when v_trip.direction = 'to_campus' then v_eta end) then
+    perform private.invalid_input('campus_eta_at', 'last_stop');
+  end if;
 
   -- The route line: a GeoJSON LineString of 2 to 10,000 points, with only `type` and `coordinates`, each position
   -- two JSON numbers (PostGIS would read null, true or a text as a number and honour a crs member).

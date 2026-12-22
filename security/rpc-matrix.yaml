@@ -1790,7 +1790,8 @@ rpcs:
       || case when (s ->> 'seq')::integer > 0 then '{"leg_distance_m": 10000, "leg_duration_s": 600}'::jsonb else '{}'::jsonb end
       order by (s ->> 'seq')::integer) from jsonb_array_elements(x.c -> 'stops') as s),
       'route_line', '{"type": "LineString", "coordinates": [[35.6267, 33.9817], [35.5, 33.88]]}'::jsonb,
-      'distance_m', 20300, 'duration_s', 1320, 'detour_m', 0, 'detour_s', 0, 'provider', 'osrm')
+      'distance_m', 20300, 'duration_s', 1320, 'detour_m', 0, 'detour_s', 0, 'provider', 'osrm',
+      'campus_eta_at', x.c -> 'stops' -> -1 -> 'planned_eta_at')
       from (select svc.edit_quote_context('a2800000-0000-4000-8000-000000000001', '2030-01-07T05:30:00Z') as c) as x))
     allow: [svc]
     deny:
