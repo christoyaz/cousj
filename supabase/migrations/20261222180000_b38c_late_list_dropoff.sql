@@ -1,22 +1,28 @@
--- B38c, the late mark for a trip whose passengers get off at listed drop-offs (demo scenes DS-07 and DS-10; design 03 §3.10,
--- §3.16, §4.7 report_arrival; research of 22 Dec 2026, "Held back" in the geofence-arrival note).
+-- B38c, the late mark for a trip whose passengers get off at listed drop-offs (design 03 §3.10, §3.16, §4.7 report_arrival;
+-- the "Held back" item of the geofence-arrival work, 22 Dec 2026). The app sends no list today (its « Arrived » is the
+-- trip-level tap), so this closes an API-level gap: a driver can drop the seats off by list, and the demo seed does.
 --
--- The fault: private.evaluate_late measured a to_campus trip only from a TRIP-level `arrived` event (the driver's
--- « Arrived » tap or the geofence). A driver who drops the passengers off with `report_arrival(p_booking_ids => list)`
--- stores one event per seat and no trip-level one, so the trip arrived `not_measured`: no band, no mark, no late figure on
--- the seats, however late the car was, and dropping the seats off one by one avoided the measurement altogether.
+-- The fault: private.evaluate_late measured a to_campus trip only from a TRIP-level `arrived` arrival_event (the driver's
+-- « Arrived » tap or the geofence). A driver who drops passengers off with `report_arrival(p_booking_ids => list)` stores
+-- one event per seat and no trip-level one, so the trip arrived `not_measured`: no band, no mark, no late figure on the
+-- seats, however late the car was, and dropping the seats off one by one avoided the measurement altogether.
 --
 -- The fix is in evaluate_late alone. When the trip arrived by the driver's tap (`arrival_source = 'driver_tap'`) and has
--- no trip-level event, the call that arrived the trip (the latest per-seat `arrived` event of source driver_tap) is the
--- driver's « arrived » for it: its received_at is the first event, its client_event_id picks the seats of that call, and the
--- rest is part 1's (bands, the driver's one pending mark, the notices to the seats of that call). The seats of that call get
--- their late_by_s; a seat the driver dropped off earlier on its own call is not measured, as today.
+-- no trip-level event, the call that arrived the trip (the latest per-seat `arrived` event of source driver_tap, by id,
+-- which follows the trip's row lock) is the driver's « arrived » for it: its received_at is the first event, its
+-- client_event_id picks the seats of that call, and the rest is part 1's (bands, the driver's one pending mark, the
+-- notices to the seats of that call). A seat the driver dropped off earlier on its own call keeps no figure, as today.
+-- Design 03 §3.10 and 04 §6.3 said only a trip-level « Arrived » measures; they are amended in this change (a list that
+-- arrives the trip is priority 2's equal), with one guard that keeps the old reading where it mattered: a list whose
+-- seat events carry the `far`, `mocked` or `teleport` flag (report_arrival sets them from the evidence, 03 §3.9) is a
+-- drop-off along the way, not the arrival, and leaves the trip unmeasured. A trip-level tap flagged far is still
+-- measured, because there the driver claims the arrival.
 --
 -- What does NOT change, on purpose: no trip-level event is written for a list. The live session's end reason is derived
 -- from the presence of one (private.live_stop_reason: a driver_tap arrival with a trip-level event is `campus_reached`,
 -- else `last_dropoff`), so a list drop-off still ends the sharing as `last_dropoff`, as 03 §3.16 has it (a test pins it).
--- A trip arrived by a passenger's tap (confirm_arrival) or by the auto-close stays `not_measured` (T-LATE-6, DL-12): those
--- have another arrival_source. A trip with a trip-level event behaves exactly as before. from_campus trips stay unmeasured.
+-- A trip arrived by a passenger's tap (confirm_arrival) or by the auto-close has another arrival_source and stays
+-- `not_measured` (T-LATE-6, DL-12); from_campus trips stay unmeasured; a trip with a trip-level event behaves as before.
 -- No table, column, grant or policy changes; the function keeps its owner-only privileges.
 create or replace function private.evaluate_late(p_trip_id uuid, p_now timestamptz) returns public.late_status
 language plpgsql volatile security definer set search_path = ''
@@ -42,12 +48,17 @@ begin
   select min(e.received_at) into v_first from public.arrival_events as e
   where e.trip_id = v.id and e.booking_id is null and e.kind = 'arrived' and e.source in ('driver_tap', 'geofence');
   if v_first is null and v.arrival_source = 'driver_tap' then
-    -- Seats dropped off by lists, no trip-level « Arrived »: the call that arrived the trip (the latest one) measures it
-    -- like a tap, from its seat events (they carry its client_event_id), so dropping the seats off one by one does not
-    -- avoid the measurement. A trip arrived by a passenger's tap or the auto-close stays unmeasured (DL-12).
+    -- Seats dropped off by lists, no trip-level « Arrived »: the call that arrived the trip (the latest per-seat event; ids
+    -- follow the trip's row lock, received_at is only the start of the transaction) measures it like a tap, from its seat
+    -- events (they carry its client_event_id), so dropping the seats off one by one does not avoid the measurement. A list
+    -- whose events report the car far from the campus, mocked or teleporting is a drop-off along the way, not the arrival:
+    -- the trip stays unmeasured. A trip arrived by a passenger's tap or the auto-close has another arrival_source (DL-12).
     select e.client_event_id, e.received_at into v_cid, v_first from public.arrival_events as e
     where e.trip_id = v.id and e.booking_id is not null and e.kind = 'arrived' and e.source = 'driver_tap'
-    order by e.received_at desc, e.id desc limit 1;
+      and not exists (select 1 from public.arrival_events as o
+        where o.trip_id = e.trip_id and o.booking_id is not null and o.kind = 'arrived' and o.source = 'driver_tap'
+          and o.id > e.id)
+      and not (e.flags && array['far', 'mocked', 'teleport']::public.arrival_flag[]);
   end if;
   if v_first is not null then
     -- A clean geofence wins (04 §6.3 priority 1): no too_early, far, mocked or teleport flag, and evidence that does not
@@ -117,4 +128,5 @@ end;
 $$;
 
 revoke all on function private.evaluate_late(uuid, timestamptz) from public, anon, authenticated, service_role;
-
+comment on function private.evaluate_late(uuid, timestamptz) is
+  'B38c, 03 §3.10, 04 §6.3: measures a to_campus trip''s arrival against its promise from the stored trip-level events, or, for a trip arrived by the driver''s list drop-offs, from the last call''s seat events (not flagged far, mocked or teleport); owner only.';
