@@ -4,8 +4,9 @@ B38c part 4 (the student's decision of Tue 22 Dec 2026): the driver's reason and
 read by the driver and by staff only. Migration `20261222150000_b38c_late_contest_privacy.sql` re-creates
 `disputes_select` with `subject <> 'late_arrival'` on the trip-participant arm, so a seated passenger reads no row of
 a late-arrival contest (before, the whole row, the reason and the note were readable: the review of #649 had
-flagged it). The passengers still see that the driver's mark is contested and its result, through
-`get_trip_wrap_up` (`late.mark_status`, no text). Staff read through `admin_get_dispute`, the driver through the table
+flagged it). The server still gives the passengers the mark's status (contested, then its result) through
+`get_trip_wrap_up` (`late.mark_status`, no text); the app does not show that status to a passenger yet (the passenger's
+wrap-up line reads "{{n}} min after the promise" whatever the status), which is a separate piece. Staff read through `admin_get_dispute`, the driver through the table
 as the opener; both unchanged. Every other trip-level contest keeps the arm (the system-opened ones carry no member
 text). `private.export_disputes` follows the policy, so a passenger's data export holds no late-arrival contest; the
 driver's export keeps it with the note. The contest sheet's line before the note now reads "Only you and the
@@ -20,7 +21,7 @@ Known limits: when X6 adds money held for the passengers of a late trip, they wi
 ### Changed
 
 - B38c: a late-arrival contest's reason and note can no longer be read by the trip's passengers (database policy and
-  the member's export); they still see the mark's status. The contest sheet says only the driver and the moderators
+  the member's export); the server still returns the mark's status to them. The contest sheet says only the driver and the moderators
   read the note.
 
 ## AI-USAGE
