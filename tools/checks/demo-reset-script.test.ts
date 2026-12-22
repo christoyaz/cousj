@@ -46,10 +46,13 @@ const DOCKER = [
   'fi',
   'if [[ "$1" == compose && " $* " == *" exec "* ]]; then',
   '  cat > "$STUB_PSQL_INPUT"',
+  '  sleep "${STUB_PSQL_SLEEP:-0}"',
   '  exit "${STUB_PSQL_STATUS:-0}"',
   'fi',
   'if [[ "$1" == compose && " $* " == *" stop "* ]]; then exit "${STUB_STOP_STATUS:-0}"; fi',
-  'if [[ "$1" == compose && " $* " == *" up "* ]]; then exit "${STUB_UP_STATUS:-0}"; fi',
+  'if [[ "$1" == compose && " $* " == *" up "* ]]; then',
+  '  sleep "${STUB_UP_SLEEP:-0}"; echo "docker UP-DONE" >> "$STUB_LOG"; exit "${STUB_UP_STATUS:-0}"',
+  'fi',
   'exit 1',
 ].join('\n');
 
@@ -450,46 +453,57 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     expect(steps(h)).toEqual(['generate', 'stop', 'psql', 'exports', 'start']);
   });
 
-  it('a signal ends the run through the same clean-up (services started, no work folder)', async () => {
-    const h = host();
-    const slow = join(h.root, 'stubs', 'docker');
-    const body = readFileSync(slow, 'utf8').replace(
-      'exit "${STUB_PSQL_STATUS:-0}"',
-      'sleep 30; exit "${STUB_PSQL_STATUS:-0}"',
-    );
-    writeFileSync(slow, body);
-    const child = spawn('bash', [SCRIPT], {
-      env: {
-        ...process.env,
-        PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
-        COUSJ_ROOT: h.root,
-        STUB_LOG: join(h.root, 'calls.log'),
-        STUB_PSQL_INPUT: join(h.root, 'psql-input.sql'),
-        STUB_STORAGE_INPUT: join(h.root, 'storage-input.js'),
-        STUB_NODE: process.execPath,
-        STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
-      },
-      stdio: 'ignore',
-      // Its own process group, signalled as a whole as a terminal's Ctrl-C does: bash runs its trap once the
-      // command it is waiting for has ended, so that command must get the signal too.
-      detached: true,
-    });
-    for (let i = 0; i < 200 && !steps(h).includes('psql'); i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    for (const phase of ['in the transaction', 'while the services start'] as const) {
+      it(`${signal} ${phase}: services started, no work folder`, async () => {
+        const h = host();
+        const during = phase === 'in the transaction';
+        const child = spawn('bash', [SCRIPT], {
+          env: {
+            ...process.env,
+            PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
+            COUSJ_ROOT: h.root,
+            STUB_LOG: join(h.root, 'calls.log'),
+            STUB_PSQL_INPUT: join(h.root, 'psql-input.sql'),
+            STUB_STORAGE_INPUT: join(h.root, 'storage-input.js'),
+            STUB_NODE: process.execPath,
+            STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
+            STUB_PSQL_SLEEP: during ? '30' : '0',
+            STUB_UP_SLEEP: during ? '0' : '3',
+          },
+          stdio: 'ignore',
+          // Its own process group, signalled as a whole as a terminal's Ctrl-C does: bash runs its trap once the
+          // command it is waiting for has ended, so that command must get the signal too.
+          detached: true,
+        });
+        const exited = new Promise<number | null>((resolve) => {
+          child.once('exit', (code) => {
+            resolve(code);
+          });
+        });
+        const reached = during ? 'psql' : 'start';
+        for (let i = 0; i < 300 && !steps(h).includes(reached); i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        expect(steps(h)).toContain(reached);
+        process.kill(-(child.pid ?? 0), signal);
+        const code = await exited;
+        // A signal in the transaction ends the run (143); one during the final start is ignored, so the services
+        // still come up and the run, whose data was loaded, ends as a good one.
+        expect(code).toBe(during ? 143 : 0);
+        expect(h.calls()).toContain('docker UP-DONE');
+        expect(steps(h).at(-1)).toBe('start');
+        expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
+      }, 20000);
     }
-    expect(steps(h)).toContain('psql');
-    process.kill(-(child.pid ?? 0), 'SIGTERM');
-    await new Promise((resolve) => child.once('exit', resolve));
-    expect(steps(h).at(-1)).toBe('start');
-    expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
-  });
+  }
 });
 
 describe('the script that empties the exports bucket (runs inside the storage container)', () => {
   // A stand-in for the Storage API: a bucket with folders per member, listing by prefix, bulk delete by path.
   async function withStorage(
     files: string[],
-    options: { missing?: boolean } = {},
+    options: { listStatus?: number; deleteStatus?: number; deleteKeeps?: boolean } = {},
   ): Promise<{
     run: (key?: string) => Promise<{ status: number | null; out: string }>;
     left: () => string[];
@@ -505,12 +519,12 @@ describe('the script that empties the exports bucket (runs inside the storage co
       req.on('end', () => {
         seen.push(`${req.method ?? ''} ${req.url ?? ''} auth=${req.headers.authorization ?? ''}`);
         const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-        if (options.missing) {
-          res.statusCode = 404;
-          res.end('{"error":"Bucket not found"}');
-          return;
-        }
         if (req.method === 'POST' && req.url === '/object/list/exports') {
+          if (options.listStatus !== undefined) {
+            res.statusCode = options.listStatus;
+            res.end('{"error":"stand-in failure"}');
+            return;
+          }
           const prefix = typeof body['prefix'] === 'string' ? body['prefix'] : '';
           const seenNames = new Set<string>();
           const rows: { name: string; id: string | null }[] = [];
@@ -522,11 +536,21 @@ describe('the script that empties the exports bucket (runs inside the storage co
             seenNames.add(head);
             rows.push({ name: head, id: tail.length === 0 ? `id-${head}` : null });
           }
-          res.end(JSON.stringify(rows));
+          // The real API pages: limit and offset, in name order.
+          rows.sort((x, y) => x.name.localeCompare(y.name));
+          const limit = typeof body['limit'] === 'number' ? body['limit'] : 100;
+          const offset = typeof body['offset'] === 'number' ? body['offset'] : 0;
+          res.end(JSON.stringify(rows.slice(offset, offset + limit)));
           return;
         }
         if (req.method === 'DELETE' && req.url === '/object/exports') {
-          for (const path of body['prefixes'] as string[]) left.delete(path);
+          if (options.deleteStatus !== undefined) {
+            res.statusCode = options.deleteStatus;
+            res.end('{"error":"stand-in failure"}');
+            return;
+          }
+          if (options.deleteKeeps !== true)
+            for (const path of body['prefixes'] as string[]) left.delete(path);
           res.end('[]');
           return;
         }
@@ -588,21 +612,52 @@ describe('the script that empties the exports bucket (runs inside the storage co
     }
   });
 
-  it('an empty bucket is fine, and a missing key or a missing bucket is not silently fine', async () => {
+  it('an empty bucket is fine, and a missing key is not', async () => {
     const empty = await withStorage([]);
     try {
-      expect((await empty.run()).status).toBe(0);
+      const done = await empty.run();
+      expect(done.status).toBe(0);
+      expect(done.out).toMatch(/emptied \(0 files\)/);
       expect((await empty.run('')).status).not.toBe(0);
     } finally {
       await empty.stop();
     }
-    const missing = await withStorage([], { missing: true });
+  });
+
+  it('pages: more than 100 member folders, and more than 100 files in one folder', async () => {
+    const many = [
+      ...Array.from({ length: 230 }, (_, i) => `member-${String(i)}/export.zip`),
+      ...Array.from({ length: 250 }, (_, i) => `busy/file-${String(i)}.zip`),
+    ];
+    const api = await withStorage(many);
     try {
-      const result = await missing.run();
-      expect(result.status).toBe(0);
-      expect(result.out).toMatch(/no exports bucket/);
+      const result = await api.run();
+      expect(result.status, result.out).toBe(0);
+      expect(result.out).toMatch(/emptied \(480 files\)/);
+      expect(api.left()).toEqual([]);
     } finally {
-      await missing.stop();
+      await api.stop();
+    }
+  });
+
+  it('fails, and says so, when a listing fails, a delete fails, or a delete removes nothing', async () => {
+    for (const options of [
+      { listStatus: 500 },
+      { listStatus: 404 },
+      { listStatus: 400 },
+      { deleteStatus: 500 },
+      { deleteKeeps: true },
+    ]) {
+      const api = await withStorage(['u1/a.zip', 'u1/b.zip'], options);
+      try {
+        const result = await api.run();
+        expect(result.status, JSON.stringify(options)).not.toBe(0);
+        expect(result.out).not.toMatch(/emptied/);
+        if (options.deleteStatus !== undefined) expect(result.out).toMatch(/delete failed/);
+        if (options.listStatus !== undefined) expect(result.out).toMatch(/listing failed/);
+      } finally {
+        await api.stop();
+      }
     }
   });
 

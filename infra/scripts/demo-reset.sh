@@ -74,13 +74,15 @@ api_services=(auth rest functions)
 api_stopped=0
 cleanup() {
   local status=$?
+  # A second signal must not stop the start of the services: the clean-up ignores them, and so do its children.
   trap - EXIT
-  rm -rf "$work"
+  trap '' INT TERM HUP
+  rm -rf "$work" || true
   if ((api_stopped)); then
     if compose "$release" up -d --wait --no-recreate "${api_services[@]}"; then
       api_stopped=0
     else
-      log "demo-reset: ${api_services[*]} did not come back: start them with 'docker compose' or run a deploy NOW"
+      log "demo-reset: ${api_services[*]} did not come back: start them (command in docs/runbooks/demo-reset.md) or run a deploy NOW"
       ((status != 0)) || status=1
     fi
   fi
@@ -163,7 +165,6 @@ async function files() {
     const prefix = queue.shift();
     for (let offset = 0; ; offset += 100) {
       const page = await call('POST', '/object/list/exports', { prefix, limit: 100, offset });
-      if (page.status === 404) return null;
       if (page.status !== 200 || !Array.isArray(page.json)) throw new Error(`listing failed (${page.status})`);
       for (const row of page.json) {
         const path = prefix === '' ? row.name : `${prefix}/${row.name}`;
@@ -175,13 +176,12 @@ async function files() {
   return found;
 }
 const all = await files();
-if (all === null) { console.log('no exports bucket: nothing to empty'); process.exit(0); }
 for (let i = 0; i < all.length; i += 100) {
   const gone = await call('DELETE', '/object/exports', { prefixes: all.slice(i, i + 100) });
   if (gone.status !== 200) throw new Error(`delete failed (${gone.status})`);
 }
 const rest = await files();
-if (rest === null || rest.length > 0) throw new Error('files are still in the exports bucket');
+if (rest.length > 0) throw new Error('files are still in the exports bucket');
 console.log(`exports bucket emptied (${all.length} files)`);
 EXPORTS_JS
     die 'the demo data is loaded, but the exports bucket could not be emptied (the log above says why): run the reset again, or empty it by hand'

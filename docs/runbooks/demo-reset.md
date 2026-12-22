@@ -40,7 +40,7 @@ PostgREST (`rest`) and the Edge functions (`functions`) before the transaction a
 good or bad, or when the script is interrupted. During that time (about a minute) the app on staging gets errors.
 This keeps a request that was already on its way from writing a row for a member the wipe has just deleted (a few
 tables keep a member id with no foreign key). If they do not come back, the script says so and ends with an error:
-run `sudo docker compose -p cousj up -d --wait auth rest functions` from the release folder, or run a deploy.
+start them with `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml up -d --wait --no-recreate auth rest functions`, or run a deploy.
 
 ## Steps
 
