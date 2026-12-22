@@ -227,3 +227,26 @@ describe("TripDetailSheet, the driver's change (05 M26 strip, S0-67, S0-111; B36
     expect(screen.queryByText(/Departure moved/)).toBeNull();
   });
 });
+
+describe('TripDetailSheet, the stops of a viewer without a seat (05 P3, S0-95; DS-11)', () => {
+  const stops = {
+    entries: [
+      { kind: 'origin' as const, at: at('2026-10-12T04:25:00Z'), place: 'Jounieh' },
+      { kind: 'pickup' as const, index: 1, who: 'prospect' as const, area: 'Dekwaneh' },
+      { kind: 'campus' as const, campus: 'CST Mar Roukoz' },
+    ],
+    promise: { campus: 'CST Mar Roukoz', at: at('2026-10-12T04:55:00Z') },
+  };
+
+  it('lists them under the trip card, another rider only as an approximate area', async () => {
+    await renderWithI18n(sheet({ stops }));
+    expect(screen.getByTestId('trip.stops')).toBeOnTheScreen();
+    expect(screen.getByText('Near Dekwaneh (approximate)')).toBeOnTheScreen();
+    expect(screen.getByText('Jounieh')).toBeOnTheScreen();
+  });
+
+  it('shows no list when none is given', async () => {
+    await renderWithI18n(sheet());
+    expect(screen.queryByTestId('trip.stops')).toBeNull();
+  });
+});

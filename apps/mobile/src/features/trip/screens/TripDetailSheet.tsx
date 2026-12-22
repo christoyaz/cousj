@@ -7,14 +7,25 @@
 // the map, the three heights and the stop list come with their own parts (B14b, B27).
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { formatTime } from '../../../lib/time';
-import { ActionBar, AppText, StatusStrip, TripCard, type TripCardProps } from '../../../ui';
+import {
+  ActionBar,
+  AppText,
+  StatusStrip,
+  StopList,
+  TripCard,
+  type TripCardProps,
+} from '../../../ui';
 import { tripDay } from '../trip-day';
+import type { ProspectStops } from '../prospect-stops';
 
 type SeatStatus = PassengerTrip['myBooking']['status'];
+
+/** The most of the screen the stop list may take before it scrolls. */
+const STOPS_SHARE = 0.3;
 
 type WithoutHandlers<T> = T extends unknown
   ? Omit<T, 'onPress' | 'onDriverPress' | 'testID'>
@@ -47,10 +58,16 @@ export interface TripDetailSheetProps {
   now: Date;
   /** Opens the person card (M35). */
   onDriverPress: () => void;
+  /**
+   * The route as text for a viewer without a seat (05 P3, S0-95): the departure, the other riders as approximate
+   * areas and the campus. Left out for a booked passenger, who is given the riders' names elsewhere.
+   */
+  stops?: ProspectStops;
 }
 
-export function TripDetailSheet({ trip, viewer, now, onDriverPress }: TripDetailSheetProps) {
+export function TripDetailSheet({ trip, viewer, now, onDriverPress, stops }: TripDetailSheetProps) {
   const theme = useAppTheme();
+  const { height } = useWindowDimensions();
   const { t } = useTranslation();
   const campus = trip.campus.shortName;
   const titleOf = (date: string) =>
@@ -125,6 +142,19 @@ export function TripDetailSheet({ trip, viewer, now, onDriverPress }: TripDetail
         )}
       </View>
       <TripCard {...trip} onDriverPress={onDriverPress} testID="trip.card" />
+      {stops === undefined ? null : (
+        // A long route scrolls inside its own band, so the action below stays on the screen.
+        <ScrollView
+          style={{ maxHeight: height * STOPS_SHARE }}
+          contentContainerStyle={{
+            paddingHorizontal: tokens.layout.gutter,
+            paddingVertical: theme.space['3'],
+          }}
+          testID="trip.stops"
+        >
+          <StopList stops={stops.entries} promise={stops.promise} />
+        </ScrollView>
+      )}
       {primary === null ? null : <ActionBar primary={primary} testID="trip.action" />}
     </View>
   );

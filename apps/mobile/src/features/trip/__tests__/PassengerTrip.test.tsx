@@ -214,6 +214,62 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it('a requester sees the other riders only as "Near … (approximate)" areas, with no name or time (DS-11)', async () => {
+    const withAreas: RequesterTrip = {
+      ...page,
+      stops: [
+        {
+          type: 'area',
+          kind: 'pickup',
+          centre: { lat: 33.97, lng: 35.62 },
+          radiusM: 500,
+          count: 1,
+          locality: 'Dekwaneh',
+        },
+      ],
+    };
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={withAreas} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.getByText('Near Dekwaneh (approximate)')).toBeOnTheScreen();
+    expect(screen.getByText('Jounieh')).toBeOnTheScreen();
+  });
+
+  it('a prospect sees them too, from the row M23 showed', async () => {
+    searched();
+    const current = currentSearch();
+    if (current === null) throw new Error('no search');
+    rememberResults(current, [
+      {
+        ...row,
+        stops: [
+          { type: 'end', seq: 0, kind: 'origin', label: 'Jounieh', point: null },
+          {
+            type: 'area',
+            kind: 'pickup',
+            centre: { lat: 33.97, lng: 35.62 },
+            radiusM: 500,
+            count: 1,
+            locality: 'Dekwaneh',
+          },
+          { type: 'end', seq: 2, kind: 'destination', label: 'CXA North Hill', point: null },
+        ],
+      },
+    ]);
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.getByText('Near Dekwaneh (approximate)')).toBeOnTheScreen();
+  });
+
+  it('a booked passenger has no such list here (the riders are named for them)', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.queryByTestId('trip.stops')).toBeNull();
+    expect(screen.queryByText(/approximate/)).toBeNull();
+  });
+
   it('opens the driver card from the driver row: the name, the mark, no role, no Report until B39', async () => {
     searched();
     await renderWithI18n(
