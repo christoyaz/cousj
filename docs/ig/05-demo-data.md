@@ -49,7 +49,7 @@ The backend is up (chapter 04: `pnpm dev:up`, Docker running). Then, from the re
 pnpm demo:reset --target local
 ```
 
-`--target local` is required. Any other target is refused before anything runs: `staging` answers that it is not built yet (it waits for the staging host), every other value is refused (the demo seed never leaves local and staging), and a missing or repeated `--target` is refused too.
+`--target local` is required. Any other target is refused before anything runs: `staging` answers that its reset is a script on the staging host (`infra/scripts/demo-reset.sh`, run by the student: `docs/runbooks/demo-reset.md`), every other value is refused (the demo seed never leaves local and staging), and a missing or repeated `--target` is refused too.
 
 The script does four things in order and stops at the first failure, each step with a time limit (5 minutes for the database reset, 3 for each of the two set-up steps, 2 for the demo load):
 
