@@ -80,7 +80,7 @@ DEMO_START_SECONDS="${COUSJ_DEMO_START_SECONDS:-300}"
 export ENV_FILE
 export -f env_get compose log die
 cleanup() {
-  local status=$?
+  local status=${1:-$?}
   # A clean-up that must finish: no signal that ends it half way (first), no early exit on an error.
   trap '' INT TERM HUP PIPE
   trap - EXIT
@@ -106,7 +106,9 @@ cleanup() {
 # clean-up. A second signal must not cancel the clean-up either: it is ignored from the first one on.
 trap '' PIPE
 trap cleanup EXIT
-trap 'trap "" INT TERM HUP; exit 143' INT TERM HUP
+# The handler runs the clean-up itself rather than `exit`: a signal that arrives while the EXIT trap is already running
+# (the script ending by itself) would otherwise make `exit` abandon the clean-up, and bash never runs the EXIT trap twice.
+trap 'trap "" INT TERM HUP; cleanup 143' INT TERM HUP
 
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 log "demo-reset ($mode): building the demo SQL for $now from ${release##*/}"

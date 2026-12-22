@@ -578,6 +578,34 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     expect(steps(h)).toEqual(['generate', 'psql']);
   }, 20000);
 
+  // A signal that lands right at the start of the clean-up, when the script ends by itself: injected on the first
+  // command of `cleanup` through BASH_ENV (a DEBUG trap with `set -T`), so the window is hit every time.
+  for (const [what, extra] of [
+    ['a good reset', {}],
+    ['a failing psql', { STUB_PSQL_STATUS: '3' }],
+  ] as const) {
+    it(`a signal at the very start of the clean-up after ${what} still starts the services`, async () => {
+      const h = host();
+      const hook = join(h.root, 'inject.sh');
+      writeFileSync(
+        hook,
+        [
+          'if [[ $0 == */demo-reset.sh ]]; then',
+          '  set -T',
+          "  trap 'if [[ ${FUNCNAME[0]:-} == cleanup && -z ${__x:-} ]]; then __x=1; kill -TERM $$; fi' DEBUG",
+          'fi',
+          '',
+        ].join('\n'),
+      );
+      const run = launch(h, { ...extra, BASH_ENV: hook });
+      const code = await run.exited;
+      expect(code).toBe(143);
+      expect(steps(h).at(-1)).toBe('start');
+      expect(h.calls()).toContain('docker UP-DONE');
+      expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
+    }, 20000);
+  }
+
   it('a start that never finishes is ended by its time limit, loudly, and the run ends non-zero', async () => {
     const h = host();
     const run = launch(h, { STUB_UP_SLEEP: '60', COUSJ_DEMO_START_SECONDS: '1' });
