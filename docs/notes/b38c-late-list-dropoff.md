@@ -1,6 +1,6 @@
 # b38c-late-list-dropoff
 
-A to_campus trip whose passengers get off at listed drop-offs (`report_arrival` with a list of seats, no trip-level « Arrived ») arrived `not_measured`: no band, no late mark and no late figure on the seats, however late the car was (the "Held back" item of the geofence-arrival work; the app sends no list today, so this is an API-level gap that the seed and a driver can reach). The measurement now covers it, and the live session's end reason stays what design 03 §3.16 has it.
+A to_campus trip whose passengers get off at listed drop-offs (`report_arrival` with a list of seats, no trip-level « Arrived ») arrived `not_measured`: no band, no late mark and no late figure on the seats, however late the car was (the "Held back" item of the geofence-arrival work; the app sends no list today, so this is an API-level gap that a driver's client can reach; the demo seed does not). The measurement now covers it, and the live session's end reason stays what design 03 §3.16 has it.
 
 Notes as built:
 
@@ -24,6 +24,6 @@ Notes as built:
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                                               | Recorded in full                                                |
-| --------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Tue 22 Dec 2026 | B38c | Decided by Claude (technical): a list drop-off that arrives a to_campus trip is measured from that call's seat events, and no trip-level event is stored for it, so the live end reason stays last_dropoff (03 §3.16). | `supabase/migrations/20261222180000_b38c_late_list_dropoff.sql` |
+| Date            | Id   | Decision                                                                                                                                                                                                                                                                                                                                                             | Recorded in full                                                |
+| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Tue 22 Dec 2026 | B38c | Decided by Claude (technical, Opus review as second opinion): a list drop-off that arrives a to_campus trip is measured from that call's seat events (A = its effective_ts), unless its events carry the far, mocked or teleport flag; no trip-level event is stored, so the live end reason stays last_dropoff (03 §3.16). Design 03 §3.10 and 04 §6.3 are amended. | `supabase/migrations/20261222180000_b38c_late_list_dropoff.sql` |

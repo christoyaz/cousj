@@ -1,6 +1,6 @@
 -- B38c, the late mark for a trip whose passengers get off at listed drop-offs (design 03 §3.10, §3.16, §4.7 report_arrival;
 -- the "Held back" item of the geofence-arrival work, 22 Dec 2026). The app sends no list today (its « Arrived » is the
--- trip-level tap), so this closes an API-level gap: a driver can drop the seats off by list, and the demo seed does.
+-- trip-level tap), so this closes an API-level gap: a driver's client can drop the seats off by list (the demo seed does not).
 --
 -- The fault: private.evaluate_late measured a to_campus trip only from a TRIP-level `arrived` arrival_event (the driver's
 -- « Arrived » tap or the geofence). A driver who drops passengers off with `report_arrival(p_booking_ids => list)` stores
@@ -9,14 +9,15 @@
 --
 -- The fix is in evaluate_late alone. When the trip arrived by the driver's tap (`arrival_source = 'driver_tap'`) and has
 -- no trip-level event, the call that arrived the trip (the latest per-seat `arrived` event of source driver_tap, by id,
--- which follows the trip's row lock) is the driver's « arrived » for it: its received_at is the first event, its
+-- which follows the trip's row lock) is the driver's « arrived » for it: its received_at is the first event (the 15-minute window of §3.10 runs from it) and its effective_ts is `A`, as for a tap; its
 -- client_event_id picks the seats of that call, and the rest is part 1's (bands, the driver's one pending mark, the
 -- notices to the seats of that call). A seat the driver dropped off earlier on its own call keeps no figure, as today.
 -- Design 03 §3.10 and 04 §6.3 said only a trip-level « Arrived » measures; they are amended in this change (a list that
 -- arrives the trip is priority 2's equal), with one guard that keeps the old reading where it mattered: a list whose
 -- seat events carry the `far`, `mocked` or `teleport` flag (report_arrival sets them from the evidence, 03 §3.9) is a
 -- drop-off along the way, not the arrival, and leaves the trip unmeasured. A trip-level tap flagged far is still
--- measured, because there the driver claims the arrival.
+-- measured, because there the driver claims the arrival. The flags come from the evidence the driver's client sends, so a
+-- client that sends `far` on a list avoids the mark; that is no regression (every list was unmeasured before).
 --
 -- What does NOT change, on purpose: no trip-level event is written for a list. The live session's end reason is derived
 -- from the presence of one (private.live_stop_reason: a driver_tap arrival with a trip-level event is `campus_reached`,

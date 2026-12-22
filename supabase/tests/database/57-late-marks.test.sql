@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(78);
+select plan(85);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -323,6 +323,41 @@ select is(((pg_temp.t1()).status)::text || ':' || (pg_temp.t1()).late_status, 'a
   'a list flagged far does not measure the trip');
 select is(pg_temp.marks() + pg_temp.notes('U-ACC') + coalesce((pg_temp.b1()).late_by_s, 0), 0,
   'and there is no mark, no notice and no seat figure');
+-- The same for evidence of a mocked or teleporting device, and a clean call followed by a flagged one (the last call is
+-- the arrival, so the flagged one decides: no fallback to an earlier clean call).
+select pg_temp.fresh(901);
+select is(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001',
+    array['a3300000-0000-4000-8000-000000000001']::uuid[], 'driver_tap', 'c6000000-0000-4000-8000-0000000000ec', null,
+    '{"mocked_seen": true}'::jsonb)$$), 'ok', 'a list is sent with evidence of a mocked location');
+select is(((pg_temp.t1()).status)::text || ':' || (pg_temp.t1()).late_status, 'arrived:not_measured',
+  'a list flagged mocked does not measure the trip');
+select pg_temp.fresh(901);
+select is(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001',
+    array['a3300000-0000-4000-8000-000000000001']::uuid[], 'driver_tap', 'c6000000-0000-4000-8000-0000000000ed', null,
+    '{"teleport_seen": true}'::jsonb)$$), 'ok', 'a list is sent with evidence of a teleport');
+select is(((pg_temp.t1()).status)::text || ':' || (pg_temp.t1()).late_status, 'arrived:not_measured',
+  'a list flagged teleport does not measure the trip');
+select pg_temp.fresh(901);
+set local session_replication_role = replica;
+update public.bookings set status = 'completed', completed_at = now(), arrival_source = 'driver_tap'
+where id = 'a3300000-0000-4000-8000-000000000001';
+update public.trips set status = 'arrived', arrived_at = now(), arrival_source = 'driver_tap'
+where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+insert into public.arrival_events (trip_id, booking_id, kind, source, actor_id, client_event_id, received_at, flags)
+values ('a2800000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000001', 'arrived', 'driver_tap',
+  pg_temp.uid('U-DRV'), 'c6000000-0000-4000-8000-0000000000ee', now() - interval '10 minutes', '{}'),
+  ('a2800000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000001', 'arrived', 'driver_tap',
+  pg_temp.uid('U-DRV'), 'c6000000-0000-4000-8000-0000000000ef', now(), array['far']::public.arrival_flag[]);
+select is(private.evaluate_late('a2800000-0000-4000-8000-000000000001', now())::text, 'not_measured',
+  'a clean call followed by a flagged one: the last call is the arrival, so the trip is not measured');
+-- A is the call's effective_ts (the device's time, never after the receipt), as for a tap: a stamp 61 s old moves it.
+select pg_temp.fresh(901);
+select is(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001',
+    array['a3300000-0000-4000-8000-000000000001']::uuid[], 'driver_tap', 'c6000000-0000-4000-8000-0000000000f0',
+    now() - interval '61 seconds')$$), 'ok', 'a list is sent with a device stamp 61 s old');
+select is(((pg_temp.t1()).status)::text || ':' || (pg_temp.t1()).late_status || ':' || (pg_temp.t1()).late_by_s,
+  'arrived:half:840', 'A is the device stamp (effective_ts), not the receipt: 840 s late');
 -- The call that arrived the trip (the latest) is the one measured, not an earlier one: two per-seat events of two
 -- calls, the first 10 minutes ago (301 s late: half), the second now (901 s late: full).
 select pg_temp.fresh(901);
