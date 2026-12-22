@@ -1,0 +1,131 @@
+# find-01 (05 §19.2; demo scenes DS-03, DS-06, DS-11): a passenger searches a campus's trips, reads the ranked rows, opens
+# a driver's person card, and asks for a seat with a note. Run it signed in as the passenger: MAESTRO_PERSONA_USERNAME=
+# maya.khoury (the sign-in sub-flow defaults to the driver). The knobs below are given with `maestro test -e NAME=value`
+# (`pnpm e2e:android` passes none): SEARCH_DAY (REQUIRED: the day chip's text, e.g. "Mon 28 Dec"), SEARCH_HOUR and
+# SEARCH_MINUTE (default 08:05, DS-03's "arrive by"), CAMPUS_CODE (CST; the DS-06 run sets CSH, 09 §4.5), DRIVER_NAME
+# ("Karim Haddad"). State it needs: `pnpm demo:reset`, then Karim's trip on SEARCH_DAY (DS-02 publishes his Monday trip;
+# on the bare seed Maya already holds a seat on his today and T1 trips, and a search leaves those out, so the day has
+# to be one where Karim has a trip she has not booked). The search is run TO the campus (the form opens "From campus"
+# after 12:00 Beirut and is swapped back). A second run needs `pnpm demo:reset` again: a pending request hides its trip
+# from the search. UNVERIFIED: never run on a device. Android only for the time (set-time.yaml). Not asserted, and so
+# not covered: row 1's detour not above row 2's, the "Pickup" range and "Arrives by" times, prospect stops without
+# names, and DS-03's "Drives this trip every Monday" line (the card passes weeklyDays null on main). The seed has no
+# `places` rows, so the point is a tap on the map, and DS-11's common spot cannot be shown.
+appId: app.cousj.dev
+tags:
+  - find
+  - core
+  - scene:DS-03
+  - scene:DS-06
+  - scene:DS-11
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- assertTrue:
+    condition: ${typeof SEARCH_DAY !== 'undefined' && !!SEARCH_DAY}
+    label: 'SEARCH_DAY was given (maestro test -e SEARCH_DAY="Mon 28 Dec")'
+- runFlow:
+    file: ../common/open-pin-picker.yaml
+    env:
+      TO_CAMPUS: 'yes'
+- tapOn:
+    point: '50%,30%'
+# Confirm is inactive while the point is checked: try again until M22 is back.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: 'find.time'
+    timeout: 30000
+# The chips are a horizontal row of eight days: the one asked for may be off screen to the right.
+# One swipe drags the row by about 40 % of the screen's width, so it is repeated until the chip shows (at most four times).
+- repeat:
+    times: 4
+    while:
+      notVisible: '${SEARCH_DAY}'
+    commands:
+      - swipe:
+          from:
+            id: 'find.day'
+          direction: LEFT
+- tapOn: '${SEARCH_DAY}'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: "${typeof SEARCH_HOUR !== 'undefined' && SEARCH_HOUR || '08'}"
+      MINUTE: "${typeof SEARCH_MINUTE !== 'undefined' && SEARCH_MINUTE || '05'}"
+      IOS_ACCEPT_SHOWN: 'yes'
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+# The ranked rows: the heading counts the drivers, a row shows the driver's full name and the times, and no role,
+# faculty or phone number is anywhere (05 M23, S1-People).
+- assertVisible: '\d+ drivers? (going to|leaving) .*'
+- assertVisible:
+    id: 'results.row.0'
+- assertVisible: '.*${typeof DRIVER_NAME !== "undefined" && DRIVER_NAME || "Karim Haddad"}.*'
+- assertNotVisible: '(?i).*\b(student|teacher|psg staff|moderator|admin|faculty)\b.*'
+- assertNotVisible: '.*\+\d{3}.*'
+# The seed's driver with no completed drive (FIND01, charbel.moussa) has a row with no mark, when he is in the results.
+- assertNotVisible: 'Charbel Moussa, Verified.*'
+- takeScreenshot: find-01-results
+# The driver's row opens the person card over the trip (M23 to M35): a USJ sign-in line, the earned mark for a driver who
+# has one, no faculty on a prospect's card.
+- tapOn: '${typeof DRIVER_NAME !== "undefined" && DRIVER_NAME || "Karim Haddad"}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
+- assertVisible: 'Signed in with a USJ account'
+- assertVisible: 'Verified.*'
+- assertVisible: '.*Has completed a trip on CoUSJ.*'
+- takeScreenshot: find-01-person-card
+# Closing the card shows the trip itself (M26): Android's Back, or a tap on the scrim above the sheet on iOS.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: '50%,8%'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet'
+    timeout: 30000
+- assertVisible: '.*${typeof DRIVER_NAME !== "undefined" && DRIVER_NAME || "Karim Haddad"}.*'
+- takeScreenshot: find-01-trip
+# Ask for a seat with a note (M27). The note's keyboard hides with Back, which only closes the keyboard while it is up.
+- tapOn:
+    id: 'trip.action'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.request.sheet'
+    timeout: 30000
+- tapOn:
+    id: 'trip.request.note'
+- inputText: 'I will be at the bus stop'
+- hideKeyboard
+- takeScreenshot: find-01-request-sheet
+- tapOn:
+    id: 'trip.request.submit'
+# The strip replaces the action: the request waits for the driver, and can be withdrawn.
+- extendedWaitUntil:
+    visible: 'Request pending'
+    timeout: 30000
+- assertVisible: 'Withdraw request'
+- takeScreenshot: find-01-pending
