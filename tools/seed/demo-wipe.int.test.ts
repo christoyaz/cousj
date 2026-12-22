@@ -79,7 +79,9 @@ function adminAsync(script: string): Promise<{ ok: boolean; out: string }> {
     let out = '';
     child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
     child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
-    child.on('close', (code) => resolve({ ok: code === 0, out }));
+    child.on('close', (code) => {
+      resolve({ ok: code === 0, out });
+    });
     child.stdin.end(script);
   });
 }
