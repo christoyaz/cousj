@@ -756,3 +756,89 @@ describe('TripDayRoute: boarding by code (03 BK-5; DS-07)', () => {
     expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
   });
 });
+
+describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
+  const SEAT = {
+    booking_id: BOOKING,
+    status: 'completed',
+    arrival: { at: T('08:21'), source: 'driver_tap' },
+    late: { minutes: 6, mark: true, contest_until: T('09:00') },
+    no_show: null,
+    rider: person('Jad', 'Tannous', true),
+  };
+  const wrapUp = (seats: unknown[] = [SEAT]) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: seats,
+  });
+  const over = (status = 'arrived') => {
+    mockNow = new Date('2026-12-18T08:25:00+02:00');
+    current = page({ status, started_at: T('07:25'), arrived_at: T('08:21') });
+  };
+
+  it("opens over an arrived trip with the arrival time and each rider's result", async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Arrived at CST Mar Roukoz 08:21')).toBeOnTheScreen();
+    expect(screen.getByText('Jad Tannous')).toBeOnTheScreen();
+    expect(screen.getByText('6 min after your promise: a late-arrival mark')).toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(1);
+    expect(calls('get_trip_wrap_up')[0]?.args).toEqual({ p_trip_id: TRIP });
+  });
+
+  it('is not read, and not shown, while the trip has not arrived', async () => {
+    mockNow = new Date('2026-12-18T07:30:00+02:00');
+    current = page({ status: 'in_progress', started_at: T('07:25') });
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByRole('button', { name: 'Arrived' });
+    expect(calls('get_trip_wrap_up')).toHaveLength(0);
+    expect(screen.queryByText(/^Arrived at/)).not.toBeOnTheScreen();
+  });
+
+  it('Done closes the sheet and leaves the trip day on screen', async () => {
+    over('completed');
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByText('Jad Tannous')).not.toBeOnTheScreen());
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeOnTheScreen();
+  });
+
+  it('shows the error with Try again when the read fails, and reads again on the tap', async () => {
+    over();
+    let tries = 0;
+    serve({
+      get_trip_wrap_up: () => {
+        tries += 1;
+        return tries === 1 ? raised('invalid_state', 409) : ok(wrapUp());
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: /Try again/ }));
+    expect(await screen.findByText('Jad Tannous')).toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(2);
+  });
+
+  it('reads again when the trip turns from arrived to completed', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Jad Tannous');
+    current = page({ status: 'completed', started_at: T('07:25'), arrived_at: T('08:21') });
+    await act(async () => {
+      mockTopicChanged?.();
+    });
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));
+  });
+
+  it('says there are no riders to show when the trip had no seat', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([])) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('No passengers on this trip.')).toBeOnTheScreen();
+  });
+});
