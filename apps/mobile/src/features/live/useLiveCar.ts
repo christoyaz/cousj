@@ -1,5 +1,5 @@
 // The passenger's live car for one trip (B38a; 05 M36; 04 §5.7): joins the trip's shared watcher while `enabled`
-// (the trip is under way) and gives back the car and the status line for the clock it keeps itself. The session row is
+// (the driver has tapped Start trip) and gives back the car and the status line for the clock it keeps itself. The session row is
 // read again when the trip is read again (`readKey` changes on every trip.updated and roster.changed, the reads the
 // trip day already makes) and when the app comes back to the front; while no session shows, the store reads it on its
 // own pace (live-car.ts). Foreground only: nothing here asks for a location or runs in the background.
