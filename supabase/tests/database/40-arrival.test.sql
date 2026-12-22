@@ -215,7 +215,7 @@ select matches(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-
     'driver_tap', null, null, '{}', true)$$), '^PT400:invalid_input$', 'no client_event_id: invalid_input');
 select matches(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'geofence', 'c6000000-0000-4000-8000-000000000001', null, '{}', true)$$), '^PT400:invalid_input$',
-  'the geofence source comes with B38c: invalid_input');
+  'a geofence without evidence.dwell_s: invalid_input');
 select matches(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'passenger_tap', 'c6000000-0000-4000-8000-000000000001', null, '{}', true)$$), '^PT400:invalid_input$',
   'a source other than driver_tap: invalid_input');
@@ -353,7 +353,7 @@ select is(pg_temp.result_as('U-DRV', $$select public.report_arrival('a2800000-00
     'driver_tap', 'c6000000-0000-4000-8000-000000000005', null)$$),
   jsonb_build_object('completed_booking_ids', '[]'::jsonb,
     'disputed_booking_ids', jsonb_build_array('a3300000-0000-4000-8000-000000000001'), 'trip_status', 'arrived',
-    'late_status', null), 'T-NS-6: « Arrived » covering a driver_no_show seat disputes it');
+    'late_status', 'on_time'), 'T-NS-6: « Arrived » covering a driver_no_show seat disputes it');
 select is((pg_temp.b1()).status::text, 'disputed', 'B1 is disputed');
 select is((pg_temp.b1()).status_before_dispute::text, 'driver_no_show', 'from driver_no_show');
 select is((select count(*)::int from public.disputes where booking_id = 'a3300000-0000-4000-8000-000000000001'
