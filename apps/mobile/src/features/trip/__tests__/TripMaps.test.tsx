@@ -27,6 +27,10 @@ jest.mock('../trip-writes', () => ({
   useBookingCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
   useCancelBooking: () => ({ submitting: false, cancel: jest.fn() }),
 }));
+jest.mock('../useTripChange', () => ({
+  useTripChange: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
+  useKeepSeat: () => ({ submitting: false, keep: jest.fn() }),
+}));
 jest.mock('../request-mutations', () => ({
   useRequestSeat: () => ({ submitting: false, request: jest.fn() }),
   useWithdrawRequest: () => ({ submitting: false, withdraw: jest.fn() }),
