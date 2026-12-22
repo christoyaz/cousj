@@ -113,6 +113,8 @@ const ARRIVAL_RETRY_MS = 60_000;
 const ARRIVAL_ATTEMPTS = 3;
 /** The longest a report may take. */
 const REPORT_TIMEOUT_MS = 15_000;
+/** The campus read must not hold sharing back: past this, the task starts with no detector and the tap is the evidence. */
+const TARGET_TIMEOUT_MS = 3000;
 
 function notify(): void {
   for (const listener of [...listeners]) {
@@ -241,7 +243,7 @@ async function readTarget(tripId: string, ports: LiveStartPorts): Promise<Arriva
     return null;
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), START_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), TARGET_TIMEOUT_MS);
   try {
     return await ports.arrivalTarget(tripId, controller.signal);
   } catch {
@@ -360,7 +362,7 @@ export async function beginLiveSharing(
     // no id, no restart listener: sharing would go on for an ended session after a roster change
     if (userId === null || !UUID.test(userId)) return unavailable;
 
-    // B38c: where the campus is is read beside the session, so Start trip waits for neither
+    // B38c: where the campus is is read beside the session; it holds sharing back for 3 s at most (no detector then)
     const targetRead = readTarget(tripId, ports);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), START_TIMEOUT_MS);
@@ -415,7 +417,7 @@ export async function beginLiveSharing(
       ended: (reason) => {
         if (generation !== mine) return;
         // the server ends the session on the arrival it was just told of: no « stopped » notice for that
-        if (arrival?.reporting() === true) {
+        if (reason === 'ended' && arrival?.reporting() === true) {
           void end(ports);
           return;
         }

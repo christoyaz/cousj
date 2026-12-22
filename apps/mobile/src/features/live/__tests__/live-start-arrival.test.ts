@@ -186,6 +186,52 @@ describe('a confirmed arrival', () => {
   });
 });
 
+describe('what the end of the session does while an arrival is being sent', () => {
+  it('silences only the live.ended the arrival itself brings, never the time limit', async () => {
+    const f = fake();
+    f.ports.reportArrival = jest.fn(() => new Promise(() => undefined));
+    const { watch, onStopped } = await begin(f);
+    watch.onArrival(EVENT);
+    await flush();
+    f.watches[0]?.ended?.('expired');
+    await flush();
+    expect(liveStopReason(TRIP)).toBe('expired');
+    expect(onStopped).toHaveBeenCalledWith('expired');
+  });
+
+  it('does not silence an end that comes while a failed report waits to be sent again', async () => {
+    const f = fake([answer('network')]);
+    const { watch, onStopped } = await begin(f);
+    watch.onArrival(EVENT);
+    await flush(); // answered network: the retry waits a minute
+    f.watches[0]?.ended?.('ended');
+    await flush();
+    expect(liveStopReason(TRIP)).toBe('ended');
+    expect(onStopped).toHaveBeenCalledWith('ended');
+    jest.advanceTimersByTime(60_000);
+    await flush();
+    expect(f.ports.reportArrival).toHaveBeenCalledTimes(1); // the end stopped the retries
+  });
+});
+
+describe('a slow campus read', () => {
+  it('holds sharing back for 3 s at most, then shares with no detector', async () => {
+    const f = fake();
+    f.ports.arrivalTarget = jest.fn(
+      (_trip: string, signal: AbortSignal) =>
+        new Promise<null>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    const out = beginLiveSharing(TRIP, jest.fn(), f.ports);
+    await flush();
+    expect(f.ports.startSharing).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(3000);
+    expect(await out).toEqual({ kind: 'sharing' });
+    expect(f.sessions[0]?.arrival).toBeUndefined();
+  });
+});
+
 describe('an arrival the server finds early (04 §6.1: the driver taps instead)', () => {
   it('keeps sharing and tells the screen, and the tap or the end of the trip clears it', async () => {
     const f = fake([answer('confirm_early_required')]);
