@@ -3,16 +3,21 @@
 // the codes of 03 §3.12), "Anything to add (optional)" up to 500 characters, "A moderator decides. Nothing changes
 // until then.", Send. Send cannot run before a reason is chosen, and a second tap while the write runs sends nothing.
 // A refusal shows above Send and keeps the sheet and what was typed. Fed by props: the host reads, sends and closes.
-// The late-arrival question ("Why were you late?") comes with the server's late_arrival subject (B38c part 2b).
+// The late-arrival question ("Why were you late?", the driver's) warns, before the note, that the trip's passengers
+// can read it (02 §6.8.2: a trip-level dispute is readable by every seated passenger).
 import { tokens } from '@cousj/design-tokens';
-import { CONTEST_REASON_CODES, type ContestReasonCode, type ContestSubject } from '@cousj/schemas';
-import { useState } from 'react';
+import { tk } from '@cousj/i18n';
+import type { ContestReasonCode, ContestSubject } from '@cousj/schemas';
+import { useState, type Ref } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, AppTextField, StatusStrip, ToggleChip } from '../../../ui';
-import { CONTEST_REASON_KEYS } from '../contest';
+import { CONTEST_REASONS, contestReasonKey } from '../contest';
+
+const TITLE = tk('contest.title');
+const TITLE_LATE = tk('contest.late.title');
 
 /** 05 M41: the note's limit. */
 export const CONTEST_NOTE_MAX = 500;
@@ -28,6 +33,8 @@ export interface ContestSheetProps {
   /** Send: the chosen reason and the note, trimmed (empty when none). */
   onSubmit: (contest: { reasonCode: ContestReasonCode; note: string }) => void;
   onClose: () => void;
+  /** The title's header, where the host moves focus when the sheet shows. */
+  titleRef?: Ref<View>;
 }
 
 export function ContestSheet({
@@ -37,12 +44,15 @@ export function ContestSheet({
   error,
   onSubmit,
   onClose,
+  titleRef,
 }: ContestSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [reasonCode, setReasonCode] = useState<ContestReasonCode | null>(null);
   const [note, setNote] = useState('');
   const when = `${formatDate(until)}, ${formatTime(until)}`;
+  const late = subject === 'late_arrival';
+  const title = t(late ? TITLE_LATE : TITLE);
   return (
     <View
       testID="contest"
@@ -54,9 +64,12 @@ export function ContestSheet({
       }}
     >
       <View>
-        <AppText role="screenTitle" accessibilityRole="header">
-          {t('contest.title')}
-        </AppText>
+        {/* Paper's Text gives its ref no node to focus, so the header is a View around the title. */}
+        <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title}>
+          <AppText role="screenTitle" accessibilityRole="none">
+            {title}
+          </AppText>
+        </View>
         <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
           {t('contest.window', { when })}
         </AppText>
@@ -75,11 +88,11 @@ export function ContestSheet({
           paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
         }}
       >
-        {CONTEST_REASON_CODES.map((code) => (
+        {CONTEST_REASONS[subject].map((code) => (
           <ToggleChip
             key={code}
             kind="radio"
-            label={t(CONTEST_REASON_KEYS[subject][code])}
+            label={t(contestReasonKey(subject, code))}
             checked={reasonCode === code}
             onChange={() => setReasonCode(code)}
             disabled={submitting}
@@ -87,6 +100,9 @@ export function ContestSheet({
           />
         ))}
       </View>
+      {late ? (
+        <StatusStrip kind="info" text={t('contest.late.noteVisible')} testID="contest.visible" />
+      ) : null}
       <AppTextField
         label={t('contest.note.label')}
         value={note}

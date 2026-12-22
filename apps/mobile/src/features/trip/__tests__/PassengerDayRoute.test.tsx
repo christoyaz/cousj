@@ -650,3 +650,57 @@ describe('TripDayRoute for a passenger: the wrap-up sheet (M40, S0-116)', () => 
     expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
   });
 });
+
+describe('TripDayRoute for a passenger: contesting the absent mark (M41, S0-116)', () => {
+  const MARK = { by: 'passenger', at: T('07:52'), contest_until: T('23:00'), status: 'pending' };
+  const wrapUp = (seat: Record<string, unknown>) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: [{ booking_id: BOOKING, arrival: null, late: null, no_show: MARK, ...seat }],
+  });
+  const arrived = () => {
+    mockNow = at('08:25');
+    mockTrip = page({ status: 'arrived' }, { status: 'no_show' });
+  };
+
+  it("offers Something's wrong? on my absent mark and sends open_contest for it", async () => {
+    arrived();
+    let opened = false;
+    serve({
+      get_trip_wrap_up: () =>
+        ok(
+          wrapUp(
+            opened
+              ? { status: 'disputed', no_show: { ...MARK, status: 'disputed' } }
+              : { status: 'no_show' },
+          ),
+        ),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: BOOKING, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('You were marked absent')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: "Something's wrong?" }));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'I was there' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Under review')).toBeOnTheScreen();
+    expect(calls('open_contest')[0]?.args).toMatchObject({
+      p_booking_id: BOOKING,
+      p_subject: 'passenger_no_show',
+      p_reason_code: 'i_was_there',
+      p_note: null,
+    });
+  });
+
+  it('offers nothing on a seat that was not marked', async () => {
+    arrived();
+    mockTrip = page({ status: 'arrived' }, { status: 'completed' });
+    serve({ get_trip_wrap_up: () => ok(wrapUp({ status: 'completed', no_show: null })) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('wrapup.seat');
+    expect(screen.queryByRole('button', { name: "Something's wrong?" })).not.toBeOnTheScreen();
+  });
+});

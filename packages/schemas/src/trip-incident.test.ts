@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CONTEST_SUBJECTS,
+  LATE_CONTEST_REASON_CODES,
   parseContestOpened,
   parseContestWithdrawn,
   parseTripInterrupted,
@@ -81,5 +83,17 @@ describe('parseContestWithdrawn (withdraw_contest)', () => {
       parseContestWithdrawn({ dispute_id: DISPUTE, status: 'withdrawn', booking_status: 'x' }),
     ).toBeNull();
     expect(parseContestWithdrawn({ status: 'withdrawn', booking_status: null })).toBeNull();
+  });
+});
+
+describe('contest subjects and reasons (03 §3.12, B38c part 2b-1)', () => {
+  it('takes the late-arrival subject with its own four reasons', () => {
+    expect(CONTEST_SUBJECTS).toEqual(['passenger_no_show', 'driver_no_show', 'late_arrival']);
+    expect(LATE_CONTEST_REASON_CODES).toEqual([
+      'accident_or_emergency',
+      'road_closure',
+      'police_check',
+      'other',
+    ]);
   });
 });

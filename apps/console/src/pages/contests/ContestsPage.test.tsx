@@ -99,6 +99,20 @@ describe('ContestsPage', () => {
     ]);
   });
 
+  it('says a late-arrival contest has no other party, and a deleted one as such for any other subject', async () => {
+    setup(() =>
+      ok([
+        row(1, { subject: 'late_arrival', other_party: null }),
+        row(2, { subject: 'passenger_no_show', other_party: null }),
+      ]),
+    );
+    await screen.findAllByRole('link');
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(within(rowAt(rows, 0)).getByText(t('console.contests.noOtherParty'))).toBeTruthy();
+    expect(within(rowAt(rows, 0)).queryByText(t('console.member.deleted'))).toBeNull();
+    expect(within(rowAt(rows, 1)).getByText(t('console.member.deleted'))).toBeTruthy();
+  });
+
   it('shows the overdue badge only on an overdue contest, and a deleted member as such', async () => {
     setup(() =>
       ok([row(1, { overdue: true, contester: null }), row(2, { subject: 'conflicting_no_show' })]),
@@ -132,7 +146,7 @@ describe('ContestsPage', () => {
     expect(within(rowAt(rows, 1)).getByText(t('console.contests.status.unknown'))).toBeTruthy();
   });
 
-  it("offers only the subjects the server's enum has (B38c adds late_arrival)", async () => {
+  it("offers the subjects the server's enum has, late_arrival included (B38c)", async () => {
     setup(() => ok([]));
     const select = await screen.findByLabelText(t('console.contests.filter.subject'));
     const values = within(select)
@@ -144,6 +158,7 @@ describe('ContestsPage', () => {
       'driver_no_show',
       'conflicting_no_show',
       'interrupted_trip',
+      'late_arrival',
     ]);
   });
 

@@ -7,7 +7,7 @@ import type { DisputeMarkDecision, DisputePendingMark } from '@cousj/api-client'
 export type DecisionValue = 'uphold' | 'void' | 'passenger_absent' | 'driver_absent' | 'both_void';
 export type BookingEnd = 'no_show' | 'driver_no_show' | 'completed' | 'cancelled_by_system';
 
-// late_arrival is not in the database's dispute_subject yet (B38c adds it); the server would take uphold or void for it.
+// late_arrival is a trip-level contest on the driver's mark: uphold confirms it, void voids it (03 §3.12).
 const MARK_SUBJECTS = new Set([
   'passenger_no_show',
   'driver_no_show',
@@ -24,8 +24,12 @@ export function decisionsFor(subject: string): readonly DecisionValue[] {
   return MARK_SUBJECTS.has(subject) ? ['uphold', 'void'] : [];
 }
 
-/** The states the booking may end in: one when the decision fixes it, two when the moderator chooses. */
+/**
+ * The states the booking may end in: one when the decision fixes it, two when the moderator chooses, none for a
+ * late-arrival contest (it has no booking; the server refuses a state for it).
+ */
 export function bookingEndsFor(subject: string, decision: DecisionValue): readonly BookingEnd[] {
+  if (subject === 'late_arrival') return [];
   if (decision === 'passenger_absent') return ['no_show'];
   if (decision === 'driver_absent') return ['driver_no_show'];
   if (decision === 'uphold' && subject === 'passenger_no_show') return ['no_show'];

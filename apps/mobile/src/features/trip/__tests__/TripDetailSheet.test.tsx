@@ -191,3 +191,39 @@ describe('TripDetailSheet, Cancel my seat (05 M26, M31; B36 part 5)', () => {
     expect(screen.queryByRole('button', { name: 'Cancel my seat' })).toBeNull();
   });
 });
+
+describe("TripDetailSheet, the driver's change (05 M26 strip, S0-67, S0-111; B36)", () => {
+  const moved = { old: at('2026-10-12T04:25:00Z'), new: at('2026-10-12T04:35:00Z') };
+
+  it('replaces "You\'re booked" with the strip "Departure moved: 07:25 → 07:35", a second line and Review', async () => {
+    const onReview = jest.fn();
+    await renderWithI18n(
+      sheet({ viewer: { role: 'booked', status: 'confirmed', change: { moved, onReview } } }),
+    );
+    expect(screen.queryByText("You're booked")).toBeNull();
+    expect(screen.getByText('Departure moved: 07:25 → 07:35')).toBeOnTheScreen();
+    expect(screen.getByText('Keep your seat or cancel for free')).toBeOnTheScreen();
+    const strip = screen.getByRole('button', {
+      name: 'Departure moved: 07:25 → 07:35, Keep your seat or cancel for free, Review',
+    });
+    expectTouchTarget(strip);
+    // An `info` strip (07 §5.9, S0-67), not the late-risk look of a warning.
+    expect(strip).toHaveStyle({ backgroundColor: tokens.color.ext.infoContainer });
+    await fireEvent.press(strip);
+    expect(onReview).toHaveBeenCalledTimes(1);
+  });
+
+  it('a change that moves no departure reads "The driver changed this trip"', async () => {
+    await renderWithI18n(
+      sheet({
+        viewer: {
+          role: 'booked',
+          status: 'confirmed',
+          change: { moved: null, onReview: jest.fn() },
+        },
+      }),
+    );
+    expect(screen.getByText('The driver changed this trip')).toBeOnTheScreen();
+    expect(screen.queryByText(/Departure moved/)).toBeNull();
+  });
+});
