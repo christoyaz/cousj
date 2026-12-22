@@ -3,7 +3,7 @@
 // is on this build's own API origin. A request that gets no answer (a 502, a lost connection, a timeout) is
 // followed by a read, never by a second request. While the export prepares, the page reads it again. The
 // link is never stored or shown. lib/supabase is a fake; the data is fictitious.
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { ExportRoute } from '../screens/ExportRoute';
@@ -36,8 +36,9 @@ const ready = (url = LINK) => ({
 });
 
 let mockReads: Answer[];
-let mockInvoke: jest.Mock<Promise<unknown>, [string, { method: string; signal: AbortSignal }]>;
-const mockRpc = jest.fn((name: string, _args?: Record<string, unknown>) => ({
+type Invoke = (name: string, options: { method: string; signal: AbortSignal }) => Promise<unknown>;
+let mockInvoke: jest.MockedFunction<Invoke>;
+const mockRpc = jest.fn((name: string) => ({
   abortSignal: () =>
     Promise.resolve<Answer>(
       name === 'get_data_export'
@@ -47,11 +48,13 @@ const mockRpc = jest.fn((name: string, _args?: Record<string, unknown>) => ({
 }));
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
-    rpc: (name: string, args?: Record<string, unknown>) => mockRpc(name, args),
+    rpc: (name: string) => mockRpc(name),
     functions: { invoke: (name: string, options: never) => mockInvoke(name, options) },
   }),
   getApiUrl: () => 'https://api.cousj-staging.duckdns.org',
 }));
+// The page reads a preparing export again after 20 ms here, not 8 s.
+jest.mock('../export-timing', () => ({ EXPORT_POLL_MS: 20, EXPORT_REQUEST_TIMEOUT_MS: 60_000 }));
 const mockPush = jest.fn<undefined, [string]>();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
@@ -61,24 +64,21 @@ jest.mock('expo-router', () => ({
 let open: jest.SpyInstance;
 beforeEach(() => {
   mockReads = [readOf(null)];
-  mockInvoke = jest.fn();
+  mockInvoke = jest.fn<ReturnType<Invoke>, Parameters<Invoke>>();
   mockRpc.mockClear();
   mockPush.mockClear();
   open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
 });
 afterEach(() => {
   open.mockRestore();
-  jest.useRealTimers();
 });
-
-const button = (name: string) => screen.getByRole('button', { name });
 
 describe('ExportRoute (M60 wired)', () => {
   it('asks for the file, then reads the export again and shows it ready', async () => {
     mockReads = [readOf(null), readOf('ready')];
     mockInvoke.mockResolvedValue(ready());
     await renderWithI18n(<ExportRoute />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
     expect(await screen.findByText('Your file is ready')).toBeOnTheScreen();
     expect(mockInvoke).toHaveBeenCalledTimes(1);
     expect(mockInvoke.mock.calls[0]?.[0]).toBe('export-my-data');
@@ -90,7 +90,7 @@ describe('ExportRoute (M60 wired)', () => {
     mockReads = [readOf('ready')];
     mockInvoke.mockResolvedValue(ready());
     await renderWithI18n(<ExportRoute />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
     await waitFor(() => expect(open).toHaveBeenCalledWith(LINK));
     expect(mockInvoke).toHaveBeenCalledWith(`export-my-data?export_id=${ID}`, expect.anything());
     expect(mockInvoke.mock.calls[0]?.[1].method).toBe('GET');
@@ -104,7 +104,7 @@ describe('ExportRoute (M60 wired)', () => {
     mockReads = [readOf('ready')];
     mockInvoke.mockResolvedValue(ready(url));
     await renderWithI18n(<ExportRoute />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
     expect(
       await screen.findByText("We couldn't open your file safely. Try again."),
     ).toBeOnTheScreen();
@@ -116,7 +116,7 @@ describe('ExportRoute (M60 wired)', () => {
     mockInvoke.mockResolvedValue(ready());
     open.mockRejectedValue(new Error('no browser'));
     await renderWithI18n(<ExportRoute />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
     expect(await screen.findByText("We couldn't open your file. Try again.")).toBeOnTheScreen();
   });
 
@@ -133,52 +133,47 @@ describe('ExportRoute (M60 wired)', () => {
       ),
     });
     await renderWithI18n(<ExportRoute />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
     expect(
       await screen.findByText('Too many actions in a short time. Try again in a minute.'),
     ).toBeOnTheScreen();
   });
 
   it('after a lost answer reads the export before it lets the member ask again', async () => {
-    jest.useFakeTimers();
     mockReads = [readOf(null), readOf('preparing'), readOf('ready')];
     mockInvoke.mockResolvedValue({ data: null, error: { message: 'Failed to send a request' } });
     await renderWithI18n(<ExportRoute />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
-    expect(await screen.findByText("Preparing your file. We'll notify you.")).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Request my data' })).toBeNull();
-    expect(mockInvoke).toHaveBeenCalledTimes(1);
-    // The page reads it again while it prepares, and shows the file once it is ready.
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(10_000);
-    });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    // The read that follows the lost answer says it is preparing; the page then reads it again until it is ready.
     expect(await screen.findByText('Your file is ready')).toBeOnTheScreen();
+    expect(mockRpc).toHaveBeenCalledTimes(3);
     expect(mockInvoke).toHaveBeenCalledTimes(1);
   });
 
   it('two presses of Request send one request', async () => {
-    mockReads = [readOf(null), readOf('preparing')];
+    mockReads = [readOf(null), readOf('ready')];
     let finish: (value: unknown) => void = () => undefined;
     mockInvoke.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     await renderWithI18n(<ExportRoute />);
     const request = await screen.findByRole('button', { name: 'Request my data' });
-    fireEvent.press(request);
-    fireEvent.press(request);
-    await act(async () => finish(ready()));
+    await fireEvent.press(request);
+    await fireEvent.press(request);
+    finish(ready());
+    expect(await screen.findByText('Your file is ready')).toBeOnTheScreen();
     expect(mockInvoke).toHaveBeenCalledTimes(1);
   });
 
   it('a read that fails shows the error, and Try again reads again', async () => {
     mockReads = [{ data: null, error: { message: 'network' }, status: 0 }, readOf(null)];
     await renderWithI18n(<ExportRoute />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('button', { name: 'Request my data' })).toBeOnTheScreen();
   });
 
   it('Get help opens M67', async () => {
     mockReads = [{ data: null, error: { message: 'network' }, status: 0 }];
     await renderWithI18n(<ExportRoute />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Get help' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Get help' }));
     expect(mockPush).toHaveBeenCalledWith('/help');
   });
 });

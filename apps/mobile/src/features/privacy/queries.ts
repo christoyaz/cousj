@@ -1,17 +1,27 @@
 // The Consents page's calls (05 §2: screens call hooks from here, never Supabase), through @cousj/api-client and
 // parsed by @cousj/schemas, each under the 10 s limit of 05 §4.4. M59 reads list_my_consents and withdraws with
-// record_consent (the client's withdrawConsent), at the version the grant named.
+// record_consent (the client's withdrawConsent), at the version the grant named. M60 reads get_data_export,
+// asks the export-my-data function for the file (it waits for the build, so its limit is longer) and opens a
+// fresh signed link in the phone's browser once the link is on this build's own API origin.
 import {
+  getDataExport,
   listMyConsents,
+  requestDataExport,
+  signDataExport,
   withdrawConsent,
   type Consent,
   type ConsentPurpose,
   type ConsentRecord,
+  type DataExportRead,
+  type ExportFile,
   type ReadError,
   type RpcResult,
 } from '@cousj/api-client';
 import { useCallback, useEffect, useState } from 'react';
-import { getSupabase } from '../../lib/supabase';
+import { Linking } from 'react-native';
+import { getApiUrl, getSupabase } from '../../lib/supabase';
+import { EXPORT_POLL_MS, EXPORT_REQUEST_TIMEOUT_MS } from './export-timing';
+import { isOwnApiLink } from './export-link';
 
 export const PRIVACY_TIMEOUT_MS = 10_000;
 
@@ -69,5 +79,97 @@ export async function withdraw(
     return { data: null, error: UNKNOWN };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export type DataExportQuery =
+  | { status: 'loading' }
+  | { status: 'error'; error: ReadError }
+  | { status: 'ready'; read: DataExportRead };
+
+/** The caller's export and when the next may be asked (M60), read again every few seconds while it prepares. */
+export function useDataExport(): { query: DataExportQuery; reload: () => void } {
+  const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState<DataExportQuery>({ status: 'loading' });
+
+  useEffect(() => {
+    let live = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PRIVACY_TIMEOUT_MS);
+    getDataExport(getSupabase(), controller.signal)
+      .then((result) => {
+        if (!live) return;
+        setQuery(
+          result.error === null
+            ? { status: 'ready', read: result.data }
+            : { status: 'error', error: result.error },
+        );
+      })
+      .catch(() => {
+        if (live) setQuery({ status: 'error', error: UNKNOWN });
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [attempt]);
+
+  const reload = useCallback(() => setAttempt((count) => count + 1), []);
+
+  // A preparing export is read again until it is ready or has failed.
+  useEffect(() => {
+    if (query.status !== 'ready' || query.read.export?.status !== 'preparing') return undefined;
+    const timer = setTimeout(reload, EXPORT_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [query, reload]);
+
+  return { query, reload };
+}
+
+/** Asks for the member's export and waits for the file; never rejects. A lost answer is a read's to settle. */
+export async function requestExport(): Promise<RpcResult<ExportFile>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), EXPORT_REQUEST_TIMEOUT_MS);
+  try {
+    return await requestDataExport(getSupabase(), controller.signal);
+  } catch {
+    return { data: null, error: UNKNOWN };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What saving the file came to: the link opened, was refused (not on our API), could not open, or the server said no. */
+export type SaveResult =
+  | { kind: 'opened' }
+  | { kind: 'refused' }
+  | { kind: 'failed' }
+  | { kind: 'error'; error: ReadError };
+
+/**
+ * Signs a fresh link for the ready export and opens it in the phone's browser, which downloads the file (no file
+ * is kept by the app). The link is opened only on this build's own API origin, and is never stored or logged.
+ */
+export async function saveExport(exportId: string): Promise<SaveResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PRIVACY_TIMEOUT_MS);
+  let signed: RpcResult<ExportFile>;
+  try {
+    signed = await signDataExport(getSupabase(), exportId, controller.signal);
+  } catch {
+    return { kind: 'error', error: UNKNOWN };
+  } finally {
+    clearTimeout(timer);
+  }
+  if (signed.error !== null) return { kind: 'error', error: signed.error };
+  if (signed.data.status !== 'ready') return { kind: 'error', error: UNKNOWN };
+  if (!isOwnApiLink(signed.data.url, getApiUrl())) return { kind: 'refused' };
+  try {
+    await Linking.openURL(signed.data.url);
+    return { kind: 'opened' };
+  } catch {
+    return { kind: 'failed' };
   }
 }

@@ -42,7 +42,7 @@ describe('ExportScreen (M60)', () => {
     await renderWithI18n(<ExportScreen {...p} />);
     expect(screen.getByRole('header', { name: 'Download my data' })).toBeOnTheScreen();
     expect(screen.getByText(/one file per day/iu)).toBeOnTheScreen();
-    fireEvent.press(screen.getByRole('button', { name: 'Request my data' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Request my data' }));
     expect(p.onRequest).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Save or share' })).toBeNull();
   });
@@ -58,7 +58,7 @@ describe('ExportScreen (M60)', () => {
     expect(screen.getByText('You can ask again on Wed 23 Dec at 09:05.')).toBeOnTheScreen();
     const request = screen.getByRole('button', { name: 'Request my data' });
     expect(request).toBeDisabled();
-    fireEvent.press(request);
+    await fireEvent.press(request);
     expect(p.onRequest).not.toHaveBeenCalled();
   });
 
@@ -102,7 +102,7 @@ describe('ExportScreen (M60)', () => {
     expect(screen.getByText('Your file is ready')).toBeOnTheScreen();
     expect(screen.getByText('Available until Wed 23 Dec at 09:05.')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Request my data' })).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: 'Save or share' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save or share' }));
     expect(p.onSave).toHaveBeenCalledTimes(1);
   });
 
@@ -110,13 +110,13 @@ describe('ExportScreen (M60)', () => {
     const p = props({ state: { status: 'ready', read: read('ready') }, opening: true });
     await renderWithI18n(<ExportScreen {...p} />);
     const save = screen.getByRole('button', { name: 'Save or share' });
-    fireEvent.press(save);
+    await fireEvent.press(save);
     expect(p.onSave).not.toHaveBeenCalled();
   });
 
   it('loading shows a skeleton and no action', async () => {
     await renderWithI18n(<ExportScreen {...props({ state: { status: 'loading' } })} />);
-    expect(screen.getByTestId('privacy-export-loading')).toBeOnTheScreen();
+    expect(await screen.findByTestId('privacy-export-loading')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Request my data' })).toBeNull();
   });
 
@@ -124,9 +124,9 @@ describe('ExportScreen (M60)', () => {
     const p = props({ state: { status: 'error', text: 'We cannot reach CoUSJ.' } });
     await renderWithI18n(<ExportScreen {...p} />);
     expect(screen.getByText('We cannot reach CoUSJ.')).toBeOnTheScreen();
-    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-    fireEvent.press(screen.getByRole('button', { name: 'Get help' }));
-    fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Get help' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(p.onRetry).toHaveBeenCalledTimes(1);
     expect(p.onHelp).toHaveBeenCalledTimes(1);
     expect(p.onBack).toHaveBeenCalledTimes(1);

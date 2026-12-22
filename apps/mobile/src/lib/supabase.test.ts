@@ -12,6 +12,7 @@ import {
   authOptions,
   bindAutoRefresh,
   createSupabase,
+  getApiUrl,
   getSupabase,
   installWebCrypto,
 } from './supabase';
@@ -140,6 +141,15 @@ describe('getSupabase', () => {
   it('makes one client for the app, from the build-time values of its profile', () => {
     const first = getSupabase();
     expect(getSupabase()).toBe(first);
+    expect(jest.requireMock<{ getEnv: jest.Mock }>('./env').getEnv).toHaveBeenCalledWith(
+      'development',
+    );
+  });
+});
+
+describe('getApiUrl (05 M60: the one origin the export link may be on)', () => {
+  it('is the build-time API address of the profile, the same one the client is made from', () => {
+    expect(getApiUrl()).toBe(env.supabaseUrl);
     expect(jest.requireMock<{ getEnv: jest.Mock }>('./env').getEnv).toHaveBeenCalledWith(
       'development',
     );
