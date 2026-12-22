@@ -210,7 +210,7 @@ describe('InboxRoute (M43)', () => {
     }
   });
 
-  it("opens a changed trip's page; the changes sheet waits for B36", async () => {
+  it("opens a changed trip's page with the changes sheet asked for (M32)", async () => {
     const departure = new Date(Date.now() + 86_400_000).toISOString();
     mockReplies['list_notifications'] = [
       page([
@@ -230,7 +230,7 @@ describe('InboxRoute (M43)', () => {
     expect(mockRouter.push).toHaveBeenCalledTimes(1);
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/trip/[tripId]',
-      params: { tripId: TRIP },
+      params: { tripId: TRIP, sheet: 'changes' },
     });
   });
 
