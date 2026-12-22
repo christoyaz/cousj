@@ -812,6 +812,43 @@ describe('TripDayRoute: boarding by code (03 BK-5; DS-07)', () => {
     expect(screen.queryByText(/The code is locked/)).not.toBeOnTheScreen();
   });
 
+  it('remembers every seat whose code closed: an earlier one does not come back when a later one closes', async () => {
+    at0732();
+    current = page({
+      seats: [
+        { ...seat(BOOKING, 1, '07:31', '07:51'), status: 'boarded', code_state: 'open' },
+        seat(OTHER, 2, '07:31', '08:03'),
+      ],
+    });
+    let sent = 0;
+    serve({
+      submit_pickup_code: () => {
+        sent += 1;
+        const answer = codeAnswer(false, 0);
+        return answer.data === null
+          ? answer
+          : ok({ ...answer.data, booking_id: sent === 1 ? BOOKING : OTHER });
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    // the first seat closes (fifth wrong code): the peek moves to the waiting seat
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '4271');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('submit_pickup_code')).toHaveLength(1));
+    await waitFor(() => expect(screen.getByLabelText(FIELD)).toHaveProp('value', ''));
+    expect(screen.getByText('Antelias church')).toBeOnTheScreen();
+    // the second closes too: it shows « Picked up without code », and the first is not back
+    await fireEvent.changeText(screen.getByLabelText(FIELD), '4272');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Board by code' })).toBeEnabled(),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('submit_pickup_code')).toHaveLength(2));
+    expect(await screen.findByRole('button', { name: 'Picked up without code' })).toBeOnTheScreen();
+    expect(screen.getByText('Antelias church')).toBeOnTheScreen();
+    expect(screen.queryByText('Jdeideh bridge')).not.toBeOnTheScreen();
+  });
+
   it('a seat the passenger boarded whose code is used or locked leaves the peek', async () => {
     at0732();
     for (const code_state of ['used', 'locked']) {

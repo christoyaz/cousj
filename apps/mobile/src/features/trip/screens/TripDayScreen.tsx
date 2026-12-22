@@ -61,7 +61,7 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
   // Seats the passenger boarded whose code the driver left with « Not now » (this screen only; the server keeps it open).
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   // A seat the passenger boarded whose code the server closed has nothing left for the driver either.
-  const left = actions.codeLocked === null ? skipped : new Set(skipped).add(actions.codeLocked);
+  const left = new Set([...skipped, ...actions.codeLocked]);
   const day = driverDay(trip, now, left);
   // A wrong-code or closed-code notice belongs to the passenger the peek was on: it goes when the peek moves on.
   const peekSeat = day.next?.bookingId ?? null;
@@ -268,7 +268,10 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
                   // a wrong answer, or the next passenger, remounts the field, so it comes back empty
                   <CodeEntry
                     key={`${next.bookingId}:${String(actions.codeMisses)}`}
-                    locked={actions.codeLocked === next.bookingId || next.codeLocked}
+                    locked={
+                      (next.bookingId !== null && actions.codeLocked.has(next.bookingId)) ||
+                      next.codeLocked
+                    }
                     busy={actions.busy}
                     onSubmit={(digits) =>
                       next.bookingId !== null && actions.code(next.bookingId, digits)
