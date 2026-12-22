@@ -1,8 +1,8 @@
-// M41's rules (05 M41, S0-116; B38): who may contest which mark, and the reasons each subject offers. The server takes
-// only the two no-show subjects today (03 §3.12; late_arrival waits for B38c part 2b), so nothing else is offered.
+// M41's rules (05 M41, S0-116; B38): who may contest which mark, and the reasons each subject offers (the two no-show
+// subjects and, since B38c part 2b, the driver's late_arrival; 03 §3.12).
 import type { WrapUpBooking } from '@cousj/api-client';
-import { CONTEST_REASON_CODES } from '@cousj/schemas';
-import { CONTEST_REASON_KEYS, contestOffer } from '../contest';
+import { CONTEST_REASON_CODES, LATE_CONTEST_REASON_CODES } from '@cousj/schemas';
+import { CONTEST_REASON_KEYS, CONTEST_REASONS, contestOffer } from '../contest';
 
 const NOW = new Date('2026-12-18T08:25:00+02:00');
 const BOOKING = '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c';
@@ -91,23 +91,32 @@ describe('contestOffer', () => {
     expect(contestOffer(seat({ status: 'disputed' }), 'passenger', NOW)).toBeNull();
     expect(contestOffer(seat({ status: 'completed' }), 'passenger', NOW)).toBeNull();
   });
-
-  it('does not offer the late-arrival mark: the server refuses it as not_available', () => {
-    const late = seat({
-      status: 'completed',
-      noShow: null,
-      late: { minutes: 8, mark: true, contestUntil: UNTIL },
-    });
-    expect(contestOffer(late, 'driver', NOW)).toBeNull();
-  });
 });
 
 describe('CONTEST_REASON_KEYS', () => {
-  it('names every reason the server takes, for both subjects', () => {
+  it('names every reason the server takes for each subject', () => {
     for (const subject of ['passenger_no_show', 'driver_no_show'] as const) {
       expect(Object.keys(CONTEST_REASON_KEYS[subject]).sort()).toEqual(
         [...CONTEST_REASON_CODES].sort(),
       );
     }
+    expect(Object.keys(CONTEST_REASON_KEYS.late_arrival).sort()).toEqual(
+      [...LATE_CONTEST_REASON_CODES].sort(),
+    );
+  });
+
+  it("lists each subject's reasons in the order the design gives them", () => {
+    expect(CONTEST_REASONS.late_arrival).toEqual([
+      'accident_or_emergency',
+      'road_closure',
+      'police_check',
+      'other',
+    ]);
+    expect(CONTEST_REASONS.passenger_no_show).toEqual([
+      'i_was_there',
+      'other_side_absent',
+      'app_or_gps_error',
+      'other',
+    ]);
   });
 });

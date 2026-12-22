@@ -72,15 +72,22 @@ export function WrapUpHost({
   // The contest sheet takes the place of the result while it is open. The offer chosen is kept whole, so the 30 s
   // clock tick cannot take the sheet (and what was typed) away under the member: the server answers a closed window.
   const [contesting, setContesting] = useState<ContestOffer | null>(null);
-  // Bookings whose contest was sent from this phone and accepted, for the trip this host shows.
-  const [sent, setSent] = useState<{ tripId: string; ids: string[] }>({ tripId, ids: [] });
-  const contested = useMemo(() => (sent.tripId === tripId ? sent.ids : []), [sent, tripId]);
+  // Contests sent from this phone and accepted, for the trip this host shows: the no-show ones by booking, and
+  // whether the trip's late-arrival mark was contested (one mark for the trip, whichever seat the link was on).
+  const [sent, setSent] = useState<{ tripId: string; ids: string[]; late: boolean }>({
+    tripId,
+    ids: [],
+    late: false,
+  });
+  const mine = sent.tripId === tripId;
+  const contested = useMemo(() => (mine ? sent.ids : []), [mine, sent.ids]);
+  const lateContested = mine && sent.late;
   const view = useMemo(
     () =>
       query.status === 'ready'
-        ? wrapUpView(query.wrapUp, { viewer, campus, direction, now, contested })
+        ? wrapUpView(query.wrapUp, { viewer, campus, direction, now, contested, lateContested })
         : null,
-    [query, viewer, campus, direction, now, contested],
+    [query, viewer, campus, direction, now, contested, lateContested],
   );
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const contest = useOpenContest();
@@ -126,10 +133,15 @@ export function WrapUpHost({
     });
     if (result === null) return;
     if (result.ok) {
-      setSent((was) => ({
-        tripId,
-        ids: [...(was.tripId === tripId ? was.ids : []), contesting.bookingId],
-      }));
+      const late = contesting.subject === 'late_arrival';
+      setSent((was) => {
+        const before = was.tripId === tripId ? was : { tripId, ids: [], late: false };
+        return {
+          tripId,
+          ids: late ? before.ids : [...before.ids, contesting.bookingId],
+          late: before.late || late,
+        };
+      });
       setContesting(null);
       refetch();
       return;

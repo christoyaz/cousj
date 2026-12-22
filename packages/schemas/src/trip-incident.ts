@@ -10,11 +10,11 @@ export const INTERRUPT_REASONS = ['breakdown', 'accident', 'emergency', 'other']
 export type InterruptReason = (typeof INTERRUPT_REASONS)[number];
 
 /**
- * The contest subjects the server takes today (03 §3.12): a passenger contests a `passenger_no_show`, a driver a
- * `driver_no_show`. `late_arrival` (B38c) and `payment` (X6) are refused as `not_available` until their steps land,
- * so the app does not offer them yet.
+ * The contest subjects the server takes (03 §3.12): a passenger contests a `passenger_no_show`, a driver a
+ * `driver_no_show` or, since B38c part 2b-1, the trip's `late_arrival` mark. `payment` (X6) is refused as
+ * `not_available` until its step lands, so the app does not offer it yet.
  */
-export const CONTEST_SUBJECTS = ['passenger_no_show', 'driver_no_show'] as const;
+export const CONTEST_SUBJECTS = ['passenger_no_show', 'driver_no_show', 'late_arrival'] as const;
 export type ContestSubject = (typeof CONTEST_SUBJECTS)[number];
 
 /** M41's reasons for the two no-show subjects (03 §3.12; the server refuses any other code). */
@@ -24,7 +24,16 @@ export const CONTEST_REASON_CODES = [
   'app_or_gps_error',
   'other',
 ] as const;
-export type ContestReasonCode = (typeof CONTEST_REASON_CODES)[number];
+
+/** M41's reasons for the late-arrival subject (05 M41; the server refuses the no-show codes for it). */
+export const LATE_CONTEST_REASON_CODES = [
+  'accident_or_emergency',
+  'road_closure',
+  'police_check',
+  'other',
+] as const;
+export type ContestReasonCode =
+  (typeof CONTEST_REASON_CODES)[number] | (typeof LATE_CONTEST_REASON_CODES)[number];
 
 const seatIds = z.array(z.uuid()).max(8);
 const bookingStatus = z.enum(BOOKING_STATUSES);

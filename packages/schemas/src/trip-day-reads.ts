@@ -79,7 +79,13 @@ export interface WrapUpBooking {
   status: BookingStatus;
   arrival: { at: string; source: ArrivalSource } | null;
   /** The late-arrival mark (B38c); null until then. */
-  late: { minutes: number; mark: boolean; contestUntil: string | null } | null;
+  late: {
+    minutes: number;
+    mark: boolean;
+    /** The mark's state: null when the seat carries no mark (or a server that does not say). */
+    markStatus: 'pending' | 'disputed' | 'confirmed' | null;
+    contestUntil: string | null;
+  } | null;
   /** The seat's no-show mark: who earned it (`by`), when, its contest window and its state. */
   noShow: {
     by: 'driver' | 'passenger';
@@ -103,7 +109,13 @@ const wrapUpBooking = z.object({
   status: z.enum(BOOKING_STATUSES),
   arrival: z.object({ at: instant, source: z.enum(ARRIVAL_SOURCES) }).nullable(),
   late: z
-    .object({ minutes: z.int().min(0), mark: z.boolean(), contest_until: instant.nullable() })
+    .object({
+      minutes: z.int().min(0),
+      mark: z.boolean(),
+      // B38c part 2b-1; a voided mark is not sent (the read leaves it out), so only these three.
+      mark_status: z.enum(['pending', 'disputed', 'confirmed']).nullish(),
+      contest_until: instant.nullable(),
+    })
     .nullable(),
   no_show: z
     .object({
@@ -148,7 +160,12 @@ export function parseTripWrapUp(answer: unknown): TripWrapUp | null {
       late:
         b.late === null
           ? null
-          : { minutes: b.late.minutes, mark: b.late.mark, contestUntil: b.late.contest_until },
+          : {
+              minutes: b.late.minutes,
+              mark: b.late.mark,
+              markStatus: b.late.mark_status ?? null,
+              contestUntil: b.late.contest_until,
+            },
       noShow:
         b.no_show === null
           ? null
