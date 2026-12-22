@@ -61,6 +61,7 @@ export function createArrivalDetector(target: ArrivalTarget): ArrivalDetector {
   let streak: Streak | undefined;
   let lastSure: { at: Point; ts: number } | undefined;
   let teleport = false;
+  let jumpRef: { at: Point; ts: number } | undefined;
   let mocked = false;
   let fired = false;
 
@@ -91,15 +92,16 @@ export function createArrivalDetector(target: ArrivalTarget): ArrivalDetector {
       // a repeated fix, or one that arrives out of order, is not a new one
       if (lastSure !== undefined && fix.timestamp <= lastSure.ts) return null;
       const here = { latitude: fix.latitude, longitude: fix.longitude };
-      if (lastSure !== undefined) {
-        // Over 5 s or more, two fixes each sure to 50 m cannot be 55 m/s apart by noise alone (100 m / 5 s is 20 m/s);
-        // closer together they cannot be judged.
-        const seconds = (fix.timestamp - lastSure.ts) / 1000;
-        if (
-          seconds >= TELEPORT_MIN_GAP_S &&
-          distanceM(lastSure.at, here) / seconds > TELEPORT_SPEED_MS
-        ) {
-          teleport = true;
+      // The jump rule compares with a reference fix that moves on only once a pair is judged (5 s or more apart), so a
+      // stream of fixes a second apart is judged over the first 5 s, never skipped for good. Over 5 s, two fixes each
+      // sure to 50 m cannot read 55 m/s apart by noise alone (100 m / 5 s is 20 m/s).
+      if (jumpRef === undefined) {
+        jumpRef = { at: here, ts: fix.timestamp };
+      } else {
+        const seconds = (fix.timestamp - jumpRef.ts) / 1000;
+        if (seconds >= TELEPORT_MIN_GAP_S) {
+          if (distanceM(jumpRef.at, here) / seconds > TELEPORT_SPEED_MS) teleport = true;
+          jumpRef = { at: here, ts: fix.timestamp };
         }
       }
       lastSure = { at: here, ts: fix.timestamp };

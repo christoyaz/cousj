@@ -201,6 +201,16 @@ describe('createArrivalDetector (04 §6.1)', () => {
   });
 
   describe('flags and bad input', () => {
+    it('flags a jump in a stream of fixes a second apart (iOS asks for no time interval)', () => {
+      // 20 s at 6 km, then a jump to the campus, parked: every gap is 1 s
+      const far = Array.from({ length: 20 }, (_, i) => fix(6000, i));
+      const near = Array.from({ length: 70 }, (_, i) => fix(100, 20 + i));
+      expect(run([...far, ...near]).events[0]?.evidence.teleportSeen).toBe(true);
+      // and an honest drive at 8 m/s, a fix a second, is not flagged
+      const drive = Array.from({ length: 80 }, (_, i) => fix(600 - 8 * i, i));
+      expect(run(drive).events[0]?.evidence.teleportSeen).toBe(false);
+    });
+
     it('does not judge two fixes 1 s apart for a jump, however far apart they read', () => {
       const noisy = [fix(100, 0, { accuracy: 45 }), fix(160, 1, { accuracy: 45 }), fix(160, 62)];
       expect(run(noisy).events[0]?.evidence.teleportSeen).toBe(false);
