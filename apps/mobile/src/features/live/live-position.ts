@@ -12,6 +12,10 @@ export interface Fix {
   heading: number | null;
   /** Milliseconds since the epoch. */
   timestamp: number;
+  /** Android's mock flag; read by the arrival detector only, never sent (04 §5.4: no mock flag on the wire). */
+  mocked?: boolean;
+  /** Metres per second; null or negative when the platform has none (iOS reports a negative speed when invalid). */
+  speed?: number | null;
 }
 
 // The wire shape lives in @cousj/schemas, so the sender (api-client) and the watcher parse the same one.

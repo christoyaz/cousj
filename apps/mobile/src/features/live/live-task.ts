@@ -11,6 +11,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import { appI18n } from '../../lib/i18n';
 import { getSupabase } from '../../lib/supabase';
+import type { ArrivalDetector, ArrivalEvent } from './arrival-detector';
 import { buildPos, createThrottle, type Fix, type LiveEta, type Throttle } from './live-position';
 
 /** The one task name; the task is defined once, below, at module scope (04 §5.3). */
@@ -26,6 +27,14 @@ export interface LiveSession {
   sessionId: string;
   topic: string;
   startMaskM?: number;
+  /** B38c: the campus arrival detector fed by every fix while sharing; `onArrival` is called once it confirms. */
+  arrival?: ArrivalWatch;
+}
+
+/** The detector the task feeds (04 §6.1) and who hears of its event. Held by the task, not by the session copy a switch makes. */
+export interface ArrivalWatch {
+  detector: ArrivalDetector;
+  onArrival: (event: ArrivalEvent) => void;
 }
 
 /** What the task takes from outside, so tests need no phone and no network. */
@@ -40,6 +49,7 @@ export interface LiveTaskPorts {
 interface Active {
   session: LiveSession;
   ports: LiveTaskPorts;
+  arrival: ArrivalWatch | undefined;
   throttle: Throttle;
   channel: LiveChannel | undefined;
   seq: number;
@@ -158,13 +168,32 @@ function toFix(location: unknown): Fix | undefined {
     accuracy: typeof c.accuracy === 'number' ? c.accuracy : null,
     heading: typeof c.heading === 'number' ? c.heading : null,
     timestamp: typeof l?.timestamp === 'number' ? l.timestamp : 0,
+    mocked: l?.mocked === true,
+    speed: typeof c.speed === 'number' ? c.speed : null,
   };
+}
+
+/**
+ * The arrival detector sees every fix, before and apart from the throttle (04 §6.1): the throttle decides what is
+ * sent, the detector what the car is doing. A fault of the detector or of whoever hears the event is nobody's business
+ * but its own: the position goes out all the same.
+ */
+function watchArrival(current: Active, fix: Fix): void {
+  const watch = current.arrival;
+  if (watch === undefined || active !== current) return;
+  try {
+    const event = watch.detector.consider(fix, Date.now());
+    if (event !== null) watch.onArrival(event);
+  } catch {
+    // nothing is logged: a fix holds a coordinate
+  }
 }
 
 /** Hands the fixes to the one queue, so two sends never open the channel twice; a failed send never blocks it. */
 function enqueue(current: Active, locations: unknown[]): Promise<void> {
   for (const fix of locations.map(toFix)) {
     if (fix === undefined) continue;
+    watchArrival(current, fix);
     current.queue = current.queue.then(() => send(current, fix)).catch(() => undefined);
   }
   return current.queue;
@@ -211,6 +240,7 @@ export async function startLiveSharing(
   const current: Active = {
     session: { ...session }, // a copy: the topic checked above is the topic used
     ports,
+    arrival: session.arrival,
     throttle: createThrottle({ startMaskM: session.startMaskM }),
     channel,
     seq: 0,
