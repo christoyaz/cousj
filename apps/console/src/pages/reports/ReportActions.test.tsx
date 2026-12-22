@@ -5,6 +5,7 @@
 // reason. Queried by role and name (09 §4.10).
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { ConsoleClient } from '../../api/client';
 import { ReportDetailPage } from './ReportDetailPage';
 import { fakeClient, ok, refused, renderPage, type Answer, type Call } from './testing';
 
@@ -90,6 +91,7 @@ function setup(
   const { client, calls } = fakeClient((call) => {
     if (call.name === 'admin_whoami') return ok(whoami(roles));
     if (call.name === 'admin_get_report') return ok(current);
+    if (call.name === 'admin_entity_audit') return ok([]);
     // The Warn section (ReportSanction) reads the member for a report in review; these tests are about the Decide panel.
     if (call.name === 'admin_get_user') return ok(MEMBER);
     if (call.name === 'admin_preview_sanction') return ok(PREVIEW);
@@ -149,8 +151,39 @@ describe('Take and Release', () => {
       { name: 'admin_assign_report', args: { p_report_id: ID, p_assignee: ME.user_id } },
     ]);
     expect(calls.filter((c) => c.name === 'admin_get_report')).toHaveLength(2);
+    // The Audit trail block is read again with the report, so the step shows in it.
+    await waitFor(() =>
+      expect(calls.filter((c) => c.name === 'admin_entity_audit')).toHaveLength(2),
+    );
     expect(await button('Release')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Take' })).toBeNull();
+  });
+
+  it('does not hold Release while the Audit trail is read again', async () => {
+    let current = report('open', null);
+    let auditReads = 0;
+    const client = {
+      rpc: (name: string) => ({
+        abortSignal: () => {
+          if (name === 'admin_entity_audit') {
+            auditReads += 1;
+            // The first read answers; every later one never does, as a slow server would.
+            return auditReads === 1
+              ? Promise.resolve(ok([]))
+              : new Promise<Answer>(() => undefined);
+          }
+          if (name === 'admin_whoami') return Promise.resolve(ok(whoami(['moderator'])));
+          if (name === 'admin_get_report') return Promise.resolve(ok(current));
+          current = report('in_review', ME);
+          return Promise.resolve(ok({ ...current }));
+        },
+      }),
+    } as unknown as ConsoleClient;
+    renderPage(client, routes, `/reports/${ID}`);
+    fireEvent.click(await button('Take'));
+    const release = await button('Release');
+    await waitFor(() => expect((release as HTMLButtonElement).disabled).toBe(false));
+    expect(auditReads).toBe(2);
   });
 
   it('releases a report the moderator holds, with a null assignee', async () => {
@@ -308,6 +341,7 @@ describe('when the report changes under the page', () => {
     const { client, calls } = fakeClient((call) => {
       if (call.name === 'admin_whoami') return ok(whoami(['admin']));
       if (call.name === 'admin_get_report') return ok(current);
+      if (call.name === 'admin_entity_audit') return ok([]);
       current = report('escalated', ME); // another moderator escalated it first
       return refused('invalid_state', 409);
     });

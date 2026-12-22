@@ -43,8 +43,10 @@ function actionsFor(status: ReportDetail['status'], admin: boolean): readonly Ac
 function useRefresh(reportId: string) {
   const queryClient = useQueryClient();
   return async () => {
+    // The Audit trail (['report', id, 'audit']) is re-read too, but nothing waits for it: a slow trail must not hold a button.
+    void queryClient.invalidateQueries({ queryKey: ['report', reportId, 'audit'] });
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['report', reportId] }),
+      queryClient.invalidateQueries({ queryKey: ['report', reportId], exact: true }),
       queryClient.invalidateQueries({ queryKey: ['reports'] }),
     ]);
   };
