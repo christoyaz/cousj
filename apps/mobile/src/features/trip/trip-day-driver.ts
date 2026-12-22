@@ -30,11 +30,18 @@ export interface NextStop {
   here: DayButton;
   /**
    * The code field and « Board by code » are offered: with « I'm here », from the same instant, for a seat still
-   * waiting (03 BK-5: the server refuses a code before the pickup − 15 min). The server would also take a code for a
-   * seat the passenger marked on board, but the seat read does not say whether that seat was boarded by code, so
-   * a boarded seat leaves the peek (owed: a flag on the driver's seats).
+   * waiting (03 BK-5: the server refuses a code before the pickup − 15 min), and for a seat the passenger marked on
+   * board while the server's `codeState` for it is still `open` (it then takes the driver's code, and only a seat
+   * boarded by code earns the passenger the mark, DL-19).
    */
   code: boolean;
+  /** The server closed the code for this seat (five wrong codes, or the driver boarded it without): « Picked up without code ». */
+  codeLocked: boolean;
+  /**
+   * The seat is one the passenger boarded and only the code is left: the driver may leave it (« Not now »), since
+   * nothing else is owed there and the next stop must not wait for a code nobody types.
+   */
+  codeSkippable: boolean;
   absent: DayButton;
   /** When « Absent » opens, for its "Absent · 07:46" label. */
   absentOpensAt: Date | null;
@@ -79,7 +86,15 @@ function row(stop: TripStop, n: number | null): DayStop {
 const needsDriver = (seat: DriverTripSeat): boolean =>
   seat.status === 'confirmed' || seat.status === 'driver_no_show';
 
-export function driverDay(trip: DriverTrip, now: Date): DriverDay {
+/**
+ * `skipped` are the booked seats the driver left with « Not now »: a seat the passenger boarded, with its code still
+ * open, holds its stop in the peek (so the code can be typed) until the code is used, locked or skipped.
+ */
+export function driverDay(
+  trip: DriverTrip,
+  now: Date,
+  skipped: ReadonlySet<string> = new Set(),
+): DriverDay {
   const ordered = [...trip.stops].sort((a, b) => a.seq - b.seq);
   let pickups = 0;
   const people = ordered
@@ -91,9 +106,13 @@ export function driverDay(trip: DriverTrip, now: Date): DriverDay {
   // server) the stop's own status is all there is.
   const seatsAt = (seq: number) => trip.seats.filter((s) => s.pickupSeq === seq);
   // At a stop shared by two seats, the one not reached yet comes first.
+  // A seat the passenger boarded still waits for the driver's code while it is open (and not left with « Not now »).
+  const codeOnly = (s: DriverTripSeat) =>
+    s.status === 'boarded' && s.codeState === 'open' && !skipped.has(s.bookingId);
   const waiting = (seq: number) =>
     seatsAt(seq).find((s) => s.status === 'confirmed' && s.atPickupAt === null) ??
-    seatsAt(seq).find(needsDriver);
+    seatsAt(seq).find(needsDriver) ??
+    seatsAt(seq).find(codeOnly);
   const actionable = people.filter(
     ({ stop }) => stop.kind !== 'pickup' || seatsAt(stop.seq).length === 0 || waiting(stop.seq),
   );
@@ -126,8 +145,15 @@ export function driverDay(trip: DriverTrip, now: Date): DriverDay {
                   verified: seat.rider.verified,
                 },
           here,
-          code: open && (here === 'ready' || here === 'done'),
-          absent: seat === undefined ? 'none' : button(seat.absentOpensAt),
+          code:
+            open &&
+            seat !== undefined &&
+            (here === 'ready' || here === 'done' || (seat.status === 'boarded' && codeOnly(seat))),
+          codeLocked: seat?.codeState === 'locked',
+          codeSkippable: seat !== undefined && seat.status === 'boarded',
+          // A boarded seat has no « Absent »: the passenger is in the car (a driver's « Absent » there is a contest).
+          absent:
+            seat === undefined || seat.status === 'boarded' ? 'none' : button(seat.absentOpensAt),
           absentOpensAt: seat === undefined ? null : new Date(seat.absentOpensAt),
         };
   const live = trip.seats.some((s) => LIVE.has(s.status));
