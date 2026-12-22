@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(98);
+select plan(99);
 set local search_path = "$user", public, extensions;
 -- The fixtures are written by hand below (as the owner), past the triggers; the reads run with them on again.
 set local session_replication_role = replica;
@@ -95,7 +95,7 @@ values
    pg_temp.uid('U-DRV'), now() - interval '50 minutes', '{}', '{}'),
   ('a2800000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000001', 'absent_marked', 'driver_tap',
    pg_temp.uid('U-DRV'), now() - interval '40 minutes', '{}', '{}'),
-  ('a2800000-0000-4000-8000-000000000001', null, 'arrived', 'driver_tap', pg_temp.uid('U-DRV'),
+  ('a2800000-0000-4000-8000-000000000001', null, 'arrived', 'geofence', pg_temp.uid('U-DRV'),
    now() - interval '20 minutes', array['too_early']::public.arrival_flag[],
    '{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 30, "live_share": true, "app_version": "1.0.0"}'),
   ('a2800000-0000-4000-8000-000000000002', null, 'interrupted', 'driver_tap', pg_temp.uid('U-DRV'),
@@ -250,6 +250,8 @@ select is((select dto from d1) #>> '{timeline,0,source}', 'system', 'the accepta
 select is((select dto from d1) #> '{timeline,3,evidence}', '{"dwell_s": 30, "acc_bucket": "le20", "dist_bucket": "le150"}'::jsonb,
   'the evidence keeps its three buckets and drops the rest');
 select is((select dto from d1) #>> '{timeline,3,flags}', '["too_early"]', 'the flags are shown');
+select is((select dto from d1) #>> '{timeline,3,source}', 'driver',
+  'a geofence event is the driver''s phone''s: its source reads driver, not system (B38c part 2a)');
 select is((select dto from d1) #>> '{at_pickup_before_absent}', 'true', '« I''m here » came before « Absent »');
 select ok((select dto::text from d1) !~ '@' and (select dto::text from d1) !~* '(email|actor|lat"|lng"|point|badge)',
   'the detail holds no e-mail, actor id, coordinate or role');

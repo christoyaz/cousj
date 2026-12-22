@@ -46,10 +46,10 @@ select is(private.rls_trip_passenger('a2800000-0000-4000-8000-000000000001'), fa
   'U-REQ, a pending requester: false');
 reset role;
 
--- 2. The table (02 §6.10.2), late_by_s left to B38c.
+-- 2. The table (02 §6.10.2); late_by_s since B38c part 2a.
 select columns_are('public', 'arrival_events', array['id', 'trip_id', 'booking_id', 'kind', 'source', 'actor_id',
-  'client_event_id', 'client_ts', 'received_at', 'effective_ts', 'flags', 'evidence'],
-  'the columns of 02 §6.10.2 but late_by_s (B38c)');
+  'client_event_id', 'client_ts', 'received_at', 'effective_ts', 'flags', 'evidence', 'late_by_s'],
+  'the columns of 02 §6.10.2');
 select is((select string_agg(a.attname || '=' || c.confdeltype::text, ',' order by a.attname)
     from pg_catalog.pg_constraint as c
     join pg_catalog.pg_attribute as a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
@@ -60,7 +60,9 @@ select col_default_is('public', 'arrival_events', 'flags', '{}'::text, 'flags de
 -- 3. T-GEO-1: no coordinate can be stored.
 select is((select count(*)::int from information_schema.columns as c
     where c.table_schema = 'public' and c.table_name = 'arrival_events'
-      and (c.udt_name in ('geography', 'geometry') or c.column_name ~ '^(lat|lng|lon|coord)')), 0,
+      and (c.udt_name in ('geography', 'geometry')
+        -- late_by_s (B38c part 2a) is seconds late, not a latitude: the one name the pattern's lat prefix catches
+        or (c.column_name ~ '^(lat|lng|lon|coord)' and c.column_name <> 'late_by_s'))), 0,
   'T-GEO-1: no geography or geometry column, no lat, lng, lon or coord column');
 
 -- 4. T-EVID-1: the evidence keeps to its buckets, so no key can carry a coordinate.
@@ -76,13 +78,14 @@ select lives_ok($$ select pg_temp.ev('arrived', 'passenger_tap', null,
 
 -- 5. The kind and source lists, narrowed to B38's writers; auto_closed comes from cron and only from cron.
 select throws_ok(format($$ select pg_temp.ev(%L, %L) $$, v.kind, v.source), '23514', null, v.why)
-from (values ('departed', 'driver_tap', 'departed waits for B38c'), ('admin_resolved', 'driver_tap',
+from (values ('admin_resolved', 'driver_tap',
     'admin_resolved waits for B42'), ('arrived', 'admin', 'the admin source waits for B42'), ('auto_closed', 'driver_tap', 'auto_closed only from cron'),
     ('at_pickup', 'cron', 'and cron writes only auto_closed')) as v (kind, source, why);
 select lives_ok($$ select pg_temp.ev('auto_closed', 'cron', 'a3300000-0000-4000-8000-000000000001') $$,
   'an auto-close from cron is accepted');
 
 select lives_ok($$ select pg_temp.ev('arrived', 'geofence', null) $$, 'the geofence source is accepted since B38c');
+select lives_ok($$ select pg_temp.ev('departed', 'driver_tap', null) $$, 'the departed kind is accepted since B38c part 2a');
 
 -- 6. effective_ts: a device clock ahead of the server is not trusted; one behind it is.
 select pg_temp.ev('boarded', 'driver_tap', 'a3300000-0000-4000-8000-000000000001', '{}', null, now() + interval '1 hour');

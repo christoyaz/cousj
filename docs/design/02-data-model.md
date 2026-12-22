@@ -1437,7 +1437,7 @@ create policy live_sessions_select on public.live_sessions for select to authent
 | `source` | text | no | — | `in ('driver_tap','geofence','passenger_tap','cron','admin')`; CHECK `(kind = 'auto_closed') = (source = 'cron')` |
 | `actor_id` | uuid | yes | null | **no FK**; null for `cron` |
 | `client_event_id` | uuid | yes | null | offline replay key |
-| `client_ts` | timestamptz | yes | null | device time, not trusted |
+| `client_ts` | timestamptz | yes | null | device time, not trusted; *as built B38c part 2a:* null when `report_arrival` did not believe it (received more than `arrival.client_ts_trust_s` after the stamp), then `effective_ts` is `received_at` |
 | `received_at` | timestamptz | no | now() | contest windows start here |
 | `effective_ts` | timestamptz | no | generated | `generated always as (least(coalesce(client_ts, received_at), received_at)) stored` |
 | `flags` | arrival_flag[] | no | `'{}'` | |
