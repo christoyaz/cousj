@@ -10,7 +10,7 @@ circle). Closing refuses `last_active_campus` (every active campus is locked fir
 `trips`, `series`, `pins`: a trip not yet ended, an active series, an open pin). One `campus.create` or
 `campus.update` audit row holds `{field: [before, after]}` for the changed fields only. `admin_list_campuses()` is
 re-created through the same row builder (`private.campus_json`) so it returns `updated_at` too. The places calls (gates,
-`gate_too_far`) and the page follow. Proven by `78-admin-upsert-campus.test.sql` (46 checks), `77` (17) and the generated
+`gate_too_far`) and the page follow. Proven by `78-admin-upsert-campus.test.sql` (48 checks), `77` (17) and the generated
 matrix test.
 
 Notes as built: the database refuses a coordinate in an audit diff (`private.diff_ok`, 08 §13.4), though 06 §5.6 would

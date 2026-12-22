@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(46);
+select plan(48);
 set local search_path = "$user", public, extensions;
 -- The fixtures below are written by hand as the owner, past the triggers; the calls run with them on again.
 set local session_replication_role = replica;
@@ -116,6 +116,8 @@ select is(pg_temp.why(pg_temp.save(pg_temp.new_campus('{"code": "C1"}'))), 'inva
 select is(pg_temp.why(pg_temp.save(pg_temp.new_campus('{"code": "ABCDEFG-H"}'))), 'invalid_input:code:format', 'a code the CHECK refuses (ABCDEFG-H)');
 select is(pg_temp.why(pg_temp.save(pg_temp.new_campus('{"code": "CST"}'))), 'invalid_input:code:duplicate', 'a code already used');
 select is(pg_temp.why(pg_temp.save(pg_temp.new_campus('{"code": "MXG", "name": "ab"}'))), 'invalid_input:name:text_3_to_120', 'a name under 3 characters');
+select is(pg_temp.why(pg_temp.save(pg_temp.new_campus('{"code": "MXP", "name": "  padded name"}'))), 'invalid_input:name:text_3_to_120', 'a name that starts with a space');
+select is(pg_temp.why(pg_temp.save(pg_temp.new_campus('{"code": "MXQ", "address": " "}'))), 'invalid_input:address:text_1_to_200', 'a blank address');
 select is(pg_temp.why(pg_temp.save(pg_temp.new_campus('{"code": "MXH", "short_name": "x"}'))), 'invalid_input:short_name:text_2_to_40', 'a short name under 2 characters');
 select is(pg_temp.why(pg_temp.save(pg_temp.new_campus('{"code": "MXI", "aliases": ["AA","BB","CC","DD","EE","FF"]}'))), 'invalid_input:aliases:at_most_5', 'a sixth alias');
 select is(pg_temp.why(pg_temp.save(pg_temp.new_campus(jsonb_build_object('code', 'MXJ', 'aliases', jsonb_build_array(repeat('a', 41)))))), 'invalid_input:aliases:text_2_to_40', 'an alias over 40 characters');

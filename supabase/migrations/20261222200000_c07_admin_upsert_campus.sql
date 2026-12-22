@@ -13,8 +13,9 @@
 --     cancelled, lapsed or completed), an active series or an open live pin. Both are 409.
 --     Known limit: publish_trip and the pin call read campuses.active without a lock, so a trip written in the same
 --     instant as a close can land on the closed campus; it then runs as any trip of a closed campus does (06 §9.7).
---     Opening, or closing a campus with none of these, always works. Every active campus is locked first, so two admins
+--     Opening, or closing a campus with none of these, always works. A closing locks every active campus first, so two admins
 --     cannot close the last two at once.
+--     (Text is kept as typed but may not start or end with a space. The 200 vertices count the closing point of the ring.)
 --   * The audit diff is {field: [before, after]} for the changed fields only. The database refuses a diff that holds a
 --     coordinate (private.diff_ok, 08 §13.4; 06 §5.6 would allow a campus's), so a move of the reference point is logged
 --     as reference_point_moved_m [null, metres] and the outline as outline [before, after] in {outline, fallback,
@@ -224,8 +225,11 @@ begin
     end if;
   end loop;
   v_create := not (p_campus ? 'id');
-  -- Every active campus is locked first (in id order), so two closings cannot both see another open campus.
-  perform 1 from public.campuses as c where c.active order by c.id for update;
+  -- A closing locks every active campus first (in id order), so two closings cannot both see another open campus; a save
+  -- that closes nothing takes only its own row, which keeps it out of the way of the jobs that write trips.
+  if p_campus -> 'active' = 'false'::jsonb then
+    perform 1 from public.campuses as c where c.active order by c.id for update;
+  end if;
 
   if v_create then
     if p_expected_updated_at is not null then
@@ -274,20 +278,20 @@ begin
   end if;
   if p_campus ? 'name' then
     if jsonb_typeof(p_campus -> 'name') is distinct from 'string' or char_length(p_campus ->> 'name') < 3
-       or not private.is_clean_text(p_campus ->> 'name', 120) then
+       or p_campus ->> 'name' <> btrim(p_campus ->> 'name') or not private.is_clean_text(p_campus ->> 'name', 120) then
       perform private.invalid_input('name', 'text_3_to_120');
     end if;
     v_name := p_campus ->> 'name';
   end if;
   if p_campus ? 'short_name' then
     if jsonb_typeof(p_campus -> 'short_name') is distinct from 'string' or char_length(p_campus ->> 'short_name') < 2
-       or not private.is_clean_text(p_campus ->> 'short_name', 40) then
+       or p_campus ->> 'short_name' <> btrim(p_campus ->> 'short_name') or not private.is_clean_text(p_campus ->> 'short_name', 40) then
       perform private.invalid_input('short_name', 'text_2_to_40');
     end if;
     v_short := p_campus ->> 'short_name';
   end if;
   if p_campus ? 'address' then
-    if jsonb_typeof(p_campus -> 'address') is distinct from 'string' or not private.is_clean_text(p_campus ->> 'address', 200) then
+    if jsonb_typeof(p_campus -> 'address') is distinct from 'string' or p_campus ->> 'address' <> btrim(p_campus ->> 'address') or not private.is_clean_text(p_campus ->> 'address', 200) then
       perform private.invalid_input('address', 'text_1_to_200');
     end if;
     v_address := p_campus ->> 'address';
@@ -299,7 +303,7 @@ begin
     v_aliases := '{}';
     for v_text in select e #>> '{}' from jsonb_array_elements(p_campus -> 'aliases') as e
       where jsonb_typeof(e) = 'string' loop
-      if char_length(v_text) < 2 or not private.is_clean_text(v_text, 40) then
+      if char_length(v_text) < 2 or v_text <> btrim(v_text) or not private.is_clean_text(v_text, 40) then
         perform private.invalid_input('aliases', 'text_2_to_40');
       end if;
       v_aliases := v_aliases || v_text;
