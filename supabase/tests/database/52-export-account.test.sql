@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(59);
+select plan(60);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -231,6 +231,14 @@ select is(
 select is(jsonb_array_length(pg_temp.data('U-REQ') -> 'staff_access'), 2,
   'another member''s export lists only the reads of their own data (a view and a search)');
 select is(jsonb_array_length(pg_temp.data('U-PAST') -> 'staff_access'), 0, 'a member nobody read has none');
+
+-- A passenger the driver blocked no longer sees the trip's contest, in the app or in the export.
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC'));
+select is(
+  (select count(*)::int from jsonb_array_elements(pg_temp.data('U-ACC') -> 'disputes') as d
+   where d ->> 'dispute_id' = 'a3800000-0000-4000-8000-0000000000d2'),
+  0, 'a trip-level contest is not in the export of a passenger the driver blocked');
+delete from public.blocks where blocker_id = pg_temp.uid('U-DRV') and blocked_id = pg_temp.uid('U-ACC');
 
 -- The staff read of the trip-level contest: listed for a party, not for a member who left the trip.
 select private.audit(pg_temp.uid('MOD'), 'dispute.view', 'dispute', 'a3800000-0000-4000-8000-0000000000d2');
