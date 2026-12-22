@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(58);
+select plan(62);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -172,6 +172,13 @@ select is(private.job_privacy_retention(now()), 1, 'with the exports step failin
 select is((select r.error from private.job_runs as r where r.job = 'privacy-retention'), 'retention_exports: P0001',
   'and the run names the exports step');
 drop trigger t_refuse_exports on public.data_exports;
+-- The counters step gets the wrapper's p_now too: a key that is due only 11 days from now goes with p_now, not now().
+insert into private.idempotency_keys (user_id, key, rpc, args_hash, response)
+values (pg_temp.uid('U-ACC'), 'f5600000-0000-4000-8000-0000000000a5', 'r', repeat('0', 64), '{}');
+select private.job_privacy_retention(now() + interval '8 days');
+select is((select count(*) from private.idempotency_keys as k where k.key = 'f5600000-0000-4000-8000-0000000000a5'), 0::bigint,
+  'the counters step is given the wrapper''s p_now (a key made now is 8 days old then)');
+
 
 -- 7. What the file sweep keeps: the paths of exports that are ready and not yet due (service role only; the matrix
 -- proves who may execute it).
@@ -209,6 +216,30 @@ delete from private.job_runs where job = 'export-sweep';
 select is(private.job_export_sweep(now()), 1, 'with a file 26 hours old that no ready export names the wake is still queued');
 select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), 'files_overdue',
   'and the run says files are overdue, with no name');
+-- Not overdue, whatever their age: a file of another bucket, of an export that is ready and due only later, and of
+-- a ready export. Overdue: the file of an expired export, and that of a ready export that is due at p_now.
+update storage.objects set created_at = now() where bucket_id = 'exports' and name like '%/f5700000-%'; -- storage refuses a DELETE
+select pg_temp.put('e4300000-0000-4000-8000-0000000000f2', 'expired', interval '-1 day');
+select pg_temp.put('e4300000-0000-4000-8000-0000000000f3', 'ready', interval '5 hours');
+insert into storage.buckets (id, name) values ('b43-other', 'b43-other');
+insert into storage.objects (bucket_id, name, created_at) values
+  ('b43-other', pg_temp.uid('U-ACC')::text || '/old.jpg', now() - interval '100 hours'),
+  ('exports', pg_temp.uid('U-ACC')::text || '/e4300000-0000-4000-8000-0000000000f3.zip', now() - interval '100 hours');
+delete from private.job_runs where job = 'export-sweep';
+select private.job_export_sweep(now());
+select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), null,
+  'a file of another bucket, and the file of a ready export that is not due, are not overdue');
+insert into storage.objects (bucket_id, name, created_at)
+values ('exports', pg_temp.uid('U-ACC')::text || '/e4300000-0000-4000-8000-0000000000f2.zip', now() - interval '27 hours');
+delete from private.job_runs where job = 'export-sweep';
+select private.job_export_sweep(now());
+select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), 'files_overdue',
+  'the file of an expired export is overdue');
+update storage.objects set created_at = now() where name like '%f2.zip';
+delete from private.job_runs where job = 'export-sweep';
+select private.job_export_sweep(now() + interval '6 hours');
+select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), 'files_overdue',
+  'and so is the file of a ready export once it is due at p_now');
 select is(private.job_export_sweep(now() - interval '1 minute'), 1, 'a minute earlier the clock is p_now');
 select is((select count(*) from private.job_runs as r where r.job = 'export-sweep' and r.error is null), 1::bigint,
   'and at that clock the same file is 1 minute short of overdue (26 h boundary honours p_now)');

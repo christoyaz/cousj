@@ -191,7 +191,7 @@ comment on function private.job_purge_counters(timestamptz) is
 comment on function private.job_privacy_retention(timestamptz) is
   'B43 part 7, 03 §6: the nightly privacy-retention job; each sub-step in its own block, one job_runs row.';
 comment on function private.job_export_sweep(timestamptz) is
-  'B43 part 7, 01 §11: the hourly wake of export-sweep; a wake that cannot be queued is an error in job_runs.';
+  'B43 part 7, 01 §11: the hourly wake of export-sweep; a wake that cannot be queued, or a file of the exports bucket over 26 h old that no ready export names, is an error in job_runs.';
 comment on function svc.export_sweep_keep() is
   'B43 part 7, 01 §11: the paths of the exports that are ready and not due; export-sweep deletes every other file of the exports bucket.';
 
