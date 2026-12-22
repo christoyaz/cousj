@@ -4,6 +4,7 @@
 // same bytes. It writes only the tables already on main: the rides (requests, bookings, chats) are tools/seed/seed-rides.ts,
 // the weekly series and the drivers' live-location consent tools/seed/seed-series.ts, the reports and the contest
 // tools/seed/seed-safety.ts, and the rest of 02 §14.4 arrives with its steps. Prints the script with `node tools/seed/seed.ts --now <iso>`.
+import { createHash } from 'node:crypto';
 import { read } from '../checks/lib/repo.ts';
 import { ridesSql } from './seed-rides.ts';
 import { safetySql } from './seed-safety.ts';
@@ -44,6 +45,14 @@ interface TripSpec {
   passengers: string[];
 }
 
+type PlaceKind = 'landmark' | 'highway_exit' | 'meeting_point';
+interface PlaceSpec {
+  name: string;
+  kind: PlaceKind;
+  locality: string;
+  district: string;
+}
+
 interface DemoData {
   states: Record<string, State>;
   roles: Record<string, ('admin' | 'moderator')[]>;
@@ -52,6 +61,7 @@ interface DemoData {
   blocks: [string, string][];
   campuses: Record<string, Point>;
   points: Record<string, Point>;
+  places: PlaceSpec[];
   trips: TripSpec[];
 }
 
@@ -194,6 +204,50 @@ export function haversineM([lon1, lat1]: Point, [lon2, lat2]: Point): number {
 /** The distance in km from a point to the nearest vertex of a line (the seeded lines are dense enough). */
 export function nearestKm(line: readonly Point[], point: Point): number {
   return Math.min(...line.map((vertex) => haversineM(vertex, point))) / 1000;
+}
+
+export interface DemoPlace extends PlaceSpec {
+  /** A fixed id (the same on every reset), so a place that is already there is recognised. */
+  id: string;
+  point: Point;
+}
+
+/**
+ * The common spots of the demo layer (02 §6.2.2, 05 M17): approximate public points (town centres, squares,
+ * motorway exits), each at the point the trips already use. Never a home, never a campus gate.
+ */
+export function demoPlaces(): DemoPlace[] {
+  return data.places.map((place) => {
+    const hex = createHash('md5').update(`cousj-demo-place:${place.name}`).digest('hex');
+    const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+    return { ...place, id, point: pointOf(place.name, data.points) };
+  });
+}
+
+/**
+ * The common spots as SQL. `public.places` is kept by the staging wipe, so a second load must add nothing: a row
+ * whose id or name is already there is left exactly as it is (never updated, never duplicated).
+ */
+export function placesSql(): string {
+  const values = rows(
+    demoPlaces().map((p) => [
+      `${lit(p.id)}::uuid`,
+      lit(p.name),
+      `${lit(p.kind)}::public.place_kind`,
+      `${pointSql(p.point)}::geography`,
+      lit(p.locality),
+      lit(p.district),
+    ]),
+  );
+  return `-- Common spots (public places only): loaded once, kept by the wipe, never overwritten.
+insert into public.places (id, name, kind, location, locality, district)
+select v.id, v.name, v.kind, v.location, v.locality, v.district
+from (values
+${values}
+) as v (id, name, kind, location, locality, district)
+where not exists (select 1 from public.places p where p.id = v.id or p.name = v.name)
+on conflict (id) do nothing;
+`;
 }
 
 /** A demo point by name (a public spot or road waypoint, never a home). */
@@ -516,6 +570,7 @@ cross join lateral (values
 ) as s (seq, kind, driver_end)
 where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[]);
 `);
+  out.push(placesSql());
   out.push(ridesSql(plan, now));
   out.push(seriesSql(plan, now));
   out.push(safetySql(plan, now));
