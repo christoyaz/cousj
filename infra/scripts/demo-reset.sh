@@ -72,20 +72,33 @@ chmod 700 "$work"
 # come back is the one failure this script cannot undo: it says so loudly and ends non-zero (a deploy brings them back).
 api_services=(auth rest functions)
 api_stopped=0
+DEMO_START_SECONDS="${COUSJ_DEMO_START_SECONDS:-300}"
+# The start runs under `timeout`, which gives it its own process group: a Ctrl-C or a hang-up of the terminal does not
+# reach it (docker compose handles INT and TERM itself and would stop), and `timeout` ends it if it never finishes (the
+# health checks of these services take up to about 150 s). Its output goes to a file, so a reader that went away
+# (a closed pipe, a dropped ssh) cannot abort it; the file is printed afterwards.
+export ENV_FILE
+export -f env_get compose log die
 cleanup() {
   local status=$?
-  # A second signal must not stop the start of the services: the clean-up ignores them, and so do its children.
+  # A clean-up that must finish: no early exit on an error, and no signal that ends it half way.
+  set +e
   trap - EXIT
-  trap '' INT TERM HUP
-  rm -rf "$work" || true
+  trap '' INT TERM HUP PIPE
+  if ((status == 143)); then
+    log 'demo-reset: interrupted: the outcome of a reset is unknown (psql may have committed): run it again, it is safe to repeat'
+  fi
   if ((api_stopped)); then
-    if compose "$release" up -d --wait --no-recreate "${api_services[@]}"; then
+    if timeout --kill-after=10 "$DEMO_START_SECONDS" bash -s -- "$release" up -d --wait --no-recreate \
+      "${api_services[@]}" >"$work/start.log" 2>&1 <<<'compose "$@"'; then
       api_stopped=0
     else
+      cat "$work/start.log" >&2
       log "demo-reset: ${api_services[*]} did not come back: start them (command in docs/runbooks/demo-reset.md) or run a deploy NOW"
       ((status != 0)) || status=1
     fi
   fi
+  rm -rf "$work"
   exit "$status"
 }
 trap cleanup EXIT
@@ -161,7 +174,8 @@ async function call(method, path, body) {
 async function files() {
   const found = [];
   const queue = [''];
-  for (let depth = 0; queue.length > 0 && depth < 1000; depth += 1) {
+  for (let visited = 0; queue.length > 0; visited += 1) {
+    if (visited > 5000) throw new Error('more than 5000 folders in the exports bucket: run the reset again');
     const prefix = queue.shift();
     for (let offset = 0; ; offset += 100) {
       const page = await call('POST', '/object/list/exports', { prefix, limit: 100, offset });

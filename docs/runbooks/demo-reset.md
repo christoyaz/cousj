@@ -37,7 +37,7 @@ The wipe and the load are one transaction: an SQL error in either rolls both bac
 
 **Sign-in and the API stop for the reset.** For a `reset` (not for `check`) the script stops GoTrue (`auth`),
 PostgREST (`rest`) and the Edge functions (`functions`) before the transaction and starts them again when it ends,
-good or bad, or when the script is interrupted. During that time (about a minute) the app on staging gets errors.
+good or bad, or when the script is interrupted (the start has its own time limit, 300 seconds, and is not stopped by a second Ctrl-C). During that time (about a minute) the app on staging gets errors.
 This keeps a request that was already on its way from writing a row for a member the wipe has just deleted (a few
 tables keep a member id with no foreign key). If they do not come back, the script says so and ends with an error:
 start them with `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml up -d --wait --no-recreate auth rest functions`, or run a deploy.
@@ -83,6 +83,8 @@ series make trips by the same job as production, and the holiday break of 24 Dec
   host that already holds demo data. After a failed `check` nothing changed (its SQL never commits): run `check` again.
 - `the demo data is loaded, but the exports bucket could not be emptied`: the database part is done and staging has
   the demo data. Run the reset again (it is safe to repeat), or empty the bucket by hand. The services were started.
+- `interrupted: the outcome of a reset is unknown`: you pressed Ctrl-C (or the connection dropped) during the reset. The
+  services were started again; the database may or may not have the new data. Run the reset again (safe to repeat).
 - `... did not come back`: see "Sign-in and the API stop" above. The data itself is as the log says.
 - The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is off. Until the
   student's real notice is published and the flag is on, the demo drivers hold no live-location consent and live

@@ -51,10 +51,23 @@ const DOCKER = [
   'fi',
   'if [[ "$1" == compose && " $* " == *" stop "* ]]; then exit "${STUB_STOP_STATUS:-0}"; fi',
   'if [[ "$1" == compose && " $* " == *" up "* ]]; then',
-  '  sleep "${STUB_UP_SLEEP:-0}"; echo "docker UP-DONE" >> "$STUB_LOG"; exit "${STUB_UP_STATUS:-0}"',
+  // Like the real docker compose, a start of a few seconds handles INT and TERM itself and stops at once.
+  '  if [[ "${STUB_UP_SLEEP:-0}" != 0 ]]; then',
+  '    "$STUB_NODE" "$(dirname "$0")/up-stub.js" || exit 130',
+  '  else echo "start progress" >&2; echo "docker UP-DONE" >> "$STUB_LOG"; fi',
+  '  exit "${STUB_UP_STATUS:-0}"',
   'fi',
   'exit 1',
 ].join('\n');
+
+// The stand-in for a slow `docker compose up`: it handles INT and TERM itself (as the real one does) and exits 130.
+const UP_STUB = `process.stderr.write('start progress\\n');
+process.on('SIGINT', () => process.exit(130));
+process.on('SIGTERM', () => process.exit(130));
+setTimeout(() => {
+  require('node:fs').appendFileSync(process.env.STUB_LOG, 'docker UP-DONE\\n');
+}, Number(process.env.STUB_UP_SLEEP) * 1000);
+`;
 
 interface Host {
   root: string;
@@ -71,6 +84,7 @@ function host(values: Record<string, string> = {}, options: { release?: boolean 
   mkdirSync(stubs);
   writeFileSync(join(stubs, 'docker'), `#!/usr/bin/env bash\n${DOCKER}\n`);
   chmodSync(join(stubs, 'docker'), 0o755);
+  writeFileSync(join(stubs, 'up-stub.js'), UP_STUB);
   const env = {
     APP_ENV: 'staging',
     PUBLIC_BASE_DOMAIN: DOMAIN,
@@ -453,50 +467,87 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     expect(steps(h)).toEqual(['generate', 'stop', 'psql', 'exports', 'start']);
   });
 
+  // The script as a child in its own process group, signalled as a whole as a terminal's Ctrl-C does (bash runs its
+  // trap once the command it waits for has ended, so that command must get the signal too).
+  function launch(h: Host, extra: Record<string, string>) {
+    const child = spawn('bash', [SCRIPT], {
+      env: {
+        ...process.env,
+        PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
+        COUSJ_ROOT: h.root,
+        STUB_LOG: join(h.root, 'calls.log'),
+        STUB_PSQL_INPUT: join(h.root, 'psql-input.sql'),
+        STUB_STORAGE_INPUT: join(h.root, 'storage-input.js'),
+        STUB_NODE: process.execPath,
+        STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
+        ...extra,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
+    });
+    let out = '';
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.on('data', (chunk: Buffer) => {
+        out += chunk.toString();
+      });
+    }
+    const exited = new Promise<number | null>((resolve) => {
+      child.once('exit', (code) => {
+        resolve(code);
+      });
+    });
+    return { child, exited, output: () => out };
+  }
+
+  async function until(done: () => boolean): Promise<void> {
+    for (let i = 0; i < 300 && !done(); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(done()).toBe(true);
+  }
+
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     for (const phase of ['in the transaction', 'while the services start'] as const) {
       it(`${signal} ${phase}: services started, no work folder`, async () => {
         const h = host();
         const during = phase === 'in the transaction';
-        const child = spawn('bash', [SCRIPT], {
-          env: {
-            ...process.env,
-            PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
-            COUSJ_ROOT: h.root,
-            STUB_LOG: join(h.root, 'calls.log'),
-            STUB_PSQL_INPUT: join(h.root, 'psql-input.sql'),
-            STUB_STORAGE_INPUT: join(h.root, 'storage-input.js'),
-            STUB_NODE: process.execPath,
-            STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
-            STUB_PSQL_SLEEP: during ? '30' : '0',
-            STUB_UP_SLEEP: during ? '0' : '3',
-          },
-          stdio: 'ignore',
-          // Its own process group, signalled as a whole as a terminal's Ctrl-C does: bash runs its trap once the
-          // command it is waiting for has ended, so that command must get the signal too.
-          detached: true,
+        const run = launch(h, {
+          STUB_PSQL_SLEEP: during ? '30' : '0',
+          STUB_UP_SLEEP: during ? '0' : '3',
         });
-        const exited = new Promise<number | null>((resolve) => {
-          child.once('exit', (code) => {
-            resolve(code);
-          });
-        });
-        const reached = during ? 'psql' : 'start';
-        for (let i = 0; i < 300 && !steps(h).includes(reached); i += 1) {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        expect(steps(h)).toContain(reached);
-        process.kill(-(child.pid ?? 0), signal);
-        const code = await exited;
-        // A signal in the transaction ends the run (143); one during the final start is ignored, so the services
-        // still come up and the run, whose data was loaded, ends as a good one.
+        await until(() => steps(h).includes(during ? 'psql' : 'start'));
+        process.kill(-(run.child.pid ?? 0), signal);
+        const code = await run.exited;
+        // A signal in the transaction ends the run (143) after the services start again; one during the final start
+        // does not reach the start (its own process group), so the services come up and the run ends as a good one.
         expect(code).toBe(during ? 143 : 0);
+        expect(run.output()).toContain(during ? 'interrupted' : 'emptying the exports bucket');
         expect(h.calls()).toContain('docker UP-DONE');
         expect(steps(h).at(-1)).toBe('start');
         expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
       }, 20000);
     }
   }
+
+  it('a reader that went away (closed pipe) does not stop the services from starting', async () => {
+    const h = host();
+    const run = launch(h, { STUB_PSQL_SLEEP: '2', STUB_UP_SLEEP: '1' });
+    await until(() => steps(h).includes('psql'));
+    run.child.stdout.destroy();
+    run.child.stderr.destroy();
+    await run.exited;
+    expect(h.calls()).toContain('docker UP-DONE');
+    expect(steps(h).at(-1)).toBe('start');
+  }, 20000);
+
+  it('a start that never finishes is ended by its time limit, loudly, and the run ends non-zero', async () => {
+    const h = host();
+    const run = launch(h, { STUB_UP_SLEEP: '60', COUSJ_DEMO_START_SECONDS: '1' });
+    const code = await run.exited;
+    expect(code).not.toBe(0);
+    expect(run.output()).toMatch(/did not come back/);
+    expect(h.calls()).not.toContain('docker UP-DONE');
+  }, 30000);
 });
 
 describe('the script that empties the exports bucket (runs inside the storage container)', () => {
