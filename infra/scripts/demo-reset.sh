@@ -161,13 +161,9 @@ log "demo-reset ($mode): wiping the members' data and loading the demo data, in 
 compose "$release" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres <"$work/all.sql" ||
   die "the wipe or the load failed (the log above says why). An error of SQL leaves the database as it was (the transaction rolls back). If the message is about Docker or the connection instead, the outcome of a reset is unknown (psql may have committed): run it again, it is safe to repeat; after a failed check nothing changed"
 
-if [[ "$mode" == reset ]]; then
-  log 'demo-reset: the demo data is loaded'
-  # The data exports of the deleted members: files in the private exports bucket, which the database wipe cannot reach.
-  # The script below runs INSIDE the storage container, which already holds the service key: no key passes through here.
-  # It goes after the commit: a failed wipe must not leave export rows with no file behind them.
-  log 'demo-reset: emptying the exports bucket'
-  compose "$release" exec -T storage node - <<'EXPORTS_JS' ||
+# Runs inside the storage container (its own service key, port 5000); the script is the quoted here-document.
+empty_exports() {
+  compose "$release" exec -T storage node - <<'EXPORTSJS'
 const base = 'http://127.0.0.1:5000';
 const key = process.env.SERVICE_KEY;
 if (!key) { console.error('no service key in the storage container'); process.exit(2); }
@@ -203,7 +199,16 @@ for (let i = 0; i < all.length; i += 100) {
 const rest = await files();
 if (rest.length > 0) throw new Error('files are still in the exports bucket');
 console.log(`exports bucket emptied (${all.length} files)`);
-EXPORTS_JS
+EXPORTSJS
+}
+
+if [[ "$mode" == reset ]]; then
+  log 'demo-reset: the demo data is loaded'
+  # The data exports of the deleted members: files in the private exports bucket, which the database wipe cannot reach.
+  # empty_exports runs INSIDE the storage container, which already holds the service key: no key passes through here.
+  # It goes after the commit: a failed wipe must not leave export rows with no file behind them.
+  log 'demo-reset: emptying the exports bucket'
+  empty_exports ||
     die 'the demo data is loaded, but the exports bucket could not be emptied (the log above says why): run the reset again, or empty it by hand'
 else
   log 'demo-reset check: the wipe and the load went through and were rolled back; nothing changed'
