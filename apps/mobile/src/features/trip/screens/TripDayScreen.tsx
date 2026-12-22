@@ -58,7 +58,9 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const [sheetHeight, setSheetHeight] = useState(0);
-  const day = driverDay(trip, now);
+  // Seats the passenger boarded whose code the driver left with « Not now » (this screen only; the server keeps it open).
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const day = driverDay(trip, now, skipped);
   const edge = tokens.layout.gutter;
   const route = useMemo(
     () => (trip.route === null ? null : decodePolyline(trip.route)),
@@ -258,13 +260,21 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
                   // a wrong answer, or the next passenger, remounts the field, so it comes back empty
                   <CodeEntry
                     key={`${next.bookingId}:${String(actions.codeMisses)}`}
-                    locked={actions.codeLocked === next.bookingId}
+                    locked={actions.codeLocked === next.bookingId || next.codeLocked}
                     busy={actions.busy}
                     onSubmit={(digits) =>
                       next.bookingId !== null && actions.code(next.bookingId, digits)
                     }
                     onWithoutCode={() =>
                       next.bookingId !== null && actions.boardWithoutCode(next.bookingId)
+                    }
+                    onSkip={
+                      next.codeSkippable
+                        ? () => {
+                            const id = next.bookingId;
+                            if (id !== null) setSkipped((was) => new Set(was).add(id));
+                          }
+                        : undefined
                     }
                   />
                 ) : null}

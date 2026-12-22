@@ -1,7 +1,8 @@
 // The driver's pickup-code entry on M36's peek (03 BK-5; DS-07): the passenger's four digits, typed at the pickup,
 // and « Board by code ». The field takes digits only (anything else is dropped as it is typed) and the button opens
 // at four. After the server closed the code (five wrong tries) the field is gone and « Picked up without code »
-// stays: it boards the seat but never earns the passenger the mark. The server checks everything; this only types.
+// stays: it boards the seat but never earns the passenger the mark. On a seat the passenger already boarded the
+// code is the only thing left, so « Not now » lets the driver move on. The server checks everything; this only types.
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -15,9 +16,11 @@ export interface CodeEntryProps {
   busy: boolean;
   onSubmit: (digits: string) => void;
   onWithoutCode: () => void;
+  /** « Not now », for a seat the passenger boarded: only the code is left there, and the driver may move on. */
+  onSkip?: (() => void) | undefined;
 }
 
-export function CodeEntry({ locked, busy, onSubmit, onWithoutCode }: CodeEntryProps) {
+export function CodeEntry({ locked, busy, onSubmit, onWithoutCode, onSkip }: CodeEntryProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [digits, setDigits] = useState('');
@@ -48,6 +51,15 @@ export function CodeEntry({ locked, busy, onSubmit, onWithoutCode }: CodeEntryPr
         onPress={() => onSubmit(digits)}
         testID="tripday.code.submit"
       />
+      {onSkip === undefined ? null : (
+        <AppButton
+          label={t('tripday.code.skip')}
+          variant="tertiary"
+          disabled={busy}
+          onPress={onSkip}
+          testID="tripday.code.skip"
+        />
+      )}
     </View>
   );
 }
