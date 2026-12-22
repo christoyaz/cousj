@@ -608,7 +608,7 @@ Late cancellations are not contestable (APP-CONCEPT §2 gives a contest only for
 **Detail:** `admin_get_dispute(id)` (audit `dispute.view`):
 - **Timeline** of the booking with each event's source and server time: accepted, the promised pickup time, the driver's « I'm here » (03 DL-1), « Absent », "driver didn't come", boarding, « Arrivé » / « Bien arrivé(e) » / geofence arrival (source + evidence **buckets only**, never a coordinate, 02 DM-10), auto-close, the promised latest arrival and the measured lateness (Core since S0-58; were X2).
 - The contester's reason and note; the other party's note if 03 lets them answer.
-- **Pending marks** (`pending_marks`, `[{event_id, role}]`): the booking's `disputed` no-show marks in event order (two for conflicting claims, none for a trip-level contest). `p_marks` of the decision lists exactly these, each with its decision.
+- **Pending marks** (`pending_marks`, `[{event_id, role}]`): the booking's `disputed` no-show marks in event order (two for conflicting claims, none for a trip-level contest; *as built Tue 22 Dec 2026, B38c part 2b-2:* the one disputed mark of a trip-level `late_arrival` contest, with `reliability_event.minutes_late`. Such a contest has no booking, so its decision sends `p_booking_status` as a JSON null and the Decide panel asks for no booking end). `p_marks` of the decision lists exactly these, each with its decision.
 - Each party's dispute history (opened, decided for or against them; last 12 months).
 - Money (X6): held amount and what each outcome would do (`would_release_minor`, `would_refund_minor`), computed by the server.
 
