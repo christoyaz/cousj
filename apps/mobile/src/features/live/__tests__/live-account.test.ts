@@ -13,11 +13,11 @@ function fake(session: unknown = { user: { id: 'u' } }) {
     session,
     error: null as unknown,
     rejects: false,
-    listener: undefined as ((e: string) => void) | undefined,
+    listener: undefined as ((e: string, session?: unknown) => void) | undefined,
   };
   const unsubscribe = jest.fn();
   const source: AccountSource = {
-    onAuthStateChange: jest.fn((cb: (event: string) => void) => {
+    onAuthStateChange: jest.fn((cb: (event: string, session?: unknown) => void) => {
       state.listener = cb;
       return { data: { subscription: { unsubscribe } } };
     }),
@@ -128,5 +128,57 @@ describe('watchSignedIn', () => {
     f.state.session = null; // and a lasting removal is still found at a later look
     await jest.advanceTimersByTimeAsync(25_000);
     expect(gone).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('watchSignedIn for one account (a different member signing in is not the member who shares)', () => {
+  const other = { user: { id: 'v' } };
+
+  it('ends sharing when an auth event brings a session of another account', async () => {
+    for (const event of ['SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED', 'INITIAL_SESSION']) {
+      const f = fake();
+      const gone = jest.fn();
+      watchSignedIn(gone, () => f.source, 'u');
+      await flush();
+      f.state.listener?.(event, { user: { id: 'u' } }); // the same account: nothing
+      f.state.listener?.(event, null); // no session in the event: not a reason
+      f.state.listener?.(event); // none given at all
+      expect(gone).not.toHaveBeenCalled();
+      f.state.listener?.(event, other);
+      expect(gone).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('ends sharing when a look finds another account stored, with no event in between', async () => {
+    const f = fake();
+    const gone = jest.fn();
+    watchSignedIn(gone, () => f.source, 'u');
+    await flush();
+    f.state.session = other; // removed without an event, then the next member signed in within 20 s
+    await jest.advanceTimersByTimeAsync(21_000);
+    expect(gone).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps sharing for the same account, and for a session it cannot read an id from', async () => {
+    const f = fake();
+    const gone = jest.fn();
+    watchSignedIn(gone, () => f.source, 'u');
+    await flush();
+    f.state.session = { user: {} };
+    await jest.advanceTimersByTimeAsync(100_000);
+    f.state.session = { user: { id: 'u' } };
+    await jest.advanceTimersByTimeAsync(100_000);
+    expect(gone).not.toHaveBeenCalled();
+  });
+
+  it('without an account to hold to, other sessions are not a reason (the earlier behaviour)', async () => {
+    const f = fake();
+    const gone = jest.fn();
+    watchSignedIn(gone, () => f.source);
+    await flush();
+    f.state.listener?.('SIGNED_IN', other);
+    f.state.session = other;
+    await jest.advanceTimersByTimeAsync(100_000);
+    expect(gone).not.toHaveBeenCalled();
   });
 });
