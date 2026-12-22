@@ -28,6 +28,13 @@ export interface NextStop {
   /** Who that seat is for: the full name and the mark (CLAUDE.md); null with no seat or when the server shows none. */
   rider: { name: string; verified: boolean } | null;
   here: DayButton;
+  /**
+   * The code field and « Board by code » are offered: with « I'm here », from the same instant, for a seat still
+   * waiting (03 BK-5: the server refuses a code before the pickup − 15 min). The server would also take a code for a
+   * seat the passenger marked on board, but the seat read does not say whether that seat was boarded by code, so
+   * a boarded seat leaves the peek (owed: a flag on the driver's seats).
+   */
+  code: boolean;
   absent: DayButton;
   /** When « Absent » opens, for its "Absent · 07:46" label. */
   absentOpensAt: Date | null;
@@ -99,6 +106,12 @@ export function driverDay(trip: DriverTrip, now: Date): DriverDay {
   const open = OPEN.has(trip.status);
   const button = (opensAt: string): DayButton =>
     open && now.getTime() >= new Date(opensAt).getTime() ? 'ready' : 'waiting';
+  const here: DayButton =
+    seat === undefined || seat.status !== 'confirmed'
+      ? 'none'
+      : seat.atPickupAt !== null
+        ? 'done'
+        : button(seat.hereOpensAt);
   const next: NextStop | null =
     first === undefined
       ? null
@@ -112,12 +125,8 @@ export function driverDay(trip: DriverTrip, now: Date): DriverDay {
                   name: `${seat.rider.firstName} ${seat.rider.lastName}`,
                   verified: seat.rider.verified,
                 },
-          here:
-            seat === undefined || seat.status !== 'confirmed'
-              ? 'none'
-              : seat.atPickupAt !== null
-                ? 'done'
-                : button(seat.hereOpensAt),
+          here,
+          code: open && (here === 'ready' || here === 'done'),
           absent: seat === undefined ? 'none' : button(seat.absentOpensAt),
           absentOpensAt: seat === undefined ? null : new Date(seat.absentOpensAt),
         };

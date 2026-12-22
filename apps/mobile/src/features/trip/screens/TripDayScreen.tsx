@@ -27,6 +27,7 @@ import {
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { VerifiedBadge } from '../../../ui/VerifiedBadge';
 import { driverDay, type DayStop } from '../trip-day-driver';
+import { CodeEntry } from './CodeEntry';
 import type { TripDayActions } from '../useTripDayActions';
 
 export interface TripDayScreenProps {
@@ -253,6 +254,20 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
                     </View>
                   </View>
                 )}
+                {next.code && next.bookingId !== null ? (
+                  // a wrong answer, or the next passenger, remounts the field, so it comes back empty
+                  <CodeEntry
+                    key={`${next.bookingId}:${String(actions.codeMisses)}`}
+                    locked={actions.codeLocked === next.bookingId}
+                    busy={actions.busy}
+                    onSubmit={(digits) =>
+                      next.bookingId !== null && actions.code(next.bookingId, digits)
+                    }
+                    onWithoutCode={() =>
+                      next.bookingId !== null && actions.boardWithoutCode(next.bookingId)
+                    }
+                  />
+                ) : null}
               </>
             )}
           </View>
