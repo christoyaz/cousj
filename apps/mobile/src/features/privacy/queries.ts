@@ -98,6 +98,8 @@ export function useDataExport(): {
   reload: () => Promise<DataExportRead | null>;
 } {
   const [attempt, setAttempt] = useState(0);
+  // Counts the reads that have answered, so the next poll is timed from the last answer, not from a read's start.
+  const [answered, setAnswered] = useState(0);
   const [query, setQuery] = useState<DataExportQuery>({ status: 'loading' });
   const waiting = useRef<((read: DataExportRead | null) => void)[]>([]);
 
@@ -120,11 +122,13 @@ export function useDataExport(): {
               ? held
               : { status: 'error', error: result.error },
         );
+        setAnswered((count) => count + 1);
         answer(result.error === null ? result.data : null);
       })
       .catch(() => {
         if (!live) return;
         setQuery((held) => (held.status === 'ready' ? held : { status: 'error', error: UNKNOWN }));
+        setAnswered((count) => count + 1);
         answer(null);
       })
       .finally(() => clearTimeout(timer));
@@ -154,12 +158,12 @@ export function useDataExport(): {
     [],
   );
 
-  // A preparing export is read again until it is ready or has failed, whether or not the last read answered.
+  // A preparing export is read again until it is ready or has failed, whether or not the last read answered, and timed from the last answer so a slow read is not cut short.
   useEffect(() => {
     if (query.status !== 'ready' || query.read.export?.status !== 'preparing') return undefined;
     const timer = setTimeout(() => void reload(), EXPORT_POLL_MS);
     return () => clearTimeout(timer);
-  }, [query, attempt, reload]);
+  }, [query, answered, reload]);
 
   return { query, reload };
 }

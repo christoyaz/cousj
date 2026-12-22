@@ -5,7 +5,7 @@
 // phone's browser, only when the link is on this build's own API origin (queries.ts); no file and no link is kept.
 // A refusal says why in a snackbar (05 §4.4's mapped line). A suspended or banned member reaches the page too
 // (05 §3.1).
-import type { ReadError } from '@cousj/api-client';
+import type { DataExportRead, ReadError } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
@@ -71,11 +71,15 @@ export function ExportRoute() {
     const at = nextBoundary(query, Date.now());
     if (at === null) return undefined;
     const timer = setTimeout(
-      () => setTick((tick) => tick + 1),
+      () => {
+        // Draw again at once, and read the export again: the server decides what the boundary means.
+        setTick((tick) => tick + 1);
+        void reload();
+      },
       Math.min(at - Date.now() + 500, MAX_DELAY_MS),
     );
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, reload]);
 
   let state: ExportState;
   if (query.status === 'ready') state = { status: 'ready', read: query.read };
@@ -91,25 +95,55 @@ export function ExportRoute() {
     return t(key, params);
   };
 
+  const finishRequest = () => {
+    requestRunning.current = false;
+    setRequesting(false);
+  };
+
+  // True after a request whose answer was lost and whose settling read failed too: the next press reads first.
+  const unsure = useRef(false);
+  const exportBefore = useRef<string | null>(null);
+
+  /** The read shows an export that this page's request made (a new one, not a failed one). */
+  const wasMade = (read: DataExportRead | null): boolean =>
+    read?.export != null &&
+    read.export.exportId !== exportBefore.current &&
+    read.export.status !== 'failed';
+
   const onRequest = () => {
     if (requestRunning.current) return;
     requestRunning.current = true;
     setRequesting(true);
-    const before = query.status === 'ready' ? (query.read.export?.exportId ?? null) : null;
-    void requestExport().then(async (result) => {
+    void (async () => {
+      if (unsure.current) {
+        // The last request may have been made: read before asking again.
+        const read = await reload();
+        if (leaving.current.signal.aborted) return;
+        if (read === null) {
+          finishRequest();
+          const { key, params } = errorText({ code: 'network' }, REF);
+          setNotice(t(key, params));
+          return;
+        }
+        unsure.current = false;
+        if (wasMade(read)) return finishRequest();
+      } else {
+        exportBefore.current =
+          query.status === 'ready' ? (query.read.export?.exportId ?? null) : null;
+      }
+      const result = await requestExport();
       // Whatever the answer, the export's own state decides what the page shows next: the page stays busy,
       // and cannot ask again, until that read has answered.
       const read = await reload();
       if (leaving.current.signal.aborted) return;
-      requestRunning.current = false;
-      setRequesting(false);
+      finishRequest();
       if (result.error === null) return;
+      const undecided = UNDECIDED.has(result.error.code);
       // A lost answer says nothing when the read shows the export was made; a definite refusal always does.
-      const current = read?.export ?? null;
-      const made = current !== null && current.exportId !== before && current.status !== 'failed';
-      if (UNDECIDED.has(result.error.code) && made) return;
+      if (undecided && wasMade(read)) return;
+      if (undecided && read === null) unsure.current = true;
       setNotice(refusal(result.error));
-    });
+    })();
   };
 
   const onSave = () => {

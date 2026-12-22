@@ -40,13 +40,19 @@ type Invoke = (name: string, options: { method: string; signal: AbortSignal }) =
 let mockInvoke: jest.MockedFunction<Invoke>;
 // While a gate is set, the reads that start answer only once it opens (a slow read).
 let mockGate: Promise<void> | null = null;
+// A read takes this long to answer.
+let mockDelay = 0;
 const mockRpc = jest.fn((name: string) => ({
   abortSignal: () => {
     const answer: Answer =
       name === 'get_data_export'
         ? ((mockReads.length > 1 ? mockReads.shift() : mockReads[0]) ?? readOf(null))
         : { data: null, error: { message: 'unexpected' }, status: 500 };
-    return mockGate === null ? Promise.resolve(answer) : mockGate.then(() => answer);
+    const later =
+      mockDelay === 0
+        ? Promise.resolve(answer)
+        : new Promise<Answer>((resolve) => setTimeout(() => resolve(answer), mockDelay));
+    return mockGate === null ? later : mockGate.then(() => later);
   },
 }));
 jest.mock('../../../lib/supabase', () => ({
@@ -68,6 +74,7 @@ let open: jest.SpyInstance;
 beforeEach(() => {
   mockReads = [readOf(null)];
   mockGate = null;
+  mockDelay = 0;
   mockInvoke = jest.fn<ReturnType<Invoke>, Parameters<Invoke>>();
   mockRpc.mockClear();
   mockPush.mockClear();
@@ -262,7 +269,7 @@ describe('ExportRoute (M60 wired)', () => {
     mockReads = [readOf('ready'), readOf('expired')];
     let onChange: (state: AppStateStatus) => void = () => undefined;
     const subscription = { remove: jest.fn() };
-    const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+    jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_type, handler) => {
       onChange = handler;
       return subscription;
     });
@@ -276,6 +283,88 @@ describe('ExportRoute (M60 wired)', () => {
     ).toBeOnTheScreen();
     await view.unmount();
     expect(subscription.remove).toHaveBeenCalled();
-    listen.mockRestore();
+  });
+
+  it('draws the page again, from a new read, when the file stops being offered', async () => {
+    const soon = new Date(Date.now() + 300).toISOString();
+    const ending = {
+      data: {
+        export: { ...exportRow('ready'), expires_at: soon },
+        next_allowed_at: null,
+      },
+      error: null,
+      status: 200,
+    };
+    mockReads = [ending, readOf('expired')];
+    await renderWithI18n(<ExportRoute />);
+    expect(await screen.findByText('Your file is ready')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('Your last file has expired. You can ask for a new one.'),
+    ).toBeOnTheScreen();
+    await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(2));
+  });
+
+  it('treats a file whose time has passed as expired even when the read fails', async () => {
+    const past = new Date(Date.now() - 1000).toISOString();
+    mockReads = [
+      {
+        data: { export: { ...exportRow('ready'), expires_at: past }, next_allowed_at: null },
+        error: null,
+        status: 200,
+      },
+    ];
+    await renderWithI18n(<ExportRoute />);
+    expect(
+      await screen.findByText('Your last file has expired. You can ask for a new one.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Save or share' })).toBeNull();
+  });
+
+  it('keeps reading when a read is slower than the poll', async () => {
+    mockReads = [readOf('preparing'), readOf('preparing'), readOf('preparing'), readOf('ready')];
+    mockDelay = 60;
+    await renderWithI18n(<ExportRoute />);
+    expect(await screen.findByText('Your file is ready')).toBeOnTheScreen();
+  });
+
+  it('reads before it asks again when the read that followed a lost answer failed too', async () => {
+    mockReads = [
+      readOf(null),
+      { data: null, error: { message: 'network' }, status: 0 },
+      readOf('preparing'),
+    ];
+    mockInvoke.mockResolvedValue({ data: null, error: { message: 'Failed to send a request' } });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(
+      await screen.findByText('No connection. Check your network and try again.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(await screen.findByText("Preparing your file. We'll notify you.")).toBeOnTheScreen();
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refusal is said even when another device already made an export', async () => {
+    mockReads = [readOf(null), readOf('preparing')];
+    mockInvoke.mockResolvedValue({
+      data: null,
+      error: { message: 'Edge Function returned a non-2xx status code' },
+      response: new Response(JSON.stringify({ code: 'rate_limited' }), { status: 429 }),
+    });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(
+      await screen.findByText('You can ask for one file per day. Try again tomorrow.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('a lost answer is said when the read still shows only the old expired export', async () => {
+    mockReads = [readOf('expired'), readOf('expired')];
+    mockInvoke.mockResolvedValue({ data: null, error: { message: 'Failed to send a request' } });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(
+      await screen.findByText('No connection. Check your network and try again.'),
+    ).toBeOnTheScreen();
   });
 });

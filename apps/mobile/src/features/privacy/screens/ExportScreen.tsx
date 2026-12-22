@@ -58,7 +58,12 @@ export function ExportScreen({
   if (state.status === 'ready') {
     const { export: current, nextAllowedAt } = state.read;
     const preparing = requesting || current?.status === 'preparing';
-    const ready = !preparing && current?.status === 'ready';
+    // A file whose time has passed is no longer offered, whatever the last read said.
+    const lapsed =
+      current?.status === 'ready' &&
+      current.expiresAt !== null &&
+      new Date(current.expiresAt) <= now;
+    const ready = !preparing && current?.status === 'ready' && !lapsed;
     const waiting = nextAllowedAt !== null && new Date(nextAllowedAt) > now;
     body = (
       <ScrollView
@@ -96,7 +101,8 @@ export function ExportScreen({
           </View>
         ) : (
           <View style={{ gap: theme.space['1'] }}>
-            {current?.status === 'failed' || current?.status === 'expired' ? (
+            {current !== null &&
+            (current.status === 'failed' || current.status === 'expired' || lapsed) ? (
               <AppText role="body" style={{ color: theme.colors.onSurface }}>
                 {t(
                   current.status === 'failed' ? 'privacy.export.failed' : 'privacy.export.expired',
