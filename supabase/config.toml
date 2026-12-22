@@ -439,6 +439,11 @@ verify_jwt = false
 [functions.trip-quote]
 verify_jwt = false
 
+# export-my-data takes the member's own token the same way: it goes to PostgREST for public.request_data_export (the
+# one check, so the export is the caller's by construction) before anything is built or stored (03 §4.10; B43).
+[functions.export-my-data]
+verify_jwt = false
+
 [functions.ops-health]
 verify_jwt = false
 
