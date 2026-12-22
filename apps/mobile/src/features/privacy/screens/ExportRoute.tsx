@@ -141,8 +141,11 @@ export function ExportRoute() {
       // Neither answer is known: the next press reads before it asks again.
       if (undecided && read === null) {
         unsure.current = true;
-        const { key, params } = errorText({ code: 'network' }, REF);
-        setNotice(t(key, params));
+        // A refusal-less success says the connection; a failed answer says what it said.
+        if (result.error === null) {
+          const { key, params } = errorText({ code: 'network' }, REF);
+          setNotice(t(key, params));
+        } else setNotice(refusal(result.error));
         return;
       }
       if (result.error === null) return;

@@ -441,4 +441,19 @@ describe('ExportRoute (M60 wired)', () => {
       ),
     ).toBeOnTheScreen();
   });
+
+  it('a server fault on the request and on the read after it says what went wrong', async () => {
+    const fault = { data: null, error: { message: 'boom', code: 'XX000' }, status: 500 };
+    mockReads = [readOf(null), fault];
+    mockInvoke.mockResolvedValue({
+      data: null,
+      error: { message: 'Edge Function returned a non-2xx status code' },
+      response: new Response(JSON.stringify({ code: 'internal' }), { status: 500 }),
+    });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(
+      await screen.findByText('Something went wrong. Try again, or contact help with code M60.'),
+    ).toBeOnTheScreen();
+  });
 });
