@@ -108,9 +108,9 @@ describe('watchLiveCar', () => {
     expect(handlers.onPos).toHaveBeenCalledWith(POS);
   });
 
-  // Realtime adds the message's own uuid `id` to every payload it delivers (#587): without taking it off, the strict
-  // parser would refuse every real position (found with the passenger's own watcher, B38a part 2).
-  it("takes a position as Realtime delivers it, with the message's own id, and hands on a copy without it", async () => {
+  // A guard: a client broadcast is forwarded as sent, but a server that added a message `id` (as SQL `send()` does for
+  // the database's events, #587) must not silence every car, since the strict parser takes no such key.
+  it('takes a position that carries a message id, and hands on a copy without it', async () => {
     const { ports, handlers, channels } = setup([active(S1)]);
     watchLiveCar(ports, handlers);
     await settleReads();

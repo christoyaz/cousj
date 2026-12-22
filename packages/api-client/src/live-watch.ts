@@ -19,9 +19,11 @@ import { LIVE_ENDED_EVENT, LIVE_POS_EVENT } from './live.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Realtime adds the message's own `id` (a uuid) to every broadcast payload it delivers (#587), and the strict
- * `pos` parser, which is also the driver's send rule, takes no such key. Only that one key is taken off, and only
- * when it is a uuid: any other extra key still refuses the message.
+ * A guard, not a known fault: Realtime's SQL `send()` adds the message's own uuid `id` to the payloads of broadcasts
+ * the database sends (#587), while a driver's `pos` is a client broadcast that the server forwards as sent, so none is
+ * expected (read from the Realtime source, not seen on a stack). The strict `pos` parser, which is also the driver's
+ * send rule, takes no `id`, so a server that did add one would silence every car. Only that one key is taken off,
+ * and only when it is a uuid: any other extra key still refuses the message.
  */
 function withoutRealtimeId(payload: unknown): unknown {
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return payload;

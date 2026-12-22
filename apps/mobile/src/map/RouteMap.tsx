@@ -84,7 +84,7 @@ export interface RouteMapProps {
   /** A tap on an area's badge or disc: the area's id. */
   onSelectArea?: (id: string) => void;
   /**
-   * The driver's live car (M36, B38a): above everything the map draws, grey when stale. The frame never follows it
+   * The driver's live car (M36, B38a): the topmost layer of the map (its source is mounted last), grey when stale. The frame never follows it
    * (a frame that moved with every position would fight the passenger's own panning). Left out, none is drawn.
    * Pass a memoized object: a new one each render rebuilds the source.
    */
@@ -254,14 +254,14 @@ export function RouteMap({
       <GeoJSONSource id="cousj-markers" data={markerData}>
         {layersOf('cousj-markers', styles)}
       </GeoJSONSource>
-      {car === undefined ? null : (
-        <GeoJSONSource id="cousj-live-car" data={carData}>
-          <Layer {...(carStyle as unknown as LayerProps)} id={CAR_LAYER_ID} />
-        </GeoJSONSource>
-      )}
       {badgeData === null ? null : (
         <GeoJSONSource id="cousj-area-badges" data={badgeData} onPress={onPressArea}>
           {areaLayersOf('cousj-area-badges', areaStyles)}
+        </GeoJSONSource>
+      )}
+      {car === undefined ? null : (
+        <GeoJSONSource id="cousj-driver-live" data={carData}>
+          <Layer {...(carStyle as unknown as LayerProps)} id={CAR_LAYER_ID} />
         </GeoJSONSource>
       )}
     </CousjMap>

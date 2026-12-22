@@ -11,7 +11,7 @@ const KASLIK = { lat: 33.9822, lng: 35.6178 };
 describe('car-layers', () => {
   it('draws the car as a navy circle with the white ring, grey when the feature says stale', () => {
     const style = carLayerStyle(tokens.color.map);
-    expect(CAR_LAYER_ID).toBe('cousj-live-car');
+    expect(CAR_LAYER_ID).toBe('cousj-driver-live');
     expect(style.type).toBe('circle');
     expect(style.paint[CIRCLE_COLOR]).toEqual([
       'case',

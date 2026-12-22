@@ -2,13 +2,13 @@
 // white ring every marker of ours carries (`map.liveCarBody`, `map.routeCasing`), grey once the last position is
 // older than `live.stale_after_s` (`map.stale`), always above the route and the markers. A circle layer, no image:
 // the car's own drawing (07 `size.liveCar*`) and its turn with `hdg` come with the marker images. Plain data,
-// checked by car-layers.test.ts. A coordinate is never logged (CLAUDE.md).
+// checked by car-layers.test.ts. The layer id is 07 §6.4's `cousj-driver-live`. A coordinate is never logged (CLAUDE.md).
 import type { tokens } from '@cousj/design-tokens';
 import type { LatLng } from './CousjMap';
 
 type MapColors = typeof tokens.color.map;
 
-export const CAR_LAYER_ID = 'cousj-live-car' as const;
+export const CAR_LAYER_ID = 'cousj-driver-live' as const;
 
 /** The car: its point and whether its last position is stale. */
 export interface LiveCar {

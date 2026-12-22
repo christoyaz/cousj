@@ -1094,8 +1094,8 @@ describe('the live: topic, live (B38a part 2; 02 §7.2; 08 §6.8, L-3, PT-LIVE-0
 });
 
 // B38a part 2 (passenger side): the app's own watcher against the real stack. The passenger reads the trip's session
-// row through RLS, joins the topic the row names and parses each `pos` Realtime delivers, message id and all (a strict
-// parser that has never met that id refuses every real message, #587).
+// row through RLS, joins the topic the row names and parses each `pos` Realtime delivers (the strict parser, the
+// driver's own send rule, must take what the server really forwards, with or without a message id of its own).
 describe("the live: topic, the passenger's own watcher (B38a part 2; 04 §5.5; 08 L-1)", () => {
   const sent = {
     v: 2,
@@ -1109,7 +1109,7 @@ describe("the live: topic, the passenger's own watcher (B38a part 2; 04 §5.5; 0
     eta: { stops: [{ seq: 1, s: 120 }], src: 'model' },
   };
 
-  it('the booked passenger sees the session and receives the driver position, message id and all', async () => {
+  it('the booked passenger sees the session and receives the driver position the server forwards', async () => {
     const { sessionId, tripId, undo } = plantLiveSession(karimId, mayaId);
     onTestFinished(undo);
     const driver = await join(karim, `live:${sessionId}`);
@@ -1133,7 +1133,7 @@ describe("the live: topic, the passenger's own watcher (B38a part 2; 04 §5.5; 0
     expect(seen.session[0]).toEqual({ status: 'active', sessionId });
     await driver.channel.send({ type: 'broadcast', event: 'pos', payload: sent });
     await until(() => seen.pos.length === 1, "the driver's position at the watcher");
-    // the app's own parsed copy: Realtime's message id is not in it, the driver's fields are
+    // the app's own parsed copy: the driver's fields, and no key of the server's
     expect(seen.pos[0]).toEqual(sent);
     await karim.removeChannel(driver.channel);
   });
