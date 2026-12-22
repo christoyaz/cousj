@@ -13,6 +13,7 @@ export * from './src/inbox.ts';
 export * from './src/live-ended.ts';
 export * from './src/live-pos.ts';
 export * from './src/live-session.ts';
+export * from './src/live-watch.ts';
 export * from './src/notification-created.ts';
 export * from './src/roster-changed.ts';
 export * from './src/legal-document.ts';

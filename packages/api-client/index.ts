@@ -275,6 +275,19 @@ export {
   type LiveRealtimeChannel,
 } from './src/live.ts';
 
+// B38a passenger side: the booked passenger's end of the live: topic.
+export {
+  getWatchedSession,
+  LIVE_WATCH_MIN_GAP_MS,
+  liveWatchPorts,
+  watchLiveCar,
+  type LiveWatch,
+  type LiveWatchChannel,
+  type LiveWatchChannels,
+  type LiveWatchHandlers,
+  type LiveWatchPorts,
+} from './src/live-watch.ts';
+
 // B38a client part 4: the driver's session restart after a roster change.
 export {
   getOwnLiveSession,
