@@ -1253,7 +1253,8 @@ rpcs:
       U-DRV: too_early # T1 departs tomorrow (detail.opens_at)
     others: not_found # B1's passenger included; assert_not_deleted lets U-NEW, U-SUS and U-BAN reach the trip check
     rules:
-      no_client_event_id_a_source_other_than_driver_tap_or_evidence_off_the_whitelist: invalid_input # geofence: B38c
+      no_client_event_id_a_source_other_than_driver_tap_or_geofence_or_evidence_off_the_whitelist: invalid_input
+      a_geofence_with_a_seat_list_or_no_dwell_s_or_on_a_from_campus_trip_or_with_features_live_location_off: invalid_input # B38c 2a; 73-geofence-arrival
       an_empty_list_or_a_booking_of_another_trip: invalid_input
       too_early_after_the_departure_without_p_confirm_early: confirm_early_required # nothing stored
       trip_not_in_progress: invalid_state # an arrived trip included

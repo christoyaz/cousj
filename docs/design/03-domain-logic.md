@@ -217,6 +217,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `late.reevaluate_window` | 15 min | — | §3.10 |
 | `release.t1_window` / `release.t2_window` | 60 min / 24 h | 1 min / 3 min | §3.9 |
 | `arrival.too_early_floor_s` / `arrival.too_early_leg_factor` | 300 / 0.5 | — | §3.9 |
+| `arrival.client_ts_trust_s` / `arrival.dwell_max_s` | 120 / 120 | — | §3.9, §4.7 (new, B38c part 2a; staff-visible) |
 | `series.max_unfunded_renewals` | 2 | — | §3.6 |
 | `series.renewal_funds_deadline` | 12 h before departure | — | §3.6 |
 | `chat.read_only_after_trip` / `chat.read_only_after_cancel` / `chat.purge_after_trip` | 24 h / 2 h / 30 days (*as built Tue 15 Dec 2026, B35 part 1a: 168 h, a week, after S0-126; maxima 720 h / 168 h / 365 days*) | — | §3.15 |
@@ -587,6 +588,7 @@ Every accepted edit:
 - `far`: `evidence.dist_bucket ∈ ('le2000', 'gt2000')` when live sharing is on (the app showed "You seem about 1 km from the destination").
 - `mocked`, `teleport`: from the device evidence.
 - `offline_late` (device time more than 30 min before receipt) is informational only.
+- *As built Tue 22 Dec 2026 (B38c part 2a; decisions log):* `report_arrival` takes `source = 'geofence'` (trip-level, `to_campus`, `features.live_location` on, `evidence.dwell_s` required and capped by `arrival.dwell_max_s`; else `invalid_input` with `source`/`not_available` or `dwell_s`/`required`). The server sets `far`, `mocked`, `teleport` and `offline_late` on every event, taps included. A device time received more than `arrival.client_ts_trust_s` after its stamp is stored as no device time, so `effective_ts` is the receipt (a backdated stamp cannot make an arrival read on time; the driver can still contest). `arrival_events.late_by_s` is set at insert on a trip-level event; the kind `departed` is accepted, its writer comes with the ETA calibration. `report_arrival` answers `late_status` once the trip has arrived.
 
 **Tier and `release_at`** (per booking, recomputed by `private.settlement_retier(booking)` at each event):
 | Tier | When | `release_at` |

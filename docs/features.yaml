@@ -309,6 +309,8 @@ features:
       - trip.arrival_reminder_after
       - arrival.too_early_floor_s
       - arrival.too_early_leg_factor
+      - arrival.client_ts_trust_s
+      - arrival.dwell_max_s
       - limits.contests_per_week
       - limits.live_starts_per_trip
     notifications:

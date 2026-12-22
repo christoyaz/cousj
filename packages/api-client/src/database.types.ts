@@ -71,6 +71,7 @@ export type Database = {
           flags: Database['public']['Enums']['arrival_flag'][];
           id: number;
           kind: string;
+          late_by_s: number | null;
           received_at: string;
           source: string;
           trip_id: string;
@@ -86,6 +87,7 @@ export type Database = {
           flags?: Database['public']['Enums']['arrival_flag'][];
           id?: never;
           kind: string;
+          late_by_s?: number | null;
           received_at?: string;
           source: string;
           trip_id: string;
@@ -100,6 +102,7 @@ export type Database = {
           flags?: Database['public']['Enums']['arrival_flag'][];
           id?: never;
           kind?: string;
+          late_by_s?: number | null;
           received_at?: string;
           source?: string;
           trip_id?: string;
