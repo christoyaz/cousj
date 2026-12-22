@@ -1252,3 +1252,78 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
     }
   });
 });
+
+describe('TripDayRoute: contesting the late-arrival mark from the wrap-up (M41)', () => {
+  const LATE = (over: Record<string, unknown> = {}) => ({
+    minutes: 8,
+    mark: true,
+    mark_status: 'pending',
+    contest_until: T('23:00'),
+    ...over,
+  });
+  const seatOf = (id: string, first: string, late: unknown) => ({
+    booking_id: id,
+    status: 'completed',
+    arrival: { at: T('08:21'), source: 'driver_tap' },
+    late,
+    no_show: null,
+    rider: person(first, 'Tannous', true),
+  });
+  const wrapUp = (seats: unknown[]) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: seats,
+  });
+  const over = () => {
+    mockNow = new Date('2026-12-18T08:25:00+02:00');
+    current = page({ status: 'arrived', started_at: T('07:25'), arrived_at: T('08:21') });
+  };
+
+  it('shows one Contest the mark for the trip, asks why, warns about the note and sends late_arrival', async () => {
+    over();
+    let opened = false;
+    const review = (l: unknown) => (opened ? { ...(l as object), mark_status: 'disputed' } : l);
+    serve({
+      get_trip_wrap_up: () =>
+        ok(wrapUp([seatOf(BOOKING, 'Jad', review(LATE())), seatOf(OTHER, 'Lea', review(LATE()))])),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: OTHER, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(
+      await screen.findAllByText('8 min after your promise: a late-arrival mark'),
+    ).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Contest the mark/ })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Contest the mark, Jad Tannous' }));
+    expect(await screen.findByRole('header', { name: 'Why were you late?' })).toBeOnTheScreen();
+    expect(
+      screen.getByText('The passengers on this trip can read what you write here.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Police check' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findAllByText('8 min after your promise: mark under review')).toHaveLength(
+      2,
+    );
+    expect(calls('open_contest')[0]?.args).toMatchObject({
+      p_booking_id: BOOKING,
+      p_subject: 'late_arrival',
+      p_reason_code: 'police_check',
+      p_note: null,
+    });
+    expect(screen.queryByRole('button', { name: /^Contest the mark/ })).not.toBeOnTheScreen();
+  });
+
+  it('shows no link when the mark is already under review or confirmed', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () =>
+        ok(wrapUp([seatOf(BOOKING, 'Jad', LATE({ mark_status: 'confirmed' }))])),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('8 min after your promise: a late-arrival mark');
+    expect(screen.queryByRole('button', { name: /^Contest the mark/ })).not.toBeOnTheScreen();
+  });
+});

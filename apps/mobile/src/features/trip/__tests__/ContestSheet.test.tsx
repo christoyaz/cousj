@@ -116,4 +116,32 @@ describe('ContestSheet', () => {
     const group = screen.getByTestId('contest.reasons');
     expect(group.props.style).toMatchObject({ rowGap: 16, columnGap: 8 });
   });
+
+  it("asks why the driver was late, with the design's four reasons", async () => {
+    await render({ subject: 'late_arrival' });
+    expect(screen.getByRole('header', { name: 'Why were you late?' })).toBeOnTheScreen();
+    for (const name of ['Accident or emergency', 'Road closure', 'Police check', 'Other']) {
+      expect(screen.getByRole('radio', { name })).toBeOnTheScreen();
+    }
+    expect(screen.queryByRole('radio', { name: 'I came' })).not.toBeOnTheScreen();
+  });
+
+  it('warns the driver, before they type, that the passengers on the trip can read the note', async () => {
+    await render({ subject: 'late_arrival' });
+    expect(
+      screen.getByText('The passengers on this trip can read what you write here.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows no such warning for a no-show contest', async () => {
+    await render();
+    expect(screen.queryByText(/passengers on this trip can read/)).not.toBeOnTheScreen();
+  });
+
+  it('sends a late reason code', async () => {
+    const { onSubmit } = await render({ subject: 'late_arrival' });
+    await fireEvent.press(screen.getByRole('radio', { name: 'Road closure' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(onSubmit).toHaveBeenCalledWith({ reasonCode: 'road_closure', note: '' });
+  });
 });

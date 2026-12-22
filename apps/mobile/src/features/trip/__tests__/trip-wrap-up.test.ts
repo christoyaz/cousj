@@ -67,14 +67,23 @@ describe('wrapUpView seat lines', () => {
   });
 
   it('a measured seat with no minutes over is on time', () => {
-    const w = wrapUp([seat({ late: { minutes: 0, mark: false, contestUntil: null } })]);
+    const w = wrapUp([
+      seat({ late: { minutes: 0, mark: false, markStatus: null, contestUntil: null } }),
+    ]);
     expect(lineOf(w, 'driver')).toEqual({ key: 'wrapup.seat.onTime', tone: 'ok' });
     expect(lineOf(w, 'passenger')).toEqual({ key: 'wrapup.seat.onTime', tone: 'ok' });
   });
 
   it('a late-arrival mark is said to the driver with the minutes and the word mark', () => {
     const w = wrapUp([
-      seat({ late: { minutes: 6, mark: true, contestUntil: '2026-12-19T07:52:00+02:00' } }),
+      seat({
+        late: {
+          minutes: 6,
+          mark: true,
+          markStatus: 'pending',
+          contestUntil: '2026-12-19T07:52:00+02:00',
+        },
+      }),
     ]);
     expect(lineOf(w, 'driver')).toEqual({
       key: 'wrapup.late.mark',
@@ -84,7 +93,9 @@ describe('wrapUpView seat lines', () => {
   });
 
   it("the passenger's late line says the minutes after the promise, not the driver's mark", () => {
-    const w = wrapUp([seat({ late: { minutes: 8, mark: true, contestUntil: null } })]);
+    const w = wrapUp([
+      seat({ late: { minutes: 8, mark: true, markStatus: 'pending', contestUntil: null } }),
+    ]);
     expect(lineOf(w, 'passenger')).toEqual({
       key: 'wrapup.late.rider',
       params: { n: 8 },
@@ -101,7 +112,9 @@ describe('wrapUpView seat lines', () => {
   });
 
   it('minutes past the grace with no mark standing (a voided mark) are the minutes only', () => {
-    const w = wrapUp([seat({ late: { minutes: 6, mark: false, contestUntil: null } })]);
+    const w = wrapUp([
+      seat({ late: { minutes: 6, mark: false, markStatus: null, contestUntil: null } }),
+    ]);
     expect(lineOf(w, 'driver')).toEqual({
       key: 'wrapup.late.driver',
       params: { n: 6 },
@@ -207,5 +220,68 @@ describe('wrapUpView contest offer (M41)', () => {
     });
     expect(sent.seats[0]?.line).toEqual({ key: 'wrapup.seat.review', tone: 'neutral' });
     expect(sent.seats[0]?.contest).toBeNull();
+  });
+});
+
+describe('wrapUpView late-arrival contest (M41)', () => {
+  const LATE_UNTIL = '2026-12-19T07:52:00+02:00';
+  const late = (over: Partial<NonNullable<WrapUpBooking['late']>> = {}) => ({
+    minutes: 8,
+    mark: true,
+    markStatus: 'pending' as const,
+    contestUntil: LATE_UNTIL,
+    ...over,
+  });
+  const two = (first = late(), second = late()) =>
+    wrapUp([seat({ bookingId: 'b1', late: first }), seat({ bookingId: 'b2', late: second })]);
+  const view = (w: TripWrapUp, viewer: 'driver' | 'passenger', extra = {}) =>
+    wrapUpView(w, { viewer, campus: 'CST', direction: 'to_campus', now: NOW, ...extra });
+
+  it("offers the driver one contest for the trip's mark, on the first measured seat only", () => {
+    const seats = view(two(), 'driver').seats;
+    expect(seats[0]?.contest).toEqual({
+      bookingId: 'b1',
+      subject: 'late_arrival',
+      until: LATE_UNTIL,
+    });
+    expect(seats[1]?.contest).toBeNull();
+  });
+
+  it('skips a seat with no mark and offers the next one that carries it', () => {
+    const w = two(late({ mark: false, markStatus: null }), late());
+    expect(view(w, 'driver').seats.map((s) => s.contest?.bookingId ?? null)).toEqual([null, 'b2']);
+  });
+
+  it('offers a passenger nothing, and nothing once the mark is under review, confirmed or the window is over', () => {
+    expect(view(two(), 'passenger').seats.map((s) => s.contest)).toEqual([null, null]);
+    for (const markStatus of ['disputed', 'confirmed'] as const) {
+      expect(
+        view(two(late({ markStatus }), late({ markStatus })), 'driver').seats[0]?.contest,
+      ).toBeNull();
+    }
+    const later = wrapUpView(two(), {
+      viewer: 'driver',
+      campus: 'CST',
+      direction: 'to_campus',
+      now: new Date(LATE_UNTIL),
+    });
+    expect(later.seats[0]?.contest).toBeNull();
+  });
+
+  it('reads the mark as under review for the driver, with the minutes kept, once it is disputed', () => {
+    const w = two(late({ markStatus: 'disputed' }), late({ markStatus: 'disputed' }));
+    expect(view(w, 'driver').seats[0]?.line).toEqual({
+      key: 'wrapup.late.review',
+      params: { n: 8 },
+      tone: 'late',
+    });
+    // the passenger's own line is the same as before: the mark is the driver's
+    expect(view(w, 'passenger').seats[0]?.line.key).toBe('wrapup.late.rider');
+  });
+
+  it('reads it as under review at once when the contest was sent from this phone', () => {
+    const sent = view(two(), 'driver', { lateContested: true });
+    expect(sent.seats.map((s) => s.line.key)).toEqual(['wrapup.late.review', 'wrapup.late.review']);
+    expect(sent.seats.map((s) => s.contest)).toEqual([null, null]);
   });
 });
