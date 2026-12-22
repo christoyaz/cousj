@@ -68,8 +68,10 @@ export function ContestSheet({
         style={{
           flexDirection: 'row',
           flexWrap: 'wrap',
-          gap: theme.space['2'],
-          // Room around the 32 dp chips for their slop, so each target stays 48 dp.
+          columnGap: theme.space['2'],
+          // Each 32 dp chip has 8 dp of slop above and below: room for two stacked slops between wrapped rows and
+          // for one above the first row and below the last, so each target stays 48 dp.
+          rowGap: theme.size.touchMin - theme.space['7'],
           paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
         }}
       >

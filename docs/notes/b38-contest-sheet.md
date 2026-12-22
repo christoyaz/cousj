@@ -3,6 +3,9 @@
 B38 (DS-10), part 1 of 2: M41's pieces, the contest sheet, the offer rules and the write hook. Part 2 wires them into
 the wrap-up (M40). Notes as built are in 05 M41 with part 2.
 
+Owed (found in review): once `withdraw_contest` has a caller, `get_trip_wrap_up` must say a dispute was already opened on the
+mark (the server's once-per-mark rule counts a withdrawn one), or the link would be offered again and refused.
+
 ## AI-USAGE
 
 | Date            | Step | What was done                                                               |

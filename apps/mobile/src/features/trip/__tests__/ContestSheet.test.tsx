@@ -110,4 +110,10 @@ describe('ContestSheet', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('leaves room between wrapped reason rows for two 8 dp slops, so each target stays 48 dp', async () => {
+    await render();
+    const group = screen.getByTestId('contest.reasons');
+    expect(group.props.style).toMatchObject({ rowGap: 16, columnGap: 8 });
+  });
 });
