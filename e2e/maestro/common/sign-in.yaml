@@ -1,0 +1,67 @@
+# Sub-flow (05 §19.2 auth-01): from M02 to Home as a fictitious Keycloak persona (design 02 §14.2). Variables:
+# PERSONA_USERNAME (default karim.haddad, the demo's driver) and PERSONA_PASSWORD, which the caller passes with
+# `maestro test -e PERSONA_PASSWORD=<value>`; the local value is in infra/keycloak/personas.example.md and
+# staging's is the student's, so neither is written here. Keycloak's page opens in the browser (a Chrome Custom
+# Tab on Android) and is driven by its labels. UNVERIFIED: never run; the Keycloak labels are the theme's defaults
+# (the realm sets only the page title), and the first-run Chrome prompts differ by device.
+appId: app.cousj.dev
+env:
+  PERSONA_USERNAME: 'karim.haddad'
+---
+- tapOn:
+    id: 'welcome.signIn'
+# A fresh emulator's Chrome asks about an account and notifications before it shows the page.
+- runFlow:
+    when:
+      visible: 'Use without an account'
+    commands:
+      - tapOn: 'Use without an account'
+- runFlow:
+    when:
+      visible: 'No thanks'
+    commands:
+      - tapOn: 'No thanks'
+- extendedWaitUntil:
+    visible: 'Username or email'
+    timeout: 60000
+- tapOn: 'Username or email'
+- inputText: '${PERSONA_USERNAME}'
+- tapOn: 'Password'
+- inputText: '${PERSONA_PASSWORD}'
+- hideKeyboard
+- tapOn: 'Sign In'
+# Back in the app: a first sign-in meets the charter (M06), a returning member goes straight on.
+- extendedWaitUntil:
+    visible:
+      id: 'charter|home'
+    timeout: 90000
+- runFlow:
+    when:
+      visible:
+        id: 'charter'
+    commands:
+      - tapOn:
+          id: 'charter-accept'
+      - tapOn:
+          id: 'charter-adult'
+      - tapOn:
+          id: 'charter-continue'
+# "About you" (S0-141) asks for Faculty and Campus unless the sign-in gave both; the screen is being built, so this
+# step only continues past it if it shows, and the copy of its button is assumed.
+- runFlow:
+    when:
+      visible: 'About you'
+    commands:
+      - tapOn: 'Continue'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+# The first visit shows "How CoUSJ works" over Home until it is dismissed.
+- runFlow:
+    when:
+      visible:
+        id: 'home.howItWorks.gotIt'
+    commands:
+      - tapOn:
+          id: 'home.howItWorks.gotIt'

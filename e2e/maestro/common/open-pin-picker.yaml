@@ -1,0 +1,28 @@
+# Sub-flow: from Home, signed in, to the pin picker (M17) for CST Mar Roukoz through "Where to?" (M22). The route
+# card's point row opens M17: "From · pickup point" on a trip to the campus (before noon), "To · drop-off point"
+# on a trip from it. UNVERIFIED: never run; the ids and strings are those of main on 22 Dec 2026.
+appId: app.cousj.dev
+---
+- tapOn:
+    id: 'home.whereTo'
+- extendedWaitUntil:
+    visible:
+      id: 'find.campus|find.route'
+    timeout: 30000
+# With no campus chosen yet M22 starts on the campus list; a campus remembered from before skips it.
+- runFlow:
+    when:
+      visible:
+        id: 'find.campus'
+    commands:
+      - tapOn:
+          id: 'find.campus.CST'
+- extendedWaitUntil:
+    visible:
+      id: 'find.route'
+    timeout: 30000
+- tapOn: 'From · pickup point|To · drop-off point|From .*\. Change the pickup point|To .*\. Change the drop-off point'
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000

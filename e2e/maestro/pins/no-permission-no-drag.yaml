@@ -1,0 +1,55 @@
+# pin-01 (05 §19.2, M17; demo scene DS-11): location is denied, the pin is placed from a common spot and not
+# dragged, the hint is readable, and no nudge buttons exist (S0-92). The file has no `swipe` command, and the
+# only taps are on named controls. UNVERIFIED: never run on a device; the denied-permission dialog differs by
+# Android version, so both "Don't allow" and "Deny" are tried when one shows. The common spots come from the
+# `places` of the chosen campus: if the seed has none the flow stops at the wait for them.
+appId: app.cousj.dev
+tags:
+  - pin
+  - core
+  - scene:DS-11
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- runFlow: ../common/open-pin-picker.yaml
+- takeScreenshot: pin-01-picker
+# "About this point" opens the hint, unless the first-time tip is already open.
+- runFlow:
+    when:
+      visible:
+        id: 'pin-about'
+    commands:
+      - tapOn:
+          id: 'pin-about'
+- assertVisible: 'Choose a nearby corner or landmark rather than your front door.*'
+# The position is refused: the app says so and keeps the other ways to place the pin.
+- tapOn:
+    id: 'pin-use-my-location'
+- runFlow:
+    when:
+      visible: "Don't allow"
+    commands:
+      - tapOn: "Don't allow"
+- runFlow:
+    when:
+      visible: 'Deny'
+    commands:
+      - tapOn: 'Deny'
+- assertVisible: 'Location is off for CoUSJ.*'
+- takeScreenshot: pin-01-denied
+# No nudge buttons: the point moves by a tap on a common spot, never by arrows (S0-92).
+- assertNotVisible: '(?i)nudge.*|move (the pin )?(up|down|left|right)'
+- tapOn:
+    id: 'pin-place-.*'
+- assertVisible:
+    id: 'pin-peek'
+- assertVisible: 'Near .*'
+- takeScreenshot: pin-01-spot
+- tapOn:
+    id: 'pin.action'
+# Back on M22 with the point set.
+- extendedWaitUntil:
+    visible:
+      id: 'find.route'
+    timeout: 30000
+- assertNotVisible: 'From · pickup point|To · drop-off point'
