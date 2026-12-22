@@ -4,7 +4,16 @@
 // inert with no coordinate on the page (06 §13.4). The staff API is a stand-in (fake-staff-api.ts), so the spec does
 // not wait for the console's sign-in (B19); `auth.spec` covers that. Every page passes axe with no CSP violation.
 import { en, expect, expectAccessible, test } from './fixtures';
-import { fakeStaffApi, LINA, MARKUP, MAYA, MAYA_REPORT, RAMI, SEED_REPORT } from './fake-staff-api';
+import {
+  fakeStaffApi,
+  LINA,
+  MARKUP,
+  MAYA_REPORT,
+  OTHER_MODERATOR,
+  RAMI,
+  SARA,
+  SEED_REPORT,
+} from './fake-staff-api';
 
 const REASON = 'Asked a rider for cash twice.';
 const status = (key: string) => en(`console.reports.status.${key}`);
@@ -13,11 +22,11 @@ test('DS-08: the moderator takes Maya’s report, warns the member, and the Audi
   page,
 }) => {
   const api = await fakeStaffApi(page, ['moderator']);
-  // The queue lists the open reports oldest first: the seed's, then Maya's (06 §9.3).
+  // The queue shows the open reports in the order the server sends (oldest first, 06 §9.3): the seed's, then Maya's.
   await page.goto('/reports');
   const table = page.getByRole('table', { name: en('console.reports.title') });
   await expect(table.getByRole('row')).toHaveCount(3); // the header and two reports
-  await expect(table.getByRole('row').nth(1)).toContainText('Sara Aoun');
+  await expect(table.getByRole('row').nth(1)).toContainText(SARA.display_name);
   await expect(table.getByRole('row').nth(2)).toContainText(RAMI.display_name);
   await expectAccessible(page);
 
@@ -103,7 +112,23 @@ test('a moderator dismisses one report and escalates another; an escalated repor
         .first(),
     ).toContainText(en(`console.audit.action.report.${action}`));
     expect(api.report(id)?.status).toBe(to);
+    // The reason typed in the dialog is the one sent and the one the trail shows (06 §9.3).
+    const call = api.calls.findLast((c) => c.name === `admin_${action}_report`);
+    expect(call?.args).toMatchObject({ p_report_id: id, p_reason: REASON });
+    await expect(page.getByRole('region', { name: en('console.audit.title') })).toContainText(
+      REASON,
+    );
+    expect(api.calls.find((c) => c.name === 'admin_assign_report')?.args).toMatchObject({
+      p_assignee: LINA.user_id,
+    });
   }
+  // A closed report offers a moderator no Reopen (an admin's step).
+  await page.goto(`/reports/${SEED_REPORT}`);
+  await expect(page.getByText(en('console.reports.decide.none.dismissed'))).toBeVisible();
+  await expect(
+    page.getByRole('radio', { name: en('console.reports.decide.action.reopen') }),
+  ).toHaveCount(0);
+  await page.goto(`/reports/${MAYA_REPORT}`);
   // The escalated report now offers the moderator nothing, and no Warn step.
   await expect(page.getByText(en('console.reports.decide.none.escalated'))).toBeVisible();
   await expect(
@@ -121,6 +146,7 @@ test('an admin may ban from an escalated report and reopen a closed one', async 
   const dialog = page.getByRole('dialog', { name: en('console.reports.decide.dialogTitle') });
   await dialog.getByRole('textbox', { name: en('console.reason.label') }).fill(REASON);
   await dialog.getByRole('button', { name: en('console.reports.decide.action.escalate') }).click();
+  await expect(page.getByText(status('escalated'), { exact: true })).toBeVisible();
   // An admin decides it: the ban is theirs alone (06 §9.5), shown with the other steps.
   const warning = page.getByRole('region', { name: en('console.reports.sanction.title') });
   await expect(
@@ -141,6 +167,9 @@ test('an admin may ban from an escalated report and reopen a closed one', async 
   await dialog.getByRole('button', { name: en('console.reports.decide.action.reopen') }).click();
   await expect(page.getByText(status('in_review'), { exact: true })).toBeVisible();
   expect(api.report(SEED_REPORT)?.status).toBe('in_review');
+  for (const name of ['admin_escalate_report', 'admin_dismiss_report', 'admin_reopen_report']) {
+    expect(api.calls.find((c) => c.name === name)?.args).toMatchObject({ p_reason: REASON });
+  }
 });
 
 test('a refusal is shown as the server gave it, and the page reads the report again', async ({
@@ -154,11 +183,11 @@ test('a refusal is shown as the server gave it, and the page reads the report ag
   const other = api.report(MAYA_REPORT);
   if (other !== undefined) {
     other.status = 'in_review';
-    other.assigned_to = { user_id: MAYA.user_id, display_name: 'Other Moderator' };
+    other.assigned_to = OTHER_MODERATOR;
   }
   await take.click();
   await expect(page.getByRole('alert')).toContainText(en('errors.invalid_state'));
-  await expect(page.getByText('Other Moderator')).toBeVisible();
+  await expect(page.getByText(OTHER_MODERATOR.display_name)).toBeVisible();
   await expect(take).toBeHidden();
   await expectAccessible(page);
 });

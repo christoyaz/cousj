@@ -3,7 +3,7 @@
 // the report page, its Audit trail and the Warn step from a small in-memory state, with the server's rules in the
 // places a spec checks (who may take, dismiss, escalate, reopen). It never touches the local stack; the
 // build's own API URL is only the host the browser is sent to, and every call to it is answered here. Fictitious
-// data only (09 §4.6): student personas for the members, a generated member for the reported one.
+// data only (09 §4.6): fictitious members (a generated one is the reported member, never Karim or Maya).
 import type { Page, Route } from '@playwright/test';
 
 const AT = '2026-12-22T08:00:00+00:00';
@@ -17,6 +17,10 @@ export const OMAR = {
   display_name: 'Omar Haddad',
 };
 export const RAMI = { user_id: '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a', display_name: 'Rami Nasr' };
+export const OTHER_MODERATOR = {
+  user_id: '4f5a6b7c-8d9e-4f0a-b1c2-3d4e5f6a7b8c',
+  display_name: 'Other Moderator',
+};
 export const SARA = { user_id: '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d', display_name: 'Sara Aoun' };
 
 /** Text a member typed that must be drawn inert (06 §2, §13.4 XSS). */
@@ -132,7 +136,7 @@ function detailOf(r: Report) {
 
 /**
  * Answers every `rpc/*` call of the console from an in-memory queue of two open reports, as `roles` would see it.
- * A call this stand-in does not know is answered 404 and recorded, so the spec that caused it can say so.
+ * A call this stand-in does not know is answered 404 not_found, which the console shows as an error.
  */
 export async function fakeStaffApi(
   page: Page,
@@ -214,6 +218,8 @@ export async function fakeStaffApi(
           report.status = 'open';
           report.assigned_to = null;
         } else {
+          // A moderator takes a report for themselves only (03 admin_assign_report); naming anyone else is refused.
+          if (args['p_assignee'] !== LINA.user_id) return refuse('forbidden', 403);
           if (report.status !== 'open') return refuse('invalid_state', 409);
           report.status = 'in_review';
           report.assigned_to = LINA;
