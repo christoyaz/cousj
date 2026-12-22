@@ -7,9 +7,17 @@
 // sheet in place of the result (never a second modal over it: the bottom-sheet library's default stack minimises the
 // sheet below and unmounts it, which hands the screen back to the wrap-up); Close returns to the result. A sent
 // contest is remembered here (the seat reads "Under review" at once) and the result is read again.
+import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ScrollView, type View } from 'react-native';
+import {
+  AccessibilityInfo,
+  BackHandler,
+  ScrollView,
+  useWindowDimensions,
+  type View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { ContestReasonCode } from '@cousj/schemas';
 import { errorText, type ErrorText } from '../../../lib/errors';
@@ -76,6 +84,11 @@ export function WrapUpHost({
   );
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const contest = useOpenContest();
+  // The sheet is as tall as its content up to the screen, so the contest scrolls inside a bound: without one the
+  // tail (Send, Close) is clipped on a small phone or at a large text size, and this sheet has no other way out.
+  const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const contestMaxHeight = window.height - insets.top - insets.bottom - 2 * tokens.layout.gutter;
   const onContest = useCallback((chosen: ContestOffer) => {
     setRefusal(null);
     setContesting(chosen);
@@ -91,6 +104,17 @@ export function WrapUpHost({
     wasContesting.current = contesting !== null;
     if (ref?.current != null) AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');
   }, [contesting]);
+  // Android's back button leaves the contest for the result (the sheet itself ignores it); the most recent listener
+  // runs first, so this one answers before MandatorySheet's.
+  const inContest = contesting !== null;
+  useEffect(() => {
+    if (!inContest) return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!contest.submitting) closeContest();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [inContest, contest.submitting, closeContest]);
   const send = async (input: { reasonCode: ContestReasonCode; note: string }) => {
     if (contesting === null) return;
     setRefusal(null);
@@ -129,7 +153,11 @@ export function WrapUpHost({
           titleRef={title}
         />
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" testID="contest.sheet">
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          style={{ maxHeight: contestMaxHeight }}
+          testID="contest.sheet"
+        >
           <ContestSheet
             subject={contesting.subject}
             until={new Date(contesting.until)}

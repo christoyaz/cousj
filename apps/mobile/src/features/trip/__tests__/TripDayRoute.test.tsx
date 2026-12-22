@@ -1,5 +1,6 @@
 // M36 Trip day, the driver's view (B38 part 1c): the route reads get_trip and shows the next stop at the peek,
 // the other stops at half and the ActionBar below; every tap sends one fresh event id. The Supabase client is a fake.
+import { BackHandler } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripDayRoute } from '../screens/TripDayRoute';
@@ -1189,5 +1190,63 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
     expect(
       screen.queryByRole('header', { name: 'What happened at the pickup?' }),
     ).not.toBeOnTheScreen();
+  });
+
+  it('reads the result again on too_late as well', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([MARKED])),
+      open_contest: () => raised('too_late', 409, { closed_at: T('23:00') }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('The time to do this has passed.');
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));
+  });
+
+  it('keeps the contest sheet and what was typed when the clock passes the window mid-way', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    await open();
+    await fireEvent.changeText(screen.getByLabelText('Anything to add (optional)'), 'I waited');
+    mockNow = new Date('2026-12-18T23:01:00+02:00');
+    await act(() => {
+      mockTopicChanged?.();
+    });
+    expect(screen.getByRole('header', { name: 'What happened at the pickup?' })).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('I waited')).toBeOnTheScreen();
+  });
+
+  it('leaves the contest for the result on the back button, and bounds its height', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    const handlers: ((event: {
+      type: 'hardwareBackPress';
+      timeStamp: number;
+    }) => boolean | null | undefined)[] = [];
+    const add = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_event, handler) => {
+        handlers.push(handler);
+        return {
+          remove: () => {
+            handlers.splice(handlers.indexOf(handler), 1);
+          },
+        };
+      });
+    try {
+      await open();
+      const style = screen.getByTestId('contest.sheet').props.style as { maxHeight?: number };
+      expect(style.maxHeight).toBeGreaterThan(0);
+      let handled: boolean | null | undefined;
+      await act(() => {
+        handled = handlers[handlers.length - 1]?.({ type: 'hardwareBackPress', timeStamp: 0 });
+      });
+      expect(handled).toBe(true);
+      expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
+    } finally {
+      add.mockRestore();
+    }
   });
 });
