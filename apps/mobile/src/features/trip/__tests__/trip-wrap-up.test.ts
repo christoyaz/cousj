@@ -196,4 +196,16 @@ describe('wrapUpView contest offer (M41)', () => {
   it('drops the offer once the clock reaches the end of the window', () => {
     expect(view('passenger', new Date('2026-12-19T07:51:00+02:00')).seats[0]?.contest).toBeNull();
   });
+
+  it('reads a contest sent from this phone as under review, with no link', () => {
+    const sent = wrapUpView(wrapUp([marked]), {
+      viewer: 'passenger',
+      campus: 'CST',
+      direction: 'to_campus',
+      now: NOW,
+      contested: [marked.bookingId],
+    });
+    expect(sent.seats[0]?.line).toEqual({ key: 'wrapup.seat.review', tone: 'neutral' });
+    expect(sent.seats[0]?.contest).toBeNull();
+  });
 });

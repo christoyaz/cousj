@@ -132,6 +132,11 @@ export function WrapUpSheet({
             <AppButton
               variant="text"
               label={t(CONTEST_LINK[viewer])}
+              accessibilityLabel={
+                seat.rider === null
+                  ? undefined
+                  : t('wrapup.contest.driver.a11y', { name: seat.rider.name })
+              }
               onPress={() => onContest(seat.contest as ContestOffer)}
               testID="wrapup.contest"
             />

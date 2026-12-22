@@ -3,15 +3,17 @@
 // while the trip is over, and not at all before. Reopening the trip day reads it again and shows it again: the
 // finished trip keeps its result. The route owns the trip and whether the sheet was closed (it outlives a failed
 // trip read, which unmounts this host, and it hides the day from TalkBack while the sheet is up: the sheet's
-// contract); this takes only what it needs of it. A seat the viewer may contest (M41) opens ContestSheet in a modal
-// sheet over this one; a sent contest closes it and reads the result again, so the seat shows "Under review".
+// contract); this takes only what it needs of it. A seat the viewer may contest (M41) shows ContestSheet in this same
+// sheet in place of the result (never a second modal over it: the bottom-sheet library's default stack minimises the
+// sheet below and unmounts it, which hands the screen back to the wrap-up); Close returns to the result. A sent
+// contest is remembered here (the seat reads "Under review" at once) and the result is read again.
 import { tk } from '@cousj/i18n';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, type View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, ScrollView, type View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { ContestReasonCode } from '@cousj/schemas';
 import { errorText, type ErrorText } from '../../../lib/errors';
-import { MandatorySheet, ModalSheet } from '../../../ui';
+import { MandatorySheet } from '../../../ui';
 import type { ContestOffer } from '../contest';
 import { wrapUpView, type WrapUpViewer } from '../trip-wrap-up';
 import { useNow } from '../useNow';
@@ -54,52 +56,68 @@ export function WrapUpHost({
   const over = hasWrapUp(status);
   const { query, refetch } = useWrapUp(tripId, over ? status : null);
   const title = useRef<View>(null);
+  const contestTitle = useRef<View>(null);
   const focusTitle = useCallback(() => {
     if (title.current !== null) AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
   }, []);
   const now = useNow();
+  // The contest sheet takes the place of the result while it is open. The offer chosen is kept whole, so the 30 s
+  // clock tick cannot take the sheet (and what was typed) away under the member: the server answers a closed window.
+  const [contesting, setContesting] = useState<ContestOffer | null>(null);
+  // Bookings whose contest was sent from this phone and accepted, for the trip this host shows.
+  const [sent, setSent] = useState<{ tripId: string; ids: string[] }>({ tripId, ids: [] });
+  const contested = useMemo(() => (sent.tripId === tripId ? sent.ids : []), [sent, tripId]);
   const view = useMemo(
     () =>
       query.status === 'ready'
-        ? wrapUpView(query.wrapUp, { viewer, campus, direction, now })
+        ? wrapUpView(query.wrapUp, { viewer, campus, direction, now, contested })
         : null,
-    [query, viewer, campus, direction, now],
+    [query, viewer, campus, direction, now, contested],
   );
-  // The contest being written: the booking's id, so the offer is read from the latest view (a re-read that closes
-  // the window takes the sheet away), and the last refusal, which a change of seat or a new try clears.
-  const [contestId, setContestId] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const contest = useOpenContest();
-  const offer = view?.seats.find((seat) => seat.contest?.bookingId === contestId)?.contest ?? null;
   const onContest = useCallback((chosen: ContestOffer) => {
     setRefusal(null);
-    setContestId(chosen.bookingId);
+    setContesting(chosen);
   }, []);
   const closeContest = useCallback(() => {
-    setContestId(null);
+    setContesting(null);
     setRefusal(null);
   }, []);
+  // Focus follows the sheet's content: the contest's title when it shows, the result's title when it goes.
+  const wasContesting = useRef(false);
+  useEffect(() => {
+    const ref = contesting !== null ? contestTitle : wasContesting.current ? title : null;
+    wasContesting.current = contesting !== null;
+    if (ref?.current != null) AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');
+  }, [contesting]);
   const send = async (input: { reasonCode: ContestReasonCode; note: string }) => {
-    if (offer === null) return;
+    if (contesting === null) return;
     setRefusal(null);
     const result = await contest.open({
-      bookingId: offer.bookingId,
-      subject: offer.subject,
+      bookingId: contesting.bookingId,
+      subject: contesting.subject,
       reasonCode: input.reasonCode,
       note: input.note,
     });
     if (result === null) return;
     if (result.ok) {
-      setContestId(null);
+      setSent((was) => ({
+        tripId,
+        ids: [...(was.tripId === tripId ? was.ids : []), contesting.bookingId],
+      }));
+      setContesting(null);
       refetch();
-    } else {
-      setRefusal(errorText(result.error, REF_CONTEST));
+      return;
     }
+    setRefusal(errorText(result.error, REF_CONTEST));
+    // The result the member sees is stale when the server says the mark is no longer open to contest.
+    if (result.error.code === 'invalid_state' || result.error.code === 'too_late') refetch();
   };
   if (!over) return null;
   return (
-    <>
-      <MandatorySheet visible={!closed} onOpen={focusTitle} testID="wrapup.sheet">
+    <MandatorySheet visible={!closed} onOpen={focusTitle} testID="wrapup.sheet">
+      {contesting === null ? (
         <WrapUpSheet
           view={view}
           query={query}
@@ -110,24 +128,19 @@ export function WrapUpHost({
           onContest={onContest}
           titleRef={title}
         />
-      </MandatorySheet>
-      <ModalSheet
-        visible={offer !== null}
-        busy={contest.submitting}
-        onDismiss={closeContest}
-        testID="contest.sheet"
-      >
-        {offer === null ? null : (
+      ) : (
+        <ScrollView keyboardShouldPersistTaps="handled" testID="contest.sheet">
           <ContestSheet
-            subject={offer.subject}
-            until={new Date(offer.until)}
+            subject={contesting.subject}
+            until={new Date(contesting.until)}
             submitting={contest.submitting}
             error={refusal === null ? undefined : t(refusal.key, refusal.params)}
             onSubmit={(input) => void send(input)}
             onClose={closeContest}
+            titleRef={contestTitle}
           />
-        )}
-      </ModalSheet>
-    </>
+        </ScrollView>
+      )}
+    </MandatorySheet>
   );
 }

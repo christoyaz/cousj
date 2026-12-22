@@ -1056,7 +1056,9 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
   };
   const open = async () => {
     await renderWithI18n(<TripDayRoute />);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Contest the mark' }));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    );
     await screen.findByRole('header', { name: 'What happened at the pickup?' });
   };
 
@@ -1107,7 +1109,9 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
         screen.queryByRole('header', { name: 'What happened at the pickup?' }),
       ).not.toBeOnTheScreen(),
     );
-    expect(screen.queryByRole('button', { name: 'Contest the mark' })).not.toBeOnTheScreen();
+    expect(
+      screen.queryByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    ).not.toBeOnTheScreen();
   });
 
   it('keeps the sheet open and says why when the server refuses (too late)', async () => {
@@ -1135,6 +1139,55 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
     serve({ get_trip_wrap_up: () => ok(wrapUp([closed, own])) });
     await renderWithI18n(<TripDayRoute />);
     await screen.findAllByTestId('wrapup.seat');
-    expect(screen.queryByRole('button', { name: 'Contest the mark' })).not.toBeOnTheScreen();
+    expect(
+      screen.queryByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the seat under review at once when the read after a sent contest fails', async () => {
+    over();
+    let opened = false;
+    serve({
+      get_trip_wrap_up: () => (opened ? raised('internal', 500) : ok(wrapUp([MARKED]))),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: OTHER, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Under review')).toBeOnTheScreen();
+    expect(
+      screen.queryByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    ).not.toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(2);
+  });
+
+  it('reads the result again when the server says the mark is no longer open to contest', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([MARKED])),
+      open_contest: () => raised('invalid_state', 409, { state: 'disputed' }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(
+      await screen.findByText("This can't be done any more. Refresh and try again."),
+    ).toBeOnTheScreen();
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));
+  });
+
+  it('shows the contest in the wrap-up sheet itself, and Close goes back to the result', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    await open();
+    expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
+    expect(
+      screen.queryByRole('header', { name: 'What happened at the pickup?' }),
+    ).not.toBeOnTheScreen();
   });
 });
