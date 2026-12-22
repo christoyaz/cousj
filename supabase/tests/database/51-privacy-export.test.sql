@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(42);
+select plan(58);
 set local search_path = "$user", public, extensions;
 
 -- A persona's account id.
@@ -177,7 +177,7 @@ update public.data_exports set ready_at = now() - interval '25 hours', expires_a
 where id = pg_temp.export_id(:'first_v'::jsonb);
 select is(pg_temp.state('U-UNR') -> 'export' ->> 'status', 'expired', 'past expires_at the export shows expired');
 
--- A failed export does not count against the day (rule a_third_failed_request_the_same_day caps the retries).
+-- A failed export does not count against the day (rule a_fourth_request_the_same_day_after_failures caps the retries).
 select pg_temp.request('U-INV') as v \gset fail1_
 select is(
   pg_temp.svc(format('select svc.export_mark_failed(%L, %L)', :'fail1_v'::jsonb ->> 'export_id', 'Build Failed!')) -> 'detail',
@@ -212,6 +212,71 @@ select is(
   (select e.error_code from public.data_exports as e
    where e.user_id = pg_temp.uid('U-BLK') and e.requested_at < now() - interval '15 minutes'),
   'timeout', 'the stale one is closed as failed, timeout');
+
+-- The state machine (02 §9): every edge between the five states, and the trigger that enforces them.
+create function pg_temp.edge_ok(p_from text, p_to text) returns boolean
+language plpgsql as $$
+begin
+  perform private.check_transition('data_exports', p_from, p_to);
+  return true;
+exception when sqlstate 'PT409' then
+  return false;
+end;
+$$;
+select is(
+  (select array_agg(f || '>' || t order by f, t)
+   from unnest(array['requested', 'building', 'ready', 'expired', 'failed']) as f,
+     unnest(array['requested', 'building', 'ready', 'expired', 'failed']) as t
+   where f <> t and pg_temp.edge_ok(f, t)),
+  array['building>failed', 'building>ready', 'ready>expired', 'requested>building', 'requested>failed'],
+  'the export has exactly five edges: requested to building or failed, building to ready or failed, ready to expired');
+select throws_ok(
+  $$update public.data_exports set status = 'ready', object_path = user_id::text || '/' || id::text || '.zip',
+      ready_at = now(), expires_at = now() + interval '1 day'
+    where id = 'e4300000-0000-4000-8000-000000000002'$$,
+  'PT409', 'invalid_state', 'the trigger refuses an export that goes from requested to ready without being built');
+select throws_ok(
+  $$update public.data_exports set status = 'ready' where id = 'e4300000-0000-4000-8000-000000000001'$$,
+  'PT409', 'invalid_state', 'and one that comes back from expired');
+
+-- rule not_building: invalid_state, for every state but building, and for a build past its window.
+select is(pg_temp.svc(format('select svc.export_mark_ready(%L, %L)', 'e4300000-0000-4000-8000-000000000002',
+    pg_temp.uid('U-PAST')::text || '/e4300000-0000-4000-8000-000000000002.zip')) -> 'detail',
+  '{"state": "requested", "allowed": ["building"]}'::jsonb, 'an export not yet built is not marked ready');
+update public.data_exports set requested_at = now() - interval '2 days' where id = 'e4300000-0000-4000-8000-000000000003';
+select is(pg_temp.svc(format('select svc.export_mark_ready(%L, %L)', 'e4300000-0000-4000-8000-000000000003',
+    pg_temp.uid('U-PAST')::text || '/e4300000-0000-4000-8000-000000000003.zip')) -> 'detail',
+  '{"state": "failed", "allowed": ["building"]}'::jsonb, 'nor one whose build ran past its window: it is failed');
+-- rule unknown_export: not_found.
+select is(pg_temp.svc($$select svc.export_mark_ready(gen_random_uuid(), 'x/y.zip')$$) ->> 'message', 'not_found',
+  'marking an export nobody asked for ready is not_found');
+select is(pg_temp.svc($$select svc.export_mark_failed(gen_random_uuid(), 'build_failed')$$) ->> 'message', 'not_found',
+  'and marking it failed');
+-- rule ready_expired_or_failed: invalid_state, and a failed export keeps its first error.
+select is(pg_temp.svc(format('select svc.export_mark_failed(%L, %L)', :'fail1_v'::jsonb ->> 'export_id', 'other_code')) ->> 'message',
+  'invalid_state', 'a failed export is not marked failed again');
+select is((select e.error_code from public.data_exports as e where e.id = pg_temp.export_id(:'fail1_v'::jsonb)),
+  'build_failed', 'and keeps its first error code');
+
+-- The build window is 15 minutes, and a stale export of another member is left alone.
+select is(pg_temp.state('U-BLK') -> 'export' ->> 'status', 'preparing', 'set-up: U-BLK''s new export is preparing');
+select is((select e.status::text from public.data_exports as e where e.id = 'e4300000-0000-4000-8000-000000000002'),
+  'requested', 'another member''s stale export is not touched by this member''s request');
+insert into public.data_exports (id, user_id, status, requested_at, next_allowed_at)
+values ('e4300000-0000-4000-8000-0000000000a1', pg_temp.uid('U-PIN'), 'building', now() - interval '14 minutes',
+  now() + interval '23 hours 46 minutes');
+select is(pg_temp.state('U-PIN') -> 'export' ->> 'status', 'preparing', 'a build of 14 minutes is still preparing');
+update public.data_exports set requested_at = now() - interval '16 minutes'
+where id = 'e4300000-0000-4000-8000-0000000000a1';
+select is(pg_temp.state('U-PIN') -> 'export' ->> 'status', 'failed', 'one of 16 minutes shows failed');
+update public.data_exports set requested_at = now() - interval '14 minutes'
+where id = 'e4300000-0000-4000-8000-0000000000a1';
+
+-- The limit is the setting limits.exports_per_day: with two a day, a second export is allowed and a third is not.
+select is(pg_temp.request('U-PIN') ->> 'message', 'rate_limited', 'with the limit at one, a live export blocks a new one');
+update public.app_settings set value = '2' where key = 'limits.exports_per_day';
+select is(pg_temp.request('U-PIN') ->> 'status', 'preparing', 'with the limit at two, a second export is asked');
+select is(pg_temp.request('U-PIN') -> 'detail' -> 'limit', '2'::jsonb, 'and a third is refused with the limit of two');
 
 -- rule account_deleting: account_inactive, for the member's calls and for the build.
 select pg_temp.request('U-CXL') as v \gset cxl_

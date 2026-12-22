@@ -267,9 +267,10 @@ begin
     raise exception using errcode = 'PT404', message = 'not_found',
       detail = json_build_object('field', 'export_id')::text, hint = 'errors.not_found';
   end if;
-  if v.status <> 'building' then
+  if v.status <> 'building' or v.requested_at < now() - private.export_build_window() then
     raise exception using errcode = 'PT409', message = 'invalid_state',
-      detail = json_build_object('state', v.status, 'allowed', array['building'])::text,
+      detail = json_build_object('state', case when v.status = 'building' then 'failed' else v.status end,
+        'allowed', array['building'])::text,
       hint = 'errors.invalid_state';
   end if;
   if p_object_path is distinct from v.user_id::text || '/' || v.id::text || '.zip' then

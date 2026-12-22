@@ -434,19 +434,20 @@ insert into public.live_sessions (id, trip_id, driver_id, consent_version, start
 select 'a3a00000-0000-4000-8000-000000000001', t.id, t.driver_id, 'live_location@v2', now(), now() + interval '2 hours'
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 
--- B43 part 1 (02 §6.1.10): U-DRV's export of three days ago, built, handed out and expired since; U-PAST's two
--- exports of two days ago that never finished (one requested, one building), long past the 15-minute build time.
--- No persona has an export in the last 24 hours, so each may request one.
+-- B43 part 1 (02 §6.1.10): U-DRV's export of three days ago, built, handed out and expired since; U-PAST's export
+-- of two days ago that never finished (requested) and one that is building now, which svc.export_mark_ready's matrix
+-- call closes (its next_allowed_at is already past, so no persona has an export that counts against its day, and
+-- each may request one).
 insert into public.data_exports (id, user_id, status, object_path, requested_at, ready_at, expires_at, next_allowed_at)
 select 'e4300000-0000-4000-8000-000000000001', p.user_id, 'expired',
   p.user_id::text || '/e4300000-0000-4000-8000-000000000001.zip', now() - interval '3 days',
   now() - interval '3 days', now() - interval '2 days', now() - interval '2 days'
 from tests.personas as p where p.code = 'U-DRV';
 insert into public.data_exports (id, user_id, status, requested_at, next_allowed_at)
-select x.id::uuid, p.user_id, x.status::public.export_status, now() - interval '2 days', now() - interval '1 day'
+select x.id::uuid, p.user_id, x.status::public.export_status, now() - x.age, now() - interval '1 minute'
 from tests.personas as p,
-  (values ('e4300000-0000-4000-8000-000000000002', 'requested'),
-    ('e4300000-0000-4000-8000-000000000003', 'building')) as x (id, status)
+  (values ('e4300000-0000-4000-8000-000000000002', 'requested', interval '2 days'),
+    ('e4300000-0000-4000-8000-000000000003', 'building', interval '1 minute')) as x (id, status, age)
 where p.code = 'U-PAST';
 
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix

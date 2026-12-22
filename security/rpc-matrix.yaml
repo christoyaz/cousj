@@ -541,7 +541,7 @@ rpcs:
     others: '42501'
     rules:
       a_second_request_within_24_hours: rate_limited
-      a_third_failed_request_the_same_day: rate_limited
+      a_fourth_request_the_same_day_after_failures: rate_limited
       account_deleting: account_inactive
   get_data_export: # 05 M60: the latest export, or the one named, and when the next may be asked
     call: 'public.get_data_export()'
