@@ -14,7 +14,7 @@
       "trip": "P10",
       "passenger": "ali.fares",
       "pickup": "Bahsas",
-      "leadMin": 360,
+      "leadMin": 90,
       "reasonCode": "car_problem",
       "reasonText": "My car broke down this morning, sorry."
     }

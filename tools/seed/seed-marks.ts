@@ -102,6 +102,23 @@ insert into public.arrival_events (trip_id, booking_id, kind, source, actor_id, 
 select b.trip_id, b.id, 'arrived', 'driver_tap', b.driver_id, ${lit(lateArrival.eventId)}::uuid, ${lit(lateArrival.arrivedAt)}::timestamptz
 from public.bookings as b where b.trip_id = ${lit(tripId(lateArrival.trip))}::uuid and b.status = 'completed';
 select private.evaluate_late(${lit(tripId(lateArrival.trip))}::uuid, ${lit(now.toISOString())}::timestamptz);
+-- The seat ended when the car arrived, not at the planned arrival the rides layer used: its completion, the Verified
+-- stamp it earned and the after-arrival chat lines move to the arrival (as complete_booking would have written them).
+create temp table demo_late_seat (id uuid, old timestamptz) on commit drop;
+insert into demo_late_seat select b.id, b.completed_at from public.bookings as b
+where b.trip_id = ${lit(tripId(lateArrival.trip))}::uuid and b.status = 'completed';
+update public.bookings as b set completed_at = ${lit(lateArrival.arrivedAt)}::timestamptz
+from demo_late_seat as v where b.id = v.id;
+update public.profiles as p set verified_at = ${lit(lateArrival.arrivedAt)}::timestamptz
+where p.verified_at in (select old from demo_late_seat)
+  and p.id in (select b.passenger_id from public.bookings as b join demo_late_seat as v on v.id = b.id
+               union select b.driver_id from public.bookings as b join demo_late_seat as v on v.id = b.id);
+update public.messages as m set created_at = m.created_at + (${lit(lateArrival.arrivedAt)}::timestamptz - v.old)
+from public.conversations as c join demo_late_seat as v on v.id = c.booking_id
+where m.conversation_id = c.id and m.created_at >= v.old;
+update public.conversations as c set last_message_at = m.last, driver_read_at = m.last, passenger_read_at = m.last
+from (select conversation_id, max(created_at) as last from public.messages group by conversation_id) as m
+where m.conversation_id = c.id and c.booking_id in (select id from demo_late_seat);
 -- The demo profile shortens the contest window to minutes (for the live scenes), after which the contest job would
 -- confirm the mark; this one is a seeded state to find pending, so it keeps the standard 24 hours from the reset.
 update public.reliability_events as r set contest_until = ${lit(now.toISOString())}::timestamptz + interval '24 hours'

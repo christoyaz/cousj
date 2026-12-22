@@ -494,6 +494,17 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
                          join public.bookings as b on b.trip_id = t.id and b.status in ('cancelled_by_passenger', 'cancelled_by_driver')
                          where r.kind = 'late_cancel'),
         'karim_marks', (select count(*) from public.reliability_events where user_id = '${KARIM}'),
+        -- the seat ended when the car arrived, and what followed the arrival moves with it
+        'seat_at_arrival', (select bool_and(b.completed_at = e.received_at) from public.bookings as b
+                            join public.arrival_events as e on e.booking_id = b.id and e.kind = 'arrived'
+                            join public.trips as t on t.id = b.trip_id where t.late_status = 'half' and b.status = 'completed'),
+        'verified_at_arrival', (select bool_and(p.verified_at = b.completed_at) from public.bookings as b
+                                join public.trips as t on t.id = b.trip_id
+                                join public.profiles as p on p.id in (b.passenger_id, t.driver_id)
+                                where t.late_status = 'half' and b.status = 'completed'),
+        'chat_ends_at_arrival', (select bool_and((select max(m.created_at) from public.messages as m where m.conversation_id = c.id) >= b.completed_at)
+                                 from public.conversations as c join public.bookings as b on b.id = c.booking_id
+                                 join public.trips as t on t.id = b.trip_id where t.late_status = 'half' and b.status = 'completed'),
         'seats_ok', (select bool_and(t.seats_booked = (select count(*) from public.bookings as b
                        where b.trip_id = t.id and b.status in ('confirmed', 'boarded'))) from public.trips as t),
         'invariants', (select private.job_core_invariants(now())))`),
@@ -515,10 +526,10 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
         {
           role: 'driver',
           status: 'confirmed',
-          lead_s: 21_600,
+          lead_s: 5400,
           seat: 'cancelled_by_driver',
           seat_late: true,
-          seat_lead_s: 21_600,
+          seat_lead_s: 5400,
           trip: 'cancelled',
           trip_late: true,
           code: 'car_problem',
@@ -535,6 +546,9 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
           code: null,
         },
       ],
+      seat_at_arrival: true,
+      verified_at_arrival: true,
+      chat_ends_at_arrival: true,
       karim_marks: 0, // Léa's no-show of IE2 is on his trip but hers, and none of the new marks is his
       seats_ok: true,
       invariants: 0,
