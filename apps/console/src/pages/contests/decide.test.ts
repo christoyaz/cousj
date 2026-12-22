@@ -37,7 +37,9 @@ describe('bookingEndsFor', () => {
     ['driver_no_show', 'void', ['completed', 'cancelled_by_system']],
     ['conflicting_no_show', 'both_void', ['completed', 'cancelled_by_system']],
     ['interrupted_trip', 'uphold', ['completed', 'cancelled_by_system']],
-    ['late_arrival', 'void', ['completed', 'cancelled_by_system']],
+    // a trip-level late contest has no booking to end (admin_resolve_dispute refuses a state for it)
+    ['late_arrival', 'uphold', []],
+    ['late_arrival', 'void', []],
   ] as const)('%s decided %s ends the booking as %j', (subject, decision, ends) => {
     expect(bookingEndsFor(subject, decision)).toEqual(ends);
   });

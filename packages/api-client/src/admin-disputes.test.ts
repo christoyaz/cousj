@@ -221,6 +221,20 @@ describe('adminResolveDispute', () => {
     ]);
   });
 
+  it('sends a JSON null booking state for a trip-level late contest, which ends no booking', async () => {
+    const { client, calls } = resolveClient(
+      ok({ ...decided, decision: 'uphold', booking_status: null }),
+    );
+    const result = await adminResolveDispute(
+      client,
+      { ...input, decision: 'uphold', bookingStatus: null },
+      new AbortController().signal,
+    );
+    expect(result.error).toBeNull();
+    expect(result.data).toMatchObject({ decision: 'uphold', booking_status: null });
+    expect(calls[0]?.args).toMatchObject({ p_decision: 'uphold', p_booking_status: null });
+  });
+
   it("sends the member's message when there is one", async () => {
     const { client, calls } = resolveClient(ok(decided));
     await adminResolveDispute(

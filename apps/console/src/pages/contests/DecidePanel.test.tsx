@@ -69,7 +69,7 @@ const refused = (message: string, status = 403): Answer => ({
   error: { code: 'PT403', message, details: null, hint: `errors.${message}` },
   status,
 });
-const decided = (decision: string, bookingStatus: string, marks: unknown[]) =>
+const decided = (decision: string, bookingStatus: string | null, marks: unknown[]) =>
   ok({
     id: ID,
     status: 'decided',
@@ -396,6 +396,58 @@ describe('the Decide panel', () => {
     expect(await screen.findByText('Done.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: t('console.contests.decide.title') })).toBeNull();
     expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  describe('a trip-level late-arrival contest (no booking; B38c)', () => {
+    const late = (extra: Record<string, unknown> = {}) =>
+      detail({
+        subject: 'late_arrival',
+        opened_role: 'driver',
+        reason_code: 'road_closure',
+        booking: null,
+        pending_marks: [{ event_id: 77, role: 'driver' }],
+        ...extra,
+      });
+
+    it('offers uphold and void, asks for no booking end, and enables the button once one is chosen', async () => {
+      setup(late());
+      const region = await panel();
+      expect(within(region).getAllByRole('radio')).toHaveLength(2);
+      expect(decideButton()).toHaveProperty('disabled', true);
+      fireEvent.click(radio(label('void')));
+      expect(decideButton('void')).toHaveProperty('disabled', false);
+      expect(screen.getAllByRole('radio')).toHaveLength(2);
+      expect(screen.queryByText(t('console.contests.decide.bookingEnd'))).toBeNull();
+      expect(within(region).queryByText(t('console.contests.decide.unsupported'))).toBeNull();
+    });
+
+    it('sends a null booking state and the one disputed mark, and says only the driver is told', async () => {
+      const { resolveCalls } = setup(late(), (call) =>
+        decided('uphold', null, call.args['p_marks'] as unknown[]),
+      );
+      await panel();
+      fireEvent.click(radio(label('uphold')));
+      fireEvent.click(decideButton('uphold'));
+      expect(within(dialog()).getByText(t('console.contests.decide.informedDriver'))).toBeTruthy();
+      expect(within(dialog()).queryByText(t('console.contests.decide.informed'))).toBeNull();
+      expect(within(dialog()).queryByText(/^The booking ends as/)).toBeNull();
+      fireEvent.change(reasonBox(), { target: { value: REASON } });
+      fireEvent.click(confirm());
+      await waitFor(() => expect(resolveCalls()).toHaveLength(1));
+      expect(resolveCalls()[0]?.args).toMatchObject({
+        p_dispute_id: ID,
+        p_decision: 'uphold',
+        p_booking_status: null,
+        p_marks: [{ event_id: 77, decision: 'confirm' }],
+      });
+      expect(await screen.findByText(t('console.contests.decide.done'))).toBeTruthy();
+    });
+
+    it('still refuses a no-show contest that has no booking', async () => {
+      setup(late({ subject: 'passenger_no_show' }));
+      const region = await panel();
+      expect(within(region).getByText(t('console.contests.decide.unsupported'))).toBeTruthy();
+    });
   });
 
   it.each([

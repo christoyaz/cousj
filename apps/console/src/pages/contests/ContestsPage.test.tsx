@@ -132,7 +132,7 @@ describe('ContestsPage', () => {
     expect(within(rowAt(rows, 1)).getByText(t('console.contests.status.unknown'))).toBeTruthy();
   });
 
-  it("offers only the subjects the server's enum has (B38c adds late_arrival)", async () => {
+  it("offers the subjects the server's enum has, late_arrival included (B38c)", async () => {
     setup(() => ok([]));
     const select = await screen.findByLabelText(t('console.contests.filter.subject'));
     const values = within(select)
@@ -144,6 +144,7 @@ describe('ContestsPage', () => {
       'driver_no_show',
       'conflicting_no_show',
       'interrupted_trip',
+      'late_arrival',
     ]);
   });
 
