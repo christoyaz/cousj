@@ -1,5 +1,5 @@
-// B23 part a3: `pnpm demo:reset --target local`. Local only in this part: staging waits for its host (B16) and
-// the student's yes (CLAUDE.md, step 10); any other target is refused before anything runs.
+// B23 part a3: `pnpm demo:reset --target local`. Local only: staging's reset runs on its host
+// (infra/scripts/demo-reset.sh, the student's to run); any other target is refused before anything runs.
 import { describe, expect, it } from 'vitest';
 import { parseTarget, resetSteps } from './demo-reset.ts';
 
@@ -10,7 +10,9 @@ describe('demo:reset targets (02 §14.2: refuses production)', () => {
   });
 
   it('refuses every other target, and a missing one', () => {
-    expect(() => parseTarget(['--target', 'staging'])).toThrow(/staging.*not built/);
+    expect(() => parseTarget(['--target', 'staging'])).toThrow(
+      /staging.*infra\/scripts\/demo-reset\.sh/,
+    );
     expect(() => parseTarget(['--target', 'production'])).toThrow(/refused/);
     expect(() => parseTarget([])).toThrow(/--target local/);
     expect(() => parseTarget(['--target', 'local', '--target', 'staging'])).toThrow(/one --target/);

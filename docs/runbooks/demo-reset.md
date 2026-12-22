@@ -1,0 +1,76 @@
+# Runbook: reset staging's demo data, `demo-reset.sh` (B23)
+
+- **Purpose:** put the fictitious demo dataset (design 02 §14: about 40 members, their trips, seats, chats, weekly
+  series and reports, dated from that moment) on staging, replacing the members' data that is there. Every demo scene
+  starts from it.
+- **Trigger:** before a demo or a recorded run (the data ages: Karim's "trip today" leaves a few minutes after the
+  reset); after a change to the seed lands and staging has deployed it. Never on production: the script refuses.
+- **Who:** the student, over SSH as an administrator. Claude never runs it on the host. The nightly's own restricted
+  key (design 09 §5.7) is a later step: this runbook does not add it.
+- **Sources:** design 09 §4.6, §5.7; design 02 §14; `infra/scripts/demo-reset.sh`; `tools/seed/demo-wipe.sql`;
+  `tools/seed/seed.ts`.
+
+## What it replaces, and what it keeps
+
+- **Deleted:** every member's data. That is every table of the `public` and `private` schemas except the ones named
+  below (accounts' profiles, trips, stops, seats, requests, chats, notifications, reports, disputes, consents, the
+  audit log, push tokens, live sessions, series), and the sign-in accounts of `auth` (`auth.users`, identities,
+  sessions, refresh tokens). **Anyone who signed in to staging is signed out and their app account is gone.** The
+  realm of Keycloak is not touched, so a demo persona signs in again; whether GoTrue then reuses the seeded account
+  is design 02 §14.2's open spike S-SEED-1, UNVERIFIED until a first staging sign-in.
+- **Kept:** the campuses, the holiday calendar, the settings (feature flags, `profile`, the map URL: whatever an admin
+  set in the console), the faculties, the published legal texts, the places, the job log and the route cache.
+  A setting's "changed by" pointer at a deleted member is cleared; its value stays.
+- **Not touched:** the migrations, Keycloak's database, the storage files, the Vault, Realtime, the backups.
+- **Then loaded:** the demo seed of the checked-out release (`current`), with the identities on this host's realm
+  (`KEYCLOAK_ISSUER_URL`), so a persona's first sign-in lands on the seeded account.
+
+The wipe and the load are one transaction: if either fails, staging is as it was.
+
+**For now the API keeps running during a reset** (a later change stops sign-in and the API for its duration and empties
+the exports bucket). Run it when nobody is using staging: a request that lands during the transaction waits for the
+table locks, but one that arrives after the commit can name a member who is gone. Files in the `exports` bucket, if any,
+stay.
+
+## Steps
+
+1. Be on the host as an administrator, with a release deployed (`/opt/cousj/current` exists) whose files include
+   `tools/seed/demo-wipe.sql`, and the script installed (`ls -l /opt/cousj/bin/demo-reset.sh`): a deploy of a release
+   that carries it installs it (`staging-host.md` step 14). If it is not there, the host's own `deploy.sh` is older
+   than the allowlist that names it: update the checkout and run the bootstrap script again (that step's last
+   paragraph).
+2. **Check first.** `sudo /opt/cousj/bin/demo-reset.sh check` does everything the reset does inside the database and
+   rolls it back: it proves the wipe and the load go through on this host, and changes nothing. It prints
+   `the wipe and the load went through and were rolled back; nothing changed`.
+3. **Reset.** `sudo /opt/cousj/bin/demo-reset.sh` (the same as `... reset`). It prints `the demo data is loaded`.
+4. Sign in as a demo persona (password and list: `infra/keycloak/personas.example.md`) and open Home.
+
+## Verification
+
+```
+sudo docker compose -p cousj exec -T db psql -U supabase_admin -d postgres -Atc \
+  "select (select count(*) from auth.users), (select count(*) from public.trips), (select count(*) from public.campuses)"
+```
+
+It answers 40 members, 9 campuses and a trip count that depends on the day (about 25 on a plain day: the weekly
+series make trips by the same job as production, and the holiday break of 24 Dec to 3 Jan makes few).
+
+## What can go wrong
+
+- `demo-reset runs on staging only`: the host's `APP_ENV` is not `staging`. Nothing was changed. Never edit it to get
+  past this on a production host.
+- `a deploy is running`: wait for it; the script takes the deploy lock.
+- `the demo SQL could not be built`: the Node image is missing or cannot be pulled, or the release has no seed. Nothing
+  was changed.
+- `demo wipe refused: app.env is ...`: the database itself does not say staging (`deploy.sh` sets it on every deploy).
+  Nothing was changed; run a deploy.
+- `the wipe or the load failed`: psql's own message is above it. The transaction was rolled back, so staging is as
+  it was. Do not run it again until the cause is fixed.
+- The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is off. Until the
+  student's real notice is published and the flag is on, the demo drivers hold no live-location consent and live
+  sharing (DS-07) refuses; that is not a reset fault.
+
+## Rollback
+
+There is none to run: a failed reset changes nothing. After a reset that went through, the previous data is not kept
+by the script; the nightly backup (`cousj-backup`, 00:30 UTC) holds the day before (`backups.md`).
