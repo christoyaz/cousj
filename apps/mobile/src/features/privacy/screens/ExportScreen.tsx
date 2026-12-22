@@ -4,6 +4,7 @@
 // **Save or share**, with the time the file stays. S-LOAD and S-ERR as 05 §4.1. What each action does is the
 // caller's: the page keeps no file, and the link is made when Save or share is pressed.
 import type { DataExportRead } from '@cousj/api-client';
+import { tk } from '@cousj/i18n';
 import type { ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -105,7 +106,9 @@ export function ExportScreen({
             (current.status === 'failed' || current.status === 'expired' || lapsed) ? (
               <AppText role="body" style={{ color: theme.colors.onSurface }}>
                 {t(
-                  current.status === 'failed' ? 'privacy.export.failed' : 'privacy.export.expired',
+                  current.status === 'failed'
+                    ? tk('privacy.export.failed')
+                    : tk('privacy.export.expired'),
                 )}
               </AppText>
             ) : null}
