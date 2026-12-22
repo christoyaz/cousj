@@ -58,7 +58,7 @@ export interface InsertQuote {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATASET = /^[A-Za-z0-9._:-]{1,64}$/;
+export const DATASET = /^[A-Za-z0-9._:-]{1,64}$/;
 
 function broken(what: string): never {
   throw new Error(`insert context: ${what}`);
@@ -91,6 +91,19 @@ const orNull = <T>(v: unknown, ok: (x: unknown) => x is T): v is T | null => v =
  * them, at most five stops (seats ≤ 4, so the quote holds at most six), every point, time and count in range.
  */
 export function readInsertContext(raw: unknown): InsertContext {
+  return readTripContext(raw, true, 5) as InsertContext;
+}
+
+/**
+ * The same checks for any quote that reads a trip's live stops: `withRequest` for the insert and invite modes (the
+ * request or pin is the new stop, so the existing stops are at most five), without it for `edit` (edit.ts: the
+ * trip's own stops only, at most six).
+ */
+export function readTripContext(
+  raw: unknown,
+  withRequest: boolean,
+  maxStops: number,
+): Omit<InsertContext, 'request'> {
   if (typeof raw !== 'object' || raw === null) broken('object');
   const c = raw as Record<string, unknown>;
   if (typeof c.trip_id !== 'string' || !UUID.test(c.trip_id)) broken('trip_id');
@@ -101,13 +114,14 @@ export function readInsertContext(raw: unknown): InsertContext {
   if (!orNull(c.route_distance_m, isCount) || !orNull(c.route_duration_s, isCount)) broken('route');
   const req = c.request as Record<string, unknown> | null | undefined;
   if (
-    typeof req !== 'object' ||
-    req === null ||
-    typeof req.id !== 'string' ||
-    !UUID.test(req.id) ||
-    !isLngLat(req.point) ||
-    typeof req.label !== 'string' ||
-    req.label === ''
+    withRequest &&
+    (typeof req !== 'object' ||
+      req === null ||
+      typeof req.id !== 'string' ||
+      !UUID.test(req.id) ||
+      !isLngLat(req.point) ||
+      typeof req.label !== 'string' ||
+      req.label === '')
   )
     broken('request');
   const campus = c.campus as Record<string, unknown> | null | undefined;
@@ -131,7 +145,7 @@ export function readInsertContext(raw: unknown): InsertContext {
   if (!Array.isArray(c.holidays) || !c.holidays.every((d) => typeof d === 'string'))
     broken('holidays');
   const stops = c.stops;
-  if (!Array.isArray(stops) || stops.length < 2 || stops.length > 5) broken('stops');
+  if (!Array.isArray(stops) || stops.length < 2 || stops.length > maxStops) broken('stops');
   const passenger = c.direction === 'to_campus' ? 'pickup' : 'dropoff';
   const ids = new Set<string>();
   let lastSeq = -1;
@@ -160,7 +174,7 @@ export function readInsertContext(raw: unknown): InsertContext {
     )
       broken('stop');
   });
-  return raw as InsertContext;
+  return raw as Omit<InsertContext, 'request'>;
 }
 
 interface Leg {
@@ -182,7 +196,7 @@ interface Scored extends Candidate {
   maxShift: number;
 }
 
-async function sha256Hex(text: string): Promise<string> {
+export async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
