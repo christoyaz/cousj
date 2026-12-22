@@ -1,0 +1,59 @@
+# Sub-flow: sets a TimeField (ui/TimeField.tsx) to a given Beirut time. The caller passes FIELD (the field's testID, for
+# example `publish-leave-at`), HOUR and MINUTE as two digits each ("07", "30"), and, only for a run on iOS,
+# IOS_ACCEPT_SHOWN: "yes" takes the time the wheels show (the way home-01 does), anything else stops the flow in
+# words, because Maestro cannot turn the iOS wheels to a chosen time. On Android the field opens the system time
+# dialog, which has a text-input mode: its toggle is named "Switch to text input mode…", and the hour and minute
+# boxes are typed into. UNVERIFIED: never run; which of the two dialogs (the framework's or Material's) the installed
+# @react-native-community/datetimepicker 9.1.0 draws, and the box ids of each, are taken from the Android sources,
+# not from a device. The first phone run settles them.
+appId: app.cousj.dev
+---
+- tapOn:
+    id: '${FIELD}'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: 'OK'
+          timeout: 10000
+      - tapOn: 'Switch to text input mode.*'
+      # The framework dialog's boxes (android.app.TimePickerDialog).
+      - runFlow:
+          when:
+            visible:
+              id: 'input_hour'
+          commands:
+            - tapOn:
+                id: 'input_hour'
+            - eraseText: 4
+            - inputText: '${HOUR}'
+            - tapOn:
+                id: 'input_minute'
+            - eraseText: 4
+            - inputText: '${MINUTE}'
+      # Material's boxes (MaterialTimePicker).
+      - runFlow:
+          when:
+            visible:
+              id: 'material_hour_text_input'
+          commands:
+            - tapOn:
+                id: 'material_hour_text_input'
+            - eraseText: 4
+            - inputText: '${HOUR}'
+            - tapOn:
+                id: 'material_minute_text_input'
+            - eraseText: 4
+            - inputText: '${MINUTE}'
+      - tapOn: 'OK'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertTrue:
+          condition: ${typeof IOS_ACCEPT_SHOWN !== 'undefined' && IOS_ACCEPT_SHOWN == 'yes'}
+          label: 'On iOS the wheels cannot be set to a chosen time; run this flow on Android, or pass IOS_ACCEPT_SHOWN=yes'
+      # The wheels close when the field is pressed again, and keep the time they show.
+      - tapOn:
+          id: '${FIELD}'
