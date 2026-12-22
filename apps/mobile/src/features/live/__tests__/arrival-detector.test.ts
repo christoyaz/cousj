@@ -155,4 +155,78 @@ describe('createArrivalDetector (04 §6.1)', () => {
     detector.rearm();
     expect(detector.consider(fix(100, 140), T0 + 140_000)).not.toBeNull();
   });
+
+  describe("streams at the live task's real rate (a fix every 10 s)", () => {
+    const every10 = (m: (i: number) => number, count: number, extra: Partial<Fix> = {}) =>
+      Array.from({ length: count }, (_, i) => fix(m(i), i * 10, extra));
+
+    it('gives no event for a 40 s queue of a car that does not move, then leaving (04 §6.6)', () => {
+      const queue = [...every10((i) => 250 + (i % 2), 5), fix(600, 60, { accuracy: 8 })];
+      expect(run(queue).events).toEqual([]);
+    });
+
+    it('confirms a car that parks by its dwell, 60 s after the entry', () => {
+      const { events } = run(every10((i) => 100 + (i % 2), 8));
+      expect(events).toHaveLength(1);
+      expect(events[0]?.evidence.dwellS).toBe(60);
+    });
+
+    it('confirms a car that drives on inside by transit, 30 s after the entry', () => {
+      const { events } = run(every10((i) => 20 * i, 6));
+      expect(events).toHaveLength(1);
+      expect(events[0]?.evidence.dwellS).toBe(30);
+    });
+  });
+
+  it('dates the entry however late the fix was delivered: one clock for the time and the dwell', () => {
+    const detector = createArrivalDetector(TARGET);
+    detector.consider(fix(100, 0), T0);
+    const event = detector.consider(fix(100, 60), T0 + 85_000); // delivered 25 s late (still within 30 s)
+    const entryMs = T0;
+    const a = (event?.confirmedAtMs ?? 0) - (event?.evidence.dwellS ?? 0) * 1000;
+    expect(a - entryMs).toBeGreaterThanOrEqual(0);
+    expect(a - entryMs).toBeLessThanOrEqual(9000);
+  });
+
+  describe('flags and bad input', () => {
+    it('does not call two fixes 1 s and 60 m apart a jump when each is 45 m unsure', () => {
+      const noisy = [fix(100, 0, { accuracy: 45 }), fix(160, 1, { accuracy: 45 }), fix(160, 62)];
+      expect(run(noisy).events[0]?.evidence.teleportSeen).toBe(false);
+    });
+
+    it('counts a mock flag on any fix of the session: unsure, outside, or before a re-entry', () => {
+      expect(
+        run([fix(100, 0), fix(100, 20, { accuracy: 80, mocked: true }), fix(100, 61)]).events[0]
+          ?.evidence.mockedSeen,
+      ).toBe(true);
+      const reentry = [
+        fix(100, 0, { mocked: true }),
+        fix(800, 10, { accuracy: 10 }),
+        fix(100, 20),
+        fix(100, 81),
+      ];
+      expect(run(reentry).events[0]?.evidence.mockedSeen).toBe(true);
+    });
+
+    it('drops a (0, 0) or out-of-range fix like the throttle does: no jump, no reset', () => {
+      const glitch = { latitude: 0, longitude: 0 };
+      const stream = [
+        fix(100, 0),
+        { ...fix(0, 10), ...glitch },
+        { ...fix(0, 15), latitude: 91 },
+        fix(100, 62),
+      ];
+      const event = run(stream).events[0];
+      expect(event?.evidence.teleportSeen).toBe(false);
+      expect(event?.evidence.dwellS).toBe(60);
+    });
+
+    it('does not count a repeated fix, and ignores one that arrives out of order', () => {
+      expect(run([fix(0, 0), fix(60, 32), fix(60, 32)]).events).toEqual([]); // 2 distinct fixes: no transit
+      const repeated = [fix(0, 0), fix(60, 20), fix(60, 20), fix(60, 25)];
+      expect(run(repeated).events).toEqual([]);
+      const late = [fix(100, 0), fix(100, 40), fix(800, -5, { accuracy: 10 }), fix(100, 61)];
+      expect(run(late).events).toHaveLength(1);
+    });
+  });
 });

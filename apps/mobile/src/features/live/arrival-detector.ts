@@ -1,6 +1,7 @@
 // B38c app part (04 §6.1): the arrival detector, a pure function over the fixes the live task already gets while
-// sharing. No native module, no OS geofence (08 L-2), no storage, no log. It holds a streak's first fix and one anchor
-// for as long as the car is inside the zone; the event it emits carries buckets and flags only, never a coordinate.
+// sharing. No native module, no OS geofence (08 L-2), no storage, no log. It holds, in memory for as long as the task
+// runs, the dwell anchor and the last accurate position (the 55 m/s jump rule needs the previous fix, inside the zone or
+// not); the event it emits carries buckets and flags only, never a coordinate. A new detector is made for each trip.
 import type { ArrivalEvidence } from '@cousj/api-client';
 import { distanceM, type Fix } from './live-position';
 
@@ -31,6 +32,7 @@ export interface ArrivalTarget {
 /** What a confirmation yields: the whitelist's evidence (dwell required) and the device time it was confirmed. */
 export interface ArrivalEvent {
   evidence: ArrivalEvidence & { dwellS: number };
+  /** The time of the fix that confirmed it (device time), so A = confirmedAtMs - dwellS is the entry however late the fix came. */
   confirmedAtMs: number;
 }
 
@@ -51,13 +53,15 @@ interface Streak {
   anchor: Point;
   anchorTs: number;
   fixes: number;
-  mocked: boolean;
+  /** The car has moved on from where it entered (the anchor moved): it is driving, not queuing. */
+  moved: boolean;
 }
 
 export function createArrivalDetector(target: ArrivalTarget): ArrivalDetector {
   let streak: Streak | undefined;
-  let lastSure: { at: Point; ts: number } | undefined;
+  let lastSure: { at: Point; ts: number; acc: number } | undefined;
   let teleport = false;
+  let mocked = false;
   let fired = false;
 
   return {
@@ -72,22 +76,27 @@ export function createArrivalDetector(target: ArrivalTarget): ArrivalDetector {
         !Number.isFinite(fix.latitude) ||
         !Number.isFinite(fix.longitude) ||
         !Number.isFinite(fix.timestamp) ||
+        Math.abs(fix.latitude) > 90 ||
+        Math.abs(fix.longitude) > 180 ||
+        (fix.latitude === 0 && fix.longitude === 0) || // the "Null Island" glitch, as the throttle drops it
         !Number.isFinite(wallMs) ||
         Math.abs(wallMs - fix.timestamp) > MAX_FIX_AGE_MS
       ) {
         return null;
       }
+      // a mock flag counts wherever the fix lies and however sure it is, for the whole session
+      if (fix.mocked === true) mocked = true;
       // a fix of over 50 m neither starts nor breaks a streak
       if (fix.accuracy > ARRIVAL_ACCURACY_MAX_M) return null;
+      // a repeated fix, or one that arrives out of order, is not a new one
+      if (lastSure !== undefined && fix.timestamp <= lastSure.ts) return null;
       const here = { latitude: fix.latitude, longitude: fix.longitude };
-      if (lastSure !== undefined && fix.timestamp > lastSure.ts) {
-        const metresPerSecond =
-          distanceM(lastSure.at, here) / ((fix.timestamp - lastSure.ts) / 1000);
-        if (metresPerSecond > TELEPORT_SPEED_MS) teleport = true;
+      if (lastSure !== undefined) {
+        // the gap the two fixes cannot explain by their own uncertainty, over the time between them
+        const gapM = distanceM(lastSure.at, here) - lastSure.acc - fix.accuracy;
+        if (gapM / ((fix.timestamp - lastSure.ts) / 1000) > TELEPORT_SPEED_MS) teleport = true;
       }
-      if (lastSure === undefined || fix.timestamp > lastSure.ts) {
-        lastSure = { at: here, ts: fix.timestamp };
-      }
+      lastSure = { at: here, ts: fix.timestamp, acc: fix.accuracy };
 
       if (distanceM(target.center, here) > target.radiusM) {
         streak = undefined; // an accurate fix outside resets it
@@ -99,20 +108,23 @@ export function createArrivalDetector(target: ArrivalTarget): ArrivalDetector {
           anchor: here,
           anchorTs: fix.timestamp,
           fixes: 0,
-          mocked: false,
+          moved: false,
         };
       }
       streak.fixes += 1;
-      if (fix.mocked === true) streak.mocked = true;
       if (distanceM(streak.anchor, here) > ARRIVAL_DWELL_DRIFT_M) {
         streak.anchor = here; // the car moved on: the dwell starts again from here
         streak.anchorTs = fix.timestamp;
+        streak.moved = true;
       }
       if (fired) return null;
 
       const speedOk = fix.speed == null || fix.speed < 0 || fix.speed <= MAX_STOPPED_SPEED_MS;
       const dwell = speedOk && fix.timestamp - streak.anchorTs >= ARRIVAL_DWELL_S * 1000;
+      // driving inside the zone to a car park: 3 fixes over 30 s of a car that went on; a queue that has not moved is
+      // waited out by the dwell instead (04 §6.6: a 45 s queue followed by leaving gives no event)
       const transit =
+        streak.moved &&
         streak.fixes >= ARRIVAL_CONFIRM_FIXES &&
         fix.timestamp - streak.entryTs >= ARRIVAL_TRANSIT_SPAN_S * 1000;
       if (!dwell && !transit) return null;
@@ -125,11 +137,12 @@ export function createArrivalDetector(target: ArrivalTarget): ArrivalDetector {
           distBucket: 'le150', // inside the campus zone (04 §6.2)
           accBucket: fix.accuracy <= 20 ? 'le20' : 'le50',
           dwellS,
-          mockedSeen: streak.mocked,
+          mockedSeen: mocked,
           teleportSeen: teleport,
           liveShare: true,
         },
-        confirmedAtMs: wallMs,
+        // the fix's own time, so the server's A = client_ts - dwell_s is the entry however late the fix was delivered
+        confirmedAtMs: fix.timestamp,
       };
     },
   };
