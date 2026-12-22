@@ -68,7 +68,10 @@ export function lateContestOffer(
   return null;
 }
 
-/** M41's reasons (05 M41 Reasons): the same four codes for both subjects, worded for the side that contests. */
+/**
+ * M41's reasons (05 M41 Reasons): the same four codes for both no-show subjects, worded for the side that
+ * contests; late_arrival has its own four.
+ */
 export const CONTEST_REASON_KEYS = {
   passenger_no_show: {
     i_was_there: tk('contest.reason.passenger.i_was_there'),

@@ -1316,7 +1316,31 @@ describe('TripDayRoute: contesting the late-arrival mark from the wrap-up (M41)'
     expect(screen.queryByRole('button', { name: /^Contest the mark/ })).not.toBeOnTheScreen();
   });
 
-  it('shows no link when the mark is already under review or confirmed', async () => {
+  it('reads the mark under review at once when the read after a sent late contest fails', async () => {
+    over();
+    let opened = false;
+    serve({
+      get_trip_wrap_up: () =>
+        opened ? raised('internal', 500) : ok(wrapUp([seatOf(BOOKING, 'Jad', LATE())])),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: OTHER, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    );
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(
+      await screen.findByText('8 min after your promise: mark under review'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Contest the mark/ })).not.toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(2);
+  });
+
+  it('shows no link when the mark is already confirmed', async () => {
     over();
     serve({
       get_trip_wrap_up: () =>

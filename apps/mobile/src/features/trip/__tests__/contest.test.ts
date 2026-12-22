@@ -1,5 +1,5 @@
-// M41's rules (05 M41, S0-116; B38): who may contest which mark, and the reasons each subject offers. The server takes
-// only the two no-show subjects today (03 §3.12; late_arrival waits for B38c part 2b), so nothing else is offered.
+// M41's rules (05 M41, S0-116; B38): who may contest which mark, and the reasons each subject offers (the two no-show
+// subjects and, since B38c part 2b, the driver's late_arrival; 03 §3.12).
 import type { WrapUpBooking } from '@cousj/api-client';
 import { CONTEST_REASON_CODES, LATE_CONTEST_REASON_CODES } from '@cousj/schemas';
 import { CONTEST_REASON_KEYS, CONTEST_REASONS, contestOffer } from '../contest';
