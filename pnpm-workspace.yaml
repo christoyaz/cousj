@@ -82,6 +82,16 @@ overrides:
   # fixes (published Mon 2 Nov 2026, past the 7-day rule).
   'semver@7.8.5': 7.8.6
   'semver@6.3.1': 6.3.2
+  # GHSA-wp8c-jm64-5g84 (high, parse5; Dec 2026): fixed only in 8.1.1. jsdom 30 (console tests) takes the same
+  # major, so 8.1.0 moves to 8.1.1. jsdom 20's parse5 7.3.0 (jest-environment-jsdom 29 -> jest-expo's web preset
+  # only; no 7.x fix exists) is removed with its parents: nothing here runs Jest in jsdom (apps/mobile's preset
+  # is 'jest-expo', React Native's environment, not 'jest-expo/web'). Development and CI only, never in the app.
+  'parse5@8.1.0': 8.1.1
+  'jest-expo>jest-environment-jsdom': '-'
+  # GHSA-rwwr-mcmf-whxp (high, plist; Dec 2026): fixed from 5.0.1. simple-plist 1.3.1 (xcode 4, Expo's iOS
+  # project editor) takes plist ^3.0.4 and calls only parse() and build(), which 5.0.1 keeps.
+  # Development and CI only, never in the app.
+  'plist@3.1.1': 5.0.1
 patchedDependencies:
   '@jest/reporters@29.7.0': patches/@jest__reporters@29.7.0.patch
   decode-uri-component@0.5.1: patches/decode-uri-component@0.5.1.patch

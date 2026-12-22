@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "//": "Design 09 §2.5: packages/domain, schemas, test-fixtures, net and tools (Node 24 type stripping).",
+  "//": "Design 09 §2.5: packages/domain, schemas, test-fixtures, net and tools (Node 24 type stripping). DOM types (fetch, RequestInfo, URLSearchParams, WebSocket) are in scope on purpose: the tests use them, and they used to come by accident from @types/jsdom (gone with jsdom 20, 22 Dec 2026).",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "exactOptionalPropertyTypes": true,
@@ -8,6 +8,7 @@
     "allowImportingTsExtensions": true,
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   }
 }
