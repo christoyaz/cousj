@@ -19,6 +19,7 @@ import {
   emailsOutsideTest,
   nearestKm,
   notMondayAfter,
+  parseArgs,
 } from './seed.ts';
 
 // Wed 2 Dec 2026, 10:00 in Beirut (UTC+2 in winter).
@@ -403,5 +404,75 @@ describe('the PII scan over the generated seed (02 §14.2, 08 §22.3)', () => {
       j('maya@', 'gmail.com'),
     ]);
     expect(emailsOutsideTest(demoScript(WED))).toEqual([]);
+  });
+});
+
+describe('the seed on staging (the realm of the host, no transaction of its own)', () => {
+  const STAGING = 'https://idp.cousj-staging.duckdns.org/realms/usj-dev';
+  const LOCAL = 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev';
+
+  it('names the realm it is given on every identity, and the local one by default', () => {
+    const staged = demoSql(WED, STAGING);
+    expect(staged).toContain(`'${STAGING}'`);
+    expect(staged).not.toContain('sslip.io');
+    expect(staged.match(new RegExp(STAGING, 'g'))?.length).toBeGreaterThanOrEqual(2);
+    expect(demoSql(WED)).toBe(demoSql(WED, LOCAL));
+    expect(demoPlan(WED, STAGING).issuer).toBe(STAGING);
+  });
+
+  it('differs from the local seed only by the realm', () => {
+    expect(demoSql(WED, STAGING).replaceAll(STAGING, LOCAL)).toBe(demoSql(WED));
+  });
+
+  it('refuses an issuer that is not a realm URL', () => {
+    for (const bad of [
+      '',
+      'idp.example.test/realms/usj-dev',
+      "https://x.test/realms/a'b",
+      'https://x.test/realms/',
+      'https://x.test/other/usj-dev',
+      'ftp://x.test/realms/usj-dev',
+      'https://x.test/realms/usj-dev;drop',
+    ]) {
+      expect(() => demoPlan(WED, bad), bad).toThrow(/issuer/);
+    }
+  });
+
+  it('reads --now, --issuer and --no-transaction, and nothing else', () => {
+    const parsed = parseArgs([
+      '--now',
+      '2026-12-22T15:00:00Z',
+      '--issuer',
+      STAGING,
+      '--no-transaction',
+    ]);
+    expect(parsed.now.toISOString()).toBe('2026-12-22T15:00:00.000Z');
+    expect(parsed.issuer).toBe(STAGING);
+    expect(parsed.bare).toBe(true);
+    expect(parseArgs([]).bare).toBe(false);
+    expect(parseArgs([]).issuer).toBe(LOCAL);
+    expect(() => parseArgs(['--now', 'later'])).toThrow(/--now/);
+    expect(() => parseArgs(['--now'])).toThrow(/--now/);
+    expect(() => parseArgs(['--issuer', 'x'])).toThrow(/--issuer/);
+    expect(() => parseArgs(['--target', 'staging'])).toThrow(/unknown argument/);
+  });
+
+  it('prints the script with or without its own begin and commit', () => {
+    const run = (...args: string[]): string =>
+      execFileSync(
+        process.execPath,
+        [fileURLToPath(new URL('./seed.ts', import.meta.url)), '--now', WED.toISOString(), ...args],
+        {
+          encoding: 'utf8',
+          maxBuffer: 64 * 1024 * 1024,
+        },
+      );
+    const whole = run();
+    const bare = run('--no-transaction', '--issuer', STAGING);
+    expect(whole.startsWith('begin;\n')).toBe(true);
+    expect(whole.trimEnd().endsWith('commit;')).toBe(true);
+    expect(bare.startsWith('-- The CoUSJ demo seed')).toBe(true);
+    expect(bare).not.toMatch(/^(begin|commit);$/m);
+    expect(bare).toBe(demoSql(WED, STAGING));
   });
 });
