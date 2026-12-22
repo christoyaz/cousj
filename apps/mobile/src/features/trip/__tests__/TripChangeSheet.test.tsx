@@ -81,6 +81,21 @@ describe('TripChangeSheet (M32)', () => {
     expect(screen.getByRole('button', { name: 'Keep my seat' })).toBeOnTheScreen();
   });
 
+  it('a pin-only change shows the new pickup and no "other details" line', async () => {
+    await renderWithI18n(
+      <TripChangeSheet
+        {...props({
+          query: {
+            status: 'ready',
+            change: { ...change, fields: [{ name: 'home_pin_moved_m', old: null, new: 300 }] },
+          },
+        })}
+      />,
+    );
+    expect(screen.getByLabelText(/^Pickup, now 07:47/)).toBeOnTheScreen();
+    expect(screen.queryByText('The driver changed other details of the trip.')).toBeNull();
+  });
+
   it('shows no pickup line on a trip from the campus', async () => {
     await renderWithI18n(<TripChangeSheet {...props({ direction: 'from_campus' })} />);
     expect(screen.queryByText('Pickup')).toBeNull();

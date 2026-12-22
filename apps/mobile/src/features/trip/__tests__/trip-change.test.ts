@@ -68,6 +68,22 @@ describe('changeRows', () => {
     expect(rows.pickup).toBeNull();
   });
 
+  it('shows the pickup when only the home pin moved, which moves the pickup with no time field', () => {
+    const rows = changeRows(
+      {
+        ...base,
+        fields: [{ name: 'home_pin_moved_m', old: null, new: 300 }],
+        newPickupEtaAt: '2026-12-28T05:49:00+00:00',
+      },
+      'to_campus',
+    );
+    expect(rows).toEqual({
+      departure: null,
+      arrival: null,
+      pickup: new Date('2026-12-28T05:49:00Z'),
+    });
+  });
+
   it('keeps a new value whose old one is null, as the new value alone', () => {
     const rows = changeRows(
       {
