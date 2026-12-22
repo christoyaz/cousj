@@ -105,7 +105,7 @@ const personaFile = JSON.parse(read('packages/test-fixtures/personas.json')) as 
   personas: Persona[];
 };
 
-/** The campus reference points of supabase/seed.sql (seed.test.ts checks they match). */
+/** The campus reference points of the b23_reference_rows migration (seed.test.ts checks they match). */
 export const CAMPUS_POINTS: Readonly<Record<string, Point>> = data.campuses;
 /** The local Keycloak realm's issuer (01 §5.2.3), as the pgTAP fixtures write it. */
 const ISSUER = 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev';
