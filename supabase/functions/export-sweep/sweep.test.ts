@@ -170,7 +170,7 @@ Deno.test('stops with an error when the folders cannot be listed', async () => {
 });
 
 Deno.test(
-  'removes at most MAX_REMOVALS in a run and says so, the rest waiting for the next night',
+  'removes at most MAX_REMOVALS in a run and says so, the rest waiting for the next hour',
   async () => {
     const bucket = new MemoryBucket();
     for (let index = 0; index < MAX_REMOVALS + 3; index += 1) {

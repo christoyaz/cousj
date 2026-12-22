@@ -433,7 +433,7 @@ verify_jwt = false
 [functions.push-receipts]
 verify_jwt = false
 
-# export-sweep (B43 part 7) is woken the same way, by the nightly privacy-retention job: the signed header, no user.
+# export-sweep (B43 part 7) is woken the same way, by its hourly job (private.job_export_sweep): the signed header, no user.
 [functions.export-sweep]
 verify_jwt = false
 

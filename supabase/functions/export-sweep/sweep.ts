@@ -1,14 +1,14 @@
-// export-sweep's work (design 01 §11, 02 §10.1, 08 §20.7; B43 part 7): the nightly privacy-retention job wakes this
-// function after its steps. Every file of the exports bucket that belongs to no ready export is removed through the
+// export-sweep's work (design 01 §11, 02 §10.1, 08 §20.7; B43 part 7): the hourly job private.job_export_sweep wakes
+// this function (pg_net). Every file of the exports bucket that belongs to no ready export is removed through the
 // Storage API (a SQL DELETE on storage.objects is refused by storage.protect_delete, and would leave the file on
 // disk). Nothing else is removed: a file of an export that is ready and not due (svc.export_sweep_keep lists them), a
 // file under an hour old (export-my-data stores the file a moment before it marks the export ready, and a build may
 // take 15 minutes), a file whose age is unknown. One run removes at most MAX_REMOVALS files; the rest wait for the next
-// night. Paths hold member ids: they are never logged.
+// hour. Paths hold member ids: they are never logged.
 
 /** A build is within 15 minutes (private.export_build_window); a file younger than an hour may belong to one. */
 export const YOUNG_MS = 3_600_000;
-/** A bound on one run, not on retention: the next night takes the rest. */
+/** A bound on one run, not on retention: the next hour takes the rest. */
 export const MAX_REMOVALS = 500;
 
 export interface StoredObject {

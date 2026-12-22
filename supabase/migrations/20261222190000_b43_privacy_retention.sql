@@ -124,28 +124,43 @@ begin
 end;
 $$;
 
--- 01 §11: hourly, the wake of export-sweep (pg_net sends after the commit; p_now is not used, the clock is the
--- function's and the keep list's own). private.call_function returns null when the Vault address or secret is
--- missing: that is an error here, never a quiet success, since the files of personal data would stay. One job_runs
--- row; returns 1 when the wake was queued, else 0.
+-- 01 §11: hourly, the wake of export-sweep (pg_net sends after the commit; the clock is the function's and the keep
+-- list's own). private.call_function returns null when the Vault address or secret is missing: that is an error
+-- here, never a quiet success, since the files of personal data would stay. The function's own answer (403, 502,
+-- some removals failed) never reaches job_runs, so the job also looks at the result: a file of the exports bucket
+-- that is over 26 hours old (24 h of life, the hourly wake, an hour of grace) and belongs to no ready export is
+-- overdue, and the run records `files_overdue` (a count of nothing but files; never a name). One job_runs row;
+-- returns 1 when the wake was queued, else 0.
 create function private.job_export_sweep(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_run bigint;
   v_rows integer := 0;
+  v_overdue integer;
   v_error text;
 begin
   insert into private.job_runs (job, started_at) values ('export-sweep', pg_catalog.clock_timestamp())
   returning id into v_run;
   begin
+    select count(*) into v_overdue from storage.objects as o
+    where o.bucket_id = 'exports' and o.created_at <= p_now - interval '26 hours'
+      and not exists (select 1 from public.data_exports as e
+        where e.status = 'ready' and e.expires_at > p_now and e.object_path = o.name);
+    if v_overdue > 0 then
+      v_error := 'files_overdue';
+    end if;
+  exception when others then
+    v_error := 'overdue_check: ' || sqlstate;
+  end;
+  begin
     if private.call_function('export-sweep') is null then
-      v_error := 'wake: not_configured';
+      v_error := concat_ws('; ', v_error, 'wake: not_configured');
     else
       v_rows := 1;
     end if;
   exception when others then
-    v_error := 'wake: ' || sqlstate;
+    v_error := concat_ws('; ', v_error, 'wake: ' || sqlstate);
   end;
   update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_rows, error = v_error
   where r.id = v_run;

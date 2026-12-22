@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(48);
+select plan(58);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -154,6 +154,25 @@ select ok((select r.error from private.job_runs as r where r.job = 'privacy-rete
 select is(pg_temp.status('e4300000-0000-4000-8000-0000000000d2'), 'expired', 'the export of the other step is expired');
 drop trigger t_refuse on private.idempotency_keys;
 
+-- The clock the steps get is the wrapper's p_now, not now(); and a step that fails does not stop the next one.
+select pg_temp.put('e4300000-0000-4000-8000-0000000000d3', 'ready', interval '10 days');
+delete from private.job_runs where job = 'privacy-retention';
+select is(private.job_privacy_retention(now() + interval '11 days') >= 1, true, 'the wrapper passes its own p_now to the steps');
+select is(pg_temp.status('e4300000-0000-4000-8000-0000000000d3'), 'expired', 'an export due at that p_now, not at now(), is expired');
+create function pg_temp.refuse_exports() returns trigger language plpgsql as $$
+begin raise exception 'refused' using errcode = 'P0001'; end;
+$$;
+create trigger t_refuse_exports before update on public.data_exports for each statement execute function pg_temp.refuse_exports();
+select pg_temp.put('e4300000-0000-4000-8000-0000000000d4', 'ready', interval '-1 minute');
+insert into private.idempotency_keys (user_id, key, rpc, args_hash, response)
+values (pg_temp.uid('U-ACC'), 'f5600000-0000-4000-8000-0000000000a4', 'r', repeat('0', 64), '{}');
+update private.idempotency_keys set created_at = now() - interval '8 days' where key = 'f5600000-0000-4000-8000-0000000000a4';
+delete from private.job_runs where job = 'privacy-retention';
+select is(private.job_privacy_retention(now()), 1, 'with the exports step failing, the counters step still ran');
+select is((select r.error from private.job_runs as r where r.job = 'privacy-retention'), 'retention_exports: P0001',
+  'and the run names the exports step');
+drop trigger t_refuse_exports on public.data_exports;
+
 -- 7. What the file sweep keeps: the paths of exports that are ready and not yet due (service role only; the matrix
 -- proves who may execute it).
 select pg_temp.put('e4300000-0000-4000-8000-0000000000e1', 'ready', interval '1 hour');
@@ -173,6 +192,26 @@ select vault.create_secret('fictitious-b43-secret-0123456789abcdef', 'internal_f
 delete from private.job_runs where job = 'export-sweep';
 select is(private.job_export_sweep(now()), 1, 'with both set the wake is queued (pg_net sends it after a commit; this rolls back)');
 select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), null, 'and there is no error');
+
+-- Files that outlive their export: over 26 hours old and no ready export names them. A younger file, and the file of a
+-- ready export, are not overdue.
+delete from private.job_runs where job = 'export-sweep';
+insert into storage.objects (bucket_id, name, created_at) values
+  ('exports', pg_temp.uid('U-ACC')::text || '/f5700000-0000-4000-8000-000000000001.zip', now() - interval '25 hours'),
+  ('exports', pg_temp.uid('U-ACC')::text || '/e4300000-0000-4000-8000-0000000000e1.zip', now() - interval '30 hours');
+select pg_temp.put('e4300000-0000-4000-8000-0000000000f1', 'ready', interval '1 hour');
+select is(private.job_export_sweep(now()), 1, 'the wake is queued whatever the files');
+select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), null,
+  'a 25-hour-old file and the file of a ready export (e1) are not overdue');
+insert into storage.objects (bucket_id, name, created_at)
+values ('exports', pg_temp.uid('U-ACC')::text || '/f5700000-0000-4000-8000-000000000002.zip', now() - interval '26 hours');
+delete from private.job_runs where job = 'export-sweep';
+select is(private.job_export_sweep(now()), 1, 'with a file 26 hours old that no ready export names the wake is still queued');
+select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), 'files_overdue',
+  'and the run says files are overdue, with no name');
+select is(private.job_export_sweep(now() - interval '1 minute'), 1, 'a minute earlier the clock is p_now');
+select is((select count(*) from private.job_runs as r where r.job = 'export-sweep' and r.error is null), 1::bigint,
+  'and at that clock the same file is 1 minute short of overdue (26 h boundary honours p_now)');
 
 select * from finish();
 rollback;

@@ -229,3 +229,52 @@ Deno.test(
     assert.equal(await answers(400, 'not json').remove(`${USER_A}/x.zip`), false);
   },
 );
+
+Deno.test(
+  'the adapter skips a top-level file, reads a nested folder as no file, and keeps an odd date as unknown',
+  async () => {
+    const listing = (prefix: string): unknown[] =>
+      prefix === ''
+        ? [
+            { name: USER_A, id: null, created_at: null },
+            { name: 'stray.zip', id: 'id-stray', created_at: OLD },
+          ]
+        : [
+            { name: 'good.zip', id: 'id-good', created_at: OLD },
+            { name: 'nested', id: null, created_at: null },
+            { name: 'bad-date.zip', id: 'id-bad', created_at: 'not a date' },
+            { name: 'no-date.zip', id: 'id-none', created_at: null },
+          ];
+    const storage = restStorage({
+      url: BASE,
+      key: SERVER_KEY,
+      fetch: async (input, init) => {
+        const body = (await new Request(input, init).json()) as { prefix: string };
+        return new Response(JSON.stringify(listing(body.prefix)), { status: 200 });
+      },
+    });
+    assert.deepEqual(await storage.folders(), [USER_A]);
+    assert.deepEqual(await storage.objects(USER_A), [
+      { name: 'good.zip', createdAt: NOW - 3 * 24 * 3_600_000 },
+      { name: 'bad-date.zip', createdAt: null },
+      { name: 'no-date.zip', createdAt: null },
+    ]);
+  },
+);
+
+Deno.test(
+  'the adapter encodes each segment of a path, so a name cannot end the path or start a query',
+  async () => {
+    const urls: string[] = [];
+    const storage = restStorage({
+      url: BASE,
+      key: SERVER_KEY,
+      fetch: (input) => {
+        urls.push(new Request(input).url);
+        return Promise.resolve(new Response('{}', { status: 200 }));
+      },
+    });
+    await storage.remove(`${USER_A}/x.zip?y#z%41`);
+    assert.equal(urls[0], `${BASE}/storage/v1/object/exports/${USER_A}/x.zip%3Fy%23z%2541`);
+  },
+);
