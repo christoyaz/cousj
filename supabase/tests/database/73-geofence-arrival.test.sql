@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(54);
+select plan(69);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -112,10 +112,19 @@ language sql as $$ select pg_temp.run_as('U-DRV', format($q$select public.report
   'a2800000-0000-4000-8000-000000000001', null, 'geofence', 'c6000000-0000-4000-8000-0000000000e2',
   %L::timestamptz, %L::jsonb)$q$, case when p_ago is null then null else (now() - p_ago)::text end, p_evidence::text)) $$;
 -- The driver's tap with a device time p_ago before now and evidence.
-create function pg_temp.tapat(p_ago interval, p_evidence jsonb default '{}') returns text
+create function pg_temp.tapat(p_ago interval, p_evidence jsonb default '{}', p_confirm boolean default false)
+returns text
 language sql as $$ select pg_temp.run_as('U-DRV', format($q$select public.report_arrival(
   'a2800000-0000-4000-8000-000000000001', null, 'driver_tap', 'c6000000-0000-4000-8000-0000000000e3',
-  %L::timestamptz, %L::jsonb)$q$, (now() - p_ago)::text, p_evidence::text)) $$;
+  %L::timestamptz, %L::jsonb, %L::boolean)$q$, (now() - p_ago)::text, p_evidence::text, p_confirm)) $$;
+-- The trip departed p_by earlier than fresh() made it (so a stamp that old is not before the departure).
+create function pg_temp.earlier(p_by interval) returns void
+language plpgsql as $$ begin
+  set local session_replication_role = replica;
+  update public.trips set departure_at = departure_at - p_by, started_at = started_at - p_by,
+    window_end_at = window_end_at - p_by where id = 'a2800000-0000-4000-8000-000000000001';
+  set local session_replication_role = origin;
+end $$;
 create function pg_temp.trip_ev() returns public.arrival_events
 language sql stable as $$ select e from public.arrival_events as e where e.trip_id = 'a2800000-0000-4000-8000-000000000001'
   and e.booking_id is null and e.kind = 'arrived' and e.id > (select last_event from baseline) order by e.id limit 1 $$;
@@ -221,9 +230,24 @@ select is((pg_temp.trip_ev()).effective_ts, now(), 'is measured from the receipt
 select is(((pg_temp.t1()).late_status)::text || ':' || (pg_temp.t1()).late_by_s, 'half:301', 'so a backdated tap cannot read on time');
 select is(pg_temp.flags(), '', 'and 10 min is not offline_late');
 select pg_temp.fresh(301);
+select pg_temp.earlier(interval '1 hour');
 select is(pg_temp.tapat(interval '31 minutes'), 'ok', 'a tap stamped 31 min ago');
 select is(pg_temp.flags(), 'offline_late', 'carries offline_late');
 select is((pg_temp.trip_ev()).effective_ts, now(), 'and is measured from the receipt');
+select pg_temp.fresh(301);
+select pg_temp.earlier(interval '1 hour');
+select is(pg_temp.tapat(interval '30 minutes'), 'ok', 'a tap stamped exactly 30 min ago');
+select is(pg_temp.flags(), '', 'is not offline_late (more than 30 minutes is)');
+select pg_temp.fresh(301);
+select pg_temp.earlier(interval '1 hour');
+select is(pg_temp.tapat(interval '30 minutes 1 second'), 'ok', 'a tap stamped 30 min 1 s ago');
+select is(pg_temp.flags(), 'offline_late', 'is');
+select pg_temp.fresh(301);
+select is(pg_temp.tapat(interval '120 seconds'), 'ok', 'a tap stamped exactly 120 s ago');
+select is((pg_temp.trip_ev()).effective_ts, now() - interval '120 seconds', 'is believed (the limit is inclusive)');
+select pg_temp.fresh(301);
+select is(pg_temp.tapat(interval '121 seconds'), 'ok', 'a tap stamped 121 s ago');
+select is((pg_temp.trip_ev()).effective_ts, now(), 'is not');
 select pg_temp.fresh(301);
 select is(pg_temp.tapat(interval '-10 minutes'), 'ok', 'a device time in the future');
 select is((pg_temp.trip_ev()).effective_ts, now(), 'never counts past the receipt');
@@ -235,6 +259,25 @@ update public.app_settings set value = '120'::jsonb where key = 'arrival.client_
 select pg_temp.fresh(300);
 select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}', interval '600 seconds'), 'ok', 'a geofence stamped 10 min ago');
 select is((pg_temp.trip_ev()).effective_ts, now(), 'is measured from the receipt too');
+
+-- 6b. too_early reads the device time as sent: a stamp that is not believed for the lateness cannot hide an early tap.
+select pg_temp.fresh(301);
+select is(pg_temp.tapat(interval '18 minutes'), 'PT409:confirm_early_required',
+  'a tap stamped 2 min after the departure (18 min ago) still needs the early confirmation');
+select is(pg_temp.tapat(interval '18 minutes', '{"dist_bucket": "gt2000", "teleport_seen": true}', true), 'ok',
+  'confirmed');
+select is(pg_temp.flags(), 'too_early,far,teleport', 'it carries too_early and the evidence flags together');
+select is((select array_to_string(e.flags, ',') from public.arrival_events as e
+    where e.booking_id = 'a3300000-0000-4000-8000-000000000001' and e.id > (select last_event from baseline)),
+  'too_early,far,teleport', 'and so does the seat''s event');
+select is((pg_temp.trip_ev()).effective_ts, now(), 'and is measured from the receipt, the stamp being old');
+
+-- 6c. The dwell cap is rounded down to a 10 s step (the evidence CHECK allows no other).
+update public.app_settings set value = '125'::jsonb where key = 'arrival.dwell_max_s';
+select pg_temp.fresh(300);
+select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 600}'), 'ok', 'a cap of 125 s: the geofence is accepted');
+select is((pg_temp.trip_ev()).evidence ->> 'dwell_s', '120', 'and the stored dwell is 120');
+update public.app_settings set value = '120'::jsonb where key = 'arrival.dwell_max_s';
 
 -- 7. late_by_s on the event (02 §6.10.2): the tap's effective_ts minus the promise, floored at 0.
 select pg_temp.fresh(301);

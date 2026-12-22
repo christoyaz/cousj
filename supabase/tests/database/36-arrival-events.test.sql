@@ -60,8 +60,9 @@ select col_default_is('public', 'arrival_events', 'flags', '{}'::text, 'flags de
 -- 3. T-GEO-1: no coordinate can be stored.
 select is((select count(*)::int from information_schema.columns as c
     where c.table_schema = 'public' and c.table_name = 'arrival_events'
-      and (c.udt_name in ('geography', 'geometry') or c.column_name ~ '^(lat|lng|lon|coord)')
-      and c.column_name <> 'late_by_s'), 0, -- late_by_s (B38c part 2a) is seconds late, not a latitude
+      and (c.udt_name in ('geography', 'geometry')
+        -- late_by_s (B38c part 2a) is seconds late, not a latitude: the one name the pattern's lat prefix catches
+        or (c.column_name ~ '^(lat|lng|lon|coord)' and c.column_name <> 'late_by_s'))), 0,
   'T-GEO-1: no geography or geometry column, no lat, lng, lon or coord column');
 
 -- 4. T-EVID-1: the evidence keeps to its buckets, so no key can carry a coordinate.

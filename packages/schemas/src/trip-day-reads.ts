@@ -62,7 +62,7 @@ export function parseNavigationStops(answer: unknown): NavigationStops | null {
   };
 }
 
-export const ARRIVAL_SOURCES = ['driver_tap', 'passenger_tap', 'cron'] as const;
+export const ARRIVAL_SOURCES = ['driver_tap', 'geofence', 'passenger_tap', 'cron'] as const;
 export type ArrivalSource = (typeof ARRIVAL_SOURCES)[number];
 
 /** The rider of a seat, as the driver's wrap-up shows them (02 §7.1: the full name and the mark). */

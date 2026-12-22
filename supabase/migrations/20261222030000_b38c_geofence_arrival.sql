@@ -9,7 +9,8 @@
 -- The server now flags every event, taps too (03 §3.9): far (dist_bucket le2000 or gt2000), mocked (mocked_seen),
 -- teleport (teleport_seen) and offline_late (the device's time more than 30 minutes before the receipt, information
 -- only). A device time received more than arrival.client_ts_trust_s after its stamp is not believed: effective_ts is the
--- receipt, so a backdated tap cannot read on time (part 1's MEDIUM; the driver can still contest).
+-- receipt, so a backdated tap cannot read on time (part 1's MEDIUM). Until part 2b's open_contest, a mark has no
+-- remedy for an honest offline driver whose stamp was not believed.
 --
 -- Also here: arrival_events.late_by_s (set at insert only, as the table is append-only) and the kind 'departed'
 -- (04 §6.2, widened only; its writer is the ETA calibration's, later). Expand only. Not here: seats dropped off one by
@@ -44,6 +45,7 @@ declare
   v_evidence jsonb := coalesce(p_evidence, '{}'::jsonb);
   v_client_ts timestamptz;
   v_effective timestamptz;
+  v_early_ts timestamptz;
   v_flags public.arrival_flag[] := '{}'::public.arrival_flag[];
   v_dwell integer;
   v_floor_s integer;
@@ -133,6 +135,9 @@ begin
     when v_now - p_client_ts > pg_catalog.make_interval(
       secs => (private.setting('arrival.client_ts_trust_s') #>> '{}')::integer) then null else p_client_ts end;
   v_effective := least(coalesce(v_client_ts, v_now), v_now);
+  -- 03 §3.9 too_early reads the device's time as sent: a stamp that is not believed for the lateness cannot turn an early
+  -- tap into a plain one (only a null stamp reads as now, as before).
+  v_early_ts := least(coalesce(p_client_ts, v_now), v_now);
   -- 03 §3.9 red flags the server sets from the device's evidence (taps too); too_early is added per event below.
   if v_evidence ->> 'dist_bucket' in ('le2000', 'gt2000') then
     v_flags := v_flags || array['far']::public.arrival_flag[];
@@ -159,13 +164,13 @@ begin
   -- stored.
   v_floor_s := (private.setting('arrival.too_early_floor_s') #>> '{}')::integer;
   v_factor := (private.setting('arrival.too_early_leg_factor') #>> '{}')::numeric;
-  v_early := (p_booking_ids is null and v_effective < v.departure_at + pg_catalog.make_interval(secs => v_floor_s))
+  v_early := (p_booking_ids is null and v_early_ts < v.departure_at + pg_catalog.make_interval(secs => v_floor_s))
     or exists (select 1 from public.bookings as b
       where b.trip_id = v.id and (p_booking_ids is null or b.id = any (p_booking_ids))
         and (b.status in ('confirmed', 'boarded') or b.status = 'driver_no_show' and exists (
           select 1 from public.reliability_events as r where r.booking_id = b.id and r.kind = 'no_show'
             and r.role = 'driver' and r.status = 'pending' and r.contest_until > v_now))
-        and v_effective < v.departure_at
+        and v_early_ts < v.departure_at
           + pg_catalog.make_interval(secs => greatest(v_floor_s, v_factor * coalesce(b.leg_duration_s, 0))));
   if v_early and not coalesce(p_confirm_early, false) then
     raise exception using errcode = 'PT409', message = 'confirm_early_required',
@@ -173,7 +178,7 @@ begin
   end if;
 
   for v_id, v_status, v_passenger, v_early in
-    select b.id, b.status, b.passenger_id, v_effective < v.departure_at
+    select b.id, b.status, b.passenger_id, v_early_ts < v.departure_at
         + pg_catalog.make_interval(secs => greatest(v_floor_s, v_factor * coalesce(b.leg_duration_s, 0)))
     from public.bookings as b
     where b.trip_id = v.id and (p_booking_ids is null or b.id = any (p_booking_ids))
@@ -210,7 +215,7 @@ begin
     insert into public.arrival_events (trip_id, booking_id, kind, source, actor_id, client_event_id, client_ts,
       received_at, flags, evidence, late_by_s)
     values (v.id, null, 'arrived', p_source, v_uid, p_client_event_id, v_client_ts, v_now,
-      case when v_effective < v.departure_at + pg_catalog.make_interval(secs => v_floor_s)
+      case when v_early_ts < v.departure_at + pg_catalog.make_interval(secs => v_floor_s)
         then array['too_early']::public.arrival_flag[] || v_flags else v_flags end, v_evidence,
       case when v.direction = 'to_campus' and v.latest_arrival_at is not null
         then greatest(pg_catalog.floor(extract(epoch from v_effective - v.latest_arrival_at))::integer, 0) end);
@@ -231,3 +236,112 @@ revoke all on function public.report_arrival(uuid, uuid[], text, uuid, timestamp
 grant execute on function public.report_arrival(uuid, uuid[], text, uuid, timestamptz, jsonb, boolean) to authenticated;
 comment on function public.report_arrival(uuid, uuid[], text, uuid, timestamptz, jsonb, boolean) is
   '03 §4.7 + B38c part 2a: the driver''s « Arrived » (tap or geofence) and « Dropped off »; flags, effective_ts and the late status.';
+
+-- 06 §9.4 Detail as 20261218090000 has it, with one change: a geofence event is the driver's phone's, so its source reads
+-- `driver` and not `system` (the moderator must not take the device's claim for the server's). 06 §9.4 wants a label
+-- of its own, « on-device geofence »; that is a console string, owed.
+create or replace function public.admin_get_dispute(p_dispute_id uuid) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_actor constant uuid := private.require_staff('moderator');
+  d public.disputes;
+  v_trip public.trips;
+  v_booking public.bookings;
+  v_campus text;
+  v_here timestamptz;
+  v_absent timestamptz;
+  v_timeline jsonb;
+begin
+  select * into d from public.disputes as x where x.id = p_dispute_id;
+  -- 06 R-11: a party to the contest does not even learn it exists, and no audit row is written (as admin_get_report).
+  if not found or private.is_dispute_party(v_actor, d.opened_by, d.against_user_id, d.trip_id) then
+    raise exception using errcode = 'PT404', message = 'not_found',
+      detail = json_build_object('field', 'dispute_id')::text, hint = 'errors.not_found';
+  end if;
+  perform private.audit(v_actor, 'dispute.view', 'dispute', d.id::text, jsonb_build_object('subject', d.subject));
+  select * into v_trip from public.trips as t where t.id = d.trip_id;
+  select c.code into v_campus from public.campuses as c where c.id = v_trip.campus_id;
+  select * into v_booking from public.bookings as b where b.id = d.booking_id;
+
+  -- 03 DL-1: did the driver's « I'm here » come before « Absent »? Null when no « Absent » was marked.
+  select min(e.received_at) filter (where e.kind = 'at_pickup'), min(e.received_at) filter (where e.kind = 'absent_marked')
+  into v_here, v_absent
+  from public.arrival_events as e where e.booking_id = d.booking_id;
+
+  select coalesce(jsonb_agg(z.j order by z.at, z.ord), '[]'::jsonb) into v_timeline
+  from (
+    select b.confirmed_at as at, 0::bigint as ord,
+      jsonb_build_object('kind', 'accepted', 'source', 'system', 'at', b.confirmed_at) as j
+    from public.bookings as b where b.id = d.booking_id
+    union all
+    select b.window_start_at, 1,
+      jsonb_build_object('kind', 'promised_pickup', 'source', 'system', 'at', b.window_start_at,
+        'window_end_at', b.window_end_at)
+    from public.bookings as b where b.id = d.booking_id
+    union all
+    select v_trip.latest_arrival_at, 2,
+      jsonb_build_object('kind', 'promised_arrival', 'source', 'system', 'at', v_trip.latest_arrival_at)
+    where v_trip.latest_arrival_at is not null
+    union all
+    select e.received_at, 10 + e.id,
+      jsonb_build_object(
+        'kind', e.kind,
+        'source', case e.source when 'driver_tap' then 'driver' when 'geofence' then 'driver' when 'passenger_tap' then 'passenger'
+          else 'system' end,
+        'at', e.received_at,
+        'flags', to_jsonb(e.flags),
+        -- 02 DM-10: the three buckets only, whatever the column holds; never a coordinate.
+        'evidence', (select coalesce(jsonb_object_agg(k.key, k.value), '{}'::jsonb)
+                     from jsonb_each(e.evidence) as k where k.key in ('dist_bucket', 'acc_bucket', 'dwell_s')))
+    from (select a.* from public.arrival_events as a
+          where a.trip_id = d.trip_id and (a.booking_id is null or a.booking_id = d.booking_id)
+          order by a.received_at, a.id limit 200) as e
+  ) as z;
+
+  return jsonb_build_object(
+    'id', d.id,
+    'subject', d.subject,
+    'status', d.status,
+    'decision', d.decision,
+    'decision_detail', d.decision_detail,
+    'opened_at', d.opened_at,
+    'window_ends_at', d.window_ends_at,
+    'opened_role', d.opened_role,
+    'reason_code', d.reason_code,
+    'note', d.note,
+    'resolved_at', d.resolved_at,
+    'resolved_by', private.console_user_chip(d.resolved_by),
+    'resolution_reason', d.resolution_reason,
+    'contester', private.console_user_chip(d.opened_by),
+    'other_party', private.console_user_chip(d.against_user_id),
+    'contester_history', case when d.opened_by is null then null
+      else private.console_dispute_history(d.opened_by, d.id) end,
+    'other_party_history', case when d.against_user_id is null then null
+      else private.console_dispute_history(d.against_user_id, d.id) end,
+    'trip', jsonb_build_object('id', v_trip.id, 'direction', v_trip.direction, 'status', v_trip.status,
+      'departure_at', v_trip.departure_at, 'latest_arrival_at', v_trip.latest_arrival_at, 'campus_code', v_campus),
+    'booking', case when v_booking.id is null then null else jsonb_build_object(
+      'id', v_booking.id, 'status', v_booking.status, 'window_start_at', v_booking.window_start_at,
+      'window_end_at', v_booking.window_end_at, 'confirmed_at', v_booking.confirmed_at) end,
+    'reliability_event', (select jsonb_build_object('kind', r.kind, 'role', r.role, 'status', r.status,
+        'created_at', r.created_at, 'contest_until', r.contest_until)
+      from public.reliability_events as r where r.id = d.reliability_event_id),
+    -- 06 §9.4 Decision: p_marks of admin_resolve_dispute must list exactly these (the booking's disputed no-show marks,
+    -- the same set and order that function locks), each answered with {event_id, decision}. The trip role only.
+    'pending_marks', coalesce((select jsonb_agg(jsonb_build_object('event_id', r.id, 'role', r.role) order by r.id)
+      from public.reliability_events as r
+      where r.booking_id = d.booking_id and r.kind = 'no_show' and r.status = 'disputed'), '[]'::jsonb),
+    'at_pickup_before_absent', case when v_absent is null then null else coalesce(v_here < v_absent, false) end,
+    'timeline', v_timeline,
+    'related', coalesce((
+      select jsonb_agg(jsonb_build_object('id', r.id, 'subject', r.subject, 'status', r.status,
+        'decision', r.decision, 'opened_role', r.opened_role) order by r.opened_at, r.id)
+      from public.disputes as r where d.booking_id is not null and r.booking_id = d.booking_id and r.id <> d.id),
+      '[]'::jsonb));
+end;
+$$;
+revoke all on function public.admin_get_dispute(uuid) from public, anon, service_role;
+grant execute on function public.admin_get_dispute(uuid) to authenticated;
+comment on function public.admin_get_dispute(uuid) is
+  'One contest with its timeline and its pending marks (06 §9.4): moderator or admin with MFA; audited as dispute.view; not_found, and no audit row, for a party to the contest (06 R-11); no e-mail, no member role, no coordinate (evidence buckets only).';

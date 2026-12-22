@@ -215,7 +215,7 @@ select matches(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-
     'driver_tap', null, null, '{}', true)$$), '^PT400:invalid_input$', 'no client_event_id: invalid_input');
 select matches(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'geofence', 'c6000000-0000-4000-8000-000000000001', null, '{}', true)$$), '^PT400:invalid_input$',
-  'a geofence without evidence.dwell_s: invalid_input');
+  'a geofence while the live-location switch is off (it is, here): invalid_input');
 select matches(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'passenger_tap', 'c6000000-0000-4000-8000-000000000001', null, '{}', true)$$), '^PT400:invalid_input$',
   'a source other than driver_tap: invalid_input');
