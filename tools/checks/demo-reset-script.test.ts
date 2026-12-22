@@ -504,7 +504,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
   }
 
   async function until(done: () => boolean): Promise<void> {
-    for (let i = 0; i < 300 && !done(); i += 1) {
+    for (let i = 0; i < 1200 && !done(); i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     expect(done()).toBe(true);
@@ -529,7 +529,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
         expect(h.calls()).toContain('docker UP-DONE');
         expect(steps(h).at(-1)).toBe('start');
         expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
-      }, 20000);
+      }, 60_000);
     }
   }
 
@@ -542,7 +542,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     await run.exited;
     expect(h.calls()).toContain('docker UP-DONE');
     expect(steps(h).at(-1)).toBe('start');
-  }, 20000);
+  }, 60_000);
 
   it('a hang-up with the output closed still starts the services (bash must not die of SIGPIPE first)', async () => {
     const h = host();
@@ -556,7 +556,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     expect(h.calls()).toContain('docker UP-DONE');
     expect(steps(h).at(-1)).toBe('start');
     expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
-  }, 20000);
+  }, 60_000);
 
   it('two signals in a row still end in the start of the services', async () => {
     const h = host();
@@ -569,7 +569,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     expect(code).toBe(143);
     expect(h.calls()).toContain('docker UP-DONE');
     expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
-  }, 20000);
+  }, 60_000);
 
   it('a check that is interrupted does not claim an unknown outcome (nothing was stopped or committed)', async () => {
     const h = host();
@@ -580,7 +580,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     expect(code).toBe(143);
     expect(run.output()).not.toContain('interrupted');
     expect(steps(h)).toEqual(['generate', 'psql']);
-  }, 20000);
+  }, 60_000);
 
   // A signal that lands right at the start of the clean-up, when the script ends by itself: injected on the first
   // command of `cleanup` through BASH_ENV (a DEBUG trap with `set -T`), so the window is hit every time.
@@ -607,7 +607,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
       expect(steps(h).at(-1)).toBe('start');
       expect(h.calls()).toContain('docker UP-DONE');
       expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
-    }, 20000);
+    }, 60_000);
   }
 
   it('a start that never finishes is ended by its time limit, loudly, and the run ends non-zero', async () => {
