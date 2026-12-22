@@ -1,6 +1,6 @@
 // M36 Trip day, the driver's view (B38 part 1c): the route reads get_trip and shows the next stop at the peek,
 // the other stops at half and the ActionBar below; every tap sends one fresh event id. The Supabase client is a fake.
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripDayRoute } from '../screens/TripDayRoute';
 
@@ -782,7 +782,7 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     serve({ get_trip_wrap_up: () => ok(wrapUp()) });
     await renderWithI18n(<TripDayRoute />);
     expect(await screen.findByText('Arrived at CST Mar Roukoz 08:21')).toBeOnTheScreen();
-    expect(screen.getByText('Jad Tannous')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('wrapup')).getByText('Jad Tannous')).toBeOnTheScreen();
     expect(screen.getByText('6 min after your promise: a late-arrival mark')).toBeOnTheScreen();
     expect(calls('get_trip_wrap_up')).toHaveLength(1);
     expect(calls('get_trip_wrap_up')[0]?.args).toEqual({ p_trip_id: TRIP });
@@ -803,7 +803,7 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     serve({ get_trip_wrap_up: () => ok(wrapUp()) });
     await renderWithI18n(<TripDayRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
-    await waitFor(() => expect(screen.queryByText('Jad Tannous')).not.toBeOnTheScreen());
+    await waitFor(() => expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen());
     expect(mockBack).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Close' })).toBeOnTheScreen();
   });
@@ -819,7 +819,7 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     });
     await renderWithI18n(<TripDayRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: /Try again/ }));
-    expect(await screen.findByText('Jad Tannous')).toBeOnTheScreen();
+    expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
     expect(calls('get_trip_wrap_up')).toHaveLength(2);
   });
 
@@ -827,9 +827,9 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     over();
     serve({ get_trip_wrap_up: () => ok(wrapUp()) });
     await renderWithI18n(<TripDayRoute />);
-    await screen.findByText('Jad Tannous');
+    await screen.findByTestId('wrapup.seat');
     current = page({ status: 'completed', started_at: T('07:25'), arrived_at: T('08:21') });
-    await act(async () => {
+    await act(() => {
       mockTopicChanged?.();
     });
     await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));

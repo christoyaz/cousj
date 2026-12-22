@@ -1,0 +1,63 @@
+// M40's read (05 M40 Reads; B38): get_trip_wrap_up through @cousj/api-client under 05 §4.4's 10 s, as useTrip reads a
+// trip. It is read once the trip has arrived (`status` is null before), and again when the trip's status changes
+// (arrived to completed) or after a failed read (refetch). A read left behind (another trip or status, the page gone)
+// is aborted and its answer dropped. An error stays, retrying, until the next answer. Nothing here is logged or kept.
+import { getTripWrapUp, type RpcResult, type TripWrapUp } from '@cousj/api-client';
+import { useCallback, useEffect, useState } from 'react';
+import type { AppError } from '../../lib/errors';
+import { getSupabase } from '../../lib/supabase';
+
+export const WRAP_UP_READ_TIMEOUT_MS = 10_000;
+
+export type WrapUpQuery =
+  | { status: 'loading' }
+  | { status: 'error'; error: AppError; retrying: boolean }
+  | { status: 'ready'; wrapUp: TripWrapUp };
+
+const FAILED: WrapUpQuery = {
+  status: 'error',
+  error: { code: 'unknown', params: {} },
+  retrying: false,
+};
+
+function queryOf(result: RpcResult<TripWrapUp>): WrapUpQuery {
+  return result.error === null
+    ? { status: 'ready', wrapUp: result.data }
+    : { status: 'error', error: result.error, retrying: false };
+}
+
+export function useWrapUp(
+  tripId: string,
+  status: string | null,
+): { query: WrapUpQuery; refetch: () => void } {
+  // The state names the trip and status it belongs to, so an older read is never shown for a later one.
+  const key = `${tripId}:${String(status)}`;
+  const [state, setState] = useState<{ key: string; query: WrapUpQuery } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (status === null) return undefined;
+    let live = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), WRAP_UP_READ_TIMEOUT_MS);
+    void getTripWrapUp(getSupabase(), tripId, controller.signal)
+      .then(queryOf, (): WrapUpQuery => FAILED)
+      .then((query) => {
+        if (live) setState({ key, query });
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [tripId, status, key, attempt]);
+  const refetch = useCallback(() => {
+    setState((last) =>
+      last !== null && last.query.status === 'error'
+        ? { ...last, query: { ...last.query, retrying: true } }
+        : last,
+    );
+    setAttempt((count) => count + 1);
+  }, []);
+  return { query: state?.key === key ? state.query : { status: 'loading' }, refetch };
+}

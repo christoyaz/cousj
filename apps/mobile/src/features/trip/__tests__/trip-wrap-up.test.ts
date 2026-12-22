@@ -47,6 +47,12 @@ describe('wrapUpView title', () => {
       direction: 'to_campus',
     });
     expect(view.title).toEqual({ key: 'wrapup.title.noTime', params: { campus: 'CST' } });
+    const from = wrapUpView(wrapUp([seat()], { arrivedAt: null }), {
+      viewer: 'driver',
+      campus: 'CST',
+      direction: 'from_campus',
+    });
+    expect(from.title).toEqual({ key: 'wrapup.title.from.noTime', params: {} });
   });
 });
 

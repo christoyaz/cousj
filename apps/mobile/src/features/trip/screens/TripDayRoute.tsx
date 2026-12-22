@@ -4,7 +4,8 @@
 // passenger's day: PassengerDayScreen); anyone else, and a trip no read knows, go to the trip's page (M26), which says
 // what there is to say. A failed read is an
 // ErrorState with Try again. The clock ticks every 30 s (useNow), so a button opens without a tap, and the trip
-// topic (useTripTopic) reads the trip again when it changes, for the driver's day and the passenger's alike.
+// topic (useTripTopic) reads the trip again when it changes, for the driver's day and the passenger's alike. Once the
+// trip has arrived the wrap-up (M40) opens over it, for either (WrapUpHost).
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -24,6 +25,7 @@ import { usePassengerDayActions } from '../usePassengerDayActions';
 import { usePickupCode } from '../usePickupCode';
 import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen';
 import { TripDayScreen } from './TripDayScreen';
+import { WrapUpHost } from './WrapUpHost';
 
 const REF = 'M36';
 
@@ -40,17 +42,26 @@ function PassengerDayRoute({ trip, onChanged }: { trip: PassengerDayPage; onChan
     trip,
   );
   return (
-    <PassengerDayScreen
-      trip={trip}
-      now={now}
-      actions={actions}
-      pickupCode={pickupCode}
-      onBack={() => router.back()}
-      onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
-      onMessage={(conversationId) =>
-        router.push({ pathname: '/chat/[conversationId]', params: { conversationId } })
-      }
-    />
+    <>
+      <PassengerDayScreen
+        trip={trip}
+        now={now}
+        actions={actions}
+        pickupCode={pickupCode}
+        onBack={() => router.back()}
+        onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
+        onMessage={(conversationId) =>
+          router.push({ pathname: '/chat/[conversationId]', params: { conversationId } })
+        }
+      />
+      <WrapUpHost
+        tripId={trip.id}
+        status={trip.status}
+        viewer="passenger"
+        direction={trip.direction}
+        campus={trip.campus.shortName}
+      />
+    </>
   );
 }
 
@@ -108,6 +119,13 @@ export function TripDayRoute() {
         onNavigate={() =>
           router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
         }
+      />
+      <WrapUpHost
+        tripId={query.trip.id}
+        status={query.trip.status}
+        viewer="driver"
+        direction={query.trip.direction}
+        campus={query.trip.campus.shortName}
       />
       {actions.consent === null ? null : (
         <LiveConsentHost
