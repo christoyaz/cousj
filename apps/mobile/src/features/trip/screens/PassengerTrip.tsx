@@ -5,7 +5,14 @@
 // searched point and the trimmed note. After a send or a withdrawal the route reads get_trip again (onChanged). The
 // driver row opens M35 in a sheet: the name and the mark only, with no Report until B39 brings it. A trip neither
 // read knows, or one whose driver the server hides, is "no longer available".
-import type { PassengerTrip as BookedTrip, RequesterTrip } from '@cousj/api-client';
+import type {
+  PassengerTrip as BookedTrip,
+  RequesterTrip,
+  SearchAreaStop,
+  SearchPointStop,
+  SearchStop,
+  SearchTrip,
+} from '@cousj/api-client';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +30,7 @@ import { useKeepSeat, useTripChange, type ChangeQuery } from '../useTripChange';
 import { PassengerCancelSheet } from './PassengerCancelSheet';
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
 import { TripChangeSheet } from './TripChangeSheet';
+import { prospectStops, type ProspectStops } from '../prospect-stops';
 import { TripDetailSheet, type TripDetailSheetProps } from './TripDetailSheet';
 
 /** The error reference of M27's and M26's refusals (05 §4.4). */
@@ -63,6 +71,8 @@ interface Shown {
   /** The caller's seat state, for a booked passenger only (B38). */
   seat: BookedTrip['myBooking']['status'] | null;
   pickup: Prospect['place'] | null;
+  /** The route as text (05 P3): for a viewer without a seat only; a booked passenger is named the riders elsewhere. */
+  stops: ProspectStops | null;
 }
 
 /** The departure's old and new times of the last change, or null while it is not read or moved none. */
@@ -74,7 +84,7 @@ function movedDeparture(query: ChangeQuery): { old: Date; new: Date } | null {
     : { old: departure.old, new: departure.new };
 }
 
-function fromPage(page: RequesterTrip | BookedTrip): Shown | null {
+function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown | null {
   if (page.driver === null) return null;
   const driver = {
     name: `${page.driver.firstName} ${page.driver.lastName}`,
@@ -113,6 +123,7 @@ function fromPage(page: RequesterTrip | BookedTrip): Shown | null {
         bookingId: page.myBooking.id,
         seat: page.myBooking.status,
         pickup: null,
+        stops: null,
       }
     : {
         trip,
@@ -122,10 +133,38 @@ function fromPage(page: RequesterTrip | BookedTrip): Shown | null {
         bookingId: null,
         seat: null,
         pickup: null,
+        stops: prospectStops({
+          direction: page.direction,
+          departureAt: page.departureAt,
+          latestArrivalAt: page.latestArrivalAt,
+          campus: page.campus.shortName,
+          originLabel: page.ends[0].label,
+          middle: page.stops,
+          unnamedArea,
+        }),
       };
 }
 
-function fromProspect({ trip: row, campus, place }: Prospect): Shown | null {
+const isMiddle = (stop: SearchStop): stop is SearchAreaStop | SearchPointStop =>
+  stop.type !== 'end';
+
+/** The departure's place on a search row: its origin end, or the home label the row carries. */
+function originOf(row: SearchTrip): string {
+  for (const stop of row.stops)
+    if (stop.type === 'end' && stop.kind === 'origin') return stop.label;
+  return row.homeLabel;
+}
+
+function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: string): Shown | null {
+  const stops = prospectStops({
+    direction: row.direction,
+    departureAt: row.departureAt,
+    latestArrivalAt: row.latestArrivalAt,
+    campus: campus.shortName,
+    originLabel: originOf(row),
+    middle: row.stops.filter(isMiddle),
+    unnamedArea,
+  });
   const driver = {
     name: `${row.driver.firstName} ${row.driver.lastName}`,
     verified: row.driver.verified,
@@ -145,6 +184,7 @@ function fromProspect({ trip: row, campus, place }: Prospect): Shown | null {
       bookingId: null,
       seat: null,
       pickup: place,
+      stops,
     };
   }
   if (row.latestArrivalAt === null) return null;
@@ -168,6 +208,7 @@ function fromProspect({ trip: row, campus, place }: Prospect): Shown | null {
     bookingId: null,
     seat: null,
     pickup: place,
+    stops,
   };
 }
 
@@ -197,7 +238,13 @@ export function PassengerTrip({
   const [keepError, setKeepError] = useState<ErrorText | null>(null);
 
   const prospect = page === null ? prospectTrip(tripId) : null;
-  const shown = page !== null ? fromPage(page) : prospect === null ? null : fromProspect(prospect);
+  const unnamedArea = t('trip.stops.area.unnamed');
+  const shown =
+    page !== null
+      ? fromPage(page, unnamedArea)
+      : prospect === null
+        ? null
+        : fromProspect(prospect, unnamedArea);
   // The route behind the sheet: the booked or requester's page, or the row M23 showed with the point the member searched.
   const map = useMemo(() => {
     if (page !== null)
@@ -368,6 +415,7 @@ export function PassengerTrip({
           viewer={viewer}
           now={now}
           onDriverPress={() => setCard(true)}
+          stops={shown.stops ?? undefined}
         />
       </View>
       {shown.stop === null ? null : (
