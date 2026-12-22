@@ -2,7 +2,7 @@
 // instant, in Beirut time) and one line for each seat. Pure: no clock, no server. The minutes late are the server's
 // (`bookings.late_by_s`, rounded up); whether a late-arrival mark stands is the server's too, never recomputed here
 // (the 5-minute grace is a server setting). The mark is the driver's: a passenger reads the minutes after the
-// promise, not the mark. The driver sees every rider by full name and the mark (CLAUDE.md); a passenger reads only
+// promise, not the mark, except that it is contested while the driver's contest is open (and never the driver's text). The driver sees every rider by full name and the mark (CLAUDE.md); a passenger reads only
 // their own seat, which carries no name.
 import type { TripWrapUp, WrapUpBooking } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
