@@ -1,0 +1,123 @@
+// M41, the contest sheet (05 M41, S0-116; B38): over the wrap-up, "What happened at the pickup?" for a no-show mark,
+// the window ("You can contest until Sat 19 Dec, 07:51"), the reasons as radios (the words of the side that contests,
+// the codes of 03 §3.12), "Anything to add (optional)" up to 500 characters, "A moderator decides. Nothing changes
+// until then.", Send. Send cannot run before a reason is chosen, and a second tap while the write runs sends nothing.
+// A refusal shows above Send and keeps the sheet and what was typed. Fed by props: the host reads, sends and closes.
+// The late-arrival question ("Why were you late?") comes with the server's late_arrival subject (B38c part 2b).
+import { tokens } from '@cousj/design-tokens';
+import { CONTEST_REASON_CODES, type ContestReasonCode, type ContestSubject } from '@cousj/schemas';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { formatDate, formatTime } from '../../../lib/time';
+import { useAppTheme } from '../../../theme/theme';
+import { AppButton, AppText, AppTextField, StatusStrip, ToggleChip } from '../../../ui';
+import { CONTEST_REASON_KEYS } from '../contest';
+
+/** 05 M41: the note's limit. */
+export const CONTEST_NOTE_MAX = 500;
+
+export interface ContestSheetProps {
+  subject: ContestSubject;
+  /** When the window closes (the mark's `contest_until`). */
+  until: Date;
+  /** The write runs. */
+  submitting: boolean;
+  /** A refused send, already translated. */
+  error?: string;
+  /** Send: the chosen reason and the note, trimmed (empty when none). */
+  onSubmit: (contest: { reasonCode: ContestReasonCode; note: string }) => void;
+  onClose: () => void;
+}
+
+export function ContestSheet({
+  subject,
+  until,
+  submitting,
+  error,
+  onSubmit,
+  onClose,
+}: ContestSheetProps) {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
+  const [reasonCode, setReasonCode] = useState<ContestReasonCode | null>(null);
+  const [note, setNote] = useState('');
+  const when = `${formatDate(until)}, ${formatTime(until)}`;
+  return (
+    <View
+      testID="contest"
+      style={{
+        backgroundColor: theme.colors.surface,
+        paddingHorizontal: tokens.layout.gutter,
+        paddingVertical: theme.space['4'],
+        gap: theme.space['4'],
+      }}
+    >
+      <View>
+        <AppText role="screenTitle" accessibilityRole="header">
+          {t('contest.title')}
+        </AppText>
+        <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+          {t('contest.window', { when })}
+        </AppText>
+      </View>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t('contest.reasons')}
+        testID="contest.reasons"
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: theme.space['2'],
+          // Room around the 32 dp chips for their slop, so each target stays 48 dp.
+          paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
+        }}
+      >
+        {CONTEST_REASON_CODES.map((code) => (
+          <ToggleChip
+            key={code}
+            kind="radio"
+            label={t(CONTEST_REASON_KEYS[subject][code])}
+            checked={reasonCode === code}
+            onChange={() => setReasonCode(code)}
+            disabled={submitting}
+            testID={`contest.reason.${code}`}
+          />
+        ))}
+      </View>
+      <AppTextField
+        label={t('contest.note.label')}
+        value={note}
+        onChangeText={setNote}
+        maxLength={CONTEST_NOTE_MAX}
+        multiline
+        readOnly={submitting}
+        testID="contest.note"
+      />
+      <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+        {t('contest.moderatorNote')}
+      </AppText>
+      {error === undefined ? null : (
+        <StatusStrip kind="error" text={error} testID="contest.refusal" />
+      )}
+      <AppButton
+        size="lg"
+        label={t('contest.send')}
+        loading={submitting}
+        disabled={reasonCode === null}
+        onPress={() => {
+          if (reasonCode === null || submitting) return;
+          onSubmit({ reasonCode, note: note.trim() });
+        }}
+        testID="contest.send"
+      />
+      <AppButton
+        variant="text"
+        label={t('common.close')}
+        disabled={submitting}
+        onPress={onClose}
+        testID="contest.close"
+      />
+    </View>
+  );
+}
