@@ -173,6 +173,11 @@ export function TripChangeSheet({
         {rows?.arrival == null
           ? null
           : moved('campus', t('trip.changes.arrival', { campus }), rows.arrival)}
+        {rows !== null && rows.departure === null && rows.arrival === null ? (
+          <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+            {t('trip.changes.other')}
+          </AppText>
+        ) : null}
         {error === undefined ? null : (
           <StatusStrip kind="error" text={error} testID="trip.changes.refusal" />
         )}

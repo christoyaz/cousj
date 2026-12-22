@@ -62,6 +62,25 @@ describe('TripChangeSheet (M32)', () => {
     expect(screen.getByText('07:25')).toBeOnTheScreen();
   });
 
+  it('says so when only the seats or the note changed, and shows no row', async () => {
+    await renderWithI18n(
+      <TripChangeSheet
+        {...props({
+          query: {
+            status: 'ready',
+            change: {
+              ...change,
+              fields: [{ name: 'seats_total', old: 2, new: 3 }],
+            },
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('The driver changed other details of the trip.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('trip.changes.row')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Keep my seat' })).toBeOnTheScreen();
+  });
+
   it('shows no pickup line on a trip from the campus', async () => {
     await renderWithI18n(<TripChangeSheet {...props({ direction: 'from_campus' })} />);
     expect(screen.queryByText('Pickup')).toBeNull();

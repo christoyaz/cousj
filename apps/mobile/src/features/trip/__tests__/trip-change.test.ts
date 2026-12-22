@@ -56,6 +56,18 @@ describe('changeRows', () => {
     expect(rows).toEqual({ departure: null, arrival: null, pickup: null });
   });
 
+  it('shows no pickup when no time moved: the server always sends the current pickup, which is no change', () => {
+    const rows = changeRows(
+      {
+        ...base,
+        fields: [{ name: 'seats_total', old: 2, new: 3 }],
+        newPickupEtaAt: '2026-12-28T05:49:00+00:00',
+      },
+      'to_campus',
+    );
+    expect(rows.pickup).toBeNull();
+  });
+
   it('keeps a new value whose old one is null, as the new value alone', () => {
     const rows = changeRows(
       {

@@ -215,6 +215,12 @@ export function PassengerTrip({
   const changed = booked !== null && booked.myBooking.changed && shown?.seat === 'confirmed';
   const tripChange = useTripChange(bookingId ?? '', booked?.editSeq ?? 0, changed);
   const keepSeat = useKeepSeat();
+  // A trip no longer changed (kept on another device, or the answer of a keep that timed out) closes M32, so a later
+  // edit does not open it unasked or show an old refusal.
+  if (!changed && (reviewing || keepError !== null)) {
+    setReviewing(false);
+    setKeepError(null);
+  }
 
   // The snackbar sits above the bottom inset, over the page.
   const message = refusal === null ? (cancelled ?? '') : t(refusal.key, refusal.params);

@@ -4,7 +4,8 @@
 // M27 in a sheet and sends create_ride_request with the searched point. After a send or a withdrawal the page asks
 // its route to read get_trip again (onChanged). The driver row opens M35 in a sheet. A trip neither read knows is
 // "no longer available". The writes are faked; the find session is the real one.
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import type { PassengerTrip as BookedTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { forgetFind, rememberResults, startSearch, currentSearch } from '../../find';
@@ -509,6 +510,30 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
     expect(screen.getByRole('header', { name: 'Cancel your seat?' })).toBeOnTheScreen();
     expect(mockCancel).not.toHaveBeenCalled();
+  });
+
+  it('M32 closes when the trip is no longer changed, and a later edit does not open it unasked', async () => {
+    mockKeep.mockResolvedValue({ ok: false, error: { code: 'invalid_state', params: {} } });
+    let setPage: (page: BookedTrip) => void = () => undefined;
+    function Harness() {
+      const [page, set] = useState(changed);
+      setPage = set;
+      return <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />;
+    }
+    await renderWithI18n(<Harness />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
+    expect(screen.getByTestId('trip.changes.refusal')).toBeOnTheScreen();
+    await act(async () => {
+      setPage(booked);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      setPage(changed);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
+    expect(screen.queryByTestId('trip.changes.refusal')).toBeNull();
   });
 
   it('a seat that has boarded shows no strip', async () => {

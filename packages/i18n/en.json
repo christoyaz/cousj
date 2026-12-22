@@ -1097,6 +1097,7 @@
   "trip.changes.departure": "Departure",
   "trip.changes.keep": "Keep my seat",
   "trip.changes.loading": "Checking what changed…",
+  "trip.changes.other": "The driver changed other details of the trip.",
   "trip.changes.pickup": "Pickup",
   "trip.changes.row.moved": "{{label}}, was {{old}}, now {{new}}",
   "trip.changes.row.now": "{{label}}, now {{new}}",
