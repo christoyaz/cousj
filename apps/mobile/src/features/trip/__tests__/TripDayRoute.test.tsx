@@ -616,3 +616,143 @@ describe('TripDayRoute: other states', () => {
     await waitFor(() => expect(calls('get_trip').length).toBeGreaterThanOrEqual(2));
   });
 });
+
+describe('TripDayRoute: boarding by code (03 BK-5; DS-07)', () => {
+  const FIELD = 'Pickup code';
+  const at0732 = () => {
+    mockNow = new Date('2026-12-18T07:32:00+02:00');
+  };
+  const codeAnswer = (matched: boolean, triesLeft: number) =>
+    ok({
+      booking_id: BOOKING,
+      status: matched ? 'boarded' : 'confirmed',
+      matched,
+      tries_left: triesLeft,
+      pickup_code_at: matched ? T('07:33') : null,
+      boarded_at: matched ? T('07:33') : null,
+    });
+
+  it("offers the code field with « I'm here », not before the server's opening instant", async () => {
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Next stop · 07:46')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Board by code' })).not.toBeOnTheScreen();
+  });
+
+  it('keeps the button closed until four digits are typed, and drops what is not a digit', async () => {
+    at0732();
+    await renderWithI18n(<TripDayRoute />);
+    const field = await screen.findByLabelText(FIELD);
+    const board = screen.getByRole('button', { name: 'Board by code' });
+    expect(board).toBeDisabled();
+    await fireEvent.changeText(field, '42a7');
+    expect(screen.getByLabelText(FIELD)).toHaveProp('value', '427');
+    expect(screen.getByRole('button', { name: 'Board by code' })).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText(FIELD), '4271');
+    expect(screen.getByRole('button', { name: 'Board by code' })).toBeEnabled();
+  });
+
+  it('sends the four digits with one fresh event id, and reads the trip again on a match', async () => {
+    at0732();
+    serve({ submit_pickup_code: () => codeAnswer(true, 5) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '4271');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('submit_pickup_code')).toHaveLength(1));
+    expect(calls('submit_pickup_code')[0]?.args).toEqual({
+      p_booking_id: BOOKING,
+      p_code: '4271',
+      p_client_event_id: '00000001-0000-4000-8000-000000000000',
+    });
+    await waitFor(() => expect(calls('get_trip')).toHaveLength(2));
+  });
+
+  it('says how many tries are left on a wrong code, empties the field and reads nothing again', async () => {
+    at0732();
+    serve({ submit_pickup_code: () => codeAnswer(false, 3) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '1111');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(await screen.findByText("That code doesn't match. 3 tries left.")).toBeOnTheScreen();
+    expect(screen.getByLabelText(FIELD)).toHaveProp('value', '');
+    expect(calls('get_trip')).toHaveLength(1);
+    // the next guess is a new tap: a new event id (a repeated one would cost the same try)
+    await fireEvent.changeText(screen.getByLabelText(FIELD), '2222');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('submit_pickup_code')).toHaveLength(2));
+    expect(calls('submit_pickup_code')[1]?.args['p_client_event_id']).toBe(
+      '00000002-0000-4000-8000-000000000000',
+    );
+  });
+
+  it('says "1 try left" in the singular', async () => {
+    at0732();
+    serve({ submit_pickup_code: () => codeAnswer(false, 1) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '1111');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(await screen.findByText("That code doesn't match. 1 try left.")).toBeOnTheScreen();
+  });
+
+  it('after the fifth wrong code only « Picked up without code » and « Absent » are left', async () => {
+    at0732();
+    serve({
+      submit_pickup_code: () => codeAnswer(false, 0),
+      mark_boarded: () => ok({ booking_id: BOOKING, status: 'boarded', boarded_at: T('07:36') }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '1111');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(
+      await screen.findByText(
+        'The code is locked. Pick the passenger up without it, or mark them absent.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Picked up without code' }));
+    await waitFor(() => expect(calls('mark_boarded')).toHaveLength(1));
+    expect(calls('mark_boarded')[0]?.args).toEqual({
+      p_booking_id: BOOKING,
+      p_client_event_id: '00000002-0000-4000-8000-000000000000',
+    });
+    await waitFor(() => expect(calls('get_trip')).toHaveLength(2));
+  });
+
+  it('a code the server already closed (invalid_state, locked) shows the same locked state', async () => {
+    at0732();
+    serve({ submit_pickup_code: () => raised('invalid_state', 409, { state: 'locked' }) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '1111');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(await screen.findByRole('button', { name: 'Picked up without code' })).toBeOnTheScreen();
+  });
+
+  it("empties the field when the next passenger's turn comes, so one passenger's digits are never sent for another", async () => {
+    at0732();
+    current = page({
+      seats: [seat(BOOKING, 1, '07:31', '07:51'), seat(OTHER, 2, '07:31', '07:57')],
+    });
+    serve({ submit_pickup_code: () => codeAnswer(true, 5) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '4271');
+    // the page the trip is read as after the match: the first seat is on board
+    current = page({
+      seats: [
+        { ...seat(BOOKING, 1, '07:31', '07:51'), status: 'boarded', boarded_at: T('07:33') },
+        seat(OTHER, 2, '07:31', '07:57'),
+      ],
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('get_trip')).toHaveLength(2));
+    await waitFor(() => expect(screen.getByLabelText(FIELD)).toHaveProp('value', ''));
+    expect(screen.getByRole('button', { name: 'Board by code' })).toBeDisabled();
+  });
+
+  it('shows no code field for a seat the driver has no business with (nobody waiting)', async () => {
+    at0732();
+    current = page({ seats: [] });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Next stop · 07:46');
+    expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
+  });
+});

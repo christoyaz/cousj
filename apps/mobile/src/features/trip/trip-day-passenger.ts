@@ -71,6 +71,8 @@ export interface PassengerDay {
   bar: PassengerBar;
   /** The chips show from T−60 until the ride is over. */
   quickReplies: boolean;
+  /** My pickup code is read (get_pickup_code answers for a confirmed or boarded seat): while the ride is not over. */
+  code: boolean;
 }
 
 const ENDED = new Set<PassengerDayTrip['status']>(['arrived', 'completed', 'cancelled', 'lapsed']);
@@ -132,6 +134,7 @@ export function passengerDay(trip: PassengerDayTrip, now: Date): PassengerDay {
     driverNoShowOpensAt: opensAt,
     arrived,
     bar: ended ? 'over' : arrived === 'ready' ? 'arrived' : 'message',
+    code: !ended && (waiting || seat.status === 'boarded'),
     quickReplies: !ended && now.getTime() >= departure.getTime() - OPENS_BEFORE_MIN * MINUTE,
   };
 }
