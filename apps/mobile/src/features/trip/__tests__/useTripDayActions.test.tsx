@@ -22,6 +22,7 @@ let mockBegun: Array<{ tripId: string; onStopped: (reason: StopReason) => void }
 // live-start's own state (live-start.test.ts), as a screen reads it through useLiveSharing
 let mockSharingTrip: string | undefined;
 let mockStop: StopReason | undefined;
+let mockEarly = false;
 let mockGate: Promise<void> | undefined;
 let mockCleared: string[] = [];
 const mockListeners = new Set<() => void>();
@@ -33,6 +34,7 @@ jest.mock('../../live/live-start', () => ({
   },
   liveSharingTripId: () => mockSharingTrip,
   liveStopReason: (tripId: string) => (tripId === TRIP ? mockStop : undefined),
+  liveEarlyArrival: (tripId: string) => tripId === TRIP && mockEarly,
   clearLiveStop: (tripId: string) => {
     mockCleared.push(tripId);
     mockStop = undefined;
@@ -93,6 +95,7 @@ beforeEach(() => {
   mockOutcome = { kind: 'sharing' };
   mockSharingTrip = undefined;
   mockStop = undefined;
+  mockEarly = false;
   mockGate = undefined;
   mockCleared = [];
   mockListeners.clear();
@@ -171,6 +174,35 @@ describe('useTripDayActions', () => {
     expect(mockCalls[0]?.args).not.toHaveProperty('p_confirm_early');
     expect(mockCalls[1]?.args).toMatchObject({ p_confirm_early: true });
     expect(result.current.notice).toBeNull();
+  });
+
+  describe('the phone found the arrival early (B38c, 04 §6.1)', () => {
+    it('asks for the yes as an early tap does, and the yes records the arrival with the confirmation', async () => {
+      mockEarly = true;
+      mockRespond = () => arrival;
+      const { result } = await setup();
+      expect(result.current.notice).toEqual({ kind: 'early' });
+      await act(() => {
+        result.current.arrived(true);
+      });
+      await waitFor(() => expect(mockCalls[0]?.args).toMatchObject({ p_confirm_early: true }));
+    });
+
+    it('says nothing when the phone did not', async () => {
+      mockEarly = false;
+      const { result } = await setup();
+      expect(result.current.notice).toBeNull();
+    });
+
+    it("lets a refusal of the driver's own tap show over it", async () => {
+      mockEarly = true;
+      mockRespond = () => raised('too_early', { opens_at: '2026-12-22T07:30:00Z' });
+      const { result } = await setup();
+      await act(() => {
+        result.current.arrived(true);
+      });
+      await waitFor(() => expect(result.current.notice?.kind).toBe('error'));
+    });
   });
 
   describe('live sharing after Start trip (04 §5.2)', () => {

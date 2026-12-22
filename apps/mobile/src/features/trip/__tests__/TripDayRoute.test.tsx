@@ -31,6 +31,7 @@ jest.mock('../../live/live-start', () => ({
   endLiveSharing: (tripId: string) => mockEnd(tripId),
   liveSharingTripId: () => mockSharingTrip,
   liveStopReason: () => mockStop,
+  liveEarlyArrival: () => false,
   clearLiveStop: () => {
     mockStop = undefined;
   },
