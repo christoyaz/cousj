@@ -76,6 +76,7 @@ describe('parseHome (get_home, 05 M11)', () => {
         driver: { id: DRIVER, firstName: 'Maya', lastName: 'Khoury', verified: true },
         pickupEtaAt: '2026-12-16T05:41:00+00:00',
         promisedPickupAt: '2026-12-16T05:42:00+00:00',
+        driverStartedAt: null,
       },
       attention: { requestsToAnswer: 2, invites: 0, tripChanges: 1 },
     });
@@ -90,6 +91,26 @@ describe('parseHome (get_home, 05 M11)', () => {
       driver: null,
     });
     expect(parseHome({ first_name: 'Karim', next_occurrence: null, attention })?.next).toBeNull();
+  });
+
+  it("reads the driver's Start trip tap (driver_started_at, B38a) on a seat and on a trip driven; absent or null is null", () => {
+    const at = '2026-12-16T05:19:30+00:00';
+    const read = (row: object) =>
+      parseHome({ first_name: 'Rana', next_occurrence: row, attention })?.next?.driverStartedAt;
+    expect(read({ ...riding, driver_started_at: at })).toBe(at);
+    expect(read({ ...driving, driver_started_at: at })).toBe(at);
+    expect(read({ ...riding, driver_started_at: null })).toBeNull();
+    expect(read(riding)).toBeNull();
+  });
+
+  it('refuses a driver_started_at that is not an instant', () => {
+    expect(
+      parseHome({
+        first_name: 'Rana',
+        next_occurrence: { ...riding, driver_started_at: 'yesterday' },
+        attention,
+      }),
+    ).toBeNull();
   });
 
   it('keeps a seat whose driver the server hides (a block or a sanction): driver null', () => {

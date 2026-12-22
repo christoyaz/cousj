@@ -112,6 +112,7 @@ const riding: Home = {
     },
     pickupEtaAt: '2026-12-16T05:41:00+00:00',
     promisedPickupAt: null,
+    driverStartedAt: null,
   },
   attention: none,
 };
@@ -134,6 +135,7 @@ const driving: Home = {
     driver: null,
     pickupEtaAt: null,
     promisedPickupAt: null,
+    driverStartedAt: null,
   },
   attention: none,
 };
@@ -385,6 +387,37 @@ describe('HomeScreen (M11)', () => {
       } finally {
         jest.useRealTimers();
       }
+    });
+
+    it('the ride status line: none before T−60, "Ride hasn\'t started yet" from T−60, "On the way · live" once the driver has started', async () => {
+      const seat = riding.next;
+      if (seat === null || seat.side !== 'riding') throw new Error('fixture');
+      mockQuery = { status: 'ready', readAt: new Date('2026-12-16T04:19:59Z'), home: riding };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.queryByText("Ride hasn't started yet")).toBeNull();
+      expect(screen.queryByText('On the way · live')).toBeNull();
+      await screen.unmount();
+      mockQuery = { status: 'ready', readAt: OPEN_AT, home: riding };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.getByText("Ride hasn't started yet")).toBeOnTheScreen();
+      expect(screen.queryByText('On the way · live')).toBeNull();
+      await screen.unmount();
+      const started: Home = {
+        ...riding,
+        next: { ...seat, driverStartedAt: '2026-12-16T05:19:30+00:00' },
+      };
+      mockQuery = { status: 'ready', readAt: new Date('2026-12-16T05:20:00Z'), home: started };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.getByText('On the way · live')).toBeOnTheScreen();
+      expect(screen.queryByText("Ride hasn't started yet")).toBeNull();
+      expect(screen.getByRole('button', { name: 'Open trip day' })).toBeOnTheScreen();
+    });
+
+    it('a trip driven draws no status line', async () => {
+      mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: driving };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.queryByText("Ride hasn't started yet")).toBeNull();
+      expect(screen.queryByText('On the way · live')).toBeNull();
     });
 
     it('no button on a cancelled seat or a cancelled trip', async () => {
