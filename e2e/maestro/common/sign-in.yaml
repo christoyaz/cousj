@@ -1,0 +1,77 @@
+# Sub-flow (05 §19.2 auth-01): from M02 to Home as a fictitious Keycloak persona (design 02 §14.2). The persona comes
+# from the environment, never from a file: PERSONA_USERNAME (default karim.haddad, the demo's driver) and
+# PERSONA_PASSWORD, passed with `maestro test -e PERSONA_PASSWORD=<value>` or, for `pnpm e2e:android`, which
+# passes no -e, exported as MAESTRO_PERSONA_PASSWORD (Maestro imports only shell variables with that prefix; the
+# username as MAESTRO_PERSONA_USERNAME). The local password is in infra/keycloak/personas.example.md; staging's is the
+# student's. The defaults are written as expressions, not as a header `env`, because a sub-flow's header values
+# would overwrite the caller's. Keycloak's page opens in the browser (a Chrome Custom Tab on Android) and is driven
+# by its labels. UNVERIFIED: never run; the Keycloak labels are the theme's defaults (the realm sets only the page
+# title), and the first-run Chrome prompts differ by device.
+appId: app.cousj.dev
+---
+# Fails at once, in words, when no password was given (an undefined name would otherwise be typed as text).
+- assertTrue:
+    condition: ${!!(typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || typeof MAESTRO_PERSONA_PASSWORD !== 'undefined' && MAESTRO_PERSONA_PASSWORD)}
+    label: 'A persona password was given (PERSONA_PASSWORD or MAESTRO_PERSONA_PASSWORD)'
+- tapOn:
+    id: 'welcome.signIn'
+# A fresh emulator's Chrome asks about an account and notifications before it shows the page.
+- runFlow:
+    when:
+      visible: 'Use without an account'
+    commands:
+      - tapOn: 'Use without an account'
+- runFlow:
+    when:
+      visible: 'No thanks'
+    commands:
+      - tapOn: 'No thanks'
+- extendedWaitUntil:
+    visible: 'Username or email'
+    timeout: 60000
+- tapOn: 'Username or email'
+- inputText: "${typeof PERSONA_USERNAME !== 'undefined' && PERSONA_USERNAME || typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'karim.haddad'}"
+- tapOn: 'Password'
+- inputText: "${typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || MAESTRO_PERSONA_PASSWORD}"
+# Enter sends the form; the keyboard may hide the button, and Android's hideKeyboard is the Back key, which
+# could close the browser tab.
+- pressKey: Enter
+# Back in the app: a first sign-in meets the charter (M06), a returning member goes straight on.
+- extendedWaitUntil:
+    visible:
+      id: 'charter|home|home.howItWorks.gotIt'
+    timeout: 90000
+- runFlow:
+    when:
+      visible:
+        id: 'charter'
+    commands:
+      - tapOn:
+          id: 'charter-accept'
+      - tapOn:
+          id: 'charter-adult'
+      - tapOn:
+          id: 'charter-continue'
+# "About you" (S0-141) asks for Faculty and Campus unless the sign-in gave both; the screen is being built, so this
+# step only continues past it if it shows, and the copy of its button is assumed.
+- runFlow:
+    when:
+      visible: 'About you'
+    commands:
+      - tapOn: 'Continue'
+# The first visit shows "How CoUSJ works" over Home, which hides Home's own nodes (HomeScreen) until it is dismissed.
+- extendedWaitUntil:
+    visible:
+      id: 'home|home.howItWorks.gotIt'
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: 'home.howItWorks.gotIt'
+    commands:
+      - tapOn:
+          id: 'home.howItWorks.gotIt'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
