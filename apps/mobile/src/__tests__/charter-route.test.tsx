@@ -1,6 +1,7 @@
 // M06's route (05 §3.2: `(onboarding)/charter.tsx`; B24): expo-router's SDK 57 helper renders the real route
 // file, which re-exports the connected screen, so '/charter' opens "Before you start" with the texts the
-// server publishes, and Continue leaves for the index. The Supabase client is a fake; the legal texts are
+// server publishes, and Continue leaves for About you (the index when the profile holds both), on the real
+// boot gate. The Supabase client is a fake; the legal texts are
 // fixture placeholders, not real wording.
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import AboutYou from '../app/(onboarding)/about-you';
