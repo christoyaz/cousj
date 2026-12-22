@@ -3,9 +3,9 @@
 # IOS_ACCEPT_SHOWN: "yes" takes the time the wheels show (the way home-01 does), anything else stops the flow in
 # words, because Maestro cannot turn the iOS wheels to a chosen time. On Android the field opens the system time
 # dialog, which has a text-input mode: its toggle is named "Switch to text input mode…", and the hour and minute
-# boxes are typed into. UNVERIFIED: never run; which of the two dialogs (the framework's or Material's) the installed
-# @react-native-community/datetimepicker 9.1.0 draws, and the box ids of each, are taken from the Android sources,
-# not from a device. The first phone run settles them.
+# boxes are typed into. TimeField passes no `design`, so @react-native-community/datetimepicker 9.1.0 draws the
+# framework's TimePickerDialog (DateTimePickerAndroid.android.js), not Material's. UNVERIFIED: never run; the box ids
+# (`input_hour`, `input_minute`) are taken from the Android sources, not from a device.
 appId: app.cousj.dev
 ---
 - tapOn:
@@ -18,7 +18,7 @@ appId: app.cousj.dev
           visible: 'OK'
           timeout: 10000
       - tapOn: 'Switch to text input mode.*'
-      # The framework dialog's boxes (android.app.TimePickerDialog).
+      # The dialog's boxes (android.app.TimePickerDialog).
       - runFlow:
           when:
             visible:
@@ -30,20 +30,6 @@ appId: app.cousj.dev
             - inputText: '${HOUR}'
             - tapOn:
                 id: 'input_minute'
-            - eraseText: 4
-            - inputText: '${MINUTE}'
-      # Material's boxes (MaterialTimePicker).
-      - runFlow:
-          when:
-            visible:
-              id: 'material_hour_text_input'
-          commands:
-            - tapOn:
-                id: 'material_hour_text_input'
-            - eraseText: 4
-            - inputText: '${HOUR}'
-            - tapOn:
-                id: 'material_minute_text_input'
             - eraseText: 4
             - inputText: '${MINUTE}'
       - tapOn: 'OK'

@@ -65,8 +65,12 @@ appId: app.cousj.dev
       visible:
         id: 'about-you-screen'
     commands:
+      - extendedWaitUntil:
+          visible:
+            id: 'about-you-faculty-(?!loading|error).*'
+          timeout: 30000
       - tapOn:
-          id: 'about-you-faculty-.*'
+          id: 'about-you-faculty-(?!loading|error).*'
           index: 0
       - tapOn: "${typeof CAMPUS_NAME !== 'undefined' && CAMPUS_NAME || 'CST.*|Science and Technology.*'}"
       - tapOn: 'Continue'

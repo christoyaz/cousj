@@ -1,8 +1,12 @@
-# pub-01 (05 §19.2; demo scene DS-02): a driver offers one day's trip to a campus. The campus is the one CAMPUS_CODE names
+# pub-01 (05 §19.2; demo scene DS-02): a driver offers one day's trip to a campus, on tomorrow at 12:00 (a slot free on
+# the seed: the publish is refused within 30 minutes of the driver's own trip, and Karim's leave at 07:30 and 17:30; DS-02's
+# Monday 07:25 needs the Monday chip, which sits off screen in the chip row). The campus is the one CAMPUS_CODE names
 # (09 §4.5: CST by default, then CSH), never a hard-coded name; the point is placed by a tap on the map; an arrival time
-# the drive cannot meet shows its inline fault and keeps Next inactive; a time it can meet lets the trip be published, and
+# the drive cannot meet shows its inline fault and keeps Next inactive (asserted); a time it can meet lets the trip be published, and
 # the Trips tab then shows the trip under that campus. Run it signed in as the driver: MAESTRO_PERSONA_USERNAME=
-# karim.haddad (the default of the sign-in sub-flow). UNVERIFIED: never run on a device. Android only (set-time.yaml
+# karim.haddad (the default of the sign-in sub-flow). CAMPUS_CODE, like every knob named in a header, is given with
+# `maestro test -e NAME=value`: `pnpm e2e:android` passes none, so it runs the defaults. A second run the same day
+# is refused for the same reason (booking_conflict on the first run's trip): it needs `pnpm demo:reset`. UNVERIFIED: never run on a device. Android only (set-time.yaml
 # cannot set the iOS wheels). Not covered: the repeat switch "Every week" (DS-02 turns it on: pub-02), the driver's
 # own attestation (M08) if the persona has not been through it, the return-trip and "Find passengers now" buttons.
 # The fault is inline: the design's "infeasible promise error" is a line under the field, not a separate screen.
@@ -69,8 +73,8 @@ tags:
     file: ../common/set-time.yaml
     env:
       FIELD: 'publish-leave-at'
-      HOUR: '07'
-      MINUTE: '30'
+      HOUR: '12'
+      MINUTE: '00'
 # An arrival one minute after the start cannot hold: the fault shows and Next stays inactive.
 - extendedWaitUntil:
     visible:
@@ -80,17 +84,23 @@ tags:
     file: ../common/set-time.yaml
     env:
       FIELD: 'publish-arrive-by'
-      HOUR: '07'
-      MINUTE: '31'
+      HOUR: '12'
+      MINUTE: '01'
 - assertVisible: 'With \d+ min of driving.*'
+- assertVisible:
+    id: 'publish-route-action-primary'
+    enabled: false
 - takeScreenshot: pub-01-infeasible
 - runFlow:
     file: ../common/set-time.yaml
     env:
       FIELD: 'publish-arrive-by'
-      HOUR: '08'
-      MINUTE: '55'
+      HOUR: '13'
+      MINUTE: '30'
 - assertNotVisible: 'With \d+ min of driving.*'
+- assertVisible:
+    id: 'publish-route-action-primary'
+    enabled: true
 - tapOn:
     id: 'publish-route-action'
 - extendedWaitUntil:
@@ -112,8 +122,35 @@ tags:
 - takeScreenshot: pub-01-published
 - tapOn:
     id: 'published-done'
-# The Trips tab lists the new trip with the campus it goes to (or leaves from).
+# Done opens the new trip's own page (the driver's M30 sheet), outside the tab bar; Back returns to Home.
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: '2%,50%'
+          end: '80%,50%'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+# The Trips tab lists the new trip: its day's section holds a row that leaves at the chosen time (12:00 is free on the
+# seed: Karim's own trips leave at 07:30 and 17:30), and the campus is the one asked for.
 - tapOn: 'Trips.*'
 - extendedWaitUntil:
-    visible: '.*${typeof CAMPUS_CODE !== "undefined" && CAMPUS_CODE || "CST"}.*'
+    visible:
+      id: 'trips'
     timeout: 30000
+- scrollUntilVisible:
+    element: '.*Leaves 12:00.*'
+    timeout: 20000
+- assertVisible: '.*${typeof CAMPUS_CODE !== "undefined" && CAMPUS_CODE || "CST"}.*'

@@ -19,6 +19,17 @@ appId: app.cousj.dev
     visible:
       id: 'find.route'
     timeout: 30000
+# TO_CAMPUS=yes: after 12:00 Beirut the form opens "From campus"; one tap on the swap button turns it to the campus.
+- runFlow:
+    when:
+      true: ${typeof TO_CAMPUS !== 'undefined' && TO_CAMPUS == 'yes'}
+    commands:
+      - runFlow:
+          when:
+            visible: 'Swap the direction: to .*'
+          commands:
+            - tapOn:
+                id: 'find.route-swap'
 - tapOn: 'From · pickup point|To · drop-off point|From .*\. Change the pickup point|To .*\. Change the drop-off point'
 - extendedWaitUntil:
     visible:
