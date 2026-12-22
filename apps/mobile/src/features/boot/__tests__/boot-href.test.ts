@@ -41,6 +41,25 @@ describe('bootHref: the route each boot state lands on (05 §3.2)', () => {
   });
 });
 
+describe('bootHref: leaving "Before you start" (M06 to M06b)', () => {
+  it('an active member still on /charter lands on About you, the page M06 leads to', () => {
+    expect(bootHref(active, '/charter')).toBe('/about-you');
+    expect(bootHref({ kind: 'active', offline: true }, '/charter')).toBe('/about-you');
+  });
+
+  it('an active member anywhere else, or with no path, lands on Home', () => {
+    for (const from of [undefined, '/', '/welcome', '/about-you', '/restricted', '/no-such-page']) {
+      expect([from, bootHref(active, from)]).toEqual([from, '/']);
+    }
+  });
+
+  it('no other state looks at the path it is leaving', () => {
+    for (const state of [signedOut, updateVersion, suspended, banned, onboarding]) {
+      expect(bootHref(state, '/charter')).toBe(bootHref(state));
+    }
+  });
+});
+
 const every: [string, BootState][] = [
   ['signedOut', signedOut],
   ['updateRequired', updateVersion],
