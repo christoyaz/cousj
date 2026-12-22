@@ -110,6 +110,9 @@ export function watchLiveCar(ports: LiveWatchPorts, handlers: LiveWatchHandlers)
     dead: boolean;
   } | null = null;
 
+  // closed, read afresh: a handler called in between may have closed the watcher
+  const isClosed = () => closed;
+
   // A fault of a caller's handler or port is its own: the watcher goes on, and nothing is logged.
   const safely = (run: () => void) => {
     try {
@@ -163,10 +166,14 @@ export function watchLiveCar(ports: LiveWatchPorts, handlers: LiveWatchHandlers)
             handlers.onJoin('joined');
           });
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          if (status === 'CLOSED') held.dead = true;
           safely(() => {
             handlers.onJoin('lost');
           });
+          // realtime-js never rejoins a closed channel: the next read does, so one is asked for now
+          if (status === 'CLOSED') {
+            held.dead = true;
+            refresh();
+          }
         }
       });
     } catch {
@@ -199,6 +206,9 @@ export function watchLiveCar(ports: LiveWatchPorts, handlers: LiveWatchHandlers)
         failures += 1;
         lastReadAt = Date.now() + failures * RETRY_STEP_MS - LIVE_WATCH_MIN_GAP_MS;
         again = true;
+      } else {
+        // the series is spent; the next hint gets a series of its own
+        failures = 0;
       }
     } else {
       failures = 0;
@@ -211,9 +221,12 @@ export function watchLiveCar(ports: LiveWatchPorts, handlers: LiveWatchHandlers)
       } else {
         if (current?.id !== session.sessionId || current.dead)
           join(session.sessionId, session.topic);
-        safely(() => {
-          handlers.onSession({ status: 'active', sessionId: session.sessionId });
-        });
+        // a handler of the join may have closed the watcher: close() promises silence after it
+        if (!isClosed()) {
+          safely(() => {
+            handlers.onSession({ status: 'active', sessionId: session.sessionId });
+          });
+        }
       }
     }
     if (again) {

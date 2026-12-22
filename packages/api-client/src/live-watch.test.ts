@@ -268,7 +268,8 @@ describe('watchLiveCar, review findings', () => {
     await settleReads();
     channels[0]?.status('CLOSED');
     expect(handlers.onJoin).toHaveBeenLastCalledWith('lost');
-    watch.refresh();
+    expect(watch).toBeDefined();
+    // no outside signal: the close itself asks for the read that joins again
     await vi.advanceTimersByTimeAsync(2_000);
     expect(open).toHaveBeenCalledTimes(2);
     expect(removeChannel).toHaveBeenCalledTimes(1);
@@ -348,6 +349,29 @@ describe('watchLiveCar, review findings', () => {
     expect(open).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(readSession).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives a later hint a series of retries of its own once one series is spent', async () => {
+    const { ports, readSession } = setup(['error']);
+    const watch = watchLiveCar(ports, { onPos: vi.fn(), onSession: vi.fn(), onJoin: vi.fn() });
+    await settleReads();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(readSession).toHaveBeenCalledTimes(4);
+    watch.refresh();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(readSession).toHaveBeenCalledTimes(8);
+  });
+
+  it('delivers nothing after a close made inside a handler of the join', async () => {
+    const { ports, handlers } = setup([active(S1)]);
+    const mine: { watch?: ReturnType<typeof watchLiveCar> } = {};
+    handlers.onJoin.mockImplementation(() => {
+      mine.watch?.close();
+    });
+    mine.watch = watchLiveCar(ports, handlers);
+    await settleReads();
+    expect(handlers.onJoin).toHaveBeenCalledTimes(1);
+    expect(handlers.onSession).not.toHaveBeenCalled();
   });
 
   it('gives up on a read that never answers, and aborts its signal', async () => {
