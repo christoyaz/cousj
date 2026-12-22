@@ -45,7 +45,7 @@ tags:
       id: 'find.time'
     timeout: 30000
 # The chips are a horizontal row of eight days: the one asked for may be off screen to the right.
-# One swipe moves the row by about a screen's tenth, so it is repeated until the chip shows (at most four times).
+# One swipe drags the row by about 40 % of the screen's width, so it is repeated until the chip shows (at most four times).
 - repeat:
     times: 4
     while:
