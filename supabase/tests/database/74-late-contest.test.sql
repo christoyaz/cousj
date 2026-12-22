@@ -123,7 +123,7 @@ language sql stable as $$ select count(*)::int from public.disputes
 -- 1. The shape.
 select ok(exists (select 1 from pg_catalog.pg_enum as e where e.enumtypid = 'public.dispute_subject'::regtype
     and e.enumlabel = 'late_arrival'), 'dispute_subject has late_arrival');
-select is((select bool_and(not p.prosecdef is null and p.proconfig = array['search_path=""']) from pg_catalog.pg_proc as p
+select is((select bool_and(p.proconfig = array['search_path=""']) from pg_catalog.pg_proc as p
     where p.pronamespace = 'private'::regnamespace and p.proname = 'open_late_contest'), true,
   'private.open_late_contest has an empty search_path');
 select is(has_function_privilege(r, 'private.open_late_contest(uuid, timestamptz, uuid, uuid, text, text)', 'execute'),

@@ -12,6 +12,13 @@ a closed or confirmed mark `too_late`, a trip with no mark `invalid_state`, the 
 returns the mark to `pending`. `get_trip_wrap_up`'s `late` gains `mark_status` (pending, disputed, confirmed), so the
 sheet can tell "Contest" from "Under review". `payment` stays `not_available` until X6.
 
+Known edges (Opus round 1, 22 Dec): (1) while a contest is open the trip stays `arrived`, because the completion job
+waits for the dispute; it ends only by a withdrawal until part 2b-2 lands, so land that soon. (2) A disputed mark is not
+re-evaluated: `evaluate_late` touches only `pending` marks, so the 15-minute replacement (T-LATE-5, still to build) must
+also handle a `disputed` one. (3) Every seated passenger can read the trip-level dispute row, including the driver's
+note (02 §6.8.2's policy, unchanged), so the app should tell the driver before they type. (4) Any seat of the trip,
+a cancelled one too, is accepted as the booking argument.
+
 Not here (part 2b-2, saved in `/mnt/project-files/lanes/B38c-late-contest/part-2`): `admin_resolve_dispute` for a
 trip-level contest (uphold confirms the mark, void voids it, no booking state) and `admin_get_dispute`'s
 `pending_marks`. Until it lands a contest can be opened, listed (`/contests` filters it) and withdrawn, not decided.
