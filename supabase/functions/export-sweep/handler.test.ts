@@ -208,5 +208,24 @@ Deno.test(
       fetch: () => Promise.resolve(new Response('{}', { status: 500 })),
     });
     assert.equal(await broken.remove(`${USER_A}/x.zip`), false);
+    // Storage answers a file that is not there with HTTP 400 and statusCode "404" in the body (local stack, 22 Dec 2026).
+    const answers = (status: number, body: string) =>
+      restStorage({
+        url: BASE,
+        key: SERVER_KEY,
+        fetch: () => Promise.resolve(new Response(body, { status })),
+      });
+    assert.equal(
+      await answers(
+        400,
+        '{"statusCode":"404","error":"not_found","message":"Object not found"}',
+      ).remove(`${USER_A}/x.zip`),
+      true,
+    );
+    assert.equal(
+      await answers(400, '{"statusCode":"400","error":"bad"}').remove(`${USER_A}/x.zip`),
+      false,
+    );
+    assert.equal(await answers(400, 'not json').remove(`${USER_A}/x.zip`), false);
   },
 );

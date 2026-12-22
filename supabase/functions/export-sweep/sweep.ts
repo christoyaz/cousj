@@ -67,7 +67,15 @@ export async function sweepExports(deps: SweepDeps): Promise<SweepSummary> {
   };
   for (const folder of await deps.storage.folders()) {
     if (!segment(folder)) continue;
-    for (const object of await deps.storage.objects(folder)) {
+    let objects: Awaited<ReturnType<SweepStorage['objects']>>;
+    try {
+      objects = await deps.storage.objects(folder);
+    } catch {
+      // One folder that cannot be read must not stop the others; the next run reads it again.
+      summary.failed += 1;
+      continue;
+    }
+    for (const object of objects) {
       if (!segment(object.name)) continue;
       const path = `${folder}/${object.name}`;
       summary.listed += 1;

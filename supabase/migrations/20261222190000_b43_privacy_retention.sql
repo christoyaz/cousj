@@ -5,10 +5,11 @@
 --   job_retention_exports  an export is expired at its expires_at; an expired export's row goes 30 days after its
 --                          expires_at; a row of private.session_sso whose session has ended goes;
 --   job_purge_counters     a rate-limit counter goes 48 hours after its window ended, an idempotency key at 7 days.
--- The file of an export is deleted by the Edge Function export-sweep, which the job wakes after its steps: the
--- Storage API is the only way to delete a bucket file (storage.protect_delete refuses a DELETE on storage.objects),
--- so no SQL can do it. The function removes every file of the exports bucket that belongs to no ready export
--- (svc.export_sweep_keep lists the paths to keep). The other sub-steps of 02 §10.1 (chat, locations, requests,
+-- The file of an export is deleted by the Edge Function export-sweep, which its own hourly job wakes (the file
+-- lives 24 h, 01 §11, so a nightly wake would leave it up to 48 h): the Storage API is the only way to delete a
+-- bucket file (storage.protect_delete refuses a DELETE on storage.objects), so no SQL can do it. The function
+-- removes every file of the exports bucket that belongs to no ready export (svc.export_sweep_keep lists the paths
+-- to keep) and is at least an hour old. The other sub-steps of 02 §10.1 (chat, locations, requests,
 -- trip events, pseudonymisation, notifications, moderation, reliability, audit, reference) are later parts of B43.
 -- Left out on purpose, no period is set for them in the design: an export that never became ready (failed,
 -- requested, building) has no expires_at, so its row is kept.
@@ -71,7 +72,9 @@ $$;
 
 -- 02 §6.13.1, §6.13.2: a counter goes 48 hours after its window ended (the window's seconds are the digits after
 -- the '@' of its action; one of absurd length is capped at 10^9 seconds, so it cannot stop the step), an
--- idempotency key at 7 days. Returns the number of rows deleted.
+-- idempotency key at 7 days. A window of days ends at Beirut midnight, which on a day of 23 or 25 hours is an hour
+-- off the seconds counted here: such a counter goes 47 or 49 hours after its window ended, long after it limited
+-- anything. Returns the number of rows deleted.
 create function private.job_purge_counters(p_now timestamptz) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -91,8 +94,7 @@ end;
 $$;
 
 -- 03 §6 privacy-retention (00:15 UTC): each sub-step in its own block, the error of one named by its step and
--- SQLSTATE only (never a message, which could carry a row), then the wake of the file sweep, which has nothing
--- to do with the clock p_now. One job_runs row; returns the rows the steps changed.
+-- SQLSTATE only (never a message, which could carry a row). One job_runs row; returns the rows the steps changed.
 create function private.job_privacy_retention(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -116,10 +118,34 @@ begin
   exception when others then
     v_error := concat_ws('; ', v_error, 'purge_counters: ' || sqlstate);
   end;
+  update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_rows, error = v_error
+  where r.id = v_run;
+  return v_rows;
+end;
+$$;
+
+-- 01 §11: hourly, the wake of export-sweep (pg_net sends after the commit; p_now is not used, the clock is the
+-- function's and the keep list's own). private.call_function returns null when the Vault address or secret is
+-- missing: that is an error here, never a quiet success, since the files of personal data would stay. One job_runs
+-- row; returns 1 when the wake was queued, else 0.
+create function private.job_export_sweep(p_now timestamptz default now()) returns integer
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_run bigint;
+  v_rows integer := 0;
+  v_error text;
+begin
+  insert into private.job_runs (job, started_at) values ('export-sweep', pg_catalog.clock_timestamp())
+  returning id into v_run;
   begin
-    perform private.call_function('export-sweep');
+    if private.call_function('export-sweep') is null then
+      v_error := 'wake: not_configured';
+    else
+      v_rows := 1;
+    end if;
   exception when others then
-    v_error := concat_ws('; ', v_error, 'export_sweep_wake: ' || sqlstate);
+    v_error := 'wake: ' || sqlstate;
   end;
   update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_rows, error = v_error
   where r.id = v_run;
@@ -140,6 +166,7 @@ $$;
 revoke all on function private.job_retention_exports(timestamptz) from public, anon, authenticated, service_role;
 revoke all on function private.job_purge_counters(timestamptz) from public, anon, authenticated, service_role;
 revoke all on function private.job_privacy_retention(timestamptz) from public, anon, authenticated, service_role;
+revoke all on function private.job_export_sweep(timestamptz) from public, anon, authenticated, service_role;
 revoke all on function svc.export_sweep_keep() from public, anon, authenticated;
 grant execute on function svc.export_sweep_keep() to service_role;
 comment on function private.job_retention_exports(timestamptz) is
@@ -147,9 +174,12 @@ comment on function private.job_retention_exports(timestamptz) is
 comment on function private.job_purge_counters(timestamptz) is
   'B43 part 7, 02 §10.1: rate-limit counters 48 h after their window ended, idempotency keys at 7 days.';
 comment on function private.job_privacy_retention(timestamptz) is
-  'B43 part 7, 03 §6: the nightly privacy-retention job; each sub-step in its own block, one job_runs row, then the wake of export-sweep.';
+  'B43 part 7, 03 §6: the nightly privacy-retention job; each sub-step in its own block, one job_runs row.';
+comment on function private.job_export_sweep(timestamptz) is
+  'B43 part 7, 01 §11: the hourly wake of export-sweep; a wake that cannot be queued is an error in job_runs.';
 comment on function svc.export_sweep_keep() is
   'B43 part 7, 01 §11: the paths of the exports that are ready and not due; export-sweep deletes every other file of the exports bucket.';
 
--- 03 §6: in UTC, as the other jobs.
+-- 03 §6: in UTC, as the other jobs. The hourly wake is this part's addition to 03 §6's table (see the note).
 select cron.schedule('privacy-retention', '15 0 * * *', 'select private.job_privacy_retention(now())');
+select cron.schedule('export-sweep', '20 * * * *', 'select private.job_export_sweep(now())');

@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(42);
+select plan(48);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -38,6 +38,10 @@ select is((select j.schedule from cron.job as j where j.jobname = 'privacy-reten
   'privacy-retention runs nightly at 00:15 UTC (03 §6)');
 select is((select j.command from cron.job as j where j.jobname = 'privacy-retention'),
   'select private.job_privacy_retention(now())', 'and takes the clock as now()');
+select is((select j.schedule from cron.job as j where j.jobname = 'export-sweep'), '20 * * * *',
+  'export-sweep is woken hourly, so a file does not outlive its 24 hours by a night (01 §11)');
+select is((select j.command from cron.job as j where j.jobname = 'export-sweep'), 'select private.job_export_sweep(now())',
+  'by its own job');
 select is(private.call_function('export-sweep'), null::bigint,
   'export-sweep is a name the wake knows (no address in Vault, so nothing is queued)');
 select throws_ok($$select private.call_function('export-sweepx')$$, 'PT400', 'invalid_input',
@@ -158,6 +162,17 @@ select pg_temp.put('e4300000-0000-4000-8000-0000000000e3', 'expired', interval '
 select pg_temp.put('e4300000-0000-4000-8000-0000000000e4', 'building', interval '0');
 select is(svc.export_sweep_keep(), array[pg_temp.uid('U-ACC')::text || '/e4300000-0000-4000-8000-0000000000e1.zip'],
   'the keep list is the path of the one ready export that is not due');
+
+-- 8. The hourly wake: a wake that cannot be queued is an error in job_runs, never a quiet success.
+delete from private.job_runs where job = 'export-sweep';
+select is(private.job_export_sweep(now()), 0, 'with no address or secret in Vault the wake queues nothing');
+select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), 'wake: not_configured',
+  'and the run says so');
+select vault.create_secret('http://functions.test', 'internal_functions_url', 'B43 pgTAP only; rolled back');
+select vault.create_secret('fictitious-b43-secret-0123456789abcdef', 'internal_functions_secret', 'B43 pgTAP only; rolled back');
+delete from private.job_runs where job = 'export-sweep';
+select is(private.job_export_sweep(now()), 1, 'with both set the wake is queued (pg_net sends it after a commit; this rolls back)');
+select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), null, 'and there is no error');
 
 select * from finish();
 rollback;

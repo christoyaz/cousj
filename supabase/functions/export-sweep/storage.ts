@@ -18,6 +18,15 @@ const PAGE = 100;
 /** A bound on the pages read for one folder, so a storage that never ends cannot hold the run. */
 const MAX_PAGES = 200;
 
+async function gone(response: Response): Promise<boolean> {
+  try {
+    const body = (await response.json()) as { statusCode?: unknown };
+    return String(body.statusCode) === '404';
+  } catch {
+    return false;
+  }
+}
+
 export function restStorage(options: StorageOptions): SweepStorage {
   const fetcher = options.fetch ?? fetch;
   const base = `${options.url.replace(/\/+$/, '')}/storage/v1`;
@@ -79,8 +88,13 @@ export function restStorage(options: StorageOptions): SweepStorage {
             headers,
             signal: AbortSignal.timeout(30_000),
           });
-          await response.body?.cancel();
-          if (response.ok || response.status === 404) return true;
+          if (response.ok || response.status === 404) {
+            await response.body?.cancel();
+            return true;
+          }
+          // Storage answers a file that is not there with HTTP 400 and statusCode "404" in the body (seen on the
+          // local stack, 22 Dec 2026): already gone, which is what was asked.
+          if (response.status === 400 && (await gone(response))) return true;
         } catch {
           // asked again once
         }

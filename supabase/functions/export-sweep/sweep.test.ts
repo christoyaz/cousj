@@ -150,17 +150,24 @@ Deno.test('removes nothing when the keep list cannot be read, or is not a list',
   assert.deepEqual(bucket.removed, []);
 });
 
-Deno.test(
-  'stops with an error when a folder cannot be listed, and removes nothing it did not list',
-  async () => {
-    const bucket = new MemoryBucket();
-    bucket.put(`${USER_A}/${file('aaa')}`, old());
-    bucket.put(`${USER_B}/${file('bbb')}`, old());
-    bucket.failListOf = USER_B;
-    await assert.rejects(run(bucket, []), /list failed/);
-    assert.ok(!bucket.removed.includes(`${USER_B}/${file('bbb')}`));
-  },
-);
+Deno.test('counts a folder that cannot be read as failed and sweeps the others', async () => {
+  const bucket = new MemoryBucket();
+  bucket.put(`${USER_A}/${file('aaa')}`, old());
+  bucket.put(`${USER_B}/${file('bbb')}`, old());
+  bucket.failListOf = USER_A;
+  const summary = await run(bucket, []);
+  assert.deepEqual(bucket.removed, [`${USER_B}/${file('bbb')}`]);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.removed, 1);
+});
+
+Deno.test('stops with an error when the folders cannot be listed', async () => {
+  const bucket = new MemoryBucket();
+  bucket.put(`${USER_A}/${file('aaa')}`, old());
+  bucket.folders = () => Promise.reject(new Error('list failed'));
+  await assert.rejects(run(bucket, []), /list failed/);
+  assert.deepEqual(bucket.removed, []);
+});
 
 Deno.test(
   'removes at most MAX_REMOVALS in a run and says so, the rest waiting for the next night',
