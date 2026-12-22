@@ -21,8 +21,8 @@
 -- deleted, which skips user triggers and foreign-key checks (so no order of tables matters), and is put back to
 -- `origin` before the load, so the load runs under every trigger and constraint as a member's request would. It
 -- deletes rather than truncates because TRUNCATE refuses a table that a kept table points at, whatever its data.
--- Only a superuser can set the role: it is the reason this file runs as supabase_admin, and it never leaves the
--- transaction (`set local`).
+-- Only an admin role (supabase_admin, or postgres on this image) can set the role, a member's role cannot: it is the
+-- reason this file runs as supabase_admin, and it never leaves the transaction (`set local`).
 --
 -- Fails closed: any error rolls the whole transaction back, with staging as it was, when it runs inside `begin;` with
 -- psql's ON_ERROR_STOP (the host script does both). Run any other way, the checks inside the block below stop it
