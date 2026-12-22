@@ -22,6 +22,7 @@ import {
   type ArrivalTarget,
 } from './arrival-detector';
 import { readArrivalTarget } from './arrival-target';
+import { watchSignedIn } from './live-account';
 import { checkLiveReadiness, type LiveReadiness } from './live-readiness';
 import { watchLiveRestart, type LiveRestartHooks } from './live-restart';
 import {
@@ -70,6 +71,11 @@ export interface LiveStartPorts {
   createDetector?: (target: ArrivalTarget) => ArrivalDetector;
   /** Hands the realtime socket back to the signed-in session once sharing ended (see `end`); optional for tests. */
   resetAuth?: () => Promise<void>;
+  /**
+   * Tells `onGone` when the signed-in account is gone (a sign-out of any kind): sharing then ends quietly (08 L-2,
+   * §5.7). The returned watch is let go when sharing ends. Left out, no watch.
+   */
+  watchAccount?: (onGone: () => void) => { stop(): void };
 }
 
 const defaultPorts: LiveStartPorts = {
@@ -89,6 +95,7 @@ const defaultPorts: LiveStartPorts = {
   createDetector: createArrivalDetector,
   // No token: the socket asks the client for the session's own again, and stops holding the one live-task handed it
   resetAuth: () => getSupabase().realtime.setAuth(),
+  watchAccount: (onGone) => watchSignedIn(onGone),
 };
 
 interface Sharing {
@@ -424,9 +431,18 @@ export async function beginLiveSharing(
         stopBy(reason);
       },
     });
+    // A sign-out of any kind ends the sharing quietly: the account that started it is gone (08 L-2, §5.7).
+    const account = ports.watchAccount?.(() => {
+      if (generation === mine) void end(ports);
+    });
     current = {
       tripId,
-      watcher,
+      watcher: {
+        stop: () => {
+          watcher.stop();
+          account?.stop();
+        },
+      },
       timer: deadline(session.expiresAt, mine, stopBy, ports),
     };
     notify();
