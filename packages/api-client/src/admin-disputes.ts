@@ -119,7 +119,7 @@ export interface DisputeResolutionInput {
   /** Every pending mark of the booking, each with its decision, exactly as `admin_get_dispute` lists them. */
   marks: readonly DisputeMarkDecision[];
   reason: string;
-  /** The optional message to both members, or null. */
+  /** The optional message to the members told of the outcome (both, or the driver alone for a late contest), or null. */
   userMessage: string | null;
   /** Made when the reason dialog opens and kept for each retry, so a repeat replays the request (03 §1.4). */
   clientRequestId: string;

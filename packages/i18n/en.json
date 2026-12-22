@@ -187,6 +187,7 @@
   "console.contests.hereBeforeAbsent.yes": "« I'm here » came before « Absent ».",
   "console.contests.history": "{{who}}: opened {{opened}}, received {{received}}, decided for them {{decidedFor}}, against them {{decidedAgainst}} (last 12 months)",
   "console.contests.loading": "Loading the contest",
+  "console.contests.noOtherParty": "None (a trip-level contest)",
   "console.contests.overdue": "Overdue",
   "console.contests.reason.accident_or_emergency": "Accident or emergency",
   "console.contests.reason.app_or_gps_error": "App or GPS error",

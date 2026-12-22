@@ -440,7 +440,8 @@ describe('the Decide panel', () => {
         p_booking_status: null,
         p_marks: [{ event_id: 77, decision: 'confirm' }],
       });
-      // the contest is read again as decided: the panel gives way to the decision
+      // the contest is read again as decided: the dialog closes and the panel gives way to the decision
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       await waitFor(() =>
         expect(
           screen.queryByRole('region', { name: t('console.contests.decide.title') }),

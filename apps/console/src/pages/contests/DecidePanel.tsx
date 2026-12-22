@@ -1,6 +1,7 @@
 // The Decide panel of the contest detail (design 06 §9.4 Decision, with S0-136's right-hand panel): the decisions the
 // subject allows as a radio list, the booking's end state when the decision leaves a choice, one confirm button named
-// after the choice, and the ReasonDialog for the reason and the optional message to both members. The call is
+// after the choice, and the ReasonDialog for the reason and the optional message to the members told (both, or the driver alone for a
+// late-arrival contest). The call is
 // admin_resolve_dispute through @cousj/api-client, with p_marks built from the contest's pending marks and no amount
 // (no money before X6). The dialog keeps one request id for its whole life (a retry replays the request, 03 §1.4) and
 // a refused decision keeps the dialog and its text. The server decides who may decide and checks every rule again

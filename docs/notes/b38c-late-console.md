@@ -7,8 +7,9 @@ one disputed mark of `pending_marks`, and says only the driver is told (`console
 other contest without a booking is still unsupported. The contests filter lists `late_arrival` (its labels and reasons
 were already in `en.json`). `parseDisputeResolution` now accepts `booking_status: null` (the answer of a late decision;
 without it the console would show an error after a decision that was recorded), and `adminResolveDispute` widens
-`p_booking_status` to null in its local argument type, as it does for the amount and the message. The detail page does
-not show `minutes_late` yet.
+`p_booking_status` to null in its local argument type, as it does for the amount and the message. The queue and the detail
+page say "None (a trip-level contest)" for the other party of a late contest (its `against_user_id` is null by design),
+instead of "Deleted member". The detail page does not show `minutes_late` yet.
 
 ## CHANGELOG
 

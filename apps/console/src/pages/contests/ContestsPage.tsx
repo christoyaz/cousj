@@ -106,7 +106,14 @@ export function ContestsPage() {
     {
       id: 'otherParty',
       header: t('console.contests.column.otherParty'),
-      cell: (row) => <UserChip member={chip(row.other_party)} />,
+      // A trip-level late-arrival contest has no other party (against_user_id is null by design), which is not a
+      // deleted member.
+      cell: (row) =>
+        row.subject === 'late_arrival' && row.other_party === null ? (
+          <span className="text-muted-foreground">{t('console.contests.noOtherParty')}</span>
+        ) : (
+          <UserChip member={chip(row.other_party)} />
+        ),
     },
     {
       id: 'trip',
