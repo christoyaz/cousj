@@ -422,7 +422,10 @@ export type { ArrivalConfirmed, ArrivalReport, LateStatus } from '@cousj/schemas
 export {
   confirmArrival,
   reportArrival,
+  reportGeofenceArrival,
+  type ArrivalEvidence,
   type ConfirmArrivalInput,
+  type GeofenceArrivalInput,
   type ReportArrivalInput,
   type TripArrivalClient,
 } from './src/trip-arrival.ts';
