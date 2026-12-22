@@ -20,6 +20,8 @@ import {
   subscribeLiveRestart,
   subscribeNotifications,
   subscribeTrip,
+  liveWatchPorts,
+  watchLiveCar,
   type RealtimeChannel,
 } from '@cousj/api-client';
 import { repoRoot } from '../checks/lib/repo.ts';
@@ -950,7 +952,7 @@ describe('the conversation: topic, live (B35; 02 §7.2; 08 §6.8 :650, PT-RT-01 
 function plantLiveSession(
   driverId: string,
   passengerId: string,
-): { sessionId: string; undo: () => void } {
+): { sessionId: string; tripId: string; undo: () => void } {
   const tripId = randomUUID();
   const bookingId = randomUUID();
   const sessionId = randomUUID();
@@ -979,6 +981,7 @@ function plantLiveSession(
     .map((id) => `'${id}'`);
   return {
     sessionId,
+    tripId,
     undo: () => {
       execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
         input: `delete from realtime.messages where topic = 'live:${sessionId}';
@@ -1087,6 +1090,52 @@ describe('the live: topic, live (B38a part 2; 02 §7.2; 08 §6.8, L-3, PT-LIVE-0
     expect(ended).toContain('roster_changed');
     await expect(join(maya, topic)).rejects.toThrow(/^CHANNEL_ERROR: .*Unauthorized/);
     await expect(join(karim, topic)).rejects.toThrow(/^CHANNEL_ERROR: .*Unauthorized/);
+  });
+});
+
+// B38a part 2 (passenger side): the app's own watcher against the real stack. The passenger reads the trip's session
+// row through RLS, joins the topic the row names and parses each `pos` Realtime delivers (the strict parser, the
+// driver's own send rule, must take what the server really forwards, with or without a message id of its own).
+describe("the live: topic, the passenger's own watcher (B38a part 2; 04 §5.5; 08 L-1)", () => {
+  const sent = {
+    v: 2,
+    seq: 1,
+    ts: 1_000,
+    status: 'moving',
+    lat: 33.9,
+    lng: 35.4,
+    acc: 10,
+    hdg: 90,
+    eta: { stops: [{ seq: 1, s: 120 }], src: 'model' },
+  };
+
+  it('the booked passenger sees the session and receives the driver position the server forwards', async () => {
+    const { sessionId, tripId, undo } = plantLiveSession(karimId, mayaId);
+    onTestFinished(undo);
+    const driver = await join(karim, `live:${sessionId}`);
+    const seen: { pos: unknown[]; session: unknown[]; join: string[] } = {
+      pos: [],
+      session: [],
+      join: [],
+    };
+    const watch = watchLiveCar(
+      liveWatchPorts(maya as Parameters<typeof liveWatchPorts>[0], tripId),
+      {
+        onPos: (pos) => seen.pos.push(pos),
+        onSession: (session) => seen.session.push(session),
+        onJoin: (status) => seen.join.push(status),
+      },
+    );
+    onTestFinished(() => {
+      watch.close();
+    });
+    await until(() => seen.join.includes('joined'), 'the watcher to join the session topic');
+    expect(seen.session[0]).toEqual({ status: 'active', sessionId });
+    await driver.channel.send({ type: 'broadcast', event: 'pos', payload: sent });
+    await until(() => seen.pos.length === 1, "the driver's position at the watcher");
+    // the app's own parsed copy: the driver's fields, and no key of the server's
+    expect(seen.pos[0]).toEqual(sent);
+    await karim.removeChannel(driver.channel);
   });
 });
 
