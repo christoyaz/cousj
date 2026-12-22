@@ -5,6 +5,7 @@
 // reason. Queried by role and name (09 §4.10).
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { ConsoleClient } from '../../api/client';
 import { ReportDetailPage } from './ReportDetailPage';
 import { fakeClient, ok, refused, renderPage, type Answer, type Call } from './testing';
 
@@ -156,6 +157,33 @@ describe('Take and Release', () => {
     );
     expect(await button('Release')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Take' })).toBeNull();
+  });
+
+  it('does not hold Release while the Audit trail is read again', async () => {
+    let current = report('open', null);
+    let auditReads = 0;
+    const client = {
+      rpc: (name: string) => ({
+        abortSignal: () => {
+          if (name === 'admin_entity_audit') {
+            auditReads += 1;
+            // The first read answers; every later one never does, as a slow server would.
+            return auditReads === 1
+              ? Promise.resolve(ok([]))
+              : new Promise<Answer>(() => undefined);
+          }
+          if (name === 'admin_whoami') return Promise.resolve(ok(whoami(['moderator'])));
+          if (name === 'admin_get_report') return Promise.resolve(ok(current));
+          current = report('in_review', ME);
+          return Promise.resolve(ok({ ...current }));
+        },
+      }),
+    } as unknown as ConsoleClient;
+    renderPage(client, routes, `/reports/${ID}`);
+    fireEvent.click(await button('Take'));
+    const release = await button('Release');
+    await waitFor(() => expect((release as HTMLButtonElement).disabled).toBe(false));
+    expect(auditReads).toBe(2);
   });
 
   it('releases a report the moderator holds, with a null assignee', async () => {
