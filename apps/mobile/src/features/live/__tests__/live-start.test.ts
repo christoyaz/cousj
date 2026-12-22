@@ -88,8 +88,8 @@ function fake() {
       calls.push('resetAuth');
       return Promise.resolve();
     }),
-    watchAccount: jest.fn((onGone: () => void, _userId: string) => {
-      const w = { stop: jest.fn(), onGone };
+    watchAccount: jest.fn((onGone: () => void, userId: string) => {
+      const w = { stop: jest.fn(), onGone, userId };
       accounts.push(w);
       return w;
     }),

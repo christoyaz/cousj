@@ -6,9 +6,15 @@
 // reached (sign-in.ts, #209). It holds no position, no token and no id: it asks only whether a session exists.
 import { getSupabase } from '../../lib/supabase';
 
+/** The one thing read of a session: whose it is. */
+type SessionOf = { user?: { id?: unknown } };
+
+/** Events that bring a session (the member of that session is then the one signed in). */
+const SESSION_EVENTS = new Set(['SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED', 'INITIAL_SESSION']);
+
 /** What this needs of the auth client (supabase-js's `auth`). */
 export interface AccountSource {
-  onAuthStateChange(callback: (event: string) => void): {
+  onAuthStateChange(callback: (event: string, session?: SessionOf | null) => void): {
     data: { subscription: { unsubscribe(): void } };
   };
   getSession(): Promise<{ data: { session: unknown }; error?: unknown }>;
@@ -25,11 +31,15 @@ const CONFIRM_AFTER_MS = 1_000;
 /**
  * Calls `onGone` once, the first time the account is found gone. `stop` lets the watch go (the trip ended, or
  * another begin took over); it is safe twice and after `onGone`. A store that cannot be read, or a client that is
- * not there yet, is not a sign-out: sharing is left as it is and the next look tries again.
+ * not there yet, is not a sign-out: sharing is left as it is and the next look tries again. With `userId` (the member who
+ * started sharing), a session of ANOTHER member, seen in an event or at a look, ends sharing at once too: a removal
+ * that emitted nothing, followed within one look's time by another member's sign-in, is then not mistaken for the
+ * same account. A session whose id cannot be read is no reason.
  */
 export function watchSignedIn(
   onGone: () => void,
   source: () => AccountSource = () => getSupabase().auth,
+  userId?: string,
 ): { stop(): void } {
   let done = false;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -50,18 +60,37 @@ export function watchSignedIn(
     stop();
     onGone();
   };
-  /** One look: true only for a clean "no session" (no error: a refresh that could not reach GoTrue keeps the session). */
-  const empty = async (auth: AccountSource): Promise<boolean> => {
+  /** True for a session that belongs to another member than the one sharing. */
+  const stranger = (session: unknown): boolean => {
+    if (userId === undefined || typeof session !== 'object' || session === null) return false;
+    const id = (session as SessionOf).user?.id;
+    return typeof id === 'string' && id !== userId;
+  };
+  /**
+   * One look: 'empty' only for a clean "no session" (no error: a refresh that could not reach GoTrue keeps the
+   * session); 'stranger' for another member's session.
+   */
+  const read = async (auth: AccountSource): Promise<'empty' | 'stranger' | 'kept'> => {
     try {
       const answer = await auth.getSession();
-      return answer.data.session === null && (answer.error === null || answer.error === undefined);
+      if (stranger(answer.data.session)) return 'stranger';
+      const none =
+        answer.data.session === null && (answer.error === null || answer.error === undefined);
+      return none ? 'empty' : 'kept';
     } catch {
-      return false;
+      return 'kept';
     }
   };
+  const empty = async (auth: AccountSource): Promise<boolean> => (await read(auth)) === 'empty';
   const look = (auth: AccountSource): void => {
-    void empty(auth).then((first) => {
-      if (done || !first) return;
+    void read(auth).then((answer) => {
+      if (done) return;
+      if (answer === 'stranger') {
+        gone();
+        return;
+      }
+      const first = answer === 'empty';
+      if (!first) return;
       confirm = setTimeout(() => {
         confirm = undefined;
         if (done) return;
@@ -79,8 +108,8 @@ export function watchSignedIn(
     return { stop }; // no client yet: nothing to watch, and no reason to stop sharing
   }
   try {
-    subscription = auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') gone();
+    subscription = auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || (SESSION_EVENTS.has(event) && stranger(session))) gone();
     }).data.subscription;
   } catch {
     // the poll below still covers it
