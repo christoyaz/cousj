@@ -213,8 +213,8 @@ export interface DemoPlace extends PlaceSpec {
 }
 
 /**
- * The common spots of the demo layer (02 §6.2.2, 05 M17): public places only (a junction, a square, a motorway
- * exit), each at the point the trips already use. Never a home, never a campus gate.
+ * The common spots of the demo layer (02 §6.2.2, 05 M17): approximate public points (town centres, squares,
+ * motorway exits), each at the point the trips already use. Never a home, never a campus gate.
  */
 export function demoPlaces(): DemoPlace[] {
   return data.places.map((place) => {

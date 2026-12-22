@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { read } from '../checks/lib/repo.ts';
 import { referenceRowsSql } from '../checks/lib/reference-rows.ts';
 import {
   CAMPUS_POINTS,
@@ -347,7 +348,10 @@ describe('the common spots (05 M17; design 02 §6.2.2, §14.1: public places, ne
   ];
 
   it('is one place for every named point of the demo layer, at the point', () => {
-    expect(places.length).toBeGreaterThanOrEqual(20);
+    const demo = JSON.parse(read('supabase/seed/demo.json')) as {
+      points: Record<string, unknown>;
+    };
+    expect(places.map((p) => p.name).sort()).toEqual(Object.keys(demo.points).sort());
     for (const place of places) {
       expect(place.point, place.name).toEqual(pointNamed(place.name));
     }
