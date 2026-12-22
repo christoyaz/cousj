@@ -2004,7 +2004,8 @@ describe('dns-update.sh (01 §5.6.3)', () => {
   });
 });
 
-describe('smoke.sh (01 §5.4.5)', () => {
+// Its tests run smoke.sh up to six times each; the same limit as the whole-run deploy tests (RUN_MS, above).
+describe('smoke.sh (01 §5.4.5)', { timeout: RUN_MS }, () => {
   // smoke.sh's release is the folder it runs from: here the repository itself.
   const releaseName = basename(repoRoot);
   // A stub curl that answers like the healthy stack; `broken` names the paths that answer wrongly.
