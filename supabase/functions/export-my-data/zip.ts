@@ -45,6 +45,7 @@ const MAX32 = 0xffffffff;
 function checkName(name: string, bytes: number): void {
   if (
     name === '' ||
+    !name.isWellFormed() ||
     bytes > MAX16 ||
     name.startsWith('/') ||
     name.includes('\\') ||

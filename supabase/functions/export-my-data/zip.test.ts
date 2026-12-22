@@ -29,6 +29,7 @@ async function unzip(bytes: Uint8Array): Promise<Entry[]> {
   const end = bytes.byteLength - 22;
   assert.equal(view.getUint32(end, true), 0x06054b50, 'the end record closes the file');
   const count = view.getUint16(end + 10, true);
+  assert.equal(view.getUint16(end + 8, true), count, 'entries on this disk');
   const cdSize = view.getUint32(end + 12, true);
   const cdOffset = view.getUint32(end + 16, true);
   assert.equal(cdOffset + cdSize, end, 'the central directory ends where the end record starts');
@@ -138,6 +139,8 @@ Deno.test('zip refuses a name that could leave the archive folder', async () => 
     '.',
     'C:/x',
     'a\nb',
+    'a\u007f',
+    'a\ud800',
   ];
   for (const name of [...names, 'é'.repeat(40000)]) {
     await assert.rejects(zip([{ name, data: new Uint8Array() }], new Date()), /zip: name/);

@@ -78,3 +78,12 @@ Deno.test('a row does not show an inherited property as a value', () => {
   const html = summaryHtml({ l: [{ constructor: 'C' }, { b: 1 }] });
   assert.ok(!html.includes('native code'));
 });
+
+Deno.test('the summary escapes a scalar section and a mixed list, and shows every item', () => {
+  const html = summaryHtml({ s: '<b>x', l: ['<b>y'], m: [{ a: 1 }, 'z'], n: null });
+  assert.ok(!html.includes('<b>'), 'no markup from a value');
+  assert.ok(html.includes('<h2>S</h2><p>&lt;b&gt;x</p>'));
+  assert.ok(html.includes('<li>&lt;b&gt;y</li>'));
+  assert.ok(html.includes('<li>{&quot;a&quot;:1}</li><li>z</li>'), 'a mixed list loses no item');
+  assert.ok(html.includes('<h2>N</h2><p></p>'), 'null is empty, not the word null');
+});
