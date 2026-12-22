@@ -4456,6 +4456,23 @@ entries:
     on_account_deletion: 'kept; actor_id has no FK and points to nobody once the profile is gone (02 §6 deletion)'
     tag: Core
   - table: public.arrival_events
+    column: late_by_s
+    purpose: "seconds a trip-level arrival was after the driver's promise (effective_ts - latest_arrival_at), floored at 0; null otherwise (B38c, 02 §6.10.2)"
+    sensitivity: X
+    source: system
+    visible_to:
+      [
+        the trip's driver,
+        the booking's passenger (own),
+        the trip's passengers (trip-level events),
+        'staff (through admin_get_dispute, from B42)',
+      ]
+    legal_basis: membership
+    retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.2)'
+    retention_job: 'private.job_retention_trip_events (B43)'
+    on_account_deletion: 'kept; actor_id has no FK and points to nobody once the profile is gone (02 §6 deletion)'
+    tag: Core
+  - table: public.arrival_events
     column: flags
     purpose: 'the server checks raised on the tap (too_early in B38)'
     sensitivity: X

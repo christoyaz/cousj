@@ -155,9 +155,16 @@ describe('parseTripWrapUp (get_trip_wrap_up)', () => {
     expect(
       parseTripWrapUp({
         ...answer,
-        bookings: [{ ...seat, arrival: { at: seat.arrival.at, source: 'geofence' } }],
+        bookings: [{ ...seat, arrival: { at: seat.arrival.at, source: 'admin' } }],
       }),
     ).toBeNull();
+    // B38c: the geofence is a source of the arrival since report_arrival takes it.
+    expect(
+      parseTripWrapUp({
+        ...answer,
+        bookings: [{ ...seat, arrival: { at: seat.arrival.at, source: 'geofence' } }],
+      }),
+    ).not.toBeNull();
     expect(
       parseTripWrapUp({
         ...answer,

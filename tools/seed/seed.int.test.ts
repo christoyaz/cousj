@@ -282,7 +282,7 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
         'accepted', (select count(*) from public.ride_requests where status = 'accepted' and booking_id is not null),
         'chats', (select count(*) from public.conversations),
         'quiet', (select count(*) from public.conversations as c join public.bookings as b on b.id = c.booking_id
-                  where b.status not in ('no_show', 'disputed') and (select count(*) from public.messages where conversation_id = c.id) < 3),
+                  where b.status not in ('no_show', 'disputed', 'cancelled_by_passenger', 'cancelled_by_driver') and (select count(*) from public.messages where conversation_id = c.id) < 3),
         'future', (select count(*) from public.messages where created_at > now()),
         'seats_ok', (select bool_and(t.seats_booked = (select count(*) from public.bookings as b
                        where b.trip_id = t.id and b.status in ('confirmed', 'boarded'))) from public.trips as t),
@@ -293,8 +293,8 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
       confirmed: 7,
       completed: 6,
       pending: 6,
-      accepted: 15, // the 13 seats and the 2 absent passengers of IE2
-      chats: 15,
+      accepted: 17, // the 13 seats, the 2 absent passengers of IE2 and the 2 late cancellations of IE3
+      chats: 17,
       quiet: 0,
       future: 0,
       seats_ok: true,
@@ -472,6 +472,85 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
       ],
       confirmed_mark: [{ user: LEA, booking: 'no_show' }],
       lea_verified: true,
+      invariants: 0,
+    });
+  });
+
+  it('IE3 marks: one pending late arrival with no dispute, measured by the database, and a late cancellation by a passenger and by a driver', () => {
+    expect(
+      seeded(`select json_build_object(
+        'late_arrival', (select json_agg(json_build_object('role', r.role, 'status', r.status, 'minutes', r.minutes_late,
+                           'open_hours', round(extract(epoch from r.contest_until - now()) / 3600),
+                           'band', t.late_status, 'trip_late_s', t.late_by_s,
+                           'seat_late_s', (select max(b.late_by_s) from public.bookings as b where b.trip_id = t.id),
+                           'disputes', (select count(*) from public.disputes as d where d.reliability_event_id = r.id),
+                           'told', (select count(*) from public.notifications as n where n.type = 'late_arrival.marked')))
+                         from public.reliability_events as r join public.trips as t on t.id = r.trip_id
+                         where r.kind = 'late_arrival'),
+        'late_cancels', (select json_agg(json_build_object('role', r.role, 'status', r.status, 'lead_s', r.lead_s,
+                           'seat', b.status, 'seat_late', b.late_cancel, 'seat_lead_s', b.cancel_lead_s,
+                           'trip', t.status, 'trip_late', t.late_cancel, 'code', t.cancel_reason_code) order by r.role)
+                         from public.reliability_events as r join public.trips as t on t.id = r.trip_id
+                         join public.bookings as b on b.trip_id = t.id and b.status in ('cancelled_by_passenger', 'cancelled_by_driver')
+                         where r.kind = 'late_cancel'),
+        'karim_marks', (select count(*) from public.reliability_events where user_id = '${KARIM}'),
+        -- the seat ended when the car arrived, and what followed the arrival moves with it
+        'seat_at_arrival', (select bool_and(b.completed_at = e.received_at) from public.bookings as b
+                            join public.arrival_events as e on e.booking_id = b.id and e.kind = 'arrived'
+                            join public.trips as t on t.id = b.trip_id where t.late_status = 'half' and b.status = 'completed'),
+        'verified_at_arrival', (select bool_and(p.verified_at = b.completed_at) from public.bookings as b
+                                join public.trips as t on t.id = b.trip_id
+                                join public.profiles as p on p.id in (b.passenger_id, t.driver_id)
+                                where t.late_status = 'half' and b.status = 'completed'),
+        'chat_ends_at_arrival', (select bool_and((select max(m.created_at) from public.messages as m where m.conversation_id = c.id) >= b.completed_at)
+                                 from public.conversations as c join public.bookings as b on b.id = c.booking_id
+                                 join public.trips as t on t.id = b.trip_id where t.late_status = 'half' and b.status = 'completed'),
+        'seats_ok', (select bool_and(t.seats_booked = (select count(*) from public.bookings as b
+                       where b.trip_id = t.id and b.status in ('confirmed', 'boarded'))) from public.trips as t),
+        'invariants', (select private.job_core_invariants(now())))`),
+    ).toEqual({
+      late_arrival: [
+        {
+          role: 'driver',
+          status: 'pending',
+          minutes: 9,
+          open_hours: 24, // the standard window, not the demo profile's minutes
+          band: 'half',
+          trip_late_s: 540,
+          seat_late_s: 540,
+          disputes: 0,
+          told: 2,
+        },
+      ],
+      late_cancels: [
+        {
+          role: 'driver',
+          status: 'confirmed',
+          lead_s: 5400,
+          seat: 'cancelled_by_driver',
+          seat_late: true,
+          seat_lead_s: 5400,
+          trip: 'cancelled',
+          trip_late: true,
+          code: 'car_problem',
+        },
+        {
+          role: 'passenger',
+          status: 'confirmed',
+          lead_s: 5400,
+          seat: 'cancelled_by_passenger',
+          seat_late: true,
+          seat_lead_s: 5400,
+          trip: 'completed',
+          trip_late: null,
+          code: null,
+        },
+      ],
+      seat_at_arrival: true,
+      verified_at_arrival: true,
+      chat_ends_at_arrival: true,
+      karim_marks: 0, // Léa's no-show of IE2 is on his trip but hers, and none of the new marks is his
+      seats_ok: true,
       invariants: 0,
     });
   });
