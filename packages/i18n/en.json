@@ -134,6 +134,7 @@
   "console.contests.decide.done": "Decision recorded.",
   "console.contests.decide.endsAs": "The booking ends as: {{end}}.",
   "console.contests.decide.informed": "Both members are told the outcome, never the reason. A decision is final.",
+  "console.contests.decide.informedDriver": "Only the driver is told the outcome, never the reason. A decision is final.",
   "console.contests.decide.marks": "Marks to settle: {{count}}.",
   "console.contests.decide.summary": "Decision: {{decision}}.",
   "console.contests.decide.title": "Decide",

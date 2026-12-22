@@ -18,7 +18,8 @@ const SUBJECTS = [
   'driver_no_show',
   'conflicting_no_show',
   'interrupted_trip',
-] as const; // B38c adds late_arrival to the enum; the filter offers it then (a value the server refuses is invalid_input)
+  'late_arrival',
+] as const;
 const STATUSES = ['open', 'decided', 'withdrawn'] as const;
 const DECISIONS = ['void', 'uphold', 'passenger_absent', 'driver_absent', 'both_void'] as const;
 

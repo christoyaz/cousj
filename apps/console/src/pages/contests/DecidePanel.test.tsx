@@ -440,7 +440,12 @@ describe('the Decide panel', () => {
         p_booking_status: null,
         p_marks: [{ event_id: 77, decision: 'confirm' }],
       });
-      expect(await screen.findByText(t('console.contests.decide.done'))).toBeTruthy();
+      // the contest is read again as decided: the panel gives way to the decision
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('region', { name: t('console.contests.decide.title') }),
+        ).toBeNull(),
+      );
     });
 
     it('still refuses a no-show contest that has no booking', async () => {
