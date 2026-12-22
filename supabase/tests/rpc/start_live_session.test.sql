@@ -7,7 +7,7 @@ begin;
 select plan(17);
 
 select matches(tests.call_as('anon', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$), '^42501:', 'anon is refused start_live_session with 42501');
-select matches(tests.call_as('U-DRV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$), '^PT[0-9]{3}:invalid_input$', 'U-DRV is refused start_live_session with invalid_input');
+select matches(tests.call_as('U-DRV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$), '^PT[0-9]{3}:invalid_state$', 'U-DRV is refused start_live_session with invalid_state');
 select matches(tests.call_as('U-ACC', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$), '^PT[0-9]{3}:not_found$', 'U-ACC is refused start_live_session with not_found (others)');
 select matches(tests.call_as('U-REQ', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$), '^PT[0-9]{3}:not_found$', 'U-REQ is refused start_live_session with not_found (others)');
 select matches(tests.call_as('U-INV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$), '^PT[0-9]{3}:not_found$', 'U-INV is refused start_live_session with not_found (others)');
