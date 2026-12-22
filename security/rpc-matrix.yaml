@@ -183,6 +183,18 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+  # C07 part 1 (06 §9.7, §10): the campuses list with its form fields and counts, drafted by Claude from 06 §10's row
+  # (moderator or admin, MFA, not audited). What it counts is proven by supabase/tests/database/77-admin-list-campuses.test.sql.
+  admin_list_campuses: # 06 §9.7: every campus (closed ones too), counts only; moderator or admin, MFA
+    call: 'public.admin_list_campuses()'
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden # a suspended member holds no staff power (02 §5.2)
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
   # B40 part 1b (03 §3.17; 06 §9.3, §10; 08 §6.7, §13.3): the two report reads, drafted by Claude from 06 §10's rows.
   # The rules rows are proven by supabase/tests/database/52-admin-report-reads.test.sql.
   admin_list_reports: # 06 §9.3: the queue, filtered and paged; moderator or admin, MFA
