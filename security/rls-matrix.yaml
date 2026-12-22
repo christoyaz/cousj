@@ -435,7 +435,7 @@ tables:
       ls1: "id = 'a3a00000-0000-4000-8000-000000000001'" # LS1: T1's active session (fixture)
     select:
       ls1: [U-DRV, U-ACC] # design: 02 §6.10.1 policy (driver; rls_can_read_live: B1's seat, no block between the viewer and the driver); U-CXL cancelled, U-REQ never booked; no staff branch (DM-9). Student decision 17 Dec 2026: across a block the passenger reads no session, in both directions (cell differs from 02 §5.3's first text; 56-live-read-blocks)
-  public.disputes: # B38 part 1d, 02 §6.8.2: the opener, the member it is against, the booking's two sides and (trip-level) the trip's participants
+  public.disputes: # B38 part 1d, 02 §6.8.2: the opener, the member it is against, the booking's two sides and (trip-level, but not a late arrival: its text is the driver's and staff's) the trip's participants
     rls: required
     rows:
       dp1: "id = 'a3800000-0000-4000-8000-0000000000d1'" # DP1: U-ACC contests U-DRV's Absent on B1 (planted)

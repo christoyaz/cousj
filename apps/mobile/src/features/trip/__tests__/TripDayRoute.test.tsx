@@ -1382,7 +1382,7 @@ describe('TripDayRoute: contesting the late-arrival mark from the wrap-up (M41)'
     await fireEvent.press(screen.getByRole('button', { name: 'Contest the mark, Jad Tannous' }));
     expect(await screen.findByRole('header', { name: 'Why were you late?' })).toBeOnTheScreen();
     expect(
-      screen.getByText('The passengers on this trip can read what you write here.'),
+      screen.getByText('Only you and the moderators can read what you write here.'),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('radio', { name: 'Police check' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Send' }));

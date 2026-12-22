@@ -1216,7 +1216,7 @@
   "contest.late.reason.accident": "Accident or emergency",
   "contest.late.reason.roadClosure": "Road closure",
   "contest.late.reason.policeCheck": "Police check",
-  "contest.late.noteVisible": "The passengers on this trip can read what you write here.",
+  "contest.late.noteVisible": "Only you and the moderators can read what you write here.",
   "contest.window": "You can contest until {{when}}",
   "contest.reasons": "Reason",
   "contest.note.label": "Anything to add (optional)",
