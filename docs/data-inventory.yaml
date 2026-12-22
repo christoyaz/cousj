@@ -5893,3 +5893,102 @@ entries:
     retention_job: 'private.job_retention_trip_events (B43)'
     on_account_deletion: 'kept; driver_id is set null once the profile is gone (02 §6.10.1, §6 deletion)'
     tag: Core
+  - table: public.data_exports
+    column: id
+    purpose: the export, named in export.ready and in its file name
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: user_id
+    purpose: the member who asked
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: status
+    purpose: requested, building, ready, expired or failed (02 §9)
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: object_path
+    purpose: the file in the private exports bucket, '{user_id}/{export_id}.zip' (01 §11)
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: requested_at
+    purpose: when the member asked
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: ready_at
+    purpose: when the file was stored
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: expires_at
+    purpose: '24 hours after ready_at: the file is deleted then'
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: next_allowed_at
+    purpose: '24 hours after the request: one export a day (limits.exports_per_day)'
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: error_code
+    purpose: why a build failed, a code only, never a message
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
