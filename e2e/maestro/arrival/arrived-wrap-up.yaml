@@ -71,6 +71,10 @@ tags:
       - tapOn:
           id: 'tripday.action-text'
       # Early for the trip's own length: the day asks to confirm, and the tap on the warning records it.
+      - extendedWaitUntil:
+          visible: 'This is earlier than the trip could arrive.*'
+          timeout: 12000
+          optional: true
       - runFlow:
           when:
             visible: 'This is earlier than the trip could arrive.*'
