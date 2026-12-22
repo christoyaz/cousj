@@ -1,0 +1,72 @@
+# The iOS simulator lane's trigger (design 09 §5.1, §5.5; B06; ADR 0003): starts the Codemagic workflow
+# `ios-sim-lane` (codemagic.yaml) for a branch through Codemagic's builds API and writes the build page to the
+# job summary. It runs by hand (a branch and a Maestro suite), from the weekly run (workflow_call), and on a PR
+# with the `ios-lane` label (when it is added, and on each later push while the PR carries it). The token is
+# CODEMAGIC_API_TOKEN, read in the `ios-lane` environment (08 P1.8: only there, never as a repository
+# secret); the Codemagic app id is the repository variable CODEMAGIC_APP_ID (09 §5.12). The push trigger of 09
+# §5.1 (merges touching apps/mobile, at most once a week, 250 free minutes a month) waits for the first real run (ADR 0003).
+name: ios-sim
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: The branch Codemagic builds
+        required: true
+        default: main
+        type: string
+      suite:
+        description: The Maestro suite (tag) the lane runs
+        required: true
+        default: ios-evidence
+        type: string
+  workflow_call:
+    inputs:
+      branch:
+        required: true
+        type: string
+      suite:
+        required: false
+        default: ios-evidence
+        type: string
+    secrets:
+      CODEMAGIC_API_TOKEN:
+        required: false
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-sim-${{ github.event.pull_request.number || inputs.branch || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    # On a PR: only when `ios-lane` is the label just added, or, on a push or a reopen, when the PR carries it.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'ios-lane') ||
+      (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ios-lane'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ios-lane
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Start the Codemagic workflow ios-sim-lane
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+          CODEMAGIC_APP_ID: ${{ vars.CODEMAGIC_APP_ID }}
+          BRANCH: ${{ github.event_name == 'pull_request' && github.head_ref || inputs.branch }}
+          SUITE: ${{ github.event_name == 'pull_request' && 'ios-evidence' || inputs.suite }}
+        run: node tools/ci/codemagic-trigger.ts

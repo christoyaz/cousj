@@ -1,7 +1,8 @@
 # The weekly run on `main` (design 09 §5.1, §5.4). B02b ships the skeleton with its `docs-pdf` job: the
 # docs checks with the TODO(docs) count, and the docs PDFs built in the pinned pandoc container, kept as
 # an artefact for 14 days. lychee and markdownlint join the job later; the other weekly jobs arrive with
-# their steps (compose-smoke B16, android-compat, ios-sim, trivy, zap B50, waf-lane B50a). Sunday 04:00 UTC.
+# their steps (compose-smoke B16, android-compat, trivy, zap B50, waf-lane B50a). B06 added `ios-sim`, which
+# calls ios-sim.yml for main with the ios-evidence suite (09 §5.4). Sunday 04:00 UTC.
 name: weekly
 
 on:
@@ -40,3 +41,15 @@ jobs:
           path: dist/docs/
           if-no-files-found: error
           retention-days: 14
+
+  ios-sim:
+    # actionlint 1.7.12 reads a workflow call only as owner/repo/… or ./…, and refuses the $/ syntax that
+    # zizmor's self-repository audit asks for, so this call keeps ./ and that finding is ignored here alone.
+    uses: ./.github/workflows/ios-sim.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+    with:
+      branch: main
+      suite: ios-evidence
+    secrets:
+      CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}

@@ -11,6 +11,7 @@
 # packages/push, the push provider and the fake Expo Push server; the Edge Functions are under supabase/**.
 # B08b added @cousj/schemas, the parser of what the server sends back: the public config, an RPC's error and
 # the sign-in callback URL. B23 added tools/seed, the demo seed's generator and reset, which write accounts.
+# B06 added codemagic.yaml, the iOS lane's build script on Codemagic's Mac.
 security-critical:
   - changed-files:
       - any-glob-to-any-file:
@@ -34,6 +35,7 @@ security-critical:
           - '.github/**'
           - 'tools/ci/**'
           - 'tools/checks/**'
+          - 'codemagic.yaml'
           - '**/vitest*.config.*'
           - 'security/gitleaks.toml'
           - 'security/licence-exceptions.yaml'
