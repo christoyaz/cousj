@@ -14,7 +14,8 @@ module.exports = {
   preset: 'jest-expo',
   testMatch: ['<rootDir>/**/*.test.{ts,tsx}'],
   // plist 5 (GHSA-rwwr-mcmf-whxp; xcode's simple-plist, loaded by the config-plugin tests) is ES modules only,
-  // which Jest 29 cannot require: it joins the packages Babel transforms. The preset's own list, plus 'plist/'.
+  // which Jest 29 cannot require: it joins the packages Babel transforms. The preset's own list, plus 'plist/'. It only loads there: simple-plist's
+  // parse() and build() would not work under Jest (no default export after Babel); no test calls them.
   transformIgnorePatterns: [
     '/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|plist/))',
     '/node_modules/react-native-reanimated/plugin/',

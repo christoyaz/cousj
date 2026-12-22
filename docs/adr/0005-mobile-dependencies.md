@@ -114,8 +114,8 @@ hooks plugin carry its rules) and `eslint-plugin-react-native-a11y` (09 §2.6: r
      other users' ranges move with it. Both fixes are the same lines' patches, published Mon 2 Nov 2026 (past
      the 7-day rule, no exclusion needed). The overrides go once those packages ask for the fixed versions.
    - `parse5` (GHSA-wp8c-jm64-5g84, high, CVSS 8.7) and `plist` (GHSA-rwwr-mcmf-whxp, high, CVSS 8.7), from Tue
-     22 Dec 2026 (osv refused both in the nightly of that day): `parse5@8.1.0: 8.1.1` (jsdom 30, the Vitest
-     environment of the console and every package) and `plist@3.1.1: 5.0.1` (simple-plist 1.3.1, under xcode 4
+     22 Dec 2026 (osv refused both in the nightly of that day): `parse5@8.1.0: 8.1.1` (jsdom 30, the console's Vitest
+     environment) and `plist@3.1.1: 5.0.1` (simple-plist 1.3.1, under xcode 4
      and Expo's config plugins, which call only `parse()` and `build()`). Both fixes were published in Nov 2026
      (past the 7-day rule). parse5 7.3.0 has no fixed 7.x: it came only from jsdom 20 and `@types/jsdom` 20,
      through `jest-expo`'s `jest-environment-jsdom`, which only the web preset uses, and the app's tests run
