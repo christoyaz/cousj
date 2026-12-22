@@ -108,7 +108,7 @@ export function TripDetailSheet({ trip, viewer, now, onDriverPress }: TripDetail
         {bookedStrip === undefined ? null : <StatusStrip kind="info" text={bookedStrip} />}
         {change === undefined ? null : (
           <StatusStrip
-            kind="warning"
+            kind="info"
             text={
               change.moved === null
                 ? t('trip.state.tripChanged')

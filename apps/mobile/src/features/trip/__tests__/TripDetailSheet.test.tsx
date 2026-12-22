@@ -207,6 +207,8 @@ describe("TripDetailSheet, the driver's change (05 M26 strip, S0-67, S0-111; B36
       name: 'Departure moved: 07:25 → 07:35, Keep your seat or cancel for free, Review',
     });
     expectTouchTarget(strip);
+    // An `info` strip (07 §5.9, S0-67), not the late-risk look of a warning.
+    expect(strip).toHaveStyle({ backgroundColor: tokens.color.ext.infoContainer });
     await fireEvent.press(strip);
     expect(onReview).toHaveBeenCalledTimes(1);
   });
