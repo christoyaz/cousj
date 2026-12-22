@@ -12,9 +12,10 @@ S0-147).
 Third-party attributions
 ------------------------
 Each entry is added by the step that first ships the material (design 09 §2.1), with its licence.
-- Map data (B11a): the campus outlines (geofences) and reference points in `supabase/seed.sql`, taken
+- Map data (B11a): the campus outlines (geofences) and reference points in
+  `supabase/migrations/20261222140000_b23_reference_rows.sql` (moved there from `supabase/seed.sql`), taken
   from OpenStreetMap ways 1222228730, 286252334, 1222228733, 655199183 and 1444813408 (the ways are
-  listed in the seed). © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright.
+  listed in that migration). © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright.
   This data is under the Open Database License 1.0, not the Apache License, Version 2.0.
 - Map style (B14a): `apps/mobile/assets/map/cousj-light.json`, built by `tools/map-style/` from its pinned
   copy `tools/map-style/liberty.upstream.json`, is adapted from OpenFreeMap's Liberty style

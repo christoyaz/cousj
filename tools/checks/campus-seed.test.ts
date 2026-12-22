@@ -1,10 +1,11 @@
-// The campus rows of the reference seed (supabase/seed.sql, B11a) against their source, docs/design/campuses.json
+// The campus rows of the reference rows (the b23_reference_rows migration, which took them from seed.sql; B11a) against their source, docs/design/campuses.json
 // (02 §14.1, S0-30). pgTAP checks the seeded database against the seed's own values; this check ties those values
 // to the design file, so an edit of a code, a name, a short name, an alias, an address, a reference point or the
 // order in campuses.json fails here until the seed follows it (round 1 of the B11a review).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { referenceRowsPath, referenceRowsSql } from './lib/reference-rows.ts';
 import { repoRoot } from './lib/repo.ts';
 
 interface JsonCampus {
@@ -33,10 +34,13 @@ interface SeedCampus {
 const sqlString = "'((?:[^']|'')*)'";
 const unquote = (s: string): string => s.replaceAll("''", "'");
 
-/** The rows of `insert into public.campuses (...) values ...;` in seed.sql, parsed field by field. */
+/** The rows of `insert into public.campuses (...) values ...;` in the reference-rows migration, parsed field by field. */
 function seedCampuses(sql: string): SeedCampus[] {
-  const block = /insert into public\.campuses \(([^)]*)\) values([\s\S]*?\));/.exec(sql);
-  if (!block) throw new Error('seed.sql has no insert into public.campuses');
+  const block =
+    /insert into public\.campuses \(([^)]*)\) values([\s\S]*?\))\s*on conflict \(code\) do nothing;/.exec(
+      sql,
+    );
+  if (!block) throw new Error('the reference-rows migration has no insert into public.campuses');
   expect(block[1]).toBe(
     'code, name, short_name, aliases, address, location, geofence, active, sort',
   );
@@ -61,7 +65,7 @@ function seedCampuses(sql: string): SeedCampus[] {
 const source = JSON.parse(readFileSync(join(repoRoot, 'docs/design/campuses.json'), 'utf8')) as {
   campuses: JsonCampus[];
 };
-const seed = seedCampuses(readFileSync(join(repoRoot, 'supabase/seed.sql'), 'utf8'));
+const seed = seedCampuses(referenceRowsSql());
 
 describe('the campus seed follows docs/design/campuses.json', () => {
   it('has one row per campus, in the file order', () => {
@@ -91,7 +95,7 @@ describe('the campus seed follows docs/design/campuses.json', () => {
 // The seed's campus outlines and reference points come from OpenStreetMap (ODbL 1.0, not Apache-2.0). The step that
 // first ships them names them in NOTICE's third-party section (design 09 §2.1; the B11a `/code-review high` pass).
 describe('NOTICE attributes the OpenStreetMap data of the seed', () => {
-  const seedSql = readFileSync(join(repoRoot, 'supabase/seed.sql'), 'utf8');
+  const seedSql = referenceRowsSql();
   const notice = readFileSync(join(repoRoot, 'NOTICE'), 'utf8');
   const thirdParty =
     /Third-party attributions\n-+\n([\s\S]*?)\nExpected entries/.exec(notice)?.[1] ?? '';
@@ -101,8 +105,8 @@ describe('NOTICE attributes the OpenStreetMap data of the seed', () => {
     expect(seedSql).toMatch(/-- OSM way \d+/);
   });
 
-  it('lists supabase/seed.sql under ODbL 1.0 in the third-party section', () => {
-    expect(thirdParty).toContain('supabase/seed.sql');
+  it('lists the reference-rows migration under ODbL 1.0 in the third-party section', () => {
+    expect(thirdParty).toContain(referenceRowsPath());
     expect(thirdParty).toContain(
       '© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright',
     );

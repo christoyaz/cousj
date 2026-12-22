@@ -197,6 +197,17 @@ else
   fail 'Postgres does not log slow queries and DDL (01 §14.1)'
 fi
 
+# The reference rows (B23, 20261222140000_b23_reference_rows.sql): a host with no active campus offers no trip at all (staging
+# was deployed that way once, because the rows lived only in the local seed). The migration inserts them and deploy.sh runs
+# it before this test, so none here means a migration that did not run or an admin who closed every campus. The count must
+# be a number: an empty answer (the query failed) is a failure, not a pass.
+campuses="$(sql_as postgres "select count(*) from public.campuses where active")"
+if [[ "$campuses" =~ ^[0-9]+$ ]] && ((campuses >= 1)); then
+  pass 'the database has at least one active campus'
+else
+  fail 'the database has no active campus (the reference rows are missing, or every campus is closed)'
+fi
+
 net_open="$(sql "select count(*) from (values ('anon'), ('authenticated')) r(role)
   where has_schema_privilege(r.role, 'net', 'usage')
      or has_table_privilege(r.role, 'net.http_request_queue', 'select,insert,update,delete')
