@@ -370,7 +370,7 @@ describe('CharterRoute: M06 reads its texts (05 M06, §6.1)', () => {
     mockCalls.length = 0;
     await tickBoth();
     await fireEvent.press(button(CONTINUE));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you'));
     expect(sent()).toEqual([{ name: 'confirm_age_18', args: { p_is_adult: true } }]);
   });
 
@@ -385,13 +385,13 @@ describe('CharterRoute: M06 reads its texts (05 M06, §6.1)', () => {
 });
 
 describe('CharterRoute: M06 Continue and Sign out (05 M06, §6.1 Sign-out)', () => {
-  it('Continue accepts the charter, then the privacy notice, at their versions, confirms 18+ and leaves for the index', async () => {
+  it('Continue accepts the charter, then the privacy notice, at their versions, confirms 18+ and leaves for About you (M06b)', async () => {
     await renderWithI18n(<CharterRoute />);
     await page();
     mockCalls.length = 0;
     await tickBoth();
     await fireEvent.press(button(CONTINUE));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you'));
     expect(sent()).toEqual([
       { name: 'accept_legal_document', args: { p_kind: 'charter', p_version: CHARTER_V1 } },
       { name: 'accept_legal_document', args: { p_kind: 'privacy_notice', p_version: PRIVACY_V1 } },
@@ -406,7 +406,7 @@ describe('CharterRoute: M06 Continue and Sign out (05 M06, §6.1 Sign-out)', () 
     await page();
     await tickBoth();
     await fireEvent.press(button(CONTINUE));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you'));
     expect(mockShowIntro).toHaveBeenCalledTimes(1);
   });
 
@@ -464,7 +464,7 @@ describe('CharterRoute: M06 Continue and Sign out (05 M06, §6.1 Sign-out)', () 
       answer(ok({ age_confirmed: true, onboarded: true }));
       await Promise.resolve();
     });
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you'));
   });
 
   it('a refused write shows its sentence in a snackbar, stays on the page and unlocks the boxes', async () => {
@@ -561,7 +561,7 @@ describe('CharterRoute: M06 Continue and Sign out (05 M06, §6.1 Sign-out)', () 
     mockCalls.length = 0;
     await tickBoth();
     await fireEvent.press(button(CONTINUE));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you'));
     expect(sent()).toEqual([
       { name: 'accept_legal_document', args: { p_kind: 'charter', p_version: 'charter@v2' } },
       { name: 'confirm_age_18', args: { p_is_adult: true } },
@@ -603,7 +603,7 @@ describe('CharterRoute: M06 Continue and Sign out (05 M06, §6.1 Sign-out)', () 
     mockCalls.length = 0;
     await tickBoth();
     await fireEvent.press(button(CONTINUE));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you'));
     expect(sent().map(({ name }) => name)).toEqual([
       'accept_legal_document',
       'accept_legal_document',
@@ -651,14 +651,14 @@ describe('CharterRoute: M06 Continue and Sign out (05 M06, §6.1 Sign-out)', () 
     expect(box(ADULT)).toBeChecked();
     mockCalls.length = 0;
     await fireEvent.press(button(CONTINUE));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you'));
     expect(sent()).toEqual([
       { name: 'accept_legal_document', args: { p_kind: 'charter', p_version: 'charter@v2' } },
       { name: 'confirm_age_18', args: { p_is_adult: true } },
     ]);
   });
 
-  it('Continue runs the boot again and leaves for the index only once that run lets the member there (B24)', async () => {
+  it('Continue runs the boot again and leaves for About you only once that run lets the member there (B24)', async () => {
     let finish: (state: BootState | null) => void = () => undefined;
     mockRerun.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
     await renderWithI18n(<CharterRoute />);
@@ -671,7 +671,7 @@ describe('CharterRoute: M06 Continue and Sign out (05 M06, §6.1 Sign-out)', () 
     await act(() => {
       finish(ACTIVE);
     });
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you'));
     expect(mockReplace).toHaveBeenCalledTimes(1);
   });
 

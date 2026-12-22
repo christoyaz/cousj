@@ -13,3 +13,4 @@ export {
   type AboutYouScreenProps,
   type ChoiceGroup,
 } from './screens/AboutYouScreen';
+export { AboutYouRoute } from './screens/AboutYouRoute';
