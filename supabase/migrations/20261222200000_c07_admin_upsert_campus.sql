@@ -9,8 +9,10 @@
 --     Lebanon box, kept to 5 decimals), geofence (null, or a GeoJSON Polygon of up to 200 vertices inside the box that
 --     covers the reference point; null = the fallback circle), active, sort. All text is clean text (02 §1.2).
 --   * Closing (active true -> false) is refused with last_active_campus when it would leave none open, and with
---     campus_in_use (detail: count, trips, series, pins) while the campus has a trip that has not ended (not cancelled,
---     lapsed or completed, and not yet departed or under way), an active series or an open live pin. Both are 409.
+--     campus_in_use (detail: count, trips, series, pins) while the campus has a trip that has not ended (any status but
+--     cancelled, lapsed or completed), an active series or an open live pin. Both are 409.
+--     Known limit: publish_trip and the pin call read campuses.active without a lock, so a trip written in the same
+--     instant as a close can land on the closed campus; it then runs as any trip of a closed campus does (06 §9.7).
 --     Opening, or closing a campus with none of these, always works. Every active campus is locked first, so two admins
 --     cannot close the last two at once.
 --   * The audit diff is {field: [before, after]} for the changed fields only. The database refuses a diff that holds a
@@ -152,7 +154,8 @@ begin
     perform private.invalid_input('geofence', 'polygon');
   end if;
   begin
-    v_geom := extensions.st_snaptogrid(extensions.st_setsrid(extensions.st_geomfromgeojson(p_geojson::text), 4326), 0.00001);
+    v_geom := extensions.st_snaptogrid(
+      extensions.st_force2d(extensions.st_setsrid(extensions.st_geomfromgeojson(p_geojson::text), 4326)), 0.00001);
   exception when others then
     perform private.invalid_input('geofence', 'polygon');
   end;
@@ -171,6 +174,16 @@ begin
 end;
 $$;
 revoke all on function private.campus_outline(jsonb) from public, anon, authenticated, service_role;
+
+-- 08 §13.4: an audit diff holds no phone-like digit run, e-mail or coordinate (private.diff_ok), and a Lebanese postcode
+-- ("Beyrouth 1107 2180") is eight digits: such a value is logged as "withheld", as admin_update_settings does.
+create function private.campus_diff_value(p_value jsonb) returns jsonb
+language sql immutable set search_path = ''
+as $$
+  select case when p_value is null or private.diff_ok(jsonb_build_object('v', p_value)) then p_value
+              else '"withheld"'::jsonb end
+$$;
+revoke all on function private.campus_diff_value(jsonb) from public, anon, authenticated, service_role;
 
 create function public.admin_upsert_campus(p_campus jsonb, p_expected_updated_at timestamptz, p_reason text)
 returns jsonb
@@ -323,9 +336,10 @@ begin
     insert into public.campuses (code, name, short_name, aliases, address, location, geofence, active, sort)
     values (v_code, v_name, v_short, v_aliases, v_address, v_loc, v_geo, false, v_sort)
     returning * into v_row;
-    v_diff := jsonb_build_object('code', jsonb_build_array(null, v_code), 'name', jsonb_build_array(null, v_name),
-      'short_name', jsonb_build_array(null, v_short), 'aliases', jsonb_build_array(null, to_jsonb(v_aliases)),
-      'address', jsonb_build_array(null, v_address), 'active', jsonb_build_array(null, false),
+    v_diff := jsonb_build_object('code', jsonb_build_array(null, v_code), 'name', jsonb_build_array(null, private.campus_diff_value(to_jsonb(v_name))),
+      'short_name', jsonb_build_array(null, private.campus_diff_value(to_jsonb(v_short))),
+      'aliases', jsonb_build_array(null, private.campus_diff_value(to_jsonb(v_aliases))),
+      'address', jsonb_build_array(null, private.campus_diff_value(to_jsonb(v_address))), 'active', jsonb_build_array(null, false),
       'sort', jsonb_build_array(null, v_sort),
       'outline', jsonb_build_array(null, case when v_geo is null then 'fallback' else 'outline' end));
     perform private.audit(v_actor, 'campus.create', 'campus', v_row.id::text, v_diff, v_reason);
@@ -337,8 +351,7 @@ begin
       raise exception using errcode = 'PT409', message = 'last_active_campus', hint = 'errors.last_active_campus';
     end if;
     select count(*) into v_trips from public.trips as t
-      where t.campus_id = v_old.id and t.status not in ('cancelled', 'lapsed', 'completed')
-        and (t.departure_at >= v_now or t.status in ('boarding', 'in_progress', 'arrived'));
+      where t.campus_id = v_old.id and t.status not in ('cancelled', 'lapsed', 'completed');
     select count(*) into v_series from public.trip_series as s where s.campus_id = v_old.id and s.status = 'active';
     select count(*) into v_pins from public.passenger_requests as p
       where p.campus_id = v_old.id and p.status = 'open' and p.expires_at > v_now;
@@ -349,15 +362,19 @@ begin
     end if;
   end if;
 
-  if v_name is distinct from v_old.name then v_diff := v_diff || jsonb_build_object('name', jsonb_build_array(v_old.name, v_name)); end if;
+  if v_name is distinct from v_old.name then v_diff := v_diff || jsonb_build_object('name', jsonb_build_array(
+      private.campus_diff_value(to_jsonb(v_old.name)), private.campus_diff_value(to_jsonb(v_name)))); end if;
   if v_short is distinct from v_old.short_name then
-    v_diff := v_diff || jsonb_build_object('short_name', jsonb_build_array(v_old.short_name, v_short));
+    v_diff := v_diff || jsonb_build_object('short_name', jsonb_build_array(
+      private.campus_diff_value(to_jsonb(v_old.short_name)), private.campus_diff_value(to_jsonb(v_short))));
   end if;
   if v_aliases is distinct from v_old.aliases then
-    v_diff := v_diff || jsonb_build_object('aliases', jsonb_build_array(to_jsonb(v_old.aliases), to_jsonb(v_aliases)));
+    v_diff := v_diff || jsonb_build_object('aliases', jsonb_build_array(
+      private.campus_diff_value(to_jsonb(v_old.aliases)), private.campus_diff_value(to_jsonb(v_aliases))));
   end if;
   if v_address is distinct from v_old.address then
-    v_diff := v_diff || jsonb_build_object('address', jsonb_build_array(v_old.address, v_address));
+    v_diff := v_diff || jsonb_build_object('address', jsonb_build_array(
+      private.campus_diff_value(to_jsonb(v_old.address)), private.campus_diff_value(to_jsonb(v_address))));
   end if;
   if v_active is distinct from v_old.active then
     v_diff := v_diff || jsonb_build_object('active', jsonb_build_array(v_old.active, v_active));
