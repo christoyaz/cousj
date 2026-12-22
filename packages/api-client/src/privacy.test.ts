@@ -236,3 +236,129 @@ describe('requestDataExport and signDataExport', () => {
     });
   });
 });
+
+describe('the answer is the export that was asked for', () => {
+  const other = 'e4300000-0000-4000-8000-0000000000bb';
+  it('refuses an answer for another export, from the read and from the function', async () => {
+    const read: DataExportClient = {
+      rpc: () => ({
+        abortSignal: () =>
+          Promise.resolve({
+            data: { export: { ...exportRow, export_id: other }, next_allowed_at: null },
+            error: null,
+            status: 200,
+          }),
+      }),
+    };
+    expect((await getDataExport(read, new AbortController().signal, EXPORT)).error).toMatchObject({
+      code: 'unknown',
+    });
+    expect((await getDataExport(read, new AbortController().signal)).data?.export?.exportId).toBe(
+      other,
+    );
+    const fn: ExportFunctionClient = {
+      functions: {
+        invoke: () =>
+          Promise.resolve({
+            data: {
+              export_id: other,
+              status: 'ready',
+              url: 'https://api.cousj.test/storage/v1/object/sign/exports/u/e.zip?token=t',
+              url_expires_at: '2026-12-22T10:15:00.000Z',
+              expires_at: '2026-12-23T10:00:05+00:00',
+            },
+            error: null,
+          }),
+      },
+    };
+    expect((await signDataExport(fn, EXPORT, new AbortController().signal)).error).toMatchObject({
+      code: 'unknown',
+    });
+    expect(
+      (
+        await signDataExport(
+          fn,
+          EXPORT.toUpperCase().replace(/^E/, 'e'),
+          new AbortController().signal,
+        )
+      ).error,
+    ).toMatchObject({ code: 'unknown' });
+  });
+});
+
+describe('what the calls hand to the client', () => {
+  it('passes the caller signal and a fully encoded id, on both paths', async () => {
+    const controller = new AbortController();
+    const seen: unknown[] = [];
+    const fn: ExportFunctionClient = {
+      functions: {
+        invoke(name, options) {
+          seen.push([name, options.method, options.signal === controller.signal]);
+          return Promise.resolve({ data: null, error: new Error('x') });
+        },
+      },
+    };
+    await requestDataExport(fn, controller.signal);
+    await signDataExport(fn, 'a&b=c#/../x', controller.signal);
+    expect(seen).toEqual([
+      ['export-my-data', 'POST', true],
+      ['export-my-data?export_id=a%26b%3Dc%23%2F..%2Fx', 'GET', true],
+    ]);
+    let signalSeen: AbortSignal | undefined;
+    const read: DataExportClient = {
+      rpc: () => ({
+        abortSignal(signal) {
+          signalSeen = signal;
+          return Promise.resolve({ data: null, error: null, status: 200 });
+        },
+      }),
+    };
+    await getDataExport(read, controller.signal);
+    expect(signalSeen).toBe(controller.signal);
+  });
+
+  it('reads a filter page that arrives as a 2xx string, and one that arrives with a 403', async () => {
+    const page = '<html>Your support ID is: 1234-5678</html>';
+    const ok: ExportFunctionClient = {
+      functions: { invoke: () => Promise.resolve({ data: page, error: null }) },
+    };
+    expect((await requestDataExport(ok, new AbortController().signal)).error).toMatchObject({
+      code: 'edge_blocked',
+      params: { supportId: '1234-5678' },
+    });
+    const refused: ExportFunctionClient = {
+      functions: {
+        invoke: () =>
+          Promise.resolve({
+            data: null,
+            error: new Error('non-2xx'),
+            response: new Response(page, { status: 403 }),
+          }),
+      },
+    };
+    expect(
+      (await signDataExport(refused, EXPORT, new AbortController().signal)).error,
+    ).toMatchObject({
+      code: 'edge_blocked',
+      params: { supportId: '1234-5678' },
+    });
+  });
+
+  it('reads a refusal body that is null or has no code as unknown', async () => {
+    for (const body of ['null', '{"detail":{"a":1}}', '[]']) {
+      const fn: ExportFunctionClient = {
+        functions: {
+          invoke: () =>
+            Promise.resolve({
+              data: null,
+              error: new Error('non-2xx'),
+              response: new Response(body, { status: 500 }),
+            }),
+        },
+      };
+      expect((await requestDataExport(fn, new AbortController().signal)).error).toMatchObject({
+        code: 'unknown',
+      });
+    }
+  });
+});

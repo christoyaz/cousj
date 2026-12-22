@@ -47,7 +47,14 @@ export async function getDataExport(
   return settle(
     await client.rpc('get_data_export', args).abortSignal(signal),
     signal,
-    parseDataExportRead,
+    // The export asked for is the export answered (the server lower-cases ids).
+    (answer) => {
+      const read = parseDataExportRead(answer);
+      const named = read?.export?.exportId;
+      return exportId !== undefined && named !== undefined && named !== exportId.toLowerCase()
+        ? null
+        : read;
+    },
   );
 }
 
@@ -93,11 +100,17 @@ async function invokeExport(
   name: string,
   method: 'POST' | 'GET',
   signal: AbortSignal,
+  asked?: string,
 ): Promise<RpcResult<ExportFile>> {
+  const parse = (answer: unknown): ExportFile | null => {
+    const file = parseExportFile(answer);
+    return file !== null && asked !== undefined && file.exportId !== asked.toLowerCase()
+      ? null
+      : file;
+  };
   const { data, error, response } = await client.functions.invoke(name, { method, signal });
   if (error !== null && error !== undefined) {
-    if (response === undefined)
-      return settle({ data: null, error, status: 0 }, signal, parseExportFile);
+    if (response === undefined) return settle({ data: null, error, status: 0 }, signal, parse);
     // A filter's page or a transport fault first; else the function's own refusal, as the RPC error it stands for.
     const body = await bodyOf(response);
     return {
@@ -106,9 +119,9 @@ async function invokeExport(
     };
   }
   if (typeof data === 'string') {
-    return settle({ data: null, error: { message: data }, status: 200 }, signal, parseExportFile);
+    return settle({ data: null, error: { message: data }, status: 200 }, signal, parse);
   }
-  return settle({ data, error: null, status: 200 }, signal, parseExportFile);
+  return settle({ data, error: null, status: 200 }, signal, parse);
 }
 
 /**
@@ -134,5 +147,6 @@ export function signDataExport(
     `export-my-data?export_id=${encodeURIComponent(exportId)}`,
     'GET',
     signal,
+    exportId,
   );
 }

@@ -95,3 +95,63 @@ describe('parseExportFile', () => {
     expect(parseExportFile(null)).toBeNull();
   });
 });
+
+describe('the link and the times', () => {
+  const ready = {
+    export_id: ID,
+    status: 'ready',
+    url: 'https://api.cousj.test/storage/v1/object/sign/exports/u/e.zip?token=t',
+    url_expires_at: '2026-12-22T10:15:00.000Z',
+    expires_at: '2026-12-23T10:00:05+00:00',
+  };
+
+  it('refuses a link with credentials, another path, no https or a huge one', () => {
+    for (const url of [
+      'https://user:pw@api.cousj.test/storage/v1/object/sign/exports/u/e.zip?token=t',
+      'https://api.cousj.test@evil.test/storage/v1/object/sign/exports/u/e.zip?token=t',
+      'https://evil.test/anything',
+      'https://api.cousj.test/storage/v1/object/public/exports/u/e.zip',
+      `https://api.cousj.test/storage/v1/object/sign/exports/${'a'.repeat(2100)}`,
+    ]) {
+      expect(parseExportFile({ ...ready, url }), url.slice(0, 60)).toBeNull();
+    }
+  });
+
+  it('refuses a time that is not an instant, in every place one is read', () => {
+    expect(parseExportFile({ ...ready, url_expires_at: 'soon' })).toBeNull();
+    expect(parseExportFile({ ...ready, expires_at: 'tomorrow' })).toBeNull();
+    expect(parseExportFile({ export_id: 'nope', status: 'failed' })).toBeNull();
+    const row = {
+      export_id: ID,
+      status: 'preparing',
+      requested_at: '2026-12-22T10:00:00+00:00',
+      ready_at: null,
+      expires_at: null,
+    };
+    expect(
+      parseDataExportRead({ export: { ...row, requested_at: 'x' }, next_allowed_at: null }),
+    ).toBeNull();
+    expect(parseDataExportRead({ export: row, next_allowed_at: 'later' })).toBeNull();
+    expect(
+      parseDataExportRead({ export: { ...row, ready_at: 'x' }, next_allowed_at: null }),
+    ).toBeNull();
+    expect(
+      parseDataExportRead({ export: { ...row, expires_at: 'x' }, next_allowed_at: null }),
+    ).toBeNull();
+  });
+
+  it('reads an expired and a failed export', () => {
+    for (const status of ['expired', 'failed']) {
+      const row = {
+        export_id: ID,
+        status,
+        requested_at: '2026-12-22T10:00:00+00:00',
+        ready_at: null,
+        expires_at: null,
+      };
+      expect(parseDataExportRead({ export: row, next_allowed_at: null })?.export?.status).toBe(
+        status,
+      );
+    }
+  });
+});

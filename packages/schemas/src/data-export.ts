@@ -1,7 +1,8 @@
 // The data export's two answers (B43 part 4a; 05 M60; 03 §4.10). get_data_export() says where the caller's
 // export stands and when the next may be asked; the export-my-data function answers with the file's state and,
-// for a ready one, a signed link. A malformed answer is null, never a partial value, and a link that is not
-// https is refused: the app opens it in the system browser.
+// for a ready one, a signed link. A malformed answer is null, never a partial value. The link must be https with no
+// user name or password, at most 2,048 characters, and a signed link of the exports bucket (the path the function
+// builds); the app also checks the host against its own API address before it opens the link (05 M60).
 import { z } from 'zod';
 
 export type DataExportStatus = 'preparing' | 'ready' | 'expired' | 'failed';
@@ -62,11 +63,29 @@ export type ExportFile =
   | { status: 'ready'; exportId: string; url: string; urlExpiresAt: string; expiresAt: string }
   | { status: 'failed'; exportId: string };
 
+const SIGNED_PATH = '/storage/v1/object/sign/exports/';
+
+/** An https link without credentials, of the exports bucket's signing path, not absurdly long. */
+function isExportLink(link: string): boolean {
+  if (link.length > 2048) return false;
+  try {
+    const url = new URL(link);
+    return (
+      url.protocol === 'https:' &&
+      url.username === '' &&
+      url.password === '' &&
+      url.pathname.startsWith(SIGNED_PATH)
+    );
+  } catch {
+    return false;
+  }
+}
+
 const file = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('ready'),
     export_id: z.uuid(),
-    url: z.url({ protocol: /^https$/ }),
+    url: z.url({ protocol: /^https$/ }).refine(isExportLink),
     url_expires_at: instant,
     expires_at: instant,
   }),
