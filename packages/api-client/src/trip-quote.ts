@@ -1,14 +1,16 @@
 // quotePublish (B15; 04): one call to the trip-quote Edge Function in mode `publish`, under the caller's abort
 // signal; quoteInsert (B15 part 5b, for B33's M29): the same call in mode `insert`, the driver's quote for one
-// pending request on their trip; quoteInvite (B32 part 4): mode `invite`, the quote of an invite for a pin; quotePin (B27, for 05 M17): mode `pin`, the pin picker's check of one point. The answer is parsed with @cousj/schemas. functions-js resolves and never rejects: a non-2xx comes
+// pending request on their trip; quoteEdit (B36 part 3c, for M30): mode `edit`, the driver's quote for a trip's new departure; quoteInvite (B32 part 4): mode `invite`, the quote of an invite for a pin; quotePin (B27, for 05 M17): mode `pin`, the pin picker's check of one point. The answer is parsed with @cousj/schemas. functions-js resolves and never rejects: a non-2xx comes
 // back as an error with the unread Response, a network fault or an abort as an error without one (status 0:
 // `network`, or `timeout` when the signal aborted). The function's error body has a PostgREST RPC error's
 // shape, so it goes through the same parser (new codes pin_off_road and route_too_short).
 import {
+  parseEditQuote,
   parseInsertQuote,
   parseInviteQuote,
   parsePinQuote,
   parsePublishQuote,
+  type EditQuote,
   type InsertQuote,
   type InviteQuote,
   type PinQuote,
@@ -16,7 +18,7 @@ import {
 } from '@cousj/schemas';
 import { settle, type RpcResult } from './first-run-reads.ts';
 
-export type { InsertQuote, InviteQuote, PinQuote, PublishQuote };
+export type { EditQuote, InsertQuote, InviteQuote, PinQuote, PublishQuote };
 
 /** The caller rounds the pin before it is sent. */
 export interface PublishQuoteInput {
@@ -85,6 +87,31 @@ export async function quoteInsert(
   signal: AbortSignal,
 ): Promise<RpcResult<InsertQuote>> {
   return invokeQuote(client, { mode: 'insert', request_id: requestId }, signal, parseInsertQuote);
+}
+
+export interface EditQuoteInput {
+  tripId: string;
+  /** The new departure; the server reads the trip, its stops and its promise itself. */
+  departureAt: Date;
+}
+
+/**
+ * The driver's quote for moving a scheduled trip's departure (03 §4.3 edit): the answer's `quoteId` and
+ * `breaksPromise` are what update_trip is then called with (`p_route_quote_id`, and `p_ack_late_risk` once the driver
+ * has said yes to a late arrival). A caller who is not the trip's driver gets `not_found`. Throws a RangeError when
+ * `departureAt` is an invalid Date (a programming error: the screen holds a valid time).
+ */
+export async function quoteEdit(
+  client: TripQuoteClient,
+  input: EditQuoteInput,
+  signal: AbortSignal,
+): Promise<RpcResult<EditQuote>> {
+  return invokeQuote(
+    client,
+    { mode: 'edit', trip_id: input.tripId, departure_at: input.departureAt.toISOString() },
+    signal,
+    parseEditQuote,
+  );
 }
 
 export interface InviteQuoteInput {
