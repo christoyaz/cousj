@@ -1,14 +1,17 @@
-// M30 wired for one trip (05 M30, S0-111; §3.2 `(app)/trip/[tripId]/edit.tsx`; B36 part 4c): the driver's Edit
-// trip page. It reads get_trip (useTrip) and edits what needs no new route: the seats (SeatStepper, never below
-// the seats booked, seats_total - seats_left) and the note (NoteField). The departure ("Leave at"), the promise
-// ("At {{campus}} by", to a campus) and the start (from a campus, the end) are shown as they are: changing them
-// needs trip-quote's `edit` mode, which comes with B15 (L11). When someone has a seat, the muted line "{{n}}
-// passengers will be told and can cancel for free." Save changes, in the bar, runs only once something changed:
-// it sends only what changed (the note trimmed, an emptied note as none) with the edit_seq the driver saw, then
-// goes back to the trip, which reads itself again. Another edit since (version_conflict) reads the trip again and
-// shows the latest version with S-STALE's sentence (05 S-STALE); another refusal shows its sentence in a snackbar
-// and the page stays. A trip that is not the caller's to edit (not the driver, or no longer scheduled) says so,
-// with Back. The weekly trip's scope (S0-111) comes with B29.
+// M30 wired for one trip (05 M30, S0-111; §3.2 `(app)/trip/[tripId]/edit.tsx`; B36 part 4c, DS-09): the driver's
+// Edit trip page. It reads get_trip (useTrip) and edits the seats (SeatStepper, never below the seats booked,
+// seats_total - seats_left), the note (NoteField), the departure ("Leave at") and, to a campus, the promise ("At
+// {{campus}} by") as Beirut times on the trip's day (TimeField). The start (from a campus, the end) is shown as it
+// is: the pin is not moved here. A time that changed is quoted first (trip-quote's `edit` mode, useEditQuote); the
+// quote's own arrival is judged against the promise as it will stand after the save (the quote's flag is against
+// the old one), and a campus arrival after it asks "Save anyway?" (03 §3.8 step 5) before update_trip is sent with
+// the quote and the acknowledgement. When someone has a seat, the muted line "{{n}} passengers will be told and
+// can cancel for free." Save changes, in the bar, runs only once something changed: it sends only what changed
+// (the note trimmed, an emptied note as none) with the edit_seq the driver saw, then goes back to the trip, which
+// reads itself again. Another edit since (version_conflict) reads the trip again and shows the latest version with
+// S-STALE's sentence (05 S-STALE); another refusal, a refused quote included, shows its sentence in a snackbar and
+// the page stays, the next Save asking for a new quote. A trip that is not the caller's to edit (not the driver,
+// or no longer scheduled) says so, with Back. The weekly trip's scope (S0-111) comes with B29.
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -18,20 +21,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { formatTime } from '../../../lib/time';
+import { beirutDate, beirutInstant } from '../../publish/when';
 import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
   AppIconButton,
   AppSnackbar,
   AppText,
+  ConfirmSheet,
   EmptyState,
   ErrorState,
   NoteField,
   SeatStepper,
   SEATS_MIN,
+  TimeField,
 } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
-import { useUpdateTrip, type SeatsNotePatch } from '../trip-writes';
+import { useEditQuote, useUpdateTrip, type EditPatch } from '../trip-writes';
 import { useTrip } from '../useTrip';
 
 const REF = 'M30';
@@ -41,20 +47,60 @@ interface Form {
   editSeq: number;
   seats: number;
   note: string;
+  /** Beirut "HH:MM" on the trip's day. */
+  leaveAt: string;
+  /** The promise, "" from a campus. */
+  arriveBy: string;
 }
 
 const formOf = (trip: DriverTrip): Form => ({
   editSeq: trip.editSeq,
   seats: trip.seatsTotal,
   note: trip.notes ?? '',
+  leaveAt: formatTime(new Date(trip.departureAt)),
+  arriveBy: trip.latestArrivalAt === null ? '' : formatTime(new Date(trip.latestArrivalAt)),
 });
 
-/** Only what changed; an emptied note is none. */
-function patchOf(trip: DriverTrip, form: Form): SeatsNotePatch {
+/** Only what changed; an emptied note is none; a time is its Beirut instant on the trip's day. */
+function patchOf(trip: DriverTrip, form: Form): EditPatch {
   const note = form.note.trim();
+  const day = beirutDate(new Date(trip.departureAt));
+  const was = formOf(trip);
   return {
     ...(form.seats === trip.seatsTotal ? {} : { seatsTotal: form.seats }),
     ...(note === (trip.notes ?? '') ? {} : { notes: note === '' ? null : note }),
+    ...(form.leaveAt === was.leaveAt ? {} : { departureAt: beirutInstant(day, form.leaveAt) }),
+    ...(form.arriveBy === was.arriveBy || form.arriveBy === ''
+      ? {}
+      : { latestArrivalAt: beirutInstant(day, form.arriveBy) }),
+  };
+}
+
+/** What the "Save anyway?" sheet is told: the campus arrival after the promise it would stand against. */
+interface LateRisk {
+  quoteId: string;
+  arrival: Date;
+  promise: Date;
+  minutes: number;
+}
+
+/** The driver's quote against the promise after the save (03 §3.8 step 5): late when the campus arrival is after it. */
+function lateRiskOf(
+  trip: DriverTrip,
+  patch: EditPatch,
+  quote: { quoteId: string; campusEtaAt: string | null },
+): LateRisk | null {
+  const promise =
+    patch.latestArrivalAt ??
+    (trip.latestArrivalAt === null ? null : new Date(trip.latestArrivalAt));
+  if (promise === null || quote.campusEtaAt === null) return null;
+  const arrival = new Date(quote.campusEtaAt);
+  if (arrival.getTime() <= promise.getTime()) return null;
+  return {
+    quoteId: quote.quoteId,
+    arrival,
+    promise,
+    minutes: Math.ceil((arrival.getTime() - promise.getTime()) / 60_000),
   };
 }
 
@@ -122,8 +168,10 @@ export function EditTripRoute() {
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
   const { query, refetch } = useTrip(tripId);
   const save = useUpdateTrip();
+  const editQuote = useEditQuote();
   const [form, setForm] = useState<Form | null>(null);
   const [notice, setNotice] = useState<ErrorText | null>(null);
+  const [late, setLate] = useState<LateRisk | null>(null);
 
   const trip =
     query.status === 'ready' &&
@@ -179,18 +227,52 @@ export function EditTripRoute() {
       (stop) => stop.kind === (trip.direction === 'to_campus' ? 'origin' : 'destination'),
     ) ?? null;
 
+  const timeChanged = patch.departureAt !== undefined || patch.latestArrivalAt !== undefined;
+  const busy = save.submitting || editQuote.quoting;
+
+  /** update_trip with what changed; a refusal is told, a stale trip is read again, an update goes back. */
+  const send = (quoteId: string | undefined, ackLateRisk: boolean) =>
+    save
+      .update({
+        tripId: trip.id,
+        expectedEditSeq: trip.editSeq,
+        patch,
+        ...(quoteId === undefined ? {} : { routeQuoteId: quoteId }),
+        ackLateRisk,
+      })
+      .then((result) => {
+        if (result === null) return;
+        if (result.ok) {
+          back();
+          return;
+        }
+        if (result.error.code === 'version_conflict') refetch();
+        setNotice(errorText(result.error, REF));
+      });
+
   const onSave = () => {
     if (!changed) return;
     setNotice(null);
-    void save.update({ tripId: trip.id, expectedEditSeq: trip.editSeq, patch }).then((result) => {
-      if (result === null) return;
-      if (result.ok) {
-        back();
-        return;
-      }
-      if (result.error.code === 'version_conflict') refetch();
-      setNotice(errorText(result.error, REF));
-    });
+    if (!timeChanged) {
+      void send(undefined, false);
+      return;
+    }
+    // A time moves the whole route: the server's quote of the departure (the one as it is for a promise alone).
+    void editQuote
+      .quote({
+        tripId: trip.id,
+        departureAt: patch.departureAt ?? new Date(trip.departureAt),
+      })
+      .then((answer) => {
+        if (answer === null) return;
+        if (!answer.ok) {
+          setNotice(errorText(answer.error, REF));
+          return;
+        }
+        const risk = lateRiskOf(trip, patch, answer.quote);
+        if (risk === null) void send(answer.quote.quoteId, false);
+        else setLate(risk);
+      });
   };
 
   return (
@@ -204,11 +286,20 @@ export function EditTripRoute() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: tokens.layout.gutter, gap: theme.space['3'] }}
       >
-        <ShownRow name={t('trip.edit.leaveAt')} value={formatTime(new Date(trip.departureAt))} />
+        <TimeField
+          label={t('trip.edit.leaveAt')}
+          value={shown.leaveAt}
+          pickerStart={new Date(trip.departureAt)}
+          onChange={(leaveAt) => setForm({ ...shown, leaveAt })}
+          testID="trip.edit.leave-at"
+        />
         {trip.direction === 'to_campus' && trip.latestArrivalAt !== null ? (
-          <ShownRow
-            name={t('trip.edit.arriveBy', { campusCode: trip.campus.code })}
-            value={formatTime(new Date(trip.latestArrivalAt))}
+          <TimeField
+            label={t('trip.edit.arriveBy', { campusCode: trip.campus.code })}
+            value={shown.arriveBy}
+            pickerStart={new Date(trip.latestArrivalAt)}
+            onChange={(arriveBy) => setForm({ ...shown, arriveBy })}
+            testID="trip.edit.arrive-by"
           />
         ) : null}
         {end === null ? null : (
@@ -258,9 +349,34 @@ export function EditTripRoute() {
           label: t('trip.edit.save'),
           onPress: onSave,
           disabled: !changed,
-          loading: save.submitting,
+          loading: busy,
         }}
         testID="trip.edit.action"
+      />
+      <ConfirmSheet
+        visible={late !== null}
+        title={t('trip.edit.late.title')}
+        body={
+          late === null
+            ? undefined
+            : t('trip.edit.late.body', {
+                campus: trip.campus.code,
+                time: formatTime(late.arrival),
+                minutes: late.minutes,
+                promise: formatTime(late.promise),
+              })
+        }
+        confirm={{
+          label: t('trip.edit.late.confirm'),
+          icon: 'accept',
+          busy: save.submitting,
+          onPress: () => {
+            if (late !== null) void send(late.quoteId, true).finally(() => setLate(null));
+          },
+        }}
+        cancelLabel={t('common.cancel')}
+        onCancel={() => setLate(null)}
+        testID="trip.edit.late"
       />
       {/* The snackbar sits above the bottom inset, over the page. */}
       <View
