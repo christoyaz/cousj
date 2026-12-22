@@ -449,6 +449,12 @@ from tests.personas as p,
   (values ('e4300000-0000-4000-8000-000000000002', 'requested', interval '2 days'),
     ('e4300000-0000-4000-8000-000000000003', 'building', interval '1 minute')) as x (id, status, age)
 where p.code = 'U-PAST';
+-- B43 part 2: U-DRV's second export, asked a minute ago and not built yet, which svc.export_account's matrix call takes
+-- (requested to building); like the others it does not count against the day.
+insert into public.data_exports (id, user_id, status, requested_at, next_allowed_at)
+select 'e4300000-0000-4000-8000-000000000004', p.user_id, 'requested', now() - interval '1 minute',
+  now() - interval '1 second'
+from tests.personas as p where p.code = 'U-DRV';
 
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with
