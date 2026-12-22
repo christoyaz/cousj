@@ -2,8 +2,10 @@
 // focus goes), then one line for each seat: the driver sees every rider by full name and the mark, with the result
 // ("6 min after your promise: a late-arrival mark"); a passenger reads their own seat's result ("8 min after the
 // promise"), with no name. Done is the only way out. Fed by props: the host reads the server and holds the open
-// state. Not here yet (owed): Contest (M41), the money line (X6) and Rate (X4), each behind its own step.
+// state. A seat the viewer may contest (M41) carries a text button, "Contest the mark" for the driver and
+// "Something's wrong?" for a passenger. Not here yet (owed): the money line (X6) and Rate (X4), each behind its own step.
 import { tokens } from '@cousj/design-tokens';
+import { tk } from '@cousj/i18n';
 import type { Ref } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -11,10 +13,15 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, StatusStrip } from '../../../ui';
 import { VerifiedBadge } from '../../../ui/VerifiedBadge';
-import type { LineTone, WrapUpView } from '../trip-wrap-up';
+import type { ContestOffer } from '../contest';
+import type { LineTone, WrapUpView, WrapUpViewer } from '../trip-wrap-up';
 import type { WrapUpQuery } from '../useWrapUp';
 
 const REF = 'M40';
+const CONTEST_LINK = {
+  driver: tk('wrapup.contest.driver'),
+  passenger: tk('wrapup.contest.rider'),
+};
 
 export interface WrapUpSheetProps {
   /** What the sheet shows: null while the read is on its way or has failed. */
@@ -25,6 +32,10 @@ export interface WrapUpSheetProps {
   fallbackTitle: string;
   onRetry: () => void;
   onDone: () => void;
+  /** Who reads the sheet: the contest link is worded for the side that contests. */
+  viewer: WrapUpViewer;
+  /** The link of a seat that may be contested was pressed. */
+  onContest: (offer: ContestOffer) => void;
   /** The title's header, where the host moves focus once the sheet is open. */
   titleRef?: Ref<View>;
 }
@@ -55,6 +66,8 @@ export function WrapUpSheet({
   fallbackTitle,
   onRetry,
   onDone,
+  viewer,
+  onContest,
   titleRef,
 }: WrapUpSheetProps) {
   const theme = useAppTheme();
@@ -115,6 +128,14 @@ export function WrapUpSheet({
             </View>
           )}
           <Line tone={seat.line.tone} text={t(seat.line.key, seat.line.params)} />
+          {seat.contest === null ? null : (
+            <AppButton
+              variant="text"
+              label={t(CONTEST_LINK[viewer])}
+              onPress={() => onContest(seat.contest as ContestOffer)}
+              testID="wrapup.contest"
+            />
+          )}
         </View>
       ))}
       <AppButton label={t('common.done')} onPress={onDone} testID="wrapup.done" />

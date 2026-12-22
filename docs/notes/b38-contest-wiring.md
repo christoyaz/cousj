@@ -1,0 +1,23 @@
+# b38-contest-wiring
+
+B38 (DS-10), part 2 of 2: M41 opens from the wrap-up (M40). Notes as built are in 05 M41.
+
+## CHANGELOG
+
+### Added
+
+- B38: the wrap-up offers the contest (M41). A passenger marked absent ("Something's wrong?") or a driver whose
+  passenger said they did not come ("Contest the mark") gives a reason and an optional note; the seat then reads
+  "Under review".
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                            |
+| --------------- | ---- | ------------------------------------------------------------------------ |
+| Tue 22 Dec 2026 | B38  | Cloud thread (Claude Sonnet): the contest link and sheet wired into M40. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                  | Recorded in full                   |
+| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Tue 22 Dec 2026 | B38 | Decided by Claude (design): the two contest links are text buttons (role `button`, 48 dp), not role `link`; the contest sheet is a `ModalSheet` over the wrap-up's `MandatorySheet`, and a sent contest closes it and reads the wrap-up again. The late-arrival contest and the withdraw call stay owed (the server's `late_arrival` is `not_available`). | `docs/notes/b38-contest-wiring.md` |

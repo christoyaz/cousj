@@ -1200,6 +1200,8 @@
   "wrapup.seat.review": "Under review",
   "wrapup.seat.boarded": "Still on board",
   "wrapup.seat.waiting": "Not picked up",
+  "wrapup.contest.driver": "Contest the mark",
+  "wrapup.contest.rider": "Something's wrong?",
   "contest.title": "What happened at the pickup?",
   "contest.window": "You can contest until {{when}}",
   "contest.reasons": "Reason",
