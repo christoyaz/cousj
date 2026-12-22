@@ -126,16 +126,16 @@ describe('ContestSheet', () => {
     expect(screen.queryByRole('radio', { name: 'I came' })).not.toBeOnTheScreen();
   });
 
-  it('warns the driver, before they type, that the passengers on the trip can read the note', async () => {
+  it('tells the driver, before they type, that only they and the moderators can read the note', async () => {
     await render({ subject: 'late_arrival' });
     expect(
-      screen.getByText('The passengers on this trip can read what you write here.'),
+      screen.getByText('Only you and the moderators can read what you write here.'),
     ).toBeOnTheScreen();
   });
 
   it('shows no such warning for a no-show contest', async () => {
     await render();
-    expect(screen.queryByText(/passengers on this trip can read/)).not.toBeOnTheScreen();
+    expect(screen.queryByText(/can read what you write/)).not.toBeOnTheScreen();
   });
 
   it('sends a late reason code', async () => {

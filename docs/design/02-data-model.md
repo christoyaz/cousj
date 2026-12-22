@@ -1359,14 +1359,14 @@ create policy reliability_events_select on public.reliability_events for select 
 | `opened_at`, `updated_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique (booking_id) where status = 'open'` (one open dispute per booking, section 03); `unique (trip_id, subject) where status = 'open' and booking_id is null`; `(status, opened_at) where status = 'open'` (console queue); `(opened_by)`, `(against_user_id)`.
-- **RLS:** SELECT for the opener, the member it is against, the booking's passenger and driver, and (trip-level disputes) the trip's participants: everyone whose mark or money waits sees "under review".
+- **RLS:** SELECT for the opener, the member it is against, the booking's passenger and driver, and (trip-level disputes other than `late_arrival`) the trip's participants: everyone whose mark or money waits sees "under review". *Amended Tue 22 Dec 2026 (B38c part 4, the student's decision):* a `late_arrival` contest carries the driver's reason and free text, so it is read by the driver (the opener) and by staff only; the trip's passengers read no row of it. They still see that the driver's mark is contested and its result through `get_trip_wrap_up` (`late.mark_status`), which holds no text. The member's data export follows the policy (a passenger's export holds no late-arrival contest).
 ```sql
 create policy disputes_select on public.disputes for select to authenticated using (
   opened_by = (select auth.uid()) or against_user_id = (select auth.uid())
   or exists (select 1 from public.bookings b
              where b.id = disputes.booking_id
                and ((select auth.uid()) in (b.passenger_id, b.driver_id)))
-  or (booking_id is null and private.rls_trip_participant(trip_id)));
+  or (booking_id is null and subject <> 'late_arrival' and private.rls_trip_participant(trip_id)));
 ```
 - **Grants:** `select` on every column except `resolved_by` and `resolution_reason`. No DML (`open_contest`, `withdraw_contest`, `admin_resolve_dispute`, the system paths of section 03 BK-13).
 - **Retention:** 12 months after `resolved_at` (section 08 §20.4). **Inventory:** fairness of marks and money · **S** · the parties, staff · membership.
