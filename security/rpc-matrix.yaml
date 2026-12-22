@@ -741,6 +741,21 @@ rpcs:
       pin_not_lat_lng: invalid_input
       pin_outside_lebanon_or_not_1_to_100_km: pin_out_of_area # 04 E11
       more_than_limits_quotes_per_min_a_minute: rate_limited # 03 §4.3
+  begin_edit_quote: # B36 part 3c; 03 §4.3: trip-quote's edit mode calls it with the member's own token
+    call: public.begin_edit_quote('a2800000-0000-4000-8000-000000000001')
+    # The trip's driver only; everyone else, and a missing trip, gets not_found.
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive # 03 §1.2: an active member (onboarding_incomplete)
+      U-SUS: account_inactive # 02 §12.1
+      U-BAN: account_inactive # 02 §12.1
+      svc: '42501'
+    others: not_found
+    rules:
+      not_the_trips_driver: not_found # 03 §1.3
+      trip_not_scheduled: invalid_state
+      more_than_limits_quotes_per_min_a_minute: rate_limited # shared with begin_trip_quote
   begin_insert_quote: # B15 part 5a; 03 §3.7, §4.3: trip-quote's insert mode calls it with the member's own token
     call: public.begin_insert_quote('a3100000-0000-4000-8000-000000000001')
     # The trip's driver only (#216: an insert quote's requester is the driver); everyone else is not_found.
@@ -1702,7 +1717,7 @@ rpcs:
     rules:
       not_a_json_object: invalid_input
       an_unknown_key: invalid_input # a traffic value or a price is never stored (04 PV-3; X3 adds its own)
-      a_mode_other_than_publish_insert_or_invite: invalid_input # edit and recompute come with their steps (B36)
+      a_mode_other_than_publish_insert_or_invite: invalid_input # edit has svc.store_edit_quote (B36); recompute comes with its step
       an_invite_quote_naming_a_request_or_no_open_pin_of_the_trip: invalid_input # B32 part 4; 70-invite-quote
       a_missing_or_mistyped_field: invalid_input
       a_negative_distance_or_duration: invalid_input
@@ -1756,6 +1771,39 @@ rpcs:
       campus_closed_missing_or_null: not_found
       pin_not_lat_lng: invalid_input
       departure_missing_or_infinite: invalid_input
+  svc.edit_quote_context: # B36 part 3c; 03 §4.3: trip-quote's edit read with the service key
+    call: svc.edit_quote_context('a2800000-0000-4000-8000-000000000001', '2030-01-07T05:30:00Z')
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      trip_missing: not_found
+      trip_not_scheduled: invalid_state
+      departure_missing: invalid_input # quote_context's rule
+  svc.store_edit_quote: # B36 part 3c; 03 §4.3: an edit quote stored with the service key (40-edit-quote proves the rules)
+    call: >-
+      svc.store_edit_quote((select jsonb_build_object('mode', 'edit', 'trip_id', x.c ->> 'trip_id',
+      'route_version', x.c -> 'route_version', 'requested_by', :U-DRV, 'inputs_hash', repeat('0', 64),
+      'stops', (select jsonb_agg(jsonb_build_object('seq', (s ->> 'seq')::integer, 'kind', s -> 'kind',
+      'stop_id', s -> 'id', 'point', s -> 'point', 'label', s -> 'label', 'eta_at', s -> 'planned_eta_at')
+      || case when (s ->> 'seq')::integer > 0 then '{"leg_distance_m": 10000, "leg_duration_s": 600}'::jsonb else '{}'::jsonb end
+      order by (s ->> 'seq')::integer) from jsonb_array_elements(x.c -> 'stops') as s),
+      'route_line', '{"type": "LineString", "coordinates": [[35.6267, 33.9817], [35.5, 33.88]]}'::jsonb,
+      'distance_m', 20300, 'duration_s', 1320, 'detour_m', 0, 'detour_s', 0, 'provider', 'osrm')
+      from (select svc.edit_quote_context('a2800000-0000-4000-8000-000000000001', '2030-01-07T05:30:00Z') as c) as x))
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501' # every member: no usage on schema svc (03 §1.1)
+    rules:
+      not_a_json_object: invalid_input
+      an_unknown_key_or_a_mode_other_than_edit: invalid_input
+      a_missing_or_mistyped_field: invalid_input
+      a_stale_route_version_or_a_requester_who_is_not_the_trips_driver: invalid_input
+      stops_not_the_trips_live_ones_in_order_each_at_its_own_point: invalid_input
+      route_line_not_a_geojson_linestring_of_2_to_10000_points: invalid_input
+      trip_not_scheduled: invalid_state
   svc.insert_quote_context: # B15 part 5a; 03 §4.3: trip-quote's insert read with the service key
     call: svc.insert_quote_context('a3100000-0000-4000-8000-000000000001')
     allow: [svc]
