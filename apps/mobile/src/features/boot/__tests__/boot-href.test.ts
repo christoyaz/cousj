@@ -145,11 +145,27 @@ describe('isAllowed: the guards of 05 §3.1', () => {
       '/driver',
       '/settings/about',
       '/no-such-page',
+      // M06b: "Before you start" leads an active member to About you, which saves through update_my_profile
+      // (an active member only), so the gate lets an active member stay on it.
+      '/about-you',
     ]) {
       expect([path, isAllowed(active, path)]).toEqual([path, true]);
     }
-    for (const path of ['/welcome', '/update-required', '/restricted', '/charter', '/about-you']) {
+    for (const path of ['/welcome', '/update-required', '/restricted', '/charter']) {
       expect([path, isAllowed(active, path)]).toEqual([path, false]);
+    }
+  });
+
+  it('About you is open to needsOnboarding and active only: no other state may stay on it', () => {
+    for (const state of [
+      signedOut,
+      updateVersion,
+      updateMaintenance,
+      suspended,
+      banned,
+      unreachable,
+    ]) {
+      expect(['/about-you', isAllowed(state, '/about-you')]).toEqual(['/about-you', false]);
     }
   });
 

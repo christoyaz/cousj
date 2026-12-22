@@ -3,6 +3,7 @@
 // server publishes, and Continue leaves for the index. The Supabase client is a fake; the legal texts are
 // fixture placeholders, not real wording.
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import AboutYou from '../app/(onboarding)/about-you';
 import Charter from '../app/(onboarding)/charter';
 import RootLayout from '../app/_layout';
 import { config, fakeBootClient, present } from '../features/boot/__tests__/boot-fakes';
@@ -23,6 +24,9 @@ const ok = (data: unknown): Answer => ({ data, error: null, status: 200 });
 
 // The server's first run: confirm_age_18 ends it, so the account state read after it is onboarded.
 let mockOnboarded = false;
+// What get_my_profile says the member holds, which decides whether M06b shows (S0-124b).
+let mockHolds = false;
+const CAMPUS_ID = '7c000000-0000-4000-8000-000000000001';
 
 function mockAnswer(name: string, args: { p_kind?: string; p_version?: string } = {}): Answer {
   switch (name) {
@@ -53,6 +57,19 @@ function mockAnswer(name: string, args: { p_kind?: string; p_version?: string } 
       });
     case 'accept_legal_document':
       return ok({ kind: args.p_kind, version: args.p_version, onboarded: false });
+    case 'get_my_profile':
+      return ok({
+        id: '5b000000-0000-4000-8000-000000000001',
+        first_name: 'Yara',
+        last_name: 'Rizk',
+        email: 'yara.rizk@net.demo.usj.test',
+        verified: false,
+        faculty: mockHolds ? { code: 'FTEST', name: 'Faculty of Testing' } : null,
+        home_campus_id: mockHolds ? CAMPUS_ID : null,
+        is_demo: false,
+      });
+    case 'list_faculties':
+      return ok([{ code: 'FTEST', name: 'Faculty of Testing', kind: 'faculty', campus_id: null }]);
     case 'confirm_age_18':
       mockOnboarded = true;
       return ok({ age_confirmed: true, onboarded: true });
@@ -68,6 +85,29 @@ jest.mock('../lib/supabase', () => ({
     rpc: (name: string, args?: { p_kind?: string; p_version?: string }) => ({
       abortSignal: () => Promise.resolve(mockAnswer(name, args)),
     }),
+    // The campuses are a table read: select, eq, order, then the abort signal.
+    from: () => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        order: () => chain,
+        abortSignal: () =>
+          Promise.resolve(
+            ok([
+              {
+                id: CAMPUS_ID,
+                code: 'CTA',
+                name: 'Campus One',
+                short_name: 'One',
+                aliases: [],
+                address: 'Fixture road',
+                sort: 1,
+              },
+            ]),
+          ),
+      };
+      return chain;
+    },
     auth: { ...mockGateAuth, signOut: () => Promise.resolve({ error: null }) },
   }),
 }));
@@ -76,30 +116,59 @@ function Home() {
   return null;
 }
 
+const ROUTES = {
+  _layout: RootLayout,
+  index: Home,
+  '(onboarding)/charter': Charter,
+  '(onboarding)/about-you': AboutYou,
+};
+
+/** M06 from its first screen to the press of Continue, on the real boot gate. */
+async function acceptCharter() {
+  // Research 13's trap: in SDK 57, renderRouter returns React Native Testing Library 14's render
+  // promise with expo-router's helpers (getPathname) attached to it, so keep it and await it.
+  const rendered = renderRouter(ROUTES, { initialUrl: '/charter' });
+  await Promise.resolve(rendered);
+  expect(await screen.findByRole('header', { name: 'Before you start' })).toBeOnTheScreen();
+  expect(screen.getByText('Fixture charter v1')).toBeOnTheScreen();
+  expect(rendered.getPathname()).toBe('/charter');
+  await fireEvent.press(
+    screen.getByRole('checkbox', { name: 'I accept the terms and conditions' }),
+  );
+  await fireEvent.press(screen.getByRole('checkbox', { name: "I'm 18 or older" }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  // Wrapped: an async function would otherwise await the render promise and drop its router helpers.
+  return { rendered };
+}
+
+beforeEach(() => {
+  mockOnboarded = false;
+  mockHolds = false;
+});
+
 describe('the charter route (05 §3.2, M06)', () => {
-  it("'/charter' opens M06 with the published text, and Continue goes to the index", async () => {
-    // Research 13's trap: in SDK 57, renderRouter returns React Native Testing Library 14's render
-    // promise with expo-router's helpers (getPathname) attached to it, so keep it and await it.
-    const rendered = renderRouter(
-      { _layout: RootLayout, index: Home, '(onboarding)/charter': Charter },
-      { initialUrl: '/charter' },
-    );
-    await Promise.resolve(rendered);
-    expect(await screen.findByRole('header', { name: 'Before you start' })).toBeOnTheScreen();
-    expect(screen.getByText('Fixture charter v1')).toBeOnTheScreen();
-    expect(rendered.getPathname()).toBe('/charter');
-    await fireEvent.press(
-      screen.getByRole('checkbox', { name: 'I accept the terms and conditions' }),
-    );
-    await fireEvent.press(screen.getByRole('checkbox', { name: "I'm 18 or older" }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  it('Continue leads a member with no faculty or campus to About you, and the gate lets them stay (M06b)', async () => {
+    const { rendered } = await acceptCharter();
+    await waitFor(() => expect(rendered.getPathname()).toBe('/about-you'));
+    expect(await screen.findByRole('header', { name: 'About you' })).toBeOnTheScreen();
+    // And it stays there: the gate, run again, lets an active member stay on About you and no longer sends
+    // them back to M06. renderRouter turns on Jest's fake timers (expo/expo#46864), so time is advanced.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(100);
+    });
+    expect(rendered.getPathname()).toBe('/about-you');
+    expect(screen.queryByRole('header', { name: 'Before you start' })).toBeNull();
+  });
+
+  it('a member whose profile holds both goes on to the index: About you skips itself', async () => {
+    mockHolds = true;
+    const { rendered } = await acceptCharter();
     await waitFor(() => expect(rendered.getPathname()).toBe('/'));
-    // And it stays there: the gate, run again, no longer sends the member back to M06. renderRouter turns on
-    // Jest's fake timers (expo/expo#46864), so time is advanced, not waited.
     await act(async () => {
       await jest.advanceTimersByTimeAsync(100);
     });
     expect(rendered.getPathname()).toBe('/');
     expect(screen.queryByRole('header', { name: 'Before you start' })).toBeNull();
+    expect(screen.queryByRole('header', { name: 'About you' })).toBeNull();
   });
 });
