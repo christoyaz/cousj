@@ -14,6 +14,7 @@ import { useAppTheme } from '../../../theme/theme';
 import { ErrorState } from '../../../ui';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { endLiveSharing } from '../../live/live-start';
+import { useLiveCar } from '../../live/useLiveCar';
 import { driverDay } from '../trip-day-driver';
 import { passengerDay } from '../trip-day-passenger';
 import { useNow } from '../useNow';
@@ -39,12 +40,17 @@ function PassengerDayRoute({ trip, onChanged }: { trip: PassengerDayPage; onChan
     trip.myBooking.status,
     trip,
   );
+  // The driver's live car while the trip is under way; the session is read again each time the trip is (trip.updated,
+  // roster.changed and a return into view all read it), so the trip object is the key.
+  const live = passengerDay(trip, now).status === 'live';
+  const car = useLiveCar(tripId, live, trip);
   return (
     <PassengerDayScreen
       trip={trip}
       now={now}
       actions={actions}
       pickupCode={pickupCode}
+      car={car}
       onBack={() => router.back()}
       onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
       onMessage={(conversationId) =>

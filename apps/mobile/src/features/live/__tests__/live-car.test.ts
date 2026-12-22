@@ -1,0 +1,234 @@
+// The passenger's live car (B38a; 04 §5.7; 05 M36): what the app knows of the driver's car, the status line it
+// makes, and the one watcher per trip. Staleness counts from the time a position was RECEIVED here, never from the
+// driver's own `ts`; an end clears the car; the session row is read again while no session shows.
+import type { LiveWatch, LiveWatchHandlers } from '@cousj/api-client';
+import type { LivePos } from '@cousj/schemas';
+import {
+  INITIAL_LIVE_CAR,
+  NOT_SHARED_AFTER_MS,
+  STALE_AFTER_MS,
+  acquireLiveCar,
+  liveCarView,
+  setLiveCarDeps,
+  withPos,
+  withSession,
+  type LiveCarState,
+} from '../live-car';
+
+const POS: LivePos = {
+  v: 2,
+  seq: 1,
+  // the driver's own clock: nothing below may depend on it
+  ts: 1_000,
+  status: 'moving',
+  lat: 33.9,
+  lng: 35.4,
+  acc: 10,
+  hdg: 90,
+  eta: { stops: [], src: 'model' },
+};
+const STARTING: LivePos = {
+  v: 2,
+  seq: 0,
+  ts: 900,
+  status: 'starting',
+  eta: { stops: [], src: 'model' },
+};
+const ACTIVE = { status: 'active' } as const;
+const NONE = { status: 'none' } as const;
+const T0 = 1_000_000;
+
+describe('liveCarView', () => {
+  it('shows "live" and no car before anything is known', () => {
+    expect(liveCarView(INITIAL_LIVE_CAR, T0)).toEqual({ marker: null, line: { kind: 'live' } });
+  });
+
+  it('shows no car while the driver is starting (no coordinate), but a session', () => {
+    const state = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), STARTING, T0);
+    expect(liveCarView(state, T0 + 1000)).toEqual({ marker: null, line: { kind: 'live' } });
+  });
+
+  it('draws the car where the last position put it, fresh until 45 s after it arrived', () => {
+    const state = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
+    expect(liveCarView(state, T0 + STALE_AFTER_MS - 1)).toEqual({
+      marker: { lat: 33.9, lng: 35.4, stale: false },
+      line: { kind: 'live' },
+    });
+  });
+
+  it('greys the car and counts the line up from the time the position ARRIVED, not the driver ts', () => {
+    const state = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
+    expect(liveCarView(state, T0 + STALE_AFTER_MS)).toEqual({
+      marker: { lat: 33.9, lng: 35.4, stale: true },
+      line: { kind: 'stale', elapsedMs: STALE_AFTER_MS },
+    });
+    expect(liveCarView(state, T0 + 200_000).line).toEqual({ kind: 'stale', elapsedMs: 200_000 });
+  });
+
+  it('a starting position after a moving one keeps the last point, and restarts the silence', () => {
+    const moving = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
+    const state = withPos(moving, STARTING, T0 + 40_000);
+    // the car's own point is as old as the position that carried it; the line counts from the last message
+    expect(liveCarView(state, T0 + 50_000)).toEqual({
+      marker: { lat: 33.9, lng: 35.4, stale: true },
+      line: { kind: 'live' },
+    });
+  });
+
+  it('never says "last position" before any position arrived, however long the session is silent', () => {
+    const state = withSession(INITIAL_LIVE_CAR, ACTIVE, T0);
+    expect(liveCarView(state, T0 + 600_000).line).toEqual({ kind: 'live' });
+  });
+
+  it('says "Sharing ended" and draws no car once the row shows no session after one', () => {
+    const live = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
+    const ended = withSession(live, NONE, T0 + 5000);
+    expect(liveCarView(ended, T0 + 5000)).toEqual({ marker: null, line: { kind: 'ended' } });
+  });
+
+  it('says "not shared" only after a session was never seen for 30 s of a running trip', () => {
+    const none = withSession(INITIAL_LIVE_CAR, NONE, T0);
+    expect(liveCarView(none, T0 + NOT_SHARED_AFTER_MS - 1).line).toEqual({ kind: 'live' });
+    expect(liveCarView(none, T0 + NOT_SHARED_AFTER_MS).line).toEqual({ kind: 'notShared' });
+    // a second read that finds none again does not restart the clock
+    const again = withSession(none, NONE, T0 + 20_000);
+    expect(liveCarView(again, T0 + NOT_SHARED_AFTER_MS).line).toEqual({ kind: 'notShared' });
+  });
+
+  it('a session that shows after a first empty read cancels "not shared"', () => {
+    const state = withSession(withSession(INITIAL_LIVE_CAR, NONE, T0), ACTIVE, T0 + 20_000);
+    expect(liveCarView(state, T0 + 60_000).line).toEqual({ kind: 'live' });
+  });
+
+  it('keeps the car across a roster change (a new session read as active again)', () => {
+    const live = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
+    expect(withSession(live, ACTIVE, T0 + 1000)).toBe(live);
+  });
+});
+
+describe('withPos and withSession hand back the same object when nothing changed', () => {
+  it('an empty read of an empty row', () => {
+    const none: LiveCarState = withSession(INITIAL_LIVE_CAR, NONE, T0);
+    expect(withSession(none, NONE, T0 + 1)).toBe(none);
+  });
+});
+
+describe('the shared watcher', () => {
+  interface Made {
+    tripId: string;
+    handlers: LiveWatchHandlers;
+    refresh: jest.Mock;
+    close: jest.Mock;
+  }
+  let made: Made[];
+  let clock: number;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    made = [];
+    clock = T0;
+    setLiveCarDeps({
+      watch: (tripId, handlers) => {
+        const one: Made = { tripId, handlers, refresh: jest.fn(), close: jest.fn() };
+        made.push(one);
+        const watch: LiveWatch = { refresh: one.refresh, close: one.close };
+        return watch;
+      },
+      now: () => clock,
+    });
+  });
+  afterEach(() => {
+    setLiveCarDeps();
+    jest.useRealTimers();
+  });
+
+  it('makes one watcher per trip however many ask, and closes it with the last release', () => {
+    const a = acquireLiveCar('trip-1');
+    const b = acquireLiveCar('trip-1');
+    expect(made).toHaveLength(1);
+    a.release();
+    expect(made[0]?.close).not.toHaveBeenCalled();
+    b.release();
+    expect(made[0]?.close).toHaveBeenCalledTimes(1);
+    // a release twice is one
+    b.release();
+    expect(made[0]?.close).toHaveBeenCalledTimes(1);
+    // the next screen makes a new watcher
+    acquireLiveCar('trip-1').release();
+    expect(made).toHaveLength(2);
+  });
+
+  it('keeps two trips apart', () => {
+    const a = acquireLiveCar('trip-1');
+    const b = acquireLiveCar('trip-2');
+    expect(made.map((m) => m.tripId)).toEqual(['trip-1', 'trip-2']);
+    a.release();
+    expect(made[1]?.close).not.toHaveBeenCalled();
+    b.release();
+  });
+
+  it('tells every listener each position and session, with the time it arrived here', () => {
+    const handle = acquireLiveCar('trip-1');
+    const seen: LiveCarState[] = [];
+    handle.subscribe((s) => seen.push(s));
+    made[0]?.handlers.onSession({ status: 'active', sessionId: 's' });
+    clock = T0 + 7000;
+    made[0]?.handlers.onPos(POS);
+    expect(seen).toHaveLength(2);
+    expect(handle.state().car).toEqual({ lat: 33.9, lng: 35.4, at: T0 + 7000 });
+    expect(handle.state().session).toBe('active');
+    handle.release();
+  });
+
+  it('stops telling a listener that unsubscribed', () => {
+    const handle = acquireLiveCar('trip-1');
+    const seen: LiveCarState[] = [];
+    const off = handle.subscribe((s) => seen.push(s));
+    off();
+    made[0]?.handlers.onPos(POS);
+    expect(seen).toHaveLength(0);
+    handle.release();
+  });
+
+  it('reads the row again every 10 s while no session shows, then every 30 s after the first minute', () => {
+    const handle = acquireLiveCar('trip-1');
+    const refresh = made[0]?.refresh;
+    jest.advanceTimersByTime(9_999);
+    expect(refresh).not.toHaveBeenCalled();
+    clock += 10_000;
+    jest.advanceTimersByTime(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    // past the first minute the pace is 30 s
+    clock = T0 + 61_000;
+    jest.advanceTimersByTime(10_000);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    jest.advanceTimersByTime(10_000);
+    jest.advanceTimersByTime(10_000);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    jest.advanceTimersByTime(10_000);
+    expect(refresh).toHaveBeenCalledTimes(3);
+    handle.release();
+  });
+
+  it('does not read on its own pace while a session shows, and stops for good on release', () => {
+    const handle = acquireLiveCar('trip-1');
+    made[0]?.handlers.onSession({ status: 'active', sessionId: 's' });
+    jest.advanceTimersByTime(60_000);
+    expect(made[0]?.refresh).not.toHaveBeenCalled();
+    handle.release();
+    made[0]?.refresh.mockClear();
+    jest.advanceTimersByTime(120_000);
+    expect(made[0]?.refresh).not.toHaveBeenCalled();
+  });
+
+  it('a handle that was released no longer refreshes the shared watcher', () => {
+    const a = acquireLiveCar('trip-1');
+    const b = acquireLiveCar('trip-1');
+    a.release();
+    a.refresh();
+    expect(made[0]?.refresh).not.toHaveBeenCalled();
+    b.refresh();
+    expect(made[0]?.refresh).toHaveBeenCalledTimes(1);
+    b.release();
+  });
+});
