@@ -278,7 +278,7 @@ update public.app_settings set value = '2' where key = 'limits.exports_per_day';
 select is(pg_temp.request('U-PIN') ->> 'status', 'preparing', 'with the limit at two, a second export is asked');
 select is(pg_temp.request('U-PIN') -> 'detail' -> 'limit', '2'::jsonb, 'and a third is refused with the limit of two');
 
--- rule account_deleting: account_inactive, for the member's calls and for the build.
+-- rule account_deleting: account_inactive, for the member's calls (svc.export_account, part 2, will refuse it too).
 select pg_temp.request('U-CXL') as v \gset cxl_
 update public.profile_private set account_status = 'deleting' where user_id = pg_temp.uid('U-CXL');
 select is(pg_temp.request('U-CXL') ->> 'message', 'account_inactive', 'a deleting account asks no export');
