@@ -84,7 +84,7 @@ export interface RouteMapProps {
   /** A tap on an area's badge or disc: the area's id. */
   onSelectArea?: (id: string) => void;
   /**
-   * The driver's live car (M36, B38a): the topmost layer of the map (its source is mounted last), grey when stale. The frame never follows it
+   * The driver's live car (M36, B38a): grey when stale. Its source is mounted last, so it draws above the rest; a source that first mounts after it (a preview, a pin, a badge) would draw above it. The frame never follows it
    * (a frame that moved with every position would fight the passenger's own panning). Left out, none is drawn.
    * Pass a memoized object: a new one each render rebuilds the source.
    */
