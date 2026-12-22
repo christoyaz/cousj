@@ -82,17 +82,17 @@ describe('liveCarView', () => {
   });
 
   // the thresholds are the design's own numbers (04 §5.7: 45 s; a roster change's restart takes up to 15 s), pinned here
-  it('keeps the thresholds at 45 s, 30 s and 20 s', () => {
-    expect([STALE_AFTER_MS, NOT_SHARED_AFTER_MS, ENDED_AFTER_MS]).toEqual([45_000, 30_000, 20_000]);
+  it('keeps the thresholds at 45 s, 30 s and 30 s', () => {
+    expect([STALE_AFTER_MS, NOT_SHARED_AFTER_MS, ENDED_AFTER_MS]).toEqual([45_000, 30_000, 30_000]);
   });
 
-  it('says "Sharing ended" only after 20 s without a session, and draws no car from the first second', () => {
+  it('says "Sharing ended" only after 30 s without a session, and draws no car from the first second', () => {
     const live = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
     const gone = withSession(live, NONE, T0 + 5000);
     // a roster change ends the session for a moment: no car, and no false end
     expect(liveCarView(gone, T0 + 5000)).toEqual({ marker: null, line: { kind: 'live' } });
-    expect(liveCarView(gone, T0 + 5000 + 19_999)).toEqual({ marker: null, line: { kind: 'live' } });
-    expect(liveCarView(gone, T0 + 5000 + 20_000)).toEqual({
+    expect(liveCarView(gone, T0 + 5000 + 29_999)).toEqual({ marker: null, line: { kind: 'live' } });
+    expect(liveCarView(gone, T0 + 5000 + 30_000)).toEqual({
       marker: null,
       line: { kind: 'ended' },
     });

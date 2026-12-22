@@ -20,9 +20,9 @@ export const NOT_SHARED_AFTER_MS = 30_000;
 /**
  * A session that was seen and then is gone reads "Sharing ended" only after this long: a roster change (a seat
  * cancelled, a passenger dropped off) ends the session at once and the driver's app starts the next one a few
- * seconds later (its start call may take up to 15 s), and that is no end.
+ * seconds later (its start call may take up to 15 s, and the next read is up to 10 s on), and that is no end.
  */
-export const ENDED_AFTER_MS = 20_000;
+export const ENDED_AFTER_MS = 30_000;
 /** While no session is seen the row is read again this often, for the first minute, then at the slow pace. */
 const POLL_FAST_MS = 10_000;
 const POLL_SLOW_MS = 30_000;

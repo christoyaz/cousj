@@ -254,6 +254,16 @@ describe('TripDayRoute for a booked passenger', () => {
       expect(mockCarCalls.at(-1)?.readKey).toBe(mockTrip);
     });
 
+    it.each(['confirmed', 'boarded'])(
+      'watches for a seat that is %s, the passenger who needs the car most among them',
+      async (status) => {
+        mockNow = at('07:50');
+        mockTrip = page({ status: 'in_progress' }, { status });
+        await renderWithI18n(<TripDayRoute />);
+        await waitFor(() => expect(mockCarCalls.at(-1)?.enabled).toBe(true));
+      },
+    );
+
     it.each(['no_show', 'driver_no_show', 'disputed'])(
       'does not watch for a seat that is %s (the server shows it no session)',
       async (status) => {
