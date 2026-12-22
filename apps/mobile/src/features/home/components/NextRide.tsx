@@ -113,6 +113,7 @@ export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: Next
             ) : status === 'live' ? (
               <View
                 accessible
+                accessibilityLiveRegion="polite"
                 testID="home.nextRide.status"
                 style={{
                   flexDirection: 'row',
