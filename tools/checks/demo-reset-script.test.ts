@@ -17,8 +17,12 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { read, repoRoot } from './lib/repo.ts';
+
+// Every test starts bash scripts and some start node: under the CI's load (the whole tools suite runs at once) one of
+// them took 5.6 s against vitest's 5 s default (run 51150103600; the same test takes about 1 s alone).
+vi.setConfig({ testTimeout: 60_000 });
 
 const SCRIPT = join(repoRoot, 'infra/scripts/demo-reset.sh');
 const DOMAIN = 'cousj-staging.duckdns.org';
