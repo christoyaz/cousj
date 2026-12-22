@@ -1,5 +1,5 @@
 import type { HomeOccurrence } from '@cousj/api-client';
-import { OPEN_TRIP_DAY_LEAD_MS, opensTripDay } from '../trip-day-entry';
+import { OPEN_TRIP_DAY_LEAD_MS, opensTripDay, rideStatusLine } from '../trip-day-entry';
 
 const DEPARTS = '2026-12-21T07:25:00+00:00';
 const departs = new Date(DEPARTS).getTime();
@@ -62,5 +62,36 @@ describe('opensTripDay (05 M11, S0-86: from T−60 the card offers Open trip day
 
   it('is closed on an unreadable departure', () => {
     expect(opensTripDay({ ...riding, departsAt: 'soon' }, new Date(departs))).toBe(false);
+  });
+});
+
+describe('rideStatusLine (05 M11 S0-86, 05 §4.3: from T−60 "Ride hasn\'t started yet", then "On the way · live")', () => {
+  const from = new Date(departs - OPEN_TRIP_DAY_LEAD_MS);
+  const seat = { ...riding, driverStartedAt: null as string | null };
+
+  it('is none before T−60, pending from T−60 until the driver taps Start trip, live once the tap is read', () => {
+    expect(rideStatusLine(seat, new Date(from.getTime() - 1000))).toBe('none');
+    expect(rideStatusLine(seat, from)).toBe('pending');
+    expect(rideStatusLine(seat, new Date(departs + 120_000))).toBe('pending');
+    const started = { ...seat, driverStartedAt: '2026-12-21T07:24:50+00:00' };
+    expect(rideStatusLine(started, from)).toBe('live');
+  });
+
+  it('stays pending when the clock started the trip but the driver has not tapped Start trip', () => {
+    expect(rideStatusLine({ ...seat, tripStatus: 'in_progress' }, new Date(departs + 60_000))).toBe(
+      'pending',
+    );
+  });
+
+  it('is none for the driver, for a trip that has arrived and for a seat that is not live', () => {
+    expect(rideStatusLine({ ...driving, driverStartedAt: null }, from)).toBe('none');
+    expect(
+      rideStatusLine(
+        { ...seat, tripStatus: 'arrived', driverStartedAt: '2026-12-21T07:24:50+00:00' },
+        from,
+      ),
+    ).toBe('none');
+    expect(rideStatusLine({ ...seat, status: 'cancelled_by_driver' }, from)).toBe('none');
+    expect(rideStatusLine({ ...seat, tripStatus: 'cancelled' }, from)).toBe('none');
   });
 });
