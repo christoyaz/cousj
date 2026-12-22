@@ -1,6 +1,7 @@
 // M26's sheet for a passenger before a seat is booked (05 M26, §4.9; S0-66, S0-67, S0-95, S0-110; B31): the
 // title line (the day and the campus, "Mon 12 Oct · To CST Mar Roukoz"), then, once a request is sent, the
-// strip "Request pending" with no time (booked: "You're booked", B38), then the trip card's first line and its driver row (the card's
+// strip "Request pending" with no time (booked: "You're booked", B38; once the driver changed the trip and the
+// passenger has not reviewed it, "Departure moved: 07:25 → 07:35" over "Keep your seat or cancel for free" with Review, B36), then the trip card's first line and its driver row (the card's
 // sheet form), and the ActionBar with the viewer's one action: "Request a seat" for a prospect (it opens
 // M27), "Withdraw request", outlined as drawn, for a requester. It takes typed props and calls no server;
 // the map, the three heights and the stop list come with their own parts (B14b, B27).
@@ -9,6 +10,7 @@ import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
+import { formatTime } from '../../../lib/time';
 import { ActionBar, AppText, StatusStrip, TripCard, type TripCardProps } from '../../../ui';
 import { tripDay } from '../trip-day';
 
@@ -25,7 +27,17 @@ export type TripDetailViewer =
    * A booked passenger (B38): the seat's state. A confirmed seat can be cancelled (M31, B36) when the page gives
    * `onCancel`; a boarded or finished seat has no action here (the trip-day screen, M36, brings its own).
    */
-  | { role: 'booked'; status: SeatStatus; onCancel?: () => void };
+  | {
+      role: 'booked';
+      status: SeatStatus;
+      onCancel?: () => void;
+      /**
+       * The driver's change the passenger has not reviewed (05 M26 strip, S0-67; M32): the departure's old and new
+       * times when it moved (null when only something else changed), and the strip's Review, which the page opens M32
+       * with. The strip takes the place of "You're booked".
+       */
+      change?: { moved: { old: Date; new: Date } | null; onReview: () => void };
+    };
 
 export interface TripDetailSheetProps {
   /** The trip as the card shows it, with its departure for the title's day. */
@@ -62,9 +74,10 @@ export function TripDetailSheet({ trip, viewer, now, onDriverPress }: TripDetail
               variant: 'tertiary' as const,
             }
           : null;
+  const change = viewer.role === 'booked' ? viewer.change : undefined;
   // Nothing for a no-show or a dispute, whose words come with B39.
   const bookedStrip =
-    viewer.role !== 'booked'
+    viewer.role !== 'booked' || change !== undefined
       ? undefined
       : viewer.status === 'confirmed'
         ? t('trip.state.booked')
@@ -93,6 +106,23 @@ export function TripDetailSheet({ trip, viewer, now, onDriverPress }: TripDetail
           <StatusStrip kind="info" icon="time" text={t('trip.state.requestPending')} />
         ) : null}
         {bookedStrip === undefined ? null : <StatusStrip kind="info" text={bookedStrip} />}
+        {change === undefined ? null : (
+          <StatusStrip
+            kind="warning"
+            text={
+              change.moved === null
+                ? t('trip.state.tripChanged')
+                : t('trip.state.departureMoved', {
+                    old: formatTime(change.moved.old),
+                    new: formatTime(change.moved.new),
+                  })
+            }
+            detail={t('trip.state.changeDetail')}
+            onPress={change.onReview}
+            action="review"
+            testID="trip.change"
+          />
+        )}
       </View>
       <TripCard {...trip} onDriverPress={onDriverPress} testID="trip.card" />
       {primary === null ? null : <ActionBar primary={primary} testID="trip.action" />}
