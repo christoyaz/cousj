@@ -58,6 +58,7 @@ const LATE_MARK = tk('wrapup.late.mark');
 const LATE_DRIVER = tk('wrapup.late.driver');
 const LATE_RIDER = tk('wrapup.late.rider');
 const LATE_REVIEW = tk('wrapup.late.review');
+const LATE_RIDER_REVIEW = tk('wrapup.late.riderReview');
 const NO_SHOW = {
   driver: tk('wrapup.seat.noShow.driver'),
   passenger: tk('wrapup.seat.noShow.rider'),
@@ -83,8 +84,13 @@ function lateLine(
 ): WrapUpLine {
   if (!late.mark && late.minutes <= GRACE_MINUTES) return { key: ON_TIME, tone: 'ok' };
   const params = { n: late.minutes };
-  if (viewer === 'passenger')
+  if (viewer === 'passenger') {
+    // The mark is the driver's, and so is the contest's text: the passenger only learns that it is contested.
+    // Once decided, the mark either stands (the plain line) or is voided (the read leaves the mark out).
+    if (late.mark && late.markStatus === 'disputed')
+      return { key: LATE_RIDER_REVIEW, params, tone: 'late' };
     return { key: LATE_RIDER, params, tone: late.mark ? 'late' : 'neutral' };
+  }
   if (late.mark && (contested || late.markStatus === 'disputed')) {
     return { key: LATE_REVIEW, params, tone: 'late' };
   }
