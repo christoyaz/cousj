@@ -2,7 +2,7 @@
 // a stub Docker, so no database, network or real host is touched. What it guards: it works on staging only and takes
 // nothing but `reset` or `check`; it stops, changing nothing, on every precondition that fails; the SQL it builds is the
 // real one (the stub runs the real tools/seed/seed.ts); the wipe and the load go to psql as ONE transaction that ends in
-// a commit (reset) or a rollback (check); and a failure of either step is reported as leaving the database as it was.
+// a commit (reset) or a rollback (check); and a failure of either step is reported, with what is and is not known about the database.
 import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
@@ -134,18 +134,47 @@ describe('demo-reset.sh refuses what is not the staging host', () => {
   });
 
   it('refuses an issuer that is not the host realm, or a domain that is not a plain host name', () => {
-    for (const values of [
-      { KEYCLOAK_ISSUER_URL: 'https://idp.example.test/realms/usj-dev' },
-      { KEYCLOAK_ISSUER_URL: `http://idp.${DOMAIN}/realms/usj-dev` },
-      { KEYCLOAK_ISSUER_URL: `https://idp.${DOMAIN}/realms/other` },
-      { PUBLIC_BASE_DOMAIN: "x';drop.test" },
-    ]) {
+    for (const [values, message] of [
+      [
+        { KEYCLOAK_ISSUER_URL: 'https://idp.example.test/realms/usj-dev' },
+        /KEYCLOAK_ISSUER_URL must be/,
+      ],
+      [
+        { KEYCLOAK_ISSUER_URL: `http://idp.${DOMAIN}/realms/usj-dev` },
+        /KEYCLOAK_ISSUER_URL must be/,
+      ],
+      [
+        { KEYCLOAK_ISSUER_URL: `https://idp.${DOMAIN}/realms/other` },
+        /KEYCLOAK_ISSUER_URL must be/,
+      ],
+      [
+        {
+          PUBLIC_BASE_DOMAIN: 'UPPER.test',
+          KEYCLOAK_ISSUER_URL: 'https://idp.UPPER.test/realms/usj-dev',
+        },
+        /not a plain host name/,
+      ],
+      [
+        { PUBLIC_BASE_DOMAIN: 'nodot', KEYCLOAK_ISSUER_URL: 'https://idp.nodot/realms/usj-dev' },
+        /not a plain host name/,
+      ],
+      // a second APP_ENV line: the environment file is not in the strict subset
+      [{ ZZ_EXTRA: 'a\nAPP_ENV=production' }, /strict subset/],
+    ] as const) {
       const h = host(values);
       const run = h.run();
-      expect(run.status).not.toBe(0);
+      expect(run.status, JSON.stringify(values)).not.toBe(0);
+      expect(run.out).toMatch(message);
       expect(run.out).toMatch(NOTHING_CHANGED);
       expect(h.calls()).toBe('');
     }
+  });
+
+  it('does not echo the value of APP_ENV when it refuses', () => {
+    const h = host({ APP_ENV: 'fictitious-secret-123' });
+    const run = h.run();
+    expect(run.status).not.toBe(0);
+    expect(run.out).not.toContain('fictitious-secret-123');
   });
 
   it('takes only `reset` or `check`: no other word, option or second argument', () => {
@@ -189,26 +218,33 @@ describe('demo-reset.sh refuses what is not the staging host', () => {
     expect(run.status).not.toBe(0);
     expect(run.out).toMatch(/no release is deployed yet/);
     expect(none.calls()).toBe('');
+    // an emptied images.lock pins no node image; an emptied or replaced wipe is not sent
+    const emptied = host();
+    writeFileSync(join(emptied.release, 'infra/compose/images.lock'), '');
+    const lock = emptied.run();
+    expect(lock.status).not.toBe(0);
+    expect(lock.out).toMatch(/pins no node image/);
+    for (const content of ['', 'select 1;\n', '-- x\nbegin;\n']) {
+      const h = host();
+      writeFileSync(join(h.release, 'tools/seed/demo-wipe.sql'), content);
+      const r = h.run();
+      expect(r.status, JSON.stringify(content)).not.toBe(0);
+      expect(r.out).toMatch(/does not start like the staging wipe/);
+      expect(h.psqlInput()).toBe('');
+    }
     for (const file of [
       'tools/seed/seed.ts',
       'tools/seed/demo-wipe.sql',
       'infra/compose/images.lock',
+      'infra/compose/docker-compose.yml',
     ]) {
-      const h = host();
-      writeFileSync(join(h.release, file), '');
-      // an emptied images.lock pins no node image; an emptied seed or wipe is caught by the SQL checks below
-      if (file === 'infra/compose/images.lock') {
-        const r = h.run();
-        expect(r.status).not.toBe(0);
-        expect(r.out).toMatch(/pins no node image/);
-      }
+      const gone = host();
+      spawnSync('rm', [join(gone.release, file)]);
+      const r = gone.run();
+      expect(r.status, file).not.toBe(0);
+      expect(r.out).toContain(`has no ${file}`);
+      expect(gone.calls()).toBe('');
     }
-    const missing = host();
-    spawnSync('rm', [join(missing.release, 'tools/seed/demo-wipe.sql')]);
-    const r = missing.run();
-    expect(r.status).not.toBe(0);
-    expect(r.out).toMatch(/has no tools\/seed\/demo-wipe\.sql/);
-    expect(missing.calls()).toBe('');
   });
 });
 
@@ -224,6 +260,8 @@ describe('demo-reset.sh builds the SQL in a locked-down container and sends it a
     expect(generate).toContain('--user 1000:1000');
     expect(generate).toContain('--cap-drop=ALL');
     expect(generate).toContain('no-new-privileges');
+    expect(generate).toContain('--pids-limit=256');
+    expect(generate).toContain('--memory=512m');
     expect(generate).toContain(`-v ${h.release}:/work:ro`);
     const pinned = /^(node:\S+@sha256:[0-9a-f]{64})$/m.exec(read('infra/compose/images.lock'))?.[1];
     expect(pinned).toBeDefined();
@@ -241,6 +279,7 @@ describe('demo-reset.sh builds the SQL in a locked-down container and sends it a
     expect(input.startsWith('begin;\n')).toBe(true);
     expect(input.trimEnd().endsWith('commit;')).toBe(true);
     expect(input).not.toContain('rollback;');
+    expect(input).not.toContain('set constraints');
     const wipe = read('tools/seed/demo-wipe.sql');
     expect(input).toContain(wipe);
     expect(input.indexOf(wipe)).toBeLessThan(input.indexOf('-- The CoUSJ demo seed'));
@@ -264,12 +303,12 @@ describe('demo-reset.sh builds the SQL in a locked-down container and sends it a
     const run = h.run(['check']);
     expect(run.status, run.out).toBe(0);
     const input = h.psqlInput();
-    expect(input.trimEnd().endsWith('rollback;')).toBe(true);
+    expect(input.trimEnd().endsWith('set constraints all immediate;\nrollback;')).toBe(true);
     expect(input).not.toMatch(/^commit;$/m);
     expect(run.out).toMatch(/rolled back; nothing changed/);
   });
 
-  it('never prints or passes a value of the environment file', () => {
+  it('never prints or passes a secret of the environment file', () => {
     const h = host();
     const run = h.run();
     expect(run.status, run.out).toBe(0);
@@ -297,7 +336,8 @@ describe('demo-reset.sh builds the SQL in a locked-down container and sends it a
     const h = host();
     const run = h.run([], { STUB_PSQL_STATUS: '3' });
     expect(run.status).not.toBe(0);
-    expect(run.out).toMatch(/the database was left as it was/);
+    expect(run.out).toMatch(/An error of SQL leaves the database as it was/);
+    expect(run.out).toMatch(/outcome is unknown/);
     expect(run.out).not.toMatch(/the demo data is loaded/);
   });
 

@@ -18,9 +18,14 @@
   sessions, refresh tokens). **Anyone who signed in to staging is signed out and their app account is gone.** The
   realm of Keycloak is not touched, so a demo persona signs in again; whether GoTrue then reuses the seeded account
   is design 02 §14.2's open spike S-SEED-1, UNVERIFIED until a first staging sign-in.
-- **Kept:** the campuses, the holiday calendar, the settings (feature flags, `profile`, the map URL: whatever an admin
-  set in the console), the faculties, the published legal texts, the places, the job log and the route cache.
+- **Kept:** the campuses, the holiday calendar, the settings rows (feature flags, the map URL: whatever an admin set in
+  the console), the faculties, the published legal texts, the places, the job log and the route cache.
   A setting's "changed by" pointer at a deleted member is cleared; its value stays.
+- **Set by the seed, overwriting what was there:** `profile` (to `demo`) and the demo time windows:
+  `trip.publish_min_lead`, `trip.min_lead`, `trip.auto_close_after`, `trip.arrival_reminder_after`,
+  `request.expiry_before_departure`, `noshow.absent_after_pickup`, `noshow.driver_report_after_pickup`,
+  `contest.window`, `release.t1_window`, `release.t2_window`. A value an admin tuned in the console for one of these is
+  lost; write it down first if it matters.
 - **Not touched:** the migrations, Keycloak's database, the storage files, the Vault, Realtime, the backups.
 - **Then loaded:** the demo seed of the checked-out release (`current`), with the identities on this host's realm
   (`KEYCLOAK_ISSUER_URL`), so a persona's first sign-in lands on the seeded account.
@@ -40,7 +45,8 @@ stay.
    than the allowlist that names it: update the checkout and run the bootstrap script again (that step's last
    paragraph).
 2. **Check first.** `sudo /opt/cousj/bin/demo-reset.sh check` does everything the reset does inside the database and
-   rolls it back: it proves the wipe and the load go through on this host, and changes nothing. It prints
+   rolls it back, after running the checks that wait for a commit (the deferred constraint triggers): it proves the
+   wipe and the load go through on this host, and changes nothing. It prints
    `the wipe and the load went through and were rolled back; nothing changed`.
 3. **Reset.** `sudo /opt/cousj/bin/demo-reset.sh` (the same as `... reset`). It prints `the demo data is loaded`.
 4. Sign in as a demo persona (password and list: `infra/keycloak/personas.example.md`) and open Home.
@@ -64,13 +70,14 @@ series make trips by the same job as production, and the holiday break of 24 Dec
   was changed.
 - `demo wipe refused: app.env is ...`: the database itself does not say staging (`deploy.sh` sets it on every deploy).
   Nothing was changed; run a deploy.
-- `the wipe or the load failed`: psql's own message is above it. The transaction was rolled back, so staging is as
-  it was. Do not run it again until the cause is fixed.
+- `the wipe or the load failed`: psql's own message is above it. If it is an error of SQL, the transaction was rolled
+  back and staging is as it was; do not run it again until the cause is fixed. If the message is about Docker or the
+  connection instead, the outcome is unknown (psql may have committed): run the Verification query before anything else.
 - The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is off. Until the
   student's real notice is published and the flag is on, the demo drivers hold no live-location consent and live
   sharing (DS-07) refuses; that is not a reset fault.
 
 ## Rollback
 
-There is none to run: a failed reset changes nothing. After a reset that went through, the previous data is not kept
+There is none to run: a reset that fails with an error of SQL changes nothing. After a reset that went through, the previous data is not kept
 by the script; the nightly backup (`cousj-backup`, 00:30 UTC) holds the day before (`backups.md`).

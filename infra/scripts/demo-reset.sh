@@ -8,9 +8,9 @@
 #   check  does everything `reset` does and rolls the transaction back: it proves the wipe and the load go
 #          through on this host's database, and changes nothing.
 # Refused unless the host's APP_ENV is staging AND the database itself says app.env = staging (tools/seed/demo-wipe.sql),
-# and never while a deploy runs. It keeps the campuses, the holiday calendar, the settings (feature flags, the demo
-# profile), the faculties, the legal texts and the places; everything else of the members is deleted, and so are the
-# sign-in accounts (their sessions end). Keycloak's own database and the storage files are not touched.
+# and never while a deploy runs. It keeps the campuses, the holiday calendar, the settings rows (feature flags, the map
+# URL; but the seed then sets the demo profile and its time windows, see the runbook), the faculties, the legal texts
+# and the places; everything else of the members is deleted, and so are the sign-in accounts (their sessions end). Keycloak's own database and the storage files are not touched.
 # The script that builds the SQL (tools/seed/seed.ts) runs in the Node image the release pins, with no network, a
 # read-only root and the release mounted read-only: the host has no Node, and the SQL is only text until psql reads it.
 # It never prints a value of the environment file.
@@ -39,7 +39,7 @@ esac
 
 env_lint || die 'the environment file is not in the strict subset (lines above): nothing was changed'
 app_env="$(env_get APP_ENV)"
-[[ "$app_env" == staging ]] || die "demo-reset runs on staging only (APP_ENV is '$app_env'): nothing was changed"
+[[ "$app_env" == staging ]] || die 'demo-reset runs on staging only (APP_ENV is not staging): nothing was changed'
 
 domain="$(env_get PUBLIC_BASE_DOMAIN)"
 issuer="$(env_get KEYCLOAK_ISSUER_URL)"
@@ -76,6 +76,10 @@ size="$(wc -c <"$work/seed.sql")"
 ((size > 0 && size <= DEMO_MAX_SQL_BYTES)) || die "the demo SQL has an unexpected size ($size bytes): nothing was changed"
 IFS= read -r first <"$work/seed.sql" || true
 [[ "$first" == '-- The CoUSJ demo seed'* ]] || die 'the demo SQL does not start like the demo seed: nothing was changed'
+# The wipe carries the database-side staging guard: an emptied or replaced file must not be sent without it.
+IFS= read -r first <"$release/tools/seed/demo-wipe.sql" || true
+[[ -s "$release/tools/seed/demo-wipe.sql" && "$first" == '-- The staging wipe that comes before the demo seed'* ]] ||
+  die 'tools/seed/demo-wipe.sql does not start like the staging wipe: nothing was changed'
 
 # One transaction for the wipe and the load, ended by a commit (reset) or a rollback (check). psql stops at the first
 # error, and a connection that ends without the commit rolls everything back. The SQL reaches psql on its standard
@@ -83,14 +87,21 @@ IFS= read -r first <"$work/seed.sql" || true
 {
   echo 'begin;'
   cat "$release/tools/seed/demo-wipe.sql" "$work/seed.sql"
-  if [[ "$mode" == reset ]]; then echo 'commit;'; else echo 'rollback;'; fi
+  if [[ "$mode" == reset ]]; then
+    echo 'commit;'
+  else
+    # The constraint triggers that are deferred to the commit (settings registry, live ends) run now, so that `check`
+    # fails where `reset` would fail at its commit.
+    echo 'set constraints all immediate;'
+    echo 'rollback;'
+  fi
 } >"$work/all.sql"
 
 log "demo-reset ($mode): wiping the members' data and loading the demo data, in one transaction"
 # No outer time limit (compose is a shell function, which timeout cannot run): the wipe sets its own statement timeout,
 # and the demo load is a few hundred small statements that need no more than seconds (design 09 §4.6: under 30 s).
 compose "$release" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres <"$work/all.sql" ||
-  die 'the wipe or the load failed (the log above says why): the database was left as it was'
+  die "the wipe or the load failed (the log above says why). An error of SQL leaves the database as it was (the transaction rolls back); if the message is about Docker or the connection, the outcome is unknown: run the check of docs/runbooks/demo-reset.md (Verification) before anything else"
 
 if [[ "$mode" == reset ]]; then
   log 'demo-reset: the demo data is loaded'
