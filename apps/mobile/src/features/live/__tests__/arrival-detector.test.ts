@@ -107,6 +107,10 @@ describe('createArrivalDetector (04 §6.1)', () => {
     // two accurate fixes 6 km apart in 10 s (600 m/s), the second inside
     const jump = run([fix(6000, 0), fix(100, 10), fix(100, 71)]).events[0];
     expect(jump?.evidence.teleportSeen).toBe(true);
+    // the design's own 60 m/s: 600 m in 10 s, each fix sure to 40 m
+    const sixty = run([fix(700, 0, { accuracy: 40 }), fix(100, 10, { accuracy: 40 }), fix(100, 71)])
+      .events[0];
+    expect(sixty?.evidence.teleportSeen).toBe(true);
     const clean = run([fix(100, 0), fix(100, 61)]).events[0];
     expect(clean?.evidence.mockedSeen).toBe(false);
     expect(clean?.evidence.teleportSeen).toBe(false);
@@ -165,6 +169,14 @@ describe('createArrivalDetector (04 §6.1)', () => {
       expect(run(queue).events).toEqual([]);
     });
 
+    it('gives no event for a car that drives into the queue and then waits, however fast it came', () => {
+      const approach = [fix(370, -10), fix(290, 0), ...every10(() => 240, 5, { speed: 0 })];
+      const queue = approach.map((f, i) =>
+        i < 2 ? f : { ...f, timestamp: T0 + (i - 1) * 10_000 },
+      );
+      expect(run([...queue, fix(600, 60, { accuracy: 8 })]).events).toEqual([]);
+    });
+
     it('confirms a car that parks by its dwell, 60 s after the entry', () => {
       const { events } = run(every10((i) => 100 + (i % 2), 8));
       expect(events).toHaveLength(1);
@@ -189,7 +201,7 @@ describe('createArrivalDetector (04 §6.1)', () => {
   });
 
   describe('flags and bad input', () => {
-    it('does not call two fixes 1 s and 60 m apart a jump when each is 45 m unsure', () => {
+    it('does not judge two fixes 1 s apart for a jump, however far apart they read', () => {
       const noisy = [fix(100, 0, { accuracy: 45 }), fix(160, 1, { accuracy: 45 }), fix(160, 62)];
       expect(run(noisy).events[0]?.evidence.teleportSeen).toBe(false);
     });
