@@ -148,6 +148,23 @@ describe('AboutYouScreen (M06b)', () => {
     expect(onContinue).not.toHaveBeenCalled();
   });
 
+  it('while it saves, the chips are locked: a press changes nothing', async () => {
+    const onFaculty = jest.fn();
+    await renderWithI18n(
+      <AboutYouScreen
+        {...props({
+          faculty: ready(FACULTIES, 'SFIX', onFaculty),
+          campus: ready(CAMPUSES, 'c-two'),
+          saving: true,
+        })}
+      />,
+    );
+    expect(screen.getByRole('radio', { name: 'Faculty of Testing' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Campus One' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Faculty of Testing' }));
+    expect(onFaculty).not.toHaveBeenCalled();
+  });
+
   it('each chip is a 48 dp target', async () => {
     await renderWithI18n(<AboutYouScreen {...props()} />);
     expectTouchTarget(screen.getByRole('radio', { name: 'Faculty of Testing' }));

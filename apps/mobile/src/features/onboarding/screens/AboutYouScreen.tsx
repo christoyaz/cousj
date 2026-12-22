@@ -3,11 +3,12 @@
 // faculty is; decisions log, B26), and Continue in the action bar, grey until both are chosen. Neither has a
 // None: the page asks for both (02 S0-124b). The route reads the lists and the member's profile and passes
 // them in; a group that has not loaded is a placeholder and a failed one S-ERR with Try again, so the other
-// group stays usable. The chosen faculty shows on the member's profile and person card only; the campus is
+// group stays usable. The page draws its own top inset and surface, as the other first-run pages do; while
+// the save runs the chips are locked. The chosen faculty shows on the member's profile and person card only; the campus is
 // for the member alone (02 `home_campus_id`).
-import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { ActionBar, AppText, ErrorState, Skeleton, ToggleChip } from '../../../ui';
 import { PageHeadline } from '../components/PageHeadline';
@@ -48,10 +49,12 @@ interface GroupProps {
   hint: string;
   loadingScreen: string;
   group: ChoiceGroup;
+  /** The save is running: the chips stay as they were sent. */
+  locked: boolean;
   testID: string;
 }
 
-function Group({ title, hint, loadingScreen, group, testID }: GroupProps) {
+function Group({ title, hint, loadingScreen, group, locked, testID }: GroupProps) {
   const theme = useAppTheme();
   return (
     <View style={{ gap: theme.space['3'] }}>
@@ -84,6 +87,7 @@ function Group({ title, hint, loadingScreen, group, testID }: GroupProps) {
                 kind="radio"
                 label={option.name}
                 checked={group.selected === option.id}
+                disabled={locked}
                 onChange={(on) => {
                   if (on) group.onSelect(option.id);
                 }}
@@ -100,16 +104,19 @@ function Group({ title, hint, loadingScreen, group, testID }: GroupProps) {
 export function AboutYouScreen({ faculty, campus, onContinue, saving }: AboutYouScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { top } = useSafeAreaInsets();
   const chosen =
     faculty.status === 'ready' &&
     faculty.selected !== null &&
     campus.status === 'ready' &&
     campus.selected !== null;
   return (
-    <View style={{ flex: 1 }}>
+    <View
+      style={{ flex: 1, backgroundColor: theme.colors.surface, paddingTop: top + theme.space['6'] }}
+    >
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: tokens.layout.gutter,
+          paddingHorizontal: theme.space['6'],
           paddingBottom: theme.space['6'],
           gap: theme.space['6'],
         }}
@@ -125,6 +132,7 @@ export function AboutYouScreen({ faculty, campus, onContinue, saving }: AboutYou
           hint={t('onboarding.aboutYou.faculty.hint')}
           loadingScreen={t('onboarding.aboutYou.faculty.loading.screen')}
           group={faculty}
+          locked={saving}
           testID="about-you-faculty"
         />
         <Group
@@ -132,6 +140,7 @@ export function AboutYouScreen({ faculty, campus, onContinue, saving }: AboutYou
           hint={t('onboarding.aboutYou.campus.hint')}
           loadingScreen={t('onboarding.aboutYou.campus.loading.screen')}
           group={campus}
+          locked={saving}
           testID="about-you-campus"
         />
       </ScrollView>
