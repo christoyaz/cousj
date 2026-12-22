@@ -315,15 +315,38 @@ describe('TripDayRoute', () => {
     expect(calls('report_arrival')[1]?.args).toMatchObject({ p_confirm_early: true });
   });
 
-  it('« Absent » is tappable once its time has come and sends mark_absent', async () => {
+  it('« Absent » asks first and sends mark_absent only on « Mark absent »', async () => {
     mockNow = new Date('2026-12-18T07:52:00+02:00');
     serve({
       mark_absent: () => ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' }),
     });
     await renderWithI18n(<TripDayRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    expect(
+      await screen.findByRole('header', { name: 'Mark Jad Tannous as absent?' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Jad Tannous can contest within 24 h.')).toBeOnTheScreen();
+    expect(calls('mark_absent')).toHaveLength(0);
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark absent' }));
     await waitFor(() => expect(calls('mark_absent')).toHaveLength(1));
     expect(calls('mark_absent')[0]?.args).toMatchObject({ p_booking_id: BOOKING });
+    await waitFor(() =>
+      expect(screen.queryByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeNull(),
+    );
+  });
+
+  it('Cancel on the absent sheet records nothing', async () => {
+    mockNow = new Date('2026-12-18T07:52:00+02:00');
+    serve({
+      mark_absent: () => ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeNull(),
+    );
+    expect(calls('mark_absent')).toHaveLength(0);
   });
 
   it("shows the server's too_early on « I'm here » with the time it opens", async () => {
