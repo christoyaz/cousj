@@ -6,7 +6,7 @@ stored legs when OSRM does not answer), `planStopTimes` runs the ETA chain from 
 wait for, and the stored quote and the member-facing view are built (campus arrival, whether the old promise breaks and
 by how much, each stop's shift). `readInsertContext` now delegates to `readTripContext(raw, withRequest, maxStops)` so
 the edit reader can take six stops and no request; the insert and invite readers behave as before. Not here: the
-handler's `edit` mode, which calls it (next part), the api-client call and the M30 fields. Nothing calls `edit.ts` yet. The tests that pin the stored shape, the view, the line and the hash to exact values
+handler's `edit` mode, which calls it (next part), the api-client call and the M30 fields. Nothing calls `edit.ts` yet. The tests that pin the stored shape, the view, the shifts, the line and the hash to exact values
 (`edit-pins.test.ts`) come with the handler's part, which makes `edit.ts` reachable.
 
 ## CHANGELOG

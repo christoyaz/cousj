@@ -3,7 +3,8 @@
 // from the new departure with no promise to wait for (an explicit edit may move a pickup earlier, §3.8 step 4), and
 // the stored shape svc.store_edit_quote takes: every live stop by its id, the campus time the last stop's.
 import assert from 'node:assert/strict';
-import { editQuote, readEditContext } from './edit.ts';
+import type { Osrm } from '../_shared/osrm.ts';
+import { editQuote, readEditContext, type EditContext } from './edit.ts';
 import {
   EARLIER,
   ME,
@@ -212,3 +213,43 @@ Deno.test(
     assert.equal(none.stored.detour_s, 0);
   },
 );
+
+const fromCampus = (): Partial<EditContext> => ({
+  direction: 'from_campus',
+  stops: context().stops.map((s) => ({
+    ...s,
+    kind: s.kind === 'pickup' ? 'dropoff' : s.kind,
+    promised_at: null,
+  })),
+});
+
+Deno.test('from a campus: the drop-off dwell counts, and a stored promise is ignored', async () => {
+  const { stored } = await quote({
+    ...fromCampus(),
+    latest_arrival_at: '2026-10-06T03:00:00+00:00',
+  });
+  assert.equal(times(stored.stops)[2], '2026-10-06T04:17:40.000Z');
+  assert.equal(stored.breaks_promise, false);
+  assert.equal(stored.late_by_s, null);
+});
+
+Deno.test('OSRM down: half a stored leg is a straight-line estimate of that leg', async () => {
+  const stops = context().stops.map((s) => (s.seq === 2 ? { ...s, leg_duration_s: null } : s));
+  const { stored } = await quote({ stops }, EARLIER, downOsrm);
+  const legs = stored.stops as { leg_distance_m?: number }[];
+  assert.deepEqual([legs[1]!.leg_distance_m, legs[2]!.leg_distance_m], [8_000, 11_574]);
+});
+
+Deno.test('a wrong number of legs is the estimate; any other fault is raised', async () => {
+  const legs = (n: number): Osrm => ({
+    ...legOsrm,
+    route: async (points) => ({
+      ...(await legOsrm.route(points)),
+      legs: Array.from({ length: n }, () => ({ distanceM: 8_000, durationS: 800 })),
+    }),
+  });
+  for (const n of [1, 3])
+    assert.equal((await quote({}, EARLIER, legs(n))).stored.estimated, true, `${String(n)} legs`);
+  const broken: Osrm = { ...legOsrm, route: () => Promise.reject(new Error('boom')) };
+  await assert.rejects(quote({}, EARLIER, broken), /boom/);
+});
