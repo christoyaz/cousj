@@ -837,6 +837,7 @@
   "privacy.export.failed": "We couldn't prepare your file. You can ask again.",
   "privacy.export.expired": "Your last file has expired. You can ask for a new one.",
   "privacy.export.again": "You can ask again on {{date}} at {{time}}.",
+  "privacy.export.limit": "You can ask for one file per day. Try again tomorrow.",
   "privacy.export.linkRefused": "We couldn't open your file safely. Try again.",
   "privacy.export.openFailed": "We couldn't open your file. Try again.",
   "privacy.consents.title": "Consents",

@@ -17,7 +17,7 @@ import {
   type ReadError,
   type RpcResult,
 } from '@cousj/api-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking } from 'react-native';
 import { getApiUrl, getSupabase } from '../../lib/supabase';
 import { EXPORT_POLL_MS, EXPORT_REQUEST_TIMEOUT_MS } from './export-timing';
@@ -87,26 +87,45 @@ export type DataExportQuery =
   | { status: 'error'; error: ReadError }
   | { status: 'ready'; read: DataExportRead };
 
-/** The caller's export and when the next may be asked (M60), read again every few seconds while it prepares. */
-export function useDataExport(): { query: DataExportQuery; reload: () => void } {
+/**
+ * The caller's export and when the next may be asked (M60), read again every few seconds while it prepares. A read
+ * that fails keeps the answer already held (the page stays as it was and keeps reading); only a page that has
+ * nothing yet shows the error. `reload` answers with the read it started, or null when that read failed or was
+ * cut short, so a caller can wait for it.
+ */
+export function useDataExport(): {
+  query: DataExportQuery;
+  reload: () => Promise<DataExportRead | null>;
+} {
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState<DataExportQuery>({ status: 'loading' });
+  const waiting = useRef<((read: DataExportRead | null) => void)[]>([]);
 
   useEffect(() => {
     let live = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), PRIVACY_TIMEOUT_MS);
+    const answer = (read: DataExportRead | null) => {
+      const callers = waiting.current;
+      waiting.current = [];
+      for (const resolve of callers) resolve(read);
+    };
     getDataExport(getSupabase(), controller.signal)
       .then((result) => {
         if (!live) return;
-        setQuery(
+        setQuery((held) =>
           result.error === null
             ? { status: 'ready', read: result.data }
-            : { status: 'error', error: result.error },
+            : held.status === 'ready'
+              ? held
+              : { status: 'error', error: result.error },
         );
+        answer(result.error === null ? result.data : null);
       })
       .catch(() => {
-        if (live) setQuery({ status: 'error', error: UNKNOWN });
+        if (!live) return;
+        setQuery((held) => (held.status === 'ready' ? held : { status: 'error', error: UNKNOWN }));
+        answer(null);
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -116,14 +135,31 @@ export function useDataExport(): { query: DataExportQuery; reload: () => void } 
     };
   }, [attempt]);
 
-  const reload = useCallback(() => setAttempt((count) => count + 1), []);
+  // Leaving the page ends every wait; a read cut short by a newer one leaves its waiters for that read.
+  useEffect(
+    () => () => {
+      const callers = waiting.current;
+      waiting.current = [];
+      for (const resolve of callers) resolve(null);
+    },
+    [],
+  );
 
-  // A preparing export is read again until it is ready or has failed.
+  const reload = useCallback(
+    () =>
+      new Promise<DataExportRead | null>((resolve) => {
+        waiting.current.push(resolve);
+        setAttempt((count) => count + 1);
+      }),
+    [],
+  );
+
+  // A preparing export is read again until it is ready or has failed, whether or not the last read answered.
   useEffect(() => {
     if (query.status !== 'ready' || query.read.export?.status !== 'preparing') return undefined;
-    const timer = setTimeout(reload, EXPORT_POLL_MS);
+    const timer = setTimeout(() => void reload(), EXPORT_POLL_MS);
     return () => clearTimeout(timer);
-  }, [query, reload]);
+  }, [query, attempt, reload]);
 
   return { query, reload };
 }
@@ -146,23 +182,29 @@ export type SaveResult =
   | { kind: 'opened' }
   | { kind: 'refused' }
   | { kind: 'failed' }
+  | { kind: 'cancelled' }
   | { kind: 'error'; error: ReadError };
 
 /**
  * Signs a fresh link for the ready export and opens it in the phone's browser, which downloads the file (no file
- * is kept by the app). The link is opened only on this build's own API origin, and is never stored or logged.
+ * is kept by the app). The link is opened only on this build's own API origin, never after the caller's signal
+ * was aborted (the member left the page), and is never stored or logged.
  */
-export async function saveExport(exportId: string): Promise<SaveResult> {
+export async function saveExport(exportId: string, signal: AbortSignal): Promise<SaveResult> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PRIVACY_TIMEOUT_MS);
+  const stop = () => controller.abort();
+  signal.addEventListener('abort', stop);
+  const timer = setTimeout(stop, PRIVACY_TIMEOUT_MS);
   let signed: RpcResult<ExportFile>;
   try {
     signed = await signDataExport(getSupabase(), exportId, controller.signal);
   } catch {
-    return { kind: 'error', error: UNKNOWN };
+    return signal.aborted ? { kind: 'cancelled' } : { kind: 'error', error: UNKNOWN };
   } finally {
     clearTimeout(timer);
+    signal.removeEventListener('abort', stop);
   }
+  if (signal.aborted) return { kind: 'cancelled' };
   if (signed.error !== null) return { kind: 'error', error: signed.error };
   if (signed.data.status !== 'ready') return { kind: 'error', error: UNKNOWN };
   if (!isOwnApiLink(signed.data.url, getApiUrl())) return { kind: 'refused' };

@@ -5,23 +5,36 @@
 // phone's browser, only when the link is on this build's own API origin (queries.ts); no file and no link is kept.
 // A refusal says why in a snackbar (05 §4.4's mapped line). A suspended or banned member reaches the page too
 // (05 §3.1).
+import type { ReadError } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar } from '../../../ui';
-import { requestExport, saveExport, useDataExport } from '../queries';
+import { requestExport, saveExport, useDataExport, type DataExportQuery } from '../queries';
 import { ExportScreen, type ExportState } from './ExportScreen';
 import { usePrivacyBack } from './PrivacyCentreRoute';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
 const REF = 'M60';
 
-/** A lost answer of the request: the read that follows settles it, so no line says "no connection" over it. */
-const SETTLED_BY_READ = new Set(['network', 'timeout', 'unknown']);
+/** setTimeout's longest delay is about 24.8 days. */
+const MAX_DELAY_MS = 2_147_000_000;
+
+/** What a request that got no definite answer may have done: only the read that follows can tell. */
+const UNDECIDED = new Set(['network', 'timeout', 'unknown']);
+
+/** The next moment the page's own clock matters: the next export may be asked, or the file stops being offered. */
+function nextBoundary(query: DataExportQuery, now: number): number | null {
+  if (query.status !== 'ready') return null;
+  const times = [query.read.nextAllowedAt, query.read.export?.expiresAt ?? null]
+    .map((iso) => (iso === null ? NaN : Date.parse(iso)))
+    .filter((at) => at > now);
+  return times.length === 0 ? null : Math.min(...times);
+}
 
 export function ExportRoute() {
   const router = useRouter();
@@ -36,6 +49,33 @@ export function ExportRoute() {
   const requestRunning = useRef(false);
   const saveRunning = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Aborted when the member leaves the page: a link still being made is then never opened.
+  const leaving = useRef(new AbortController());
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const signal = new AbortController();
+    leaving.current = signal;
+    // Back from the browser (or any time away), the export may have moved on (05 M60).
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void reload();
+    });
+    return () => {
+      subscription.remove();
+      signal.abort();
+    };
+  }, [reload]);
+
+  // The page's own clock: when the next export may be asked or the file stops being offered, it draws again.
+  useEffect(() => {
+    const at = nextBoundary(query, Date.now());
+    if (at === null) return undefined;
+    const timer = setTimeout(
+      () => setTick((tick) => tick + 1),
+      Math.min(at - Date.now() + 500, MAX_DELAY_MS),
+    );
+    return () => clearTimeout(timer);
+  }, [query]);
 
   let state: ExportState;
   if (query.status === 'ready') state = { status: 'ready', read: query.read };
@@ -45,19 +85,30 @@ export function ExportRoute() {
     state = { status: 'error', text: t(key, params) };
   }
 
+  const refusal = (error: ReadError): string => {
+    if (error.code === 'rate_limited') return t('privacy.export.limit');
+    const { key, params } = errorText(error, REF);
+    return t(key, params);
+  };
+
   const onRequest = () => {
     if (requestRunning.current) return;
     requestRunning.current = true;
     setRequesting(true);
-    void requestExport().then((result) => {
+    const before = query.status === 'ready' ? (query.read.export?.exportId ?? null) : null;
+    void requestExport().then(async (result) => {
+      // Whatever the answer, the export's own state decides what the page shows next: the page stays busy,
+      // and cannot ask again, until that read has answered.
+      const read = await reload();
+      if (leaving.current.signal.aborted) return;
       requestRunning.current = false;
       setRequesting(false);
-      // Whatever the answer, the export's own state decides what the page shows next.
-      reload();
-      if (result.error !== null && !SETTLED_BY_READ.has(result.error.code)) {
-        const { key, params } = errorText(result.error, REF);
-        setNotice(t(key, params));
-      }
+      if (result.error === null) return;
+      // A lost answer says nothing when the read shows the export was made; a definite refusal always does.
+      const current = read?.export ?? null;
+      const made = current !== null && current.exportId !== before && current.status !== 'failed';
+      if (UNDECIDED.has(result.error.code) && made) return;
+      setNotice(refusal(result.error));
     });
   };
 
@@ -66,17 +117,17 @@ export function ExportRoute() {
     if (saveRunning.current || current === null || current.status !== 'ready') return;
     saveRunning.current = true;
     setOpening(true);
-    void saveExport(current.exportId).then((result) => {
+    void saveExport(current.exportId, leaving.current.signal).then((result) => {
+      if (result.kind === 'cancelled') return;
       saveRunning.current = false;
       setOpening(false);
       if (result.kind === 'opened') return;
       if (result.kind === 'refused') setNotice(t('privacy.export.linkRefused'));
       else if (result.kind === 'failed') setNotice(t('privacy.export.openFailed'));
       else {
-        const { key, params } = errorText(result.error, REF);
-        setNotice(t(key, params));
+        setNotice(refusal(result.error));
         // The export may have expired or been removed since the page was read.
-        reload();
+        void reload();
       }
     });
   };
@@ -91,7 +142,7 @@ export function ExportRoute() {
         onRequest={onRequest}
         onSave={onSave}
         onBack={onBack}
-        onRetry={reload}
+        onRetry={() => void reload()}
         onHelp={() => router.push('/help')}
       />
       {/* The snackbar sits above the bottom inset, over the page. */}
