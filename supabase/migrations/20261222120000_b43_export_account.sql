@@ -12,6 +12,37 @@
 -- reports are about, the other side's text in a dispute or a hidden message). Coordinates are [longitude, latitude].
 -- Nothing here is a live position: none is ever stored (08 L-2).
 
+-- A notification's context as the export shows it: the ids of the member's own trips, bookings, requests and
+-- contests, the instants and the plain codes. Everything else is left out, by default: a context can hold another
+-- member's name or account id (a reminder's driver name, a staff notice's user id) or text another member wrote (a
+-- driver's reason for removing a passenger), and a key added later stays out until it is listed here.
+create function private.export_notification_ctx(p_ctx jsonb) returns jsonb
+language sql immutable parallel safe set search_path = ''
+as $$
+  select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
+  from jsonb_each(coalesce(p_ctx, '{}'::jsonb)) as e
+  where e.key ~ '_at$'
+    or e.key in ('trip_id', 'booking_id', 'request_id', 'campus_id', 'conversation_id', 'dispute_id', 'report_id',
+      'series_id', 'export_id', 'direction', 'late', 'late_status', 'local_date', 'kind', 'side', 'decision',
+      'outcome', 'reason_code', 'minutes', 'expired')
+$$;
+revoke all on function private.export_notification_ctx(jsonb) from public, anon, authenticated, service_role;
+
+-- The contests the member is a party to, as 02 section 6.8.2's policy shows them: the opener, the member it is
+-- against, the booking's passenger and driver, and, for a trip-level contest, the trip's driver and passengers.
+-- That covers the ones the system opened (a conflicting no-show claim, an interrupted trip), which name no member.
+create function private.export_disputes(p_uid uuid) returns setof public.disputes
+language sql stable set search_path = ''
+as $$
+  select d.* from public.disputes as d
+  where d.opened_by = p_uid or d.against_user_id = p_uid
+    or exists (select 1 from public.bookings as b where b.id = d.booking_id and p_uid in (b.passenger_id, b.driver_id))
+    or (d.booking_id is null and (
+      exists (select 1 from public.trips as t where t.id = d.trip_id and t.driver_id = p_uid)
+      or exists (select 1 from public.bookings as b where b.trip_id = d.trip_id and b.passenger_id = p_uid)))
+$$;
+revoke all on function private.export_disputes(uuid) from public, anon, authenticated, service_role;
+
 create function private.export_data(p_uid uuid) returns jsonb
 language sql stable set search_path = ''
 as $$
@@ -96,8 +127,8 @@ as $$
           'updated_at', t.updated_at,
           'stops', (
             select coalesce(jsonb_agg(jsonb_build_object('seq', s.seq, 'kind', s.kind, 'label', s.label,
-                'point', jsonb_build_array(
-                  extensions.st_x(s.point::extensions.geometry), extensions.st_y(s.point::extensions.geometry)),
+                'point', case when s.point is not null then jsonb_build_array(
+                  extensions.st_x(s.point::extensions.geometry), extensions.st_y(s.point::extensions.geometry)) end,
                 'planned_eta_at', s.planned_eta_at, 'status', s.status) order by s.seq), '[]')
             from public.trip_stops as s
             where s.trip_id = t.id and (s.kind in ('origin', 'destination') or s.owner_id = p_uid)),
@@ -152,8 +183,8 @@ as $$
           'trip', jsonb_build_object('trip_id', t.id, 'campus_code', c.code, 'direction', t.direction,
             'departure_at', t.departure_at),
           'pickup_label', r.pickup_label,
-          'pickup_point', jsonb_build_array(
-            extensions.st_x(r.pickup_point::extensions.geometry), extensions.st_y(r.pickup_point::extensions.geometry)),
+          'pickup_point', case when r.pickup_point is not null then jsonb_build_array(
+            extensions.st_x(r.pickup_point::extensions.geometry), extensions.st_y(r.pickup_point::extensions.geometry)) end,
           'note', r.note,
           'status', r.status,
           'closed_reason', r.closed_reason,
@@ -229,8 +260,10 @@ as $$
           'effective_ts', e.effective_ts, 'late_by_s', e.late_by_s, 'flags', e.flags, 'evidence', e.evidence)
         order by e.received_at, e.id), '[]')
       from public.arrival_events as e where e.actor_id = p_uid),
-    -- Both sides' messages of the member's own conversations (08 §20.10); the other member is not named. A message
-    -- the other member sent and a moderator hid stays out, as it does in the app.
+    -- Both sides' messages of the member's own conversations (08 §20.10); the other member is not named. As in the
+    -- app, a conversation past its purge date is gone (a held one would show that a report exists), and a message the
+    -- other member sent and a moderator hid stays out. The close and read-only dates are not shown: a block sets
+    -- them, and they would say who blocked whom.
     'conversations', (
       select coalesce(jsonb_agg(jsonb_build_object(
           'conversation_id', v.id,
@@ -238,8 +271,6 @@ as $$
           'booking_id', v.booking_id,
           'as', case when v.driver_id = p_uid then 'driver' else 'passenger' end,
           'opened_at', v.opened_at,
-          'read_only_at', v.read_only_at,
-          'purge_after', v.purge_after,
           'messages', (
             select coalesce(jsonb_agg(jsonb_build_object('mine', coalesce(m.sender_id = p_uid, false), 'kind', m.kind,
                 'body', m.body, 'quick_reply_code', m.quick_reply_code, 'hidden_at', m.hidden_at,
@@ -248,10 +279,10 @@ as $$
             where m.conversation_id = v.id and (m.sender_id = p_uid or m.hidden_at is null)))
         order by v.opened_at, v.id), '[]')
       from public.conversations as v
-      where p_uid in (v.driver_id, v.passenger_id)),
-    -- The last 90 days of the inbox.
+      where p_uid in (v.driver_id, v.passenger_id) and v.purge_after > now()),
+    -- The last 90 days of the inbox, with the context cut to the member's own ids, instants and codes.
     'notifications', (
-      select coalesce(jsonb_agg(jsonb_build_object('type', n.type, 'ctx', n.ctx, 'read_at', n.read_at,
+      select coalesce(jsonb_agg(jsonb_build_object('type', n.type, 'ctx', private.export_notification_ctx(n.ctx), 'read_at', n.read_at,
           'at', n.created_at) order by n.created_at, n.id), '[]')
       from public.notifications as n
       where n.user_id = p_uid and n.created_at > now() - interval '90 days'),
@@ -262,17 +293,19 @@ as $$
           'reason_text', r.reason_text, 'status', r.status, 'contest_until', r.contest_until,
           'resolved_at', r.resolved_at, 'at', r.created_at) order by r.created_at, r.id), '[]')
       from public.reliability_events as r where r.user_id = p_uid),
-    -- Contests the member opened, or one opened against them. The other side's note stays out.
+    -- Contests the member is a party to. The opener's note is the opener's: the other side, and a contest the system
+    -- opened, do not get it.
     'disputes', (
       select coalesce(jsonb_agg(jsonb_build_object('dispute_id', d.id, 'subject', d.subject,
           'trip_id', d.trip_id, 'booking_id', d.booking_id,
-          'as', case when d.opened_by = p_uid then 'opener' else 'against' end,
+          'as', case when d.opened_by = p_uid then 'opener' when d.against_user_id = p_uid then 'against'
+            else 'party' end,
           'reason_code', d.reason_code,
           'note', case when d.opened_by = p_uid then d.note end,
           'status', d.status, 'decision', d.decision, 'decision_detail', d.decision_detail,
           'window_ends_at', d.window_ends_at, 'resolved_at', d.resolved_at, 'opened_at', d.opened_at)
         order by d.opened_at, d.id), '[]')
-      from public.disputes as d where p_uid in (d.opened_by, d.against_user_id)),
+      from private.export_disputes(p_uid) as d),
     -- Reports the member filed, with their status only (08 §20.10): never the note, the evidence or the staff.
     'reports_filed', (
       select coalesce(jsonb_agg(jsonb_build_object('report_id', r.id, 'target_kind', r.target_kind,
@@ -293,14 +326,22 @@ as $$
     'staff_access', (
       select coalesce(jsonb_agg(jsonb_build_object('at', a.at, 'role', a.actor_kind, 'action', a.action,
           'reason', a.reason) order by a.at, a.id), '[]')
-      from private.audit_log as a
-      where a.actor_kind in ('moderator', 'admin')
-        and ((a.action = 'user.view' and a.entity = 'user' and a.entity_id = p_uid::text)
-          or (a.action = 'user.search' and a.diff -> 'result_ids' ? p_uid::text)
-          or (a.action = 'dispute.view' and a.entity = 'dispute' and a.entity_id in (
-            select d.id::text from public.disputes as d where p_uid in (d.opened_by, d.against_user_id)))
-          or (a.action = 'report.view' and a.entity = 'report' and a.entity_id in (
-            select r.id::text from public.reports as r where r.reporter_id = p_uid))))
+      from (
+        select x.* from private.audit_log as x
+        where x.entity = 'user' and x.entity_id = p_uid::text and x.action = 'user.view'
+        union all
+        select x.* from private.audit_log as x
+        where x.entity = 'search' and x.action = 'user.search' and x.diff -> 'result_ids' ? p_uid::text
+        union all
+        select x.* from private.audit_log as x
+        where x.entity = 'dispute' and x.action = 'dispute.view'
+          and x.entity_id in (select d.id::text from private.export_disputes(p_uid) as d)
+        union all
+        select x.* from private.audit_log as x
+        where x.entity = 'report' and x.action = 'report.view'
+          and x.entity_id in (select r.id::text from public.reports as r where r.reporter_id = p_uid)
+      ) as a
+      where a.actor_kind in ('moderator', 'admin'))
   )
 $$;
 revoke all on function private.export_data(uuid) from public, anon, authenticated, service_role;

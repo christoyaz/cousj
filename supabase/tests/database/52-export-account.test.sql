@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(47);
+select plan(56);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -77,8 +77,9 @@ select is(
    where me.user_id is not null and other.user_id is not null and me.code <> other.code
      and (private.export_data(me.user_id)::text like '%' || other.user_id::text || '%'
        or private.export_data(me.user_id)::text like '%' || other.email || '%'
-       or private.export_data(me.user_id)::text like '%' || other.oid::text || '%')),
-  0, 'no export holds another account''s id, e-mail or identity id');
+       or private.export_data(me.user_id)::text like '%' || other.oid::text || '%'
+       or private.export_data(me.user_id)::text like '%' || other.first_name || ' ' || other.last_name || '%')),
+  0, 'no export holds another account''s id, e-mail, identity id or full name');
 
 -- The driver (U-DRV): trips with the campus and the driver's own stops; the passengers' pick-ups stay out.
 select is(jsonb_array_length(pg_temp.data('U-DRV') -> 'trips'), 2, 'the driver''s two trips');
@@ -127,8 +128,8 @@ select is(
   (select array_agg(m ->> 'mine' order by m ->> 'at') from jsonb_array_elements(pg_temp.data('U-ACC') -> 'conversations' -> 0 -> 'messages') as m),
   array['false', 'true', 'true'], 'each is marked mine or not, with no sender id');
 select is(pg_temp.keys(pg_temp.data('U-ACC') -> 'conversations' -> 0),
-  array['as', 'booking_id', 'conversation_id', 'messages', 'opened_at', 'purge_after', 'read_only_at', 'trip_id'],
-  'a conversation names its trip and booking, not the other member, the close reason or a legal hold');
+  array['as', 'booking_id', 'conversation_id', 'messages', 'opened_at', 'trip_id'],
+  'a conversation names its trip and booking, not the other member, the close reason, a legal hold or the read-only and purge dates');
 -- A message the other member sent and a moderator hid stays out; the member's own hidden message stays in.
 insert into public.messages (conversation_id, sender_id, kind, body, hidden_at)
 values ('a3500000-0000-4000-8000-000000000001', pg_temp.uid('U-DRV'), 'text', 'hidden-from-the-other-side', now()),
@@ -152,6 +153,18 @@ select is(
    where p.user_id is not null and d ->> 'as' = 'against' and d ->> 'note' is not null),
   0, 'a member a contest is against does not get the opener''s note');
 select is(pg_temp.data('U-ACC') -> 'disputes' -> 0 ? 'resolved_by', false, 'nor who resolved it');
+
+-- A contest the system opened names no member (opened_by and against_user_id null): both sides of the booking
+-- are parties, as the policy of 02 section 6.8.2 says, and neither gets the note.
+update public.disputes set opened_by = null, against_user_id = null, opened_role = 'system', note = 'driver-wrote-this'
+where id = 'a3800000-0000-4000-8000-0000000000d1';
+select is(
+  (select array_agg(pg_temp.uid(c) is not null and d ->> 'as' = 'party' and d ->> 'note' is null)
+   from unnest(array['U-ACC', 'U-DRV']) as c,
+     lateral jsonb_array_elements(pg_temp.data(c) -> 'disputes') as d
+   where d ->> 'dispute_id' = 'a3800000-0000-4000-8000-0000000000d1'),
+  array[true, true], 'a system-opened contest is in the export of the booking''s passenger and driver, as a party, without a note');
+select is(jsonb_array_length(pg_temp.data('U-PAST') -> 'disputes'), 0, 'and not in a stranger''s');
 
 -- Reports filed: status only (08 §20.10).
 select is(pg_temp.keys(pg_temp.data('U-ACC') -> 'reports_filed' -> 0),
@@ -202,6 +215,31 @@ select is(jsonb_array_length(pg_temp.data('U-REQ') -> 'staff_access'), 2,
   'another member''s export lists only the reads of their own data (a view and a search)');
 select is(jsonb_array_length(pg_temp.data('U-PAST') -> 'staff_access'), 0, 'a member nobody read has none');
 
+-- A notification's context is cut to the member's own ids, instants and codes: another member's name or id, and a
+-- text another member wrote, stay out (a reminder's driver name, a staff notice's user id, a removal's reason).
+insert into public.notifications (user_id, type, ctx, dedupe_key)
+values (pg_temp.uid('U-ACC'), 'reminder.t60',
+  jsonb_build_object('trip_id', 'a2800000-0000-4000-8000-000000000001', 'driver_name', 'Karim Haddad',
+    'user_id', pg_temp.uid('U-REQ')::text, 'reason_text', 'drivers-own-words', 'late', true,
+    'departure_at', '2026-12-23T05:30:00Z'), 'ctx-cut-b43');
+select is(
+  (select n -> 'ctx' from jsonb_array_elements(pg_temp.data('U-ACC') -> 'notifications') as n where n ->> 'type' = 'reminder.t60'),
+  jsonb_build_object('trip_id', 'a2800000-0000-4000-8000-000000000001', 'late', true, 'departure_at', '2026-12-23T05:30:00Z'),
+  'a notification keeps its trip, instants and codes, and loses a name, a user id and another member''s text');
+
+-- A conversation past its purge date is gone, held or not (as in the app: a held one would show that a report exists).
+update public.conversations set opened_at = now() - interval '4 days', read_only_at = now() - interval '2 days',
+  purge_after = now() - interval '1 day', last_message_at = now() - interval '3 days' where id = 'a3500000-0000-4000-8000-000000000001';
+select is(
+  (select count(*)::int from jsonb_array_elements(pg_temp.data('U-ACC') -> 'conversations') as c
+   where c ->> 'conversation_id' = 'a3500000-0000-4000-8000-000000000001'),
+  0, 'a conversation past its purge date is not in the export');
+
+-- An invite has no pick-up point of the passenger yet: null, not [null, null].
+update public.ride_requests set pickup_point = null where passenger_id = pg_temp.uid('U-REQ');
+select is(pg_temp.data('U-REQ') -> 'requests' -> 0 -> 'pickup_point', 'null'::jsonb,
+  'a request with no pick-up point shows null, not [null, null]');
+
 -- svc.export_account: the build's read. U-DRV's second fixture export was requested a minute ago.
 select is(pg_temp.svc($$select svc.export_account('e4300000-0000-4000-8000-000000000099')$$) ->> 'message', 'not_found',
   'rule unknown_export: not_found');
@@ -218,6 +256,21 @@ select is(pg_temp.svc($$select svc.export_account('e4300000-0000-4000-8000-00000
   'building', 'rule not_requested_or_asked_before_the_build_window: a second call finds it building (invalid_state)');
 select is(pg_temp.svc($$select svc.export_account('e4300000-0000-4000-8000-000000000002')$$) -> 'detail' ->> 'state',
   'failed', 'an export asked 2 days ago, never built, reads failed (invalid_state)');
+
+-- rule account_deleting: account_inactive. A suspended or banned member is exported (03 section 1.2).
+insert into public.data_exports (id, user_id, status, requested_at, next_allowed_at)
+select x.id::uuid, pg_temp.uid(x.code), 'requested', now(), now() - interval '1 second'
+from (values ('e4300000-0000-4000-8000-000000000011', 'U-SUS'), ('e4300000-0000-4000-8000-000000000012', 'U-BAN'),
+  ('e4300000-0000-4000-8000-000000000013', 'U-NEW')) as x (id, code);
+select is(pg_temp.svc($$select svc.export_account('e4300000-0000-4000-8000-000000000011')$$) ->> 'export_id',
+  'e4300000-0000-4000-8000-000000000011', 'a suspended member''s export is built');
+select is(pg_temp.svc($$select svc.export_account('e4300000-0000-4000-8000-000000000012')$$) ->> 'export_id',
+  'e4300000-0000-4000-8000-000000000012', 'a banned member''s export is built');
+update public.profile_private set account_status = 'deleting' where user_id = pg_temp.uid('U-NEW');
+select is(pg_temp.svc($$select svc.export_account('e4300000-0000-4000-8000-000000000013')$$) ->> 'message', 'account_inactive',
+  'rule account_deleting: an account being deleted is not exported');
+select is((select e.status::text from public.data_exports as e where e.id = 'e4300000-0000-4000-8000-000000000013'),
+  'requested', 'and its export stays requested');
 
 select * from finish();
 rollback;

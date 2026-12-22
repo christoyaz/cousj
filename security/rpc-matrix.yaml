@@ -2077,6 +2077,8 @@ private:
     - private.export_next_allowed(uuid)
     # B43 part 2 (03 §4.10, 08 §20.10): what the export holds.
     - private.export_data(uuid)
+    - private.export_notification_ctx(jsonb) # a notification's context cut to the member's own ids, instants and codes
+    - private.export_disputes(uuid) # the contests the member is a party to (02 §6.8.2's policy)
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:
     - private.rls_in_ride_context(uuid)
