@@ -169,6 +169,22 @@ describe('demo-wipe.sql on the local database', () => {
     }
   });
 
+  it('keeps the common spots through a wipe and loads them again without a duplicate', () => {
+    const count = `select json_build_object('places', (select count(*) from public.places), 'named', (select count(*) from public.places where name = 'Kaslik exit'))`;
+    const run = inTransaction(
+      `${WIPE}\n${demoSql(now)}\n${count};\ndiscard temp;\n${load}\n${count};`,
+    );
+    expect(run.ok, run.out).toBe(true);
+    const lines = run.out
+      .trim()
+      .split('\n')
+      .filter((line) => line.startsWith('{'));
+    const first = JSON.parse(lines.at(-2) ?? 'null') as { places: number; named: number };
+    const second = JSON.parse(lines.at(-1) ?? 'null') as { places: number; named: number };
+    expect(first.named).toBe(1);
+    expect(second).toEqual(first);
+  });
+
   it('deletes a tester and clears the setting that pointed at them', () => {
     const run = inTransaction(`${TESTER_SQL}\n${WIPE}\n${SUMMARY}`);
     expect(run.ok, run.out).toBe(true);
