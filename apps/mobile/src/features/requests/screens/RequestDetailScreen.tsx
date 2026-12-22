@@ -26,6 +26,8 @@ import {
   ConfirmSheet,
 } from '../../../ui';
 import { formatDate, formatTime } from '../../../lib/time';
+import { withAlpha } from '../../../ui/colour';
+import { RIPPLE } from '../../../ui/state';
 import { MemberName } from '../components/parts';
 import type { InviteToQuote, RequestDetail, RequestToQuote } from '../types';
 
@@ -213,6 +215,11 @@ export function RequestDetailScreen({
                   onOpenPerson === undefined ? undefined : t('person.open.a11yHint')
                 }
                 onPress={onOpenPerson}
+                android_ripple={
+                  onOpenPerson === undefined
+                    ? undefined
+                    : { color: withAlpha(theme.colors.onSurface, RIPPLE) }
+                }
                 style={{
                   flexDirection: 'row',
                   flexWrap: 'wrap',

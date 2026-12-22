@@ -343,6 +343,33 @@ describe('RequestRoute (M29)', () => {
     expect(await screen.findByTestId('person-stub')).toBeOnTheScreen();
   });
 
+  it('the name does nothing while an answer is on its way, so the answer still leaves this page', async () => {
+    let release: (() => void) | undefined;
+    mockRespond = reads(DETAIL, () => {
+      return new Promise((resolve) => {
+        release = () =>
+          resolve({
+            data: { outcome: 'accepted', booking_id: BOOKING_ID },
+            error: null,
+            status: 200,
+          });
+      });
+    });
+    const rendered = renderRequest();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await readyAccept());
+    await waitFor(() => expect(release).toBeDefined());
+    await fireEvent.press(
+      screen.getByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' }),
+    );
+    expect(rendered.getPathname()).toBe(`/request/${REQUEST_ID}`);
+    await act(async () => {
+      release?.();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/trip/${TRIP_ID}`));
+  });
+
   it('declines, then goes back to the Requests tab with one decline sent', async () => {
     mockRespond = reads(DETAIL, () => ok({ request_id: REQUEST_ID, status: 'declined' }));
     const rendered = renderRequest();
@@ -456,6 +483,14 @@ describe('RequestRoute (M29)', () => {
           },
           error: null,
         });
+    });
+
+    it("the sender's name opens their person card", async () => {
+      mockRespond = reads(INVITE);
+      const rendered = renderRequest();
+      await Promise.resolve(rendered);
+      await fireEvent.press(await screen.findByRole('header', { name: 'Maya Khoury invites you' }));
+      await waitFor(() => expect(rendered.getPathname()).toBe(`/person/${MAYA.id}`));
     });
 
     it("asks the passenger's invite quote, accepts with its id and never the late-risk answer, then opens the trip", async () => {
