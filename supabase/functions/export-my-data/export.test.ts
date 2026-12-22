@@ -103,7 +103,7 @@ class FakeSupabase {
   }
 }
 
-function setUp(overrides: Partial<ExportConfig> = {}, maxBytes?: number) {
+function setUp(overrides: Partial<ExportConfig> = {}, maxBytes?: number, maxRawBytes?: number) {
   const fake = new FakeSupabase();
   const logs: string[] = [];
   const handler = exportHandler({
@@ -112,6 +112,7 @@ function setUp(overrides: Partial<ExportConfig> = {}, maxBytes?: number) {
     now: () => NOW,
     log: (line) => logs.push(line),
     ...(maxBytes === undefined ? {} : { maxBytes }),
+    ...(maxRawBytes === undefined ? {} : { maxRawBytes }),
   });
   return { fake, logs, handler };
 }
@@ -385,4 +386,169 @@ Deno.test('a signed link that points anywhere but the member file is not passed 
     json(200, { signedURL: '/object/sign/exports/other/other.zip?token=t' }),
   );
   assert.equal((await handler(post())).status, 502);
+});
+
+const readyRow = (status: string, expires: string) => () =>
+  json(200, { export: { export_id: EXPORT, status, expires_at: expires }, next_allowed_at: null });
+const signed = (fake: FakeSupabase): boolean => fake.calls.some((c) => c.path.includes('/sign/'));
+
+Deno.test('GET signs only a ready export that has not expired', async () => {
+  for (const [status, expires] of [
+    ['preparing', '2026-12-16T18:30:00+00:00'],
+    ['failed', '2026-12-16T18:30:00+00:00'],
+    ['ready', '2026-12-15T18:30:00+00:00'],
+    ['ready', '2026-12-15T18:29:00+00:00'],
+    ['ready', 'not a date'],
+  ] as const) {
+    const { fake, handler } = setUp();
+    fake.answers.set('POST /rest/v1/rpc/get_data_export', readyRow(status, expires));
+    const response = await handler(get(`export_id=${EXPORT}`));
+    assert.equal(response.status, 409, `${status} ${expires}`);
+    assert.ok(!signed(fake), `${status} ${expires}: nothing signed`);
+  }
+});
+
+Deno.test('the file is named from the token, in lower case', async () => {
+  const upper = `${b64url({ alg: 'HS256' })}.${b64url({ sub: USER.toUpperCase() })}.sig`;
+  const { fake, handler } = setUp();
+  await handler(post({ authorization: `Bearer ${upper}` }));
+  const upload = fake.calls.find((c) => c.path.startsWith('/storage/v1/object/exports/'));
+  assert.equal(upload?.path, `/storage/v1/object/exports/${PATH}`);
+});
+
+Deno.test('an export that is too big as JSON is refused before it is zipped', async () => {
+  const { fake, handler } = setUp({}, undefined, 100);
+  assert.deepEqual(await (await handler(post())).json(), { export_id: EXPORT, status: 'failed' });
+  const failed = fake.calls.find((c) => c.path.endsWith('/export_mark_failed'));
+  assert.deepEqual(failed?.body, { p_export_id: EXPORT, p_error_code: 'too_large' });
+  assert.equal(fake.stored.size, 0);
+});
+
+Deno.test(
+  'an answer that is not an export id, or a refusal that is not one of ours, is a 502',
+  async () => {
+    const { fake, handler } = setUp();
+    fake.answers.set('POST /rest/v1/rpc/request_data_export', () =>
+      json(200, { export_id: '../x' }),
+    );
+    assert.equal((await handler(post())).status, 502);
+    assert.equal(fake.rpcs().length, 1, 'nothing was built');
+    fake.answers.set('POST /rest/v1/rpc/request_data_export', () =>
+      json(500, { message: 'Internal Server Error: secret detail', details: '{"x":1}' }),
+    );
+    const refused = await handler(post());
+    assert.equal(refused.status, 502);
+    assert.deepEqual(await refused.json(), { code: 'upstream_error' });
+  },
+);
+
+Deno.test('an invalid or expired token is a 401, as the app reads it', async () => {
+  const { fake, handler } = setUp();
+  fake.answers.set('POST /rest/v1/rpc/request_data_export', () =>
+    json(401, { code: 'PGRST301', message: 'JWT expired' }),
+  );
+  const response = await handler(post());
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { code: 'unauthenticated' });
+  assert.deepEqual(fake.rpcs(), ['request_data_export']);
+});
+
+Deno.test('a file whose upload answer was lost is removed, and the export closed', async () => {
+  const { fake, handler } = setUp();
+  fake.answers.set(`POST /storage/v1/object/exports/${PATH}`, () => {
+    fake.stored.set(PATH, new Uint8Array([1]));
+    throw new Error('connection lost');
+  });
+  assert.deepEqual(await (await handler(post())).json(), { export_id: EXPORT, status: 'failed' });
+  assert.equal(fake.stored.size, 0, 'no file outlives its export');
+  const failed = fake.calls.find((c) => c.path.endsWith('/export_mark_failed'));
+  assert.deepEqual(failed?.body, { p_export_id: EXPORT, p_error_code: 'upload_failed' });
+});
+
+Deno.test('a removal that fails is asked once more; the export is closed either way', async () => {
+  const { fake, handler } = setUp();
+  fake.answers.set('POST /rest/v1/rpc/export_mark_ready', () =>
+    json(409, { message: 'invalid_state', details: '{}' }),
+  );
+  let deletes = 0;
+  fake.answers.set(`DELETE /storage/v1/object/exports/${PATH}`, () => {
+    deletes += 1;
+    if (deletes === 1) throw new Error('timeout');
+    fake.stored.delete(PATH);
+    return json(200, {});
+  });
+  assert.deepEqual(await (await handler(post())).json(), { export_id: EXPORT, status: 'failed' });
+  assert.equal(deletes, 2);
+  assert.equal(fake.stored.size, 0);
+  const failed = fake.calls.find((c) => c.path.endsWith('/export_mark_failed'));
+  assert.deepEqual(failed?.body, { p_export_id: EXPORT, p_error_code: 'ready_refused' });
+});
+
+Deno.test(
+  'a mark_ready whose answer was lost but committed keeps the file and gives the link',
+  async () => {
+    const { fake, handler } = setUp();
+    fake.answers.set('POST /rest/v1/rpc/export_mark_ready', () => {
+      throw new Error('timeout');
+    });
+    fake.answers.set(
+      'POST /rest/v1/rpc/get_data_export',
+      readyRow('ready', '2026-12-16T18:30:00+00:00'),
+    );
+    const response = await handler(post());
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as { status: string; url: string; expires_at: string };
+    assert.equal(body.status, 'ready');
+    assert.ok(body.url.startsWith('https://api.cousj.test/'));
+    assert.equal(body.expires_at, '2026-12-16T18:30:00+00:00');
+    assert.ok(!fake.calls.some((c) => c.method === 'DELETE'), 'the file stays');
+    assert.ok(!fake.calls.some((c) => c.path.endsWith('/export_mark_failed')));
+  },
+);
+
+Deno.test(
+  'a mark_ready that never answered and an export not ready: file removed, closed',
+  async () => {
+    const { fake, handler } = setUp();
+    fake.answers.set('POST /rest/v1/rpc/export_mark_ready', () => json(503, { message: 'down' }));
+    fake.answers.set(
+      'POST /rest/v1/rpc/get_data_export',
+      readyRow('failed', '2026-12-16T18:30:00+00:00'),
+    );
+    assert.deepEqual(await (await handler(post())).json(), { export_id: EXPORT, status: 'failed' });
+    assert.equal(fake.stored.size, 0);
+  },
+);
+
+Deno.test(
+  'a call that throws is a 502 with no text and one quiet log line, on every route',
+  async () => {
+    for (const [route, request] of [
+      ['POST /rest/v1/rpc/request_data_export', () => post()],
+      ['POST /rest/v1/rpc/get_data_export', () => get(`export_id=${EXPORT}`)],
+      [`POST /storage/v1/object/sign/exports/${PATH}`, () => get(`export_id=${EXPORT}`)],
+    ] as const) {
+      const { fake, logs, handler } = setUp();
+      fake.answers.set(
+        'POST /rest/v1/rpc/get_data_export',
+        readyRow('ready', '2026-12-16T18:30:00+00:00'),
+      );
+      fake.answers.set(route, () => {
+        throw new TypeError(`error sending request for url (http://kong:8000/${PATH})`);
+      });
+      const response = await handler(request());
+      assert.equal(response.status, 502, route);
+      assert.deepEqual(await response.json(), { code: 'upstream_error' }, route);
+      assertQuietLogs(logs);
+    }
+  },
+);
+
+Deno.test('a failing mark_failed does not stop the answer', async () => {
+  const { fake, handler } = setUp();
+  fake.answers.set('POST /rest/v1/rpc/export_account', () => json(500, { message: 'boom' }));
+  fake.answers.set('POST /rest/v1/rpc/export_mark_failed', () => {
+    throw new Error('down');
+  });
+  assert.deepEqual(await (await handler(post())).json(), { export_id: EXPORT, status: 'failed' });
 });

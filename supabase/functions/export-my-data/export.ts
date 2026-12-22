@@ -5,9 +5,11 @@
 // signed link of 15 minutes. GET signs a ready export again, for what is left of its day. Any failure closes the
 // export as failed with a code (build_failed, upload_failed, too_large); a file whose export could not be marked ready
 // is deleted. The caller's id is read from the token only to compare it with what the build returns and to name the
-// file: PostgREST is the check of the token (like trip-quote, 01 §4 row 3). The answers and the log line hold no id,
-// token, link or name.
-import { svcRpc } from '../_shared/svc.ts';
+// file: PostgREST is the check of the token (like trip-quote, 01 §4 row 3), and it is called, as the member, before
+// anything is built, stored or signed: POST by public.request_data_export, GET by public.get_data_export (another
+// member's export is not_found there). The answers and the log line hold no id, token, link or name; anything
+// unexpected is a 502 with no text.
+import { SvcError, svcRpc } from '../_shared/svc.ts';
 import { summaryHtml } from './summary.ts';
 import { zip } from './zip.ts';
 
@@ -29,13 +31,15 @@ export interface ExportOptions {
   log?: (line: string) => void;
   /** The most the stored zip may weigh (01 §11: 20 MB). */
   maxBytes?: number;
+  /** The most the export's JSON may weigh before it is zipped: the worker holds it, its page and the zip in memory. */
+  maxRawBytes?: number;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LINK_SECONDS = 900;
 const MAX_BYTES = 20 * 1024 * 1024;
-/** The member's data is JSON, the zip deflates it; a raw document this much over the limit is refused at once. */
-const RAW_FACTOR = 10;
+/** About 100 MB of the worker's 256 MB goes to a 10 MB document (JSON, page and zip together): 12 MB is the ceiling. */
+const MAX_RAW_BYTES = 12 * 1024 * 1024;
 
 const README = [
   'Your CoUSJ data',
@@ -70,7 +74,11 @@ function subject(request: Request): { token: string; sub: string } | null {
 }
 
 /** A PostgREST refusal as the app reads it: the code (its message) and the detail, nothing else of the body. */
-async function refusal(response: Response): Promise<Response> {
+async function refusal(response: Response): Promise<{ status: number; body: unknown }> {
+  if (response.status === 401) {
+    await response.body?.cancel();
+    return { status: 401, body: { code: 'unauthenticated' } };
+  }
   let code: string | null = null;
   let detail: unknown = {};
   try {
@@ -81,8 +89,8 @@ async function refusal(response: Response): Promise<Response> {
   } catch {
     // not the body of one of our errors: the status alone
   }
-  if (code === null) return json(502, { code: 'upstream_error' });
-  return json(response.status, { code, detail });
+  if (code === null) return { status: 502, body: { code: 'upstream_error' } };
+  return { status: response.status, body: { code, detail } };
 }
 
 export function exportHandler(options: ExportOptions): (request: Request) => Promise<Response> {
@@ -90,12 +98,29 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
   const now = options.now ?? (() => new Date());
   const log = options.log ?? ((line: string) => console.log(line));
   const maxBytes = options.maxBytes ?? MAX_BYTES;
+  const maxRawBytes = options.maxRawBytes ?? MAX_RAW_BYTES;
 
   return async (request) => {
+    let reported = false;
     const respond = (status: number, outcome: string, body: unknown): Response => {
+      reported = true;
       log(`export-my-data: ${request.method} ${String(status)} ${outcome}`);
       return json(status, body);
     };
+    try {
+      return await handle(request, respond);
+    } catch {
+      // A call that threw (timeout, connection lost, an answer that is not JSON): never its text, which names the
+      // address it was calling, and so the member's id.
+      if (reported) return json(502, { code: 'upstream_error' });
+      return respond(502, 'upstream_error', { code: 'upstream_error' });
+    }
+  };
+
+  async function handle(
+    request: Request,
+    respond: (status: number, outcome: string, body: unknown) => Response,
+  ): Promise<Response> {
     const { supabaseUrl, serverKey, publicKey, publicApiUrl } = options.config;
     if (request.method !== 'POST' && request.method !== 'GET')
       return respond(405, 'method', { code: 'method_not_allowed' });
@@ -150,7 +175,7 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
         await response.body?.cancel();
         return null;
       }
-      const signed = ((await response.json()) as { signedURL?: unknown }).signedURL;
+      const signed = ((await response.json()) as { signedURL?: unknown } | null)?.signedURL;
       const prefix = `/object/sign/exports/${path}?token=`;
       if (typeof signed !== 'string' || !signed.startsWith(prefix)) return null;
       return {
@@ -167,14 +192,32 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
       }
     }
 
+    /** The stored file removed, asked twice (a missing file counts as removed); true if it is gone. */
+    async function removeFile(path: string): Promise<boolean> {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const removed = await storage('DELETE', `object/exports/${path}`);
+          await removed.body?.cancel();
+          if (removed.ok || removed.status === 404) return true;
+        } catch {
+          // asked again once
+        }
+      }
+      return false;
+    }
+
     if (request.method === 'GET') {
       const id = new URL(request.url).searchParams.get('export_id') ?? '';
       if (!UUID.test(id))
         return respond(400, 'bad_id', { code: 'invalid_input', detail: { field: 'export_id' } });
       const read = await asMember('get_data_export', { p_export_id: id });
-      if (!read.ok) return respond(read.status, 'refused', await (await refusal(read)).json());
-      const row = ((await read.json()) as { export?: { status?: unknown; expires_at?: unknown } })
-        .export;
+      if (!read.ok) {
+        const refused = await refusal(read);
+        return respond(refused.status, 'refused', refused.body);
+      }
+      const row = (
+        (await read.json()) as { export?: { status?: unknown; expires_at?: unknown } | null }
+      ).export;
       if (row?.status !== 'ready')
         return respond(409, 'not_ready', {
           code: 'invalid_state',
@@ -182,7 +225,7 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
         });
       const expires = typeof row.expires_at === 'string' ? new Date(row.expires_at) : null;
       const left = expires === null ? 0 : Math.floor((expires.getTime() - now().getTime()) / 1000);
-      if (expires === null || left <= 0)
+      if (expires === null || !(left > 0))
         return respond(409, 'expired', { code: 'invalid_state', detail: { state: 'expired' } });
       const link = await sign(
         `${member.sub}/${id.toLowerCase()}.zip`,
@@ -200,8 +243,11 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
 
     // POST: the member's own request first; a refusal (rate limit, deleted account) ends it here.
     const asked = await asMember('request_data_export', {});
-    if (!asked.ok) return respond(asked.status, 'refused', await (await refusal(asked)).json());
-    const exportId = ((await asked.json()) as { export_id?: unknown }).export_id;
+    if (!asked.ok) {
+      const refused = await refusal(asked);
+      return respond(refused.status, 'refused', refused.body);
+    }
+    const exportId = ((await asked.json()) as { export_id?: unknown } | null)?.export_id;
     if (typeof exportId !== 'string' || !UUID.test(exportId))
       return respond(502, 'bad_request_answer', { code: 'upstream_error' });
     const id = exportId.toLowerCase();
@@ -228,9 +274,8 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
         return failed('owner_mismatch');
       }
       const data = built.data as Record<string, unknown>;
-      const text = JSON.stringify(data, null, 2);
-      const raw = new TextEncoder().encode(text);
-      if (raw.byteLength > maxBytes * RAW_FACTOR) {
+      const raw = new TextEncoder().encode(JSON.stringify(data, null, 2));
+      if (raw.byteLength > maxRawBytes) {
         await fail(id, 'too_large');
         return failed('too_large');
       }
@@ -260,9 +305,10 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
       await upload.body?.cancel();
       stored = upload.ok;
     } catch {
-      stored = false;
+      stored = false; // a lost answer: the file may be stored all the same
     }
     if (!stored) {
+      await removeFile(path);
       await fail(id, 'upload_failed');
       return failed('upload_failed');
     }
@@ -274,16 +320,33 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
         p_object_path: path,
       });
       expiresAt = ready.expires_at;
-    } catch {
-      // The export is no longer open to be ready (failed meanwhile): no file may outlive its state.
-      try {
-        const removed = await storage('DELETE', `object/exports/${path}`);
-        await removed.body?.cancel();
-      } catch {
-        // the retention job sweeps what is left
+    } catch (error) {
+      // A refusal (the export failed meanwhile): no file may outlive its state. An answer that never came (timeout,
+      // 5xx) may hide a committed mark: the member's own read tells, and a ready export keeps its file.
+      let recovered = false;
+      if (!(error instanceof SvcError && error.status >= 400 && error.status < 500)) {
+        try {
+          const read = await asMember('get_data_export', { p_export_id: id });
+          const row = read.ok
+            ? (
+                (await read.json()) as {
+                  export?: { status?: unknown; expires_at?: unknown } | null;
+                }
+              ).export
+            : null;
+          if (row?.status === 'ready' && typeof row.expires_at === 'string') {
+            expiresAt = row.expires_at;
+            recovered = true;
+          }
+        } catch {
+          recovered = false;
+        }
       }
-      await fail(id, 'ready_refused');
-      return failed('ready_refused');
+      if (!recovered) {
+        await removeFile(path);
+        await fail(id, 'ready_refused');
+        return failed('ready_refused');
+      }
     }
     let link: { url: string; at: Date } | null = null;
     try {
@@ -300,5 +363,5 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
       url_expires_at: link.at.toISOString(),
       expires_at: expiresAt,
     });
-  };
+  }
 }
