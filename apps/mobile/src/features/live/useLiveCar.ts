@@ -32,7 +32,11 @@ export function useLiveCar(tripId: string, enabled: boolean, readKey: unknown): 
   useEffect(() => {
     if (!watching) return undefined;
     const app = AppState.addEventListener('change', (status) => {
-      if (status === 'active') refreshLiveCar(tripId);
+      if (status === 'active') {
+        // the clock stood still in the background: take it again before the first frame
+        setNow(Date.now());
+        refreshLiveCar(tripId);
+      }
     });
     const clock = setInterval(() => {
       setNow(Date.now());

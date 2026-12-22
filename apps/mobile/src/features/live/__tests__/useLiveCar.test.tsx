@@ -85,9 +85,13 @@ describe('useLiveCar', () => {
       handlers?.onPos(POS);
     });
     await act(() => {
-      jest.advanceTimersByTime(50_000);
+      jest.advanceTimersByTime(40_000);
     });
-    expect(result.current?.line).toEqual({ kind: 'stale', elapsedMs: 50_000 });
+    expect(result.current?.line).toEqual({ kind: 'live' });
+    await act(() => {
+      jest.advanceTimersByTime(5_000);
+    });
+    expect(result.current?.line).toEqual({ kind: 'stale', elapsedMs: 45_000 });
     expect(result.current?.marker?.stale).toBe(true);
   });
 
@@ -109,6 +113,21 @@ describe('useLiveCar', () => {
     expect(refresh).not.toHaveBeenCalled();
     appListener?.('active');
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the clock again when the app comes back, so an old car never draws fresh', async () => {
+    const { result } = await renderHook(() => useLiveCar('trip-1', true, 'a'));
+    await act(() => {
+      handlers?.onSession({ status: 'active', sessionId: 's' });
+      handlers?.onPos(POS);
+    });
+    // the phone slept for ten minutes: the 5 s clock did not tick
+    jest.setSystemTime(new Date('2026-12-22T07:10:00Z'));
+    await act(() => {
+      appListener?.('active');
+    });
+    expect(result.current?.marker?.stale).toBe(true);
+    expect(result.current?.line.kind).toBe('stale');
   });
 
   it('lets the watcher, the clock and the app listener go when the trip is over', async () => {

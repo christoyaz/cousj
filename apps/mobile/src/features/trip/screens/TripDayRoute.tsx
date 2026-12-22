@@ -42,7 +42,10 @@ function PassengerDayRoute({ trip, onChanged }: { trip: PassengerDayPage; onChan
   );
   // The driver's live car while the trip is under way; the session is read again each time the trip is (trip.updated,
   // roster.changed and a return into view all read it), so the trip object is the key.
-  const live = passengerDay(trip, now).status === 'live';
+  // only a confirmed or boarded seat may watch (rls_can_watch_live): a no-show or disputed seat would read "not shared"
+  const live =
+    passengerDay(trip, now).status === 'live' &&
+    (trip.myBooking.status === 'confirmed' || trip.myBooking.status === 'boarded');
   const car = useLiveCar(tripId, live, trip);
   return (
     <PassengerDayScreen

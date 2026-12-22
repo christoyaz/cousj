@@ -4,6 +4,7 @@
 import type { LiveWatch, LiveWatchHandlers } from '@cousj/api-client';
 import type { LivePos } from '@cousj/schemas';
 import {
+  ENDED_AFTER_MS,
   INITIAL_LIVE_CAR,
   NOT_SHARED_AFTER_MS,
   STALE_AFTER_MS,
@@ -80,10 +81,29 @@ describe('liveCarView', () => {
     expect(liveCarView(state, T0 + 600_000).line).toEqual({ kind: 'live' });
   });
 
-  it('says "Sharing ended" and draws no car once the row shows no session after one', () => {
+  // the thresholds are the design's own numbers (04 §5.7: 45 s; a roster change's restart takes up to 15 s), pinned here
+  it('keeps the thresholds at 45 s, 30 s and 20 s', () => {
+    expect([STALE_AFTER_MS, NOT_SHARED_AFTER_MS, ENDED_AFTER_MS]).toEqual([45_000, 30_000, 20_000]);
+  });
+
+  it('says "Sharing ended" only after 20 s without a session, and draws no car from the first second', () => {
     const live = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
-    const ended = withSession(live, NONE, T0 + 5000);
-    expect(liveCarView(ended, T0 + 5000)).toEqual({ marker: null, line: { kind: 'ended' } });
+    const gone = withSession(live, NONE, T0 + 5000);
+    // a roster change ends the session for a moment: no car, and no false end
+    expect(liveCarView(gone, T0 + 5000)).toEqual({ marker: null, line: { kind: 'live' } });
+    expect(liveCarView(gone, T0 + 5000 + 19_999)).toEqual({ marker: null, line: { kind: 'live' } });
+    expect(liveCarView(gone, T0 + 5000 + 20_000)).toEqual({
+      marker: null,
+      line: { kind: 'ended' },
+    });
+  });
+
+  it('a session that comes back after a roster change cancels the end, with a fresh car to come', () => {
+    const live = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
+    const back = withSession(withSession(live, NONE, T0 + 5000), ACTIVE, T0 + 8000);
+    expect(liveCarView(back, T0 + 60_000)).toEqual({ marker: null, line: { kind: 'live' } });
+    const moving = withPos(back, POS, T0 + 9000);
+    expect(liveCarView(moving, T0 + 9500).marker).toEqual({ lat: 33.9, lng: 35.4, stale: false });
   });
 
   it('says "not shared" only after a session was never seen for 30 s of a running trip', () => {
@@ -190,6 +210,21 @@ describe('the shared watcher', () => {
     handle.release();
   });
 
+  it('reads a lost session again fast, from the time it was lost, however long the watcher ran', () => {
+    const handle = acquireLiveCar('trip-1');
+    made[0]?.handlers.onSession({ status: 'active', sessionId: 's' });
+    // five minutes of a live session
+    clock = T0 + 300_000;
+    jest.advanceTimersByTime(300_000);
+    made[0]?.refresh.mockClear();
+    // a roster change: the row is empty for a moment
+    made[0]?.handlers.onSession({ status: 'none' });
+    clock += 10_000;
+    jest.advanceTimersByTime(10_000);
+    expect(made[0]?.refresh).toHaveBeenCalledTimes(1);
+    handle.release();
+  });
+
   it('reads the row again every 10 s while no session shows, then every 30 s after the first minute', () => {
     const handle = acquireLiveCar('trip-1');
     const refresh = made[0]?.refresh;
@@ -210,11 +245,14 @@ describe('the shared watcher', () => {
     handle.release();
   });
 
-  it('does not read on its own pace while a session shows, and stops for good on release', () => {
+  it('reads only once a minute while a session shows, and stops for good on release', () => {
     const handle = acquireLiveCar('trip-1');
     made[0]?.handlers.onSession({ status: 'active', sessionId: 's' });
-    jest.advanceTimersByTime(60_000);
+    jest.advanceTimersByTime(59_999);
     expect(made[0]?.refresh).not.toHaveBeenCalled();
+    clock += 60_000;
+    jest.advanceTimersByTime(1);
+    expect(made[0]?.refresh).toHaveBeenCalledTimes(1);
     handle.release();
     made[0]?.refresh.mockClear();
     jest.advanceTimersByTime(120_000);

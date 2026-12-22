@@ -50,10 +50,10 @@ jest.mock('../useTrip', () => {
 });
 // The live car is the hook's (useLiveCar.test.tsx); here the test hands the screen what the hook would.
 let mockCar: LiveCarView | null = null;
-const mockCarCalls: { tripId: string; enabled: boolean }[] = [];
+const mockCarCalls: { tripId: string; enabled: boolean; readKey: unknown }[] = [];
 jest.mock('../../live/useLiveCar', () => ({
-  useLiveCar: (tripId: string, enabled: boolean) => {
-    mockCarCalls.push({ tripId, enabled });
+  useLiveCar: (tripId: string, enabled: boolean, readKey: unknown) => {
+    mockCarCalls.push({ tripId, enabled, readKey });
     return enabled ? mockCar : null;
   },
 }));
@@ -248,8 +248,22 @@ describe('TripDayRoute for a booked passenger', () => {
       underWay();
       await renderWithI18n(<TripDayRoute />);
       await screen.findByText('On the way · live');
-      expect(mockCarCalls.at(-1)).toEqual({ tripId: TRIP, enabled: true });
+      // the trip itself is the key: each read of the trip reads the session row again
+      expect(mockCarCalls.at(-1)?.tripId).toBe(TRIP);
+      expect(mockCarCalls.at(-1)?.enabled).toBe(true);
+      expect(mockCarCalls.at(-1)?.readKey).toBe(mockTrip);
     });
+
+    it.each(['no_show', 'driver_no_show', 'disputed'])(
+      'does not watch for a seat that is %s (the server shows it no session)',
+      async (status) => {
+        mockNow = at('07:50');
+        mockTrip = page({ status: 'in_progress' }, { status });
+        await renderWithI18n(<TripDayRoute />);
+        await waitFor(() => expect(mockCarCalls.length).toBeGreaterThan(0));
+        expect(mockCarCalls.every((call) => !call.enabled)).toBe(true);
+      },
+    );
 
     it('puts the car on the map, fresh or stale, and none when there is none', async () => {
       underWay();

@@ -17,10 +17,18 @@ import { getSupabase } from '../../lib/supabase';
 export const STALE_AFTER_MS = 45_000;
 /** No session on a running trip for this long, and none ever seen: "Live location not shared for this trip". */
 export const NOT_SHARED_AFTER_MS = 30_000;
+/**
+ * A session that was seen and then is gone reads "Sharing ended" only after this long: a roster change (a seat
+ * cancelled, a passenger dropped off) ends the session at once and the driver's app starts the next one a few
+ * seconds later (its start call may take up to 15 s), and that is no end.
+ */
+export const ENDED_AFTER_MS = 20_000;
 /** While no session is seen the row is read again this often, for the first minute, then at the slow pace. */
 const POLL_FAST_MS = 10_000;
 const POLL_SLOW_MS = 30_000;
 const POLL_FAST_FOR_MS = 60_000;
+/** While a session shows, a slow re-read still catches an end that sent no `live.ended` (an expired session). */
+const POLL_ACTIVE_MS = 60_000;
 
 export interface LiveCarState {
   /** What the last read of the session row said: nothing yet, no session, or a session. */
@@ -83,7 +91,11 @@ export interface LiveCarView {
 
 export function liveCarView(state: LiveCarState, now: number): LiveCarView {
   if (state.session === 'none') {
-    if (state.sawSession) return { marker: null, line: { kind: 'ended' } };
+    // no car is drawn while the session is gone: during the wait it may be the end of a session that is not coming back
+    if (state.sawSession) {
+      const gone = state.noneSince === null ? 0 : now - state.noneSince;
+      return { marker: null, line: gone >= ENDED_AFTER_MS ? { kind: 'ended' } : { kind: 'live' } };
+    }
     if (state.noneSince !== null && now - state.noneSince >= NOT_SHARED_AFTER_MS) {
       return { marker: null, line: { kind: 'notShared' } };
     }
@@ -162,12 +174,17 @@ export function acquireLiveCar(tripId: string): LiveCarHandle {
       fresh.poll = setTimeout(
         () => {
           fresh.poll = null;
-          // start_trip and start_live_session are two calls: until a session shows, the row is read again
+          // start_trip and start_live_session are two calls, and a roster change ends a session before the next one
+          // starts: until a session shows, the row is read again, fast for the first minute from the last change
           if (entries.get(tripId) !== fresh) return;
-          if (fresh.state.session !== 'active') fresh.watch.refresh();
+          fresh.watch.refresh();
           schedule();
         },
-        deps.now() - fresh.startedAt < POLL_FAST_FOR_MS ? POLL_FAST_MS : POLL_SLOW_MS,
+        fresh.state.session === 'active'
+          ? POLL_ACTIVE_MS
+          : deps.now() - (fresh.state.noneSince ?? fresh.startedAt) < POLL_FAST_FOR_MS
+            ? POLL_FAST_MS
+            : POLL_SLOW_MS,
       );
     };
     fresh.watch = deps.watch(tripId, {
@@ -175,7 +192,12 @@ export function acquireLiveCar(tripId: string): LiveCarHandle {
         set(withPos(fresh.state, pos, deps.now()));
       },
       onSession: (session) => {
-        set(withSession(fresh.state, session, deps.now()));
+        const next = withSession(fresh.state, session, deps.now());
+        if (next !== fresh.state) {
+          set(next);
+          // the pace follows the last change: a session just lost is read again fast
+          schedule();
+        }
       },
       onJoin: () => undefined,
     });
