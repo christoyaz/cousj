@@ -3,11 +3,14 @@
 // strip "Request pending" with no time (booked: "You're booked", B38; once the driver changed the trip and the
 // passenger has not reviewed it, "Departure moved: 07:25 → 07:35" over "Keep your seat or cancel for free" with Review, B36), then the trip card's first line and its driver row (the card's
 // sheet form), and the ActionBar with the viewer's one action: "Request a seat" for a prospect (it opens
-// M27), "Withdraw request", outlined as drawn, for a requester. It takes typed props and calls no server;
-// the map, the three heights and the stop list come with their own parts (B14b, B27).
+// M27), "Withdraw request", outlined as drawn, for a requester. It takes typed props and calls no server.
+// It is the three-height sheet of §4.9 (S0-66): the peek holds the title, the state strip and the trip card with its
+// driver row; the stop list is the half and full content; the action is pinned in the bar under it at every height.
+// The page draws the map behind it and hears the height the sheet rests at.
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { formatTime } from '../../../lib/time';
@@ -19,13 +22,11 @@ import {
   TripCard,
   type TripCardProps,
 } from '../../../ui';
+import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { tripDay } from '../trip-day';
 import type { ProspectStops } from '../prospect-stops';
 
 type SeatStatus = PassengerTrip['myBooking']['status'];
-
-/** The most of the screen the stop list may take before it scrolls. */
-const STOPS_SHARE = 0.3;
 
 type WithoutHandlers<T> = T extends unknown
   ? Omit<T, 'onPress' | 'onDriverPress' | 'testID'>
@@ -63,11 +64,20 @@ export interface TripDetailSheetProps {
    * areas and the campus. Left out for a booked passenger, who is given the riders' names elsewhere.
    */
   stops?: ProspectStops;
+  /** The height the sheet rests at, in dp, each time it changes: the page gives it to the map (§4.9). */
+  onSheetHeight?: (height: number) => void;
 }
 
-export function TripDetailSheet({ trip, viewer, now, onDriverPress, stops }: TripDetailSheetProps) {
+export function TripDetailSheet({
+  trip,
+  viewer,
+  now,
+  onDriverPress,
+  stops,
+  onSheetHeight,
+}: TripDetailSheetProps) {
   const theme = useAppTheme();
-  const { height } = useWindowDimensions();
+  const { bottom } = useSafeAreaInsets();
   const { t } = useTranslation();
   const campus = trip.campus.shortName;
   const titleOf = (date: string) =>
@@ -103,8 +113,8 @@ export function TripDetailSheet({ trip, viewer, now, onDriverPress, stops }: Tri
           : viewer.status === 'completed'
             ? t('trip.state.completed')
             : undefined;
-  return (
-    <View testID="trip.sheet" style={{ backgroundColor: theme.colors.surface }}>
+  const peek = (
+    <View>
       <View
         style={{
           paddingHorizontal: tokens.layout.gutter,
@@ -142,20 +152,30 @@ export function TripDetailSheet({ trip, viewer, now, onDriverPress, stops }: Tri
         )}
       </View>
       <TripCard {...trip} onDriverPress={onDriverPress} testID="trip.card" />
+    </View>
+  );
+  return (
+    <AppBottomSheet
+      testID="trip.sheet"
+      peek={peek}
+      onIndexChange={(_index, height) => onSheetHeight?.(height)}
+      bar={
+        primary === null ? (
+          // No action for this seat: the sheet still sits above the bottom inset, as over a bar.
+          <View style={{ height: bottom + theme.space['4'] }} />
+        ) : (
+          <ActionBar primary={primary} testID="trip.action" />
+        )
+      }
+    >
       {stops === undefined ? null : (
-        // A long route scrolls inside its own band, so the action below stays on the screen.
-        <ScrollView
-          style={{ maxHeight: height * STOPS_SHARE }}
-          contentContainerStyle={{
-            paddingHorizontal: tokens.layout.gutter,
-            paddingVertical: theme.space['3'],
-          }}
+        <View
           testID="trip.stops"
+          style={{ paddingHorizontal: tokens.layout.gutter, paddingVertical: theme.space['3'] }}
         >
           <StopList stops={stops.entries} promise={stops.promise} />
-        </ScrollView>
+        </View>
       )}
-      {primary === null ? null : <ActionBar primary={primary} testID="trip.action" />}
-    </View>
+    </AppBottomSheet>
   );
 }

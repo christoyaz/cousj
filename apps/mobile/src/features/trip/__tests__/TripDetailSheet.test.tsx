@@ -68,6 +68,7 @@ describe('TripDetailSheet, a prospect (05 M26: Request a seat)', () => {
     const onDriverPress = jest.fn();
     await renderWithI18n(sheet({ viewer: { role: 'prospect', onRequest }, onDriverPress }));
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string)).toEqual([
+      'Show more', // the sheet's handle (S0-93)
       KARIM,
       'Request a seat',
     ]);
@@ -301,9 +302,9 @@ describe('TripDetailSheet, the three heights (05 §4.9, S0-66; M26)', () => {
   });
 
   it('tells the page the height it rests at, so the map keeps its markers in the open part', async () => {
-    const onSheetHeight = jest.fn();
+    const onSheetHeight = jest.fn<void, [number]>();
     await renderWithI18n(sheet({ onSheetHeight }));
     expect(onSheetHeight).toHaveBeenCalledWith(expect.any(Number));
-    expect(onSheetHeight.mock.calls.at(-1)?.[0]).toBeGreaterThan(0);
+    expect(onSheetHeight.mock.lastCall?.[0]).toBeGreaterThan(0);
   });
 });

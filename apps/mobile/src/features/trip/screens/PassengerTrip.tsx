@@ -269,7 +269,7 @@ export function PassengerTrip({
     setKeepError(null);
   }
 
-  // The snackbar sits above the bottom inset, over the page.
+  // The snackbar sits just above the sheet, over the map (as M28's does).
   const message = refusal === null ? (cancelled ?? '') : t(refusal.key, refusal.params);
   const snackbar = (
     <View
@@ -279,7 +279,7 @@ export function PassengerTrip({
         top: theme.space['0'],
         start: theme.space['0'],
         end: theme.space['0'],
-        bottom,
+        bottom: Math.max(sheetHeight, bottom),
       }}
     >
       <AppSnackbar
@@ -409,15 +409,14 @@ export function PassengerTrip({
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
-      <View onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}>
-        <TripDetailSheet
-          trip={shown.trip}
-          viewer={viewer}
-          now={now}
-          onDriverPress={() => setCard(true)}
-          stops={shown.stops ?? undefined}
-        />
-      </View>
+      <TripDetailSheet
+        trip={shown.trip}
+        viewer={viewer}
+        now={now}
+        onDriverPress={() => setCard(true)}
+        stops={shown.stops ?? undefined}
+        onSheetHeight={setSheetHeight}
+      />
       {shown.stop === null ? null : (
         <ModalSheet
           visible={asking}
