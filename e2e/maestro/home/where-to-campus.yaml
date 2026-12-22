@@ -58,7 +58,7 @@ tags:
     point: '50%,30%'
 # Confirm is inactive while the point is checked (a short wait, then the check): try again until M22 is back.
 - retry:
-    maxRetries: 4
+    maxRetries: 3
     commands:
       - tapOn:
           id: 'pin.action'

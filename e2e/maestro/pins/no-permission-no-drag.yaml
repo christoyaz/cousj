@@ -28,10 +28,12 @@ tags:
     commands:
       - tapOn: 'Deny'
 - takeScreenshot: pin-01-picker
-# The sheet opens at its peek, which holds only the point and the action: raise it by its handle (a tap, never a swipe).
+# The sheet opens at its peek, which holds only the point and the action: raise it by its handle (a tap, never a
+# swipe). The handle steps peek, half, full, peek.
 - tapOn:
     id: 'app-bottom-sheet-handle'
-# "About this point" opens the hint, unless the first-time tip is already open.
+# "About this point" opens the hint, unless the first-time tip is already open; the open tip is closed again so
+# "Use my location", the last row, is not under the action bar.
 - runFlow:
     when:
       visible:
@@ -40,9 +42,19 @@ tags:
       - tapOn:
           id: 'pin-about'
 - assertVisible: 'Choose a nearby corner or landmark rather than your front door.*'
-# "Use my location" with the permission refused: the app says so and keeps the other ways to place the pin.
+- runFlow:
+    when:
+      visible: 'Got it'
+    commands:
+      - tapOn: 'Got it'
+# Full height shows every row, then "Use my location" with the permission refused.
+- tapOn:
+    id: 'app-bottom-sheet-handle'
 - tapOn:
     id: 'pin-use-my-location'
+# The full sheet would cover the map's explainer: back to the peek, answer it, then raise the sheet to read the notice.
+- tapOn:
+    id: 'app-bottom-sheet-handle'
 - runFlow:
     when:
       visible:
@@ -54,11 +66,13 @@ tags:
       visible: 'Don.t allow'
     commands:
       - tapOn: 'Don.t allow'
+- tapOn:
+    id: 'app-bottom-sheet-handle'
 - assertVisible: 'Location is off for CoUSJ.*'
 - takeScreenshot: pin-01-denied
 # No nudge buttons: the point moves by a tap on the map, never by arrows (S0-92).
 - assertNotVisible: '(?i).*\b(nudge|move the pin (up|down|left|right))\b.*'
-# Back to the peek, so the map is above the sheet, then place the pin by a tap and confirm it.
+# Back to the peek (half, full, peek), so the map is above the sheet, then place the pin by a tap and confirm it.
 - tapOn:
     id: 'app-bottom-sheet-handle'
 - tapOn:
@@ -70,7 +84,7 @@ tags:
 - assertVisible: 'Near .*'
 - takeScreenshot: pin-01-placed
 - retry:
-    maxRetries: 4
+    maxRetries: 3
     commands:
       - tapOn:
           id: 'pin.action'
@@ -78,4 +92,6 @@ tags:
           visible:
             id: 'find.route'
           timeout: 5000
-- assertNotVisible: 'From · pickup point|To · drop-off point'
+# The route row now names a point (its label is "From <place>. Change the pickup point"), which the member's own
+# recent pickup may already have filled in: this proves M22 is back, not that the tapped point was kept.
+- assertVisible: 'From .*\. Change the pickup point|To .*\. Change the drop-off point'
