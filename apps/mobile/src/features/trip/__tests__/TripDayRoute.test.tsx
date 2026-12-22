@@ -1,6 +1,6 @@
 // M36 Trip day, the driver's view (B38 part 1c): the route reads get_trip and shows the next stop at the peek,
 // the other stops at half and the ActionBar below; every tap sends one fresh event id. The Supabase client is a fake.
-import { BackHandler } from 'react-native';
+import { BackHandler, Dimensions } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripDayRoute } from '../screens/TripDayRoute';
@@ -1239,6 +1239,7 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
       await open();
       const style = screen.getByTestId('contest.sheet').props.style as { maxHeight?: number };
       expect(style.maxHeight).toBeGreaterThan(0);
+      expect(style.maxHeight).toBeLessThan(Dimensions.get('window').height);
       let handled: boolean | null | undefined;
       await act(() => {
         handled = handlers[handlers.length - 1]?.({ type: 'hardwareBackPress', timeStamp: 0 });
