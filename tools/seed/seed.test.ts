@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { read } from '../checks/lib/repo.ts';
+import { referenceRowsSql } from '../checks/lib/reference-rows.ts';
 import {
   CAMPUS_POINTS,
   addDays,
@@ -304,7 +304,7 @@ describe('the trips (02 §14.4, demo script §8)', () => {
   });
 
   it('holds a holiday row for every day of the break, 24 Dec 2026 to 3 Jan 2027, that the series job skips (03 §3.2)', () => {
-    const seed = read('supabase/seed.sql');
+    const seed = referenceRowsSql();
     for (
       let day = Date.parse('2026-12-24T00:00:00Z');
       day <= Date.parse('2027-01-03T00:00:00Z');
@@ -316,7 +316,7 @@ describe('the trips (02 §14.4, demo script §8)', () => {
   });
 
   it('uses the campus points of the reference seed', () => {
-    const seed = read('supabase/seed.sql');
+    const seed = referenceRowsSql();
     for (const [code, [lon, lat]] of Object.entries(CAMPUS_POINTS)) {
       // The first point after the campus's code is its reference point (the outline is a POLYGON).
       const row = seed.slice(seed.indexOf(`('${code}',`));

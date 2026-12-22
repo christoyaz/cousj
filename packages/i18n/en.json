@@ -1219,6 +1219,7 @@
   "wrapup.late.driver": "{{n}} min after your promise",
   "wrapup.late.rider": "{{n}} min after the promise",
   "wrapup.late.review": "{{n}} min after your promise: mark under review",
+  "wrapup.late.riderReview": "{{n}} min after the promise: the driver contested the late-arrival mark; it is under review",
   "wrapup.seat.noShow.driver": "Marked absent",
   "wrapup.seat.noShow.rider": "You were marked absent",
   "wrapup.seat.driverNoShow.driver": "Says you didn't come",
