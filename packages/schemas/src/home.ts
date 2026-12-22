@@ -15,6 +15,8 @@ interface OccurrenceBase {
   direction: TripDirection;
   campus: { id: string; code: string; shortName: string };
   tripStatus: TripStatus;
+  /** The driver's own Start trip tap (B38a; null until it, never the clock's start): the ride status line reads it. */
+  driverStartedAt: string | null;
 }
 
 /** A trip the caller drives: its passengers and free seats. */
@@ -64,6 +66,8 @@ const common = {
   direction: z.enum(TRIP_DIRECTIONS),
   campus: z.object({ id: z.uuid(), code: text, short_name: text }),
   trip_status: z.enum(TRIP_STATUSES),
+  // 20261218190000: absent on an older answer, null until the driver's tap.
+  driver_started_at: instant.nullish(),
 };
 
 const drivingRow = z.object({
@@ -118,6 +122,7 @@ export function parseHome(answer: unknown): Home | null {
       direction: r.direction,
       campus: { id: r.campus.id, code: r.campus.code, shortName: r.campus.short_name },
       tripStatus: r.trip_status,
+      driverStartedAt: r.driver_started_at ?? null,
     };
     next =
       r.side === 'driving'

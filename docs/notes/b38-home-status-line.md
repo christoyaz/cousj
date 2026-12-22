@@ -1,0 +1,28 @@
+# b38-home-status-line
+
+DS-07, part 2: the ride status line on Home's booked-seat card (05 M11, S0-86; B38).
+
+Notes as built:
+
+- No migration: `get_home` has returned `driver_started_at` on `next_occurrence` since `20261218190000_b38a_driver_started_reads.sql`; `parseHome` dropped it. It now keeps it as `driverStartedAt` (absent or null is null).
+- `rideStatusLine(next, now)` (`features/home/trip-day-entry.ts`): a booked seat only; none before T−60 and on an ended trip; "Ride hasn't started yet" (neutral strip, clock icon, no bottom line) until the driver's own Start trip tap; then "On the way · live" with the red dot, as the passenger's trip day draws it. It reads `driverStartedAt`, not the trip's state, because the clock can start a trip the driver has not tapped (`start_trip`, 20261218110000). The driver's card has no line.
+- Home reads on focus, so the line changes at the next read (a member who stays on Home while the driver taps Start trip sees it on return). Not live-updated here.
+- Found while checking main: the passenger's trip day (`trip-day-passenger.ts`) decides `live` from `trip.status === 'in_progress'` and does not read `driverStartedAt` (it is parsed in `PassengerTrip` and unused in `apps/mobile/src`). On a trip the clock started before the driver tapped, it shows "On the way · live" too early. Left for its own small part: not this PR's files.
+
+## CHANGELOG
+
+### Added
+
+- B38: Home's booked-seat card shows "Ride hasn't started yet" from 60 minutes before departure and "On the way · live" once the driver has tapped Start trip.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                       |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------- |
+| Tue 22 Dec 2026 | B38  | Cloud thread (Claude Sonnet): DS-07 part 2, the ride status line on Home (reads driver_started_at). |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                 | Recorded in full                     |
+| --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Tue 22 Dec 2026 | B38 | Decided by Claude: Home's "On the way · live" follows the driver's own Start trip tap (`driver_started_at`), not the trip's state, so a clock-started trip still reads "hasn't started". | `docs/notes/b38-home-status-line.md` |

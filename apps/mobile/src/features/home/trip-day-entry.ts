@@ -26,3 +26,19 @@ export function opensTripDay(
   if (next.side === 'riding' && !LIVE_SEAT.has(next.status)) return false;
   return now.getTime() >= departs - OPEN_TRIP_DAY_LEAD_MS;
 }
+
+/**
+ * The ride status line on a booked seat's card (05 M11 S0-86, §4.3): none before T−60; from T−60 "Ride hasn't started
+ * yet" until the driver's own Start trip tap (`driverStartedAt`, never the trip's state: the clock can start a trip the
+ * driver has not tapped), then "On the way · live". The driver's own card has none, and neither has an ended trip.
+ */
+export type RideStatusLine = 'none' | 'pending' | 'live';
+
+export function rideStatusLine(
+  next: Pick<HomeOccurrence, 'side' | 'status' | 'tripStatus' | 'departsAt' | 'driverStartedAt'>,
+  now: Date,
+): RideStatusLine {
+  if (next.side !== 'riding' || next.tripStatus === 'arrived') return 'none';
+  if (!opensTripDay(next, now)) return 'none';
+  return next.driverStartedAt === null ? 'pending' : 'live';
+}
