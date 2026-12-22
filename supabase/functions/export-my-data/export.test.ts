@@ -666,3 +666,78 @@ Deno.test('the public address must be https, or http on a local run only', async
   assert.equal((await other.handler(post())).status, 500);
   assert.equal(other.fake.calls.length, 0);
 });
+
+const markReady503 = () => json(503, { message: 'down' });
+const closeRefused = () => json(409, { message: 'invalid_state', details: '{}' });
+
+Deno.test('a lost ready answer that nothing settles keeps the file and answers 502', async () => {
+  for (const read of [
+    () => json(401, { message: 'JWT expired' }),
+    () => json(503, { message: 'down' }),
+    readyRow('preparing', '2026-12-16T18:30:00+00:00'),
+    () => json(200, { export: null, next_allowed_at: null }),
+    () => {
+      throw new Error('lost');
+    },
+  ]) {
+    const { fake, logs, handler } = setUp();
+    fake.answers.set('POST /rest/v1/rpc/export_mark_ready', markReady503);
+    fake.answers.set('POST /rest/v1/rpc/export_mark_failed', closeRefused);
+    fake.answers.set('POST /rest/v1/rpc/get_data_export', read);
+    const response = await handler(post());
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { code: 'upstream_error' });
+    assert.equal(fake.stored.size, 1, 'the file stays');
+    assert.equal(logs[0], 'export-my-data: POST 502 ready_unknown');
+  }
+});
+
+Deno.test('a lost ready answer that the read shows over: the file goes', async () => {
+  for (const status of ['failed', 'expired']) {
+    const { fake, handler } = setUp();
+    fake.answers.set('POST /rest/v1/rpc/export_mark_ready', markReady503);
+    fake.answers.set('POST /rest/v1/rpc/export_mark_failed', closeRefused);
+    fake.answers.set(
+      'POST /rest/v1/rpc/get_data_export',
+      readyRow(status, '2026-12-16T18:30:00+00:00'),
+    );
+    assert.deepEqual(await (await handler(post())).json(), { export_id: EXPORT, status: 'failed' });
+    assert.equal(fake.stored.size, 0, status);
+  }
+});
+
+Deno.test('a ready read with no expiry is not a ready export', async () => {
+  const { fake, handler } = setUp();
+  fake.answers.set('POST /rest/v1/rpc/export_mark_ready', markReady503);
+  fake.answers.set('POST /rest/v1/rpc/export_mark_failed', closeRefused);
+  fake.answers.set('POST /rest/v1/rpc/get_data_export', () =>
+    json(200, { export: { export_id: EXPORT, status: 'ready' }, next_allowed_at: null }),
+  );
+  assert.equal((await handler(post())).status, 502);
+  assert.equal(fake.stored.size, 1);
+});
+
+Deno.test('the recovery read asks for this export, as the member', async () => {
+  const { fake, handler } = setUp();
+  fake.answers.set('POST /rest/v1/rpc/export_mark_ready', markReady503);
+  fake.answers.set('POST /rest/v1/rpc/export_mark_failed', closeRefused);
+  fake.answers.set(
+    'POST /rest/v1/rpc/get_data_export',
+    readyRow('ready', '2026-12-16T18:30:00+00:00'),
+  );
+  await handler(post());
+  const read = fake.calls.find((c) => c.path.endsWith('/get_data_export'));
+  assert.deepEqual(read?.body, { p_export_id: EXPORT });
+  assert.equal(read?.authorization, `Bearer ${TOKEN}`);
+  assert.equal(read?.apikey, PUBLIC_KEY);
+});
+
+Deno.test('a file already gone (404) counts as removed', async () => {
+  const { fake, logs, handler } = setUp();
+  fake.answers.set('POST /rest/v1/rpc/export_mark_ready', closeRefused);
+  fake.answers.set(`DELETE /storage/v1/object/exports/${PATH}`, () =>
+    json(404, { message: 'gone' }),
+  );
+  await handler(post());
+  assert.equal(logs[0], 'export-my-data: POST 200 ready_refused');
+});

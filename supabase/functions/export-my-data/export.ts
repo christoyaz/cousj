@@ -7,8 +7,8 @@
 // is deleted. The caller's id is read from the token only to compare it with what the build returns and to name the
 // file: PostgREST is the check of the token (like trip-quote, 01 §4 row 3), and it is called, as the member, before
 // anything is built, stored or signed: POST by public.request_data_export, GET by public.get_data_export (another
-// member's export is not_found there). The answers and the log line hold no id, token, link or name; anything
-// unexpected is a 502 with no text.
+// member's export is not_found there). The log line holds no id, token, link or name, and no answer holds a token or
+// a name; anything unexpected is a 502 with no text.
 import { SvcError, svcRpc } from '../_shared/svc.ts';
 import { summaryHtml } from './summary.ts';
 import { zip } from './zip.ts';
@@ -334,7 +334,7 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
       // ready, which keeps its file.
       const refused = error instanceof SvcError && error.status >= 400 && error.status < 500;
       const closed = await fail(id, 'ready_refused');
-      let recovered = false;
+      let state: 'ready' | 'over' | 'unknown' = 'unknown';
       if (!refused && !closed) {
         try {
           const read = await asMember('get_data_export', { p_export_id: id });
@@ -347,13 +347,18 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
             : null;
           if (row?.status === 'ready' && typeof row.expires_at === 'string') {
             expiresAt = row.expires_at;
-            recovered = true;
+            state = 'ready';
+          } else if (row?.status === 'failed' || row?.status === 'expired') {
+            state = 'over';
           }
         } catch {
-          recovered = false;
+          state = 'unknown';
         }
+        // Neither closed nor read: the mark may still commit, so the file stays (the retention job sweeps it if the
+        // export never gets ready) and the app asks again.
+        if (state === 'unknown') return respond(502, 'ready_unknown', { code: 'upstream_error' });
       }
-      if (!recovered) {
+      if (state !== 'ready') {
         const gone = await removeFile(path);
         return failed(gone ? 'ready_refused' : 'ready_refused_file_left');
       }
