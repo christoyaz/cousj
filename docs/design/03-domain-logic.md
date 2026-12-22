@@ -619,7 +619,7 @@ Without the wallet (Core to X5) the same events drive the booking and trip state
 
 **The arrival instant `A`** (DL-12, OQ-1), by source priority:
 1. a geofence event at the trip's campus (`trips.campus_id`; an event for any other campus's zone, even one 300 m away on Rue de Damas, never counts): `A = effective_ts − evidence.dwell_s` (the moment the car entered that campus's zone);
-2. otherwise the driver's trip-level « Arrived » tap: `A = effective_ts`;
+2. otherwise the driver's trip-level « Arrived » tap: `A = effective_ts`; *(as built Tue 22 Dec 2026, B38c: also the driver's list of « Dropped off » seats that arrives the trip, `A` = that call's `effective_ts`, unless its events carry the `far`, `mocked` or `teleport` flag: such a list is a drop-off along the way and leaves the trip unmeasured; amends the «trip-level» wording above and the scope's «not dropped early» only for the seats of that last call)*
 3. otherwise (passenger taps only, or an auto-close) the trip is **not measured** (`late_status = 'not_measured'`); from X6 a passenger may still contest with subject `payment` (reason `late_not_measured`) inside the release window, and an admin decides.
 
 Events received within `late.reevaluate_window` (15 min) after the first arrival event at the trip's campus may replace `A` with a higher-priority source; after that `A` is final.
@@ -1175,7 +1175,7 @@ return private.idem_finish(v_uid, p_client_request_id,
 - **Returns:** `{completed_booking_ids, disputed_booking_ids, trip_status, late_status}`.
 - **Auth:** the trip's driver; `assert_not_deleted` (a trip in progress can always be finished).
 - **Validation:** `geofence` needs `features.live_location` (the core privacy kill switch, §1.6); the evidence passes `arrival_evidence_ok` (else `invalid_input`); `now ≥ departure_at` (else `too_early`); lock the trip, then the bookings; the trip `in_progress` (a `boarding` trip past its departure is advanced first); each listed booking belongs to the trip; flags (§3.9); a `driver_tap` that is `too_early` without `p_confirm_early` → `confirm_early_required` (nothing is stored); a geofence event is stored with the flag and never asks.
-- **Effects:** for each booking in `confirmed`/`boarded`: an `arrived` event, BK-6, `settlement_retier`; a `driver_no_show` booking in the list → BK-13 (disputed); others are skipped; TR-6 when no booking remains on board; the late-arrival evaluation (§3.10) for a trip-level event at the trip's campus; the live session ends (`campus_reached` or `last_dropoff`).
+- **Effects:** for each booking in `confirmed`/`boarded`: an `arrived` event, BK-6, `settlement_retier`; a `driver_no_show` booking in the list → BK-13 (disputed); others are skipped; TR-6 when no booking remains on board; the late-arrival evaluation (§3.10) for a trip-level event at the trip's campus *(as built Tue 22 Dec 2026, B38c: also for a list that arrives a to_campus trip by the driver's tap, measured from that call's seat events; no trip-level event is stored for it, so the end reason below stays `last_dropoff`)*; the live session ends (`campus_reached` or `last_dropoff`).
 - **Errors:** `not_found`, `invalid_state`, `too_early`, `confirm_early_required`, `invalid_input`.
 - **Idempotency:** `unique (booking_id, client_event_id)` in `arrival_events`; a replay returns the current state.
 - **Notifications:** `arrival.recorded` (push to each passenger: "confirm or contest"); `late_arrival.marked` (§3.10).
