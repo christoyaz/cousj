@@ -1,4 +1,4 @@
-# Sub-flow: from Home, signed in, to the pin picker (M17) for CST Mar Roukoz through "Where to?" (M22). "Where to?"
+# Sub-flow: from Home, signed in, to the pin picker (M17) for the campus CAMPUS_CODE names (CST Mar Roukoz by default) through "Where to?" (M22). "Where to?"
 # always starts on the campus list (FindRoute takes a campus only from a link). The route card's point row opens M17:
 # "From · pickup point" on a trip to the campus (before noon), "To · drop-off point" on a trip from it. A clean
 # install shows the map's own location explainer first; EXPLAINER_BUTTON says how to answer it: "Not now" (default,
@@ -14,11 +14,22 @@ appId: app.cousj.dev
       id: 'find.campus'
     timeout: 30000
 - tapOn:
-    id: 'find.campus.CST'
+    id: "find.campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
 - extendedWaitUntil:
     visible:
       id: 'find.route'
     timeout: 30000
+# TO_CAMPUS=yes: after 12:00 Beirut the form opens "From campus"; one tap on the swap button turns it to the campus.
+- runFlow:
+    when:
+      true: ${typeof TO_CAMPUS !== 'undefined' && TO_CAMPUS == 'yes'}
+    commands:
+      - runFlow:
+          when:
+            visible: 'Swap the direction: to .*'
+          commands:
+            - tapOn:
+                id: 'find.route-swap'
 - tapOn: 'From · pickup point|To · drop-off point|From .*\. Change the pickup point|To .*\. Change the drop-off point'
 - extendedWaitUntil:
     visible:

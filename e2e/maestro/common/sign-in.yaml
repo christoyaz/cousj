@@ -52,12 +52,27 @@ appId: app.cousj.dev
           id: 'charter-adult'
       - tapOn:
           id: 'charter-continue'
-# "About you" (S0-141) asks for Faculty and Campus unless the sign-in gave both; the screen is being built, so this
-# step only continues past it if it shows, and the copy of its button is assumed.
+# "About you" (M06b, S0-141) asks for Faculty and Campus unless the sign-in gave both; Continue stays inactive until one
+# chip of each group is chosen. The screen is drawn but its route is not wired yet, so this step only runs if it shows.
+# UNVERIFIED: chips are `about-you-faculty-<id>` and `about-you-campus-<id>` (ids are the rows' own, so the first
+# faculty chip is taken by pattern; the campus chip by its name, CST by default).
+- extendedWaitUntil:
+    visible:
+      id: 'about-you-screen|home|home.howItWorks.gotIt'
+    timeout: 60000
 - runFlow:
     when:
-      visible: 'About you'
+      visible:
+        id: 'about-you-screen'
     commands:
+      - extendedWaitUntil:
+          visible:
+            id: 'about-you-faculty-(?!loading|error).*'
+          timeout: 30000
+      - tapOn:
+          id: 'about-you-faculty-(?!loading|error).*'
+          index: 0
+      - tapOn: "${typeof CAMPUS_NAME !== 'undefined' && CAMPUS_NAME || 'CST.*|Science and Technology.*'}"
       - tapOn: 'Continue'
 # The first visit shows "How CoUSJ works" over Home, which hides Home's own nodes (HomeScreen) until it is dismissed.
 - extendedWaitUntil:
