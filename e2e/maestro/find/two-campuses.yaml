@@ -5,7 +5,8 @@
 # NOT RUN: like find-02 it needs a signed-in seeded driver (auth-01, issue #184) and the posted CST pin; the
 # server's rule (the pin search returns only the trip's own campus and direction) is proven by the pgTAP tests,
 # not by this flow. Tagged `find` only, and not
-# picked up by `pnpm e2e:android` (no workspace config.yaml lists sub-folders yet; see find-02). It taps the first
+# run by a lane (`pnpm e2e:android -- --suite find` would run it since e2e/maestro/config.yaml lists this folder, and
+# it cannot pass yet; see find-02). It taps the first
 # trip on My trips, so it relies on the signed-in driver having only the trip to CSM.
 appId: app.cousj.dev
 env:

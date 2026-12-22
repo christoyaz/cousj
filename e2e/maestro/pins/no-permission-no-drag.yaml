@@ -1,0 +1,97 @@
+# pin-01 (05 §19.2, M17; demo scene DS-11): location is denied, the pin is placed by a tap on the map and not
+# dragged, the hint is readable, and no nudge buttons exist (S0-92). The file has no `swipe` command. UNVERIFIED:
+# never run on a device; the permission dialog differs by Android version. Not covered: the design's "common spot"
+# step: the seed holds no `places` rows (list_places reads public.places, which only the tests fill), so the list
+# is empty and its rows cannot be tapped; the tap on the map covers "pin placed by tap". The check of the point
+# is not waited for before the assertion on "Near", which can therefore show the earlier point's label.
+appId: app.cousj.dev
+tags:
+  - pin
+  - core
+  - scene:DS-11
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+# The map's own explainer is answered with Continue, so the OS asks and the answer is "Don't allow".
+- runFlow:
+    file: ../common/open-pin-picker.yaml
+    env:
+      EXPLAINER_BUTTON: 'Continue'
+- runFlow:
+    when:
+      visible: 'Don.t allow'
+    commands:
+      - tapOn: 'Don.t allow'
+- runFlow:
+    when:
+      visible: 'Deny'
+    commands:
+      - tapOn: 'Deny'
+- takeScreenshot: pin-01-picker
+# The sheet opens at its peek, which holds only the point and the action: raise it by its handle (a tap, never a
+# swipe). The handle steps peek, half, full, peek.
+- tapOn:
+    id: 'app-bottom-sheet-handle'
+# "About this point" opens the hint, unless the first-time tip is already open; the open tip is closed again so
+# "Use my location", the last row, is not under the action bar.
+- runFlow:
+    when:
+      visible:
+        id: 'pin-about'
+    commands:
+      - tapOn:
+          id: 'pin-about'
+- assertVisible: 'Choose a nearby corner or landmark rather than your front door.*'
+- runFlow:
+    when:
+      visible: 'Got it'
+    commands:
+      - tapOn: 'Got it'
+# Full height shows every row, then "Use my location" with the permission refused.
+- tapOn:
+    id: 'app-bottom-sheet-handle'
+- tapOn:
+    id: 'pin-use-my-location'
+# The full sheet would cover the map's explainer: back to the peek, answer it, then raise the sheet to read the notice.
+- tapOn:
+    id: 'app-bottom-sheet-handle'
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: 'Continue'
+- runFlow:
+    when:
+      visible: 'Don.t allow'
+    commands:
+      - tapOn: 'Don.t allow'
+- tapOn:
+    id: 'app-bottom-sheet-handle'
+- assertVisible: 'Location is off for CoUSJ.*'
+- takeScreenshot: pin-01-denied
+# No nudge buttons: the point moves by a tap on the map, never by arrows (S0-92).
+- assertNotVisible: '(?i).*\b(nudge|move the pin (up|down|left|right))\b.*'
+# Back to the peek (half, full, peek), so the map is above the sheet, then place the pin by a tap and confirm it.
+- tapOn:
+    id: 'app-bottom-sheet-handle'
+- tapOn:
+    id: 'app-bottom-sheet-handle'
+- tapOn:
+    point: '50%,30%'
+- assertVisible:
+    id: 'pin-peek'
+- assertVisible: 'Near .*'
+- takeScreenshot: pin-01-placed
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+# The route row now names a point (its label is "From <place>. Change the pickup point"), which the member's own
+# recent pickup may already have filled in: this proves M22 is back, not that the tapped point was kept.
+- assertVisible: 'From .*\. Change the pickup point|To .*\. Change the drop-off point'
