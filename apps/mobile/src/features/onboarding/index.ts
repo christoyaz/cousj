@@ -8,3 +8,8 @@ export {
   type DriverAttestationScreenProps,
 } from './screens/DriverAttestationScreen';
 export { DriverRoute } from './screens/DriverRoute';
+export {
+  AboutYouScreen,
+  type AboutYouScreenProps,
+  type ChoiceGroup,
+} from './screens/AboutYouScreen';
