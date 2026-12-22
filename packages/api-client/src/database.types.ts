@@ -2152,6 +2152,7 @@ export type Database = {
         Args: { p_has_insurance: boolean; p_has_licence: boolean; p_version: string };
         Returns: Json;
       };
+      begin_edit_quote: { Args: { p_trip_id: string }; Returns: Json };
       begin_insert_quote: { Args: { p_request_id: string }; Returns: Json };
       begin_invite_quote: {
         Args: { p_passenger_request_id: string; p_trip_id: string };
