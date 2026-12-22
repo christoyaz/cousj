@@ -2109,6 +2109,7 @@ export type Database = {
         Args: { p_client_request_id?: string; p_moderation_action_id: string; p_reason: string };
         Returns: Json;
       };
+      admin_list_campuses: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_disputes: {
         Args: { p_cursor?: Json; p_filter?: Json; p_limit?: number };
         Returns: Json;
