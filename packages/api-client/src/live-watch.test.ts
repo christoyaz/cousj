@@ -108,6 +108,29 @@ describe('watchLiveCar', () => {
     expect(handlers.onPos).toHaveBeenCalledWith(POS);
   });
 
+  // A guard: a client broadcast is forwarded as sent, but a server that added a message `id` (as SQL `send()` does for
+  // the database's events, #587) must not silence every car, since the strict parser takes no such key.
+  it('takes a position that carries a message id, and hands on a copy without it', async () => {
+    const { ports, handlers, channels } = setup([active(S1)]);
+    watchLiveCar(ports, handlers);
+    await settleReads();
+    channels[0]?.emit('pos', { ...POS, id: S2 });
+    expect(handlers.onPos).toHaveBeenCalledWith(POS);
+    expect(handlers.onPos.mock.calls[0]?.[0]).not.toHaveProperty('id');
+  });
+
+  it.each([
+    ['an id that is not a uuid', { ...POS, id: 'abc' }],
+    ['an id that is not a string', { ...POS, id: 7 }],
+    ['an id and another extra key', { ...POS, id: S2, speed: 12 }],
+  ])('still drops a position with %s', async (_name, payload) => {
+    const { ports, handlers, channels } = setup([active(S1)]);
+    watchLiveCar(ports, handlers);
+    await settleReads();
+    channels[0]?.emit('pos', payload);
+    expect(handlers.onPos).not.toHaveBeenCalled();
+  });
+
   it('hands on a copy built from the parsed fields, not the received object', async () => {
     const { ports, handlers, channels } = setup([active(S1)]);
     watchLiveCar(ports, handlers);

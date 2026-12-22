@@ -16,6 +16,21 @@ import type { Database } from './database.types.ts';
 import { settle, type RpcResult } from './first-run-reads.ts';
 import { LIVE_ENDED_EVENT, LIVE_POS_EVENT } from './live.ts';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A guard, not a known fault: Realtime's SQL `send()` adds the message's own uuid `id` to the payloads of broadcasts
+ * the database sends (#587), while a driver's `pos` is a client broadcast that the server forwards as sent, so none is
+ * expected (read from the Realtime source, not seen on a stack). The strict `pos` parser, which is also the driver's
+ * send rule, takes no `id`, so a server that did add one would silence every car. Only that one key is taken off,
+ * and only when it is a uuid: any other extra key still refuses the message.
+ */
+function withoutRealtimeId(payload: unknown): unknown {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return payload;
+  const { id, ...rest } = payload as Record<string, unknown>;
+  return typeof id === 'string' && UUID.test(id) ? rest : payload;
+}
+
 /** The least time between two reads of the session row. */
 export const LIVE_WATCH_MIN_GAP_MS = 2_000;
 /** A read that has not answered by now is given up (the caller's signal is aborted). */
@@ -148,7 +163,7 @@ export function watchLiveCar(ports: LiveWatchPorts, handlers: LiveWatchHandlers)
       const live = () => !closed && current === held;
       channel.on('broadcast', { event: LIVE_POS_EVENT }, ({ event, payload }) => {
         if (!live() || event !== LIVE_POS_EVENT) return;
-        const pos = parseLivePos(payload);
+        const pos = parseLivePos(withoutRealtimeId(payload));
         if (pos === null || pos.ts < held.ts || (pos.ts === held.ts && pos.seq <= held.seq)) return;
         held.seq = pos.seq;
         held.ts = pos.ts;
