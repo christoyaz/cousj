@@ -4,7 +4,8 @@
 // M27 in a sheet and sends create_ride_request with the searched point. After a send or a withdrawal the page asks
 // its route to read get_trip again (onChanged). The driver row opens M35 in a sheet. A trip neither read knows is
 // "no longer available". The writes are faked; the find session is the real one.
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import type { PassengerTrip as BookedTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { forgetFind, rememberResults, startSearch, currentSearch } from '../../find';
@@ -29,6 +30,18 @@ const mockRefetch = jest.fn();
 jest.mock('../trip-writes', () => ({
   useBookingCancelTerms: () => ({ query: mockTerms, refetch: mockRefetch }),
   useCancelBooking: () => ({ submitting: false, cancel: mockCancel }),
+}));
+
+const mockKeep = jest.fn<Promise<unknown>, [{ bookingId: string; editSeq: number }]>();
+let mockChange: unknown = { status: 'loading' };
+const mockChangeRefetch = jest.fn();
+const mockChangeRead = jest.fn<void, [string, number, boolean]>();
+jest.mock('../useTripChange', () => ({
+  useTripChange: (bookingId: string, editSeq: number, enabled: boolean) => {
+    mockChangeRead(bookingId, editSeq, enabled);
+    return { query: mockChange, refetch: mockChangeRefetch };
+  },
+  useKeepSeat: () => ({ submitting: false, keep: mockKeep }),
 }));
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
@@ -380,5 +393,159 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
       />,
     );
     expect(screen.queryByRole('button', { name: 'Cancel my seat' })).toBeNull();
+  });
+});
+
+describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () => {
+  const changed: BookedTrip = {
+    ...booked,
+    editSeq: 2,
+    myBooking: { ...booked.myBooking, changed: true },
+  };
+  const change = {
+    status: 'ready',
+    change: {
+      changeId: 7,
+      editSeq: 2,
+      createdAt: '2026-12-15T10:00:00+00:00',
+      acknowledged: false,
+      fields: [
+        {
+          name: 'departure_at',
+          old: '2026-12-16T05:20:00+00:00',
+          new: '2026-12-16T05:30:00+00:00',
+        },
+      ],
+      newPickupEtaAt: '2026-12-16T05:50:00+00:00',
+    },
+  };
+  const freeTerms = {
+    free: true,
+    reason: 'window',
+    countsAsLate: false,
+    feeMinor: null,
+    reasonRequired: false,
+    passengersAffected: null,
+  };
+  beforeEach(() => {
+    mockKeep.mockReset();
+    mockCancel.mockReset();
+    mockChangeRead.mockReset();
+    mockChangeRefetch.mockReset();
+    mockChange = change;
+    mockTerms = { status: 'ready', terms: freeTerms };
+  });
+
+  it('shows no strip while the trip is unchanged, and reads nothing', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.queryByText(/Departure moved/)).toBeNull();
+    expect(mockChangeRead).toHaveBeenCalledWith(REQUEST, 0, false);
+  });
+
+  it('shows "Departure moved: 07:20 → 07:30" over "Keep your seat or cancel for free", with Review', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(mockChangeRead).toHaveBeenCalledWith(REQUEST, 2, true);
+    const strip = screen.getByRole('button', { name: /^Departure moved: 07:20 → 07:30/ });
+    expect(strip).toBeOnTheScreen();
+    expect(screen.getByText('Keep your seat or cancel for free')).toBeOnTheScreen();
+    expect(screen.getByText('Review')).toBeOnTheScreen();
+  });
+
+  it('words a change with no new departure, or one not read yet, as the driver changing the trip', async () => {
+    mockChange = { status: 'loading' };
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.getByRole('button', { name: /^The driver changed this trip/ })).toBeOnTheScreen();
+  });
+
+  it('Review opens M32 with the changes', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
+    expect(
+      screen.getByRole('header', { name: "Karim Haddad changed Wednesday's trip" }),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Departure, was 07:20, now 07:30')).toBeOnTheScreen();
+  });
+
+  it('Keep my seat sends the edit_seq read, then reads the trip again and closes the sheet', async () => {
+    mockKeep.mockResolvedValue({ ok: true });
+    const onChanged = jest.fn();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={changed} onChanged={onChanged} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
+    expect(mockKeep).toHaveBeenCalledWith({ bookingId: REQUEST, editSeq: 2 });
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
+  });
+
+  it('a refused Keep my seat stays in the sheet and reads nothing again', async () => {
+    mockKeep.mockResolvedValue({ ok: false, error: { code: 'invalid_state', params: {} } });
+    const onChanged = jest.fn();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={changed} onChanged={onChanged} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
+    expect(screen.getByTestId('trip.changes.refusal')).toBeOnTheScreen();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("Cancel for free closes M32 and opens the seat's cancel sheet, on the server's terms", async () => {
+    mockCancel.mockResolvedValue({ ok: true, late: false });
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel for free' }));
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
+    expect(screen.getByRole('header', { name: 'Cancel your seat?' })).toBeOnTheScreen();
+    expect(mockCancel).not.toHaveBeenCalled();
+  });
+
+  it('M32 closes when the trip is no longer changed, and a later edit does not open it unasked', async () => {
+    mockKeep.mockResolvedValue({ ok: false, error: { code: 'invalid_state', params: {} } });
+    let setPage: (page: BookedTrip) => void = () => undefined;
+    function Harness() {
+      const [page, set] = useState(changed);
+      setPage = set;
+      return <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />;
+    }
+    await renderWithI18n(<Harness />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
+    expect(screen.getByTestId('trip.changes.refusal')).toBeOnTheScreen();
+    await act(async () => {
+      setPage(booked);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      setPage(changed);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
+    expect(screen.queryByTestId('trip.changes.refusal')).toBeNull();
+  });
+
+  it('a seat that has boarded shows no strip', async () => {
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={{ ...changed, myBooking: { ...changed.myBooking, status: 'boarded' } }}
+        onChanged={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /^Departure moved/ })).toBeNull();
+    expect(mockChangeRead).toHaveBeenCalledWith(REQUEST, 2, false);
   });
 });
