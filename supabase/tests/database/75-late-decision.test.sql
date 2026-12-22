@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(25);
+select plan(28);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -48,7 +48,8 @@ language sql stable as $$ select * from public.bookings where id = 'a3300000-000
 create temp table baseline as
 select (select max(id) from public.arrival_events) as last_event,
   (select max(id) from public.reliability_events) as last_mark;
-delete from public.disputes where id = 'a3800000-0000-4000-8000-0000000000d1'; -- DP1, the matrix's planted contest
+create temp table dp1 as select * from public.disputes where id = 'a3800000-0000-4000-8000-0000000000d1';
+delete from public.disputes where id = 'a3800000-0000-4000-8000-0000000000d1'; -- DP1, the matrix's planted no-show contest (back in section 6)
 
 -- T1 in progress since 20 minutes (so a tap now is plain, 03 §3.9), B1 confirmed and its pickup code typed (the
 -- passenger's Verified milestone, DL-19), the promise p_late_s seconds before now(); nothing the file wrote.
@@ -193,6 +194,7 @@ select is((pg_temp.mark()).status::text || ':' || ((pg_temp.mark()).resolved_at 
 select is((select d.status::text || ':' || d.decision::text from public.disputes as d
     where d.trip_id = 'a2800000-0000-4000-8000-000000000001' and d.subject::text = 'late_arrival'), 'decided:uphold',
   'the dispute is decided');
+select is((pg_temp.mark()).resolved_by, pg_temp.uid('MOD'), 'the mark records who decided it');
 select is((pg_temp.b1()).status::text, 'completed', 'the seat is untouched');
 select is(pg_temp.notes('U-DRV', 'contest.resolved'), 1, 'the driver is told');
 select is((select n.ctx ->> 'outcome' from public.notifications as n where n.type = 'contest.resolved'
@@ -209,11 +211,14 @@ select is(pg_temp.resolve((select d.id from public.disputes as d where d.subject
 
 -- 4. Void: the mark is voided and the driver is told it was accepted; the wrap-up no longer shows a mark.
 select pg_temp.contested();
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-DRV'), pg_temp.uid('MOD'));
 select is(pg_temp.resolve(pg_temp.dispute(), 'void', null, pg_temp.marks_arg('void'),
     'c4200000-0000-4000-8000-0000000000e7') ->> 'status', 'decided', 'void decides the contest');
 select is((pg_temp.mark()).status::text, 'voided', 'the mark is voided');
 select is((select n.ctx ->> 'outcome' from public.notifications as n where n.type = 'contest.resolved'
-    and n.user_id = pg_temp.uid('U-DRV')), 'accepted', 'accepted');
+    and n.user_id = pg_temp.uid('U-DRV') order by n.created_at desc limit 1), 'accepted',
+  'accepted, and the driver still gets it although the driver blocked the moderator');
+delete from public.blocks where blocker_id = pg_temp.uid('U-DRV') and blocked_id = pg_temp.uid('MOD');
 select is(pg_temp.result_as('U-DRV', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$)
     #>> '{bookings,0,late,mark}', 'false', 'the wrap-up shows no mark any more');
 
@@ -223,11 +228,22 @@ update public.disputes set opened_by = null where subject::text = 'late_arrival'
 select is(pg_temp.resolve(pg_temp.dispute(), 'void', null, pg_temp.marks_arg('void'),
     'c4200000-0000-4000-8000-0000000000e8') ->> 'status', 'decided', 'a contest whose opener is deleted can be decided');
 
--- 6. The old paths keep their rules: a no-show contest still needs its booking state.
+-- 6. The old paths keep their rules: a real open no-show contest (DP1) still needs its booking state, and a staff
+-- member who is a party to a late contest cannot decide it.
+insert into public.disputes select * from dp1;
+select is(pg_temp.staff('MOD', format(
+    'select public.admin_resolve_dispute(%L, ''uphold'', null, null, ''[]''::jsonb, %L, null, gen_random_uuid())',
+    'a3800000-0000-4000-8000-0000000000d1', 'A reason long enough to pass.')) ->> 'message', 'invalid_input',
+  'a booking state is still required for a no-show contest');
 select is(pg_temp.staff('MOD', format(
     'select public.admin_resolve_dispute(%L, ''uphold'', null, null, ''[]''::jsonb, %L, null, gen_random_uuid())',
     gen_random_uuid(), 'A reason long enough to pass.')) ->> 'message', 'invalid_input',
-  'a booking state is still required for any other contest (before the dispute is even read)');
+  'and for an unknown dispute (before it is even read)');
+select pg_temp.contested();
+update public.trips set driver_id = pg_temp.uid('MOD') where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.resolve(pg_temp.dispute(), 'void', null, pg_temp.marks_arg('void'),
+    'c4200000-0000-4000-8000-0000000000e9') ->> 'message', 'self_action_forbidden',
+  'a moderator who is the trip''s driver may not decide a late contest');
 
 select * from finish();
 rollback;
