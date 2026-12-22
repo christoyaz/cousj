@@ -2480,7 +2480,11 @@ export type Database = {
       dispute_opener: 'passenger' | 'driver' | 'system';
       dispute_status: 'open' | 'decided' | 'withdrawn';
       dispute_subject:
-        'passenger_no_show' | 'driver_no_show' | 'conflicting_no_show' | 'interrupted_trip';
+        | 'passenger_no_show'
+        | 'driver_no_show'
+        | 'conflicting_no_show'
+        | 'interrupted_trip'
+        | 'late_arrival';
       export_status: 'requested' | 'building' | 'ready' | 'expired' | 'failed';
       faculty_kind: 'faculty' | 'school' | 'institute' | 'service';
       holiday_kind: 'public' | 'usj' | 'closure';
@@ -2703,6 +2707,7 @@ export const Constants = {
         'driver_no_show',
         'conflicting_no_show',
         'interrupted_trip',
+        'late_arrival',
       ],
       export_status: ['requested', 'building', 'ready', 'expired', 'failed'],
       faculty_kind: ['faculty', 'school', 'institute', 'service'],

@@ -304,9 +304,9 @@ where booking_id = 'a3300000-0000-4000-8000-000000000001';
 select matches(pg_temp.run_as('U-DRV', format($$select public.open_contest('a3300000-0000-4000-8000-000000000001',
     'driver_no_show', 'i_was_there', %L, 'c6000000-0000-4000-8000-000000000001')$$, repeat('a', 501))),
   '^PT400:invalid_input$', 'a note over 500 characters: invalid_input');
-select matches(pg_temp.run_as('U-DRV', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
-    'late_arrival', 'road_closure', null, 'c6000000-0000-4000-8000-000000000001')$$), '^PT400:invalid_input$',
-  'late_arrival comes with B38c: invalid_input');
+select matches(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
+    'payment', 'other', null, 'c6000000-0000-4000-8000-000000000001')$$), '^PT400:invalid_input$',
+  'payment comes with X6: invalid_input');
 select is(pg_temp.run_as('U-DRV', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
     'driver_no_show', 'other_side_absent', null, 'c6000000-0000-4000-8000-000000000001')$$), 'ok',
   'the driver contests "didn''t come"');

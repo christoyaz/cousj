@@ -1247,7 +1247,10 @@ rpcs:
     others: not_found # a co-passenger, U-SUS and U-BAN included: no part in B1 (assert_not_deleted lets them call)
     rules:
       unknown_subject_or_a_reason_outside_the_subjects_list: invalid_input # 05 M41's lists
-      late_arrival_before_b38c_or_payment_before_x6: invalid_input
+      payment_before_x6: invalid_input
+      a_late_arrival_reason_outside_accident_or_emergency_road_closure_police_check_other: invalid_input
+      late_arrival_by_the_passenger: forbidden # only the trip's driver contests the trip's mark
+      late_arrival_with_no_mark_or_already_contested: invalid_state # also after a withdrawal
       the_other_sides_subject: forbidden
       booking_not_in_the_subjects_state_or_already_disputed: invalid_state
       a_second_contest_on_the_same_mark: invalid_state # also after a withdrawal
@@ -1987,6 +1990,9 @@ private:
     # B38c part 1, 03 §3.10 (drafted by Claude from 02 §5.1's internal-helper family): the trip's late evaluation, called
     # by arrive_trip; owner only.
     - private.evaluate_late(uuid, timestamp with time zone)
+    # B38c part 2b-1, 03 §3.10, §3.12 (drafted by Claude from 02 §5.1's internal-helper family): the trip-level late
+    # contest, called by open_contest; owner only.
+    - private.open_late_contest(uuid, timestamp with time zone, uuid, uuid, text, text)
     - private.job_auto_close(timestamp with time zone)
     - private.job_complete_trips(timestamp with time zone)
     # B38a part 2, 03 §3.16, §6 trip-tick (drafted by Claude from 02 §5.1's internal-helper family): ends a live
