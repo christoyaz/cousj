@@ -60,8 +60,14 @@ const REVIEW = tk('wrapup.seat.review');
 const BOARDED = tk('wrapup.seat.boarded');
 const WAITING = tk('wrapup.seat.waiting');
 
+/**
+ * A seat measured up to this many minutes late with no mark standing is on time (05 M40 "≤ 300 s nothing", 03 §3.10:
+ * the server's grace is 300 s at the least, and it rounds the minutes up, so 5 is exactly 300 s).
+ */
+const GRACE_MINUTES = 5;
+
 function lateLine(late: NonNullable<WrapUpBooking['late']>, viewer: WrapUpViewer): WrapUpLine {
-  if (late.minutes === 0) return { key: ON_TIME, tone: 'ok' };
+  if (!late.mark && late.minutes <= GRACE_MINUTES) return { key: ON_TIME, tone: 'ok' };
   const params = { n: late.minutes };
   if (viewer === 'passenger')
     return { key: LATE_RIDER, params, tone: late.mark ? 'late' : 'neutral' };

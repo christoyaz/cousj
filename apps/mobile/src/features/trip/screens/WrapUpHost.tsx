@@ -1,9 +1,11 @@
 // M40 over the trip day (05 M40, S0-116; B38): the wrap-up opens as a sheet once the trip has arrived (or completed),
 // for the driver and for a booked passenger alike, and Done closes it. It reads get_trip_wrap_up (useWrapUp) only
 // while the trip is over, and not at all before. Reopening the trip day reads it again and shows it again: the
-// finished trip keeps its result. The route owns the trip; this takes only what it needs of it.
+// finished trip keeps its result. The route owns the trip and whether the sheet was closed (it outlives a failed
+// trip read, which unmounts this host, and it hides the day from TalkBack while the sheet is up: the sheet's
+// contract); this takes only what it needs of it.
 import { tk } from '@cousj/i18n';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { AccessibilityInfo, type View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { MandatorySheet } from '../../../ui';
@@ -22,15 +24,26 @@ export interface WrapUpHostProps {
   direction: 'to_campus' | 'from_campus';
   /** The trip's campus, short name. */
   campus: string;
+  /** Done was pressed: the route keeps this, so a failed re-read of the trip does not open the sheet again. */
+  closed: boolean;
+  onDone: () => void;
 }
 
 /** The sheet opens for a trip that has arrived; a cancelled or lapsed trip has no wrap-up. */
-const OVER = new Set(['arrived', 'completed']);
+export const hasWrapUp = (status: string): boolean =>
+  status === 'arrived' || status === 'completed';
 
-export function WrapUpHost({ tripId, status, viewer, direction, campus }: WrapUpHostProps) {
+export function WrapUpHost({
+  tripId,
+  status,
+  viewer,
+  direction,
+  campus,
+  closed,
+  onDone,
+}: WrapUpHostProps) {
   const { t } = useTranslation();
-  const over = OVER.has(status);
-  const [closed, setClosed] = useState(false);
+  const over = hasWrapUp(status);
   const { query, refetch } = useWrapUp(tripId, over ? status : null);
   const title = useRef<View>(null);
   const focusTitle = useCallback(() => {
@@ -49,7 +62,7 @@ export function WrapUpHost({ tripId, status, viewer, direction, campus }: WrapUp
         query={query}
         fallbackTitle={t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })}
         onRetry={refetch}
-        onDone={() => setClosed(true)}
+        onDone={onDone}
         titleRef={title}
       />
     </MandatorySheet>

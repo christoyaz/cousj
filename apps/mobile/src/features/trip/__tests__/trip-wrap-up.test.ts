@@ -87,16 +87,24 @@ describe('wrapUpView seat lines', () => {
     });
   });
 
-  it('minutes late with no mark standing (inside the grace, or voided) are the minutes only', () => {
-    const w = wrapUp([seat({ late: { minutes: 3, mark: false, contestUntil: null } })]);
+  it('minutes late inside the 5-minute grace, with no mark, are on time', () => {
+    for (const minutes of [1, 3, 5]) {
+      const w = wrapUp([seat({ late: { minutes, mark: false, contestUntil: null } })]);
+      expect(lineOf(w, 'driver')).toEqual({ key: 'wrapup.seat.onTime', tone: 'ok' });
+      expect(lineOf(w, 'passenger')).toEqual({ key: 'wrapup.seat.onTime', tone: 'ok' });
+    }
+  });
+
+  it('minutes past the grace with no mark standing (a voided mark) are the minutes only', () => {
+    const w = wrapUp([seat({ late: { minutes: 6, mark: false, contestUntil: null } })]);
     expect(lineOf(w, 'driver')).toEqual({
       key: 'wrapup.late.driver',
-      params: { n: 3 },
+      params: { n: 6 },
       tone: 'neutral',
     });
     expect(lineOf(w, 'passenger')).toEqual({
       key: 'wrapup.late.rider',
-      params: { n: 3 },
+      params: { n: 6 },
       tone: 'neutral',
     });
   });

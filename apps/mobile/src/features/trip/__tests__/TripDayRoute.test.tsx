@@ -450,6 +450,8 @@ describe('TripDayRoute: the sheet and the bar', () => {
     current = page({ status: 'completed' });
     serve();
     await renderWithI18n(<TripDayRoute />);
+    // the wrap-up sheet is up first (M40): Done, then the day's only button
+    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
     expect(mockBack).toHaveBeenCalled();
   });
@@ -460,7 +462,8 @@ describe('TripDayRoute: the sheet and the bar', () => {
       current = page({ status });
       serve();
       await renderWithI18n(<TripDayRoute />);
-      await screen.findByRole('button', { name: 'Close' });
+      // behind the wrap-up sheet the day is hidden from the screen reader (M40)
+      await screen.findByRole('button', { name: 'Close', includeHiddenElements: true });
       expect(mockEnd).toHaveBeenCalledWith(TRIP);
     },
   );
@@ -840,5 +843,64 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     serve({ get_trip_wrap_up: () => ok(wrapUp([])) });
     await renderWithI18n(<TripDayRoute />);
     expect(await screen.findByText('No passengers on this trip.')).toBeOnTheScreen();
+  });
+
+  it('does not open for a cancelled trip, and reads nothing', async () => {
+    over('cancelled');
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByRole('button', { name: 'Close' });
+    expect(calls('get_trip_wrap_up')).toHaveLength(0);
+    expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
+  });
+
+  it('hides the trip day from the screen reader while the sheet is open, and shows it after Done', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('wrapup.seat');
+    // the day behind the sheet (its Close button) is out of reach of TalkBack and VoiceOver
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeOnTheScreen();
+  });
+
+  it('keeps the result on screen across arrived to completed, and a failed second read keeps it', async () => {
+    over();
+    let reads = 0;
+    serve({
+      get_trip_wrap_up: () => {
+        reads += 1;
+        return reads === 1 ? ok(wrapUp()) : raised('invalid_state', 409);
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('wrapup.seat');
+    current = page({ status: 'completed', started_at: T('07:25'), arrived_at: T('08:21') });
+    await act(() => {
+      mockTopicChanged?.();
+    });
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));
+    expect(screen.getByTestId('wrapup.seat')).toBeOnTheScreen();
+    expect(screen.queryByTestId('wrapup.error')).not.toBeOnTheScreen();
+  });
+
+  it('stays closed after Done when a failed read of the trip and Try again bring the day back', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+    let fail = true;
+    serve({
+      get_trip: () => (fail ? raised('internal', 500) : ok(current)),
+      get_trip_wrap_up: () => ok(wrapUp()),
+    });
+    await act(() => {
+      mockTopicChanged?.();
+    });
+    fail = false;
+    await fireEvent.press(await screen.findByRole('button', { name: /Try again/ }));
+    await screen.findByRole('button', { name: 'Close' });
+    expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
   });
 });

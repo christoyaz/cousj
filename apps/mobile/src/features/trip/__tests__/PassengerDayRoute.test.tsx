@@ -459,7 +459,7 @@ describe('TripDayRoute for a booked passenger: the pickup code (03 BK-5; DS-07)'
     mockTrip = page({ status: 'completed' }, { status: 'completed' });
     serve({ get_pickup_code: code('used') });
     await renderWithI18n(<TripDayRoute />);
-    await screen.findByText('Completed');
+    await screen.findByText('Completed', { includeHiddenElements: true });
     expect(calls('get_pickup_code')).toHaveLength(0);
   });
 

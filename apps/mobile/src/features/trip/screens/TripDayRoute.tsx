@@ -7,7 +7,7 @@
 // topic (useTripTopic) reads the trip again when it changes, for the driver's day and the passenger's alike. Once the
 // trip has arrived the wrap-up (M40) opens over it, for either (WrapUpHost).
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
@@ -25,12 +25,21 @@ import { usePassengerDayActions } from '../usePassengerDayActions';
 import { usePickupCode } from '../usePickupCode';
 import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen';
 import { TripDayScreen } from './TripDayScreen';
-import { WrapUpHost } from './WrapUpHost';
+import { hiddenFromAccessibility } from '../../../ui/state';
+import { hasWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M36';
 
 /** The booked passenger's page: its hooks live here so a driver's day makes no chat read. */
-function PassengerDayRoute({ trip, onChanged }: { trip: PassengerDayPage; onChanged: () => void }) {
+function PassengerDayRoute({
+  trip,
+  onChanged,
+  wrapUp,
+}: {
+  trip: PassengerDayPage;
+  onChanged: () => void;
+  wrapUp: { closed: boolean; onDone: () => void };
+}) {
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
   const now = useNow();
@@ -43,23 +52,30 @@ function PassengerDayRoute({ trip, onChanged }: { trip: PassengerDayPage; onChan
   );
   return (
     <>
-      <PassengerDayScreen
-        trip={trip}
-        now={now}
-        actions={actions}
-        pickupCode={pickupCode}
-        onBack={() => router.back()}
-        onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
-        onMessage={(conversationId) =>
-          router.push({ pathname: '/chat/[conversationId]', params: { conversationId } })
-        }
-      />
+      <View
+        style={{ flex: 1 }}
+        {...(hasWrapUp(trip.status) && !wrapUp.closed ? hiddenFromAccessibility : {})}
+      >
+        <PassengerDayScreen
+          trip={trip}
+          now={now}
+          actions={actions}
+          pickupCode={pickupCode}
+          onBack={() => router.back()}
+          onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
+          onMessage={(conversationId) =>
+            router.push({ pathname: '/chat/[conversationId]', params: { conversationId } })
+          }
+        />
+      </View>
       <WrapUpHost
         tripId={trip.id}
         status={trip.status}
         viewer="passenger"
         direction={trip.direction}
         campus={trip.campus.shortName}
+        closed={wrapUp.closed}
+        onDone={wrapUp.onDone}
       />
     </>
   );
@@ -71,6 +87,9 @@ export function TripDayRoute() {
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
   const { query, refetch } = useTrip(tripId);
+  // Done on the wrap-up (M40) is kept here, so a failed read of the trip, which unmounts the day, does not open it again.
+  const [wrapUpClosed, setWrapUpClosed] = useState(false);
+  const wrapUp = { closed: wrapUpClosed, onDone: () => setWrapUpClosed(true) };
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
   useTripTopic(tripId, refetch);
@@ -104,28 +123,35 @@ export function TripDayRoute() {
   }
   // get_trip's passenger page is the booked passenger's (parsePassengerTrip).
   if (query.status === 'ready' && query.trip.relation === 'passenger') {
-    return <PassengerDayRoute trip={query.trip} onChanged={refetch} />;
+    return <PassengerDayRoute trip={query.trip} onChanged={refetch} wrapUp={wrapUp} />;
   }
   if (query.status === 'notFound' || query.trip.relation !== 'driver') {
     return <Redirect href={`/trip/${tripId}`} />;
   }
   return (
     <>
-      <TripDayScreen
-        trip={query.trip}
-        now={now}
-        actions={actions}
-        onBack={() => router.back()}
-        onNavigate={() =>
-          router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
-        }
-      />
+      <View
+        style={{ flex: 1 }}
+        {...(hasWrapUp(query.trip.status) && !wrapUpClosed ? hiddenFromAccessibility : {})}
+      >
+        <TripDayScreen
+          trip={query.trip}
+          now={now}
+          actions={actions}
+          onBack={() => router.back()}
+          onNavigate={() =>
+            router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
+          }
+        />
+      </View>
       <WrapUpHost
         tripId={query.trip.id}
         status={query.trip.status}
         viewer="driver"
         direction={query.trip.direction}
         campus={query.trip.campus.shortName}
+        closed={wrapUpClosed}
+        onDone={wrapUp.onDone}
       />
       {actions.consent === null ? null : (
         <LiveConsentHost

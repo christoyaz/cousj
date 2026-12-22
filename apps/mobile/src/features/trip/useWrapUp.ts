@@ -30,9 +30,9 @@ export function useWrapUp(
   tripId: string,
   status: string | null,
 ): { query: WrapUpQuery; refetch: () => void } {
-  // The state names the trip and status it belongs to, so an older read is never shown for a later one.
-  const key = `${tripId}:${String(status)}`;
-  const [state, setState] = useState<{ key: string; query: WrapUpQuery } | null>(null);
+  // The state names the trip it belongs to, so another trip's result is never shown. A status change (arrived to
+  // completed) reads again but keeps the result on screen until the new answer, and a failed second read keeps it.
+  const [state, setState] = useState<{ tripId: string; query: WrapUpQuery } | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (status === null) return undefined;
@@ -42,7 +42,12 @@ export function useWrapUp(
     void getTripWrapUp(getSupabase(), tripId, controller.signal)
       .then(queryOf, (): WrapUpQuery => FAILED)
       .then((query) => {
-        if (live) setState({ key, query });
+        if (!live) return;
+        setState((was) =>
+          query.status === 'error' && was?.tripId === tripId && was.query.status === 'ready'
+            ? was
+            : { tripId, query },
+        );
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -50,7 +55,7 @@ export function useWrapUp(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [tripId, status, key, attempt]);
+  }, [tripId, status, attempt]);
   const refetch = useCallback(() => {
     setState((last) =>
       last !== null && last.query.status === 'error'
@@ -59,5 +64,5 @@ export function useWrapUp(
     );
     setAttempt((count) => count + 1);
   }, []);
-  return { query: state?.key === key ? state.query : { status: 'loading' }, refetch };
+  return { query: state?.tripId === tripId ? state.query : { status: 'loading' }, refetch };
 }
