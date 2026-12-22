@@ -1148,6 +1148,7 @@
   "tripday.code.label": "Pickup code",
   "tripday.code.submit": "Board by code",
   "tripday.code.without": "Picked up without code",
+  "tripday.code.skip": "Not now",
   "tripday.code.wrong_one": "That code doesn't match. {{count}} try left.",
   "tripday.code.wrong_other": "That code doesn't match. {{count}} tries left.",
   "tripday.code.locked.driver": "The code is locked. Pick the passenger up without it, or mark them absent.",

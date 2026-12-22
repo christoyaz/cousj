@@ -37,6 +37,7 @@ function seat(pickupSeq: number, over: Partial<DriverTripSeat> = {}): DriverTrip
     boardedAt: null,
     hereOpensAt: T('07:30'),
     absentOpensAt: T('07:50'),
+    codeState: null,
     rider: null,
     ...over,
   };
@@ -257,5 +258,62 @@ describe('driverDay: the pickup code of the next stop (03 BK-5; DS-07)', () => {
   it('is closed for a seat the passenger says the driver missed (it can only be reported, not boarded)', () => {
     const missed = trip({ seats: [seat(1, { status: 'driver_no_show' }), seat(2)] });
     expect(driverDay(missed, at('07:35')).next?.code).toBe(false);
+  });
+});
+
+describe('driverDay: a seat the passenger boarded keeps its code open (DS-07, 03 BK-5, DL-19)', () => {
+  const taps = (over: Partial<DriverTripSeat> = {}) =>
+    trip({
+      status: 'in_progress',
+      seats: [
+        seat(1, { status: 'boarded', boardedAt: T('07:31'), codeState: 'open', ...over }),
+        seat(2),
+      ],
+    });
+
+  it('stays in the peek with the code field and nothing else, while the server says the code is open', () => {
+    const next = driverDay(taps(), at('07:35')).next;
+    expect(next?.stop.seq).toBe(1);
+    expect(next?.bookingId).toBe('00000000-0000-4000-8000-000000000001');
+    expect(next).toMatchObject({
+      code: true,
+      codeLocked: false,
+      codeSkippable: true,
+      here: 'none',
+      absent: 'none',
+    });
+  });
+
+  it('leaves the peek once its code boarded it, or is closed, or the server does not say (an older server)', () => {
+    for (const codeState of ['used', 'locked', null] as const) {
+      expect(driverDay(taps({ codeState }), at('07:35')).next?.stop.seq).toBe(2);
+    }
+  });
+
+  it('moves on to the next stop when the driver chooses « Not now », for that seat only', () => {
+    const left = new Set(['00000000-0000-4000-8000-000000000001']);
+    expect(driverDay(taps(), at('07:35'), left).next?.stop.seq).toBe(2);
+    expect(driverDay(taps(), at('07:35'), new Set(['someone else'])).next?.stop.seq).toBe(1);
+  });
+
+  it('gives the seat that is not boarded yet its stop first, and the other seat the next', () => {
+    const both = trip({
+      status: 'in_progress',
+      seats: [
+        seat(1, { status: 'boarded', boardedAt: T('07:31'), codeState: 'open' }),
+        seat(1, { bookingId: 'b-second', hereOpensAt: T('07:30') }),
+      ],
+    });
+    expect(driverDay(both, at('07:35')).next?.bookingId).toBe('b-second');
+  });
+
+  it("is closed while the trip is not boarding or running, and a waiting seat's code is not skippable", () => {
+    expect(driverDay({ ...taps(), status: 'arrived' }, at('07:35')).next?.code).toBe(false);
+    expect(driverDay(trip(), at('07:35')).next?.codeSkippable).toBe(false);
+  });
+
+  it('shows a waiting seat the closed code as locked, so « Picked up without code » survives a restart', () => {
+    const locked = trip({ seats: [seat(1, { codeState: 'locked' }), seat(2)] });
+    expect(driverDay(locked, at('07:35')).next).toMatchObject({ code: true, codeLocked: true });
   });
 });

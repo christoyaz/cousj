@@ -96,6 +96,13 @@ export interface DriverTripSeat {
   /** « Absent » opens: the pickup + `noshow.absent_after_pickup` (DL-1). */
   absentOpensAt: string;
   /**
+   * Whether the pickup code can still board this seat (03 BK-5, DL-19), as get_pickup_code says it to the passenger:
+   * `open` (the driver may still type it, also on a seat the passenger marked on board), `used` (it boarded the seat) or
+   * `locked` (five wrong codes, or the driver boarded the seat without it). Null on a seat that is not live and while
+   * an older server omits it. The code itself never reaches the driver.
+   */
+  codeState: 'open' | 'used' | 'locked' | null;
+  /**
    * Who sits in it: the person fields every ride context shows (02 §7.1, full name and the boolean mark). Null where the
    * server shows none (a block between the two, DM-7, or a suspended or banned rider) and while an older server omits it.
    */
@@ -177,6 +184,8 @@ const seat = z.object({
   boarded_at: instant.nullable(),
   here_opens_at: instant,
   absent_opens_at: instant,
+  // B38, DS-07 (20261222080000): the pickup code's state for the driver; optional so an older server still reads.
+  code_state: z.enum(['open', 'used', 'locked']).nullable().optional(),
   // B38: the seat's rider (the person fields; z.object drops any other key); optional so an older server still reads.
   rider: z
     .object({
@@ -293,6 +302,7 @@ export function parseDriverTrip(answer: unknown): DriverTrip | null {
       boardedAt: x.boarded_at,
       hereOpensAt: x.here_opens_at,
       absentOpensAt: x.absent_opens_at,
+      codeState: x.code_state ?? null,
       rider:
         x.rider == null
           ? null

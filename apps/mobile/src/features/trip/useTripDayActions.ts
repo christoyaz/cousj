@@ -100,8 +100,10 @@ export interface TripDayActions {
   code: (bookingId: string, digits: string) => void;
   /** Wrong codes answered so far: the screen empties its field each time this changes. */
   codeMisses: number;
-  /** The seat whose code the server closed (five wrong codes): « Picked up without code » is offered for it. */
-  codeLocked: string | null;
+  /** The seats whose code the server closed (five wrong codes): « Picked up without code » is offered for them. */
+  codeLocked: ReadonlySet<string>;
+  /** Drops a wrong-code or closed-code notice (it was about the passenger the peek just left). */
+  clearCodeNotice: () => void;
   /** « Picked up without code »: boards the seat but never earns the passenger the mark (03 BK-5). */
   boardWithoutCode: (bookingId: string) => void;
   /** `confirmEarly` after the driver confirmed an early tap. */
@@ -112,7 +114,7 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
   const { submitting, run } = useWrite();
   const [notice, setNotice] = useState<DayNotice | null>(null);
   const [codeMisses, setCodeMisses] = useState(0);
-  const [codeLocked, setCodeLocked] = useState<string | null>(null);
+  const [codeLocked, setCodeLocked] = useState<ReadonlySet<string>>(new Set());
   // Why sharing last stopped by itself, from live-start: it outlives this screen, so a driver who left and came
   // back (or whose app was closed and opened) still reads it (04 §5.7). A tap clears it, as it clears `notice`, except the time limit's, which goes with the trip.
   const live = useLiveSharing(tripId);
@@ -307,7 +309,7 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
         const closed =
           answer.error.code === 'invalid_state' && answer.error.params['state'] === 'locked';
         if (closed) {
-          setCodeLocked(bookingId);
+          setCodeLocked((was) => new Set(was).add(bookingId));
           setNotice({ kind: 'error', key: CODE_LOCKED, params: {} });
         } else setNotice(noticeOf(appError(answer.error)));
         return;
@@ -318,7 +320,7 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
       }
       setCodeMisses((n) => n + 1);
       if (answer.data.triesLeft === 0) {
-        setCodeLocked(bookingId);
+        setCodeLocked((was) => new Set(was).add(bookingId));
         setNotice({ kind: 'error', key: CODE_LOCKED, params: {} });
       } else {
         setNotice({ kind: 'error', key: CODE_WRONG, params: { count: answer.data.triesLeft } });
@@ -327,12 +329,23 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
     [run, onChanged],
   );
 
+  const clearCodeNotice = useCallback(
+    () =>
+      setNotice((n) =>
+        n !== null && n.kind === 'error' && (n.key === CODE_WRONG || n.key === CODE_LOCKED)
+          ? null
+          : n,
+      ),
+    [],
+  );
+
   return {
     busy: submitting,
     notice: notice ?? stopped,
     code: (bookingId, digits) => void sendCode(bookingId, digits),
     codeMisses,
     codeLocked,
+    clearCodeNotice,
     boardWithoutCode: (bookingId) =>
       void send(`boarded:${bookingId}`, (clientEventId, signal) =>
         markBoarded(getSupabase(), { bookingId, clientEventId }, signal),
