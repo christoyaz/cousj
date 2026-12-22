@@ -13,6 +13,7 @@ import {
   addDays,
   beirutClock,
   beirutDate,
+  demoPlaces,
   demoPlan,
   demoScript,
   demoSql,
@@ -20,6 +21,8 @@ import {
   nearestKm,
   notMondayAfter,
   parseArgs,
+  placesSql,
+  pointNamed,
 } from './seed.ts';
 
 // Wed 2 Dec 2026, 10:00 in Beirut (UTC+2 in winter).
@@ -325,6 +328,67 @@ describe('the trips (02 §14.4, demo script §8)', () => {
         String(lat),
       ]);
     }
+  });
+});
+
+describe('the common spots (05 M17; design 02 §6.2.2, §14.1: public places, never a home)', () => {
+  const places = demoPlaces();
+  const KINDS = ['landmark', 'highway_exit', 'meeting_point'];
+  const DISTRICTS = [
+    'Beirut',
+    'Metn',
+    'Kesrouan',
+    'Baabda',
+    'Koura',
+    'Tripoli',
+    'Saida',
+    'Zahle',
+    'Other',
+  ];
+
+  it('is one place for every named point of the demo layer, at the point', () => {
+    expect(places.length).toBeGreaterThanOrEqual(20);
+    for (const place of places) {
+      expect(place.point, place.name).toEqual(pointNamed(place.name));
+    }
+    expect(new Set(places.map((p) => p.name)).size).toBe(places.length);
+  });
+
+  it('gives each place a kind, a locality and a district the table accepts, never a campus gate', () => {
+    for (const place of places) {
+      expect(KINDS, place.name).toContain(place.kind);
+      expect(DISTRICTS, place.name).toContain(place.district);
+      expect(place.locality.length, place.name).toBeGreaterThan(0);
+      expect(place.locality.length, place.name).toBeLessThanOrEqual(120);
+      expect(place.name.length, place.name).toBeLessThanOrEqual(120);
+    }
+  });
+
+  it('keeps the exits as exits and the fixed id of each place the same on every run', () => {
+    expect(places.find((p) => p.name === 'Kaslik exit')?.kind).toBe('highway_exit');
+    expect(places.find((p) => p.name === 'Dbayeh exit')?.kind).toBe('highway_exit');
+    const ids = places.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids)
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u);
+    expect(demoPlaces().map((p) => p.id)).toEqual(ids);
+  });
+
+  it('loads them without an overwrite or a duplicate: a place that is there (by id or by name) is kept as it is', () => {
+    const sql = placesSql();
+    expect(sql).toContain('insert into public.places');
+    expect(sql).toContain('on conflict (id) do nothing');
+    expect(sql).toContain('where not exists (select 1 from public.places');
+    expect(sql).not.toMatch(/\bupdate\b|\bdelete\b|\btruncate\b/iu);
+    // The same bytes whatever the reset instant: a reference row, not a dated one.
+    expect(demoSql(WED)).toContain(sql);
+    expect(demoSql(new Date('2026-12-15T08:00:00.000Z'))).toContain(sql);
+  });
+
+  it('holds no e-mail address, no phone number and no private address', () => {
+    const sql = placesSql();
+    expect(emailsOutsideTest(sql)).toEqual([]);
+    expect(sql).not.toMatch(/\+?\d[\d ]{8,}\d/u);
   });
 });
 
