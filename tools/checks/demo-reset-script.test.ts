@@ -413,7 +413,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     const h = host();
     const run = h.run([], { STUB_PSQL_STATUS: '3' });
     expect(run.status).not.toBe(0);
-    expect(run.out).toMatch(/the database was left as it was/);
+    expect(run.out).toMatch(/An error of SQL leaves the database as it was/);
     expect(steps(h)).toEqual(['generate', 'stop', 'psql', 'start']);
   });
 
