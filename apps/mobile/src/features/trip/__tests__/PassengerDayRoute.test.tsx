@@ -532,4 +532,14 @@ describe('TripDayRoute for a passenger: the wrap-up sheet (M40, S0-116)', () => 
     await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByText('Dropped off')).not.toBeOnTheScreen());
   });
+
+  it('hides the trip day from the screen reader while the sheet is open, and shows it after Done', async () => {
+    arrived();
+    serve({ get_trip_wrap_up: () => ok(wrapUp(null)) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('wrapup.seat');
+    expect(screen.queryByRole('button', { name: /^Maya Khoury/ })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
+  });
 });
