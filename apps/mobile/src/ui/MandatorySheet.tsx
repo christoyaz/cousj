@@ -119,6 +119,9 @@ export function MandatorySheet({
         if (index >= 0) latest.current.onOpen?.();
       }}
       enablePanDownToClose={false}
+      // The sheet is not dragged, and a drag on its content would take the scroll of a ScrollView inside it
+      // (the contest, M41) and only over-drag the sheet.
+      enableContentPanningGesture={false}
       accessible={false}
       accessibilityRole={null}
       accessibilityLabel={NO_LABEL}

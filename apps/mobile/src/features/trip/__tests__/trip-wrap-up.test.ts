@@ -2,6 +2,7 @@
 import type { TripWrapUp, WrapUpBooking } from '@cousj/api-client';
 import { wrapUpView } from '../trip-wrap-up';
 
+const NOW = new Date('2026-12-18T08:25:00+02:00');
 const seat = (over: Partial<WrapUpBooking> = {}): WrapUpBooking => ({
   bookingId: '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c',
   status: 'completed',
@@ -19,7 +20,7 @@ const wrapUp = (bookings: WrapUpBooking[], over: Partial<TripWrapUp> = {}): Trip
   ...over,
 });
 const lineOf = (w: TripWrapUp, viewer: 'driver' | 'passenger') =>
-  wrapUpView(w, { viewer, campus: 'CST', direction: 'to_campus' }).seats[0]?.line;
+  wrapUpView(w, { viewer, campus: 'CST', direction: 'to_campus', now: NOW }).seats[0]?.line;
 
 describe('wrapUpView title', () => {
   it('says where and when the trip arrived, in Beirut time, for a trip to a campus', () => {
@@ -27,6 +28,7 @@ describe('wrapUpView title', () => {
       viewer: 'driver',
       campus: 'CST',
       direction: 'to_campus',
+      now: NOW,
     });
     expect(view.title).toEqual({ key: 'wrapup.title', params: { campus: 'CST', time: '07:52' } });
   });
@@ -36,6 +38,7 @@ describe('wrapUpView title', () => {
       viewer: 'passenger',
       campus: 'CST',
       direction: 'from_campus',
+      now: NOW,
     });
     expect(view.title).toEqual({ key: 'wrapup.title.from', params: { time: '07:52' } });
   });
@@ -45,12 +48,14 @@ describe('wrapUpView title', () => {
       viewer: 'driver',
       campus: 'CST',
       direction: 'to_campus',
+      now: NOW,
     });
     expect(view.title).toEqual({ key: 'wrapup.title.noTime', params: { campus: 'CST' } });
     const from = wrapUpView(wrapUp([seat()], { arrivedAt: null }), {
       viewer: 'driver',
       campus: 'CST',
       direction: 'from_campus',
+      now: NOW,
     });
     expect(from.title).toEqual({ key: 'wrapup.title.from.noTime', params: {} });
   });
@@ -150,7 +155,7 @@ describe('wrapUpView riders', () => {
           rider: { id: 'u2', firstName: 'Lea', lastName: 'Azar', verified: false },
         }),
       ]),
-      { viewer: 'driver', campus: 'CST', direction: 'to_campus' },
+      { viewer: 'driver', campus: 'CST', direction: 'to_campus', now: NOW },
     );
     expect(view.seats.map((s) => s.rider)).toEqual([
       { name: 'Jad Tannous', verified: true },
@@ -160,7 +165,47 @@ describe('wrapUpView riders', () => {
       viewer: 'passenger',
       campus: 'CST',
       direction: 'to_campus',
+      now: NOW,
     });
     expect(own.seats[0]?.rider).toBeNull();
+  });
+});
+
+describe('wrapUpView contest offer (M41)', () => {
+  const marked = seat({
+    status: 'no_show',
+    noShow: {
+      by: 'passenger',
+      at: '2026-12-18T07:52:00+02:00',
+      contestUntil: '2026-12-19T07:51:00+02:00',
+      status: 'pending',
+    },
+  });
+  const view = (viewer: 'driver' | 'passenger', now = NOW) =>
+    wrapUpView(wrapUp([marked]), { viewer, campus: 'CST', direction: 'to_campus', now });
+
+  it("carries the passenger's offer on the marked seat, and none for the driver", () => {
+    expect(view('passenger').seats[0]?.contest).toEqual({
+      bookingId: marked.bookingId,
+      subject: 'passenger_no_show',
+      until: '2026-12-19T07:51:00+02:00',
+    });
+    expect(view('driver').seats[0]?.contest).toBeNull();
+  });
+
+  it('drops the offer once the clock reaches the end of the window', () => {
+    expect(view('passenger', new Date('2026-12-19T07:51:00+02:00')).seats[0]?.contest).toBeNull();
+  });
+
+  it('reads a contest sent from this phone as under review, with no link', () => {
+    const sent = wrapUpView(wrapUp([marked]), {
+      viewer: 'passenger',
+      campus: 'CST',
+      direction: 'to_campus',
+      now: NOW,
+      contested: [marked.bookingId],
+    });
+    expect(sent.seats[0]?.line).toEqual({ key: 'wrapup.seat.review', tone: 'neutral' });
+    expect(sent.seats[0]?.contest).toBeNull();
   });
 });

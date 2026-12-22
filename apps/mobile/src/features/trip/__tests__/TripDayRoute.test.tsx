@@ -1,5 +1,6 @@
 // M36 Trip day, the driver's view (B38 part 1c): the route reads get_trip and shows the next stop at the peek,
 // the other stops at half and the ActionBar below; every tap sends one fresh event id. The Supabase client is a fake.
+import { BackHandler, Dimensions } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripDayRoute } from '../screens/TripDayRoute';
@@ -1033,5 +1034,221 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: /Try again/ }));
     await screen.findByRole('button', { name: 'Close' });
     expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
+  });
+});
+
+describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', () => {
+  const MARKED = {
+    booking_id: BOOKING,
+    status: 'driver_no_show',
+    arrival: null,
+    late: null,
+    no_show: { by: 'driver', at: T('07:52'), contest_until: T('23:00'), status: 'pending' },
+    rider: person('Jad', 'Tannous', true),
+  };
+  const wrapUp = (seats: unknown[]) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: seats,
+  });
+  const over = () => {
+    mockNow = new Date('2026-12-18T08:25:00+02:00');
+    current = page({ status: 'arrived', started_at: T('07:25'), arrived_at: T('08:21') });
+  };
+  const open = async () => {
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    );
+    await screen.findByRole('header', { name: 'What happened at the pickup?' });
+  };
+
+  it('shows Contest the mark on a seat the passenger reported, with the window', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    await open();
+    expect(screen.getByText('You can contest until Fri 18 Dec, 23:00')).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'I came' })).toBeOnTheScreen();
+  });
+
+  it('sends open_contest with one key, then shows the seat as under review', async () => {
+    over();
+    let opened = false;
+    serve({
+      get_trip_wrap_up: () =>
+        ok(
+          wrapUp([
+            opened
+              ? {
+                  ...MARKED,
+                  status: 'disputed',
+                  no_show: { ...MARKED.no_show, status: 'disputed' },
+                }
+              : MARKED,
+          ]),
+        ),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: OTHER, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'I came' }));
+    await fireEvent.changeText(screen.getByLabelText('Anything to add (optional)'), ' I waited ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Under review')).toBeOnTheScreen();
+    expect(calls('open_contest')).toHaveLength(1);
+    expect(calls('open_contest')[0]?.args).toEqual({
+      p_booking_id: BOOKING,
+      p_subject: 'driver_no_show',
+      p_reason_code: 'i_was_there',
+      p_note: 'I waited',
+      p_client_request_id: '00000001-0000-4000-8000-000000000000',
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('header', { name: 'What happened at the pickup?' }),
+      ).not.toBeOnTheScreen(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps the sheet open and says why when the server refuses (too late)', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([MARKED])),
+      open_contest: () => raised('too_late', 409, { closed_at: T('23:00') }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('The time to do this has passed.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'What happened at the pickup?' })).toBeOnTheScreen();
+  });
+
+  it('shows no link once the window has closed, or on a mark the driver made', async () => {
+    over();
+    const closed = { ...MARKED, no_show: { ...MARKED.no_show, contest_until: T('08:00') } };
+    const own = {
+      ...MARKED,
+      booking_id: OTHER,
+      status: 'no_show',
+      no_show: { ...MARKED.no_show, by: 'passenger' },
+    };
+    serve({ get_trip_wrap_up: () => ok(wrapUp([closed, own])) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findAllByTestId('wrapup.seat');
+    expect(
+      screen.queryByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the seat under review at once when the read after a sent contest fails', async () => {
+    over();
+    let opened = false;
+    serve({
+      get_trip_wrap_up: () => (opened ? raised('internal', 500) : ok(wrapUp([MARKED]))),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: OTHER, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Under review')).toBeOnTheScreen();
+    expect(
+      screen.queryByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    ).not.toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(2);
+  });
+
+  it('reads the result again when the server says the mark is no longer open to contest', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([MARKED])),
+      open_contest: () => raised('invalid_state', 409, { state: 'disputed' }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(
+      await screen.findByText("This can't be done any more. Refresh and try again."),
+    ).toBeOnTheScreen();
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));
+  });
+
+  it('shows the contest in the wrap-up sheet itself, and Close goes back to the result', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    await open();
+    expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
+    expect(
+      screen.queryByRole('header', { name: 'What happened at the pickup?' }),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('reads the result again on too_late as well', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([MARKED])),
+      open_contest: () => raised('too_late', 409, { closed_at: T('23:00') }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('The time to do this has passed.');
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));
+  });
+
+  it('keeps the contest sheet and what was typed when the clock passes the window mid-way', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    await open();
+    await fireEvent.changeText(screen.getByLabelText('Anything to add (optional)'), 'I waited');
+    mockNow = new Date('2026-12-18T23:01:00+02:00');
+    await act(() => {
+      mockTopicChanged?.();
+    });
+    expect(screen.getByRole('header', { name: 'What happened at the pickup?' })).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('I waited')).toBeOnTheScreen();
+  });
+
+  it('leaves the contest for the result on the back button, and bounds its height', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    const handlers: ((event: {
+      type: 'hardwareBackPress';
+      timeStamp: number;
+    }) => boolean | null | undefined)[] = [];
+    const add = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_event, handler) => {
+        handlers.push(handler);
+        return {
+          remove: () => {
+            handlers.splice(handlers.indexOf(handler), 1);
+          },
+        };
+      });
+    try {
+      await open();
+      const style = screen.getByTestId('contest.sheet').props.style as { maxHeight?: number };
+      expect(style.maxHeight).toBeGreaterThan(0);
+      expect(style.maxHeight).toBeLessThan(Dimensions.get('window').height);
+      let handled: boolean | null | undefined;
+      await act(() => {
+        handled = handlers[handlers.length - 1]?.({ type: 'hardwareBackPress', timeStamp: 0 });
+      });
+      expect(handled).toBe(true);
+      expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
+    } finally {
+      add.mockRestore();
+    }
   });
 });
