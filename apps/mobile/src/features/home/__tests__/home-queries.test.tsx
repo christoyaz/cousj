@@ -113,6 +113,69 @@ describe('useHome', () => {
     );
   });
 
+  it("a stale Home takes the failure's clock, so the title never names the old day", async () => {
+    let onChange: ((state: string) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      listener: (state: string) => void,
+    ) => {
+      onChange = listener;
+      return { remove: jest.fn() };
+    }) as never);
+    jest.useFakeTimers({
+      now: new Date('2026-12-15T18:00:00Z'),
+      doNotFake: ['nextTick', 'setImmediate'],
+    });
+    try {
+      mockGetHome.mockResolvedValueOnce({ data: home, error: null });
+      const { result } = await renderHook(() => useHome());
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      jest.setSystemTime(new Date('2026-12-16T04:30:00Z'));
+      mockGetHome.mockRejectedValueOnce(new Error('Network request failed'));
+      await act(() => {
+        onChange?.('active');
+      });
+      await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', stale: true }));
+      expect(result.current.status === 'ready' && result.current.readAt.toISOString()).toBe(
+        '2026-12-16T04:30:00.000Z',
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a refusal on return to the foreground keeps nothing, and a failed read on focus keeps nothing', async () => {
+    let onChange: ((state: string) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      listener: (state: string) => void,
+    ) => {
+      onChange = listener;
+      return { remove: jest.fn() };
+    }) as never);
+    mockGetHome.mockResolvedValueOnce({ data: home, error: null });
+    const { result } = await renderHook(() => useHome());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    mockGetHome.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'account_inactive', params: {} },
+    });
+    await act(() => {
+      onChange?.('active');
+    });
+    await waitFor(() => expect(result.current).toEqual({ status: 'error' }));
+    mockGetHome.mockResolvedValueOnce({ data: home, error: null });
+    await act(() => {
+      mockFocusEffect?.();
+    });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    mockGetHome.mockRejectedValueOnce(new Error('Network request failed'));
+    await act(() => {
+      mockFocusEffect?.();
+    });
+    await waitFor(() => expect(result.current).toEqual({ status: 'error' }));
+  });
+
   it('a read that a newer one replaced never sets state, even when it fails late', async () => {
     let onChange: ((state: string) => void) | undefined;
     jest.spyOn(AppState, 'addEventListener').mockImplementation(((

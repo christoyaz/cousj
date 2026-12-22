@@ -35,20 +35,24 @@ export function useHome(): HomeQuery {
         timer = setTimeout(() => own.abort(), READ_TIMEOUT_MS);
         void getHome(getSupabase(), own.signal)
           .then(
-            (result): HomeQuery =>
+            (result): HomeQuery | 'offline' =>
               result.error === null
                 ? { status: 'ready', home: result.data, readAt: new Date(), stale: false }
                 : { status: 'error' },
-            (): HomeQuery => ({ status: 'error' }),
+            // A throw or a timeout: no answer at all (offline); a refusal is an answer and keeps nothing.
+            (): HomeQuery | 'offline' => 'offline',
           )
           .then((next) => {
             if (!live || controller !== own) return;
-            // A failed re-read on return to the foreground keeps what Home already shows, marked stale; a failed
-            // read on focus keeps nothing (the card at rest, S0-88).
+            // A re-read on return to the foreground that gets no answer keeps what Home shows, marked stale, with
+            // today's clock (the title's "Today"/"Tomorrow" must not stay on the old day); every other failure
+            // keeps nothing (the card at rest, S0-88).
             setQuery((last) =>
-              foreground && next.status === 'error' && last.status === 'ready'
-                ? { ...last, stale: true }
-                : next,
+              next !== 'offline'
+                ? next
+                : foreground && last.status === 'ready'
+                  ? { ...last, readAt: new Date(), stale: true }
+                  : { status: 'error' },
             );
           });
       };
