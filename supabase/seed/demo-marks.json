@@ -1,0 +1,22 @@
+{
+  "$comment": "The late marks of the demo seed (design 02 §14.4 \"Marks\", demo script DS-10; B23 IE3). Fictitious only. lateArrival: a completed to-campus trip whose driver reached the campus lateMin minutes after the promise, measured by the database (private.evaluate_late), so the driver holds one pending late-arrival mark with no dispute. lateCancels: a passenger who cancelled a seat leadMin minutes before the departure of a trip that has since run (who passenger), and a seat a driver's late cancellation of an already cancelled trip ended leadMin minutes before it (who driver, with the reason the driver gave). Each seat is made as the safety layer makes an absent one, then ended by private.end_booking, the function the cancels use.",
+  "lateArrival": { "trip": "P06", "lateMin": 9 },
+  "lateCancels": [
+    {
+      "who": "passenger",
+      "trip": "P05",
+      "passenger": "christelle.saliba",
+      "pickup": "Zalka",
+      "leadMin": 90
+    },
+    {
+      "who": "driver",
+      "trip": "P10",
+      "passenger": "ali.fares",
+      "pickup": "Bahsas",
+      "leadMin": 90,
+      "reasonCode": "car_problem",
+      "reasonText": "My car broke down this morning, sorry."
+    }
+  ]
+}

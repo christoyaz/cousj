@@ -75,6 +75,7 @@ What the seed files contain (read from `supabase/seed/*.json`, not counted in a 
 - 22 one-off trips from `demo.json`: 12 scheduled, 8 completed, 1 lapsed and 1 cancelled, with their stops and the Verified marks that follow from the completed trips.
 - 6 weekly series (`demo-series.json`), turned into trips by the same job that does it in production, so the number of trips they add depends on the reset day and on the holiday calendar (not measured). Each driver also holds the live-location consent.
 - 13 bookings and 6 pending requests, with chat messages for the seats (`demo-rides.json`), and 2 absent passengers and a few reports with one contest (`demo-safety.json`), for the console scenes.
+- One pending late arrival (the database measures it from an arrival 9 minutes after the promise, no dispute), a passenger's late cancellation (90 minutes before the trip) and a driver's late cancellation of a trip (90 minutes before, with the reason "car problem"), for demo scene DS-10 (`demo-marks.json`, `tools/seed/seed-marks.ts`).
 - 2 blocks (Karim blocks Ziad Hayek; Elie Karam blocks Omar Zein).
 
 A quick check once the seed is loaded: open Studio (`http://127.0.0.1:54323`, local only), table `profiles`, and expect 40 rows; table `trips` should hold at least the 22 above. These two numbers come from the seed code, not from a run.
