@@ -1183,6 +1183,7 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 #### M60 · Download my data · Core
 - **Route** `app/(account)/privacy/export.tsx` · **Writes** `request_data_export()` → `{ export_id }` · **Reads** `get_data_export(export_id)` → `{ status: 'preparing' | 'ready' | 'expired' | 'failed', ready_at, url? (signed, 24 h), next_allowed_at }`.
 - **Flow** Request → "Preparing your file. We'll notify you." → push `export.ready` → **Save or share** (download with `expo-file-system` to the cache directory, then `expo-sharing`; the local copy is deleted when the share sheet closes).
+- **As built (B43 part 4b, Tue 22 Dec 2026)** **Save or share** makes a fresh 15-minute link with the export-my-data function (`GET ?export_id=`), checks that its origin is the app's own API origin, and opens it in the phone's browser, which downloads the zip: no `expo-file-system` or `expo-sharing` (a new native dependency each), and the app keeps no copy. The page reads `get_data_export()` when it opens, again after every request (a lost answer is settled by that read), and every 8 s while the export prepares. Not yet run on a phone (decisions log, B43).
 - **Accept** one export per 24 h; the file is JSON plus a readme; no copy stays in the app's storage.
 
 #### M61 · Delete my account · Core (+X6)
