@@ -90,6 +90,7 @@ function setup(
   const { client, calls } = fakeClient((call) => {
     if (call.name === 'admin_whoami') return ok(whoami(roles));
     if (call.name === 'admin_get_report') return ok(current);
+    if (call.name === 'admin_entity_audit') return ok([]);
     // The Warn section (ReportSanction) reads the member for a report in review; these tests are about the Decide panel.
     if (call.name === 'admin_get_user') return ok(MEMBER);
     if (call.name === 'admin_preview_sanction') return ok(PREVIEW);
@@ -149,6 +150,10 @@ describe('Take and Release', () => {
       { name: 'admin_assign_report', args: { p_report_id: ID, p_assignee: ME.user_id } },
     ]);
     expect(calls.filter((c) => c.name === 'admin_get_report')).toHaveLength(2);
+    // The Audit trail block is read again with the report, so the step shows in it.
+    await waitFor(() =>
+      expect(calls.filter((c) => c.name === 'admin_entity_audit')).toHaveLength(2),
+    );
     expect(await button('Release')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Take' })).toBeNull();
   });
@@ -308,6 +313,7 @@ describe('when the report changes under the page', () => {
     const { client, calls } = fakeClient((call) => {
       if (call.name === 'admin_whoami') return ok(whoami(['admin']));
       if (call.name === 'admin_get_report') return ok(current);
+      if (call.name === 'admin_entity_audit') return ok([]);
       current = report('escalated', ME); // another moderator escalated it first
       return refused('invalid_state', 409);
     });
