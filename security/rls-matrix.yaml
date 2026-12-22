@@ -147,6 +147,16 @@ tables:
       another_member: [] # admins read consents through an audited RPC only (02 §6.1.7)
     empty: # U-NEW has accepted no charter or privacy notice yet (not onboarded)
       own_rows: [U-NEW]
+  public.data_exports: # B43 part b, 02 §6.1.10: own rows, in any account state (drafted by Claude from 02 §6.1.10 "SELECT own rows (suspended and banned members included)")
+    rls: required
+    rows:
+      own_rows: 'user_id = :uid'
+      another_member: 'user_id <> :uid'
+    select:
+      own_rows: [members]
+      another_member: [] # no staff branch: the export is the member's own (DM-9)
+    empty: # only U-DRV and U-PAST have an export in the fixtures
+      own_rows: [U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-SUS, U-ACC, U-CXL, U-NEW, U-BAN, MOD, ADM]
   public.legal_documents: # 02 §6.1.8: published rows (drafted by Claude from 02 §6.14, §12.2 "reference tables")
     rls: required
     rows:

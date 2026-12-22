@@ -239,3 +239,23 @@ describe('driverDay: the bar', () => {
     }
   });
 });
+
+describe('driverDay: the pickup code of the next stop (03 BK-5; DS-07)', () => {
+  it("opens with « I'm here »: at the server's instant, and stays while the seat waits", () => {
+    expect(driverDay(trip(), at('07:29')).next?.code).toBe(false);
+    expect(driverDay(trip(), at('07:30')).next?.code).toBe(true);
+    const signalled = trip({ seats: [seat(1, { atPickupAt: T('07:31') }), seat(2)] });
+    expect(driverDay(signalled, at('07:35')).next?.code).toBe(true);
+  });
+
+  it('is closed with no seat to board, before the boarding window and once the trip is over', () => {
+    expect(driverDay(trip({ seats: [] }), at('07:35')).next?.code).toBe(false);
+    expect(driverDay(trip({ status: 'scheduled' }), at('07:35')).next?.code).toBe(false);
+    expect(driverDay(trip({ status: 'arrived' }), at('07:35')).next?.code).toBe(false);
+  });
+
+  it('is closed for a seat the passenger says the driver missed (it can only be reported, not boarded)', () => {
+    const missed = trip({ seats: [seat(1, { status: 'driver_no_show' }), seat(2)] });
+    expect(driverDay(missed, at('07:35')).next?.code).toBe(false);
+  });
+});
