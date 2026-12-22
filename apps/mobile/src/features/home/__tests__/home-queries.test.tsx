@@ -87,6 +87,59 @@ describe('useHome', () => {
     }
   });
 
+  it('keeps the loaded Home, marked stale, when a re-read on return to the foreground fails; the next answer clears it', async () => {
+    let onChange: ((state: string) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      listener: (state: string) => void,
+    ) => {
+      onChange = listener;
+      return { remove: jest.fn() };
+    }) as never);
+    mockGetHome.mockResolvedValueOnce({ data: home, error: null });
+    const { result } = await renderHook(() => useHome());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    mockGetHome.mockRejectedValueOnce(new Error('Network request failed'));
+    await act(() => {
+      onChange?.('active');
+    });
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', stale: true }));
+    mockGetHome.mockResolvedValueOnce({ data: home, error: null });
+    await act(() => {
+      onChange?.('active');
+    });
+    await waitFor(() =>
+      expect(result.current.status === 'ready' && result.current.stale).toBe(false),
+    );
+  });
+
+  it('a read that a newer one replaced never sets state, even when it fails late', async () => {
+    let onChange: ((state: string) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      listener: (state: string) => void,
+    ) => {
+      onChange = listener;
+      return { remove: jest.fn() };
+    }) as never);
+    let failFirst: (reason: Error) => void = () => undefined;
+    mockGetHome.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        failFirst = reject;
+      }),
+    );
+    mockGetHome.mockReturnValueOnce(new Promise(() => undefined));
+    const { result } = await renderHook(() => useHome());
+    await act(() => {
+      onChange?.('active');
+    });
+    await act(async () => {
+      failFirst(new Error('aborted'));
+      await Promise.resolve();
+    });
+    expect(result.current).toEqual({ status: 'loading' });
+  });
+
   it('aborts the read when the page loses focus', async () => {
     let seen: AbortSignal | undefined;
     mockGetHome.mockImplementation((_client, signal) => {

@@ -133,6 +133,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
                 next={next}
                 now={now}
                 clock={clock}
+                stale={query.status === 'ready' && query.stale === true}
                 onOpen={() =>
                   router.push({ pathname: '/trip/[tripId]', params: { tripId: next.tripId } })
                 }

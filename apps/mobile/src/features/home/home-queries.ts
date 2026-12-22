@@ -15,7 +15,9 @@ export type HomeQuery =
   | { status: 'loading' }
   | { status: 'error' }
   // readAt: when the answer came, Home's clock for "Today" and "Tomorrow" (a tab left open overnight).
-  | { status: 'ready'; home: Home; readAt: Date };
+  // stale: a re-read on return to the foreground failed; the last Home stays, without what needs the connection
+  // (the T−60 status line and Open trip day, S0-88); the next answer clears it.
+  | { status: 'ready'; home: Home; readAt: Date; stale?: boolean };
 
 export function useHome(): HomeQuery {
   const [query, setQuery] = useState<HomeQuery>({ status: 'loading' });
@@ -24,7 +26,7 @@ export function useHome(): HomeQuery {
       let live = true;
       let controller: AbortController | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const read = () => {
+      const read = (foreground: boolean) => {
         // A read still running is dropped for the newer one.
         controller?.abort();
         clearTimeout(timer);
@@ -35,19 +37,26 @@ export function useHome(): HomeQuery {
           .then(
             (result): HomeQuery =>
               result.error === null
-                ? { status: 'ready', home: result.data, readAt: new Date() }
+                ? { status: 'ready', home: result.data, readAt: new Date(), stale: false }
                 : { status: 'error' },
             (): HomeQuery => ({ status: 'error' }),
           )
           .then((next) => {
-            if (live && controller === own) setQuery(next);
+            if (!live || controller !== own) return;
+            // A failed re-read on return to the foreground keeps what Home already shows, marked stale; a failed
+            // read on focus keeps nothing (the card at rest, S0-88).
+            setQuery((last) =>
+              foreground && next.status === 'error' && last.status === 'ready'
+                ? { ...last, stale: true }
+                : next,
+            );
           });
       };
-      read();
+      read(false);
       // Back from the background with Home still on top: the driver may have tapped Start trip meanwhile, and focus
       // does not fire again (the ride status line, S0-86).
       const subscription = AppState.addEventListener('change', (state) => {
-        if (state === 'active') read();
+        if (state === 'active') read(true);
       });
       return () => {
         live = false;
