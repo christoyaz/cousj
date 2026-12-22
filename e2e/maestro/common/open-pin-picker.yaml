@@ -1,22 +1,20 @@
-# Sub-flow: from Home, signed in, to the pin picker (M17) for CST Mar Roukoz through "Where to?" (M22). The route
-# card's point row opens M17: "From · pickup point" on a trip to the campus (before noon), "To · drop-off point"
-# on a trip from it. UNVERIFIED: never run; the ids and strings are those of main on 22 Dec 2026.
+# Sub-flow: from Home, signed in, to the pin picker (M17) for CST Mar Roukoz through "Where to?" (M22). "Where to?"
+# always starts on the campus list (FindRoute takes a campus only from a link). The route card's point row opens M17:
+# "From · pickup point" on a trip to the campus (before noon), "To · drop-off point" on a trip from it. A clean
+# install shows the map's own location explainer first; EXPLAINER_BUTTON says how to answer it: "Not now" (default,
+# so no OS prompt follows) or "Continue" (the OS prompt follows, which pin-01 answers). The default is an expression,
+# not a header `env`, which would overwrite the caller's value. UNVERIFIED: never run; ids and strings are those of
+# main on 22 Dec 2026.
 appId: app.cousj.dev
 ---
 - tapOn:
     id: 'home.whereTo'
 - extendedWaitUntil:
     visible:
-      id: 'find.campus|find.route'
+      id: 'find.campus'
     timeout: 30000
-# With no campus chosen yet M22 starts on the campus list; a campus remembered from before skips it.
-- runFlow:
-    when:
-      visible:
-        id: 'find.campus'
-    commands:
-      - tapOn:
-          id: 'find.campus.CST'
+- tapOn:
+    id: 'find.campus.CST'
 - extendedWaitUntil:
     visible:
       id: 'find.route'
@@ -26,3 +24,9 @@ appId: app.cousj.dev
     visible:
       id: 'pin.action'
     timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: "${typeof EXPLAINER_BUTTON !== 'undefined' && EXPLAINER_BUTTON || 'Not now'}"

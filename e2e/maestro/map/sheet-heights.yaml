@@ -7,6 +7,7 @@
 # by" peek lines, the driver row at peek and the attribution (a map layer with no accessibility node) are also not
 # asserted. UNVERIFIED: never run on a device. M28 and M36 need the seeded driver (karim.haddad, the default)
 # with his trip; M36 shows only while Home offers "Open trip day", so that part is skipped at other hours.
+# The sheet's handle steps peek, half, full, peek (AppBottomSheet), so "Show more" reads twice before "Show less".
 appId: app.cousj.dev
 tags:
   - map
