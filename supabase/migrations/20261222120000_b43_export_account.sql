@@ -29,8 +29,10 @@ $$;
 revoke all on function private.export_notification_ctx(jsonb) from public, anon, authenticated, service_role;
 
 -- The contests the member is a party to, as 02 section 6.8.2's policy shows them: the opener, the member it is
--- against, the booking's passenger and driver, and, for a trip-level contest, the trip's driver and passengers.
--- That covers the ones the system opened (a conflicting no-show claim, an interrupted trip), which name no member.
+-- against, the booking's passenger and driver, and, for a trip-level contest, the trip's driver and the passengers
+-- whose booking is still in the trip (not one who cancelled) and who are not blocked with the driver. That covers
+-- the ones the system opened (a conflicting no-show claim, an interrupted trip), which name no member. Unlike the
+-- policy it does not ask for an active account: a suspended or banned member keeps the right of access (03 §1.2).
 create function private.export_disputes(p_uid uuid) returns setof public.disputes
 language sql stable set search_path = ''
 as $$
@@ -39,7 +41,10 @@ as $$
     or exists (select 1 from public.bookings as b where b.id = d.booking_id and p_uid in (b.passenger_id, b.driver_id))
     or (d.booking_id is null and (
       exists (select 1 from public.trips as t where t.id = d.trip_id and t.driver_id = p_uid)
-      or exists (select 1 from public.bookings as b where b.trip_id = d.trip_id and b.passenger_id = p_uid)))
+      or exists (select 1 from public.bookings as b join public.trips as t on t.id = b.trip_id
+        where b.trip_id = d.trip_id and b.passenger_id = p_uid
+          and b.status in ('confirmed', 'boarded', 'completed', 'no_show', 'driver_no_show', 'disputed')
+          and not private.is_blocked_between(t.driver_id, p_uid))))
 $$;
 revoke all on function private.export_disputes(uuid) from public, anon, authenticated, service_role;
 

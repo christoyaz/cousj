@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(56);
+select plan(59);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -166,6 +166,23 @@ select is(
   array[true, true], 'a system-opened contest is in the export of the booking''s passenger and driver, as a party, without a note');
 select is(jsonb_array_length(pg_temp.data('U-PAST') -> 'disputes'), 0, 'and not in a stranger''s');
 
+-- A trip-level contest (booking_id null; a late mark's contest) follows 02 section 6.8.2's trip-participant branch:
+-- the driver and the passengers still in the trip, not one who cancelled and not one blocked with the driver.
+insert into public.disputes (id, subject, trip_id, booking_id, opened_by, opened_role, against_user_id, reason_code,
+  note, window_ends_at, status)
+values ('a3800000-0000-4000-8000-0000000000d2', 'late_arrival', 'a2800000-0000-4000-8000-000000000001', null,
+  pg_temp.uid('U-DRV'), 'driver', null, 'accident_or_emergency', 'my private words', now() + interval '1 day', 'open');
+select is(
+  (select array_agg(c || ':' || (exists (select 1 from jsonb_array_elements(pg_temp.data(c) -> 'disputes') as d
+      where d ->> 'dispute_id' = 'a3800000-0000-4000-8000-0000000000d2'))::text order by c)
+   from unnest(array['U-ACC', 'U-CXL', 'U-DRV', 'U-PAST']) as c),
+  array['U-ACC:true', 'U-CXL:false', 'U-DRV:true', 'U-PAST:false'],
+  'a trip-level contest is in the driver''s and a passenger''s export, not a cancelled or unrelated member''s');
+select is(
+  (select d ->> 'note' from jsonb_array_elements(pg_temp.data('U-ACC') -> 'disputes') as d
+   where d ->> 'dispute_id' = 'a3800000-0000-4000-8000-0000000000d2'),
+  null, 'and the passenger does not get the driver''s note');
+
 -- Reports filed: status only (08 §20.10).
 select is(pg_temp.keys(pg_temp.data('U-ACC') -> 'reports_filed' -> 0),
   array['at', 'category', 'closed_at', 'report_id', 'status', 'target_kind'],
@@ -214,6 +231,14 @@ select is(
 select is(jsonb_array_length(pg_temp.data('U-REQ') -> 'staff_access'), 2,
   'another member''s export lists only the reads of their own data (a view and a search)');
 select is(jsonb_array_length(pg_temp.data('U-PAST') -> 'staff_access'), 0, 'a member nobody read has none');
+
+-- The staff read of the trip-level contest: listed for a party, not for a member who left the trip.
+select private.audit(pg_temp.uid('MOD'), 'dispute.view', 'dispute', 'a3800000-0000-4000-8000-0000000000d2');
+select is(
+  (select array_agg(c || ':' || (select count(*) from jsonb_array_elements(pg_temp.data(c) -> 'staff_access') as a
+      where a ->> 'action' = 'dispute.view')::text order by c)
+   from unnest(array['U-CXL', 'U-DRV']) as c),
+  array['U-CXL:0', 'U-DRV:2'], 'and the staff read of it is listed for a party only (the driver is a party to both contests, the member who left to none)');
 
 -- A notification's context is cut to the member's own ids, instants and codes: another member's name or id, and a
 -- text another member wrote, stay out (a reminder's driver name, a staff notice's user id, a removal's reason).
