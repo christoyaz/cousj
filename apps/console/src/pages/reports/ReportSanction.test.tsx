@@ -93,6 +93,12 @@ function setup(status: string, roles: string[], extra: (call: Call) => Answer | 
         case 'admin_apply_sanction':
           current = { ...current, status: 'actioned', closed_at: AT };
           return ok(applied);
+        case 'admin_entity_audit': // the trail holds the warning once it is applied (06 §9.3: "the warn appears in its Audit trail block")
+          return ok(
+            current.status === 'actioned'
+              ? [{ action: 'moderation.warn', at: AT, actor: MAYA, reason: REASON, diff: {} }]
+              : [],
+          );
         default:
           throw new Error(`unexpected call ${call.name}`);
       }
@@ -152,6 +158,10 @@ describe('the report page offers Warn and Suspend', () => {
     expect(await screen.findByText(t('console.reports.status.actioned'))).toBeTruthy();
     expect(named('admin_get_report')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: t('console.sanctions.button.warn') })).toBeNull();
+    // DS-08: the warning appears in the report's Audit trail block, which was read again with the report.
+    const trail = await screen.findByRole('region', { name: t('console.audit.title') });
+    expect(await within(trail).findByText(t('console.audit.action.moderation.warn'))).toBeTruthy();
+    expect(named('admin_entity_audit')).toHaveLength(2);
   });
 
   it('offers no step on an open report and never reads the member', async () => {
