@@ -33,9 +33,20 @@ jest.mock('../useTripTopic', () => ({
     mockTopicChanged = onChanged;
   },
 }));
-jest.mock('../useTrip', () => ({
-  useTrip: () => ({ query: { status: 'ready', trip: mockTrip }, refetch: mockRefetch }),
-}));
+// A read again re-renders the route, which then takes the trip as the test has set it by then.
+jest.mock('../useTrip', () => {
+  const { useCallback, useState } = jest.requireActual<typeof import('react')>('react');
+  return {
+    useTrip: () => {
+      const [, setReads] = useState(0);
+      const refetch = useCallback(() => {
+        mockRefetch();
+        setReads((n) => n + 1);
+      }, []);
+      return { query: { status: 'ready', trip: mockTrip }, refetch };
+    },
+  };
+});
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { RouteMap: () => <View testID="route-map" /> };
@@ -323,5 +334,146 @@ describe('TripDayRoute for a booked passenger', () => {
       pathname: '/person/[userId]',
       params: { userId: DRIVER },
     });
+  });
+});
+
+describe('TripDayRoute for a booked passenger: the pickup code (03 BK-5; DS-07)', () => {
+  const code =
+    (state: 'open' | 'used' | 'locked', tries = 5) =>
+    () =>
+      ok({
+        booking_id: BOOKING,
+        code: state === 'open' ? '4271' : null,
+        code_state: state,
+        tries_left: tries,
+      });
+
+  it('shows my four digits, read aloud one by one, and asks nothing else of the server', async () => {
+    mockNow = at('07:30');
+    serve({ get_pickup_code: code('open') });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('4271')).toBeOnTheScreen();
+    expect(screen.getByText('Your pickup code')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Your pickup code: 4 2 7 1')).toBeOnTheScreen();
+    expect(screen.getByText('Show it to Maya Khoury when they reach you.')).toBeOnTheScreen();
+    expect(calls('get_pickup_code')).toHaveLength(1);
+    expect(calls('get_pickup_code')[0]?.args).toEqual({ p_booking_id: BOOKING });
+    // « I'm on board » stays beside it (03 BK-5: the passenger's tap is optional, the code is the proof)
+    expect(screen.getByRole('button', { name: "I'm on board" })).toBeOnTheScreen();
+  });
+
+  it('says so once the driver boarded me by code, with no digits left to show', async () => {
+    mockNow = at('07:50');
+    mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
+    serve({ get_pickup_code: code('used') });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Boarded with your code')).toBeOnTheScreen();
+    expect(screen.queryByText('4271')).not.toBeOnTheScreen();
+  });
+
+  it('tells me a locked code does not stop the ride', async () => {
+    serve({ get_pickup_code: code('locked', 0) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(
+      await screen.findByText(
+        'The code is locked after too many wrong tries. Maya Khoury can still pick you up without it.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it("keeps the digits after my own « I'm on board » tap, which does not use the code", async () => {
+    mockNow = at('07:30');
+    serve({
+      get_pickup_code: code('open'),
+      mark_boarded: () => ok({ booking_id: BOOKING, status: 'boarded', boarded_at: T('07:31') }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('4271')).toBeOnTheScreen();
+    mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:31') });
+    await fireEvent.press(screen.getByRole('button', { name: "I'm on board" }));
+    await waitFor(() => expect(calls('get_pickup_code')).toHaveLength(2));
+    expect(await screen.findByText('4271')).toBeOnTheScreen();
+  });
+
+  it('reads the code again when the driver boarded me by code, so the digits leave the screen', async () => {
+    mockNow = at('07:30');
+    serve({ get_pickup_code: code('open') });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('4271')).toBeOnTheScreen();
+    serve({ get_pickup_code: code('used') });
+    mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:31') });
+    await act(() => mockTopicChanged?.());
+    expect(await screen.findByText('Boarded with your code')).toBeOnTheScreen();
+    expect(screen.queryByText('4271')).not.toBeOnTheScreen();
+  });
+
+  it('reads the code again with every read of the trip, so a code locked by wrong tries shows as locked', async () => {
+    mockNow = at('07:30');
+    serve({ get_pickup_code: code('open') });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('4271')).toBeOnTheScreen();
+    serve({ get_pickup_code: code('locked', 0) });
+    mockTrip = page(); // a fresh page, as a read of the trip brings
+    await act(() => mockTopicChanged?.());
+    expect(
+      await screen.findByText(/The code is locked after too many wrong tries/),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('4271')).not.toBeOnTheScreen();
+  });
+
+  it('says nothing about a locked code once I am in the car', async () => {
+    mockNow = at('07:50');
+    mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
+    serve({ get_pickup_code: code('locked', 0) });
+    await renderWithI18n(<TripDayRoute />);
+    await waitFor(() => expect(calls('get_pickup_code')).toHaveLength(1));
+    expect(screen.queryByText(/The code is locked/)).not.toBeOnTheScreen();
+  });
+
+  it('tries again when the first read fails, and shows the code once one answers', async () => {
+    jest.useFakeTimers();
+    try {
+      mockNow = at('07:30');
+      let reads = 0;
+      serve({
+        get_pickup_code: () => {
+          reads += 1;
+          return reads === 1
+            ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+            : code('open')();
+        },
+      });
+      await renderWithI18n(<TripDayRoute />);
+      await waitFor(() => expect(reads).toBe(1));
+      expect(screen.queryByText('4271')).not.toBeOnTheScreen();
+      await act(() => jest.advanceTimersByTimeAsync(4_500));
+      expect(await screen.findByText('4271')).toBeOnTheScreen();
+      expect(reads).toBe(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('asks for no code once the ride is over or my seat is closed', async () => {
+    mockNow = at('08:40');
+    mockTrip = page({ status: 'completed' }, { status: 'completed' });
+    serve({ get_pickup_code: code('used') });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Completed');
+    expect(calls('get_pickup_code')).toHaveLength(0);
+  });
+
+  it('shows nothing, and no error box, when the code cannot be read', async () => {
+    serve({
+      get_pickup_code: () => ({
+        data: null,
+        error: { message: 'TypeError: Network request failed' },
+        status: 0,
+      }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Pickup')).toBeOnTheScreen();
+    await waitFor(() => expect(calls('get_pickup_code')).toHaveLength(1));
+    expect(screen.queryByText('Your pickup code')).not.toBeOnTheScreen();
   });
 });

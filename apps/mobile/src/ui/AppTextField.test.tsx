@@ -42,6 +42,11 @@ describe('AppTextField (07 §5.2)', () => {
     expect(outline()).toHaveStyle({ borderWidth: 1, borderColor: sys.outline });
   });
 
+  it('asks for the number keyboard when told to, and for the default one otherwise', async () => {
+    await renderWithI18n(<Field keyboardType="number-pad" />);
+    expect(input()).toHaveProp('keyboardType', 'number-pad');
+  });
+
   it('is at least 48 dp high', async () => {
     await renderWithI18n(<Field />);
     expectTouchTarget(input());

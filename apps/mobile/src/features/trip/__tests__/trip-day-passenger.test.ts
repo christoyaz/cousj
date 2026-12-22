@@ -173,3 +173,20 @@ describe('what the server accepts while the trip is still boarding or the seat s
     expect(day.bar).toBe('arrived');
   });
 });
+
+describe('the pickup code is read while my seat waits or rides (03 BK-5, get_pickup_code)', () => {
+  it('is read for a confirmed or a boarded seat on a trip that has not ended', () => {
+    expect(passengerDay(trip(), at('07:30')).code).toBe(true);
+    expect(
+      passengerDay(trip({ status: 'in_progress' }, { status: 'boarded' }), at('07:50')).code,
+    ).toBe(true);
+  });
+
+  it('is not read once the ride is over, or for a seat the server closed', () => {
+    expect(passengerDay(trip({ status: 'arrived' }), at('08:30')).code).toBe(false);
+    expect(passengerDay(trip({}, { status: 'completed' }), at('08:30')).code).toBe(false);
+    expect(passengerDay(trip({}, { status: 'no_show' }), at('08:00')).code).toBe(false);
+    expect(passengerDay(trip({}, { status: 'driver_no_show' }), at('08:00')).code).toBe(false);
+    expect(passengerDay(trip({ status: 'cancelled' }), at('07:30')).code).toBe(false);
+  });
+});
