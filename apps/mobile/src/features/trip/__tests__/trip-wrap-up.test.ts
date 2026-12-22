@@ -105,7 +105,9 @@ describe('wrapUpView seat lines', () => {
 
   it('minutes late inside the 5-minute grace, with no mark, are on time', () => {
     for (const minutes of [1, 3, 5]) {
-      const w = wrapUp([seat({ late: { minutes, mark: false, contestUntil: null } })]);
+      const w = wrapUp([
+        seat({ late: { minutes, mark: false, markStatus: null, contestUntil: null } }),
+      ]);
       expect(lineOf(w, 'driver')).toEqual({ key: 'wrapup.seat.onTime', tone: 'ok' });
       expect(lineOf(w, 'passenger')).toEqual({ key: 'wrapup.seat.onTime', tone: 'ok' });
     }
