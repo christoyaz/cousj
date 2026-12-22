@@ -6,7 +6,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { expectTouchTarget } from '../test/touch-target';
 import { renderWithI18n } from '../test/render';
-import { AppBottomSheet, sheetSnapPoints } from './AppBottomSheet';
+import { AppBottomSheet, SheetFlatList, sheetSnapPoints } from './AppBottomSheet';
 
 interface SheetProps {
   index: number;
@@ -136,5 +136,22 @@ describe('AppBottomSheet', () => {
     );
     expect(lastSheet(draw).index).toBe(2);
     expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  it('lets a screen bring its own virtualised list (05 §16), padded so its last row clears the bar', async () => {
+    await renderWithI18n(
+      <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={<Text>{BAR}</Text>} scrolls={false}>
+        <SheetFlatList
+          testID="the-list"
+          data={['a', 'b']}
+          keyExtractor={(item) => item}
+          renderItem={({ item }) => <Text>{`row ${item}`}</Text>}
+        />
+      </AppBottomSheet>,
+    );
+    expect(screen.getByText('row a')).toBeOnTheScreen();
+    expect(screen.getByText('row b')).toBeOnTheScreen();
+    const style = screen.getByTestId('the-list').props.contentContainerStyle as unknown;
+    expect(JSON.stringify(style)).toContain('"paddingBottom":104'); // the bar's first guess, until it is measured
   });
 });
