@@ -81,11 +81,11 @@ export ENV_FILE
 export -f env_get compose log die
 cleanup() {
   local status=$?
-  # A clean-up that must finish: no early exit on an error, and no signal that ends it half way.
-  set +e
-  trap - EXIT
+  # A clean-up that must finish: no signal that ends it half way (first), no early exit on an error.
   trap '' INT TERM HUP PIPE
-  if ((status == 143)); then
+  trap - EXIT
+  set +e
+  if ((status == 143 && api_stopped)); then
     log 'demo-reset: interrupted: the outcome of a reset is unknown (psql may have committed): run it again, it is safe to repeat'
   fi
   if ((api_stopped)); then
@@ -101,8 +101,12 @@ cleanup() {
   rm -rf "$work"
   exit "$status"
 }
+# A closed reader must not kill the script (bash writes "Hangup" to a closed stderr when a signal ends its child, and
+# that write would raise SIGPIPE before the clean-up): writes fail instead, and `set -e` ends the run through the
+# clean-up. A second signal must not cancel the clean-up either: it is ignored from the first one on.
+trap '' PIPE
 trap cleanup EXIT
-trap 'exit 143' INT TERM HUP
+trap 'trap "" INT TERM HUP; exit 143' INT TERM HUP
 
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 log "demo-reset ($mode): building the demo SQL for $now from ${release##*/}"

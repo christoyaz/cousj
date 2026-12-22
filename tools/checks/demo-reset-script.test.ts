@@ -469,8 +469,8 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
 
   // The script as a child in its own process group, signalled as a whole as a terminal's Ctrl-C does (bash runs its
   // trap once the command it waits for has ended, so that command must get the signal too).
-  function launch(h: Host, extra: Record<string, string>) {
-    const child = spawn('bash', [SCRIPT], {
+  function launch(h: Host, extra: Record<string, string>, args: string[] = []) {
+    const child = spawn('bash', [SCRIPT, ...args], {
       env: {
         ...process.env,
         PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
@@ -538,6 +538,44 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     await run.exited;
     expect(h.calls()).toContain('docker UP-DONE');
     expect(steps(h).at(-1)).toBe('start');
+  }, 20000);
+
+  it('a hang-up with the output closed still starts the services (bash must not die of SIGPIPE first)', async () => {
+    const h = host();
+    const run = launch(h, { STUB_PSQL_SLEEP: '30', STUB_UP_SLEEP: '1' });
+    await until(() => steps(h).includes('psql'));
+    run.child.stdout.destroy();
+    run.child.stderr.destroy();
+    process.kill(-(run.child.pid ?? 0), 'SIGHUP');
+    const code = await run.exited;
+    expect(code).toBe(143);
+    expect(h.calls()).toContain('docker UP-DONE');
+    expect(steps(h).at(-1)).toBe('start');
+    expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
+  }, 20000);
+
+  it('two signals in a row still end in the start of the services', async () => {
+    const h = host();
+    const run = launch(h, { STUB_PSQL_SLEEP: '30', STUB_UP_SLEEP: '1' });
+    await until(() => steps(h).includes('psql'));
+    process.kill(-(run.child.pid ?? 0), 'SIGHUP');
+    process.kill(-(run.child.pid ?? 0), 'SIGTERM');
+    process.kill(-(run.child.pid ?? 0), 'SIGINT');
+    const code = await run.exited;
+    expect(code).toBe(143);
+    expect(h.calls()).toContain('docker UP-DONE');
+    expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
+  }, 20000);
+
+  it('a check that is interrupted does not claim an unknown outcome (nothing was stopped or committed)', async () => {
+    const h = host();
+    const run = launch(h, { STUB_PSQL_SLEEP: '30' }, ['check']);
+    await until(() => steps(h).includes('psql'));
+    process.kill(-(run.child.pid ?? 0), 'SIGTERM');
+    const code = await run.exited;
+    expect(code).toBe(143);
+    expect(run.output()).not.toContain('interrupted');
+    expect(steps(h)).toEqual(['generate', 'psql']);
   }, 20000);
 
   it('a start that never finishes is ended by its time limit, loudly, and the run ends non-zero', async () => {
