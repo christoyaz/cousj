@@ -659,3 +659,82 @@ describe('live.ended on the session topic', () => {
     off2();
   });
 });
+
+describe('the arrival watch (B38c, 04 §6.1)', () => {
+  const watch = () => ({
+    detector: { consider: jest.fn(), rearm: jest.fn() },
+    onArrival: jest.fn(),
+  });
+  const EVENT = {
+    evidence: { dwellS: 60, distBucket: 'le150' as const },
+    confirmedAtMs: 1,
+  };
+
+  it('hands every fix to the detector with the device clock, the mock flag and the speed, whatever the throttle does', async () => {
+    const w = watch();
+    now = 5000;
+    await startLiveSharing({ ...session(), arrival: w }, ports());
+    await deliver({
+      coords: { ...coords, latitude: 33.9, accuracy: 10, speed: 0.5 },
+      mocked: true, // Android puts the flag on the location, not on its coords
+      timestamp: now,
+    });
+    await deliver(fixAt(33.9, 10, now + 1000)); // the throttle sends nothing for it (inside the start zone)
+    expect(w.detector.consider).toHaveBeenCalledTimes(2);
+    expect(w.detector.consider).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        latitude: 33.9,
+        accuracy: 10,
+        mocked: true,
+        speed: 0.5,
+        timestamp: 5000,
+      }),
+      5000,
+    );
+  });
+
+  it('calls onArrival once with the event the detector gives', async () => {
+    const w = watch();
+    w.detector.consider.mockReturnValueOnce(null).mockReturnValueOnce(EVENT);
+    await startLiveSharing({ ...session(), arrival: w }, ports());
+    await deliver(fixAt(33.9));
+    expect(w.onArrival).not.toHaveBeenCalled();
+    await deliver(fixAt(33.9));
+    expect(w.onArrival).toHaveBeenCalledTimes(1);
+    expect(w.onArrival).toHaveBeenCalledWith(EVENT);
+  });
+
+  it('survives a detector or a callback that throws: the position still goes out', async () => {
+    const w = watch();
+    w.detector.consider.mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    w.detector.consider.mockReturnValueOnce(EVENT);
+    w.onArrival.mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    await startLiveSharing({ ...session(), arrival: w }, ports());
+    await deliver(fixAt(33.9));
+    now += 40_000;
+    await deliver(fixAt(33.9, 10, now));
+    expect(sent).toHaveLength(2);
+  });
+
+  it('keeps watching after a switch to a new topic, and stops with the task', async () => {
+    const w = watch();
+    await startLiveSharing({ ...session(), arrival: w }, ports());
+    await switchLiveTopic(session(SESSION_2));
+    await deliver(fixAt(33.9));
+    expect(w.detector.consider).toHaveBeenCalledTimes(1);
+    await stopLiveSharing();
+    await deliver(fixAt(33.9));
+    expect(w.detector.consider).toHaveBeenCalledTimes(1);
+  });
+
+  it('works without a watch: nothing is asked of a session that has none', async () => {
+    await startLiveSharing(session(), ports());
+    await deliver(fixAt(33.9));
+    expect(sent).toHaveLength(1);
+  });
+});
