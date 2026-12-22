@@ -270,8 +270,18 @@ function planTrip(spec: TripSpec, now: Date, today: string): PlanTrip {
   };
 }
 
-/** The whole demo layer for a reset at `now`. */
-export function demoPlan(now: Date): DemoPlan {
+/**
+ * The issuer a seeded identity names (auth.identities, private.identity_links). Local, it is the dev Keycloak's; on
+ * staging it is the host's own realm, `https://idp.<domain>/realms/<realm>` (demo-reset.sh passes KEYCLOAK_ISSUER_URL).
+ * Anything else is refused, so a typo cannot seed identities no sign-in will ever match.
+ */
+export const ISSUER_SHAPE =
+  /^https?:\/\/[a-z0-9]+(?:[.-][a-z0-9]+)*(?::\d{1,5})?\/realms\/[A-Za-z0-9_-]+$/;
+
+/** The whole demo layer for a reset at `now`; `issuer` is the realm the identities belong to (default: local). */
+export function demoPlan(now: Date, issuer: string = ISSUER): DemoPlan {
+  if (!ISSUER_SHAPE.test(issuer))
+    throw new Error('seed: the issuer must look like https://host/realms/name');
   const today = beirutDate(now);
   const trips = data.trips.map((spec) => planTrip(spec, now, today));
   // 02 §14.3, S0-38: the mark at the first completed drive with a completed booking, or the first completed
@@ -304,7 +314,7 @@ export function demoPlan(now: Date): DemoPlan {
         verifiedAt: verified.get(p.username) ?? null,
       };
     });
-  return { tenant: personaFile.tenant, issuer: ISSUER, members, trips, blocks: data.blocks };
+  return { tenant: personaFile.tenant, issuer, members, trips, blocks: data.blocks };
 }
 
 export const lit = (value: string | number | boolean | null): string =>
@@ -320,8 +330,8 @@ export const rows = (list: string[][]): string =>
   list.map((r) => `  (${r.join(', ')})`).join(',\n');
 
 /** The demo layer as SQL, without its transaction (the integration test runs it inside its own). */
-export function demoSql(now: Date): string {
-  const plan = demoPlan(now);
+export function demoSql(now: Date, issuer: string = ISSUER): string {
+  const plan = demoPlan(now, issuer);
   const at = (ms: number): string => ts(new Date(now.getTime() + ms).toISOString());
   const byName = new Map(plan.members.map((m) => [m.username, m]));
   const id = (username: string): string => lit(byName.get(username)?.sub ?? '');
@@ -514,8 +524,8 @@ where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[])
 }
 
 /** The script demo:reset loads: the demo layer in one transaction, so a failure leaves nothing half-seeded. */
-export function demoScript(now: Date): string {
-  return `begin;\n${demoSql(now)}\ncommit;\n`;
+export function demoScript(now: Date, issuer: string = ISSUER): string {
+  return `begin;\n${demoSql(now, issuer)}\ncommit;\n`;
 }
 
 /** Every e-mail address in `text` that is not on a reserved .test domain (02 §14.2). */
@@ -525,14 +535,45 @@ export function emailsOutsideTest(text: string): string[] {
     .filter((address) => !address.toLowerCase().endsWith('.test'));
 }
 
+/**
+ * The command line: `--now <iso>` (default: now), `--issuer <https://host/realms/name>` (default: the local Keycloak's)
+ * and `--no-transaction`, which prints the script without its own begin/commit so a caller (demo-reset.sh on
+ * staging) can run a wipe and the load as one transaction. Anything else is refused.
+ */
+export function parseArgs(argv: readonly string[]): { now: Date; issuer: string; bare: boolean } {
+  let now = new Date();
+  let issuer = ISSUER;
+  let bare = false;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--now') {
+      now = new Date(argv[(i += 1)] ?? '');
+      if (Number.isNaN(now.getTime())) {
+        throw new Error('seed: --now takes an ISO instant, e.g. --now 2027-01-18T06:00:00Z');
+      }
+    } else if (arg === '--issuer') {
+      issuer = argv[(i += 1)] ?? '';
+      if (!ISSUER_SHAPE.test(issuer)) {
+        throw new Error(
+          'seed: --issuer takes a realm URL, e.g. https://idp.example.test/realms/usj-dev',
+        );
+      }
+    } else if (arg === '--no-transaction') {
+      bare = true;
+    } else {
+      throw new Error(`seed: unknown argument ${String(arg)}`);
+    }
+  }
+  return { now, issuer, bare };
+}
+
 /* v8 ignore next -- @preserve */
 if (import.meta.main) {
-  const at = process.argv.indexOf('--now');
-  const now = at === -1 ? new Date() : new Date(process.argv[at + 1] ?? '');
-  if (Number.isNaN(now.getTime())) {
-    console.error('seed: --now takes an ISO instant, e.g. --now 2027-01-18T06:00:00Z');
+  try {
+    const { now, issuer, bare } = parseArgs(process.argv.slice(2));
+    process.stdout.write(bare ? demoSql(now, issuer) : demoScript(now, issuer));
+  } catch (error) {
+    console.error((error as Error).message);
     process.exitCode = 2;
-  } else {
-    process.stdout.write(demoScript(now));
   }
 }

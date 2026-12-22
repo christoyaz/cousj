@@ -1714,6 +1714,7 @@ In production the licensed partner's books are authoritative and these tables **
 | `created_at` | timestamptz | no | now() | |
 
 - **Invariants in the database:** (1) a deferred constraint trigger `wallet.check_journal_balanced()` raises unless each journal has ≥ 2 legs, one currency and `sum(amount_minor) = 0`; (2) `wallet.apply_ledger_leg()` (`after insert for each row`) adds the amount to `wallet_accounts.balance_minor`, so the CHECK rejects any overdraft, and accounts are locked in id order (research 10 §4.5: two concurrent holds on one balance → exactly one succeeds); (3) `private.forbid_update_delete()` on both tables plus a `TRUNCATE` trigger that raises unless `app.env <> 'production'` and `cousj.allow_demo_reset = 'on'` (`demo:reset` only).
+- **Note as built (Tue 22 Dec 2026, B23):** the staging reset does not use the `cousj.allow_demo_reset` guard of item (3). `tools/seed/demo-wipe.sql` deletes the members' rows (the append-only tables included, the wallet ones when they exist) as `supabase_admin` under `set local session_replication_role = replica`, inside one transaction with the demo load, and only when the database's own `app.env` is `staging`; the replica role is put back to `origin` before the load, so the load runs under every trigger. The GUC stays the design for a wallet-side TRUNCATE if B82 wants one.
 - **Keys/indexes:** `(journal_id)`, `(account_id, id desc)`.
 
 #### 6.12.4 `wallet.wallet_holds`
