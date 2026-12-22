@@ -1,5 +1,5 @@
 -- The reference seed (design 02 §14.1). It is empty of rows now: the 9 campuses and the holiday calendar, the rows every
--- environment needs, production included, moved to supabase/migrations/20261222140000_b23_reference_rows.sql, because
+-- environment needs, production included, moved to supabase/migrations/20261222160000_b23_reference_rows.sql, because
 -- this file is loaded only by `supabase db reset` on the local stack and never reaches a deployed host. A `db reset`
 -- runs the migrations first, so the rows are there before this file runs. The local-only placeholders are in
 -- supabase/seed/local-placeholders.sql. No person, no demo data (the demo seed is tools/seed, B23).

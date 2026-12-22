@@ -3,8 +3,8 @@
 // the codes of 03 §3.12), "Anything to add (optional)" up to 500 characters, "A moderator decides. Nothing changes
 // until then.", Send. Send cannot run before a reason is chosen, and a second tap while the write runs sends nothing.
 // A refusal shows above Send and keeps the sheet and what was typed. Fed by props: the host reads, sends and closes.
-// The late-arrival question ("Why were you late?", the driver's) warns, before the note, that the trip's passengers
-// can read it (02 §6.8.2: a trip-level dispute is readable by every seated passenger).
+// The late-arrival question ("Why were you late?", the driver's) says, before the note, that only the driver and the
+// moderators can read it (02 §6.8.2, amended Tue 22 Dec 2026: the trip's passengers read no late-arrival contest).
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import type { ContestReasonCode, ContestSubject } from '@cousj/schemas';

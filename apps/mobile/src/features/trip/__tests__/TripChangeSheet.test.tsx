@@ -1,0 +1,151 @@
+// M32 for the passenger (05 M32, S0-111; B36): a sheet over the trip, "Karim Haddad changed Monday's trip", each
+// change as the old value struck through → the new one (departure, pickup, "At CST by"), Keep my seat (filled) and
+// Cancel for free. Until the change is read neither action runs; a failed read has Try again. Fed by props.
+import type { TripChange } from '@cousj/api-client';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { renderWithI18n } from '../../../test/render';
+import { TripChangeSheet, type TripChangeSheetProps } from '../screens/TripChangeSheet';
+
+function MockBottomSheetModal({ ref, children }: { ref?: Ref<unknown>; children?: ReactNode }) {
+  useImperativeHandle(ref, () => ({ present: jest.fn(), dismiss: jest.fn() }));
+  return createElement(Fragment, null, children);
+}
+jest.mock('@gorhom/bottom-sheet', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@gorhom/bottom-sheet/mock'),
+  BottomSheetModal: MockBottomSheetModal,
+}));
+
+// Monday 28 Dec 2026, Beirut: 05:25 UTC is 07:25 (UTC+2).
+const change: TripChange = {
+  changeId: 7,
+  editSeq: 2,
+  createdAt: '2026-12-21T10:00:00+00:00',
+  acknowledged: false,
+  fields: [
+    { name: 'departure_at', old: '2026-12-28T05:25:00+00:00', new: '2026-12-28T05:35:00+00:00' },
+    {
+      name: 'latest_arrival_at',
+      old: '2026-12-28T06:05:00+00:00',
+      new: '2026-12-28T06:15:00+00:00',
+    },
+  ],
+  newPickupEtaAt: '2026-12-28T05:49:00+00:00',
+};
+
+function props(patch: Partial<TripChangeSheetProps> = {}): TripChangeSheetProps {
+  return {
+    visible: true,
+    query: { status: 'ready', change },
+    driverName: 'Karim Haddad',
+    departureAt: new Date('2026-12-28T05:35:00Z'),
+    direction: 'to_campus',
+    campus: 'CST Mar Roukoz',
+    keeping: false,
+    onKeep: jest.fn(),
+    onCancelFree: jest.fn(),
+    onDismiss: jest.fn(),
+    onRetry: jest.fn(),
+    ...patch,
+  };
+}
+
+describe('TripChangeSheet (M32)', () => {
+  it('names the driver and the day, and shows each change as old → new, the pickup as the new range', async () => {
+    await renderWithI18n(<TripChangeSheet {...props()} />);
+    expect(
+      screen.getByRole('header', { name: "Karim Haddad changed Monday's trip" }),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Departure, was 07:25, now 07:35')).toBeOnTheScreen();
+    expect(screen.getByLabelText('At CST Mar Roukoz by, was 08:05, now 08:15')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Pickup, now 07:47/)).toBeOnTheScreen();
+    expect(screen.getByText('07:25')).toBeOnTheScreen();
+  });
+
+  it('says so when only the seats or the note changed, and shows no row', async () => {
+    await renderWithI18n(
+      <TripChangeSheet
+        {...props({
+          query: {
+            status: 'ready',
+            change: {
+              ...change,
+              fields: [{ name: 'seats_total', old: 2, new: 3 }],
+            },
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('The driver changed other details of the trip.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('trip.changes.row')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Keep my seat' })).toBeOnTheScreen();
+  });
+
+  it('a pin-only change shows the new pickup and no "other details" line', async () => {
+    await renderWithI18n(
+      <TripChangeSheet
+        {...props({
+          query: {
+            status: 'ready',
+            change: { ...change, fields: [{ name: 'home_pin_moved_m', old: null, new: 300 }] },
+          },
+        })}
+      />,
+    );
+    expect(screen.getByLabelText(/^Pickup, now 07:47/)).toBeOnTheScreen();
+    expect(screen.queryByText('The driver changed other details of the trip.')).toBeNull();
+  });
+
+  it('shows no pickup line on a trip from the campus', async () => {
+    await renderWithI18n(<TripChangeSheet {...props({ direction: 'from_campus' })} />);
+    expect(screen.queryByText('Pickup')).toBeNull();
+    expect(screen.getByLabelText('Departure, was 07:25, now 07:35')).toBeOnTheScreen();
+  });
+
+  it('Keep my seat and Cancel for free call their handlers', async () => {
+    const onKeep = jest.fn();
+    const onCancelFree = jest.fn();
+    await renderWithI18n(<TripChangeSheet {...props({ onKeep, onCancelFree })} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
+    expect(onKeep).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel for free' }));
+    expect(onCancelFree).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot run either action before the change is read', async () => {
+    const onKeep = jest.fn();
+    const onCancelFree = jest.fn();
+    await renderWithI18n(
+      <TripChangeSheet {...props({ query: { status: 'loading' }, onKeep, onCancelFree })} />,
+    );
+    expect(screen.getByText('Checking what changed…')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel for free' }));
+    expect(onKeep).not.toHaveBeenCalled();
+    expect(onCancelFree).not.toHaveBeenCalled();
+  });
+
+  it('a failed read has Try again and no action', async () => {
+    const onRetry = jest.fn();
+    const onKeep = jest.fn();
+    await renderWithI18n(
+      <TripChangeSheet
+        {...props({
+          query: { status: 'error', error: { code: 'unknown', params: {} } },
+          onRetry,
+          onKeep,
+        })}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.changes.error'));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
+    expect(onKeep).not.toHaveBeenCalled();
+  });
+
+  it('shows a refusal of Keep my seat above the actions', async () => {
+    await renderWithI18n(<TripChangeSheet {...props({ error: 'Something went wrong.' })} />);
+    expect(screen.getByTestId('trip.changes.refusal')).toBeOnTheScreen();
+    expect(screen.getByText('Something went wrong.')).toBeOnTheScreen();
+  });
+});

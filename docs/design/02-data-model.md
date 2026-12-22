@@ -1359,14 +1359,14 @@ create policy reliability_events_select on public.reliability_events for select 
 | `opened_at`, `updated_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique (booking_id) where status = 'open'` (one open dispute per booking, section 03); `unique (trip_id, subject) where status = 'open' and booking_id is null`; `(status, opened_at) where status = 'open'` (console queue); `(opened_by)`, `(against_user_id)`.
-- **RLS:** SELECT for the opener, the member it is against, the booking's passenger and driver, and (trip-level disputes) the trip's participants: everyone whose mark or money waits sees "under review".
+- **RLS:** SELECT for the opener, the member it is against, the booking's passenger and driver, and (trip-level disputes other than `late_arrival`) the trip's participants: everyone whose mark or money waits sees "under review". *Amended Tue 22 Dec 2026 (B38c part 4, the student's decision):* a `late_arrival` contest carries the driver's reason and free text, so it is read by the driver (the opener) and by staff only; the trip's passengers read no row of it. They still see that the driver's mark is contested and its result through `get_trip_wrap_up` (`late.mark_status`), which holds no text. The member's data export follows the policy (a passenger's export holds no late-arrival contest).
 ```sql
 create policy disputes_select on public.disputes for select to authenticated using (
   opened_by = (select auth.uid()) or against_user_id = (select auth.uid())
   or exists (select 1 from public.bookings b
              where b.id = disputes.booking_id
                and ((select auth.uid()) in (b.passenger_id, b.driver_id)))
-  or (booking_id is null and private.rls_trip_participant(trip_id)));
+  or (booking_id is null and subject <> 'late_arrival' and private.rls_trip_participant(trip_id)));
 ```
 - **Grants:** `select` on every column except `resolved_by` and `resolution_reason`. No DML (`open_contest`, `withdraw_contest`, `admin_resolve_dispute`, the system paths of section 03 BK-13).
 - **Retention:** 12 months after `resolved_at` (section 08 §20.4). **Inventory:** fairness of marks and money · **S** · the parties, staff · membership.
@@ -2246,7 +2246,7 @@ alter default privileges for role postgres in schema public, private revoke exec
 ### 14.1 Two layers
 | Layer | File | Environments | Content |
 |---|---|---|---|
-| Reference | `supabase/seed.sql` (and CSVs under `supabase/seed/`) *(as built Tue 22 Dec 2026, B23: `campuses` and `holidays` are inserted by the migration `20261222140000_b23_reference_rows.sql`, with `on conflict do nothing`, because `seed.sql` is loaded only by `supabase db reset` and never reached a deployed host; `seed.sql` keeps no rows. Staging had no campus until then.)* | every environment, production included | `faculties`, `campuses` (campus update, 2 Oct 2026: the 9 rows of the table below, **all active**, S0-30 and campuses.md Q2), `places` (about 50), `holidays` 2026–27 (section 03 §3.2 list, lunar dates `confirmed = false`), `app_settings` defaults, `legal_documents` v1, and from their extras `vehicle_models` (X1, from `tools/build_vehicle_models.py`), `pricing_settings` v1, the approved IPT fuel table of Fri 25 Sep 2026 (95 = 2,845,000 · 98 = 2,863,000 · diesel = 2,771,000 LBP per 20 L), the BDL rate 89,500 LBP/US$ and the August 2026 generator tariff (48,241 / 53,065 LBP/kWh), each with its source URL (X3, section 04 §7.7) |
+| Reference | `supabase/seed.sql` (and CSVs under `supabase/seed/`) *(as built Tue 22 Dec 2026, B23: `campuses` and `holidays` are inserted by the migration `20261222160000_b23_reference_rows.sql`, with `on conflict do nothing`, because `seed.sql` is loaded only by `supabase db reset` and never reached a deployed host; `seed.sql` keeps no rows. Staging had no campus until then.)* | every environment, production included | `faculties`, `campuses` (campus update, 2 Oct 2026: the 9 rows of the table below, **all active**, S0-30 and campuses.md Q2), `places` (about 50), `holidays` 2026–27 (section 03 §3.2 list, lunar dates `confirmed = false`), `app_settings` defaults, `legal_documents` v1, and from their extras `vehicle_models` (X1, from `tools/build_vehicle_models.py`), `pricing_settings` v1, the approved IPT fuel table of Fri 25 Sep 2026 (95 = 2,845,000 · 98 = 2,863,000 · diesel = 2,771,000 LBP per 20 L), the BDL rate 89,500 LBP/US$ and the August 2026 generator tariff (48,241 / 53,065 LBP/kWh), each with its source URL (X3, section 04 §7.7) |
 | Demo | `scripts/seed/seed.ts` + `seed/personas.json` | local, CI, staging only | people, identities, trips, requests, bookings, chats, safety, marks, ratings, wallet |
 
 **The `campuses` seed (campus update, 2 Oct 2026).** From `ui-design/docs/design/campuses.md` §1 and `campuses.json` (researched 2 Oct 2026; map data © OpenStreetMap contributors, ODbL). `location` = the ref point (not a gate, Q1); `geofence` = the OSM outline (the way named) or null, so section 04's 300 m circle applies (Q9). Every row `active = true`; `sort` = the row number.

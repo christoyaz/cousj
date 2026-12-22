@@ -228,7 +228,7 @@ rows:
     steps: [B11, B23, B44, B47] # index §8 multi-campus line
     evidence:
       [
-        supabase/migrations/20261222140000_b23_reference_rows.sql,
+        supabase/migrations/20261222160000_b23_reference_rows.sql,
         supabase/tests/database/09-member-places.test.sql,
       ]
 

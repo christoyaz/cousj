@@ -4516,7 +4516,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4534,7 +4534,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4552,7 +4552,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4570,7 +4570,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4588,7 +4588,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4606,7 +4606,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4624,7 +4624,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4642,7 +4642,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4660,7 +4660,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4678,7 +4678,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4696,7 +4696,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4714,7 +4714,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4732,7 +4732,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4750,7 +4750,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4779,7 +4779,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4808,7 +4808,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4826,7 +4826,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership

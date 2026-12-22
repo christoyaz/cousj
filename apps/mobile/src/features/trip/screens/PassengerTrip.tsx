@@ -17,15 +17,19 @@ import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
 import { prospectTrip, type Prospect } from '../../find';
 import { PersonCardScreen } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
+import { changeRows } from '../trip-change';
 import { useBookingCancelTerms, useCancelBooking } from '../trip-writes';
+import { useKeepSeat, useTripChange, type ChangeQuery } from '../useTripChange';
 import { PassengerCancelSheet } from './PassengerCancelSheet';
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
+import { TripChangeSheet } from './TripChangeSheet';
 import { TripDetailSheet, type TripDetailSheetProps } from './TripDetailSheet';
 
 /** The error reference of M27's and M26's refusals (05 §4.4). */
 const REF_REQUEST = 'M27';
 const REF_PAGE = 'M26';
 const REF_CANCEL = 'M31';
+const REF_CHANGES = 'M32';
 /** The refusal that means the terms shown are no longer the server's (cancel_booking, BK-9). */
 const TERMS_CHANGED = 'late_fee_not_acknowledged';
 const SECONDS_PER_MINUTE = 60;
@@ -59,6 +63,15 @@ interface Shown {
   /** The caller's seat state, for a booked passenger only (B38). */
   seat: BookedTrip['myBooking']['status'] | null;
   pickup: Prospect['place'] | null;
+}
+
+/** The departure's old and new times of the last change, or null while it is not read or moved none. */
+function movedDeparture(query: ChangeQuery): { old: Date; new: Date } | null {
+  if (query.status !== 'ready') return null;
+  const { departure } = changeRows(query.change, 'to_campus');
+  return departure === null || departure.old === null
+    ? null
+    : { old: departure.old, new: departure.new };
 }
 
 function fromPage(page: RequesterTrip | BookedTrip): Shown | null {
@@ -179,6 +192,9 @@ export function PassengerTrip({
   /** "Seat cancelled…": kept at the page level, since the next read of get_trip no longer finds the seat. */
   const [cancelled, setCancelled] = useState<string | null>(null);
   const [sheetHeight, setSheetHeight] = useState(0);
+  /** M32 is open over the trip. */
+  const [reviewing, setReviewing] = useState(false);
+  const [keepError, setKeepError] = useState<ErrorText | null>(null);
 
   const prospect = page === null ? prospectTrip(tripId) : null;
   const shown = page !== null ? fromPage(page) : prospect === null ? null : fromProspect(prospect);
@@ -194,6 +210,17 @@ export function PassengerTrip({
   const bookingId = shown?.bookingId ?? null;
   const cancelTerms = useBookingCancelTerms(bookingId ?? '', cancelling && bookingId !== null);
   const cancelBooking = useCancelBooking();
+  // M32: the driver's change the passenger has not reviewed, on a confirmed seat only (get_trip's `changed`).
+  const booked = page?.relation === 'passenger' ? page : null;
+  const changed = booked !== null && booked.myBooking.changed && shown?.seat === 'confirmed';
+  const tripChange = useTripChange(bookingId ?? '', booked?.editSeq ?? 0, changed);
+  const keepSeat = useKeepSeat();
+  // A trip no longer changed (kept on another device, or the answer of a keep that timed out) closes M32, so a later
+  // edit does not open it unasked or show an old refusal.
+  if (!changed && (reviewing || keepError !== null)) {
+    setReviewing(false);
+    setKeepError(null);
+  }
 
   // The snackbar sits above the bottom inset, over the page.
   const message = refusal === null ? (cancelled ?? '') : t(refusal.key, refusal.params);
@@ -253,6 +280,27 @@ export function PassengerTrip({
       });
   };
 
+  const onKeepSeat = () => {
+    if (bookingId === null || tripChange.query.status !== 'ready') return;
+    setKeepError(null);
+    void keepSeat.keep({ bookingId, editSeq: tripChange.query.change.editSeq }).then((result) => {
+      if (result === null) return;
+      if (result.ok) {
+        setReviewing(false);
+        onChanged();
+        return;
+      }
+      setKeepError(errorText(result.error, REF_CHANGES));
+    });
+  };
+
+  // "Cancel for free" is M31 on the server's terms, which are free after a change the passenger has not reviewed.
+  const onCancelFree = () => {
+    setReviewing(false);
+    setCancelError(null);
+    setCancelling(true);
+  };
+
   const onSubmit = ({ note }: { note: string }) => {
     if (shown.pickup === null) return;
     setRequestError(null);
@@ -289,6 +337,17 @@ export function PassengerTrip({
             setCancelError(null);
             setCancelling(true);
           },
+          ...(changed
+            ? {
+                change: {
+                  moved: movedDeparture(tripChange.query),
+                  onReview: () => {
+                    setKeepError(null);
+                    setReviewing(true);
+                  },
+                },
+              }
+            : {}),
         }
       : shown.requestId === null
         ? {
@@ -338,6 +397,22 @@ export function PassengerTrip({
           weeklyDays={null}
         />
       </ModalSheet>
+      {booked === null || !changed ? null : (
+        <TripChangeSheet
+          visible={reviewing}
+          query={tripChange.query}
+          driverName={shown.driver.name}
+          departureAt={shown.trip.departureAt}
+          direction={booked.direction}
+          campus={booked.campus.shortName}
+          keeping={keepSeat.submitting}
+          error={keepError === null ? undefined : t(keepError.key, keepError.params)}
+          onKeep={onKeepSeat}
+          onCancelFree={onCancelFree}
+          onDismiss={() => setReviewing(false)}
+          onRetry={tripChange.refetch}
+        />
+      )}
       {bookingId === null ? null : (
         <PassengerCancelSheet
           visible={cancelling}
