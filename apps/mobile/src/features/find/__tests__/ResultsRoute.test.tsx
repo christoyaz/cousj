@@ -165,7 +165,11 @@ describe('ResultsRoute (M23 wired)', () => {
 
   it('tells the map the height the sheet rests at, so the markers stay in the open part', async () => {
     startSearch(SEARCH);
-    mockQuery = { status: 'ready', trips: [FIRST, SECOND] };
+    const ends = [
+      { type: 'end', seq: 0, kind: 'origin', label: 'Home', point: { lat: 33.98, lng: 35.62 } },
+      { type: 'end', seq: 9, kind: 'destination', label: 'CXA', point: { lat: 33.87, lng: 35.56 } },
+    ] as const;
+    mockQuery = { status: 'ready', trips: [{ ...FIRST, stops: ends }, SECOND] };
     await renderWithI18n(<ResultsRoute />);
     expect(mockMap.mock.lastCall?.[0].sheetHeight).toBeGreaterThan(0);
   });

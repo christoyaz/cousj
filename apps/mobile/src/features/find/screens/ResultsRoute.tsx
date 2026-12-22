@@ -37,6 +37,7 @@ function Results({ search }: { search: FindSearch }) {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const [sheetHeight, setSheetHeight] = useState(0);
   const { query, retry } = useSearchTrips(search.query);
 
   useEffect(() => {
@@ -75,26 +76,25 @@ function Results({ search }: { search: FindSearch }) {
       <FindTopBar onBack={() => router.back()} />
       {map === null ? null : (
         <View style={{ flex: 1 }}>
-          <TripRouteMap data={map} />
+          <TripRouteMap data={map} sheetHeight={sheetHeight} />
         </View>
       )}
-      <View style={{ flex: 1 }}>
-        <SearchResultsScreen
-          campus={search.campus}
-          direction={search.query.direction}
-          timeWindow={{
-            from: new Date(asked.getTime() - FIT_MS),
-            to: new Date(asked.getTime() + FIT_MS),
-          }}
-          state={state}
-          onOpenTrip={(tripId) => router.push({ pathname: '/trip/[tripId]', params: { tripId } })}
-          onOpenDriver={(tripId) =>
-            router.push({ pathname: '/trip/[tripId]', params: { tripId, show: 'driver' } })
-          }
-          onRetry={retry}
-          onHelp={() => router.push('/help')}
-        />
-      </View>
+      <SearchResultsScreen
+        campus={search.campus}
+        direction={search.query.direction}
+        timeWindow={{
+          from: new Date(asked.getTime() - FIT_MS),
+          to: new Date(asked.getTime() + FIT_MS),
+        }}
+        state={state}
+        onOpenTrip={(tripId) => router.push({ pathname: '/trip/[tripId]', params: { tripId } })}
+        onOpenDriver={(tripId) =>
+          router.push({ pathname: '/trip/[tripId]', params: { tripId, show: 'driver' } })
+        }
+        onRetry={retry}
+        onHelp={() => router.push('/help')}
+        onSheetHeight={setSheetHeight}
+      />
     </View>
   );
 }

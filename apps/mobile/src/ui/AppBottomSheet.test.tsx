@@ -144,13 +144,13 @@ describe('AppBottomSheet', () => {
         <SheetFlatList
           testID="the-list"
           data={['a', 'b']}
-          keyExtractor={(item) => item}
-          renderItem={({ item }) => <Text>{`row ${item}`}</Text>}
+          keyExtractor={(item: string) => item}
+          renderItem={({ item }: { item: string }) => <Text testID={`row-${item}`}>{item}</Text>}
         />
       </AppBottomSheet>,
     );
-    expect(screen.getByText('row a')).toBeOnTheScreen();
-    expect(screen.getByText('row b')).toBeOnTheScreen();
+    expect(screen.getByTestId('row-a')).toBeOnTheScreen();
+    expect(screen.getByTestId('row-b')).toBeOnTheScreen();
     const style = screen.getByTestId('the-list').props.contentContainerStyle as unknown;
     expect(JSON.stringify(style)).toContain('"paddingBottom":104'); // the bar's first guess, until it is measured
   });
