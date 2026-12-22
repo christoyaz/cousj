@@ -1,5 +1,6 @@
 // M36 Trip day, the driver's view (B38 part 1c): the route reads get_trip and shows the next stop at the peek,
 // the other stops at half and the ActionBar below; every tap sends one fresh event id. The Supabase client is a fake.
+import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { BackHandler, Dimensions } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
@@ -14,6 +15,32 @@ const mockPush = jest.fn<undefined, [unknown]>();
 const mockBack = jest.fn();
 let mockKeys = 0;
 let mockNow = new Date('2026-12-18T07:00:00+02:00');
+// A modal sheet that says it is closed only when the test lets its closing animation end.
+let mockHoldDismiss = false;
+let mockFinishDismiss: (() => void) | undefined;
+function MockBottomSheetModal({
+  ref,
+  children,
+  onDismiss,
+}: {
+  ref?: Ref<unknown>;
+  children?: ReactNode;
+  onDismiss?: () => void;
+}) {
+  useImperativeHandle(ref, () => ({
+    present: jest.fn(),
+    dismiss: () => {
+      if (mockHoldDismiss) mockFinishDismiss = onDismiss;
+      else onDismiss?.();
+    },
+  }));
+  return createElement(Fragment, null, children);
+}
+jest.mock('@gorhom/bottom-sheet', () => ({
+  __esModule: true,
+  ...jest.requireActual<Record<string, unknown>>('@gorhom/bottom-sheet/mock'),
+  BottomSheetModal: MockBottomSheetModal,
+}));
 
 jest.mock('expo-crypto', () => ({
   randomUUID: () => {
@@ -197,6 +224,8 @@ beforeEach(() => {
   mockSharingTrip = undefined;
   mockStop = undefined;
   mockNow = new Date('2026-12-18T07:00:00+02:00');
+  mockHoldDismiss = false;
+  mockFinishDismiss = undefined;
   current = page();
   serve();
 });
@@ -315,15 +344,68 @@ describe('TripDayRoute', () => {
     expect(calls('report_arrival')[1]?.args).toMatchObject({ p_confirm_early: true });
   });
 
-  it('« Absent » is tappable once its time has come and sends mark_absent', async () => {
+  it('« Absent » asks first and sends mark_absent only on « Mark absent »', async () => {
     mockNow = new Date('2026-12-18T07:52:00+02:00');
     serve({
       mark_absent: () => ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' }),
     });
     await renderWithI18n(<TripDayRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    expect(
+      await screen.findByRole('header', { name: 'Mark Jad Tannous as absent?' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Jad Tannous can contest within 24 h.')).toBeOnTheScreen();
+    expect(calls('mark_absent')).toHaveLength(0);
+    // behind the sheet the day is hidden from the screen reader
+    expect(screen.queryByRole('button', { name: "I'm here" })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: "I'm here", includeHiddenElements: true }),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark absent' }));
     await waitFor(() => expect(calls('mark_absent')).toHaveLength(1));
     expect(calls('mark_absent')[0]?.args).toMatchObject({ p_booking_id: BOOKING });
+    await waitFor(() =>
+      expect(screen.queryByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeNull(),
+    );
+  });
+
+  it('the absent sheet keeps its words, and sends once, while it slides away', async () => {
+    mockNow = new Date('2026-12-18T07:52:00+02:00');
+    mockHoldDismiss = true;
+    serve({
+      mark_absent: () => ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    const confirm = await screen.findByRole('button', { name: 'Mark absent' });
+    await fireEvent.press(confirm);
+    // closing: the sheet is still drawn, with the passenger's name (not "this passenger")
+    expect(screen.getByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeOnTheScreen();
+    expect(screen.queryByText('Mark this passenger as absent?')).toBeNull();
+    await fireEvent.press(confirm);
+    await waitFor(() => expect(calls('mark_absent')).toHaveLength(1));
+    await act(() => {
+      mockFinishDismiss?.();
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeNull(),
+    );
+    expect(calls('mark_absent')).toHaveLength(1);
+  });
+
+  it('Cancel on the absent sheet records nothing', async () => {
+    mockNow = new Date('2026-12-18T07:52:00+02:00');
+    serve({
+      mark_absent: () => ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeNull(),
+    );
+    expect(calls('mark_absent')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: "I'm here" })).toBeOnTheScreen();
   });
 
   it("shows the server's too_early on « I'm here » with the time it opens", async () => {
