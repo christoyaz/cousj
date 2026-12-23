@@ -7,7 +7,7 @@
 import type { PersonCard } from '@cousj/api-client';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
-import type { PersonCardQuery } from '../../profile';
+import type { PersonCardQuery } from '../../profile/profile-reads-queries';
 import { ReportRoute } from '../screens/ReportRoute';
 import type { ReportOutcome } from '../useReportMember';
 
@@ -25,23 +25,15 @@ const mockRouter = {
   replace: jest.fn(),
   push: jest.fn(),
 };
-// Stack.Screen needs a navigator: a stand-in that keeps the options it was given.
-const mockScreenOptions = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  Stack: {
-    Screen: ({ options }: { options: unknown }) => {
-      mockScreenOptions(options);
-      return null;
-    },
-  },
   useLocalSearchParams: () => mockParams,
   useRouter: () => mockRouter,
 }));
 
 const mockRetry = jest.fn();
 const mockUsePersonCard = jest.fn<{ query: PersonCardQuery; retry: () => void }, [string]>();
-jest.mock('../../profile', () => ({
+jest.mock('../../profile/profile-reads-queries', () => ({
   usePersonCard: (userId: string) => mockUsePersonCard(userId),
 }));
 
@@ -94,11 +86,11 @@ describe('ReportRoute: M62 from the person card', () => {
     expect(screen.getByRole('button', { name: 'Unsafe driving' })).toBeOnTheScreen();
   });
 
-  it('floats over the page it came from: a see-through modal screen', async () => {
+  it('keeps the sheet from being closed or re-sent while the report is being sent', async () => {
+    mockStatus = 'sending';
     await renderWithI18n(<ReportRoute />);
-    expect(mockScreenOptions).toHaveBeenCalledWith(
-      expect.objectContaining({ presentation: 'transparentModal' }),
-    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 
   it('files the report as coming from the profile, not the chat', async () => {

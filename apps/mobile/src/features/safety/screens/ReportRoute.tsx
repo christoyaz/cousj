@@ -5,8 +5,10 @@
 // the report as coming from the profile (useReportMember), confirms in a snackbar and goes back when the snackbar
 // goes. A trip or a message to report (`subject=trip|message`) is not built here: until its own part those, a
 // missing subject and a missing or listed id are M68 too, with no call. After a report that also blocked, the page
-// underneath is the card of a member who is now out of reach: it shows M68 when it is read again.
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+// underneath is the card of a member who is now out of reach: it shows M68 when it is read again. The page is a
+// plain pushed screen, not a `transparentModal`: ModalSheet draws in the root SheetHost's portal, and on iOS a
+// transparent modal is presented above the whole root view, so the sheet would sit beneath it, out of reach.
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +17,9 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ErrorState, ModalSheet, Skeleton } from '../../../ui';
 import { NotFoundRoute } from '../../boot';
-import { usePersonCard } from '../../profile';
+// Read from its own file, not the profile index: the index reaches onboarding, home, trip and chat, which reach
+// this feature, and a cycle of barrels loads half-built modules (as useReportMember does for the trip writes).
+import { usePersonCard } from '../../profile/profile-reads-queries';
 import { ReportSheet } from '../components/ReportSheet';
 import type { ReportSubmission } from '../types';
 import { useReportMember, type ReportOutcome } from '../useReportMember';
@@ -25,9 +29,6 @@ const REF = 'M62';
 
 /** What the member sees once the report went in: the report, and how the block (when asked) ended. */
 type Filed = Exclude<ReportOutcome, 'failed'>;
-
-/** A page the sheet floats over: see-through, so the card the member came from stays in sight. */
-const OVER = { presentation: 'transparentModal', animation: 'fade' } as const;
 
 export function ReportRoute() {
   const router = useRouter();
@@ -57,7 +58,6 @@ export function ReportRoute() {
     const message = query.status === 'error' ? errorText(query.error, REF) : null;
     return (
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.colors.surface }}>
-        <Stack.Screen options={OVER} />
         {message === null ? (
           <View testID="report-loading" style={{ paddingHorizontal: theme.space['4'] }}>
             <Skeleton screen={t('person.loading.screen')} rows={1} />
@@ -91,7 +91,6 @@ export function ReportRoute() {
   };
   return (
     <View style={{ flex: 1 }} testID="report-route">
-      <Stack.Screen options={OVER} />
       <ModalSheet
         visible={open}
         busy={report.status === 'sending'}
