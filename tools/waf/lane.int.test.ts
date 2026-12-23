@@ -251,6 +251,12 @@ describe('what the log of a matched request holds (PT-LOG-01)', () => {
     expect(log()).not.toMatch(/\[client \\?"\d/);
   });
 
+  it('comes up again after a restart', async () => {
+    docker(['restart', 'waf']);
+    docker(['up', '-d', '--wait', 'waf'], { WAF_ENGINE_MODE: 'On' });
+    expect((await send(ATTACK)).status).toBe(403);
+  });
+
   it('logs the support ID the block answer gives', async () => {
     const answer = await send(ATTACK);
     const block = JSON.parse(answer.body) as { support_id: string };
