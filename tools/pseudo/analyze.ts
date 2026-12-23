@@ -1,6 +1,7 @@
 // The pseudo-language check's judgement (B21 piece 3; 05 §13.2, §19.1): given the texts the screen tests
 // rendered, which are written in the source instead of the catalogue, which show a key, and which sit on a
 // line limit and may be cut once a language makes them longer.
+import ts from 'typescript';
 import { type Catalogue, pseudoLocalize } from '../../packages/i18n/index.ts';
 
 /** One rendered text or accessible name; `clip` when a line limit may cut it. */
@@ -26,17 +27,19 @@ export interface Findings {
   mayBeCut: (Finding & { key: string; longer: number })[];
 }
 
-/** The quoted and JSX texts of the sources (file → content), each with the files that hold it. */
+/** The string, template and JSX texts of the sources (file → content), each with the files that hold it. */
 export function sourceStrings(sources: Map<string, string>): Map<string, string[]> {
   const found = new Map<string, string[]>();
-  const literal = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|>\s*([A-Z][^<>{}\n=;]*?)\s*</g;
   for (const [file, content] of sources) {
-    const code = content.replace(/\/\*[\s\S]*?\*\/|(?<![:'"])\/\/[^\n]*/g, '');
-    for (const match of code.matchAll(literal)) {
-      const text = match[1] ?? match[2] ?? match[3];
-      if (!text) continue;
-      found.set(text, [...(found.get(text) ?? []), file]);
-    }
+    const add = (text: string): void => {
+      if (text !== '') found.set(text, [...(found.get(text) ?? []), file]);
+    };
+    const visit = (node: ts.Node): void => {
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) add(node.text);
+      else if (ts.isJsxText(node)) add(node.text.replace(/\s+/g, ' ').trim());
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile(file, content, ts.ScriptTarget.Latest, false));
   }
   return found;
 }
@@ -54,7 +57,8 @@ function matchers(catalogue: Catalogue): { key: string; pattern: RegExp }[] {
 
 /** `apps/mobile/src/features/trip/__tests__/Trip.test.tsx` → `mobile: features/trip/Trip`. */
 export function screenName(file: string): string {
-  const [, app = '', path = file] = /apps\/([^/]+)\/src\/(.*)$/.exec(file) ?? [];
+  const unix = file.replaceAll('\\', '/');
+  const [, app = '', path = unix] = /apps\/([^/]+)\/src\/(.*)$/.exec(unix) ?? [];
   const name = path.replace('__tests__/', '').replace(/\.test\.tsx?$/, '');
   return app === '' ? name : `${app}: ${name}`;
 }
@@ -76,26 +80,32 @@ export function analyze(
       const text = rendered.text.trim();
       if (!/[A-Za-z]{2}/.test(text)) continue;
       const id = `${screen}\n${text}`;
-      // The closest catalogue text: the one that says the most of it itself (its own value first).
+      // An exact catalogue value is the catalogue's. A text written whole in the source is not, even when a
+      // broad template (`{{campus}} to {{place}}`) fits it. Then the templates explain the rest.
+      const exact = known.find(({ key }) => catalogue[key] === text);
+      // One lower-case word is a route stub or an id, not a label.
+      const written = /[A-Z ]/.test(text) && literals.has(text);
       const match =
-        known.find(({ key }) => catalogue[key] === text) ??
-        known.find(({ pattern }) => pattern.test(text));
+        exact ?? (written ? undefined : known.find(({ pattern }) => pattern.test(text)));
       if (match !== undefined) {
         const cut = `${screen}\n${match.key}`;
         if (rendered.clip === true && !mayBeCut.has(cut)) {
           const longer = pseudoLocalize(text).length;
           mayBeCut.set(cut, { key: match.key, screen, text, longer });
         }
-      } else if (/^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)+$/.test(text)) {
-        // A dotted word is a key only when its first part is one the catalogue uses (not a host name).
-        const root = `${text.split('.')[0] ?? ''}.`;
+        continue;
+      }
+      if (written) hardCoded.set(id, { screen, text });
+      // A dotted word, alone or inside a line, is a key when its first part is one the catalogue uses
+      // (not a host name) and the tests do not hold it as data.
+      for (const [word] of text.matchAll(
+        /(?<![\w@./-])[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_]+)+(?![\w@/-])/g,
+      )) {
+        const root = `${word.split('.')[0] ?? ''}.`;
         const inCatalogue = Object.keys(catalogue).some((key) => key.startsWith(root));
-        if (inCatalogue && !fixtures.includes(text)) {
-          missingKeys.set(id, { screen, text });
+        if (inCatalogue && !fixtures.includes(word)) {
+          missingKeys.set(`${screen}\n${word}`, { screen, text: word });
         }
-        // One lower-case word is a route stub or an id, not a label.
-      } else if (/[A-Z ]/.test(text) && literals.has(text)) {
-        hardCoded.set(id, { screen, text });
       }
     }
   }

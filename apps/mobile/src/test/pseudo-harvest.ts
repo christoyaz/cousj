@@ -1,53 +1,65 @@
-// Only `pnpm pseudo:check` loads this (jest --setupFilesAfterEnv): after each test it writes down the texts
-// and accessible names the screen shows, and whether a line limit holds them (tools/pseudo/analyze.ts).
+// Only `pnpm pseudo:check` loads this (jest --setupFilesAfterEnv): it records the texts and accessible names
+// of every element a test renders, so a state the screen left is still read, and whether a line limit holds
+// them (tools/pseudo/analyze.ts). The test renderer has no commit hook, so it reads React's element calls.
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-interface Node {
-  props: Record<string, unknown>;
-  children: (Node | string)[] | null;
-}
+type Props = Record<string, unknown> | null | undefined;
+type Runtime = Record<string, unknown>;
 
 const NAMES = ['accessibilityLabel', 'accessibilityHint', 'aria-label', 'placeholder', 'title'];
+const seen = new Map<string, { text: string; clip?: boolean }>();
 
-export function renderedTexts(tree: Node | string | (Node | string)[] | null) {
-  const texts: { text: string; clip?: boolean }[] = [];
-  const visit = (nodes: (Node | string)[], clip: boolean): void => {
-    // Strings side by side are one line on screen: `{name} · {time}`.
-    const line = nodes.filter((node) => typeof node === 'string').join('');
-    if (line !== '') texts.push(clip ? { text: line, clip } : { text: line });
-    for (const node of nodes) {
-      if (typeof node === 'string') continue;
-      for (const name of NAMES) {
-        const value = node.props[name];
-        if (typeof value === 'string') texts.push({ text: value });
+function add(text: unknown, clip = false): void {
+  if (typeof text !== 'string' || text === '') return;
+  seen.set(`${String(clip)}${text}`, clip ? { text, clip } : { text });
+}
+
+/** The line the children write (`{name} · {time}` is one line), and the elements under a line limit. */
+function line(children: unknown, clip: boolean): void {
+  const parts = [children].flat();
+  add(parts.filter((part) => typeof part === 'string' || typeof part === 'number').join(''), clip);
+  if (!clip) return;
+  for (const part of parts) {
+    const props = (part as { props?: Props } | null)?.props;
+    if (props) line(props['children'], clip);
+  }
+}
+
+export function record(props: Props): void {
+  if (!props) return;
+  for (const name of NAMES) add(props[name]);
+  line(props['children'], typeof props['numberOfLines'] === 'number');
+}
+
+export const collected = (): { text: string; clip?: boolean }[] => [...seen.values()];
+
+/** Wraps React's element calls for every module loaded from now on. */
+export function installHarvest(): void {
+  for (const name of ['react/jsx-runtime', 'react/jsx-dev-runtime']) {
+    jest.doMock(name, () => {
+      const actual = jest.requireActual<Runtime>(name);
+      const wrapped: Runtime = { ...actual };
+      for (const call of ['jsx', 'jsxs', 'jsxDEV']) {
+        const make = actual[call];
+        if (typeof make !== 'function') continue;
+        wrapped[call] = (type: unknown, props: Props, ...rest: unknown[]): unknown => {
+          record(props);
+          return (make as (...args: unknown[]) => unknown)(type, props, ...rest);
+        };
       }
-      visit(node.children ?? [], clip || typeof node.props['numberOfLines'] === 'number');
-    }
-  };
-  visit(tree === null ? [] : [tree].flat(), false);
-  return texts;
+      return wrapped;
+    });
+  }
 }
 
 const out = process.env['PSEUDO_HARVEST'] as string | undefined;
 if (out !== undefined) {
-  // Registered before the cleanup a test's own import of the library adds: the screen is still there.
-  afterEach(() => {
-    let tree: Node | null;
-    try {
-      // `pure` adds no hooks of its own, so a test that renders nothing runs as it does without this file.
-      const { screen } = jest.requireActual<typeof import('@testing-library/react-native')>(
-        '@testing-library/react-native/pure',
-      );
-      tree = screen.toJSON();
-    } catch {
-      // Nothing was rendered, or the test unmounted it.
-      return;
-    }
-    const texts = renderedTexts(tree);
-    if (texts.length === 0) return;
+  installHarvest();
+  afterAll(() => {
+    if (seen.size === 0) return;
     const file = expect.getState().testPath ?? 'unknown';
-    writeFileSync(join(out, `${randomUUID()}.json`), JSON.stringify({ file, texts }));
+    writeFileSync(join(out, `${randomUUID()}.json`), JSON.stringify({ file, texts: collected() }));
   });
 }

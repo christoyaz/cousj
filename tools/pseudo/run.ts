@@ -2,7 +2,7 @@
 // texts they rendered and reports, per screen, texts not from the catalogue, keys shown as text, and texts on
 // a line limit that a longer language may cut. A local command: it changes nothing and no workflow runs it.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { read, repoRoot, walk } from '../checks/lib/repo.ts';
@@ -17,20 +17,28 @@ const RUNS = [
 ] as const;
 
 let testsFailed = false;
+let lostApp = false;
+const harvests: Harvest[] = [];
 for (const [app, ...command] of RUNS) {
+  const folder = join(out, app);
+  mkdirSync(folder);
   const { status } = spawnSync('pnpm', ['exec', ...command], {
     cwd: join(root, 'apps', app),
-    env: { ...process.env, PSEUDO_HARVEST: out },
+    env: { ...process.env, PSEUDO_HARVEST: folder },
     stdio: 'inherit',
     shell: process.platform === 'win32',
     timeout: 900_000,
   });
   if (status !== 0) testsFailed = true;
+  const read = readdirSync(folder).map(
+    (name) => JSON.parse(readFileSync(join(folder, name), 'utf8')) as Harvest,
+  );
+  // An app that wrote nothing was not checked: a clean report would say nothing about it.
+  if (read.length === 0) lostApp = true;
+  const texts = read.reduce((sum, harvest) => sum + harvest.texts.length, 0);
+  console.log(`pseudo:check: ${app}: ${String(read.length)} test files, ${String(texts)} texts`);
+  harvests.push(...read);
 }
-
-const harvests = readdirSync(out).map(
-  (name) => JSON.parse(readFileSync(join(out, name), 'utf8')) as Harvest,
-);
 rmSync(out, { recursive: true, force: true });
 
 const SKIP = /__tests__|\.test\.|\/test\/|test-setup|testing\.tsx/;
@@ -62,8 +70,7 @@ for (const cut of found.mayBeCut.toSorted((a, b) => a.screen.localeCompare(b.scr
   );
 }
 
-if (harvests.length === 0 || testsFailed) console.log('\npseudo:check: the tests did not all pass');
+if (testsFailed) console.log('\npseudo:check: the tests did not all pass');
+if (lostApp) console.log('\npseudo:check: an app gave no texts, so it was not checked');
 process.exitCode =
-  harvests.length === 0 || testsFailed || found.hardCoded.length + found.missingKeys.length > 0
-    ? 1
-    : 0;
+  lostApp || testsFailed || found.hardCoded.length + found.missingKeys.length > 0 ? 1 : 0;

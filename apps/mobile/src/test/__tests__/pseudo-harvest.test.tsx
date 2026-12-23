@@ -24,7 +24,7 @@ it('reads lines and accessible names, and marks what a line limit holds', () => 
 it('records every element rendered, so a state the screen left is still read', () => {
   installHarvest();
   const runtime = jest.requireMock<typeof import('react/jsx-runtime')>('react/jsx-runtime');
-  runtime.jsx('Text', { children: gone });
-  runtime.jsxs('View', { accessibilityHint: name, children: [] });
+  runtime.jsx('Text' as never, { children: gone });
+  runtime.jsxs('View' as never, { accessibilityHint: name, children: [] });
   expect(collected().map((entry) => entry.text)).toEqual(expect.arrayContaining([gone, name]));
 });
