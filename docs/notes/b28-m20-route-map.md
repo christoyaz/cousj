@@ -1,6 +1,6 @@
 # b28-m20-route-map
 
-B28: M20, the publish review, draws the route on its small map (05 M20).
+B28: M20, the publish review, draws the route on its small map (05 M20). Not seen on a device; two points for the next phone session: (1) on Android the map's rounded corners may not clip, since the map is a SurfaceView that can ignore the parent's rounded `overflow: hidden`; (2) a drag that starts on the small map pans the map instead of scrolling the page, which matters only when the facts overflow (small phone, large font).
 
 ## CHANGELOG
 
