@@ -1,4 +1,4 @@
-// The request id of an Edge Function's answer (design 08 §14.4, ASVS 16.5.1, PT-ERR-01): every answer carries it in
+// The request id of an Edge Function's answer (design 08 §15.6, ASVS 16.5.1, PT-ERR-01): every answer carries it in
 // `x-request-id`, an error answer also in its JSON body as `request_id`, and an uncaught fault is a generic 500 that
 // holds the id and nothing of the fault. B50. Fictitious values only.
 import assert from 'node:assert/strict';
@@ -14,7 +14,16 @@ function request(headers: Record<string, string> = {}): Request {
 Deno.test('takes the id the proxy gave when it is a UUID, else makes a new one', () => {
   assert.equal(requestIdOf(new Headers({ 'x-request-id': GIVEN })), GIVEN);
   assert.equal(requestIdOf(new Headers({ 'x-request-id': GIVEN.toUpperCase() })), GIVEN);
-  for (const bad of ['', 'abc', `${GIVEN}x`, '../../etc/passwd', GIVEN.slice(1), '1'.repeat(300)]) {
+  for (const bad of [
+    `x${GIVEN}`,
+    `${GIVEN}\n`,
+    '',
+    'abc',
+    `${GIVEN}x`,
+    '../../etc/passwd',
+    GIVEN.slice(1),
+    '1'.repeat(300),
+  ]) {
     const made = requestIdOf(new Headers({ 'x-request-id': bad }));
     assert.match(made, UUID, `a made id replaces ${JSON.stringify(bad.slice(0, 20))}`);
     assert.notEqual(made, bad);
@@ -138,3 +147,106 @@ Deno.test('the handler sees the request unchanged, body included', async () => {
   );
   assert.deepEqual(await response.json(), { echo: 'hello' });
 });
+
+Deno.test(
+  'an answer that cannot be stamped is the generic 500 too, and nothing of the fault leaks',
+  async () => {
+    const lines: string[] = [];
+    const seen: string[] = [];
+    const real = { error: console.error, log: console.log, warn: console.warn };
+    console.error = (...args: unknown[]) => seen.push(args.map(String).join(' '));
+    console.log = (...args: unknown[]) => seen.push(args.map(String).join(' '));
+    console.warn = (...args: unknown[]) => seen.push(args.map(String).join(' '));
+    try {
+      const used = Response.json({ message: 'x' }, { status: 400 });
+      await used.text();
+      const failing = new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new Error('SECRET stream text'));
+          },
+        }),
+        { status: 500, headers: { 'content-type': 'application/json' } },
+      );
+      for (const bad of [used, failing, Response.error()]) {
+        const wrapped = withRequestId('f', () => bad, { log: (line) => lines.push(line) });
+        const response = await wrapped(request({ 'x-request-id': GIVEN }));
+        assert.equal(response.status, 500);
+        assert.equal(response.headers.get('x-request-id'), GIVEN);
+        assert.deepEqual(await response.json(), {
+          code: 'PT500',
+          message: 'internal',
+          request_id: GIVEN,
+        });
+      }
+    } finally {
+      console.error = real.error;
+      console.log = real.log;
+      console.warn = real.warn;
+    }
+    assert.equal(lines.length, 3);
+    assert.ok(lines.every((l) => !l.includes('SECRET')));
+    assert.deepEqual(seen, [], 'nothing is written to the console but the injected log');
+  },
+);
+
+Deno.test('a thrown fault writes nothing to the console but the injected log', async () => {
+  const seen: string[] = [];
+  const real = { error: console.error, log: console.log, warn: console.warn };
+  console.error = (...args: unknown[]) => seen.push(args.map(String).join(' '));
+  console.log = (...args: unknown[]) => seen.push(args.map(String).join(' '));
+  console.warn = (...args: unknown[]) => seen.push(args.map(String).join(' '));
+  try {
+    const wrapped = withRequestId(
+      'f',
+      () => {
+        throw new Error('SECRET fault text');
+      },
+      { log: () => undefined },
+    );
+    await wrapped(request());
+  } finally {
+    console.error = real.error;
+    console.log = real.log;
+    console.warn = real.warn;
+  }
+  assert.deepEqual(seen, []);
+});
+
+Deno.test(
+  'a body that is not text, or is large, goes out as the bytes it was, with a true length',
+  async () => {
+    const binary = new Uint8Array([0xff, 0xfe, 0x00, 0x01]);
+    const wrapped = withRequestId(
+      'f',
+      () =>
+        new Response(binary, {
+          status: 500,
+          headers: { 'content-type': 'application/json', 'content-length': '4' },
+        }),
+    );
+    const out = await wrapped(request());
+    assert.deepEqual(new Uint8Array(await out.arrayBuffer()), binary);
+    assert.notEqual(out.headers.get('content-length'), '4x');
+    const big = JSON.stringify({ message: 'x', pad: 'a'.repeat(20_000) });
+    const large = withRequestId('f', () =>
+      Response.json(JSON.parse(big), {
+        status: 400,
+        headers: { 'content-length': String(big.length) },
+      }),
+    );
+    const answer = await large(request({ 'x-request-id': GIVEN }));
+    const text = await answer.text();
+    assert.equal(text.length, big.length, 'a body over 16 KB is not rewritten');
+    assert.ok(!text.includes('request_id'));
+    assert.equal(answer.headers.get('x-request-id'), GIVEN);
+    const small = withRequestId('f', () =>
+      Response.json({ message: 'x' }, { status: 400, headers: { 'content-length': '15' } }),
+    );
+    const rewritten = await small(request({ 'x-request-id': GIVEN }));
+    const body = await rewritten.text();
+    assert.ok(body.includes('request_id'));
+    const length = rewritten.headers.get('content-length');
+    assert.ok(length === null || length === String(new TextEncoder().encode(body).length));
+  },
+);

@@ -1,4 +1,4 @@
-// The request id of an Edge Function's answer (design 08 §14.4, ASVS 16.5.1, PT-ERR-01): every answer carries it in
+// The request id of an Edge Function's answer (design 08 §15.6, ASVS 16.5.1, PT-ERR-01): every answer carries it in
 // the `x-request-id` header, an error answer also in its JSON body as `request_id`, and a fault nothing caught
 // is a generic 500 that holds the id and nothing of the fault. The id is the proxy's when it sent a UUID in
 // `x-request-id` (so one id follows a call through every log), else a new one. The function's log line for a
@@ -22,7 +22,12 @@ type Handler = (request: Request) => Promise<Response> | Response;
 /** An error body is a small JSON object; a larger one is left alone. */
 const MAX_ERROR_BODY = 16 * 1024;
 
-/** The answer with its id: the header always, the body's `request_id` for an error that sent a JSON object. */
+const GENERIC = { code: 'PT500', message: 'internal' };
+
+/**
+ * The answer with its id: the header always, the body's `request_id` for an error that sent a small JSON object.
+ * A body that is read is sent on as the bytes it was, so a body that is not text survives.
+ */
 async function stamped(response: Response, id: string): Promise<Response> {
   const headers = new Headers(response.headers);
   headers.set('x-request-id', id);
@@ -31,27 +36,35 @@ async function stamped(response: Response, id: string): Promise<Response> {
     response.status >= 400 &&
     (response.headers.get('content-type') ?? '').toLowerCase().includes('json')
   ) {
-    const text = await response.text();
-    body = text;
-    if (text.length <= MAX_ERROR_BODY) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    body = bytes;
+    headers.delete('content-length');
+    if (bytes.length <= MAX_ERROR_BODY) {
       try {
-        const parsed: unknown = JSON.parse(text);
+        const parsed: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
         if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
           body = JSON.stringify({ ...parsed, request_id: id });
-          headers.delete('content-length');
         }
       } catch {
-        // Not JSON after all: the text goes out as it came.
+        // Not JSON or not text after all: the bytes go out as they came.
       }
     }
   }
   return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
 
+/** The generic 500 of a fault: the id and nothing of the fault. */
+function generic(id: string): Response {
+  return Response.json(
+    { ...GENERIC, request_id: id },
+    { status: 500, headers: { 'x-request-id': id } },
+  );
+}
+
 /**
- * The handler with a request id on every answer. A fault the handler did not catch is answered
- * `{code: 'PT500', message: 'internal', request_id}`; the log gets the id, the function and the status (and
- * `error: 'internal'` for that fault), never the fault's text.
+ * The handler with a request id on every answer. A fault the handler did not catch, or an answer that cannot be
+ * stamped (a body already read, a failing stream), is answered `{code: 'PT500', message: 'internal', request_id}`;
+ * the log gets the id, the function and the status (and `error: 'internal'` for a fault), never the fault's text.
  */
 export function withRequestId(
   fn: string,
@@ -64,10 +77,10 @@ export function withRequestId(
     let response: Response;
     let fault = false;
     try {
-      response = await handler(request);
+      response = await stamped(await handler(request), id);
     } catch {
       fault = true;
-      response = Response.json({ code: 'PT500', message: 'internal' }, { status: 500 });
+      response = generic(id);
     }
     if (response.status >= 400) {
       log(
@@ -79,6 +92,6 @@ export function withRequestId(
         }),
       );
     }
-    return stamped(response, id);
+    return response;
   };
 }
