@@ -47,6 +47,8 @@ export interface Deps {
   write: (file: string, text: string) => void;
   /** Whether a file of the repository exists. */
   exists: (path: string) => boolean;
+  /** The paths under a folder of the repository, at any depth, with forward slashes. */
+  list: (folder: string) => string[];
   /** The file names in supabase/migrations/. */
   migrations: () => string[];
   readBinary: (path: string) => Uint8Array;
@@ -307,6 +309,13 @@ function summary(day: string, commit: string, result: string, rows: Row[]): stri
   ].join('\n');
 }
 
+/** Vitest's own count of files or tests: its last such line, after whatever the tests printed. */
+const vitestCount = (stdout: string, label: 'Test Files' | 'Tests'): string =>
+  [...stdout.matchAll(new RegExp(`^ *${label} {2}(.+)$`, 'gm'))].at(-1)?.[1]?.trim() ?? '';
+
+const attackFiles = (paths: string[]): string[] =>
+  paths.filter((path) => path.endsWith('.int.test.ts'));
+
 export async function run(deps: Deps, list: Step[]): Promise<number> {
   const probe = async (...command: Command): Promise<string | undefined> => {
     const answer = await deps.exec(command, MINUTE, `security:all: ${command.join(' ')}`);
@@ -385,6 +394,28 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
   };
   const stale = stack ? await drift() : undefined;
 
+  const register = (): string =>
+    new TextDecoder().decode(deps.readBinary(join(repoRoot, ATTACK_REGISTER)));
+
+  /** Why the run would leave an attack test out, or undefined. */
+  const leftOut = (): string | undefined => {
+    for (const path of [ATTACK_TESTS, ATTACK_REGISTER]) {
+      if (!deps.exists(path)) return `${path} does not exist yet.`;
+    }
+    const paths = deps.list(ATTACK_TESTS);
+    const stray = paths.filter(
+      (path) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(path) && !path.endsWith('.int.test.ts'),
+    );
+    if (stray.length > 0) return `pnpm int:test runs *.int.test.ts only: ${stray.join(', ')}`;
+    const files = attackFiles(paths);
+    if (files.length === 0) return `There is no attack test in ${ATTACK_TESTS}.`;
+    const named = register().match(/[\w./-]+\.int\.test\.ts/g) ?? [];
+    if (named.length === 0) return `${ATTACK_REGISTER} names no test file.`;
+    const missing = named.filter((name) => !files.some((file) => file.endsWith(name)));
+    if (missing.length === 0) return undefined;
+    return `${ATTACK_REGISTER} names files that do not exist: ${missing.join(', ')}`;
+  };
+
   const rows: Row[] = [];
   write('README.md', summary(day, commit, 'INCOMPLETE (the run has not ended)', rows));
 
@@ -422,9 +453,8 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
       }
     }
     if (step.attackTests === true) {
-      for (const path of [ATTACK_TESTS, ATTACK_REGISTER]) {
-        if (!deps.exists(path)) return ['NOT RUN', `${path} does not exist yet.`];
-      }
+      const reason = leftOut();
+      if (reason !== undefined) return ['NOT RUN', reason];
     }
     if (step.name === 'gitleaks') {
       if ((await probe('git', 'rev-parse', '--is-shallow-repository')) !== 'false') {
@@ -470,17 +500,23 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
         }
       }
       if (step.attackTests === true) {
-        // Vitest's own count, e.g. "Tests  7 passed | 1 skipped (8)".
-        const counts = /^\s*Tests\s+(.+)$/m.exec(output)?.[1] ?? '';
-        if (result === 'passed' && !/\b[1-9]\d* passed\b/.test(counts)) {
+        // Only "N passed (N)", for the tests and for every file on disk: "skipped", "todo", "expected fail"
+        // or any other word means the set did not run and pass in full.
+        const stdout = stripVTControlCharacters(ran.stdout);
+        const tests = vitestCount(stdout, 'Tests');
+        const whole = /^([1-9]\d*) passed \(\1\)$/;
+        const files = String(attackFiles(deps.list(ATTACK_TESTS)).length);
+        if (result === 'passed' && !/\b[1-9]\d* passed\b/.test(tests)) {
           result = 'FAILED';
           end = `${end}\nRefused: no attack test is reported as passed.`;
-        } else if (result === 'passed' && /\b(skipped|todo)\b/.test(counts)) {
+        } else if (
+          result === 'passed' &&
+          !(whole.test(tests) && vitestCount(stdout, 'Test Files') === `${files} passed (${files})`)
+        ) {
           result = 'NOT RUN';
-          end = `${end}\nSome attack tests were skipped, so the set ran only in part.`;
+          end = `${end}\nNot every attack test of the ${files} file(s) ran and passed.`;
         }
-        const register = deps.readBinary(join(repoRoot, ATTACK_REGISTER));
-        end = `${end}\n\n${ATTACK_REGISTER}:\n${new TextDecoder().decode(register)}`;
+        end = `${end}\n\n${ATTACK_REGISTER}:\n${register()}`;
       }
       write(file, `${head}${output}\n${end}\n`);
     }
@@ -508,6 +544,10 @@ async function main(): Promise<void> {
       writeFileSync(join(reports, file), text);
     },
     exists: (path) => existsSync(join(repoRoot, path)),
+    list: (folder) =>
+      readdirSync(join(repoRoot, folder), { recursive: true, encoding: 'utf8' }).map(
+        (path) => `${folder}/${path.replaceAll('\\', '/')}`,
+      ),
     migrations: () => readdirSync(join(repoRoot, 'supabase', 'migrations')),
     readBinary: (path) => readFileSync(path),
     platform: `${process.platform}-${process.arch}`,
