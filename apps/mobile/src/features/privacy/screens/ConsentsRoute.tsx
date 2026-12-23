@@ -68,8 +68,9 @@ export function ConsentsRoute() {
         const { key, params } = errorText(result.error, REF);
         setRefusal(t(key, params));
       }
-      // Also after an error: the server may have withdrawn and only the answer was lost.
-      reload();
+      // Also after an error: the server may have withdrawn and only the answer was lost. After one, a read that
+      // fails leaves the list as it was.
+      reload(result.error !== null);
     });
   };
 

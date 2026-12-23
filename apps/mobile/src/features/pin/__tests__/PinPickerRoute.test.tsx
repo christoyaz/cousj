@@ -943,6 +943,48 @@ describe('the consent while the picker is open', () => {
     expect(mockRpcs.length).toBeGreaterThan(sent);
   });
 
+  it('closes a waiting explainer on a withdrawal, so nothing is read or recorded', async () => {
+    Object.assign(mockLoc, { asked: false, granted: false });
+    const position = spyPosition();
+    mockConsent = 'unreadable';
+    await openSettled();
+    mockConsent = 'granted';
+    await press('Use my location');
+    expect(screen.getByTestId('map-location-explainer', HIDDEN)).toBeOnTheScreen();
+    mockRpcs.length = 0;
+    mockConsent = 'withdrawn';
+    await act(() => notePinConsent('withdrawn'));
+    await settle();
+    expect(screen.queryByTestId('map-location-explainer', HIDDEN)).toBeNull();
+    expect(position).not.toHaveBeenCalled();
+    expect(mockRpcs).toHaveLength(0);
+    expect(USE()).toBeEnabled();
+  });
+
+  it('drops a fix that arrives after a withdrawal: no move, no grant', async () => {
+    mockConsent = 'granted';
+    let arrive: () => void = () => undefined;
+    const position = jest.fn(
+      () =>
+        new Promise<typeof mockLoc.position>((resolve) => {
+          arrive = () => resolve(mockLoc.position);
+        }),
+    );
+    jest.spyOn(platformLocationPorts, 'position').mockImplementation(position);
+    await openSettled();
+    mockRpcs.length = 0;
+    await press('Use my location');
+    expect(position).toHaveBeenCalled();
+    mockConsent = 'withdrawn';
+    await act(() => notePinConsent('withdrawn'));
+    mockEaseTo.mockClear();
+    await act(() => Promise.resolve(arrive()));
+    await settle();
+    expect(mockEaseTo).not.toHaveBeenCalled();
+    expect(mockRpcs).toHaveLength(0);
+    expect(USE()).toBeEnabled();
+  });
+
   it('says there is no connection when the consent cannot be read for that', async () => {
     mockConsent = 'unreadable';
     spyPosition();

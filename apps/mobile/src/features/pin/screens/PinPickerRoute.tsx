@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 import { errorText, type AppError } from '../../../lib/errors';
 import {
+  isPinWithdrawn,
   notePinConsent,
   readPinConsent,
   readPinConsentResult,
@@ -191,7 +192,7 @@ export function PinPickerRoute() {
   // limit) or when the permission was given in the OS settings. The server ignores a repeated grant.
   const recording = useRef<'no' | 'busy' | 'done'>('no');
   const recordConsentOnce = () => {
-    if (recording.current !== 'no') return;
+    if (isPinWithdrawn() || recording.current !== 'no') return;
     recording.current = 'busy';
     recordGrant()
       .then((result) => {

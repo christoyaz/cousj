@@ -22,6 +22,7 @@ const row = (purpose: string, state: string, version: string | null) => ({
 });
 let mockLive = 'granted';
 let mockPins = 'none';
+let mockOffline = false;
 const mockList = () => [
   row('charter', 'granted', 'charter@v1'),
   row('privacy_notice', 'none', null),
@@ -33,11 +34,13 @@ let mockWithdraw: () => Answer;
 const mockRpc = jest.fn((name: string, args?: Record<string, unknown>) => ({
   abortSignal: () =>
     Promise.resolve<Answer>(
-      name === 'list_my_consents'
-        ? { data: mockList(), error: null, status: 200 }
-        : name === 'record_consent' && args !== undefined
-          ? mockWithdraw()
-          : { data: null, error: { message: 'unexpected' }, status: 500 },
+      name === 'list_my_consents' && mockOffline
+        ? { data: null, error: { message: 'Failed to fetch' }, status: 0 }
+        : name === 'list_my_consents'
+          ? { data: mockList(), error: null, status: 200 }
+          : name === 'record_consent' && args !== undefined
+            ? mockWithdraw()
+            : { data: null, error: { message: 'unexpected' }, status: 500 },
     ),
 }));
 jest.mock('../../../lib/supabase', () => ({
@@ -57,6 +60,7 @@ const LIVE_GIVEN = 'Live location sharing, Needed to offer rides · given Mon 12
 beforeEach(() => {
   mockLive = 'granted';
   mockPins = 'none';
+  mockOffline = false;
   mockPush.mockClear();
   mockRpc.mockClear();
   mockWithdraw = () => {
@@ -125,6 +129,21 @@ describe('ConsentsRoute (M59 wired)', () => {
     );
     expect(screen.getByRole('button', { name: LIVE_GIVEN })).toBeOnTheScreen();
     expect(screen.getByText("Your account can't do this right now.")).toBeOnTheScreen();
+  });
+
+  it('an offline withdrawal keeps the list on screen', async () => {
+    mockWithdraw = () => {
+      mockOffline = true;
+      return { data: null, error: { message: 'Failed to fetch' }, status: 0 };
+    };
+    await renderWithI18n(<ConsentsRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: LIVE_GIVEN }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Stop sharing' }));
+    await screen.findByText('No connection. Check your network and try again.');
+    await waitFor(() =>
+      expect(mockRpc.mock.calls.filter(([n]) => n === 'list_my_consents')).toHaveLength(2),
+    );
+    expect(screen.getByRole('button', { name: LIVE_GIVEN })).toBeOnTheScreen();
   });
 
   it('tells the rest of the app once pin placement is withdrawn', async () => {

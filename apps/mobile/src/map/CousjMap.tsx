@@ -88,7 +88,7 @@ export interface CousjMapProps {
   onLoadState?: (state: 'loaded' | 'failed') => void;
   /** Asks for the member's position on the first open (the pin picker only, 05 §10.1); off by default. */
   askLocation?: boolean;
-  /** Draw no position dot, whatever was granted (a withdrawn consent). */
+  /** Use no position, whatever was granted (a withdrawn consent): no dot, no open explainer, no move to a fix. */
   hidePosition?: boolean;
   /** Called once when the OS location grant was just given (the pin picker records its consent then). */
   onLocationGranted?: () => void;
@@ -172,6 +172,16 @@ export function CousjMap({
     [answerExplainer],
   );
   useEffect(() => () => answerExplainer(false), [answerExplainer]);
+  // The position becoming hidden while an ask waits: the ask is answered no, and a fix already on its way is
+  // dropped (the count moved while it was read).
+  const hidings = useRef(0);
+  useEffect(() => {
+    if (hidePosition) return undefined;
+    return () => {
+      hidings.current += 1;
+      answerExplainer(false);
+    };
+  }, [hidePosition, answerExplainer]);
 
   useImperativeHandle(
     ref,
@@ -183,7 +193,9 @@ export function CousjMap({
         camera.current?.zoomTo(next, { duration: CAMERA_MS });
       },
       locate: async () => {
+        const before = hidings.current;
         const outcome = await locateMe(locationPorts, showExplainer);
+        if (hidings.current !== before) return { kind: 'declined' };
         if (outcome.kind === 'found') {
           setAccess('granted');
           camera.current?.easeTo({

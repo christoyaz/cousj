@@ -35,6 +35,9 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
+/** What is remembered right now, for code that runs after an await. */
+export const isPinWithdrawn = (): boolean => withdrawn;
+
 export function usePinWithdrawn(): boolean {
   return useSyncExternalStore(subscribe, () => withdrawn);
 }
