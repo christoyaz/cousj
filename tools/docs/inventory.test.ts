@@ -58,3 +58,15 @@ describe('renderInventory (09 §9.3)', () => {
     expect(generateInventory()).toContain('## `public.app_settings`');
   });
 });
+
+describe('renderInventory, an entry it cannot print', () => {
+  it('names the entry with no table or with a value that is not text', () => {
+    const unnamed: Record<string, unknown> = entry('public.trips', 'id');
+    delete unnamed['table'];
+    expect(() => renderInventory({ entries: [unnamed] })).toThrow(/id: table is missing/);
+    const numeric = { ...entry('public.trips', 'id'), retention: 30 };
+    expect(() => renderInventory({ entries: [numeric] })).toThrow(
+      /public\.trips\.id: retention is not text/,
+    );
+  });
+});
