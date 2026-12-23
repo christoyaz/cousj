@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(44);
+select plan(49);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -67,6 +67,28 @@ savepoint filed;
 update public.reports set reporter_id = pg_temp.uid('MOD') where id = :'rep';
 select is(pg_temp.cancel('MOD', :'t1') ->> 'message', 'involved_party', 'the reporter cannot cancel, naming nothing');
 rollback to savepoint filed;
+
+-- Each party rule by itself: a report on the driver only, a report on the trip only, a ride shared before, a request.
+savepoint driver_report;
+update public.reports set reporter_id = pg_temp.uid('MOD'), target_user_id = pg_temp.uid('U-DRV'), trip_id = null,
+  booking_id = null, conversation_id = null where id = :'rep';
+select is(pg_temp.cancel('MOD', :'t1') ->> 'message', 'involved_party', 'a driver one reported lately');
+rollback to savepoint driver_report;
+savepoint trip_report;
+update public.reports set reporter_id = pg_temp.uid('MOD'), target_user_id = pg_temp.uid('U-ACC') where id = :'rep';
+select is(pg_temp.cancel('MOD', :'t1') ->> 'message', 'involved_party', 'a trip one filed a report about');
+rollback to savepoint trip_report;
+savepoint rode;
+update public.trips set driver_id = pg_temp.uid('MOD') where id = :'t2';
+update public.trips set driver_id = pg_temp.uid('U-DRV') where id = :'t2';
+insert into public.bookings select (jsonb_populate_record(b, jsonb_build_object('id', gen_random_uuid(), 'trip_id', :'t2',
+  'passenger_id', pg_temp.uid('MOD')))).* from public.bookings as b where b.trip_id = :'t1' and b.status = 'confirmed' limit 1;
+select is(pg_temp.cancel('MOD', :'t1') ->> 'message', 'involved_party', 'a driver one rides with');
+rollback to savepoint rode;
+savepoint asked;
+update public.ride_requests set passenger_id = pg_temp.uid('MOD') where trip_id = :'t1' and status = 'pending';
+select is(pg_temp.cancel('MOD', :'t1') ->> 'message', 'involved_party', 'a trip one asked to ride');
+rollback to savepoint asked;
 
 -- The other limits.
 select is(pg_temp.run_as('MOD', format('select public.admin_security_cancel(%L, %L, %L, %L)', :'t1', 'occurrence',
@@ -144,6 +166,8 @@ select is(pg_temp.cancel('MOD', :'t2') ->> 'trips_cancelled', '1', 'one occurren
 select is((select status::text from public.trip_series where id = :'s1'), 'active', 'leaves the series');
 select is(pg_temp.cancel('MOD', :'t2', 'series_future') ->> 'trips_cancelled', '0', 'with nothing left to cancel');
 select is((select status::text from public.trip_series where id = :'s1'), 'ended', 'the series can still be ended');
+select is((select count(*) from public.notifications as n where n.type = 'trip.security_cancelled'
+  and n.user_id = pg_temp.uid('U-DRV') and n.ctx ->> 'trip_id' = :'t2'), 2::bigint, 'the driver is told it ended');
 select is((select count(*) from private.audit_log as a where a.action = 'trip.security_cancel' and a.entity_id = :'t2'),
   2::bigint, 'and that is audited');
 rollback to savepoint one;

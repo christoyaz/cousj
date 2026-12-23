@@ -112,7 +112,8 @@ begin
 
   -- 03 §1.8: the series (2), then the trips (3) in ascending id, then their passengers (4), requests (5), bookings (6).
   if p_scope = 'series_future' then
-    perform 1 from public.trip_series as s where s.id = v_trip.series_id for update;
+    -- NO KEY UPDATE: cancel_trip, holding a trip of the series, re-checks the foreign key to this row (KEY SHARE).
+    perform 1 from public.trip_series as s where s.id = v_trip.series_id for no key update;
     perform 1 from public.trips as t where t.series_id = v_trip.series_id order by t.id for update;
     select coalesce(array_agg(t.id order by t.id), '{}') into v_ids from public.trips as t
     where t.series_id = v_trip.series_id and t.status in ('scheduled', 'boarding');
@@ -129,7 +130,9 @@ begin
       hint = 'errors.invalid_state';
   end if;
   if exists (select 1 from public.bookings as b where b.trip_id = any (v_ids) and b.passenger_id = v_actor
-      and b.status in ('confirmed', 'boarded')) then
+      and b.status in ('confirmed', 'boarded'))
+    or exists (select 1 from public.ride_requests as r where r.trip_id = any (v_ids) and r.passenger_id = v_actor
+      and r.status = 'pending') then
     raise exception using errcode = 'PT403', message = 'involved_party', hint = 'errors.involved_party';
   end if;
 
@@ -206,6 +209,12 @@ begin
       'reports', jsonb_build_array(null, cardinality(v_reports))), v_reason);
   end loop;
   if cardinality(v_ids) = 0 then
+    if v_trip.driver_id is not null then
+      perform private.sanction_notify('trip.security_cancelled', v_trip.driver_id, jsonb_strip_nulls(jsonb_build_object(
+          'trip_id', v_trip.id, 'campus_id', v_trip.campus_id, 'direction', v_trip.direction,
+          'departure_at', v_trip.departure_at, 'user_message', p_user_message)),
+        'trip.security_cancelled:series:' || v_trip.series_id::text || ':' || v_trip.driver_id::text);
+    end if;
     perform private.audit(v_actor, 'trip.security_cancel', 'trip', v_trip.id::text, jsonb_build_object(
       'status', jsonb_build_array(v_trip.status, v_trip.status),
       'reports', jsonb_build_array(null, cardinality(v_reports))), v_reason);
