@@ -70,6 +70,9 @@ begin
     raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
   end if;
 
+  -- The named reports first, as admin_apply_sanction locks them before the series and trips (no deadlock between them).
+  perform 1 from public.reports as r where r.id = any (v_reports) order by r.id for update;
+
   -- 03 §1.8: the series (2), then the trips (3) in ascending id, then their passengers (4), requests (5), bookings (6).
   if p_scope = 'series_future' then
     perform 1 from public.trip_series as s where s.id = v_trip.series_id for update;
@@ -80,7 +83,9 @@ begin
     select t.* into v_one from public.trips as t where t.id = v_trip.id for update;
     v_ids := case when v_one.status in ('scheduled', 'boarding') then array[v_one.id] else '{}' end;
   end if;
-  if cardinality(v_ids) = 0 then
+  -- series_future may still end a series with no coming occurrence: it would otherwise make new ones.
+  if cardinality(v_ids) = 0 and not (p_scope = 'series_future' and exists (select 1 from public.trip_series as s
+      where s.id = v_trip.series_id and s.status in ('active', 'paused'))) then
     select t.* into v_one from public.trips as t where t.id = v_trip.id;
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('state', v_one.status, 'allowed', array['scheduled', 'boarding'])::text,
@@ -91,7 +96,13 @@ begin
     raise exception using errcode = 'PT403', message = 'involved_party', hint = 'errors.involved_party';
   end if;
 
-  for v_report in select r.* from public.reports as r where r.id = any (v_reports) order by r.id for update loop
+  -- 06 §5.3: nor a driver the actor reported or rode with lately, nor a trip the actor filed a report about.
+  if v_trip.driver_id is not null and private.sanction_involved(v_actor, v_trip.driver_id, v_now)
+      or exists (select 1 from public.reports as r where r.reporter_id = v_actor and r.trip_id = any (v_ids)) then
+    raise exception using errcode = 'PT403', message = 'involved_party', hint = 'errors.involved_party';
+  end if;
+
+  for v_report in select r.* from public.reports as r where r.id = any (v_reports) order by r.id loop
     v_found := v_found + 1;
     if v_report.target_user_id is distinct from v_trip.driver_id and not coalesce(v_report.trip_id = any (v_ids), false) then
       perform private.invalid_input('report_ids', 'target');
@@ -157,6 +168,11 @@ begin
       'status', jsonb_build_array(v_one.status, 'cancelled'),
       'reports', jsonb_build_array(null, cardinality(v_reports))), v_reason);
   end loop;
+  if cardinality(v_ids) = 0 then
+    perform private.audit(v_actor, 'trip.security_cancel', 'trip', v_trip.id::text, jsonb_build_object(
+      'status', jsonb_build_array(v_trip.status, v_trip.status),
+      'reports', jsonb_build_array(null, cardinality(v_reports))), v_reason);
+  end if;
   if p_scope = 'series_future' then
     -- SE-4: an ended series makes no new occurrence.
     update public.trip_series as s set status = 'ended', ended_at = v_now, paused_until = null
