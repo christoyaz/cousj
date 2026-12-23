@@ -185,7 +185,7 @@ GRAPH_CHECK_ROUTE='35.508722,33.863111;35.611389,33.975278'
 # graph_route_ok RELEASE: the running routing service answers the check route.
 graph_route_ok() {
   compose "$1" exec -T osrm bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000; printf "GET /route/v1/driving/%s?overview=false HTTP/1.0\r\n\r\n" "$1" >&3; cat <&3' \
-    route "$GRAPH_CHECK_ROUTE" </dev/null | grep -q '"code":"Ok"'
+    route "$GRAPH_CHECK_ROUTE" </dev/null | grep '"code":"Ok"' >/dev/null
 }
 
 graph_link() {
@@ -201,8 +201,25 @@ graph_start() {
   # Recreated only when its settings changed, which is the first graph (OSRM_URL).
   compose "$1" up -d --wait --no-deps functions || return 1
   # The quotes record which extract they came from (04 §2.3); the date is digits only, checked by the caller.
-  compose "$1" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -v date="$2" <<'SQL' || return 1
-update public.app_settings set value = to_jsonb(:'date'::text) where key = 'route.osrm_dataset_version';
+  # Saved and audited like a console save (08 §13.4). The audit row takes the date in ISO form: eight
+  # digits read as a phone number and are refused there.
+  compose "$1" exec -T db psql -X -q -o /dev/null -v ON_ERROR_STOP=1 -U supabase_admin -d postgres \
+    -v date="$2" -v iso="${2:0:4}-${2:4:2}-${2:6:2}" <<'SQL' || return 1
+with previous as (
+  select key, value #>> '{}' as value from public.app_settings where key = 'route.osrm_dataset_version' for update
+), saved as (
+  update public.app_settings as s
+     set value = to_jsonb(:'date'::text), version = s.version + 1, updated_by = null,
+         reason = 'mapdata graph ' || :'iso'
+    from previous as p
+   where s.key = p.key and p.value is distinct from :'date'
+  returning s.key, s.version, p.value as old
+)
+select private.audit(null, 'settings.update', 'setting', key,
+  jsonb_build_object('key', key, 'new', :'iso', 'version', version,
+    'old', regexp_replace(old, '^([0-9]{4})([0-9]{2})([0-9]{2})$', '\1-\2-\3')),
+  'mapdata graph ' || :'iso')
+from saved;
 SQL
 }
 

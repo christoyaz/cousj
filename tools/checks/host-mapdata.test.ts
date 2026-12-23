@@ -691,6 +691,10 @@ describe('deploy.sh mapdata graph', () => {
     );
     expect(log).toMatch(/up -d --wait --no-deps functions/);
     expect(log).toContain('route.osrm_dataset_version');
+    // 08 §13.4: the change is audited like a console save, the date in ISO form (8 digits read as a phone).
+    expect(log).toContain('-v date=20261222 -v iso=2026-12-22');
+    expect(log).toContain("private.audit(null, 'settings.update', 'setting', key,");
+    expect(log).toContain('version = s.version + 1');
     expect(readFileSync(join(h.root, 'mapdata.log'), 'utf8')).toMatch(
       / graph 20261222 [0-9a-f]{64} \d+\n$/,
     );
