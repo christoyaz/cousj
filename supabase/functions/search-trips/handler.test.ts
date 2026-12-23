@@ -76,7 +76,7 @@ function run(
   text: string,
   api = fake(),
   config = CONFIG,
-  extra: { refineTimeoutMs?: number } = {},
+  extra: { refineTimeoutMs?: number; searchTimeoutMs?: number } = {},
 ) {
   const logs: string[] = [];
   const handler = searchTripsHandler({
@@ -429,3 +429,27 @@ Deno.test('a campus id in capitals is sent in lower case to both calls', async (
   assert.equal(api.calls[0]!.body.p_campus_id, CAMPUS);
   assert.equal(api.calls[1]!.body.campus_id, CAMPUS);
 });
+
+Deno.test(
+  'both calls carry a time limit; a search that stalls past its own is a bare 500',
+  async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const base = fake({ rows: [row(0)] });
+    const watching = (async (input: string | URL | Request, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return await base.fetcher(input, init);
+    }) as typeof fetch;
+    await run(body(), { fetcher: watching, calls: base.calls });
+    assert.equal(signals.length, 2);
+    assert.ok(signals.every((s) => s instanceof AbortSignal));
+    const stalled = (async (_input: string | URL | Request, init?: RequestInit) =>
+      await new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('timeout')));
+      })) as typeof fetch;
+    const { response, logs } = await run(body(), { fetcher: stalled, calls: [] }, CONFIG, {
+      searchTimeoutMs: 20,
+    });
+    assert.equal(response.status, 500);
+    assert.deepEqual(logs, ['search-trips: internal 500']);
+  },
+);

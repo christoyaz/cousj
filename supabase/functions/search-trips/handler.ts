@@ -17,6 +17,8 @@ export interface SearchTripsOptions {
   fetch?: typeof fetch;
   /** How long the refine call may take (04 §2.3's 4 s, with the hop); a test shortens it. */
   refineTimeoutMs?: number;
+  /** How long search_trips may take (a test shortens it). */
+  searchTimeoutMs?: number;
   log?: (line: string) => void;
 }
 
@@ -289,7 +291,7 @@ export function searchTripsHandler(
           p_local_date: search.localDate,
           p_local_time: search.localTime,
         }),
-        signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+        signal: AbortSignal.timeout(options.searchTimeoutMs ?? SEARCH_TIMEOUT_MS),
       });
       if (!found.ok) return done(json(found.status, await errorBody(found)), 'refused');
       const rows = readRows((await found.json()) as unknown);
