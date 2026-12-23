@@ -32,35 +32,44 @@ revoke all on function private.filter_cap(uuid) from public, anon, authenticated
 
 -- Counts one hit, files the automatic report at the third in 24 h (one a day, and none while one is open), and gives
 -- the refusal to return. The report names the member only: a refused text is stored nowhere, this included. Call it
--- only after private.filter_cap (its lock). Owner only.
-create function private.filter_refusal(p_uid uuid, p_source text, p_field text) returns jsonb
+-- only after private.filter_cap (its lock). A resend (the same p_resend_id and text: the app resends a line whose
+-- answer was lost) is the same hit; the marker is an idempotency row, purged with them. Owner only.
+create function private.filter_refusal(p_uid uuid, p_source text, p_field text, p_resend_id uuid, p_text text)
+returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_hits integer;
   v_id uuid;
 begin
-  perform private.rl_hit('filter_hit', p_uid::text, 2147483647, interval '1 minute');
-  select coalesce(sum(c.hits), 0) into v_hits
-  from private.rate_limit_counters as c
-  where c.action = 'filter_hit@60' and c.subject = p_uid::text
-    and c.window_start > now() - interval '24 hours 1 minute';
+  if p_resend_id is not null then
+    insert into private.idempotency_keys (user_id, key, rpc, args_hash)
+    values (p_uid, md5('filter:' || p_resend_id::text || ':' || p_text)::uuid, 'filter_refusal', '')
+    on conflict (user_id, key) do nothing;
+  end if;
+  if p_resend_id is null or found then
+    perform private.rl_hit('filter_hit', p_uid::text, 2147483647, interval '1 minute');
+    select coalesce(sum(c.hits), 0) into v_hits
+    from private.rate_limit_counters as c
+    where c.action = 'filter_hit@60' and c.subject = p_uid::text
+      and c.window_start > now() - interval '24 hours 1 minute';
 
-  if v_hits >= 3 and not exists (
-    select 1 from public.reports as r
-    where r.target_user_id = p_uid and r.reporter_id is null and r.evidence -> 'automatic' = 'true'
-      and (r.status in ('open', 'in_review', 'escalated') or r.created_at > now() - interval '24 hours')
-  ) then
-    insert into public.reports (target_kind, target_user_id, category, source, note, evidence)
-    values ('member', p_uid, 'inappropriate_message', p_source::public.report_source,
-      'Filed automatically: the community rules refused 3 texts in 24 hours.',
-      jsonb_build_object('schema', 1, 'automatic', true, 'captured_at', now(),
-        'target', (select jsonb_build_object('user_id', p.id, 'display_name', p.first_name || ' ' || p.last_name,
-            'faculty', null)
-          from public.profiles as p where p.id = p_uid),
-        'trip', null, 'messages', '[]'::jsonb, 'request_note', null, 'photo_path', null, 'rating', null))
-    returning id into v_id;
-    perform private.audit(null, 'report.create', 'report', v_id::text, jsonb_build_object('target_kind', 'member'));
+    if v_hits >= 3 and not exists (
+      select 1 from public.reports as r
+      where r.target_user_id = p_uid and r.reporter_id is null and r.evidence -> 'automatic' = 'true'
+        and (r.status in ('open', 'in_review', 'escalated') or r.created_at > now() - interval '24 hours')
+    ) then
+      insert into public.reports (target_kind, target_user_id, category, source, note, evidence)
+      values ('member', p_uid, 'inappropriate_message', p_source::public.report_source,
+        'Filed automatically: the community rules refused 3 texts in 24 hours.',
+        jsonb_build_object('schema', 1, 'automatic', true, 'captured_at', now(),
+          'target', (select jsonb_build_object('user_id', p.id, 'display_name', p.first_name || ' ' || p.last_name,
+              'faculty', null)
+            from public.profiles as p where p.id = p_uid),
+          'trip', null, 'messages', '[]'::jsonb, 'request_note', null, 'photo_path', null, 'rating', null))
+      returning id into v_id;
+      perform private.audit(null, 'report.create', 'report', v_id::text, jsonb_build_object('target_kind', 'member'));
+    end if;
   end if;
 
   perform pg_catalog.set_config('response.status', '400', true);
@@ -68,7 +77,7 @@ begin
     'details', json_build_object('field', p_field, 'rule', 'community_rules')::text, 'hint', 'errors.invalid_input');
 end;
 $$;
-revoke all on function private.filter_refusal(uuid, text, text) from public, anon, authenticated, service_role;
+revoke all on function private.filter_refusal(uuid, text, text, uuid, text) from public, anon, authenticated, service_role;
 
 -- 03 §4.8: send_message as 20261216020000 wrote it, with step 4b changed.
 create or replace function public.send_message(
@@ -152,7 +161,7 @@ begin
   if p_quick_reply is null then
     perform private.filter_cap(v_uid);
     if private.community_rules_hit(v_body) then
-      return private.filter_refusal(v_uid, 'chat', 'body');
+      return private.filter_refusal(v_uid, 'chat', 'body', p_client_msg_id, v_body);
     end if;
   end if;
 

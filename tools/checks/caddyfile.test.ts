@@ -340,3 +340,14 @@ describe('the Caddy container gets every name the Caddyfile reads', () => {
     for (const name of names) expect(caddy).toContain(`      ${String(name)}: `);
   });
 });
+
+describe('the word filter cannot be rolled back from the URL (08 §9.4; B39)', () => {
+  const api = site(code(caddyfile), 'api');
+
+  it('refuses any query string on send_message, before the API is proxied', () => {
+    expect(api).toMatch(
+      /@send_query \{\s*path \/rest\/v1\/rpc\/send_message\*\s*expression \{query\} != ""\s*\}\s*respond @send_query 400/,
+    );
+    expect(api.indexOf('respond @send_query 400')).toBeLessThan(api.indexOf('handle @api'));
+  });
+});

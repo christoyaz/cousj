@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(19);
+select plan(23);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -97,6 +97,8 @@ select is((pg_temp.send('U-ACC', 'an ordinary line') ->> 'details')::jsonb ->> '
 select ok(pg_temp.send('U-ACC', null, 'running_5_late') ? 'message_id', 'a quick reply still goes');
 select is(pg_temp.hits('U-ACC'), 10, 'a capped call counts nothing');
 
+select ok((pg_temp.send('U-DRV', 'an ordinary line')) ? 'message_id', 'one member''s cap stops nobody else');
+
 -- 5. Only the last 24 hours count.
 update private.rate_limit_counters set window_start = window_start - interval '25 hours' where action = 'filter_hit@60';
 select ok(pg_temp.send('U-ACC', 'an ordinary line') ? 'message_id', 'a day later the member writes again');
@@ -104,7 +106,32 @@ delete from public.reports where reporter_id is null;
 select pg_temp.send('U-ACC', 'zzslur again');
 select is(pg_temp.auto_reports('U-ACC'), 0, 'old hits do not add to a new one');
 
-select ok(not has_function_privilege('authenticated', 'private.filter_refusal(uuid, text, text)', 'execute'),
+update public.reports set status = 'dismissed', closed_at = now(), created_at = now() - interval '25 hours'
+where reporter_id is null and target_user_id = pg_temp.uid('U-ACC');
+delete from public.reports where reporter_id is null;
+
+-- 6. A resend of one refused line (same client_msg_id and text, its answer lost) is one hit; other text is another.
+delete from private.rate_limit_counters where action = 'filter_hit@60';
+create function pg_temp.resend(p_body text) returns text
+language plpgsql as $$
+declare
+  v jsonb;
+begin
+  perform tests.authenticate_as('U-ACC');
+  v := public.send_message('a3500000-0000-4000-8000-000000000001', p_body, null,
+    'b3900000-0000-4000-8000-000000000001');
+  perform pg_catalog.set_config('role', 'postgres', true);
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v ->> 'message';
+end;
+$$;
+select pg_temp.resend('zzslur same');
+select is(pg_temp.resend('zzslur same'), 'invalid_input', 'a resend is refused again');
+select is(pg_temp.hits('U-ACC'), 1, 'and counts once');
+select pg_temp.resend('zzslur other');
+select is(pg_temp.hits('U-ACC'), 2, 'the same id with other text counts');
+
+select ok(not has_function_privilege('authenticated', 'private.filter_refusal(uuid, text, text, uuid, text)', 'execute'),
   'a member cannot call the counter');
 
 select * from finish();
