@@ -1,6 +1,6 @@
 # 06b · Routine release
 
-> Sources: design 09 §7.4 (the release checklist, `docs/runbooks/release.md`), §6.2, §6.4, §7.1; `infra/scripts/deploy.sh`, `smoke.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 14 and 15); `.github/workflows/deploy-staging.yml`; ADR 0020, 0023. Written at: B52 (core draft), B108 (final; the DG rehearsal runs one 06b release).
+> Sources: design 09 §7.4 (the release checklist, `docs/runbooks/release.md`), §6.2, §6.4, §7.1; `infra/scripts/deploy.sh`, `smoke.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 14 and 15); `.github/workflows/deploy-staging.yml`; ADR 0020, 0023. Written at: B52 (core draft), B108 (final; the DG rehearsal runs one 06b release). Updated Wed 23 Dec 2026 against `main`.
 
 **Draft status.** The deployment half of this chapter follows the scripts as merged. The tagged-release half (design 09 §7.4) describes a workflow and a runbook that do not exist yet; it says so where it matters. A line marked UNVERIFIED has no run behind it.
 
@@ -46,11 +46,11 @@ After:
 - [ ] The log ends with `deployed <commit>` and the smoke test printed `smoke: OK` (chapter 06a lists its checks).
 - [ ] `readlink /opt/cousj/current` names the commit.
 - [ ] `sudo infra/scripts/host-audit.sh` still ends with `host-audit: OK`.
-- [ ] Open the console and sign in; a member signs in on a phone and sees Home. For a release that changes a screen, walk that screen.
+- [ ] Open the console and sign in (not possible until the console sign-in is finished, chapter 07); a member signs in on a phone and sees Home. For a release that changes a screen, walk that screen.
 - [ ] Look at `ops-health` (chapter 10) a few minutes later: the version it reports is the release and no job is stale.
 - [ ] For a tagged release, the steps of "Tagged releases" below.
 
-If something is wrong, do not edit the host: go to chapter 06c (a stub at this draft's date; the short version is at the end of this chapter).
+If something is wrong, do not edit the host: go to chapter 06c.
 
 ## The parts of a release
 
@@ -68,7 +68,7 @@ If something is wrong, do not edit the host: go to chapter 06c (a stub at this d
 Two public settings steer the app at start-up: `app.min_version` (the oldest build per platform that may continue; a build below it sees "Update required") and `app.maintenance` (a planned stop: the app shows the maintenance screen). Both are in `app_settings` and are read through `get_public_config()` (design 01 §6.1, class C4; design 05 M10).
 
 - A deployment does not change them. The migration that creates them sets `app.min_version` to `0.0.0` for both platforms and `app.maintenance` to `false`.
-- Design 09 §6.2 item 6 says a per-environment value is set by an administrator in the console through the audited `admin_update_settings`, never by a migration. **That route (the settings page of the console, step B45) is not built yet:** the migrations of this repository hold only the checks of such a call, not the function (UNVERIFIED how a value is changed today, and no tested runbook exists). Until the route is built, STI does not change these two values by hand in the database: raise the matter before a release that needs one, so the route is built or an exception is recorded in the go-live checklist (chapter 12).
+- Design 09 §6.2 item 6 says a per-environment value is set by an administrator in the console through the audited `admin_update_settings`, never by a migration. The function and the App settings page are built (step B45): an administrator with MFA saves a value with a written reason, and the old and new value go to the audit log. **No browser can reach the page yet**, because the console sign-in is not finished (chapter 07), and no run of the call on a host is recorded (UNVERIFIED). Until it is, STI does not change these two values by hand in the database: raise the matter before a release that needs one, or record an exception in the go-live checklist (chapter 12).
 - Design 09 §6.4 also says a change that breaks the app raises `app.min_version` in the same pull request. How that fits item 6 is not settled in the design (UNVERIFIED: settle it before B108).
 
 ## Tagged releases
