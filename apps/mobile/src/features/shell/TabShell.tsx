@@ -8,6 +8,7 @@ import { Stack } from 'expo-router';
 import { ScrollView } from 'react-native';
 import { EmptyState, type StateAction, type TabIcon } from '../../ui';
 import { useAppTheme } from '../../theme/theme';
+import { OfflineNotice } from '../connection';
 
 export interface TabShellProps {
   /** The screen's name in 05 §4.8's test IDs: `trips`, `trips.empty`. */
@@ -35,6 +36,7 @@ export function TabShell({ screen, title, page, empty }: TabShellProps) {
           paddingBottom: theme.space['4'],
         }}
       >
+        <OfflineNotice />
         {empty === undefined ? null : (
           <EmptyState
             icon={empty.icon}

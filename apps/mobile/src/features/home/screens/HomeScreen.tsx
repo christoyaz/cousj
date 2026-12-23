@@ -30,6 +30,7 @@ import { useHomeFocus } from '../home-focus';
 import { useHome, useHomeBell } from '../home-queries';
 import { useClockSince } from '../useClockSince';
 import { useHowItWorksIntro } from '../how-it-works-intro';
+import { OfflineNotice } from '../../connection';
 
 const ATTENTION_HREF = {
   requests: '/requests',
@@ -122,6 +123,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
             onWhereTo={() => router.push('/find')}
             onOffer={() => router.push('/publish')}
           >
+            <OfflineNotice line={false} />
             {home === null ? null : (
               <AttentionLine
                 attention={home.attention}

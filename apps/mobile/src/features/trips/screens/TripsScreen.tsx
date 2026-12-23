@@ -12,6 +12,7 @@ import { ErrorState } from '../../../ui';
 import { TabShell } from '../../shell';
 import { useMyTrips } from '../useMyTrips';
 import { TripsList, type TripsFilter } from './TripsList';
+import { OfflineNotice } from '../../connection';
 
 const REF = 'M12';
 
@@ -54,6 +55,7 @@ export function TripsScreen() {
           paddingTop: theme.space['9'] + theme.space['3'],
         }}
       >
+        <OfflineNotice />
         {query.status === 'error' && failure !== null ? (
           <ErrorState
             text={t(failure.key, failure.params)}

@@ -17,6 +17,7 @@ import { HistoryCard } from '../components/HistoryCard';
 import { SentCard } from '../components/SentCard';
 import { ToAnswerCard } from '../components/ToAnswerCard';
 import type { RequestsState } from '../types';
+import { OfflineNotice } from '../../connection';
 
 export interface RequestsScreenProps {
   state: RequestsState;
@@ -67,6 +68,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
   if (state.status === 'loading') {
     return (
       <View testID="requests" style={page}>
+        <OfflineNotice />
         <Skeleton screen={t('requests.title')} rows={3} />
       </View>
     );
@@ -74,6 +76,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
   if (state.status === 'error') {
     return (
       <View testID="requests" style={page}>
+        <OfflineNotice />
         <ErrorState
           text={t('requests.error.loadFailed')}
           onRetry={onRetry}
@@ -87,6 +90,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
   if (toAnswer.length === 0 && sent.length === 0 && history.length === 0) {
     return (
       <View testID="requests" style={[page, { justifyContent: 'center' }]}>
+        <OfflineNotice />
         {findRide === undefined ? (
           <EmptyState icon="tab.requests" text={t('requests.empty')} testID="requests.empty" />
         ) : (
@@ -112,6 +116,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={page}
     >
+      <OfflineNotice />
       <Section title={t('requests.section.toAnswer')}>
         {toAnswer.length === 0
           ? emptyLine(t('requests.empty.toAnswer'))
