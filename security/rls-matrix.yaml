@@ -283,7 +283,7 @@ tables:
   # B29 part 1a (02 §6.3.1, §5.3, §12.1, §12.2 row "trip_series (S1)"; 08 §6.3): each cell drafted by Claude from
   # the cited row of 02 §12.2 and the table's RLS line. 02 §12.2 gives ✅ to DRV and ACC: U-ACC reads S1 through
   # its standing booking SB1, which comes with series_bookings (B37, rls_series_member). Until then the driver
-  # alone. A weekly rule reveals a routine, so it is never in search (08 §6.3).
+  # alone. A weekly rule reveals a routine, so the table is never in search (08 §6.3); only the weekdays of a trip's own series travel on get_trip and search_trips (private.series_weekdays, S0-58).
   public.trip_series: # 02 §6.3.1: the driver and the series' standing passengers (private.rls_series_member)
     rls: required
     rows:

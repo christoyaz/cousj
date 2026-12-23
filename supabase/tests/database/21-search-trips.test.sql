@@ -201,9 +201,9 @@ create temp table t1 as select * from public.trips where id = 'a2800000-0000-400
 select is((select count(*)::int from r1), 1, 'T1 is found once');
 select is((select array_agg(k order by k) from r1, jsonb_object_keys(r1.v) as k),
   array['campus_id', 'departure_at', 'direction', 'driver', 'est_detour_s', 'est_pickup_eta_at', 'home_label',
-    'latest_arrival_at', 'route_fraction', 'route_parts', 'route_version', 'seats_left', 'stops', 'time_delta_s',
-    'trip_id'],
-  'the row''s keys, exactly: no driver id, owner, booking, role, badge, faculty, note or weekly rule');
+    'latest_arrival_at', 'route_fraction', 'route_parts', 'route_version', 'seats_left', 'series_weekdays', 'stops',
+    'time_delta_s', 'trip_id'],
+  'the row''s keys, exactly: no driver id, owner, booking, role, badge, faculty or note, and the weekly rule only as series_weekdays (78)');
 select is((select v -> 'driver' from r1), '{"first_name": "Karim", "last_name": "Haddad", "verified": true}'::jsonb,
   'the driver: the full name and the verified boolean only (S0-35; no id, no date of the mark)');
 select is((select row(v ->> 'direction', v ->> 'campus_id', v ->> 'seats_left', v ->> 'home_label', v ->> 'route_version',
