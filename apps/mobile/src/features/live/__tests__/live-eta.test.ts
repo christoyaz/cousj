@@ -54,6 +54,23 @@ describe('createLiveEta', () => {
     });
   });
 
+  it('waits at the drop-offs too on a trip from the campus', async () => {
+    const { eta } = setup([
+      [1, 'dropoff', 100],
+      [2, 'destination', 200],
+    ]);
+    eta.observe(SESSION, at(33.9), false);
+    await flush();
+    expect(eta.current()).toEqual({ stops: [{ seq: 1, s: 150 }], src: 'model' });
+    const two = setup([
+      [1, 'dropoff', 100],
+      [2, 'dropoff', 200],
+    ]);
+    two.eta.observe(SESSION, at(33.9), false);
+    await flush();
+    expect(two.eta.current().stops[1]).toEqual({ seq: 2, s: 510 });
+  });
+
   it('counts down between answers and after a failed one, never below zero', async () => {
     const { eta, call, clock } = setup();
     eta.observe(SESSION, at(33.9), false);

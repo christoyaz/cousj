@@ -1,5 +1,6 @@
 // B38b, the driver's arrival times (04 §5.6): every 60 s or 500 m the sharing task asks eta-live for the legs still
-// ahead, and turns them into `eta.stops` and `eta.campus_s`: legs × factor + a dwell for each pickup before the stop.
+// ahead, and turns them into `eta.stops` and `eta.campus_s`: legs × factor + a dwell for each pickup (from a campus, drop-off) before the
+// stop.
 // The factor is the pace observed once the car has been on the road for 5 minutes, else the server's factor for the
 // hour. Between answers, and when a call fails, the last answer is counted down. The position of the last call is
 // held in memory only, to measure the 500 m; nothing is stored or logged (08 L-1).
@@ -43,13 +44,15 @@ export interface LiveEtaEstimator {
 interface Baseline {
   at: number;
   roadS: number;
-  pickups: number;
+  waits: number;
 }
 
 const roadOf = (answer: EtaLegs): number =>
   answer.legs.reduce((sum, leg) => sum + leg.durationS, 0);
-const pickupsOf = (answer: EtaLegs): number =>
-  answer.legs.filter((leg) => leg.kind === 'pickup').length;
+/** Where the car waits: a pickup to a campus, a drop-off from one (04 §3.4; the campus and the end are no wait). */
+const waitsAt = (kind: EtaLegs['legs'][number]['kind']): boolean =>
+  kind === 'pickup' || kind === 'dropoff';
+const waitsOf = (answer: EtaLegs): number => answer.legs.filter((leg) => waitsAt(leg.kind)).length;
 
 export function createLiveEta(ports: LiveEtaPorts): LiveEtaEstimator {
   let session: string | undefined;
@@ -62,14 +65,14 @@ export function createLiveEta(ports: LiveEtaPorts): LiveEtaEstimator {
 
   function learn(legs: EtaLegs, at: number): void {
     const roadS = roadOf(legs);
-    const pickups = pickupsOf(legs);
+    const waits = waitsOf(legs);
     if (baseline === undefined) {
-      baseline = { at, roadS, pickups };
+      baseline = { at, roadS, waits };
       return;
     }
     const covered = baseline.roadS - roadS;
-    // the waits at the pickups already made are no traffic
-    const dwellMs = Math.max(0, baseline.pickups - pickups) * legs.dwellS * 1000;
+    // the waits at the stops already made are no traffic
+    const dwellMs = Math.max(0, baseline.waits - waits) * legs.dwellS * 1000;
     const elapsed = at - baseline.at;
     if (elapsed < PACE_AFTER_MS || covered < PACE_MIN_COVERED_S) return;
     const sample = Math.max(0, elapsed - dwellMs) / 1000 / covered;
@@ -133,7 +136,7 @@ export function createLiveEta(ports: LiveEtaPorts): LiveEtaEstimator {
         if (leg.kind === 'campus') eta.campus_s = s;
         else if (leg.kind !== 'destination' && leg.seq !== null)
           eta.stops.push({ seq: leg.seq, s });
-        if (leg.kind === 'pickup') waits += 1;
+        if (waitsAt(leg.kind)) waits += 1;
       }
       return eta;
     },
