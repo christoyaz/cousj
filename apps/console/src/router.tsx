@@ -96,6 +96,12 @@ export function createRoutes(appEnv: AppEnv): RouteObject[] {
       lazy: async () => ({ Component: (await import('./pages/login/LoginPage')).LoginPage }),
     },
     {
+      path: '/no-access',
+      lazy: async () => ({
+        Component: (await import('./pages/no-access/NoAccessPage')).NoAccessPage,
+      }),
+    },
+    {
       path: '/auth/callback',
       lazy: async () => ({
         Component: (await import('./pages/auth-callback/AuthCallbackPage')).AuthCallbackPage,
