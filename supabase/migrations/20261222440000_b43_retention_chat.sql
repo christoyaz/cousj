@@ -71,3 +71,42 @@ begin
 end;
 $$;
 revoke all on function private.job_privacy_retention(timestamptz) from public, anon, authenticated, service_role;
+
+-- 02 §6.5.1: a chat's dates are "re-fixed by the steps that move a trip's end". They were set once, from the
+-- booking's window snapshot, so a trip moved by a time edit kept the old dates and this job would delete its chat
+-- early. One trigger on trips covers every writer of the window (the driver's edit, dst-reanchor, a later step).
+-- An open thread closes and is purged relative to the trip's window; a closed one (cancel, block, moderation) keeps
+-- the instant it closed, never after its purge date.
+create function private.refix_conversations(p_trip uuid) returns void
+language sql security definer set search_path = ''
+as $$
+  update public.conversations as c
+  set read_only_at = case when c.closed_reason is null
+        then least(d.read_only, d.purge)
+        else least(c.read_only_at, d.purge) end,
+      purge_after = d.purge
+  from (select t.window_end_at + make_interval(hours => (private.setting('chat.read_only_after_trip') #>> '{}')::int)
+          as read_only,
+        t.window_end_at + make_interval(days => (private.setting('chat.purge_after_trip') #>> '{}')::int) as purge
+      from public.trips as t where t.id = p_trip) as d
+  where c.trip_id = p_trip
+$$;
+revoke all on function private.refix_conversations(uuid) from public, anon, authenticated, service_role;
+
+create function private.follow_trip_window() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform private.refix_conversations(new.id);
+  return null;
+end;
+$$;
+revoke all on function private.follow_trip_window() from public, anon, authenticated, service_role;
+create trigger trips_refix_conversations after update on public.trips
+  for each row when (old.window_end_at is distinct from new.window_end_at)
+  execute function private.follow_trip_window();
+
+-- Rows already wrong: a thread whose booking still holds a window the trip has since left.
+select private.refix_conversations(t.id) from public.trips as t
+where exists (select 1 from public.conversations as c join public.bookings as b on b.id = c.booking_id
+  where c.trip_id = t.id and b.window_end_at is distinct from t.window_end_at);
