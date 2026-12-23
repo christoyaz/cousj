@@ -358,6 +358,19 @@ rpcs:
       unknown_report: not_found
       caller_is_a_party: not_found # the reporter, the target, the driver or a passenger of the trip (06 R-11)
       entity_other_than_report: invalid_input
+  admin_list_audit: # B20 (06 §9.11): the whole trail, admins only; 08: the read itself is audited
+    call: 'public.admin_list_audit()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      caller_is_a_party: left out or withheld # 06 R-11: their reports, contests, block cancellations and sanctions
+    audit: audit.view
   # B40 part 2 (06 §9.3, §5.3; 03 §3.17): take/release and dismiss (escalate and reopen follow). The calls act on the fixture
   # report RP1 (in_review, taken by MOD, filed by U-ACC about U-DRV). The rules rows are proven by 53-report-triage.test.sql.
   admin_assign_report: # a moderator takes an open report or releases their own; an admin assigns anyone
@@ -684,6 +697,44 @@ rpcs:
     others: '42501'
     rules:
       another_members_export: not_found
+      account_deleting: account_inactive
+  # B43 part 5a (03 §3.18, §4.10; 08 §20.11; Christo's decision of 23 Dec 2026): drafted by Claude from those rows. The
+  # deletion is the member's own right, so every member state may ask (03 §1.2: suspended and banned members keep their
+  # privacy rights), after a fresh sign-in; an account already being deleted is refused. The rules rows are proven by the
+  # hand-written supabase/tests/database/80-account-deletion-request.test.sql.
+  request_account_deletion: # 03 §3.18: ends what the member has ahead, keeps a trip in progress, signs out, schedules
+    call: 'public.request_account_deletion()'
+    allow: [
+        U-DRV,
+        U-ACC,
+        U-REQ,
+        U-INV,
+        U-PIN,
+        U-UNR,
+        U-BLK,
+        U-SUS,
+        U-PAST,
+        U-CXL,
+        U-NEW,
+        U-BAN,
+        MOD,
+      ] # every member but the fixtures' only admin; needs a sign-in younger than wallet.step_up_max_age (reauth_required otherwise)
+    deny:
+      anon: '42501'
+      svc: '42501' # 03 §1.1: service_role calls svc.* only
+    others: PT409 # ADM is the only admin who can act in the fixtures (06 §9: at least one must stay)
+    rules:
+      a_sign_in_older_than_the_step_up_age: reauth_required
+      the_last_admin_who_can_act: last_admin
+      account_deleting: account_inactive
+  get_deletion_blockers: # 03 §4.10: a trip in progress and an open dispute, with the action that clears each
+    call: 'public.get_deletion_blockers()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
       account_deleting: account_inactive
   # B25 (03 §1.2, §4.8; 05 M43, §7.2 ['counts'], §8; 02 §6.6.1): drafted by Claude from those rows and from
   # B13a's public.notifications row of rls-matrix.yaml (own rows, in any account state), the technical cells
@@ -2074,6 +2125,10 @@ private:
     # B43 part 7, 03 §6, 02 §10.1: the nightly privacy-retention job and its sub-steps (each takes the clock).
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
+    - private.job_retention_chat(timestamp with time zone)
+    - private.job_pseudonymise_history(timestamp with time zone)
+    - private.refix_conversations(uuid)
+    - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
@@ -2265,6 +2320,12 @@ private:
     - private.suspend_effects(uuid, timestamp with time zone, timestamp with time zone) # a suspension's effects on rides, series, live sharing and the account
     - private.recompute_account_status(uuid, timestamp with time zone) # 02 §6.7.3 status rule, from the unlifted suspensions
     - private.moderation_cancel_trip(uuid, timestamp with time zone) # TR-5 for moderation: the trip, its seats and requests
+    - private.deletion_due_at(timestamp with time zone) # B43: a scheduled deletion's latest completion, request plus ten days
+    - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
+    - private.running_trips(uuid) # B43: the trips a scheduled deletion keeps (in progress, or boarding with someone on board)
+    - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
+    - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
+    - private.deletion_effects(uuid, timestamp with time zone) # B43: what a scheduled deletion ends at once (trips, seats, requests, pins, series)
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
     - private.sanction_involved(uuid, uuid, timestamp with time zone) # 06 §5.3: a report filed or a trip shared with the target
     - private.sanction_notify(text, uuid, jsonb, text) # a notice sent as the system's own (no acting member)
@@ -2296,6 +2357,7 @@ private:
     - private.campus_point(jsonb)
     - private.campus_outline(jsonb)
     - private.legal_document_json(legal_documents) # B45: the console list's row, no body
+    - private.legal_publish_diff(public.legal_documents)
     - private.publish_legal_document(uuid, text, text, text, text, text) # B45: the publish, also for a migration
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:
