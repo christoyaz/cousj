@@ -14,11 +14,18 @@ import {
   type ViewPadding,
 } from '@maplibre/maplibre-react-native';
 import type { CampusPoint } from '@cousj/api-client';
-import { useMemo, type Ref } from 'react';
+import { useImperativeHandle, useMemo, useRef, type Ref } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, type NativeSyntheticEvent } from 'react-native';
 import { useAppTheme } from '../theme/theme';
 import { useTopOffset } from '../ui/RibbonFrame';
 import { CAMPUS_LABEL_LAYER_ID, campusChipLayer } from './chip-layers';
+import {
+  CLUSTER_LAYER_IDS,
+  CLUSTER_SOURCE_OPTIONS,
+  clusterLayers,
+  type ClusterWords,
+} from './cluster-layers';
 import { CousjMap, type CousjMapHandle } from './CousjMap';
 import { fitFrame, type HomeFocus } from './home-frame';
 import { MARKER_IMAGES } from './marker-images';
@@ -27,6 +34,10 @@ import type { MapUrls } from './map-style';
 import { ROUTE_LAYER_IDS, routeBounds, routeLayerStyles } from './route-layers';
 
 const CAMPUS_LAYERS = ROUTE_LAYER_IDS.filter((id) => id.startsWith('cousj-campus-'));
+
+/** Past the last clustered zoom (14), so a tap on a cluster shows each pin. */
+const UNCLUSTERED_ZOOM = 15;
+const ALONE = ['!', ['has', 'point_count']] as const;
 
 export interface CampusesMapProps {
   campuses: readonly CampusPoint[];
@@ -69,9 +80,9 @@ export function CampusesMap({
   const data = useMemo(
     () => ({
       type: 'FeatureCollection' as const,
-      features: campuses.map((c) => ({
+      features: campuses.map((c, i) => ({
         type: 'Feature' as const,
-        properties: { id: c.id, code: c.code, name: c.shortName },
+        properties: { id: c.id, code: c.code, name: c.shortName, bit: 2 ** i },
         geometry: { type: 'Point' as const, coordinates: [c.at.lng, c.at.lat] },
       })),
     }),
@@ -79,6 +90,29 @@ export function CampusesMap({
   );
   const { width, height: windowHeight, fontScale } = useWindowDimensions();
   const labelStyle = useMemo(() => campusChipLayer(theme.map, fontScale), [theme.map, fontScale]);
+  const { t } = useTranslation();
+  const clusters = useMemo(() => {
+    const words: ClusterWords = (count, codes) =>
+      codes === null
+        ? t('map.chip.clusterMany', { count })
+        : t('map.chip.cluster', { count, codes });
+    return clusterLayers(
+      theme.map,
+      campuses.map((c) => c.code),
+      words,
+      fontScale,
+    );
+  }, [campuses, theme.map, fontScale, t]);
+  const camera = useRef<CousjMapHandle>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      easeTo: (center, zoom) => camera.current?.easeTo(center, zoom),
+      zoomBy: (delta) => camera.current?.zoomBy(delta),
+      locate: () => camera.current?.locate() ?? Promise.resolve({ kind: 'declined' } as const),
+    }),
+    [],
+  );
   // One campus is a box with no size: the map centres on it at its default zoom instead.
   const height = windowHeight - useTopOffset(); // the ribbon's head is above the map's page
   // A focus frames the member's rounded area with its campus, zoom 9 to 13; none frames every campus.
@@ -96,7 +130,7 @@ export function CampusesMap({
   const first = frame?.center ?? campuses[0]?.at ?? { lat: 33.89, lng: 35.5 };
   return (
     <CousjMap
-      ref={ref}
+      ref={camera}
       center={first}
       {...(frame ? { zoom: frame.zoom } : {})}
       bounds={bounds}
@@ -112,16 +146,32 @@ export function CampusesMap({
       <GeoJSONSource
         id="cousj-campus"
         data={data}
+        // The source's types want their own expression tuples; cluster-layers.test.ts checks the words.
+        {...(CLUSTER_SOURCE_OPTIONS as unknown as object)}
         onPress={(event: NativeSyntheticEvent<PressEventWithFeatures>) => {
-          const id: unknown = event.nativeEvent.features[0]?.properties?.id;
+          const feature = event.nativeEvent.features[0];
+          const id: unknown = feature?.properties?.id;
           if (typeof id === 'string') onSelect(id);
+          else if (feature?.properties?.point_count && feature.geometry.type === 'Point') {
+            const [lng, lat] = feature.geometry.coordinates as [number, number];
+            camera.current?.easeTo({ lat, lng }, UNCLUSTERED_ZOOM);
+          }
         }}
       >
-        <Layer {...(labelStyle as unknown as LayerProps)} id={CAMPUS_LABEL_LAYER_ID} />
+        <Layer
+          {...({ ...labelStyle, filter: ALONE } as unknown as LayerProps)}
+          id={CAMPUS_LABEL_LAYER_ID}
+        />
         {CAMPUS_LAYERS.map((id) => (
           // The style is plain data checked by route-layers.test.ts; MapLibre's types want its own expression tuples.
-          <Layer key={id} {...(styles[id] as unknown as LayerProps)} id={id} />
+          <Layer
+            key={id}
+            {...({ ...styles[id], filter: ALONE } as unknown as LayerProps)}
+            id={id}
+          />
         ))}
+        <Layer {...(clusters.pin as unknown as LayerProps)} id={CLUSTER_LAYER_IDS.pin} />
+        <Layer {...(clusters.chip as unknown as LayerProps)} id={CLUSTER_LAYER_IDS.chip} />
       </GeoJSONSource>
     </CousjMap>
   );

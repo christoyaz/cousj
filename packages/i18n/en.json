@@ -2028,6 +2028,8 @@
   "map.attribution.a11yHint": "Opens the map data licence in your browser",
   "map.chip.by": "by {{time}}",
   "map.chip.campusBy": "{{code}} by {{time}}",
+  "map.chip.cluster": "{{count}} campuses · {{codes}}",
+  "map.chip.clusterMany": "{{count}} campuses",
   "map.chip.leaves": "Leaves {{code}} {{time}}",
   "map.chip.pickup": "Pickup {{time}}",
   "map.chip.rider": "{{name}} · {{time}}",
