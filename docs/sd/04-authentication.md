@@ -1,5 +1,110 @@
 # 04 · Authentication
 
 > Sources: 08 §24 (chapter 4); 08 §5. Written at: B51 (core), B106 (complete).
+>
+> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
 
-TODO(docs): Entra single-tenant, the claims contract, hooks, PKCE, tokens on the device, session rules, step-up, leavers, tenant-confusion controls.
+## Identity provider
+
+There is one way in: OpenID Connect single sign-on. E-mail and password, phone, one-time code, magic link, anonymous sign-in and manual identity linking are off (`infra/compose/docker-compose.cousj.yml`, `supabase/config.toml`). `tools/keycloak/gotrue.int.test.ts` shows e-mail sign-up, anonymous sign-in and one-time codes refused on the local stack.
+
+| Environment        | Provider                                                               |
+| ------------------ | ---------------------------------------------------------------------- |
+| local, CI, staging | Keycloak realm `usj-dev`, fictitious users                             |
+| production         | Microsoft Entra ID, **single tenant** (USJ). Designed; never connected |
+
+No real USJ account or tenant has been used. The Entra path is covered by test fixtures shaped like Entra claims, not by a real Entra sign-in. The app registration in USJ's directory is STI's to create.
+
+The design also asks for an automated check of the live Auth settings against this table. **It is not built** (step B16): `security/config-check.ts` only checks that test-only database objects are absent. `infra/scripts/preflight.sh` does refuse a production configuration that enables Keycloak or allows a provider other than `azure`.
+
+## Claims contract
+
+| Claim                       | Use                                                                   |
+| --------------------------- | --------------------------------------------------------------------- |
+| `tid`                       | Tenant gate; half of the identity key                                 |
+| `oid`                       | Other half of the identity key                                        |
+| `acct`                      | Must be 0 (member); a guest is refused                                |
+| `xms_edov`                  | Must be true (verified e-mail domain)                                 |
+| e-mail domain               | Allow-list, checked when the account is created and first provisioned |
+| name, given and family name | Display name, not editable by the member                              |
+| `roles`                     | Member role for console totals only; grants nothing                   |
+
+Scopes requested: `openid profile email`. No Microsoft Graph permission and no `offline_access`. Authorization never reads the e-mail, domain or user-editable metadata.
+
+## The two hooks
+
+Both are database functions that only the Auth service may execute, and both refuse on any error (`supabase/migrations/20261112090000_b09_identity_roles_hooks.sql`).
+
+**Before User Created** decides whether an account may exist.
+
+| Rule  | Check                                        | State                                                                           |
+| ----- | -------------------------------------------- | ------------------------------------------------------------------------------- |
+| B1    | Provider allowed in this environment         | Built                                                                           |
+| B2    | No more than one identity                    | Built                                                                           |
+| B3–B5 | Tenant allowed; object id valid; not a guest | Built                                                                           |
+| B6–B7 | Allowed e-mail domain; verified domain       | Built                                                                           |
+| B8    | Identity not under an active ban             | **Not built**: the ban hash is stored, the hook does not read it yet (step B40) |
+| B9    | No other account already holds this identity | Built                                                                           |
+
+At this stage the provider's claims arrive in the event's user metadata, before any member could have edited them; every later token re-reads them from the stored identity.
+
+**Custom Access Token** runs on every token, refreshes included: exactly one identity of an allowed provider; tenant, object id and member flag again; on first login, the domain checks again and then provisioning, otherwise the stored link must match; the session is at most 30 days old; no token for an account being deleted; the time of an identity-provider sign-in is recorded. It adds `app_status` and `app_priv` for the interface only: the database reads roles live.
+
+Tests: `supabase/tests/hooks/`, `tools/keycloak/hooks.int.test.ts`. The allow-lists are database settings set by `infra/scripts/deploy.sh` (and by `tools/keycloak/auth-gucs.ts` locally); an empty list allows nothing.
+
+## Sign-in flow and PKCE
+
+1. The app has one sign-in action. It opens the system browser's authentication session, never a web view.
+2. Authorization code with PKCE (S256); the verifier stays in the app's encrypted storage.
+3. The callback is read for `code` or `error` only (`packages/schemas/src/auth-callback.ts`); a wrong verifier is refused.
+4. A refused account gets one generic message with no reason.
+
+Redirect addresses are exact values with a different scheme per build. Claimed HTTPS links on a USJ domain are a production step that is not built. The console uses the same PKCE flow (`apps/console/src/auth/AuthProvider.tsx`), but its sign-in, callback, second-factor and no-access **pages are not built** (step B19).
+
+## Tokens on the device
+
+| Where   | What is done                                                                                                                                                                      |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App     | Session encrypted with AES; the key is in the platform secure store (this device only, when unlocked); ciphertext in app storage (`large-secure-store.ts`). Android backup is off |
+| Console | Session in memory only; only the PKCE verifier goes to session storage (`consoleAuthStorage.ts`)                                                                                  |
+| Both    | The identity provider's own tokens are removed before storage (tests in both apps)                                                                                                |
+
+These are proven by unit tests. No inspection of a real device is recorded.
+
+## Session rules
+
+| Rule                   | Value and enforcement                                                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Access token           | 1 hour                                                                                                                                                                  |
+| Refresh token          | Rotated, 10-second reuse window                                                                                                                                         |
+| Absolute session       | 30 days: the token hook, plus the Auth time-box on the deployed stack                                                                                                   |
+| Staff calls            | A sign-in in that session within 8 hours, checked by the server (`private.require_staff`)                                                                               |
+| Console idle timeout   | **Not built** (designed: 15 minutes)                                                                                                                                    |
+| Sign out               | Ends the session on this phone, stops position sharing, unregisters the push token and asks the server to end that session, on a best-effort basis (`sign-out-here.ts`) |
+| Sign out everywhere    | **Not built**                                                                                                                                                           |
+| End on suspension, ban | **Not built**: the account is refused by the functions, but its sessions are not ended                                                                                  |
+
+**Shared phones.** Signing out does not end the identity provider's own session in the phone's browser. A function that also opens the test server's logout page exists and is tested, but no screen calls it yet (step B08b). Sign out should not be relied on to protect a shared phone.
+
+## Step-up
+
+Sensitive staff actions (granting or removing roles, bans and lifting them, wallet and `auth.*` settings) need a sign-in of the current session that is at most 10 minutes old (`private.assert_recent_sso`). The check measures the time of the last identity-provider sign-in. Forcing the provider to ask for the password again is **not built** (step B19), and member step-up before account deletion or withdrawal waits for those features.
+
+Staff also need a second factor: the server requires an `aal2` session unless the database owner turns the setting off. The enrolment page is not built.
+
+## Leavers
+
+When USJ disables an account, the identity provider refuses the next sign-in; the 30-day limit forces one. There is no directory synchronisation.
+
+## Tenant confusion and account linking
+
+| Risk                                 | Control                                                            |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| Look-alike tenant or domain          | Tenant id pinned in both hooks; domain allow-list                  |
+| Guest in the USJ tenant              | `acct` must be 0                                                   |
+| Token grant that skips the code flow | The app does not use it; the token hook re-checks tenant           |
+| Two identities merged by e-mail      | Refused: exactly one identity, matching the stored link            |
+| E-mail changed                       | Account keyed on tenant and object id                              |
+| New app registration in production   | Would lock members out: keep the client id, rotate only the secret |
+
+TODO(docs): console sign-in pages, MFA enrolment and timeouts, B19; a real Entra sign-in once STI registers the app.
