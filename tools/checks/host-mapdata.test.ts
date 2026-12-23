@@ -737,7 +737,10 @@ describe('deploy.sh mapdata graph', () => {
     ],
     [
       'a link',
-      [...graph('20261222').slice(1), { name: GRAPH_FILES[0]!, type: '2', link: '/etc/shadow' }],
+      [
+        ...graph('20261222').slice(1),
+        { name: GRAPH_FILES[0] ?? '', type: '2', link: '/etc/shadow' },
+      ],
       /not a plain file/,
     ],
     ['another date inside', graph('20261221'), /dataset\.txt/],
