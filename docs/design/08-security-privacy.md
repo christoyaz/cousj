@@ -500,7 +500,7 @@ Where provisioning should live (C3 in the hook, or a trigger on `auth.identities
 | Absolute session (mobile) | 30 days, then SSO again (silent if the Entra session is still valid) | Timebox `GOTRUE_SESSIONS_TIMEBOX=720h` (self-hosted in every deployed environment, section 01 §6.2) |
 | Console | in-memory session; idle logout after 15 min and an absolute limit of 8 h (section 06 §4.4, which owns these values); every admin RPC requires an SSO in the same session within 8 h (`private.assert_recent_sso(interval '8 hours')`, called by `private.require_staff`) | client + server |
 | Realtime | disconnects at token expiry unless the client calls `realtime.setAuth(newToken)` [V, 09 §1.4] | Realtime |
-| Suspension | RPCs refuse at once (live `account_status` check); sessions ended by `svc.end_user_sessions(user_id)` (deletes the user's `auth.sessions` rows, so the next refresh fails) [I] | moderation RPC |
+| Suspension | RPCs refuse at once (live `account_status` check); sessions ended by `private.end_user_sessions(user_id)` inside the sanction's transaction (deletes the user's `auth.sessions` rows, so the next refresh fails; *as built Wed 23 Dec 2026, B40; first written as `svc.end_user_sessions`*) | moderation RPC |
 | Ban | as suspension; the member keeps a restricted session only for export, deletion and money withdrawal [03-domain-logic §1.2] | RPCs |
 | Deletion | all sessions and the auth user deleted | `delete-my-account` |
 | Documentation | ASVS 7.1.1: these values and their reasons appear in dossier §4 | — |
