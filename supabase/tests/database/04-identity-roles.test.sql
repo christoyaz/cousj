@@ -7,6 +7,10 @@
 begin;
 select plan(166);
 
+-- A filled database (the demo seed, int:test or idp:test residue) may hold its own admin, and the "only active
+-- admin" checks below are about this test's: the other roles go, inside this rolled-back transaction.
+delete from public.user_roles;
+
 -- Fictitious members (02 §14.2): .test domains, the realm's fake tenant, fixed ids.
 create function pg_temp.member(
   p_id uuid,

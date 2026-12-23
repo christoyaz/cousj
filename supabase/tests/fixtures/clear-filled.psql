@@ -1,0 +1,47 @@
+-- Included (\ir) inside a test's own transaction, so it is rolled back with it. Not a .sql file: pg_prove must not
+-- run it on its own.
+--
+-- A filled database (the demo seed, or what int:test and idp:test leave) holds rows that block that delete (a
+-- trip must keep its driver, a booking its trip) or that the tests would count as their own, so they are emptied
+-- first: every table of public, private and svc but the reference ones a reset fills (the places stay empty there:
+-- only the demo seed fills them), and realtime.messages. The demo seed also shortens the delays of the `demo`
+-- profile: they go back to the migrations' values (supabase/seed/demo-rides.json names the keys). `replica` skips
+-- the append-only triggers and the foreign keys for these statements only; the role is `origin` again before the
+-- delete of the accounts. On a freshly reset database these tables are empty and the profile is `standard`, so
+-- nothing changes there, and the defaults the tests read are still the migrations' own.
+do $clear$
+declare
+  v_table text;
+begin
+  set local session_replication_role = replica;
+  for v_table in
+    select format('%I.%I', schemaname, tablename)
+    from pg_catalog.pg_tables
+    where schemaname in ('public', 'private', 'svc')
+      and format('%s.%s', schemaname, tablename) <> all (array[
+        'public.app_settings', 'public.campuses', 'public.faculties', 'public.holidays', 'public.legal_documents'
+      ])
+  loop
+    execute 'delete from ' || v_table;
+  end loop;
+  delete from realtime.messages;
+  if (select value from public.app_settings where key = 'profile') = '"demo"'::jsonb then
+    update public.app_settings as s set value = d.value
+    from (values
+      ('profile', '"standard"'::jsonb),
+      ('trip.publish_min_lead', '30'),
+      ('trip.min_lead', '15'),
+      ('request.expiry_before_departure', '15'),
+      ('release.t2_window', '1440'),
+      ('release.t1_window', '60'),
+      ('trip.arrival_reminder_after', '30'),
+      ('noshow.absent_after_pickup', '5'),
+      ('noshow.driver_report_after_pickup', '15'),
+      ('contest.window', '1440'),
+      ('trip.auto_close_after', '120')
+    ) as d(key, value)
+    where s.key = d.key;
+  end if;
+  set local session_replication_role = origin;
+end
+$clear$;

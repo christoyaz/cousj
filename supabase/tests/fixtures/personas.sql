@@ -12,6 +12,8 @@
 
 -- The idp suite signs the same fictitious personas in on the local database (B09): their live accounts are
 -- removed first, inside this rolled-back transaction.
+-- A filled database holds rows that block that delete or that the tests would count as their own.
+\ir clear-filled.psql
 delete from auth.users;
 
 -- code, username, first name, last name, badge, e-mail, account id (= sub), oid, tid, state, SSO session,
@@ -465,7 +467,8 @@ insert into private.canary (id, note) values (1, 'the canary row') on conflict (
 \else
 select plan(1);
 select is(
-  (select count(*)::int from auth.users where id::text like '5b000000-0000-4000-8000-%'),
+  -- The demo seed signs the same personas up under the same ids, with GoTrue's instance id; the fixture sets none.
+  (select count(*)::int from auth.users where id::text like '5b000000-0000-4000-8000-%' and instance_id is null),
   0,
   'no persona account of the fixtures persists outside a test transaction (B10)'
 );

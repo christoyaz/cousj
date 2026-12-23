@@ -10,6 +10,7 @@ select plan(39);
 
 -- Independent of the live stack: the idp suite signs the same fictitious personas in on this database, so
 -- their accounts are removed first, inside this rolled-back transaction (B09 review of the local loop).
+\ir ../fixtures/clear-filled.psql
 delete from auth.users;
 
 -- The local profile (08 §5.1, 01 §8.1): keycloak, the realm's fake tenant, both demo domains.

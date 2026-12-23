@@ -9,6 +9,7 @@ select plan(64);
 
 -- Independent of the live stack: the idp suite signs the same fictitious personas in on this database, so
 -- their accounts are removed first, inside this rolled-back transaction (B09 review of the local loop).
+\ir ../fixtures/clear-filled.psql
 delete from auth.users;
 
 select set_config('app.auth_allowed_providers', 'keycloak,azure', true);

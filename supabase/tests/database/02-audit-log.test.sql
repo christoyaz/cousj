@@ -29,15 +29,17 @@ select ok(not has_table_privilege('authenticated', 'private.audit_log', 'select,
 select ok(not has_table_privilege('service_role', 'private.audit_log', 'select, insert, update, delete, truncate'), 'service_role has no privilege on audit_log');
 select ok(not has_function_privilege('authenticated', 'private.audit(uuid, text, text, text, jsonb, text)', 'execute'), 'no client role may call private.audit');
 
--- private.audit(): the actor kind, the reason, the chain.
+-- private.audit(): the actor kind, the reason, the chain. A filled database already holds rows, so "the first row
+-- this test writes" is the first one after the newest id so far (0 on an empty log).
+select coalesce(max(id), 0) as audit_before from private.audit_log \gset
 select lives_ok($$select private.audit(null, 'settings.update', 'app_settings', 'auth.provider', '{"value":["keycloak","azure"]}', 'staging demo')$$, 'audit writes a system row');
 select lives_ok($$select private.audit('00000000-0000-4000-8000-000000000001', 'consent.grant', 'consents', '1', '{}', null)$$, 'audit writes a member row');
-select is((select actor_kind::text from private.audit_log order by id limit 1), 'system', 'a null actor is the system');
+select is((select actor_kind::text from private.audit_log where id > :audit_before order by id limit 1), 'system', 'a null actor is the system');
 select is((select actor_kind::text from private.audit_log order by id desc limit 1), 'member', 'an actor is a member until roles exist (B09)');
 select is((select prev_hash from private.audit_log order by id limit 1), decode(repeat('00', 32), 'hex'), 'the first row links to the genesis hash');
 select is(
   (select prev_hash from private.audit_log order by id desc limit 1),
-  (select row_hash from private.audit_log order by id limit 1),
+  (select row_hash from private.audit_log where id > :audit_before order by id limit 1),
   'each row links to the row before it'
 );
 select is((select count(*)::int from private.verify_audit_chain()), 0, 'the chain verifies');
