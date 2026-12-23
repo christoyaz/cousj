@@ -99,8 +99,9 @@ revoke all on function private.cancel_trip_core(uuid, uuid, public.cancel_reason
 -- SE-2 and SE-4 with p_cancel_materialised: TR-5 on each of the series' occurrences not yet departed (before
 -- p_before when the pause has an end date; a detached one is still the series' date). The caller holds the series
 -- lock. Everything the cancels touch is locked before the first one, in 03 §1.8's order across all the trips: the
--- trips (3), every passenger and requester (4), the pending requests (5), the live bookings (6). Locking trip by trip
--- deadlocked with a requester's block_user. A late occurrence without the ack or a reason rolls the whole call back.
+-- trips (3), their passengers (4), the pending requests (5), the live bookings (6). Locking trip by trip deadlocked
+-- with a requester's block_user. Requesters' user locks are not taken, as cancel_trip takes none: with them this
+-- deadlocked with a requester's own suspension. A late occurrence without the ack or a reason rolls the call back.
 create function private.cancel_series_trips(p_series uuid, p_driver uuid, p_before date,
   p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_now timestamptz) returns jsonb
 language plpgsql volatile set search_path = ''
@@ -120,10 +121,8 @@ begin
       and (p_before is null or t.occurrence_date < p_before)
     order by t.id for update) as l;
   for v_who in
-    select b.passenger_id from public.bookings as b
+    select distinct b.passenger_id from public.bookings as b
     where b.trip_id = any (v_ids) and b.status in ('confirmed', 'boarded') and b.passenger_id is not null
-    union
-    select r.passenger_id from public.ride_requests as r where r.trip_id = any (v_ids) and r.status = 'pending'
     order by 1
   loop
     perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_who));

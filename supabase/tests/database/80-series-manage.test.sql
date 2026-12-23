@@ -6,6 +6,8 @@ begin;
 \ir ../fixtures/personas.sql
 select plan(39);
 set local search_path = "$user", public, extensions;
+-- The trips sit days ahead and are dated in Beirut: count the days there too, across a clock change.
+set local timezone = 'Asia/Beirut';
 
 create function pg_temp.uid(p_code text) returns uuid
 language sql stable as $$ select p.user_id from tests.personas as p where p.code = p_code $$;
