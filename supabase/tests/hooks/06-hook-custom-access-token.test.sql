@@ -5,7 +5,7 @@
 -- (08 §5.6). The identities are as GoTrue stores them (auth.identities.identity_data). Fictitious data only.
 -- Rolled back.
 begin;
-select plan(57);
+select plan(62);
 
 -- Independent of the live stack: the idp suite signs the same fictitious personas in on this database, so
 -- their accounts are removed first, inside this rolled-back transaction (B09 review of the local loop).
@@ -268,6 +268,24 @@ select ok(
   and not has_function_privilege('service_role', 'private.hook_custom_access_token(jsonb)', 'execute'),
   'only supabase_auth_admin may execute the Custom Access Token hook'
 );
+
+-- B8 again at the first provisioning (08 §5.5 C3): the Before User Created hook decides whether an account
+-- exists before GoTrue creates it, so a deletion between the two can create one the hook never saw.
+select vault.create_secret('fictitious-test-key-b40-c3', 'ban_hash_key', 'B8 pgTAP only; rolled back');
+insert into private.banned_subjects (subject_hash, action_id)
+values (private.subject_hash('11111111-1111-4111-8111-111111111111', '0d000000-0000-4000-8000-000000000300'), gen_random_uuid());
+select pg_temp.auth_user(30, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{custom_claims,oid}', '"0d000000-0000-4000-8000-000000000300"'));
+select ok(pg_temp.refused(pg_temp.cat(30)), 'C3/B8: a banned identity is not provisioned');
+select is((select count(*)::int from public.profiles where id = pg_temp.uid(30))
+  + (select count(*)::int from private.identity_links where user_id = pg_temp.uid(30)), 0, 'C3/B8: no profile and no link are written');
+select pg_temp.auth_user(31, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{custom_claims,oid}', '"0d000000-0000-4000-8000-000000000301"'));
+select is((select a -> 'claims' ->> 'app_status' from pg_temp.cat(31) as a), 'active', 'C3/B8: another person is still provisioned');
+-- A ban stands and the key is gone: nobody new is provisioned, members who have an account go on.
+delete from vault.secrets where name = 'ban_hash_key';
+select pg_temp.auth_user(32, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{custom_claims,oid}', '"0d000000-0000-4000-8000-000000000302"'));
+select ok(pg_temp.refused(pg_temp.cat(32)), 'C3/B8: a ban without ban_hash_key provisions nobody');
+select is((select a -> 'claims' ->> 'app_status' from pg_temp.cat(31, 'token_refresh') as a), 'active', 'C3/B8: an existing account needs no key');
+delete from private.banned_subjects;
 
 select * from finish();
 rollback;
