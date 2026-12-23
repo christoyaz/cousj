@@ -396,6 +396,29 @@ describe('races and failures', () => {
     expect(opened.map((o) => o.channel.closed)).toEqual([true, true]);
   });
 
+  it('tells the estimator of each fix it sends, and whether the car left the start zone', async () => {
+    const p = ports();
+    p.observe = jest.fn();
+    await startLiveSharing(session(), p);
+    await deliver(fixAt(33.9));
+    now = 31_000;
+    await deliver(fixAt(33.91, 10, now));
+    const observe = p.observe as jest.Mock<void, Parameters<NonNullable<LiveTaskPorts['observe']>>>;
+    expect(observe.mock.calls.map(([id, fix, moving]) => [id, fix.latitude, moving])).toEqual([
+      [SESSION, 33.9, false],
+      [SESSION, 33.91, true],
+    ]);
+  });
+
+  it('stops the estimator at once when sharing stops, before the channel closes', async () => {
+    const p = ports();
+    p.stop = jest.fn();
+    await startLiveSharing(session(), p);
+    const stopping = stopLiveSharing();
+    expect(p.stop).toHaveBeenCalledTimes(1);
+    await stopping;
+  });
+
   it('a throwing eta loses one message, not the rest of the session', async () => {
     const p = ports();
     p.eta = jest.fn(() => {
