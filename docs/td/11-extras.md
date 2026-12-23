@@ -1,5 +1,52 @@
 # 11 · The extras
 
-> Sources: the extras' designs (X1–X7, listed in 09 §10.8). Written at: each extra's mini-gate, which checks its TD section (B60, B67, B73, B77, B80, B88, B97), B105 (complete).
+> Sources: the extras' designs (X1–X7, listed in 09 §10.8). Written at: each extra's mini-gate, which checks its TD section (B60, B67, B73, B77, B80, B88, B97), B105 (complete). Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-TODO(docs): one sub-chapter per shipped extra; an extra not shipped says "designed, behind a flag, not enabled" and why.
+The brief is met by the core. The extras are planned after the core quality gate, one at a time, each behind its own `features.*` flag, which stays off until the extra's mini-gate passes (design 09 §10.8). **On main today no extra is shipped.** Each one below is _designed, behind a flag, not enabled_.
+
+## How the flags stand
+
+- The eleven extra flags are rows of `app_settings`, seeded `false` in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only: an admin cannot switch them on from the console ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)).
+- The twelfth flag, `features.live_location`, is **not an extra**. Live location is part of the core; the flag is `true` and editable, so an admin can switch sharing off.
+- X2 has no flag. The design governs it with a setting `traffic.provider`; that row does not exist yet, and the code always uses `none`.
+- Why not enabled: the extras start only after the core quality gate (B55), and none has had its design pass or mini-gate (steps B56 to B97 are all `planned` in [steps.md](../steps.md)).
+
+## X1 · Profile photo and car details
+
+Flag `features.vehicles`. Not built yet (steps B56 to B60): no vehicle tables, no photo upload, no console review queue. Design: 05 (M45 to M47), 08 §6.9, 04 §7.
+
+## X2 · Traffic provider
+
+The code always uses the `none` provider (the setting `traffic.provider` does not exist yet). Partly prepared, not built (steps B61 to B67): the Edge Functions call a provider interface, and only the `none` implementation exists ([`traffic-provider.ts`](../../supabase/functions/_shared/traffic-provider.ts), tested by `traffic-provider.test.ts`). Every ETA comes from the free model (OSRM time × time-of-day factors, [chapter 09](09-matching-maps-routing.md)). No Mapbox call is made. Design: 04 §3.6.
+
+## X3 · Fair pricing and Impact USJ
+
+Flag `features.pricing`. Not built yet (steps B68 to B73): no price tables, no seat price, no Impact USJ card. Design: 04 §7 and §8.
+
+## X4 · Double-blind ratings and reliability counts on ride cards
+
+Flag `features.ratings`. Not built yet (steps B74 to B77). The core already records reliability events such as cancellations and no-shows ([`20261215234100_b38_reliability_events.sql`](../../supabase/migrations/20261215234100_b38_reliability_events.sql)); ratings and the counts on cards are not built. Design: 03 §3.13 and §3.14.
+
+## X5 · Emergency screen (« Urgence »)
+
+Flag `features.urgence`. Not built yet (steps B78 to B80). Design: 05 M50, 03 §9.
+
+## X6 · Wallet in « MODE TEST »
+
+Flag `features.wallet`. Not built yet (steps B81 to B88): no ledger, no MockWallet provider, no wallet screen, no console page. What exists is the settings rows (`wallet.*`, `wallet.enabled = false`) and the console's money formatting component. No money moves anywhere. Design: 03 §3.19, 08 §10.
+
+## X7 · Comforts
+
+Not built yet (steps B89 to B97).
+
+| Comfort                                 | Flag                                | Design   |
+| --------------------------------------- | ----------------------------------- | -------- |
+| Instant booking                         | `features.instant_booking`          | 03 §9    |
+| Saved-search alerts                     | `features.saved_searches`           | 08 §23   |
+| Group chat                              | `features.group_chat`               | 05       |
+| Per-type notification settings          | `features.notification_preferences` | 05       |
+| Place-name search (curated places only) | `features.place_search`             | 08 §23   |
+| Admin statistics page                   | none                                | 06 §9.14 |
+| Offline trip card                       | `features.offline_card`             | 05 §9.3  |
+
+TODO(docs): one full sub-chapter for each extra that ships, at its mini-gate (B60, B67, B73, B77, B80, B88, B97).
