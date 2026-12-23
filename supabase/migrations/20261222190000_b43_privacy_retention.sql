@@ -43,6 +43,8 @@ begin
     timeout_milliseconds := 5000);
 end;
 $$;
+-- Same privileges as b13a gave it (a replace keeps them; the statement is here for the SQL conventions check).
+revoke all on function private.call_function(text) from public, anon, authenticated, service_role;
 
 -- 02 §6.1.10, §10.1: ready exports past expires_at become expired; an expired export's row is deleted 30 days
 -- after its expires_at; the SSO row of a session that has ended is deleted (02 §6.1.4: the cleanup joins
