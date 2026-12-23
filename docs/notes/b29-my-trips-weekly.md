@@ -16,6 +16,6 @@
 
 ## decisions-log
 
-| Date            | Id         | Decision                                                                                                                                                | Recorded in full |
-| --------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Wed 23 Dec 2026 | B29-WEEKLY | list_my_trips marks only the driver's row, while the series is active and the day was not edited on its own. A passenger's seat is one day's until B37. | design 05 M12    |
+| Date            | Id         | Decision                                                                                                                                                                                                | Recorded in full |
+| --------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Wed 23 Dec 2026 | B29-WEEKLY | list_my_trips marks only the driver's row, while the series is active, the day was not edited on its own and the trip is not completed, cancelled or lapsed. A passenger's seat is one day's until B37. | design 05 M12    |
