@@ -1,12 +1,79 @@
 // The console shell (design 06 §8.1, §3.3): the top bar with the product name and the environment badge,
 // the sidebar (a menu button opens it under 1024 px, Tailwind's lg) and the content area. The sidebar holds one
-// link per page that has landed (Members, Staff and roles so far); the « MODE TEST » banner, the staff member's name and Sign out come
-// with the steps that give them their data (whoami, get_public_config; B19 and later).
+// link per page that has landed, without the admin-only pages unless the caller is known to be an admin (06 §5.1; the
+// server decides again), and the two queues carry a count from admin_overview(). The « MODE TEST » banner, the staff
+// member's name and Sign out come with the steps that give them their data (B19 and later).
+import { adminOverview } from '@cousj/api-client';
+import { tk } from '@cousj/i18n';
+import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router';
+import { useConsoleClient } from '../api/client-context';
+import { unwrap } from '../api/read-failure';
+import { useStaff } from '../auth/useStaff';
 import type { AppEnv } from '../config';
 import { EnvBadge } from './EnvBadge';
+
+const POLL_MS = 60_000;
+
+const SECTIONS = [
+  { to: '/', label: tk('console.overview.title') },
+  { to: '/reports', label: tk('console.reports.title'), queue: 'reports' },
+  { to: '/contests', label: tk('console.contests.title'), queue: 'contests' },
+  { to: '/users', label: tk('console.shell.nav.users') },
+  { to: '/sanctions', label: tk('console.sanctions.title') },
+  { to: '/staff', label: tk('console.staff.title'), admin: true },
+  { to: '/rules', label: tk('console.rules.title') },
+  { to: '/settings', label: tk('console.settings.title'), admin: true },
+] as const;
+
+function Sections() {
+  const { t } = useTranslation();
+  const client = useConsoleClient();
+  const admin = useStaff()?.admin === true;
+  // The same read and key as the Overview page's all-campuses counts, so the two share one call.
+  const overview = useQuery({
+    queryKey: ['overview', null],
+    refetchInterval: POLL_MS,
+    refetchIntervalInBackground: false,
+    queryFn: async ({ signal }) => unwrap(await adminOverview(client, null, signal)),
+  });
+  const waiting = {
+    reports: overview.data?.reports.queue_total ?? 0,
+    contests: overview.data?.contests.open ?? 0,
+  };
+  return (
+    <ul className="grid gap-1 p-2">
+      {SECTIONS.filter((section) => admin || !('admin' in section)).map((section) => {
+        const count = 'queue' in section ? waiting[section.queue] : 0;
+        return (
+          <li key={section.to}>
+            <NavLink
+              to={section.to}
+              end={section.to === '/'}
+              className="flex min-h-12 items-center justify-between gap-2 rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+            >
+              {t(section.label)}
+              {count === 0 ? null : (
+                <>
+                  {' '}
+                  <span
+                    aria-hidden="true"
+                    className="rounded-full border border-border px-2 text-sm"
+                  >
+                    {count}
+                  </span>
+                  <span className="sr-only">{t('console.shell.nav.waiting', { count })}</span>
+                </>
+              )}
+            </NavLink>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function Shell({ appEnv }: { appEnv: AppEnv }) {
   const { t } = useTranslation();
@@ -36,24 +103,7 @@ export function Shell({ appEnv }: { appEnv: AppEnv }) {
           aria-label={t('console.shell.navigation')}
           className={`${menuOpen ? 'block' : 'hidden'} border-e border-border lg:block lg:min-h-screen lg:w-64`}
         >
-          <ul className="grid gap-1 p-2">
-            <li>
-              <NavLink
-                to="/users"
-                className="flex min-h-12 items-center rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
-              >
-                {t('console.shell.nav.users')}
-              </NavLink>
-            </li>
-            <li>
-              <NavLink
-                to="/staff"
-                className="flex min-h-12 items-center rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
-              >
-                {t('console.staff.title')}
-              </NavLink>
-            </li>
-          </ul>
+          <Sections />
         </nav>
         <main className="min-w-0 flex-1 p-6">
           <Outlet />
