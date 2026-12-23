@@ -159,8 +159,7 @@ export function AppBottomSheet({
     sheet.current?.snapToIndex(next);
     settle(next);
   };
-  // With a screen reader on the sheet opens at full: its list is the map's text form (05 §4.9). Given as
-  // the sheet's index, not a snap: the library drops a snap made before its first layout.
+  // With a screen reader on the sheet opens at full: its list is the map's text form (05 §4.9).
   useEffect(() => {
     let live = true;
     AccessibilityInfo.isScreenReaderEnabled().then(
@@ -189,6 +188,8 @@ export function AppBottomSheet({
   return (
     <View testID={testID} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <BottomSheet
+        // A new sheet for a new opening height: the library drops an index changed before it has mounted.
+        key={start}
         ref={sheet}
         index={start}
         snapPoints={snapPoints}
