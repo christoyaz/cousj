@@ -77,7 +77,7 @@ stateDiagram-v2
   open --> withdrawn
 ```
 
-The member side of `withdrawn` has a function (`withdraw_contest`, `39-no-shows`) and no screen.
+The member who opened a contest can take it back from the wrap-up screen (`withdraw_contest`, `39-no-shows`, `WrapUpWithdraw.test.tsx`).
 
 <!-- /hand:states -->
 
