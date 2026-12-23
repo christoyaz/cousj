@@ -148,6 +148,18 @@ describe('useNotificationsPrompt: the answers', () => {
     expect([...f.saved.keys()]).toEqual(['notif_prompt:asked']);
   });
 
+  it('still asks the phone when the note of having asked cannot be kept', async () => {
+    const f = fixtures(UNDETERMINED);
+    const { result } = await mount(f);
+    await waitFor(() => expect(result.current.visible).toBe(true));
+    f.store.set.mockRejectedValue(new Error('full'));
+    await act(async () => {
+      await result.current.turnOn();
+    });
+    expect(f.ask).toHaveBeenCalledTimes(1);
+    expect(result.current.visible).toBe(false);
+  });
+
   it('shows the sheet as busy while the phone is being asked, and a second tap asks nothing', async () => {
     const f = fixtures(UNDETERMINED);
     let finish: (value: PushOutcome) => void = () => undefined;
