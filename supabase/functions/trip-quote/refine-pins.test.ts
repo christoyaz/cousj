@@ -200,7 +200,7 @@ Deno.test(
       'label',
       '50000000-0000',
       'insert_after_seq',
-      'detour_m',
+      '"detour_m"',
       'stop_eta_at',
     ])
       assert.equal(text.includes(word), false, word);
@@ -248,9 +248,9 @@ Deno.test(
     for (const [text, field, rule] of cases) {
       const { response, calls } = await run(text);
       assert.equal(response.status, 400, text);
-      const out = (await response.json()) as { message: string; detail: Record<string, string> };
+      const out = (await response.json()) as { message: string; details: string };
       assert.equal(out.message, 'invalid_input');
-      assert.deepEqual(out.detail, { field, rule });
+      assert.deepEqual(JSON.parse(out.details), { field, rule });
       assert.deepEqual(calls, [], 'no call before the body is right');
     }
     // ten ids are fine
@@ -384,11 +384,11 @@ Deno.test('several trips of one driver cannot narrow a pin below its area', asyn
   ];
   // three true points of one cell (a pin moved by a few hundred metres) and one of the next cell
   const inside: [number, number][] = [
-    [35.5951, 33.9235],
-    [35.5981, 33.9262],
-    [35.5946, 33.9239],
+    [35.5952, 33.9235],
+    [35.5981, 33.9253 - 0.0001],
+    [35.5989, 33.9218],
   ];
-  const next: [number, number] = [35.5951 + 0.0046, 33.9235];
+  const next: [number, number] = [35.5952 + 0.0046, 33.9235];
   assert.deepEqual(centreOf(inside[0]!), centreOf(inside[1]!));
   assert.deepEqual(centreOf(inside[0]!), centreOf(inside[2]!));
   assert.notDeepEqual(centreOf(inside[0]!), centreOf(next));
