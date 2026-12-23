@@ -410,6 +410,15 @@ describe('races and failures', () => {
     ]);
   });
 
+  it('stops the estimator at once when sharing stops, before the channel closes', async () => {
+    const p = ports();
+    p.stop = jest.fn();
+    await startLiveSharing(session(), p);
+    const stopping = stopLiveSharing();
+    expect(p.stop).toHaveBeenCalledTimes(1);
+    await stopping;
+  });
+
   it('a throwing eta loses one message, not the rest of the session', async () => {
     const p = ports();
     p.eta = jest.fn(() => {

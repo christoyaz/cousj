@@ -134,4 +134,83 @@ describe('createLiveEta', () => {
     await flush();
     expect(eta.current()).toEqual({ stops: [], campus_s: 1200, src: 'model' });
   });
+
+  it('learns no pace from the wait at a pickup', async () => {
+    const legs = (first: number, campus: number): Legs => [
+      [1, 'pickup', first],
+      [null, 'campus', campus],
+    ];
+    const { eta, call, clock } = setup(legs(300, 1200));
+    eta.observe(SESSION, at(33.9), true);
+    await flush();
+    const step = async (next: Legs, lat: number) => {
+      call.mockResolvedValue(answer(next));
+      clock.now += 60_000;
+      eta.observe(SESSION, at(lat), true);
+      await flush();
+    };
+    for (let i = 1; i <= 5; i += 1) await step(legs(300 - 60 * i, 1200), 33.9 + i * 0.006);
+    for (let i = 0; i < 5; i += 1) await step(legs(0, 1200), 33.93);
+    await step([[null, 'campus', 1200]], 33.93);
+    expect(eta.current()).toEqual({ stops: [], campus_s: 1200, src: 'pace' });
+  });
+
+  it('takes one dwell off the road time when a stop was passed without standing at it', async () => {
+    const { eta, call, clock } = setup([
+      [1, 'pickup', 200],
+      [null, 'campus', 800],
+    ]);
+    eta.observe(SESSION, at(33.9), true);
+    await flush();
+    call.mockResolvedValue(answer([[null, 'campus', 600]]));
+    clock.now += 460_000;
+    eta.observe(SESSION, at(33.93), true);
+    await flush();
+    // 460 s less the 60 s wait, over 400 s of road: pace 1.0
+    expect(eta.current()).toEqual({ stops: [], campus_s: 600, src: 'pace' });
+  });
+
+  it('learns no pace before five minutes, or from less than a minute of road', async () => {
+    for (const [ms, left] of [
+      [299_000, 500],
+      [600_000, 950],
+    ] as const) {
+      const { eta, call, clock } = setup([[null, 'campus', 1000]]);
+      eta.observe(SESSION, at(33.9), true);
+      await flush();
+      call.mockResolvedValue(answer([[null, 'campus', left]]));
+      clock.now += ms;
+      eta.observe(SESSION, at(33.93), true);
+      await flush();
+      expect(eta.current().src).toBe('model');
+    }
+  });
+
+  it('drops the late answer of a session that rotated, and aborts its call', async () => {
+    const { eta, call } = setup();
+    let late: (value: ReturnType<typeof answer>) => void = () => undefined;
+    call.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    eta.observe(SESSION, at(33.9), false);
+    call.mockReturnValue(new Promise(() => undefined));
+    eta.observe('a3a00000-0000-4000-8000-000000000002', at(33.9), false);
+    expect(call.mock.calls[0]?.[1].aborted).toBe(true);
+    late(answer([[null, 'campus', 100]]));
+    await flush();
+    expect(eta.current()).toEqual({ stops: [], src: 'model' });
+  });
+
+  it('stop aborts the call in flight and forgets the times; nothing more is asked', async () => {
+    const { eta, call, clock } = setup();
+    eta.observe(SESSION, at(33.9), false);
+    await flush();
+    call.mockReturnValue(new Promise(() => undefined));
+    clock.now += 60_000;
+    eta.observe(SESSION, at(33.9), false);
+    eta.stop();
+    expect(call.mock.calls[1]?.[1].aborted).toBe(true);
+    expect(eta.current()).toEqual({ stops: [], src: 'model' });
+    clock.now += 60_000;
+    eta.observe(SESSION, at(33.9), false);
+    expect(call).toHaveBeenCalledTimes(2);
+  });
 });
