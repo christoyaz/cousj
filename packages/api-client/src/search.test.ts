@@ -71,6 +71,133 @@ const failing =
     Promise.resolve({ data: null, error, status });
 const unknownError = { code: 'unknown', params: {}, hint: null };
 
+// B30 part 2: the search-trips function first (04 §2.5), the RPC when it cannot be used.
+type Invoke = (
+  name: 'search-trips',
+  options: { body: Record<string, unknown>; signal: AbortSignal },
+) => Promise<{ data: unknown; error: unknown; response?: Response }>;
+
+function functionClient(invoke: Invoke, answer: Answer) {
+  const invoked: { name: string; body: Record<string, unknown>; signal: AbortSignal }[] = [];
+  const rpc = rpcClient(answer);
+  const client: SearchTripsClient & RecentCampusesClient = {
+    rpc: rpc.client.rpc,
+    functions: {
+      invoke: (name, options) => {
+        invoked.push({ name, ...options });
+        return invoke(name, options);
+      },
+    },
+  };
+  return { client, invoked, rpcCalls: rpc.calls };
+}
+
+describe('searchTrips through the search-trips function', () => {
+  const refinedRow = { ...row, detour_s: 240, detour_min_display: 4, breaks_promise: false };
+
+  it("sends the query as the function's body and takes the refined rows, never calling the RPC", async () => {
+    const { client, invoked, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: { mode: 'refined', results: [refinedRow] }, error: null }),
+      ok([row]),
+    );
+    const signal = new AbortController().signal;
+    const result = await searchTrips(client, query, signal);
+    expect(result.error).toBeNull();
+    expect(result.data?.[0]).toMatchObject({ tripId, detourS: 240, detourMinDisplay: 4 });
+    expect(invoked).toEqual([
+      {
+        name: 'search-trips',
+        body: {
+          direction: 'to_campus',
+          campus_id: campusId,
+          pin: { lat: 33.9561, lng: 35.6044 },
+          local_date: '2026-12-14',
+          local_time: '08:00',
+        },
+        signal,
+      },
+    ]);
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it("takes an estimates_only answer as it is: search_trips' rows, its order", async () => {
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: { mode: 'estimates_only', results: [row] }, error: null }),
+      ok([]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.data?.map((r) => r.tripId)).toEqual([tripId]);
+    expect(result.data?.[0]).not.toHaveProperty('detourS');
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a function that is not deployed (404)',
+      () =>
+        Promise.resolve({
+          data: null,
+          error: new Error('x'),
+          response: new Response('no', { status: 404 }),
+        }),
+    ],
+    [
+      'a 500',
+      () =>
+        Promise.resolve({
+          data: null,
+          error: new Error('x'),
+          response: new Response('{}', { status: 500 }),
+        }),
+    ],
+    ['a network fault', () => Promise.resolve({ data: null, error: new Error('network') })],
+    ['a rejected call', () => Promise.reject(new Error('boom'))],
+    ['a body that is text', () => Promise.resolve({ data: '<html>', error: null })],
+    [
+      'a malformed answer',
+      () => Promise.resolve({ data: { mode: 'refined', results: [{ trip_id: 1 }] }, error: null }),
+    ],
+    [
+      'a row of another campus',
+      () =>
+        Promise.resolve({
+          data: {
+            mode: 'refined',
+            results: [{ ...row, campus_id: '0d000000-0000-4000-8000-000000000002' }],
+          },
+          error: null,
+        }),
+    ],
+  ])('falls back to search_trips on %s', async (_name, invoke) => {
+    const { client, rpcCalls } = functionClient(invoke as Invoke, ok([row]));
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(result.data?.map((r) => r.tripId)).toEqual([tripId]);
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
+  it("does not fall back once the caller's signal has aborted", async () => {
+    const controller = new AbortController();
+    const { client, rpcCalls } = functionClient(
+      () => {
+        controller.abort();
+        return Promise.resolve({ data: null, error: new Error('aborted') });
+      },
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, controller.signal);
+    expect(result.data).toBeNull();
+    expect(result.error).not.toBeNull();
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it('with no functions on the client, searches as before', async () => {
+    const { client, calls } = rpcClient(ok([row]));
+    expect((await searchTrips(client, query, new AbortController().signal)).data).toHaveLength(1);
+    expect(calls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+});
+
 describe('searchTrips', () => {
   it('calls search_trips with the query as its named arguments, no limit, and parses the rows', async () => {
     const { client, calls } = rpcClient(ok([row]));
