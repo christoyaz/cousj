@@ -28,12 +28,12 @@ jest.mock('expo-router', () => ({
     return null;
   },
 }));
-const mockMap = jest.fn<undefined, [{ data: Record<string, unknown> }]>();
+const mockMap = jest.fn<undefined, [{ data: Record<string, unknown>; sheetHeight?: number }]>();
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     ...jest.requireActual<object>('../../../map'),
-    TripRouteMap: (props: { data: Record<string, unknown> }) => {
+    TripRouteMap: (props: { data: Record<string, unknown>; sheetHeight?: number }) => {
       mockMap(props);
       return <View testID="trip-route-map" />;
     },
@@ -161,6 +161,17 @@ describe('ResultsRoute (M23 wired)', () => {
       campus: { at: { lat: 33.87, lng: 35.56 }, code: 'CXA' },
     });
     expect((mockMap.mock.lastCall?.[0].data.parts as unknown[]).length).toBe(1);
+  });
+
+  it('tells the map the height the sheet rests at, so the markers stay in the open part', async () => {
+    startSearch(SEARCH);
+    const ends = [
+      { type: 'end', seq: 0, kind: 'origin', label: 'Home', point: { lat: 33.98, lng: 35.62 } },
+      { type: 'end', seq: 9, kind: 'destination', label: 'CXA', point: { lat: 33.87, lng: 35.56 } },
+    ] as const;
+    mockQuery = { status: 'ready', trips: [{ ...FIRST, stops: ends }, SECOND] };
+    await renderWithI18n(<ResultsRoute />);
+    expect(mockMap.mock.lastCall?.[0].sheetHeight).toBeGreaterThan(0);
   });
 
   it("shows the server's error with Try again", async () => {
