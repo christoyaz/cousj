@@ -53,6 +53,8 @@ export async function editQuote(
   departureAt: Date,
   osrm: Osrm,
   requestedBy: string,
+  /** `recompute` (recompute.ts) keeps every pickup's promise (DL-2); `edit` plans with none. */
+  mode: 'edit' | 'recompute' = 'edit',
 ): Promise<EditQuote> {
   const s = ctx.settings;
   const toCampus = ctx.direction === 'to_campus';
@@ -85,14 +87,14 @@ export async function editQuote(
     });
   }
 
-  // 04 §3.4: the ETA chain from the new departure, no promise to wait for.
+  // 04 §3.4: the ETA chain from the departure. An edit has no promise to wait for; a recompute waits for each (DL-2).
   const holidays = new Set(ctx.holidays);
   const after = stops.slice(1);
   const arrivals = planStopTimes(
     legs.map((l) => l.durationS),
     departureAt,
     after.map((x) => x.kind as StopKind),
-    after.map(() => null),
+    after.map((x) => (mode === 'recompute' && x.promised_at ? new Date(x.promised_at) : null)),
     {
       factors: s.tod_factors,
       sliceS: s.slice_s,
@@ -144,13 +146,13 @@ export async function editQuote(
   );
 
   const stored = {
-    mode: 'edit',
+    mode,
     trip_id: ctx.trip_id,
     route_version: ctx.route_version,
     requested_by: requestedBy,
     inputs_hash: await sha256Hex(
       JSON.stringify([
-        'edit',
+        mode,
         ctx.trip_id,
         ctx.route_version,
         departureAt.toISOString(),
