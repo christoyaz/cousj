@@ -1,16 +1,16 @@
 # b50-auth-logs-less
 
-B50: Auth logs less at sign-in. The staging stack sets `GOTRUE_LOG_LEVEL=warn` (design 01 §12, amended), `compose-guard`
-refuses an Auth service whose level is not `warn` or `error`, and a live test on the local stack proves that at `warn` a
-session refresh puts neither the member's name nor e-mail in the container log while the database's own audit rows
-(`auth.audit_log_entries`) are still written. The same refresh on the local CLI's Auth container is the control that
-does log at `info`. The deploy (compose change) follows the usual host path and is the student's to approve.
+B50: Auth's log level. The staging stack sets `GOTRUE_LOG_LEVEL=warn` (design 01 §12, amended), `compose-guard` refuses
+an Auth service whose level is not `warn` or `error`, and a live test on the local stack checks the container log of a
+session refresh at `warn` while the database's own audit rows (`auth.audit_log_entries`) are still written. The local
+CLI's Auth container, which has no knob for the level, is the control. The deploy (compose change) follows the usual
+host path and is the student's to approve.
 
 ## CHANGELOG
 
 ### Changed
 
-- B50: the sign-in server logs less, so its container log holds no member names or e-mail addresses.
+- B50: the sign-in server's log level is set to warn.
 
 ## AI-USAGE
 

@@ -66,8 +66,7 @@ services:
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
       GOTRUE_MAILER_AUTOCONFIRM: 'false'
       GOTRUE_SMS_AUTOCONFIRM: 'false'
-      # Auth logs less at sign-in (01 §12, 08 §19): at `info` its sign-in events name the member in the container log.
-      # compose-guard keeps this at warn or error; tools/pentest/log proves a sign-in leaves no name or e-mail.
+      # Auth's log level (01 §12, 08 §19): compose-guard keeps it at warn or error; tools/pentest/log checks it live.
       GOTRUE_LOG_LEVEL: warn
       # The fictitious identity provider, GoTrue's built-in keycloak provider (01 §6.2, §8.2; 08 §5.1).
       GOTRUE_EXTERNAL_KEYCLOAK_ENABLED: ${KEYCLOAK_ENABLED:-false}
