@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(19);
 set local search_path = "$user", public, extensions;
 
 -- 1. The schedule and the catalogue.
@@ -35,6 +35,10 @@ update public.trips set route_status = 'stale' where id = 'a2800000-0000-4000-80
 delete from private.job_runs where job = 'route-retry';
 select is(private.job_route_retry(now()), 1, 'a stale route wakes trip-quote (pg_net sends it after a commit; this rolls back)');
 select is((select r.error from private.job_runs as r where r.job = 'route-retry'), null, 'with no error');
+select is((select count(*) from net.http_request_queue as q where q.url = 'http://functions.test/trip-quote'), 1::bigint,
+  'the wake queued is for trip-quote, at the address in Vault');
+select is((select count(*) from net.http_request_queue as q where q.url <> 'http://functions.test/trip-quote'), 0::bigint,
+  'and for no other function');
 select is(private.job_route_retry(now() + interval '100 days'), 0, 'at a clock after the trip left there is nothing to wake for (p_now)');
 
 -- 4. A wake that cannot be queued is an error, never a quiet success.
@@ -46,7 +50,7 @@ select is((select r.error from private.job_runs as r where r.job = 'route-retry'
 -- 5. Nobody else may run it.
 select is((select count(*) from information_schema.routine_privileges as p
   where p.routine_schema = 'private' and p.routine_name = 'job_route_retry'
-    and p.grantee in ('public', 'anon', 'authenticated', 'service_role')), 0::bigint,
+    and p.grantee in ('PUBLIC', 'public', 'anon', 'authenticated', 'service_role')), 0::bigint,
   'no role but the owner may execute the job');
 
 select * from finish();

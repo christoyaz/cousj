@@ -4,7 +4,7 @@ B36 part 5c, the retry job of trip-quote's recompute sweep (03 §6 `route-retry`
 minute 8, `private.job_route_retry(now())` wakes `trip-quote` (signed wake, no member token) when
 `private.recompute_candidates` names a trip, so a route left stale by a removed stop, or estimated by an OSRM outage,
 turns fresh within minutes. `trip-quote` joins the wake's catalogue (`private.call_function`). The sweep itself is
-part 5b.
+part 5b, which must land first: until trip-quote knows the signed wake it answers it 401.
 
 ## CHANGELOG
 

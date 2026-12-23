@@ -37,9 +37,6 @@ $$;
 -- Same privileges as b13a gave it (a replace keeps them; the statement is here for the SQL conventions check).
 revoke all on function private.call_function(text) from public, anon, authenticated, service_role;
 
--- Same privileges as before (a replace keeps them; the statement is here for the SQL conventions check).
-revoke all on function private.call_function(text) from public, anon, authenticated, service_role;
-
 -- Wakes trip-quote when a future trip's route needs a recompute at p_now. Returns 1 when the wake was queued, else 0.
 create function private.job_route_retry(p_now timestamptz) returns integer
 language plpgsql volatile security definer set search_path = ''
