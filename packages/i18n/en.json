@@ -300,6 +300,7 @@
   "console.reference.document.privacy_notice": "Privacy notice",
   "console.reference.document.wallet_terms": "Wallet terms",
   "console.reference.draft": "Not published",
+  "console.reference.driversWarning": "A published text cannot be edited. Drivers must accept a new live location notice before they can publish another trip.",
   "console.reference.edit": "Edit {{code}}",
   "console.reference.faculties": "Faculties",
   "console.reference.facultySaved": "Faculty saved.",
