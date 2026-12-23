@@ -168,6 +168,7 @@ export type {
 } from '@cousj/schemas';
 export {
   getMyRecentCampuses,
+  SEARCH_FUNCTION_TIMEOUT_MS,
   searchTrips,
   type RecentCampusesClient,
   type SearchTripsClient,

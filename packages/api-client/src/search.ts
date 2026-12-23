@@ -60,14 +60,39 @@ export interface RecentCampusesClient {
 }
 
 /**
+ * How long the function may take before the search reads the RPC instead. The app's own limit for a whole search is
+ * 10 s (find/search-queries.ts), so this leaves the RPC about 3 s; the function's own calls (search 2 s, refine 4.5 s
+ * at most) fit inside it.
+ */
+export const SEARCH_FUNCTION_TIMEOUT_MS = 7_000;
+
+/** What the function gave: its answer or error, and whether searchTrips may still read the RPC instead. */
+type ViaFunction = { result: RpcResult<readonly SearchTrip[]>; final: boolean };
+
+async function textOf(response: Response): Promise<unknown> {
+  try {
+    const text = await response.text();
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return { message: text };
+    }
+  } catch {
+    return { message: '' };
+  }
+}
+
+/**
  * The search-trips function's answer as a result: an answer only when it parses and every row is of the campus and
- * direction asked for; anything else is an error here, which sends searchTrips to the RPC.
+ * direction asked for. Anything else is an error that sends searchTrips to the RPC, except a refusal of ours
+ * (a 4xx whose body is one of the design 03 §1.3 codes: the function passes search_trips' own through), which is
+ * final: the RPC would only repeat it and count against the member's limit twice.
  */
 async function viaFunction(
   functions: SearchTripsFunctions,
   query: SearchTripsQuery,
-  signal: AbortSignal,
-): Promise<RpcResult<readonly SearchTrip[]>> {
+  caller: AbortSignal,
+): Promise<ViaFunction> {
   const campusId = query.campusId.toLowerCase();
   const parse = (data: unknown): readonly SearchTrip[] | null => {
     const answer = parseSearchAnswer(data);
@@ -77,37 +102,61 @@ async function viaFunction(
       ? answer.trips
       : null;
   };
-  let sent: Awaited<ReturnType<SearchTripsFunctions['invoke']>>;
+  // The function's own limit: only the caller's abort ends the search; this one hands over to the RPC.
+  const own = new AbortController();
+  const stop = () => {
+    own.abort();
+  };
+  if (caller.aborted) own.abort();
+  else caller.addEventListener('abort', stop, { once: true });
+  const timer = setTimeout(stop, SEARCH_FUNCTION_TIMEOUT_MS);
   try {
-    sent = await functions.invoke('search-trips', {
-      body: {
-        direction: query.direction,
-        campus_id: query.campusId,
-        pin: { lat: query.pin.lat, lng: query.pin.lng },
-        local_date: query.localDate,
-        local_time: query.localTime,
-      },
-      signal,
-    });
-  } catch (error) {
-    return settle({ data: null, error, status: 0 }, signal, parse);
+    let sent: Awaited<ReturnType<SearchTripsFunctions['invoke']>>;
+    try {
+      sent = await functions.invoke('search-trips', {
+        body: {
+          direction: query.direction,
+          campus_id: query.campusId,
+          pin: { lat: query.pin.lat, lng: query.pin.lng },
+          local_date: query.localDate,
+          local_time: query.localTime,
+        },
+        signal: own.signal,
+      });
+    } catch (error) {
+      return { result: settle({ data: null, error, status: 0 }, own.signal, parse), final: false };
+    }
+    if (sent.error !== null && sent.error !== undefined) {
+      const response = sent.response;
+      if (response === undefined) {
+        return {
+          result: settle({ data: null, error: sent.error, status: 0 }, own.signal, parse),
+          final: false,
+        };
+      }
+      const result = settle(
+        { data: null, error: await textOf(response), status: response.status },
+        own.signal,
+        parse,
+      );
+      const ours =
+        response.status >= 400 && response.status < 500 && result.error?.code !== 'unknown';
+      return { result, final: ours };
+    }
+    // functions-js hands a body that is not JSON over as text: at 2xx that is a filter's page (05 §4.4).
+    const data = typeof sent.data === 'string' ? null : sent.data;
+    return { result: settle({ data, error: null, status: 200 }, own.signal, parse), final: false };
+  } finally {
+    clearTimeout(timer);
+    caller.removeEventListener('abort', stop);
   }
-  if (sent.error !== null && sent.error !== undefined) {
-    const status = sent.response?.status ?? 0;
-    return settle({ data: null, error: sent.error, status }, signal, parse);
-  }
-  // functions-js hands a body that is not JSON over as text: at 2xx that is a filter's page (05 §4.4).
-  return settle(
-    { data: typeof sent.data === 'string' ? null : sent.data, error: null, status: 200 },
-    signal,
-    parse,
-  );
 }
 
 /**
  * At most 20 trips (08 V-1), ranked by the server; none is []. The search-trips function first, when the client has
- * one; if it cannot answer, search_trips itself, whose own errors (not_found, rate_limited, account_inactive …) are
- * the ones the caller sees. An aborted search is not retried.
+ * one; if it cannot answer (or stalls past SEARCH_FUNCTION_TIMEOUT_MS), search_trips itself, whose own errors
+ * (not_found, rate_limited, account_inactive …) are the ones the caller sees; a refusal the function passed through is
+ * not repeated. An aborted search is not retried.
  */
 export async function searchTrips(
   client: SearchTripsClient,
@@ -116,7 +165,7 @@ export async function searchTrips(
 ): Promise<RpcResult<readonly SearchTrip[]>> {
   if (client.functions !== undefined) {
     const refined = await viaFunction(client.functions, query, signal);
-    if (refined.error === null || signal.aborted) return refined;
+    if (refined.result.error === null || refined.final || signal.aborted) return refined.result;
   }
   const answer = await client
     .rpc('search_trips', {
