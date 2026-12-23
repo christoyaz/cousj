@@ -238,6 +238,26 @@ services:
     expect(checkStack(upstream, good, lock, dockerfiles)).toEqual([]);
   });
 
+  it('keeps the log level of Auth at warn or error (01 §12, 08 §19)', () => {
+    const auth = (environment: string): Map<string, Service> =>
+      services(`
+services:
+  auth:
+    image: ${pin('supabase/postgres:17')}
+    profiles: [core]
+    ${environment}
+`);
+    const run = (ours: Map<string, Service>): string[] =>
+      checkStack(upstream, new Map([...good, ...ours]), lock, dockerfiles);
+    const refused = 'auth: GOTRUE_LOG_LEVEL is not warn or error (01 §12, 08 §19)';
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: warn }'))).toEqual([]);
+    expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=error']"))).toEqual([]);
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: info }'))).toEqual([refused]);
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: debug }'))).toEqual([refused]);
+    expect(run(auth('environment: { OTHER: x }'))).toEqual([refused]);
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: ${LEVEL:-warn} }'))).toEqual([refused]);
+  });
+
   it('refuses a db that does not switch parameter logging off (01 §14.1, AR-7)', () => {
     const withCommand = (command: string): Map<string, Service> =>
       services(`
@@ -702,6 +722,11 @@ describe('the repository stack (B16a)', () => {
     expect([...override.keys()].filter((name) => override.get(name)?.build !== undefined)).toEqual([
       'caddy',
     ]);
+  });
+
+  it('sets Auth to log at warn on the staging stack (01 §12)', () => {
+    const auth = services(read(OVERRIDE)).get('auth');
+    expect(auth?.envValues?.['GOTRUE_LOG_LEVEL']).toBe('warn');
   });
 
   it('gives idp-dev to Keycloak alone and keeps Studio and Supavisor out of core', () => {
