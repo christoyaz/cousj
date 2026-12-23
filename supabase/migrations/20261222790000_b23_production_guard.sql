@@ -20,8 +20,14 @@ as $$
     union all
     select 'demo_profile', count(*) from public.profiles as p where p.is_demo
     union all
-    select 'demo_domain', count(*) from auth.identities as i
-      where lower(btrim(split_part(i.identity_data ->> 'email', '@', 2))) ~ '(^|\.)demo\.usj\.test$'
+    -- By member; the domain is what follows the last @, as the sign-in hook reads it.
+    select 'demo_domain', count(*) from (
+      select i.user_id from auth.identities as i
+      where lower(btrim(i.identity_data ->> 'email')) ~ '@([^@]*\.)?demo\.usj\.test$'
+      union
+      select l.user_id from private.identity_links as l
+      where lower(btrim(l.email)) ~ '@([^@]*\.)?demo\.usj\.test$'
+    ) as d
     union all
     -- The demo tenant: an identity of it, or a deployment that still lets it sign in.
     select 'demo_tenant',
