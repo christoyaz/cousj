@@ -245,13 +245,15 @@ grant execute on function public.admin_list_legal_documents() to authenticated;
 comment on function public.admin_list_legal_documents() is
   'B45, 06 §10: every legal text version without its body, newest first, drafts last; admin with MFA; not audited.';
 
-create function public.admin_publish_legal_document(p_kind text, p_version text, p_title text, p_body_md text,
-  p_reason text)
+-- The publish itself, for the admin call below and for a forward migration that brings in an approved text (p_actor
+-- null): a new installation's first charter and privacy notice can only arrive that way, since no admin is onboarded
+-- before both exist. A migration calls it once per text, the charter first.
+create function private.publish_legal_document(p_actor uuid, p_kind text, p_version text, p_title text,
+  p_body_md text, p_reason text)
 returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
-  v_actor constant uuid := private.require_staff('admin');
   v_reason constant text := private.require_reason(p_reason);
   -- Pasted Markdown: Windows line ends become line feeds and a tab four spaces.
   v_body constant text := replace(replace(p_body_md, E'\r\n', E'\n'), E'\t', '    ');
@@ -289,7 +291,7 @@ begin
 
   insert into public.legal_documents (kind, version, title, body_md, requires_reacceptance, published_at, created_by)
   values (p_kind::public.legal_document_kind, p_version, p_title, v_body,
-    p_kind in ('charter', 'privacy_notice'), pg_catalog.now(), v_actor)
+    p_kind in ('charter', 'privacy_notice'), pg_catalog.now(), p_actor)
   on conflict (kind, version) do nothing
   returning * into v_row;
   if not found then
@@ -302,10 +304,24 @@ begin
      and private.legal_version('privacy_notice') is not null then
     update public.profile_private as pp set onboarded_at = null where true;
   end if;
-  perform private.audit(v_actor, 'legal_document.publish', 'legal_document', v_row.id::text,
+  perform private.audit(p_actor, 'legal_document.publish', 'legal_document', v_row.id::text,
     jsonb_build_object('kind', v_row.kind, 'version', replace(v_row.version, '@', ' '),
       'requires_reacceptance', v_row.requires_reacceptance), v_reason);
   return private.legal_document_json(v_row);
+end;
+$$;
+revoke all on function private.publish_legal_document(uuid, text, text, text, text, text)
+  from public, anon, authenticated, service_role;
+
+create function public.admin_publish_legal_document(p_kind text, p_version text, p_title text, p_body_md text,
+  p_reason text)
+returns jsonb
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_actor constant uuid := private.require_staff('admin');
+begin
+  return private.publish_legal_document(v_actor, p_kind, p_version, p_title, p_body_md, p_reason);
 end;
 $$;
 revoke all on function public.admin_publish_legal_document(text, text, text, text, text)

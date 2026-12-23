@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(45);
+select plan(48);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona (aal2 for ADM): its result as jsonb, or {message, detail} when it raises.
@@ -160,6 +160,19 @@ select is((select d - 'published_at' from jsonb_array_elements(
     pg_temp.run_as('ADM', 'select public.admin_list_legal_documents()')) as d where d ->> 'version' = 'charter@v90'),
   '{"kind":"charter","version":"charter@v90","title":"Matrix test text","requires_reacceptance":true}'::jsonb,
   'the list holds each version without its body');
+
+-- An approved text also goes in by migration, with no admin: how the first pair reaches a new installation.
+select throws_ok('select private.publish_legal_document(null, ''charter'', ''licences@v1'', ''T'', ''Text'', ''a reason of ten'')',
+  'PT400', 'invalid_input', 'the same checks apply');
+delete from public.legal_documents where kind in ('charter', 'privacy_notice');
+update public.profile_private set onboarded_at = null;
+select private.publish_legal_document(null, 'charter', 'charter@v1', 'Charter', 'A fictitious text.', 'approved first text');
+select private.publish_legal_document(null, 'privacy_notice', 'privacy@v1', 'Privacy notice', 'A fictitious text.',
+  'approved first text');
+select is(private.legal_version('charter') || ' ' || private.legal_version('privacy_notice'), 'charter@v1 privacy@v1',
+  'both first texts are current with no admin');
+select is((select actor_kind::text || ' ' || coalesce(actor_id::text, 'none') from private.audit_log
+    where action = 'legal_document.publish' order by id desc limit 1), 'system none', 'audited as the system');
 
 select * from finish();
 rollback;
