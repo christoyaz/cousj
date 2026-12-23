@@ -36,6 +36,7 @@ An ADR is required for:
 | [0021](0021-restic-backups.md)                    | Encrypted staging backups with restic 0.19.1 (a container pinned by digest) to Azure Blob; scratch-database restores; the restore drill           | accepted, Thu 17 Dec 2026 | B17                    |
 | [0022](0022-key-script-node-image.md)             | The node image that makes the host's Supabase keys: `node:24.23.0-alpine3.23`, pinned by digest, run once with no network                         | accepted, Thu 17 Dec 2026 | B16a                   |
 | [0023](0023-console-build-on-host.md)             | The console is built on the staging host from the deployed commit, in the pinned node image, in two capped containers; nothing is uploaded        | accepted, Thu 17 Dec 2026 | B18c                   |
+| [0024](0024-routing-engine-image.md)              | OSRM serves routes from `v26.9.0-debian`, pinned by digest; its graph is built off the host; off until the graph is there                         | accepted, Wed 23 Dec 2026 | B15                    |
 
 ## Named by the design, not written yet
 
