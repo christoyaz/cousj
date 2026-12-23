@@ -752,6 +752,33 @@ psql_as supabase_admin -c "alter database postgres set log_min_messages = 'log'"
 ls -1t "$COUSJ_ROOT/backups/pre-deploy/"*.dump 2>/dev/null | tail -n +$((KEEP_DUMPS + 1)) | xargs -r rm -f
 log 'pre-deploy dump written'
 
+# B40, rule B8: private.banned_subjects holds hashes made with the Vault's ban_hash_key, and step "Vault entries"
+# below writes BAN_HASH_KEY there. A changed value would match no hash, so every banned person could sign up again.
+# Refused here, before any migration or Vault write, while a ban stands. A host with no ban list, no ban or no
+# Vault entry yet goes on (with a ban and no entry, writing the entry is the repair).
+ban_check_sets="$(secret_sets ban_key BAN_HASH_KEY "$(env_get BAN_HASH_KEY)")"
+ban_key_changed="$({
+  printf '%s\n' "$ban_check_sets"
+  cat <<'SQL'
+set log_min_error_statement = panic;
+set log_statement = none;
+set log_min_duration_statement = -1;
+set auto_explain.log_min_duration = -1;
+select to_regclass('private.banned_subjects') is not null as has_list \gset
+\if :has_list
+select exists (select 1 from private.banned_subjects) and exists (select 1 from vault.decrypted_secrets as s
+  where s.name = 'ban_hash_key' and s.decrypted_secret is distinct from :'ban_key');
+\else
+select false;
+\endif
+SQL
+} | psql_as supabase_admin -At)" || die 'could not check BAN_HASH_KEY against the ban list (psql failed: the log above says why)'
+case "$ban_key_changed" in
+  f) ;;
+  t) die 'BAN_HASH_KEY differs from the key of the standing bans: put the earlier value back in the environment file (a new key would let banned people sign up again)' ;;
+  *) die 'could not check BAN_HASH_KEY against the ban list (no answer)' ;;
+esac
+
 if [[ ",$(env_get COMPOSE_PROFILES)," == *,idp-dev,* ]]; then
   # Keycloak's own database and role in the stack's Postgres (01 §8.2), made once; the password follows
   # the environment file at every deploy.
