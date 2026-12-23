@@ -57,11 +57,11 @@ Alternative flows:
 | Two claims conflict | The seat becomes `disputed` and a contest is opened for staff ([FS-22](FS-22-contests.md)). (`39-no-shows`, `41-pickup-code`) |
 | Contest a mark | From the wrap-up, within `contest.window` (`open_contest`). (`39-no-shows`, `ContestSheet.test.tsx`) |
 | Late arrival (to campus) | The server measures the trip's arrival against its latest arrival time (`private.evaluate_late`). A `half` or `full` result with a measured seat marks the driver and notifies both sides. If the driver's seat-by-seat drop-off is what ends the trip, its last call is measured; seats dropped earlier keep no late figure. No money moves: refunds belong to X6 ([FS-31](FS-31-x6-wallet-in-test-mode.md)), not enabled. (`57-late-marks`, `74-late-contest`) |
+| Live arrival times | The driver's sharing task calls `eta-live` and sends estimates with its positions (`live-eta.test.ts`, `live-task.test.ts`); the passenger's screen moves the pickup range with them and shows "Running late" (`PassengerDayRoute.test.tsx`). Not seen on a device. |
 | Sharing ends | On arrival, trip end, a block, the kill switch, roster change, or the session cap (latest arrival plus 30 min, at most 2 h). Signing out also stops it. (`52-live-ends`, `56-live-ended-broadcast`, `sign-out-sharing.test.ts`) |
 
 Not built yet:
 
-- Live arrival times on the passenger side (B38b) are built: the driver's sharing task calls `eta-live` and sends estimates with its positions (`live-eta.test.ts`, `live-task.test.ts`); the passenger's screen moves the pickup range with them and shows "Running late" (`PassengerDayRoute.test.tsx`). Not seen on a device.
 - The "Arrived at campus?" local notification, a queue that survives an app restart, and the campus outline in the session (B38c, `apps/mobile/src/features/trip/`).
 - Dropping off some seats only: the server accepts a list of seats, no screen sends one. (`40-arrival`)
 - The arrival reminder: `trip.arrival_reminder_after` exists but no job reads it (B38). (no test)
