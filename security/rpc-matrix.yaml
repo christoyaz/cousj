@@ -2082,6 +2082,8 @@ private:
     - private.job_retention_notifications(timestamp with time zone)
     - private.job_retention_moderation(timestamp with time zone)
     - private.job_retention_reliability(timestamp with time zone)
+    - private.job_retention_audit(timestamp with time zone)
+    - private.job_retention_reference(timestamp with time zone)
     - private.job_retention_locations(timestamp with time zone)
     - private.job_retention_requests(timestamp with time zone)
     - private.job_retention_trip_events(timestamp with time zone)

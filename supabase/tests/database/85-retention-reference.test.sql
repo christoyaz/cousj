@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(9);
+select plan(10);
 set local search_path = "$user", public, extensions;
 
 delete from public.holidays;
@@ -32,5 +32,8 @@ select is((select count(*)::int from private.job_runs where job = 'old'), 0, 'th
 select is((select count(*)::int from public.holidays where local_date = '2020-01-01'), 0, 'and the reference step');
 select is((select error from private.job_runs where job = 'privacy-retention' order by id desc limit 1), null,
   'with no error');
+select private.job_privacy_retention(now() + interval '1 year');
+select ok(exists (select 1 from private.job_runs where job = 'privacy-retention' and finished_at is not null
+  and started_at >= now()), 'a run keeps its own row, however late its clock');
 select * from finish();
 rollback;
