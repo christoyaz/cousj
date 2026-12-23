@@ -97,8 +97,10 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
       if (
         error instanceof DecisionFailed &&
         (error.message === 'invalid_state' || error.message === 'invalid_input')
-      )
+      ) {
+        void queryClient.invalidateQueries({ queryKey: ['audit', 'dispute', d.id] });
         await queryClient.invalidateQueries({ queryKey: ['contest', d.id] });
+      }
     },
     onSuccess: async () => {
       setDone(true);
