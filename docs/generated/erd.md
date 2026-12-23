@@ -221,6 +221,7 @@ erDiagram
     text timezone
     bool active
     int2 sort
+    timestamptz updated_at
   }
   public_consents {
     int8 id PK

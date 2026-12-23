@@ -6,10 +6,14 @@
 // "no longer available". The writes are faked; the find session is the real one.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import type { PassengerTrip as BookedTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { forgetFind, rememberResults, startSearch, currentSearch } from '../../find';
 import { PassengerTrip } from '../screens/PassengerTrip';
+
+const styleOf = (el: { props: { style?: unknown } }) =>
+  StyleSheet.flatten(el.props.style as object) as { bottom: number };
 
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
@@ -398,6 +402,32 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     expect(screen.getByText('Seat cancelled. Karim Haddad was notified.')).toBeOnTheScreen();
   });
 
+  it('keeps "Seat cancelled" just above the sheet while the page still holds the seat', async () => {
+    mockCancel.mockResolvedValue({ ok: true, late: false });
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    await fireEvent.press(lastButton('Cancel my seat'));
+    const slot = screen.getByTestId('trip.snackbar-slot');
+    // The window has no inset, so any height above 0 is the sheet's.
+    expect(styleOf(slot).bottom).toBeGreaterThan(0);
+  });
+
+  it('puts "Seat cancelled" at the bottom inset once the seat is gone and there is no sheet', async () => {
+    mockCancel.mockResolvedValue({ ok: true, late: false });
+    function Harness() {
+      const [page, set] = useState<BookedTrip | null>(booked);
+      return <PassengerTrip tripId={TRIP} page={page} onChanged={() => set(null)} now={NOW} />;
+    }
+    await renderWithI18n(<Harness />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(screen.getByTestId('trip.unavailable')).toBeOnTheScreen();
+    expect(screen.getByText('Seat cancelled. Karim Haddad was notified.')).toBeOnTheScreen();
+    expect(styleOf(screen.getByTestId('trip.snackbar-slot')).bottom).toBe(0);
+  });
+
   it('a late cancel sends the acknowledgement of the notice shown', async () => {
     mockTerms = {
       status: 'ready',
@@ -590,6 +620,41 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     });
     expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
     expect(screen.queryByTestId('trip.changes.refusal')).toBeNull();
+  });
+
+  it('openChanges opens M32 at once on a changed seat', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} openChanges />,
+    );
+    expect(
+      screen.getByRole('header', { name: "Karim Haddad changed Wednesday's trip" }),
+    ).toBeOnTheScreen();
+  });
+
+  it('openChanges on a trip that is not changed opens nothing, and a later edit does not open it unasked', async () => {
+    let setPage: (page: BookedTrip) => void = () => undefined;
+    function Harness() {
+      const [page, set] = useState(booked);
+      setPage = set;
+      return (
+        <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} openChanges />
+      );
+    }
+    await renderWithI18n(<Harness />);
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
+    await act(async () => {
+      setPage(changed);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Departure moved/ })).toBeOnTheScreen();
+  });
+
+  it('without openChanges the changed seat only shows the strip', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
   });
 
   it('a seat that has boarded shows no strip', async () => {

@@ -551,6 +551,18 @@ select ok(not has_function_privilege('service_role', 'private.export_notificatio
 select ok(not has_function_privilege('anon', 'private.export_disputes(uuid)', 'execute'), 'anon may not execute private.export_disputes(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.export_disputes(uuid)', 'execute'), 'authenticated may not execute private.export_disputes(uuid)');
 select ok(not has_function_privilege('service_role', 'private.export_disputes(uuid)', 'execute'), 'service_role may not execute private.export_disputes(uuid)');
+select ok(not has_function_privilege('anon', 'private.campus_json(campuses)', 'execute'), 'anon may not execute private.campus_json(campuses)');
+select ok(not has_function_privilege('authenticated', 'private.campus_json(campuses)', 'execute'), 'authenticated may not execute private.campus_json(campuses)');
+select ok(not has_function_privilege('service_role', 'private.campus_json(campuses)', 'execute'), 'service_role may not execute private.campus_json(campuses)');
+select ok(not has_function_privilege('anon', 'private.campus_diff_value(jsonb)', 'execute'), 'anon may not execute private.campus_diff_value(jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.campus_diff_value(jsonb)', 'execute'), 'authenticated may not execute private.campus_diff_value(jsonb)');
+select ok(not has_function_privilege('service_role', 'private.campus_diff_value(jsonb)', 'execute'), 'service_role may not execute private.campus_diff_value(jsonb)');
+select ok(not has_function_privilege('anon', 'private.campus_point(jsonb)', 'execute'), 'anon may not execute private.campus_point(jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.campus_point(jsonb)', 'execute'), 'authenticated may not execute private.campus_point(jsonb)');
+select ok(not has_function_privilege('service_role', 'private.campus_point(jsonb)', 'execute'), 'service_role may not execute private.campus_point(jsonb)');
+select ok(not has_function_privilege('anon', 'private.campus_outline(jsonb)', 'execute'), 'anon may not execute private.campus_outline(jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.campus_outline(jsonb)', 'execute'), 'authenticated may not execute private.campus_outline(jsonb)');
+select ok(not has_function_privilege('service_role', 'private.campus_outline(jsonb)', 'execute'), 'service_role may not execute private.campus_outline(jsonb)');
 select ok(has_function_privilege('authenticated', 'private.rls_in_ride_context(uuid)', 'execute'), 'authenticated may execute private.rls_in_ride_context(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_in_ride_context(uuid)', 'execute'), 'anon may not execute private.rls_in_ride_context(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_in_ride_context(uuid)', 'execute'), 'service_role may not execute private.rls_in_ride_context(uuid)');
