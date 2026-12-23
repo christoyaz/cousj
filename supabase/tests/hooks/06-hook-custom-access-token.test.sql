@@ -5,7 +5,7 @@
 -- (08 §5.6). The identities are as GoTrue stores them (auth.identities.identity_data). Fictitious data only.
 -- Rolled back.
 begin;
-select plan(62);
+select plan(64);
 
 -- Independent of the live stack: the idp suite signs the same fictitious personas in on this database, so
 -- their accounts are removed first, inside this rolled-back transaction (B09 review of the local loop).
@@ -281,6 +281,14 @@ select is((select count(*)::int from public.profiles where id = pg_temp.uid(30))
 select pg_temp.auth_user(31, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{custom_claims,oid}', '"0d000000-0000-4000-8000-000000000301"'));
 select is((select a -> 'claims' ->> 'app_status' from pg_temp.cat(31) as a), 'active', 'C3/B8: another person is still provisioned');
 -- A ban stands and the key is gone: nobody new is provisioned, members who have an account go on.
+-- A member who still has an account signs in as before, banned or not (C7 marks the token; the app shows the
+-- restricted page). The ban row is that member's own identity.
+update public.profile_private set account_status = 'banned' where user_id = pg_temp.uid(31);
+insert into private.banned_subjects (subject_hash, action_id)
+values (private.subject_hash('11111111-1111-4111-8111-111111111111', '0d000000-0000-4000-8000-000000000301'), gen_random_uuid());
+select is((select a -> 'claims' ->> 'app_status' from pg_temp.cat(31) as a), 'banned', 'C3/B8: a banned member with an account signs in, marked banned');
+select is((select a -> 'claims' ->> 'app_status' from pg_temp.cat(31, 'token_refresh') as a), 'banned', 'C3/B8: and refreshes, marked banned');
+update public.profile_private set account_status = 'active' where user_id = pg_temp.uid(31);
 delete from vault.secrets where name = 'ban_hash_key';
 select pg_temp.auth_user(32, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{custom_claims,oid}', '"0d000000-0000-4000-8000-000000000302"'));
 select ok(pg_temp.refused(pg_temp.cat(32)), 'C3/B8: a ban without ban_hash_key provisions nobody');
