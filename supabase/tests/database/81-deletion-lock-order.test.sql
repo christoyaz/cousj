@@ -40,7 +40,7 @@ select cmp_ok((select p.user_id from tests.personas as p where p.code = 'U-ACC')
 select is(private.deletion_effects((select p.user_id from tests.personas as p where p.code = 'U-INV'), now()) ->> 'trips_cancelled',
   '1', 'a deletion cancels that trip');
 select is((select array_agg(f.id order by f.first_seq) from (select l.id, min(l.seq) as first_seq from lock_log as l group by l.id) as f),
-  (select array_agg(f.id order by f.id) from (select distinct l.id from lock_log as l) as f),
+  (select array_agg(p.user_id order by p.user_id) from tests.personas as p where p.code in ('U-ACC', 'U-INV')),
   'and takes the user locks of the member and the passenger in ascending id order');
 
 select * from finish();
