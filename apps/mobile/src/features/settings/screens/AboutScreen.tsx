@@ -1,14 +1,21 @@
-// M66b, the About stub (05 §3.2, `(app)/settings/about`): version, build, commit and environment. The
-// licences and map credits of M66b, and the styles of 07, come with their steps (B05 brings the tokens).
-import { ScrollView, Text, View } from 'react-native';
+// M66b, About (05 §3.2, `(app)/settings/about`; 07 §6.1): version, build, commit and environment, the map credits
+// and the open-source licences, which open in place. The full USJ logo waits for USJ's files (07 B-3).
+import { useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getBuildInfo } from '../../../lib/buildInfo';
+import { useAppTheme } from '../../../theme/theme';
+import { AppText } from '../../../ui/AppText';
+import { AttributionControl } from '../../../ui/AttributionControl';
+import licences from '../licences.json';
 
 export function AboutScreen() {
   const { t } = useTranslation();
+  const theme = useAppTheme();
   const info = getBuildInfo();
-  // Below the status bar, so the title is not drawn under it (B04d; the screen layout comes with B05).
+  const [open, setOpen] = useState(false);
+  // Below the status bar, so the title is not drawn under it (B04d).
   const { top } = useSafeAreaInsets();
   const rows: [string, string | null][] = [
     [t('settings.about.version'), info.version],
@@ -16,16 +23,65 @@ export function AboutScreen() {
     [t('settings.about.commit'), info.commit],
     [t('settings.about.environment'), info.environment],
   ];
+  const ink = { color: theme.colors.onSurface };
+  const quiet = { color: theme.colors.onSurfaceVariant };
   return (
-    <ScrollView>
+    <ScrollView
+      style={{ backgroundColor: theme.colors.surface }}
+      contentContainerStyle={{
+        paddingHorizontal: theme.space['4'],
+        paddingBottom: theme.space['6'],
+      }}
+    >
       <View style={{ paddingTop: top }}>
-        <Text accessibilityRole="header">{t('settings.about.title')}</Text>
+        <AppText role="screenTitle" style={ink}>
+          {t('settings.about.title')}
+        </AppText>
         {rows.map(([label, value]) => (
-          <View key={label}>
-            <Text>{label}</Text>
-            <Text>{value ?? t('settings.about.unknown')}</Text>
+          <View key={label} style={{ paddingTop: theme.space['3'] }}>
+            <AppText role="caption" style={quiet}>
+              {label}
+            </AppText>
+            <AppText role="body" style={ink}>
+              {value ?? t('settings.about.unknown')}
+            </AppText>
           </View>
         ))}
+        <View style={{ paddingTop: theme.space['6'], gap: theme.space['2'] }}>
+          <AppText role="sectionTitle" style={ink}>
+            {t('settings.about.mapCredits')}
+          </AppText>
+          <AttributionControl testID="about-map-credit" />
+          <AppText role="body" style={ink}>
+            {t('settings.about.mapStyle')}
+          </AppText>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(!open)}
+          style={{
+            minHeight: theme.size.touchMin,
+            justifyContent: 'center',
+            marginTop: theme.space['4'],
+          }}
+        >
+          <AppText role="button" style={{ color: theme.colors.primary }}>
+            {t('settings.about.licences')}
+          </AppText>
+        </Pressable>
+        {open ? (
+          <View style={{ gap: theme.space['2'] }}>
+            {licences.libraries.map(({ name, licence }) => (
+              <AppText key={name} role="body" style={ink}>
+                {t('settings.about.library', { name, licence })}
+              </AppText>
+            ))}
+            <AppText role="caption" style={quiet}>
+              {licences.mapStyleNotices}
+            </AppText>
+          </View>
+        ) : null}
       </View>
     </ScrollView>
   );
