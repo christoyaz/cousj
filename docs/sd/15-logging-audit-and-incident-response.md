@@ -27,13 +27,14 @@ The design's test that searches all logs for e-mails, tokens and coordinates aft
 - Append-only: update, delete and truncate are refused by triggers; no API role has any access to the table.
 - Each row carries a SHA-256 hash of the previous hash and its own content. `private.verify_audit_chain()` reports broken rows.
 - Only catalogued action codes; moderation and role actions require a reason; a check refuses changed fields or reasons shaped like a coordinate, e-mail, phone number or token.
-- Staff reads of a report, a dispute, a member page and a member search are recorded.
+- Staff reads of a report, a dispute, a member page, a member search and the audit log are recorded.
+- `admin_list_audit` (admin with MFA): newest first, at most 50 rows a page, filtered by date, actor, action and entity; each read writes `audit.view`. An admin who is a party to a report, contest, block or decision does not learn from it what the other console reads keep from them (`80-list-audit.test.sql`; `81-audit-catalogue.test.sql` keeps the action codes and their writers in step).
 
 Limits:
 
 - The chain is tamper-evident against edits of some rows. It is not proof against someone with full database ownership rewriting all of it: no checkpoint hash is kept outside the database.
 - Nothing runs the verification on a schedule.
-- There is no audit-log page or export. Administrators read it with database access; the console shows only the newest rows of a report (`admin_entity_audit`).
+- There is no audit-log page or export: no console page calls `admin_list_audit` yet. The console shows only the newest rows of a report (`admin_entity_audit`).
 
 ## Monitoring
 

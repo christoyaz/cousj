@@ -37,7 +37,7 @@ flowchart LR
 | Keycloak       | Test identity provider (local, CI, staging only)                                                             | `infra/keycloak/`                                                                               |
 | OSRM           | Road routing                                                                                                 | both compose files, `routing` profile, off until a graph is installed; none recorded on staging |
 
-The repository records **no routing engine running on the staging host** (step B15): the host can install a graph (`deploy.sh mapdata graph`), but nothing sends one yet. Without it, a quote is a straight-line estimate (`supabase/functions/trip-quote/index.ts`). Its compose service publishes no port and logs warnings only, since its request addresses carry coordinates ([ADR 0024](../adr/0024-routing-engine-image.md)).
+The repository records **no routing engine running on the staging host** (step B15): a workflow can build and send a graph (`.github/workflows/route-data.yml`, only while the repository variable `ROUTE_DATA_SEND` is `on`; `tools/ci/route-data.test.ts`), but no run of it is recorded. Without it, a quote is a straight-line estimate (`supabase/functions/trip-quote/index.ts`). Its compose service publishes no port and logs warnings only, since its request addresses carry coordinates ([ADR 0024](../adr/0024-routing-engine-image.md)).
 
 ## Trust boundaries
 

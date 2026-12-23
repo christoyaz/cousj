@@ -20,7 +20,7 @@ Database events go out through `private.broadcast`, which allows only the listed
 
 This is the one message a client sends (policy `realtime_insert`). The `pos` payload is version 2, checked by `packages/schemas/src/live-pos.ts` on both sides: coordinates at 4 decimals, none while the car is still in the start zone. A position is a broadcast only and is never written to a table. A session ends when the driver stops it, at arrival, cancel or interrupt, on a change of the passenger list (the app then starts a new session), when the kill switch `features.live_location` is turned off, or at its time cap (`trip-tick`).
 
-Live ETAs are half built (step B38b): the `eta-live` function exists on the server (`supabase/functions/eta-live/`), but the app does not call it yet. The driver's app sends an empty stop list (`apps/mobile/src/features/live/live-task.ts`). The repository holds no record of live sharing seen on a device.
+Live ETAs are half built (step B38b): while sharing, the driver's app asks `eta-live` every 60 s or 500 m and puts each stop's and the campus's arrival time in `pos` (`features/live/live-eta.ts`, `live-eta.test.ts`, `live-task.test.ts`). No passenger screen shows these times yet. The repository holds no record of live sharing seen on a device.
 
 ## Notifications
 

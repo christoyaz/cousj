@@ -35,7 +35,8 @@ The route table of design 05 §3.2 is the plan; `apps/mobile/src/app/` is what e
 The boot state machine (`features/boot/boot-machine.ts`) chooses signed out, unreachable, update required (`app.min_version` or `app.maintenance`), restricted, onboarding or the app.
 
 - A cold start offline with a session enters the app from a small cache of the account state (`account-cache.ts`).
-- There is no saved data cache: screens show what they loaded while open, with an offline banner (`ui/OfflineBanner.tsx`).
+- There is no saved data cache: screens show what they loaded while open.
+- The app knows when the server cannot be reached: a request got no answer, and a health check 3 s later got none either (`lib/connection.ts`, `connection.test.ts`, `connection-session.test.ts`). No screen shows it yet: the offline banner (`ui/OfflineBanner.tsx`) is built and tested but not used.
 - A chat message that could not be sent waits and is retried with the same id while the screen is open. It is lost if the screen closes.
 - Publishing, requests, accepts, cancellations, reports and blocks are never queued.
 - The durable offline trip card and queue belong to extra X7 (not built).
@@ -83,6 +84,6 @@ A static single-page app (`apps/console/`): React, Vite, react-router, TanStack 
 
 `/login`, `/auth/callback`, `/no-access` and `/mfa` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
 
-Not built yet: sign-out and the test-mode banner in the shell (step B19); the gates tab and map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist); an audit log page (step B20). See [chapter 07](07-identity-and-access.md).
+Not built yet: sign-out and the test-mode banner in the shell (step B19); the gates tab and map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist); an audit log page (step B20: the database read `admin_list_audit` exists, `80-list-audit.test.sql`). See [chapter 07](07-identity-and-access.md).
 
 Tests: Vitest component tests, and Playwright with axe against a fake staff API (`apps/console/e2e/`), run in CI.
