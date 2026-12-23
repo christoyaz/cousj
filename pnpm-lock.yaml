@@ -5,7 +5,6 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  xcode>uuid: 11.1.1
   query-string>decode-uri-component: 0.5.1
   node-forge: 1.4.4
   '@expo/fingerprint>glob': 14.0.6
@@ -148,8 +147,8 @@ importers:
         specifier: ^6.3.1
         version: 6.3.1(babel-plugin-react-compiler@1.0.0)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@vitest/coverage-v8':
-        specifier: 5.0.5
-        version: 5.0.5(vitest@5.1.2)
+        specifier: 5.1.2
+        version: 5.1.2(vitest@5.1.2)
       jsdom:
         specifier: ^30.1.3
         version: 30.1.3(@noble/hashes@1.8.2)
@@ -164,7 +163,7 @@ importers:
         version: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   apps/mobile:
     dependencies:
@@ -334,7 +333,7 @@ importers:
         version: link:../config
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.2)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/config: {}
 
@@ -345,7 +344,7 @@ importers:
         version: link:../config
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.2)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/i18n:
     devDependencies:
@@ -354,7 +353,7 @@ importers:
         version: link:../config
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.2)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/net:
     devDependencies:
@@ -363,7 +362,7 @@ importers:
         version: link:../config
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.2)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/push:
     devDependencies:
@@ -372,7 +371,7 @@ importers:
         version: link:../config
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.2)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/schemas:
     dependencies:
@@ -385,7 +384,7 @@ importers:
         version: link:../config
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.2)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/test-fixtures: {}
 
@@ -416,8 +415,8 @@ importers:
         specifier: ^24.19.5
         version: 24.19.5
       '@vitest/coverage-v8':
-        specifier: 5.0.5
-        version: 5.0.5(vitest@5.1.2)
+        specifier: 5.1.2
+        version: 5.1.2(vitest@5.1.2)
       '@xmldom/xmldom':
         specifier: 0.9.12
         version: 0.9.12
@@ -435,7 +434,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -2646,21 +2645,21 @@ packages:
       oxc-transform-react:
         optional: true
 
-  '@vitest/coverage-v8@5.0.5':
-    resolution: {integrity: sha512-4KpkGdIrSqBihx/JyP/e+S+IKB98etg1XDQiLAxksLfcShnwi1VReGeOT9NI43hLHbknosKp/1CCLn9Zgcs8mg==}
+  '@vitest/coverage-v8@5.1.2':
+    resolution: {integrity: sha512-VG0JLv0T4kr1fR6QAfe8PTou+Frc4t0u4j+oKgDH3djJpFawzBfGyX14/z56NXoCTNem3OEphzCJhc4DkE62xQ==}
     peerDependencies:
-      '@vitest/browser': 5.0.5
-      vitest: 5.0.5
+      '@vitest/browser': 5.1.2
+      vitest: 5.1.2
     peerDependenciesMeta:
       '@vitest/browser':
         optional: true
 
-  '@vitest/istanbul-lib-coverage@1.0.2':
-    resolution: {integrity: sha512-9J/JMwOf9AoJhAywhrn7ScKTL38hsWQP/qPG60OtaAFcQ5OXPwKsxZFlbnuCKmZ61m8/lGgHYnFpdyQZUvG/iA==}
+  '@vitest/istanbul-lib-coverage@2.2.0':
+    resolution: {integrity: sha512-EE9K4fKe9DNzEqtQfjZQrWssv8PbZvOPY4lPjmG9aBPiUfcqBzUTqvy1/hqX65x/cCa5o39tAHRw7BDfiWZz4w==}
     engines: {node: '>=22'}
 
-  '@vitest/istanbul-lib-report@1.0.2':
-    resolution: {integrity: sha512-gUsfXZJbzPamoIY5TvHFiMMoXESBrUMo+xqaj+rYrWI69+EnvRlYBlP96ZnHPY4vX8kyUpgAnFUCg5wZG/HkDQ==}
+  '@vitest/istanbul-lib-report@2.2.0':
+    resolution: {integrity: sha512-NwsIDdBMdORDIaX8BXuc+k5aiPg54QKth1Wahsify29rggY1okDdHgAATw64LuzEFcDIBf74uQx1yB1xDeVbTQ==}
     engines: {node: '>=22'}
 
   '@vitest/mocker@5.1.2':
@@ -8291,23 +8290,23 @@ snapshots:
     optionalDependencies:
       babel-plugin-react-compiler: 1.0.0
 
-  '@vitest/coverage-v8@5.0.5(vitest@5.1.2)':
+  '@vitest/coverage-v8@5.1.2(vitest@5.1.2)':
     dependencies:
       '@bcoe/v8-coverage': 1.0.2
-      '@vitest/istanbul-lib-coverage': 1.0.2
-      '@vitest/istanbul-lib-report': 1.0.2
+      '@vitest/istanbul-lib-coverage': 2.2.0
+      '@vitest/istanbul-lib-report': 2.2.0
       ast-v8-to-istanbul: 1.1.1
       magicast: 0.5.5
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
-  '@vitest/istanbul-lib-coverage@1.0.2': {}
+  '@vitest/istanbul-lib-coverage@2.2.0': {}
 
-  '@vitest/istanbul-lib-report@1.0.2':
+  '@vitest/istanbul-lib-report@2.2.0':
     dependencies:
-      '@vitest/istanbul-lib-coverage': 1.0.2
+      '@vitest/istanbul-lib-coverage': 2.2.0
 
   '@vitest/mocker@5.1.2(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
@@ -11543,7 +11542,7 @@ snapshots:
       terser: 5.51.4
       yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@24.19.2)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -11561,11 +11560,12 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.19.2
+      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
       jsdom: 30.1.3(@noble/hashes@1.8.2)
     transitivePeerDependencies:
       - msw
 
-  vitest@5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3(@noble/hashes@1.8.2))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -11583,7 +11583,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.19.5
-      '@vitest/coverage-v8': 5.0.5(vitest@5.1.2)
+      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
       jsdom: 30.1.3(@noble/hashes@1.8.2)
     transitivePeerDependencies:
       - msw

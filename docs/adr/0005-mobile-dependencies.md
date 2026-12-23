@@ -49,7 +49,7 @@ hooks plugin carry its rules) and `eslint-plugin-react-native-a11y` (09 §2.6: r
 
 **Install rules, in `pnpm-workspace.yaml`:**
 
-1. `trustPolicyExclude: expo, expo-*, @expo/*, babel-preset-expo, jest-expo, semver@6.3.1`. Expo publishes its
+1. `trustPolicyExclude: expo`, the 17 `expo-*` packages the lockfile needs it for, each by exact name (no `expo-*` wildcard since the G-F pass, evidence/deps/g-f.md), `@expo/*`, `babel-preset-expo`, `jest-expo` and `semver@6.3.1`. Expo publishes its
    SDK 58 line with npm trusted publishing and its SDK 57 patches by hand, by the same team, so `no-downgrade`
    froze us on old SDK 57 patches. With these entries pnpm resolves exactly what it resolves with no trust
    check at all (tested), so nothing else is let through; every other package keeps the check. `jest-expo`
@@ -175,3 +175,5 @@ The first image taken by the monthly review's container line: PostgreSQL 17.12's
 `infra/compose/images.lock` as `supabase/postgres:17.12.0.002`. That image moves only with the Supabase CLI
 (`stack-parity`), so the same `deps/supabase-cli-3` pull request takes the CLI's major version, 2.122.0 to
 3.4.0, with its ADR 0001 line. Both are past the 7-day release age: no `minimumReleaseAgeExclude` entry.
+
+- Corrected Wed 23 Dec 2026 (B22, G-F pass): rule 1 above no longer lists `expo-*`; the 17 names the check flagged are listed one by one in `pnpm-workspace.yaml`, so a new Expo package gets no exemption until a pass lists it. The earlier text stays as it was written until this line.

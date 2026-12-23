@@ -10,8 +10,8 @@ Design: 09 §2.3, §2.4; 08 §18; S0-152; ADR 0005
 ## What the pass took
 
 `pnpm update -r --filter '!@cousj/mobile'`: the newest version each declared range allows, for the console, the
-shared packages and the tools, under the 7-day release-age rule (`minimumReleaseAge`). The lockfile passed the
-supply-chain policies after it (`✓ Lockfile passes supply-chain policies (1042 entries)`).
+shared packages and the tools, under the 7-day release-age rule (`minimumReleaseAge`). The lockfile has 1059 packages (1042 before) and passes
+the supply-chain policies (`pnpm install --lockfile-only`: `✓ Lockfile passes supply-chain policies`).
 
 | Package                             | From             | To                |
 | ----------------------------------- | ---------------- | ----------------- |
@@ -31,13 +31,20 @@ supply-chain policies after it (`✓ Lockfile passes supply-chain policies (1042
 | prettier                            | ^3.9.10          | ^3.10.3           |
 | typescript-eslint                   | ^8.72.1          | ^8.76.0           |
 
+Also in this pass: the `xcode>uuid` override is removed (its own comment said it goes in the next grouped pass;
+xcode 4.0.0 has no uuid dependency, so it matched nothing), and `@vitest/coverage-v8` moves with vitest because it
+peers on the exact vitest version.
+
 Held on purpose:
 
 - `@supabase/supabase-js` stays at 2.118.0 (2.120.1 is in range). The console's sign-in (PKCE exchange, the
   memory-only session, sign-out) was checked against 2.118; a newer client gets its own check first.
-- `apps/mobile` is outside the pass: its React, React Native and `react-native-*` versions are Expo SDK 57's, and
-  a move belongs to an Expo pass, not to this one. `pnpm outdated` shows them (react 19.2.3, reanimated 4.5.1 and
-  others) and they are unchanged.
+- `apps/mobile` is outside the pass (its manifest and direct versions are unchanged). Its resolved tree can still
+  move through shared transitive packages: `vaul` now takes radix dialog 1.3.4 (was 1.2.0), and part of the tree
+  takes `@babel/core` 7.29.20 beside 7.29.7. Whether radix reaches the native bundle is not proven here;
+  `pnpm mobile:bundle` finished and the mobile suites passed. The Expo pass will re-check it. Mobile's own
+  React, React Native and `react-native-*` versions are Expo SDK 57's, and a move belongs to an Expo pass, not to this
+  one. `pnpm outdated` shows them (react 19.2.3, reanimated 4.5.1 and others) and they are unchanged.
 - `eslint` stayed at 10.13.0: pnpm kept the version the manifests prefer (its warning names the override that
   would move it to 10.17.0; none is added).
 

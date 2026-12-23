@@ -57,12 +57,7 @@ trustPolicyExclude:
   - semver@6.3.1
 
 # A fixed version forced where a dependency's own range has none (08 §18.4: fix what can be fixed now).
-# xcode 3 (Expo's iOS project editor) pinned uuid ^7, which GHSA-w5hq-g745-h8pq affects; xcode called only
-# uuid.v4() without a buffer, which uuid 11 keeps (B04b; decisions log). Unused since Mon 16 Nov 2026: Expo
-# 57.0.32 moves to xcode 4.0.0, which has no uuid dependency, and pnpm installs with an override that matches
-# nothing, without an error. It goes in the next grouped pass (evidence/deps/osv-december.md).
 overrides:
-  'xcode>uuid': 11.1.1
   # expo-router 57 ships query-string 7, which pins decode-uri-component ^0.2 (GHSA-vcc3-ghjq-m6fr, in the
   # app's bundle). 0.5.1 is fixed (and fixes GHSA-qr28-fpjm-wq7f, Nov 2026) but ES modules only; a 2-line
   # patch gives it back the CommonJS export query-string requires, for Node, Metro and Jest alike. Expo

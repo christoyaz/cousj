@@ -9,7 +9,8 @@ The dependency pass before the foundations gate (B22), and the Expo packages nam
 - B22: `pnpm-workspace.yaml` trusts 17 Expo packages by exact name instead of every `expo-*` package, so a new
   Expo package gets no exemption from the trust check until a pass lists it. The dependency pass takes the newest
   versions inside the declared ranges for the console, the shared packages and the tools (the supabase client and
-  the Expo-pinned app packages are held back; `evidence/deps/g-f.md` says why).
+  the Expo-pinned app packages are held back; `evidence/deps/g-f.md` says why). The unused `xcode>uuid` override is
+  removed, and ADR 0005 rule 1 is corrected to match.
 
 ## AI-USAGE
 
