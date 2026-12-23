@@ -10,17 +10,19 @@ declare
   v_rows integer := 0;
   v_n integer;
 begin
-  -- Finished trips only: trips_driver home_pin CHECK allows a null pin only on them.
+  -- Trips that are over. One still 'arrived' (an open case keeps it from completing) loses its points like any other,
+  -- all but the driver's pin, which the trips_home_pin CHECK holds until it completes.
   select coalesce(array_agg(t.id), '{}') into v_due from public.trips as t
-  where t.status in ('completed', 'cancelled', 'lapsed')
+  where t.status in ('arrived', 'completed', 'cancelled', 'lapsed')
     and coalesce(t.completed_at, t.arrived_at, t.cancelled_at, t.window_end_at) <= p_now - interval '720 hours';
   update public.trip_stops as s set point = null where s.trip_id = any (v_due) and s.point is not null;
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
   update public.ride_requests as q set pickup_point = null
   where q.trip_id = any (v_due) and q.pickup_point is not null;
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
-  update public.trips as t set home_pin = null, route_line = null
-  where t.id = any (v_due) and (t.home_pin is not null or t.route_line is not null);
+  update public.trips as t
+  set route_line = null, home_pin = case when t.status = 'arrived' then t.home_pin end
+  where t.id = any (v_due) and (t.route_line is not null or (t.home_pin is not null and t.status <> 'arrived'));
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
   delete from private.route_quotes as q where q.created_at <= p_now - interval '24 hours';
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
