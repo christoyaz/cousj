@@ -37,7 +37,7 @@ function Sections() {
   const overview = useQuery({
     queryKey: ['overview', null],
     queryFn: async ({ signal }) => unwrap(await adminOverview(client, null, signal)),
-    // A refused caller (signed out, not staff, MFA or step-up owed) is not asked again every minute; any other
+    // A refused caller (not staff, MFA or step-up owed) is not asked again every minute; any other
     // failure is, so a passing fault does not leave the counts gone.
     refetchInterval: (query) =>
       query.state.error instanceof ReadFailure && REFUSED.has(query.state.error.code)
