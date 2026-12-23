@@ -1,5 +1,6 @@
 -- B40 (S0-82): a suspension or a ban is refused without its reason category, now that the console sends one. The body is
--- 20261222510000's with that one check added; the signature is unchanged, so grants and the comment stay.
+-- 20261222510000's with that one check added; the signature is unchanged, so the grants stay; the comment
+-- is restated to say the category is required.
 
 create or replace function public.admin_apply_sanction(p_user_id uuid, p_action text, p_reason text, p_user_message text default null,
   p_report_ids uuid[] default '{}', p_client_request_id uuid default null,
@@ -145,3 +146,6 @@ begin
     'reports_actioned', v_closed));
 end;
 $$;
+
+comment on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) is
+  'Warns, suspends or bans a member (06 §9.3, 03 §3.17): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters, never oneself, staff only by an admin; ends what the suspension or ban covers and signs the member out, closes the reports it names, tells the member and the reporters; one audit row. A suspension or a ban carries the reason category the member is shown (S0-82); a warning has none.';
