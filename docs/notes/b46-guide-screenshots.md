@@ -8,6 +8,7 @@
 ### Added
 
 - B46: `pnpm docs:screenshots` resets the local demo data and takes the administrator guide's screenshots into `docs/ag/img/`. It drops the local database and needs `pnpm dev:up` first.
+- B46: the guide's ten screenshots are remade with it, from a real local sign-in and the demo seed, and their captions say so.
 
 ## AI-USAGE
 
