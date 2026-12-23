@@ -57,6 +57,23 @@ start them with `sudo docker compose --project-name cousj --env-file /opt/cousj/
    then `exports bucket emptied (n files)`.
 4. Sign in as a demo persona (password and list: `infra/keycloak/personas.example.md`) and open Home.
 
+## Before a live demo: what to redo after the reset
+
+The reset deletes every sign-in account, the staff's two-step factor included, so do all of this after it. Run the
+reset **10 to 15 minutes before the demo starts**: that leaves time for the list, and Karim's trip today (departure
+about 4 minutes after the reset) can still be started late in DS-07 and arrive on time.
+
+1. **Console (Lina Fares):** open the console, sign in as her persona, then **set up two-step again**: on "Set up your
+   authenticator" scan the new QR code with the authenticator app (delete the old entry first, so the wrong code is
+   not typed later) and enter the 6-digit code.
+2. **Phone (Maya Khoury):** sign in again and open Home, which also registers the phone for notifications.
+3. **Emulator (Karim Haddad):** sign in again and open Home.
+4. **As the demo starts:** click once on the console page. It signs out after 15 minutes without a click or a key
+   (warning at 13), and DS-08 comes about 5 minutes into the demo.
+
+The demo script (§2, §8.1 (3)) still says the reset runs right before DS-02, about 30 seconds ahead. Steps 1 to 3 do
+not fit in that time. Not yet rehearsed on a host or a device.
+
 ## Verification
 
 ```
