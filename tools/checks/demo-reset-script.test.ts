@@ -50,8 +50,8 @@ const DOCKER = [
   'fi',
   'if [[ "$1" == compose && " $* " == *" exec "* ]]; then',
   '  cat > "$STUB_PSQL_INPUT"',
-  // A psql that takes a while is one process, as the real `docker compose exec` is. It must not be a bash that waits
-  // on `sleep`: bash drops a SIGINT that arrives before that child exists, and then waits out the whole sleep.
+  // A psql that takes a while is one process that handles the signal itself, as docker does. It must not be a bash
+  // that waits on `sleep`: bash can drop a SIGINT that arrives as that child starts, and then waits out the sleep.
   '  [[ "${STUB_PSQL_SLEEP:-0}" == 0 ]] || exec "$STUB_NODE" "$(dirname "$0")/psql-stub.js"',
   '  exit "${STUB_PSQL_STATUS:-0}"',
   'fi',
@@ -521,8 +521,8 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
 
   const psqlRuns = (h: Host) => () => h.calls().includes('docker PSQL-RUNNING');
 
-  // The stubs sleep (120 s) for longer than any test limit (60 s): a script that ignored the signal would wait out
-  // the sleep and fail the test by its limit, instead of passing after the sleep ended.
+  // The stubs sleep (120 s) for longer than any test limit (60 s), so a signal that does not end the stub cannot
+  // pass by waiting for the sleep. A script that ignores the signals fails on the exit code.
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     for (const phase of ['in the transaction', 'while the services start'] as const) {
       it(`${signal} ${phase}: services started, no work folder`, async () => {
