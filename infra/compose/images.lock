@@ -5,8 +5,8 @@
 supabase/postgres:17.12.0.002@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
 # Keycloak, the realm usj-dev (docker-compose.dev.yml, B07; 01 §3, §8.2).
 quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
-# The sidecar placeholder (docker-compose.dev.yml) until B15 (OSRM).
-busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e
+# OSRM, the routing engine and its graph builder (B15, ADR 0024; tools/osrm/build.ts), Debian, amd64 and arm64.
+ghcr.io/project-osrm/osrm-backend:v26.9.0-debian@sha256:8a1b1bc938412f15f9b5b32d794c4ec6bf4a85dfbbabfa0a014b70b187edb53b
 
 # The staging and production stack (docker-compose.cousj.yml, B16a): upstream's images at the vendored
 # commit of infra/supabase-docker/VERSION, then Caddy and its builder (infra/caddy/Dockerfile).
