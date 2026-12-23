@@ -1147,14 +1147,14 @@ create policy conversations_select on public.conversations for select to authent
 | `body` | text | no | — | `is_clean_text(body, 1000)` (`chat.max_chars`); rendered as plain text only |
 | `quick_reply_code` | text | yes | null | CHECK `(kind = 'quick_reply') = (quick_reply_code is not null)`; `in ('at_pickup','running_5_late','running_10_late','cant_find_you','on_my_way','boarded')` |
 | `client_msg_id` | uuid | yes | null | idempotent send from an offline queue |
-| `hidden_at` | timestamptz | yes | null | set by `admin_remove_content`; the body is replaced by `'[removed by a moderator]'`, the original stays only in the report evidence |
+| `hidden_at` | timestamptz | yes | null | set by `admin_remove_content`; the body is replaced by `'[removed by a moderator]'`, the original stays only in the report evidence. *As built Wed 23 Dec 2026 (B40):* `admin_remove_message` sets it and keeps the body (the frozen evidence may not hold the message); `messages_select` no longer returns hidden rows |
 | `created_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `(conversation_id, id desc)`; `unique (conversation_id, sender_id, client_msg_id) where client_msg_id is not null`; `(sender_id, created_at desc)` (rate limit `chat.max_per_minute`).
-- **RLS:** SELECT when `private.rls_conversation_member(conversation_id)`. No DML (`send_message` checks membership, `now() < read_only_at`, `closed_reason is null` (*as built, B35 part 2a: not closed by a block or moderation; a cancellation's thread stays writable until its `read_only_at`*), no block, the rate limit and the community-rules filter, section 08 §9.4; then it broadcasts `{"message_id": …}` on `conversation:<id>`, so no message text sits in `realtime.messages`).
+- **RLS:** SELECT when `private.rls_conversation_member(conversation_id)` and the message is not removed (`hidden_at is null`, B40). No DML (`send_message` checks membership, `now() < read_only_at`, `closed_reason is null` (*as built, B35 part 2a: not closed by a block or moderation; a cancellation's thread stays writable until its `read_only_at`*), no block, the rate limit and the community-rules filter, section 08 §9.4; then it broadcasts `{"message_id": …}` on `conversation:<id>`, so no message text sits in `realtime.messages`).
 ```sql
 create policy messages_select on public.messages for select to authenticated using (
-  private.rls_conversation_member(conversation_id));
+  hidden_at is null and private.rls_conversation_member(conversation_id)); -- hidden_at: B40, Wed 23 Dec 2026
 ```
 - **Grants:** `select` on all columns.
 - **Retention:** with the conversation. **Inventory:** exchange history (brief: sensitive "historique des échanges") · **P** · the two members; moderators only through a report · membership.
