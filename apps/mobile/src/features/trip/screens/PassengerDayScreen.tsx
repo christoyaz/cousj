@@ -5,7 +5,8 @@
 // the buttons (I'm on board; Driver didn't come, greyed with its time until it opens) and the quick replies. The
 // bar is I've arrived once it opens, else Message the driver. The instants are the server's (trip-day-passenger.ts);
 // a refusal shows in the peek. Fed by props; calls no server. The live car (B38a: the marker on the map and the
-// status line under "On the way · live") comes in as `car`; the live range is JB2's.
+// status line under "On the way · live") comes in as `car`, with the driver's arrival times: the pickup range moves
+// with my stop's, and "Running late" shows once the campus time passes the promise (B38b, 04 §5.6.1).
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
@@ -113,6 +114,19 @@ export function PassengerDayScreen({
   const over = TRIP_OVER[trip.status];
   const notice = actions.notice;
   const by = day.arrivesBy === null ? null : formatTime(day.arrivesBy);
+  // the driver's live times, once they have started the trip (04 §5.6.1)
+  const liveTimes = day.status === 'live' ? car?.eta : undefined;
+  const liveStopAt = liveTimes?.stops.find((s) => s.seq === mine?.seq)?.at;
+  // to a campus only: late once the live time, to the minute, passes the promise
+  const liveCampusAt =
+    liveTimes?.campusAt == null ? null : Math.round(liveTimes.campusAt / 60_000) * 60_000;
+  const lateAt =
+    liveLine.kind === 'live' &&
+    liveCampusAt !== null &&
+    day.arrivesBy !== null &&
+    liveCampusAt > day.arrivesBy.getTime()
+      ? new Date(liveCampusAt)
+      : null;
   const card = {
     campus: trip.campus,
     driver: { name, verified: driver?.verified ?? false },
@@ -194,7 +208,7 @@ export function PassengerDayScreen({
               <TripCard
                 {...card}
                 direction="to_campus"
-                pickupEtaAt={day.pickup.etaAt}
+                pickupEtaAt={liveStopAt === undefined ? day.pickup.etaAt : new Date(liveStopAt)}
                 {...(day.pickup.promisedAt === undefined
                   ? {}
                   : { promisedPickupAt: day.pickup.promisedAt })}
@@ -261,7 +275,12 @@ export function PassengerDayScreen({
                               : t('tripday.live.stale.minutes', {
                                   minutes: Math.floor(liveLine.elapsedMs / 60_000),
                                 })
-                            : t('tripday.live')}
+                            : lateAt === null
+                              ? t('tripday.live')
+                              : t('tripday.live.late', {
+                                  campus: trip.campus.code,
+                                  time: formatTime(lateAt),
+                                })}
                   </AppText>
                 </View>
               ) : null}

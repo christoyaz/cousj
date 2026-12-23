@@ -1230,6 +1230,7 @@
   "tripday.live.ended": "Sharing ended",
   "tripday.live.endedTimeLimit": "Sharing ended (time limit)",
   "tripday.live.notShared": "Live location not shared for this trip",
+  "tripday.live.late": "Running late · at {{campus}} about {{time}}",
   "tripday.pickupAt": "Your pickup",
   "tripday.boarded": "I'm on board",
   "tripday.boarded.done": "On board",
