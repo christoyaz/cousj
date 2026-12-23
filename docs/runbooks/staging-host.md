@@ -52,7 +52,8 @@ unattended-upgrades`, then Docker Engine and the Compose plugin from Docker's ow
    other accounts cannot read a secret that is briefly on a command line.
 7. **Users** (done by the script). `admin` (the `sudo` group, key only, `sudo` without a password since it has none) and
    `deploy` (`adduser --disabled-password --gecos '' deploy`, no privileged group: not `sudo`, not `docker`; the script
-   stops if it finds one; Ubuntu's own `users` group, which grants nothing, is accepted).
+   stops if it finds one; Ubuntu's own `users` group, which grants nothing, is accepted). Google's Ubuntu image already has a
+   group `admin`, and `adduser` refuses a user whose own group exists, so the script passes `--ingroup admin` then. A group `deploy` that already exists stops the script (remove it by hand with `groupdel deploy`, then run again).
 8. **SSH** (done by the script: `/etc/ssh/sshd_config.d/10-cousj.conf`): `PasswordAuthentication no`,
    `KbdInteractiveAuthentication no`, `PermitRootLogin no`, `AllowUsers deploy admin`; tested with `sshd -t` (the old
    settings come back if it fails), then `systemctl reload ssh`. It is the last thing the script does.
@@ -113,6 +114,19 @@ AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It refuses to overwrite
     a later one. A commit from before this change (no `lib/host-install.sh`) can no longer be deployed. If a bad
     `deploy.sh` ever blocks every deploy, run `sudo rm /opt/cousj/bin` (it is only a link) and run the bootstrap script (step 5) again from a
     good commit.
+    **After a failed first deploy the host still has the old scripts.** The copy in `bin` is replaced only after a
+    smoke test passes, so a first deploy that fails (the first one failed on 21 Dec 2026: `realtime.messages` did
+    not exist when migration `b12_realtime` ran) leaves the `deploy.sh` the bootstrap script copied, and the next
+    deploy runs that old script again. After a fix lands, update the checkout on the host (`cd ~/cousj && git pull`)
+    and run the bootstrap script again (step 5): it copies the fixed `deploy.sh` and `lib/` into `bin`, and the
+    data of the failed run is kept (the stack is stopped, not removed), so the new run carries on from it. On a fresh
+    database `deploy.sh` first starts Realtime alone when `realtime.messages`, `realtime.topic()` or
+    `realtime.send(jsonb, text, text, boolean)` is missing, because only Realtime's own migrations create them, and
+    waits up to five minutes for all three before it applies ours (`COUSJ_REALTIME_WAIT_SECONDS` is a test and maintenance knob: the deploy key's `sudo` cannot set it, only an administrator can). A database error while it asks stops the deploy with its own message. It writes the Realtime
+    tenant row (private channels only, the limits) after the last start of Realtime, since Realtime seeds that row
+    again every time it starts, and installs a trigger (`cousj_tenant_guard` on `_realtime.tenants`) that puts the
+    private-only flag and the limits back whenever Realtime seeds the row, so a restart outside a deploy (a crash,
+    a reboot) cannot turn private channels off. The smoke test fails if the trigger is missing.
 15. **The console is built on the host, by the deploy.** The host has no Node, so after its preflight and before it
     touches the database or the stack, `deploy.sh` copies the release to `/opt/cousj/console-build` and builds the
     console in two `docker run` containers of the node image pinned in the release's `infra/compose/images.lock`
@@ -133,8 +147,15 @@ console-rollback` swaps the live and previous console (again to go forward). The
     lockfile's hashes) and some 1 GB of disk for the store and the build. The first deploy after a change to this step
     runs the previous `deploy.sh` (step 14); the console is built from the deploy after it.
 16. **Map data (B15, RD).** The monthly map files (the tiles archive, glyphs and sprite) reach the host over the deploy
-    key, as one tar on standard input, so the host needs no registry, token or download tool. The build workflow
-    sends it with `ssh ... "mapdata tiles <yyyymmdd> <sha256 of the tar>" < tiles.tar`; `deploy.sh` accepts only that
+    key, as one tar on standard input, so the host needs no registry, token or download tool. The workflow
+    `map-data` (`.github/workflows/map-data.yml`) builds the files on a GitHub runner on the 3rd of each month at
+    03:17 UTC (and on **Run workflow** from `main`; first run: once `STAGING_DEPLOY` is `on` and step 14 has deployed
+    a commit with `mapdata`) and sends them with `ssh ... "mapdata tiles <yyyymmdd> <sha256 of the tar>" < tiles.tar`.
+    Its `build` job runs the repository's tiles tool with no secret; its `send` job holds the `staging` environment
+    (the same three secrets as `deploy-staging`), runs no repository code and sends only the tar the build job made,
+    after checking its digest. A run that finds a deploy in progress tries again twice (90 seconds apart). The archive's date is the
+    date of Geofabrik's extract (published once a day), not of the run: a second run that gets the same extract
+    sends other bytes under a date the host already installed and is refused; a run after the next extract works. `deploy.sh` accepts only that
     request and only a tar that holds exactly the files `pnpm tiles:build` writes for that date (the glyph ranges of
     the three fonts, the four sprite files, `lebanon-<date>.pmtiles` as PMTiles version 3; never `sources/`), at most
     256 MiB, with the digest asked for. Anything else is refused before the served folder changes. Caddy serves

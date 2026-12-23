@@ -1,7 +1,8 @@
 // `pnpm demo:reset --target local` (design 02 §14.2; B23 part a3): resets the local database (migrations and the
 // reference seed), puts back the local sign-in and Realtime settings a reset wipes (as pnpm dev:up does), then
-// loads the demo seed of tools/seed/seed.ts, dated from this moment. Local only: staging needs its host (B16)
-// and the student's yes, so every other target is refused before anything runs. Each step has a time limit.
+// loads the demo seed of tools/seed/seed.ts, dated from this moment. Local only: staging's reset is a script on the
+// host (infra/scripts/demo-reset.sh, run by the student), so every other target is refused before anything runs.
+// Each step has a time limit.
 import { execFileSync } from 'node:child_process';
 import { bounded, limitMessage } from '../checks/lib/bounded.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
@@ -35,7 +36,7 @@ export function parseTarget(argv: readonly string[]): 'local' {
   if (target === 'local') return 'local';
   if (target === 'staging') {
     throw new Error(
-      'demo:reset: --target staging is not built yet (it waits for the staging host, B16)',
+      'demo:reset: --target staging is not run from here: it is infra/scripts/demo-reset.sh on the staging host (sudo /opt/cousj/bin/demo-reset.sh; docs/runbooks/demo-reset.md), by the student',
     );
   }
   throw new Error(

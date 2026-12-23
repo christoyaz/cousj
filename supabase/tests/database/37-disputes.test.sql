@@ -1,7 +1,7 @@
 -- B38 part 1d, the contests (design 02 §4 dispute_subject, dispute_opener, dispute_status, dispute_decision;
 -- §6.8.2; 03 §3.12): "either side can contest within 24 h". The parties read a dispute, never resolved_by or the
 -- internal resolution_reason; nobody writes one from a client (open_contest, withdraw_contest, the system paths and
--- admin_resolve_dispute do). late_arrival comes with B38c, payment and the money decisions with X6. Fictitious
+-- admin_resolve_dispute do). late_arrival came with B38c, payment and the money decisions come with X6. Fictitious
 -- people only; everything rolls back.
 begin;
 \set cousj_fixtures true
@@ -9,10 +9,10 @@ begin;
 select plan(50);
 set local search_path = "$user", public, extensions;
 
--- 1. The enums (02 §4), narrowed to what the core writes before B38c and X6.
+-- 1. The enums (02 §4), narrowed to what the core writes before X6.
 select enum_has_labels('public', 'dispute_subject',
-  array['passenger_no_show', 'driver_no_show', 'conflicting_no_show', 'interrupted_trip'],
-  'dispute_subject: the no-shows, conflicting claims, interrupted trip (late_arrival B38c, payment X6)');
+  array['passenger_no_show', 'driver_no_show', 'conflicting_no_show', 'interrupted_trip', 'late_arrival'],
+  'dispute_subject: the no-shows, conflicting claims, interrupted trip, late arrival (payment X6)');
 select enum_has_labels('public', 'dispute_opener', array['passenger', 'driver', 'system'],
   'dispute_opener: passenger, driver, system');
 select enum_has_labels('public', 'dispute_status', array['open', 'decided', 'withdrawn'],

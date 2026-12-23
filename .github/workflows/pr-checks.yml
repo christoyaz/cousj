@@ -269,6 +269,10 @@ jobs:
         run: node tools/ci/fetch-tool.ts deno
 
       - name: Supabase local stack (design 01 §5.2.2)
+        # The sign-in host of config.toml, the defaults of tools/dev/lan-env.ts (lan-env.test.ts keeps them equal).
+        env:
+          KEYCLOAK_ISSUER_URL: http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev
+          GOTRUE_CALLBACK_URL: http://api.127.0.0.1.sslip.io:54321/auth/v1/callback
         run: pnpm exec supabase start -x vector,logflare,studio
 
       - name: Migrations from scratch

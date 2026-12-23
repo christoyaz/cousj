@@ -4,8 +4,8 @@
 // wraps it when it does. While the read runs, S-LOAD's placeholder (05 §4.1); a failed read, S-ERR with Try
 // again (no Get help until M67 exists); `not_found`, the server's one answer for a member outside the caller's
 // ride context, a blocked one and an unknown id, and a `userId` that is no id, are M68, which never says
-// "blocked" (05 M68, 08 §6.4). Report and Block push 05 §3.2's M62 and M63; until B43 builds them they land on
-// M68. The weekly days wait for the context trip's step (05 M35 as built), so the card has none.
+// "blocked" (05 M68, 08 §6.4). Report and Block push 05 §3.2's M62 and M63; M62 is built (B39), and Block lands on
+// M68 until its route is. The weekly days wait for the context trip's step (05 M35 as built), so the card has none.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';

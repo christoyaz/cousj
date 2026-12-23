@@ -17,12 +17,13 @@
 pnpm dev:up
 ```
 
-(or `pnpm dev:up:checked` to read the free memory first). The script runs four things in order and stops at the first failure:
+(or `pnpm dev:up:checked` to read the free memory first). The script runs five things in order and stops at the first failure (the first two through `tools/dev/lan-env.ts`, which gives them the sign-in host names; the default is `127.0.0.1.sslip.io`, and chapter 06, section 6.8 sets another for a phone on the Wi-Fi):
 
 1. `supabase start -x vector,logflare`: the Supabase CLI's stack in Docker, project id `cousj`: the database (PostgreSQL), the sign-in service (GoTrue), the REST gateway, Realtime, Storage, Edge Functions, Studio and an e-mail catcher. The `-x` flag leaves out the log collector (`vector`) and the analytics server (`logflare`). Design 01 §5.2.2 also expects the image resizer (imgproxy) for avatars, but `supabase/config.toml` has its `[storage.image_transformation]` section commented out, so whether the CLI starts it is UNVERIFIED. The first start pulls the images, so it needs the internet and takes longer; how long, and how big, was not measured (UNVERIFIED).
 2. `docker compose -f infra/compose/docker-compose.dev.yml up -d --wait`: the **sidecar**, joined to the stack's Docker network `supabase_network_cousj`. It starts Keycloak (the fictitious identity provider, realm `usj-dev`) and waits until its health check passes. The realm is re-imported at each start because Keycloak keeps its data in memory.
-3. `node tools/keycloak/auth-gucs.ts`: sets the three sign-in allow-lists as database settings (chapter 03, section 3.7) and restarts GoTrue so it reads them. It does nothing when they are already set.
-4. `node tools/realtime/tenant.ts`: sets the Realtime tenant to private channels only, with the repository's limits (`infra/realtime/tenant.json`), and waits until Realtime refuses a public join.
+3. `node tools/dev/lan-env.ts --check` (it also runs right after step 1): reads the running GoTrue's issuer and callback, and Keycloak's host once it is up, and stops if they are not the ones this start was meant to set (a bare `supabase start` leaves the literal text `env(KEYCLOAK_ISSUER_URL)`).
+4. `node tools/keycloak/auth-gucs.ts`: sets the three sign-in allow-lists as database settings (chapter 03, section 3.7) and restarts GoTrue so it reads them. It does nothing when they are already set.
+5. `node tools/realtime/tenant.ts`: sets the Realtime tenant to private channels only, with the repository's limits (`infra/realtime/tenant.json`), and waits until Realtime refuses a public join.
 
 The migrations run when the stack first starts, and the database is empty of demo data until chapter 05.
 

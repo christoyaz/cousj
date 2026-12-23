@@ -6,6 +6,7 @@
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import type { LiveCarView } from '../../live/live-car';
 import { TripDayRoute } from '../screens/TripDayRoute';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -33,12 +34,38 @@ jest.mock('../useTripTopic', () => ({
     mockTopicChanged = onChanged;
   },
 }));
-jest.mock('../useTrip', () => ({
-  useTrip: () => ({ query: { status: 'ready', trip: mockTrip }, refetch: mockRefetch }),
+// A read again re-renders the route, which then takes the trip as the test has set it by then.
+jest.mock('../useTrip', () => {
+  const { useCallback, useState } = jest.requireActual<typeof import('react')>('react');
+  return {
+    useTrip: () => {
+      const [, setReads] = useState(0);
+      const refetch = useCallback(() => {
+        mockRefetch();
+        setReads((n) => n + 1);
+      }, []);
+      return { query: { status: 'ready', trip: mockTrip }, refetch };
+    },
+  };
+});
+// The live car is the hook's (useLiveCar.test.tsx); here the test hands the screen what the hook would.
+let mockCar: LiveCarView | null = null;
+const mockCarCalls: { tripId: string; enabled: boolean; readKey: unknown }[] = [];
+jest.mock('../../live/useLiveCar', () => ({
+  useLiveCar: (tripId: string, enabled: boolean, readKey: unknown) => {
+    mockCarCalls.push({ tripId, enabled, readKey });
+    return enabled ? mockCar : null;
+  },
 }));
+let mockMapProps: Record<string, unknown> = {};
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { RouteMap: () => <View testID="route-map" /> };
+  return {
+    RouteMap: (props: Record<string, unknown>) => {
+      mockMapProps = props;
+      return <View testID="route-map" />;
+    },
+  };
 });
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
@@ -67,7 +94,12 @@ const at = (hhmm: string) => new Date(T(hhmm));
 
 /** get_trip's passenger page as the server sends it, through the real parser (the route test fakes only the read). */
 function page(
-  over: { status?: string; direction?: 'to_campus' | 'from_campus' } = {},
+  over: {
+    status?: string;
+    direction?: 'to_campus' | 'from_campus';
+    /** `null`: the clock started the trip, the driver has not tapped Start trip (default: tapped at 07:26 once in progress). */
+    driverStartedAt?: string | null;
+  } = {},
   seat: { status?: string; boardedAt?: string } = {},
 ) {
   const parsed = parsePassengerTrip({
@@ -83,6 +115,12 @@ function page(
     edit_seq: 0,
     route_version: 1,
     notes: null,
+    driver_started_at:
+      over.driverStartedAt !== undefined
+        ? over.driverStartedAt
+        : over.status === 'in_progress'
+          ? T('07:26')
+          : null,
     route: '_p~iF~ps|U_ulLnnqC',
     driver: { id: DRIVER, first_name: 'Maya', last_name: 'Khoury', verified: true },
     stops: [
@@ -175,6 +213,9 @@ beforeEach(() => {
   mockKeys = 0;
   mockNow = at('07:00');
   mockTrip = page();
+  mockCar = null;
+  mockCarCalls.length = 0;
+  mockMapProps = {};
   serve();
 });
 
@@ -202,6 +243,94 @@ describe('TripDayRoute for a booked passenger', () => {
     expect(await screen.findByText('On the way · live')).toBeOnTheScreen();
     expect(screen.getByText('by 08:30')).toBeOnTheScreen();
     expect(screen.queryByText('Pickup')).not.toBeOnTheScreen();
+  });
+
+  describe('the live car (B38a; 05 M36 ride status and live states)', () => {
+    const underWay = () => {
+      mockNow = at('07:50');
+      mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
+    };
+
+    it('asks for the car only while the trip is under way', async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText("Ride hasn't started yet");
+      expect(mockCarCalls.every((call) => !call.enabled)).toBe(true);
+      mockCarCalls.length = 0;
+      underWay();
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      // the trip itself is the key: each read of the trip reads the session row again
+      expect(mockCarCalls.at(-1)?.tripId).toBe(TRIP);
+      expect(mockCarCalls.at(-1)?.enabled).toBe(true);
+      expect(mockCarCalls.at(-1)?.readKey).toBe(mockTrip);
+    });
+
+    it.each(['confirmed', 'boarded'])(
+      'watches for a seat that is %s, the passenger who needs the car most among them',
+      async (status) => {
+        mockNow = at('07:50');
+        mockTrip = page({ status: 'in_progress' }, { status });
+        await renderWithI18n(<TripDayRoute />);
+        await waitFor(() => expect(mockCarCalls.at(-1)?.enabled).toBe(true));
+      },
+    );
+
+    it.each(['no_show', 'driver_no_show', 'disputed'])(
+      'does not watch for a seat that is %s (the server shows it no session)',
+      async (status) => {
+        mockNow = at('07:50');
+        mockTrip = page({ status: 'in_progress' }, { status });
+        await renderWithI18n(<TripDayRoute />);
+        await waitFor(() => expect(mockCarCalls.length).toBeGreaterThan(0));
+        expect(mockCarCalls.every((call) => !call.enabled)).toBe(true);
+      },
+    );
+
+    it('puts the car on the map, fresh or stale, and none when there is none', async () => {
+      underWay();
+      mockCar = {
+        marker: { lat: 33.9, lng: 35.4, stale: false },
+        line: { kind: 'live' },
+      };
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      expect(mockMapProps['car']).toEqual({ at: { lat: 33.9, lng: 35.4 }, stale: false });
+    });
+
+    it('draws no car while the driver is still starting (no marker)', async () => {
+      underWay();
+      mockCar = { marker: null, line: { kind: 'live' } };
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      expect(mockMapProps).not.toHaveProperty('car');
+    });
+
+    it.each([
+      [50_000, 'Last position 50 s ago'],
+      [60_000, 'Last position 1 min ago'],
+      [200_000, 'Last position 3 min ago'],
+    ])('counts the silence up (%s ms): "%s"', async (elapsedMs, text) => {
+      underWay();
+      mockCar = {
+        marker: { lat: 33.9, lng: 35.4, stale: true },
+        line: { kind: 'stale', elapsedMs },
+      };
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText(text)).toBeOnTheScreen();
+      expect(screen.queryByText('On the way · live')).not.toBeOnTheScreen();
+      expect(mockMapProps['car']).toEqual({ at: { lat: 33.9, lng: 35.4 }, stale: true });
+    });
+
+    it.each([
+      ['ended', 'Sharing ended'],
+      ['notShared', 'Live location not shared for this trip'],
+    ] as const)('says "%s" in words, with no car', async (kind, text) => {
+      underWay();
+      mockCar = { marker: null, line: { kind } };
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText(text)).toBeOnTheScreen();
+      expect(mockMapProps).not.toHaveProperty('car');
+    });
   });
 
   it('names my stop a drop-off and shows when the trip leaves, on a trip from the campus', async () => {
@@ -232,6 +361,14 @@ describe('TripDayRoute for a booked passenger', () => {
       p_client_event_id: '00000001-0000-4000-8000-000000000000',
     });
     await waitFor(() => expect(mockRefetch).toHaveBeenCalledTimes(1));
+  });
+
+  it('says the ride has not started while only the clock has started the trip (no Start trip tap yet)', async () => {
+    mockNow = at('07:30');
+    mockTrip = page({ status: 'in_progress', driverStartedAt: null });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText("Ride hasn't started yet")).toBeOnTheScreen();
+    expect(screen.queryByText('On the way · live')).not.toBeOnTheScreen();
   });
 
   it("« Driver didn't come » is greyed with the server's time until it opens", async () => {
@@ -323,5 +460,266 @@ describe('TripDayRoute for a booked passenger', () => {
       pathname: '/person/[userId]',
       params: { userId: DRIVER },
     });
+  });
+});
+
+describe('TripDayRoute for a booked passenger: the pickup code (03 BK-5; DS-07)', () => {
+  const code =
+    (state: 'open' | 'used' | 'locked', tries = 5) =>
+    () =>
+      ok({
+        booking_id: BOOKING,
+        code: state === 'open' ? '4271' : null,
+        code_state: state,
+        tries_left: tries,
+      });
+
+  it('shows my four digits, read aloud one by one, and asks nothing else of the server', async () => {
+    mockNow = at('07:30');
+    serve({ get_pickup_code: code('open') });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('4271')).toBeOnTheScreen();
+    expect(screen.getByText('Your pickup code')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Your pickup code: 4 2 7 1')).toBeOnTheScreen();
+    expect(screen.getByText('Show it to Maya Khoury when they reach you.')).toBeOnTheScreen();
+    expect(calls('get_pickup_code')).toHaveLength(1);
+    expect(calls('get_pickup_code')[0]?.args).toEqual({ p_booking_id: BOOKING });
+    // « I'm on board » stays beside it (03 BK-5: the passenger's tap is optional, the code is the proof)
+    expect(screen.getByRole('button', { name: "I'm on board" })).toBeOnTheScreen();
+  });
+
+  it('says so once the driver boarded me by code, with no digits left to show', async () => {
+    mockNow = at('07:50');
+    mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
+    serve({ get_pickup_code: code('used') });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Boarded with your code')).toBeOnTheScreen();
+    expect(screen.queryByText('4271')).not.toBeOnTheScreen();
+  });
+
+  it('tells me a locked code does not stop the ride', async () => {
+    serve({ get_pickup_code: code('locked', 0) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(
+      await screen.findByText(
+        'The code is locked after too many wrong tries. Maya Khoury can still pick you up without it.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it("keeps the digits after my own « I'm on board » tap, which does not use the code", async () => {
+    mockNow = at('07:30');
+    serve({
+      get_pickup_code: code('open'),
+      mark_boarded: () => ok({ booking_id: BOOKING, status: 'boarded', boarded_at: T('07:31') }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('4271')).toBeOnTheScreen();
+    mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:31') });
+    await fireEvent.press(screen.getByRole('button', { name: "I'm on board" }));
+    await waitFor(() => expect(calls('get_pickup_code')).toHaveLength(2));
+    expect(await screen.findByText('4271')).toBeOnTheScreen();
+  });
+
+  it('reads the code again when the driver boarded me by code, so the digits leave the screen', async () => {
+    mockNow = at('07:30');
+    serve({ get_pickup_code: code('open') });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('4271')).toBeOnTheScreen();
+    serve({ get_pickup_code: code('used') });
+    mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:31') });
+    await act(() => mockTopicChanged?.());
+    expect(await screen.findByText('Boarded with your code')).toBeOnTheScreen();
+    expect(screen.queryByText('4271')).not.toBeOnTheScreen();
+  });
+
+  it('reads the code again with every read of the trip, so a code locked by wrong tries shows as locked', async () => {
+    mockNow = at('07:30');
+    serve({ get_pickup_code: code('open') });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('4271')).toBeOnTheScreen();
+    serve({ get_pickup_code: code('locked', 0) });
+    mockTrip = page(); // a fresh page, as a read of the trip brings
+    await act(() => mockTopicChanged?.());
+    expect(
+      await screen.findByText(/The code is locked after too many wrong tries/),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('4271')).not.toBeOnTheScreen();
+  });
+
+  it('says nothing about a locked code once I am in the car', async () => {
+    mockNow = at('07:50');
+    mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
+    serve({ get_pickup_code: code('locked', 0) });
+    await renderWithI18n(<TripDayRoute />);
+    await waitFor(() => expect(calls('get_pickup_code')).toHaveLength(1));
+    expect(screen.queryByText(/The code is locked/)).not.toBeOnTheScreen();
+  });
+
+  it('tries again when the first read fails, and shows the code once one answers', async () => {
+    jest.useFakeTimers();
+    try {
+      mockNow = at('07:30');
+      let reads = 0;
+      serve({
+        get_pickup_code: () => {
+          reads += 1;
+          return reads === 1
+            ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+            : code('open')();
+        },
+      });
+      await renderWithI18n(<TripDayRoute />);
+      await waitFor(() => expect(reads).toBe(1));
+      expect(screen.queryByText('4271')).not.toBeOnTheScreen();
+      await act(() => jest.advanceTimersByTimeAsync(4_500));
+      expect(await screen.findByText('4271')).toBeOnTheScreen();
+      expect(reads).toBe(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('asks for no code once the ride is over or my seat is closed', async () => {
+    mockNow = at('08:40');
+    mockTrip = page({ status: 'completed' }, { status: 'completed' });
+    serve({ get_pickup_code: code('used') });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Completed', { includeHiddenElements: true });
+    expect(calls('get_pickup_code')).toHaveLength(0);
+  });
+
+  it('shows nothing, and no error box, when the code cannot be read', async () => {
+    serve({
+      get_pickup_code: () => ({
+        data: null,
+        error: { message: 'TypeError: Network request failed' },
+        status: 0,
+      }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Pickup')).toBeOnTheScreen();
+    await waitFor(() => expect(calls('get_pickup_code')).toHaveLength(1));
+    expect(screen.queryByText('Your pickup code')).not.toBeOnTheScreen();
+  });
+});
+
+describe('TripDayRoute for a passenger: the wrap-up sheet (M40, S0-116)', () => {
+  const wrapUp = (late: unknown) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: [
+      {
+        booking_id: BOOKING,
+        status: 'completed',
+        arrival: { at: T('08:21'), source: 'driver_tap' },
+        late,
+        no_show: null,
+      },
+    ],
+  });
+  const arrived = () => {
+    mockNow = at('08:25');
+    mockTrip = page({ status: 'arrived' }, { status: 'completed' });
+  };
+
+  it('opens over an arrived trip with my own seat: the arrival and the minutes after the promise', async () => {
+    arrived();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp({ minutes: 8, mark: true, contest_until: T('09:00') })),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Arrived at CST Mar Roukoz 08:21')).toBeOnTheScreen();
+    expect(screen.getByText('8 min after the promise')).toBeOnTheScreen();
+    // a passenger's own seat has no name line, and no word about the driver's mark
+    expect(screen.queryByText(/late-arrival mark/)).not.toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')[0]?.args).toEqual({ p_trip_id: TRIP });
+  });
+
+  it('says on time when the seat was measured with no minutes over', async () => {
+    arrived();
+    serve({ get_trip_wrap_up: () => ok(wrapUp({ minutes: 0, mark: false, contest_until: null })) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('On time')).toBeOnTheScreen();
+  });
+
+  it('is not read before the trip has arrived', async () => {
+    serve({ get_trip_wrap_up: () => ok(wrapUp(null)) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Pickup');
+    expect(calls('get_trip_wrap_up')).toHaveLength(0);
+  });
+
+  it('Done closes the sheet', async () => {
+    arrived();
+    serve({ get_trip_wrap_up: () => ok(wrapUp(null)) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByText('Dropped off')).not.toBeOnTheScreen());
+  });
+
+  it('hides the trip day from the screen reader while the sheet is open, and shows it after Done', async () => {
+    arrived();
+    serve({ get_trip_wrap_up: () => ok(wrapUp(null)) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('wrapup.seat');
+    expect(screen.queryByRole('button', { name: /^Maya Khoury/ })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
+  });
+});
+
+describe('TripDayRoute for a passenger: contesting the absent mark (M41, S0-116)', () => {
+  const MARK = { by: 'passenger', at: T('07:52'), contest_until: T('23:00'), status: 'pending' };
+  const wrapUp = (seat: Record<string, unknown>) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: [{ booking_id: BOOKING, arrival: null, late: null, no_show: MARK, ...seat }],
+  });
+  const arrived = () => {
+    mockNow = at('08:25');
+    mockTrip = page({ status: 'arrived' }, { status: 'no_show' });
+  };
+
+  it("offers Something's wrong? on my absent mark and sends open_contest for it", async () => {
+    arrived();
+    let opened = false;
+    serve({
+      get_trip_wrap_up: () =>
+        ok(
+          wrapUp(
+            opened
+              ? { status: 'disputed', no_show: { ...MARK, status: 'disputed' } }
+              : { status: 'no_show' },
+          ),
+        ),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: BOOKING, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('You were marked absent')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: "Something's wrong?" }));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'I was there' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Under review')).toBeOnTheScreen();
+    expect(calls('open_contest')[0]?.args).toMatchObject({
+      p_booking_id: BOOKING,
+      p_subject: 'passenger_no_show',
+      p_reason_code: 'i_was_there',
+      p_note: null,
+    });
+  });
+
+  it('offers nothing on a seat that was not marked', async () => {
+    arrived();
+    mockTrip = page({ status: 'arrived' }, { status: 'completed' });
+    serve({ get_trip_wrap_up: () => ok(wrapUp({ status: 'completed', no_show: null })) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('wrapup.seat');
+    expect(screen.queryByRole('button', { name: "Something's wrong?" })).not.toBeOnTheScreen();
   });
 });

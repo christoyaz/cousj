@@ -1,0 +1,25 @@
+# auth-01 (05 §19.2; demo scene DS-01, also the iOS lane's DS-12 set): a clean install shows M02, the persona signs
+# in through Keycloak in the browser, accepts the charter if it is the first time, and reaches Home. Run with
+# pnpm e2e:android -- --suite auth after exporting MAESTRO_PERSONA_PASSWORD (or call
+# `maestro test -e PERSONA_PASSWORD=... e2e/maestro/auth/sign-in.yaml`; see common/sign-in.yaml); the username
+# defaults to karim.haddad.
+# UNVERIFIED: written from the screens and strings on main (22 Dec 2026); no emulator, phone or simulator has run
+# it. Not covered: "About you" (S0-141) has no screen on main yet, so only an optional continue is in the sub-flow.
+appId: app.cousj.dev
+tags:
+  - auth
+  - core
+  - scene:DS-01
+---
+- runFlow: ../common/start-dev-client.yaml
+- assertVisible: 'Carpool with the USJ community'
+- assertVisible: 'Only USJ members can see and offer rides.'
+- takeScreenshot: auth-01-welcome
+- runFlow: ../common/sign-in.yaml
+- assertVisible:
+    id: 'home'
+- assertNotVisible:
+    id: 'welcome.page'
+# No role is shown on Home (CLAUDE.md app rules).
+- assertNotVisible: '(?i).*\b(student|teacher|psg staff|moderator|admin)\b.*'
+- takeScreenshot: auth-01-home

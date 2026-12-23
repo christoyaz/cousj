@@ -1,0 +1,93 @@
+# chat-01 (05 §19.2; demo scene DS-05): a booked member opens the chat of the trip from the Chats tab, sees the other
+# member's full name in the header, sends a text, and the text shows as plain words even when it holds markup. Quick replies
+# show only on trip day, from one hour before departure until arrival (S0-120): with QUICK_REPLIES=shown (the run on a trip
+# day, soon after `pnpm demo:reset`: the seed's TODAY trip leaves minutes after it, and chips stop at arrival; sending there moves that chat
+# to the top, so a second run needs a reset) the flow sends one and reads it back; without it (DS-05's state, days before) it asserts that no chip is there.
+# Run it signed in as the passenger: MAESTRO_PERSONA_USERNAME=maya.khoury. OTHER_NAME and QUICK_REPLIES are given with
+# `maestro test -e NAME=value` (`pnpm e2e:android` passes none). OTHER_NAME is the other member ("Karim Haddad").
+# UNVERIFIED: never run on a device. The chat exists only once a booking does (02 §6.5.1): the seed's booking, or DS-04's
+# acceptance, must be there, or the Chats tab says "No chats yet" and the flow stops there (the seed has two, Maya on
+# Karim's TODAY and T1 trips). Not covered: the read-only
+# chat 7 days after the trip (chat-02), the report entry in the header's More menu (safe-01). The text is typed through
+# `inputText`, which on Android may drop characters the shell treats specially: the markup line is the likeliest to differ.
+appId: app.cousj.dev
+tags:
+  - chat
+  - core
+  - scene:DS-05
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- tapOn: 'Chats.*'
+- extendedWaitUntil:
+    visible:
+      id: 'chats'
+    timeout: 30000
+# A chat per booking: with none, the list shows its empty line instead, and the next step fails with the screen in view.
+- assertNotVisible:
+    id: 'chats.empty'
+- takeScreenshot: chat-01-list
+# On the seed Maya has two open chats with Karim, newest first: his T1 trip (index 0, days ahead, no chips) and his
+# TODAY trip (index 1, the one whose chips show on its day).
+- runFlow:
+    when:
+      true: ${typeof QUICK_REPLIES !== 'undefined' && QUICK_REPLIES == 'shown'}
+    commands:
+      - tapOn:
+          text: '.*${typeof OTHER_NAME !== "undefined" && OTHER_NAME || "Karim Haddad"}.*'
+          index: 1
+- runFlow:
+    when:
+      true: ${!(typeof QUICK_REPLIES !== 'undefined' && QUICK_REPLIES == 'shown')}
+    commands:
+      - tapOn:
+          text: '.*${typeof OTHER_NAME !== "undefined" && OTHER_NAME || "Karim Haddad"}.*'
+          index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'conversation-screen'
+    timeout: 30000
+# The header names the other member in full, with the trip under it (M42, S0-120); no phone number anywhere.
+- assertVisible:
+    id: 'chat-header'
+- assertVisible: '.*${typeof OTHER_NAME !== "undefined" && OTHER_NAME || "Karim Haddad"}.*'
+- assertVisible: '.*(To|From) .*'
+- assertNotVisible: '.*\+\d{3}.*'
+- takeScreenshot: chat-01-open
+# The composer: the field's own Send button sends and the words come back in the thread.
+- tapOn:
+    id: 'chat-composer-field'
+- inputText: 'Hi, I will be at the pickup point'
+- tapOn:
+    id: 'chat-composer-send'
+- extendedWaitUntil:
+    visible: 'You, .*: Hi, I will be at the pickup point, (Sent|Read)'
+    timeout: 30000
+# Markup is text: the characters show, and nothing is drawn from them.
+- tapOn:
+    id: 'chat-composer-field'
+- inputText: '<b>bold</b>'
+- tapOn:
+    id: 'chat-composer-send'
+- extendedWaitUntil:
+    visible: 'You, .*: <b>bold</b>, (Sent|Read)'
+    timeout: 30000
+- takeScreenshot: chat-01-sent
+# Quick replies: the six chips of the passenger's set show on trip day only.
+- runFlow:
+    when:
+      true: ${typeof QUICK_REPLIES !== 'undefined' && QUICK_REPLIES == 'shown'}
+    commands:
+      - assertVisible:
+          id: 'quick-replies'
+      - tapOn: 'On my way'
+      - extendedWaitUntil:
+          visible: 'You, .*: On my way, (Sent|Read)'
+          timeout: 30000
+      - takeScreenshot: chat-01-quick-reply
+- runFlow:
+    when:
+      true: ${!(typeof QUICK_REPLIES !== 'undefined' && QUICK_REPLIES == 'shown')}
+    commands:
+      - assertNotVisible:
+          id: 'quick-replies'

@@ -2,25 +2,35 @@
 // outlineVariant) on top of the Where to? card. Its title line names the day and the campus ("Today · To CST
 // Mar Roukoz"). A seat: the TripCard with no seats chip (the seat is the member's), its driver row opening the
 // person card. A trip driven: "Leaves" over the departure and, to a campus, "Arrives by" over the promise, then
-// the passengers line. The whole box opens the trip (M26). Notes as built: the T−60 status line and "Open trip
-// day" come with B38 (M36). A seat whose driver the server hides draws nothing.
+// the passengers line. The whole box opens the trip (M26). From T−60 an "Open trip day" button (48 dp, tonal)
+// under the card opens M36 (B38); it is a button of its own, never inside the card's. On a booked seat the T−60
+// status line sits above it: "Ride hasn't started yet" until the driver's own Start trip tap (driver_started_at),
+// then "On the way · live" with the red dot. Home reads on focus, so the line changes at the next read.
+// A seat whose driver the server hides draws nothing.
 import type { HomeOccurrence } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIcon, AppText, Card, TripCard } from '../../../ui';
+import { AppButton, AppIcon, AppText, Card, StatusStrip, TripCard } from '../../../ui';
 import { tripDay } from '../../trip';
+import { opensTripDay, rideStatusLine } from '../trip-day-entry';
+
+// The live red dot (07 §3.2.6: the one red that is not an error), as the trip day draws it.
+const LIVE_DOT = 8;
 
 export interface NextRideProps {
   next: HomeOccurrence;
   now: Date;
+  /** A clock that keeps moving while Home stays open: gates Open trip day, which `now` (the read's) would miss. */
+  clock: Date;
   onOpen: () => void;
   onDriver: () => void;
+  onOpenDay: () => void;
 }
 
-export function NextRide({ next, now, onOpen, onDriver }: NextRideProps) {
+export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: NextRideProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   if (next.side === 'riding' && next.driver === null) return null;
@@ -39,6 +49,15 @@ export function NextRide({ next, now, onOpen, onDriver }: NextRideProps) {
     overflow: 'hidden' as const,
   };
   const grey = { color: theme.colors.onSurfaceVariant };
+  const status = rideStatusLine(next, clock);
+  const openDay = opensTripDay(next, clock) ? (
+    <AppButton
+      label={t('home.nextRide.openDay')}
+      variant="secondary"
+      onPress={onOpenDay}
+      testID="home.nextRide.openDay"
+    />
+  ) : null;
 
   if (next.side === 'riding' && next.driver !== null) {
     const driver = {
@@ -79,6 +98,44 @@ export function NextRide({ next, now, onOpen, onDriver }: NextRideProps) {
           onDriverPress={onDriver}
           testID="home.nextRide.card"
         />
+        {status === 'none' && openDay === null ? null : (
+          <View
+            style={{ padding: tokens.layout.cardPadding, paddingTop: 0, gap: theme.space['2'] }}
+          >
+            {status === 'pending' ? (
+              <StatusStrip
+                kind="neutral"
+                icon="time"
+                line={false}
+                text={t('tripday.pending')}
+                testID="home.nextRide.status"
+              />
+            ) : status === 'live' ? (
+              <View
+                accessible
+                accessibilityLiveRegion="polite"
+                testID="home.nextRide.status"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: theme.space['2'],
+                  minHeight: theme.size.touchMin,
+                }}
+              >
+                <View
+                  style={{
+                    width: LIVE_DOT,
+                    height: LIVE_DOT,
+                    borderRadius: theme.radius.full,
+                    backgroundColor: theme.colors.error,
+                  }}
+                />
+                <AppText role="body">{t('tripday.live')}</AppText>
+              </View>
+            ) : null}
+            {openDay}
+          </View>
+        )}
       </View>
     );
   }
@@ -98,7 +155,7 @@ export function NextRide({ next, now, onOpen, onDriver }: NextRideProps) {
   ]
     .filter((part) => part !== null)
     .join(', ');
-  return (
+  const driven = (
     <Card outlined onPress={onOpen} accessibilityLabel={spoken} testID="home.nextRide">
       <View style={{ gap: theme.space['2'] }}>
         <AppText role="cardTitle" style={{ color: theme.colors.onSurface }}>
@@ -132,5 +189,12 @@ export function NextRide({ next, now, onOpen, onDriver }: NextRideProps) {
         </View>
       </View>
     </Card>
+  );
+  if (openDay === null) return driven;
+  return (
+    <View testID="home.nextRide.group" style={{ gap: theme.space['2'] }}>
+      {driven}
+      {openDay}
+    </View>
   );
 }

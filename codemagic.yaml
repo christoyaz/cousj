@@ -1,0 +1,52 @@
+# The iOS simulator lane on Codemagic (design 09 §5.5; 01 AR-9, §16; B06; ADR 0003): the e2e profile is
+# prebuilt and built for the simulator with no signing (no Apple account), then tools/ci/ios-sim-run.ts checks
+# the privacy manifest, boots iPhone 17 and the small device of 05 §17, runs the Maestro suite, records the
+# screen and names every file with the commit SHA. Never started by a push: ios-sim.yml starts it through the
+# Codemagic builds API (tools/ci/codemagic-trigger.ts), or the student starts it by hand. 250 free macOS M2
+# minutes a month on the student's personal account (09 §5.10; Codemagic's pricing page, 500 when read on 21 Sep
+# 2026). No variable group yet: the e2e build reads no value until the app talks to staging (the `ios_lane`
+# group of 09 §5.5 comes with that step).
+workflows:
+  ios-sim-lane:
+    name: iOS simulator lane
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: 26.6
+      node: 24
+      vars:
+        APP_ENV: e2e
+        SUITE: ios-evidence
+    cache:
+      cache_paths:
+        - $HOME/Library/Caches/CocoaPods
+        - $CM_BUILD_DIR/apps/mobile/ios/Pods
+        - $HOME/Library/pnpm/store
+        - $HOME/.cache/cousj-tools
+    triggering:
+      events: []
+    scripts:
+      - name: Assert Xcode 26.6 (ADR 0003)
+        script: node tools/ci/ios-sim-run.ts --check-xcode 26.6
+      - name: Install
+        script: corepack enable && pnpm install --frozen-lockfile
+      - name: Prebuild the e2e profile
+        script: GIT_COMMIT="$CM_COMMIT" node tools/expo.ts e2e prebuild -p ios --clean
+      - name: Build for the simulator
+        # GIT_COMMIT here too: expo-constants' script phase reads app.config.ts again during xcodebuild, and
+        # that is the commit the About screen shows (B06 review R1-2).
+        script: |
+          cd apps/mobile/ios
+          GIT_COMMIT="$CM_COMMIT" xcodebuild -workspace CoUSJE2E.xcworkspace -scheme CoUSJE2E -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Privacy manifest, boot, install, test, record
+        script: >-
+          node tools/ci/ios-sim-run.ts --app apps/mobile/ios/build/Build/Products/Release-iphonesimulator
+          --suite "$SUITE" --devices "iPhone 17,small" --record --junit out/junit.xml
+    artifacts:
+      - out/ios/*.mp4
+      - out/ios/*.png
+      - out/ios/*.json
+      - out/junit-*.xml
+      - apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app

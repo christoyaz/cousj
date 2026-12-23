@@ -14,6 +14,8 @@ export interface PassengerDayTrip {
   direction: 'to_campus' | 'from_campus';
   departureAt: string;
   latestArrivalAt: string | null;
+  /** The driver's own Start trip tap (S0-58, T-START-1): the clock can start a trip the driver has not tapped. */
+  driverStartedAt: string | null;
   myBooking: {
     id: string;
     status:
@@ -46,8 +48,8 @@ export interface PickupTimes {
 }
 
 /**
- * The status line (05 §4.3 Ride status): none before trip day, `pending` from T−60 until Start trip, `live` once the
- * trip is under way ("On the way · live"; the live states belong to the live car), `over` once the trip has ended.
+ * The status line (05 §4.3 Ride status): none before trip day, `pending` from T−60 until the driver's Start trip tap, `live` once the
+ * driver has started the trip ("On the way · live"; the live states belong to the live car), `over` once the trip has ended.
  */
 export type PassengerStatus = 'none' | 'pending' | 'live' | 'over';
 
@@ -71,6 +73,8 @@ export interface PassengerDay {
   bar: PassengerBar;
   /** The chips show from T−60 until the ride is over. */
   quickReplies: boolean;
+  /** My pickup code is read (get_pickup_code answers for a confirmed or boarded seat): while the ride is not over. */
+  code: boolean;
 }
 
 const ENDED = new Set<PassengerDayTrip['status']>(['arrived', 'completed', 'cancelled', 'lapsed']);
@@ -114,9 +118,11 @@ export function passengerDay(trip: PassengerDayTrip, now: Date): PassengerDay {
           : 'waiting'
         : 'none';
 
+  // `live` is the driver's own Start trip tap (`driverStartedAt`), never the trip's state: the clock moves a trip to
+  // in_progress at the departure with no tap, and until the tap there is no live session to show (05 §4.3 Ride status).
   const status: PassengerStatus = ended
     ? 'over'
-    : trip.status === 'in_progress'
+    : trip.driverStartedAt !== null && trip.status === 'in_progress'
       ? 'live'
       : now.getTime() >= departure.getTime() - OPENS_BEFORE_MIN * MINUTE
         ? 'pending'
@@ -132,6 +138,7 @@ export function passengerDay(trip: PassengerDayTrip, now: Date): PassengerDay {
     driverNoShowOpensAt: opensAt,
     arrived,
     bar: ended ? 'over' : arrived === 'ready' ? 'arrived' : 'message',
+    code: !ended && (waiting || seat.status === 'boarded'),
     quickReplies: !ended && now.getTime() >= departure.getTime() - OPENS_BEFORE_MIN * MINUTE,
   };
 }

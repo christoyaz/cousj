@@ -1,7 +1,9 @@
 // C03 Report detail (design 06 §9.3 Detail): one report with its header and the reporter's text, the evidence
 // snapshot as filed (the trip with stop labels, the captured messages, the request note), the reported member's
 // history and the related reports. The read is audited as report.view by the server. Take and Release sit in the header
-// and the Decide panel in the right-hand column (S0-136); both live in ReportActions.tsx. Everything a member
+// and the Decide panel in the right-hand column (S0-136); both live in ReportActions.tsx. The Audit trail block (B20)
+// closes the left column. Warn and Suspend sit below
+// the Decide panel (ReportSanction.tsx). Everything a member
 // wrote (the note, a trip note, a message, a request note) is drawn as plain text, never as markup (06 §2), and no
 // coordinate is ever shown (R-8: the snapshot holds stop labels only). The router's guard and the server's
 // `require_staff` decide who may open it.
@@ -12,12 +14,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap, ReadFailure } from '../../api/read-failure';
+import { AuditTrail } from '../../components/AuditTrail';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
 import { REPORT_STATUS_TONE } from './labels';
 import { DecidePanel, TakeRelease } from './ReportActions';
+import { ReportSanction } from './ReportSanction';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LINK =
@@ -158,9 +162,11 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
               </ul>
             </Section>
           )}
+          <AuditTrail entity="report" id={d.id} now={now} />
         </div>
         <div className="grid gap-4 lg:sticky lg:top-4">
           <DecidePanel d={d} />
+          <ReportSanction d={d} />
         </div>
       </div>
     </>

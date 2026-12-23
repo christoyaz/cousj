@@ -8,13 +8,15 @@
 // `enableDynamicSizing` is off so the snap points stay three (the open point of B27's S0-66 bullet). Top
 // corners: 28 dp (`radius.xl`); the iPhone's 34 pt and the sheet's upward shadow have no token yet (open).
 import BottomSheet, {
+  BottomSheetFlatList,
   BottomSheetScrollView,
   type BottomSheetBackgroundProps,
 } from '@gorhom/bottom-sheet';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
+  type FlatListProps,
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
@@ -25,6 +27,23 @@ import { useAppTheme } from '../theme/theme';
 import { hiddenFromAccessibility } from './state';
 
 export type SheetIndex = 0 | 1 | 2;
+
+/** The bar's height, for a list the screen brings (`scrolls={false}`): its last row clears the bar. */
+const BarHeight = createContext(0);
+
+/**
+ * A virtualised list for a long sheet (05 §16: lists are FlatLists): the library's own, padded under the pinned bar.
+ * Used as the only child of an `AppBottomSheet` with `scrolls={false}`.
+ */
+export function SheetFlatList<T>({ contentContainerStyle, ...props }: FlatListProps<T>) {
+  const bar = useContext(BarHeight);
+  return (
+    <BottomSheetFlatList
+      {...props}
+      contentContainerStyle={[contentContainerStyle, { paddingBottom: bar }]}
+    />
+  );
+}
 
 /** The handle row's height: Material 3's drag handle centred in a 48 dp row (S0-66). */
 const HANDLE_ROW = 48;
@@ -75,6 +94,8 @@ export interface AppBottomSheetProps {
   bar: ReactNode;
   /** The half and full content (lists), scrolling under the bar. */
   children?: ReactNode;
+  /** False when the children are one `SheetFlatList`, which scrolls itself; the sheet then adds no scroll view. */
+  scrolls?: boolean;
   /** The height it opens at: peek, or full when the map cannot load (M17 States). */
   initialIndex?: SheetIndex;
   /** The height it settled on, with that height in dp: the screen hides its map buttons at full. */
@@ -86,6 +107,7 @@ export function AppBottomSheet({
   peek,
   bar,
   children,
+  scrolls = true,
   initialIndex = 0,
   onIndexChange,
   testID = 'app-bottom-sheet',
@@ -167,9 +189,13 @@ export function AppBottomSheet({
           <View testID={`${testID}-peek`} onLayout={measure(setPeekHeight)}>
             {peek}
           </View>
-          <BottomSheetScrollView contentContainerStyle={{ paddingBottom: barHeight }}>
-            {children}
-          </BottomSheetScrollView>
+          {scrolls ? (
+            <BottomSheetScrollView contentContainerStyle={{ paddingBottom: barHeight }}>
+              {children}
+            </BottomSheetScrollView>
+          ) : (
+            <BarHeight.Provider value={barHeight}>{children}</BarHeight.Provider>
+          )}
         </View>
       </BottomSheet>
       <View

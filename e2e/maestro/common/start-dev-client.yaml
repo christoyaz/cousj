@@ -1,0 +1,34 @@
+# Sub-flow (05 §19.2 common setup): a clean install of the development build, up to the sign-in page. Called by
+# the A + i flows with runFlow. clearState wipes the app; location is denied on Android (pin-01 is about that, and
+# every other flow picks a common spot instead of using the position). The iOS e2e build is a release bundle with no
+# dev launcher, so the launcher steps run only when its screen is there. UNVERIFIED: written from the screens and
+# strings on main (22 Dec 2026), never run on an emulator, a phone or a simulator.
+appId: app.cousj.dev
+---
+- launchApp:
+    clearState: true
+    permissions:
+      location: deny
+# The development build forgets its dev server on a cleared start and opens Expo's launcher (as launch.yaml does).
+- extendedWaitUntil:
+    visible: 'DEVELOPMENT SERVERS|Sign in with your USJ account'
+    timeout: 60000
+- runFlow:
+    when:
+      visible: 'DEVELOPMENT SERVERS'
+    commands:
+      - openLink: 'cousj-dev://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
+      - extendedWaitUntil:
+          visible: 'Continue|Sign in with your USJ account'
+          timeout: 120000
+# Expo's first-run developer-menu notice, over the first screen of a development build.
+- runFlow:
+    when:
+      visible: 'Continue'
+    commands:
+      - tapOn: 'Continue'
+      - back
+- extendedWaitUntil:
+    visible:
+      id: 'welcome.signIn'
+    timeout: 30000

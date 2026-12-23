@@ -8,17 +8,22 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { read } from '../checks/lib/repo.ts';
+import { referenceRowsSql } from '../checks/lib/reference-rows.ts';
 import {
   CAMPUS_POINTS,
   addDays,
   beirutClock,
   beirutDate,
+  demoPlaces,
   demoPlan,
   demoScript,
   demoSql,
   emailsOutsideTest,
   nearestKm,
   notMondayAfter,
+  parseArgs,
+  placesSql,
+  pointNamed,
 } from './seed.ts';
 
 // Wed 2 Dec 2026, 10:00 in Beirut (UTC+2 in winter).
@@ -272,8 +277,50 @@ describe('the trips (02 §14.4, demo script §8)', () => {
     // About 1,600 plans: about 2 s alone, more on a busy PC, so its own bound instead of the 5 s default.
   }, 30_000);
 
+  it('gives Karim no Monday trip but today’s, for a reset on every day of the weeks around the Christmas break (DS-02)', () => {
+    // The nightly of 21 Dec 2026 (a Monday) failed because today's trip, which departs minutes after the reset, is a
+    // Monday trip on a Monday: every day from Mon 14 Dec to Sun 10 Jan, at 06:00 and 21:00 in Beirut (UTC+2), with
+    // 24 Dec to 3 Jan between. T1, T2 and the series skip Mondays by themselves.
+    const wrong: string[] = [];
+    const days = new Set<number>();
+    for (
+      let day = Date.parse('2026-12-14T00:00:00Z');
+      day <= Date.parse('2027-01-10T00:00:00Z');
+      day += 86_400_000
+    ) {
+      for (const hour of ['04:00', '19:00']) {
+        const now = new Date(`${new Date(day).toISOString().slice(0, 10)}T${hour}:00Z`);
+        const weekday = beirutClock(now.toISOString()).weekday;
+        days.add(weekday);
+        const mondays = demoPlan(now).trips.filter(
+          (t) =>
+            t.driver === 'karim.haddad' &&
+            t.status === 'scheduled' &&
+            t.direction === 'to_campus' &&
+            beirutClock(t.departureAt).weekday === 1,
+        );
+        const keys = mondays.map((t) => t.key).join(',');
+        if (keys !== (weekday === 1 ? 'TODAY' : '')) wrong.push(`${now.toISOString()}: [${keys}]`);
+      }
+    }
+    expect([...days].sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(wrong).toEqual([]);
+  });
+
+  it('holds a holiday row for every day of the break, 24 Dec 2026 to 3 Jan 2027, that the series job skips (03 §3.2)', () => {
+    const seed = referenceRowsSql();
+    for (
+      let day = Date.parse('2026-12-24T00:00:00Z');
+      day <= Date.parse('2027-01-03T00:00:00Z');
+      day += 86_400_000
+    ) {
+      const date = new Date(day).toISOString().slice(0, 10);
+      expect(seed, date).toContain(`('${date}', null,`);
+    }
+  });
+
   it('uses the campus points of the reference seed', () => {
-    const seed = read('supabase/seed.sql');
+    const seed = referenceRowsSql();
     for (const [code, [lon, lat]] of Object.entries(CAMPUS_POINTS)) {
       // The first point after the campus's code is its reference point (the outline is a POLYGON).
       const row = seed.slice(seed.indexOf(`('${code}',`));
@@ -282,6 +329,70 @@ describe('the trips (02 §14.4, demo script §8)', () => {
         String(lat),
       ]);
     }
+  });
+});
+
+describe('the common spots (05 M17; design 02 §6.2.2, §14.1: public places, never a home)', () => {
+  const places = demoPlaces();
+  const KINDS = ['landmark', 'highway_exit', 'meeting_point'];
+  const DISTRICTS = [
+    'Beirut',
+    'Metn',
+    'Kesrouan',
+    'Baabda',
+    'Koura',
+    'Tripoli',
+    'Saida',
+    'Zahle',
+    'Other',
+  ];
+
+  it('is one place for every named point of the demo layer, at the point', () => {
+    const demo = JSON.parse(read('supabase/seed/demo.json')) as {
+      points: Record<string, unknown>;
+    };
+    expect(places.map((p) => p.name).sort()).toEqual(Object.keys(demo.points).sort());
+    for (const place of places) {
+      expect(place.point, place.name).toEqual(pointNamed(place.name));
+    }
+    expect(new Set(places.map((p) => p.name)).size).toBe(places.length);
+  });
+
+  it('gives each place a kind, a locality and a district the table accepts, never a campus gate', () => {
+    for (const place of places) {
+      expect(KINDS, place.name).toContain(place.kind);
+      expect(DISTRICTS, place.name).toContain(place.district);
+      expect(place.locality.length, place.name).toBeGreaterThan(0);
+      expect(place.locality.length, place.name).toBeLessThanOrEqual(120);
+      expect(place.name.length, place.name).toBeLessThanOrEqual(120);
+    }
+  });
+
+  it('keeps the exits as exits and the fixed id of each place the same on every run', () => {
+    expect(places.find((p) => p.name === 'Kaslik exit')?.kind).toBe('highway_exit');
+    expect(places.find((p) => p.name === 'Dbayeh exit')?.kind).toBe('highway_exit');
+    const ids = places.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids)
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u);
+    expect(demoPlaces().map((p) => p.id)).toEqual(ids);
+  });
+
+  it('loads them without an overwrite or a duplicate: a place that is there (by id or by name) is kept as it is', () => {
+    const sql = placesSql();
+    expect(sql).toContain('insert into public.places');
+    expect(sql).toContain('on conflict (id) do nothing');
+    expect(sql).toContain('where not exists (select 1 from public.places');
+    expect(sql).not.toMatch(/\bupdate\b|\bdelete\b|\btruncate\b/iu);
+    // The same bytes whatever the reset instant: a reference row, not a dated one.
+    expect(demoSql(WED)).toContain(sql);
+    expect(demoSql(new Date('2026-12-15T08:00:00.000Z'))).toContain(sql);
+  });
+
+  it('holds no e-mail address, no phone number and no private address', () => {
+    const sql = placesSql();
+    expect(emailsOutsideTest(sql)).toEqual([]);
+    expect(sql).not.toMatch(/\+?\d[\d ]{8,}\d/u);
   });
 });
 
@@ -361,5 +472,75 @@ describe('the PII scan over the generated seed (02 §14.2, 08 §22.3)', () => {
       j('maya@', 'gmail.com'),
     ]);
     expect(emailsOutsideTest(demoScript(WED))).toEqual([]);
+  });
+});
+
+describe('the seed on staging (the realm of the host, no transaction of its own)', () => {
+  const STAGING = 'https://idp.cousj-staging.duckdns.org/realms/usj-dev';
+  const LOCAL = 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev';
+
+  it('names the realm it is given on every identity, and the local one by default', () => {
+    const staged = demoSql(WED, STAGING);
+    expect(staged).toContain(`'${STAGING}'`);
+    expect(staged).not.toContain('sslip.io');
+    expect(staged.match(new RegExp(STAGING, 'g'))?.length).toBeGreaterThanOrEqual(2);
+    expect(demoSql(WED)).toBe(demoSql(WED, LOCAL));
+    expect(demoPlan(WED, STAGING).issuer).toBe(STAGING);
+  });
+
+  it('differs from the local seed only by the realm', () => {
+    expect(demoSql(WED, STAGING).replaceAll(STAGING, LOCAL)).toBe(demoSql(WED));
+  });
+
+  it('refuses an issuer that is not a realm URL', () => {
+    for (const bad of [
+      '',
+      'idp.example.test/realms/usj-dev',
+      "https://x.test/realms/a'b",
+      'https://x.test/realms/',
+      'https://x.test/other/usj-dev',
+      'ftp://x.test/realms/usj-dev',
+      'https://x.test/realms/usj-dev;drop',
+    ]) {
+      expect(() => demoPlan(WED, bad), bad).toThrow(/issuer/);
+    }
+  });
+
+  it('reads --now, --issuer and --no-transaction, and nothing else', () => {
+    const parsed = parseArgs([
+      '--now',
+      '2026-12-22T15:00:00Z',
+      '--issuer',
+      STAGING,
+      '--no-transaction',
+    ]);
+    expect(parsed.now.toISOString()).toBe('2026-12-22T15:00:00.000Z');
+    expect(parsed.issuer).toBe(STAGING);
+    expect(parsed.bare).toBe(true);
+    expect(parseArgs([]).bare).toBe(false);
+    expect(parseArgs([]).issuer).toBe(LOCAL);
+    expect(() => parseArgs(['--now', 'later'])).toThrow(/--now/);
+    expect(() => parseArgs(['--now'])).toThrow(/--now/);
+    expect(() => parseArgs(['--issuer', 'x'])).toThrow(/--issuer/);
+    expect(() => parseArgs(['--target', 'staging'])).toThrow(/unknown argument/);
+  });
+
+  it('prints the script with or without its own begin and commit', () => {
+    const run = (...args: string[]): string =>
+      execFileSync(
+        process.execPath,
+        [fileURLToPath(new URL('./seed.ts', import.meta.url)), '--now', WED.toISOString(), ...args],
+        {
+          encoding: 'utf8',
+          maxBuffer: 64 * 1024 * 1024,
+        },
+      );
+    const whole = run();
+    const bare = run('--no-transaction', '--issuer', STAGING);
+    expect(whole.startsWith('begin;\n')).toBe(true);
+    expect(whole.trimEnd().endsWith('commit;')).toBe(true);
+    expect(bare.startsWith('-- The CoUSJ demo seed')).toBe(true);
+    expect(bare).not.toMatch(/^(begin|commit);$/m);
+    expect(bare).toBe(demoSql(WED, STAGING));
   });
 });

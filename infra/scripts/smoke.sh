@@ -42,6 +42,26 @@ has_header() { grep -qi "^$2:" <<<"$1"; }
 sql() { sql_as supabase_admin "$1"; }
 sql_as() { compose "$RELEASE" exec -T db psql -X -At -U "$1" -d postgres -c "$2" 2>/dev/null; }
 
+# settled HOST PATH [CURL ARGS...]: request(), asked again every five seconds while nothing serves yet (no answer at
+# all, as when a certificate is not ready, or a 5xx), for at most SMOKE_WAIT_SECONDS (one request more may still be in flight, 15 s at most); the last answer is printed.
+# Only "nothing serves yet" is waited for: any other status, a wrong one included, is returned at once and judged by
+# the caller exactly as before. Deploy 50810846294 came up with the functions runtime, the idp certificate and
+# Keycloak still starting on 2 CPUs; the container health checks cannot see these (the runtime's is a TCP port check,
+# and its router only loads our functions, and their imports, on the first call).
+settled() {
+  local answer code deadline=$((SECONDS + ${SMOKE_WAIT_SECONDS:-120}))
+  answer="$(request "$@")"
+  for _ in $(seq 1 $((${SMOKE_WAIT_SECONDS:-120} / 5))); do
+    code="$(status_of "$answer")"
+    [[ -z "$code" || "$code" == 5?? ]] || break
+    # The bound is a deadline, not a count of rounds: a request that hangs takes up to curl's --max-time.
+    ((SECONDS < deadline)) || break
+    sleep 5
+    answer="$(request "$@")"
+  done
+  printf '%s\n' "$answer"
+}
+
 # Caddy may still be fetching a certificate on a first deploy: wait for /healthz, two minutes by default.
 health="$(request "api.$domain" /healthz)"
 for _ in $(seq 1 $((${SMOKE_WAIT_SECONDS:-120} / 5))); do
@@ -78,7 +98,7 @@ if [[ "$(status_of "$rpc")" == 200 ]]; then
 else
   fail 'PostgREST does not answer get_public_config() with the publishable key'
 fi
-if [[ "$(status_of "$(request "api.$domain" /functions/v1/push-receipts)")" == 405 ]]; then
+if [[ "$(status_of "$(settled "api.$domain" /functions/v1/push-receipts)")" == 405 ]]; then
   pass 'the functions runtime serves our functions'
 else
   fail 'the functions runtime does not serve our functions'
@@ -87,7 +107,7 @@ fi
 # ops-health (01 §14.5): refuses a caller without its token; with it, reports this release and a database that
 # answers. Its overall ok is not asked here: on a new database a job that has not run yet is stale. The token
 # goes to curl on stdin (-H @-), never on the command line.
-if [[ "$(status_of "$(request "api.$domain" /functions/v1/ops-health)")" == 401 ]]; then
+if [[ "$(status_of "$(settled "api.$domain" /functions/v1/ops-health)")" == 401 ]]; then
   pass 'ops-health refuses a call without its token'
 else
   fail 'ops-health answers without its token'
@@ -121,6 +141,13 @@ if [[ "$(sql "select private_only from _realtime.tenants where external_id = 're
   pass 'Realtime accepts private channels only'
 else
   fail 'Realtime private_only is not true'
+fi
+
+# Realtime seeds its tenant with private_only false at every start; deploy.sh's trigger turns that back (enabled: 'O').
+if [[ "$(sql "select count(*) from pg_trigger where tgrelid = '_realtime.tenants'::regclass and tgname = 'cousj_tenant_guard' and tgenabled = 'O'")" == 1 ]]; then
+  pass 'Realtime tenant stays private across restarts (guard trigger on)'
+else
+  fail 'Realtime tenant guard trigger is missing or off'
 fi
 
 if [[ "$(sql "select current_setting('app.env', true)")" == "$app_env" ]]; then
@@ -170,6 +197,17 @@ else
   fail 'Postgres does not log slow queries and DDL (01 §14.1)'
 fi
 
+# The reference rows (B23, 20261222160000_b23_reference_rows.sql): a host with no active campus offers no trip at all (staging
+# was deployed that way once, because the rows lived only in the local seed). The migration inserts them and deploy.sh runs
+# it before this test, so none here means a migration that did not run or an admin who closed every campus. The count must
+# be a number: an empty answer (the query failed) is a failure, not a pass.
+campuses="$(sql_as postgres "select count(*) from public.campuses where active")"
+if [[ "$campuses" =~ ^[0-9]+$ ]] && ((campuses >= 1)); then
+  pass 'the database has at least one active campus'
+else
+  fail 'the database has no active campus (the reference rows are missing, or every campus is closed)'
+fi
+
 net_open="$(sql "select count(*) from (values ('anon'), ('authenticated')) r(role)
   where has_schema_privilege(r.role, 'net', 'usage')
      or has_table_privilege(r.role, 'net.http_request_queue', 'select,insert,update,delete')
@@ -179,7 +217,7 @@ net_open="$(sql "select count(*) from (values ('anon'), ('authenticated')) r(rol
 if [[ "$net_open" == 0 ]]; then pass 'pg_net is closed to anon and authenticated'; else fail 'pg_net is open to members'; fi
 
 if [[ "$idp" == on ]]; then
-  discovery="$(request "idp.$domain" /realms/usj-dev/.well-known/openid-configuration | sed '1,/^\r*$/d')"
+  discovery="$(settled "idp.$domain" /realms/usj-dev/.well-known/openid-configuration | sed '1,/^\r*$/d')"
   if grep -q "\"issuer\":\"https://idp.$domain/realms/usj-dev\"" <<<"$discovery"; then
     pass 'Keycloak publishes the public issuer'
   else

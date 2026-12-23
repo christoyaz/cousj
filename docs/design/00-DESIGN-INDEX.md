@@ -347,6 +347,7 @@ The read RPCs proposed by 05 (for example `get_home`, `list_my_trips`, `get_trip
 | `search-trips` | app | 03 §4.4, 04 §2 | B30 |
 | `eta-live` | app (core since S0-58; was X2) | 04 §5.6 | B38b (was B63; X2's B64 wires in the traffic hint) |
 | `notify-dispatch`, `push-receipts` | pg_net / pg_cron | 01 §10, 03 §3.20 | B13 |
+| `export-sweep` | pg_net / pg_cron (hourly) | 01 §11, 02 §10.1 | B43 |
 | `fuel-price-fetch` | pg_cron (X3) | 04 §7.7 | B69 |
 | `media-upload`, `get-media-url` | app (X1) | 02 §7.3, 08 §6.9 | B58 |
 | `export-my-data`, `delete-my-account` | app | 03 §4.10, 08 §20 | B43 |
@@ -609,7 +610,7 @@ These settle every conflict found between sections. They follow APP-CONCEPT v2 f
 | SDK 57 supports Android 7+, iOS 16.4+, Xcode 26.4+, target/compile API 36; its template pins TypeScript ~6.0.3 | [V] | https://docs.expo.dev/versions/latest/ · https://raw.githubusercontent.com/expo/expo/sdk-57/templates/expo-template-default/package.json | 05 §1, 09 §2.3 |
 | Google Play requires target API 36 for new apps and updates from 31 Aug 2026 | [V] | https://support.google.com/googleplay/android-developer/answer/11926878 | 05 §1.2 |
 | EAS Free: 15 Android + 15 iOS builds a month, no Maestro jobs; iOS simulator builds need no Apple account | [V] | https://expo.dev/pricing · https://docs.expo.dev/build-reference/simulators/ | 01 §16 |
-| Codemagic: 500 free macOS M2 minutes a month on a personal account (not on a Team) | [V] | https://docs.codemagic.io/billing/pricing/ | 01 AR-9, 09 §5.5 |
+| Codemagic: 250 free macOS M2 minutes a month on a personal account (not on a Team); 500 when read on 21 Sep 2026 | [V] | https://docs.codemagic.io/billing/pricing/ (read 21 Dec 2026) | 01 AR-9, 09 §5.5 |
 | Expo Push is free, 600 notifications a second per project, batches of ≤ 100 | [V] | https://docs.expo.dev/push-notifications/faq/ · https://docs.expo.dev/push-notifications/sending-notifications/ | 01 §10 |
 | **Deep links:** the Google Maps universal URL takes up to 9 waypoints in the app and 3 in a mobile browser; Waze deep links take one destination (no waypoints) | [V] | https://developers.google.com/maps/documentation/urls/get-started · https://developers.google.com/waze/deeplinks | 04 §4.4 |
 | Our app links: schemes `cousj`, `cousj-staging`, `cousj-dev`; links only navigate; universal links on `cousj.usj.edu.lb` later | [I] | 05 §12, 01 §7.3 | 05 §12 |
@@ -782,7 +783,7 @@ The consolidated list, **reduced by the critic pass (28 Sep 2026)** to what only
 | OQ-ST-04 | Repo at `C:\dev\cousj`; move to WSL only if B03 measures `db reset` > 90 s or a function reload > 5 s | 01 §5.2.1, 09 OQ-1, B03 |
 | OQ-ST-05 | Evidence archive: the student's USJ OneDrive `CoUSJ-evidence/`, SHA-256 in `evidence/index.md` | 09 OQ-4 |
 | OQ-ST-06 | Deck tool: Marp Markdown, exported to PDF and PPTX in CI | 09 OQ-5 |
-| OQ-ST-08 | CI cadence: API 34 and 36 on alternate nights (both at gates); iOS at most every two days on mobile merges, plus weekly and at gates; B21 re-checks with measured minutes | 09 OQ-8 |
+| OQ-ST-08 | CI cadence: API 34 and 36 on alternate nights (both at gates); iOS at most once a week on mobile merges (the 250-minute allowance, 09 §5.10), plus gates; B21 re-checks with measured minutes | 09 OQ-8 |
 | OQ-ST-09 | « Absent » opens at pickup + 5 min, as APP-CONCEPT says (fidelity); « I'm here » is recorded, not required; the stricter rule is a v2 candidate | 03 DL-1, OQ-5 |
 | OQ-ST-10 | Late arrival without live location: geofence, else the driver's « Arrived » tap, never the passenger's; else `not_measured` | 03 DL-12, OQ-1 |
 | OQ-ST-11 | "Driver didn't come" refund after the 24 h contest window; the hold stays | 03 DL-5, OQ-2 |

@@ -15,6 +15,7 @@ function trip(
     direction: 'to_campus',
     departureAt: T('07:25'),
     latestArrivalAt: T('08:30'),
+    driverStartedAt: null,
     myBooking: {
       id: '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c',
       status: 'confirmed',
@@ -78,7 +79,20 @@ describe('the ride status line (05 §4.3 Ride status)', () => {
     expect(passengerDay(trip({ status: 'scheduled' }), at('06:24')).status).toBe('none');
     expect(passengerDay(trip({ status: 'scheduled' }), at('06:25')).status).toBe('pending');
     expect(passengerDay(trip({ status: 'boarding' }), at('07:10')).status).toBe('pending');
-    expect(passengerDay(trip({ status: 'in_progress' }), at('07:30')).status).toBe('live');
+    expect(
+      passengerDay(trip({ status: 'in_progress', driverStartedAt: T('07:26') }), at('07:30'))
+        .status,
+    ).toBe('live');
+  });
+
+  it("stays pending when only the clock has started the trip: live waits for the driver's own Start trip tap (S0-58, T-START-1)", () => {
+    expect(passengerDay(trip({ status: 'in_progress' }), at('07:30')).status).toBe('pending');
+    expect(passengerDay(trip({ status: 'in_progress' }), at('06:00')).status).toBe('none');
+  });
+
+  it('is over once the trip has ended, whatever the tap', () => {
+    const tapped = trip({ status: 'arrived', driverStartedAt: T('07:26') });
+    expect(passengerDay(tapped, at('08:00')).status).toBe('over');
   });
 
   it('is over once the trip has arrived, completed, been cancelled or lapsed', () => {
@@ -171,5 +185,22 @@ describe('what the server accepts while the trip is still boarding or the seat s
     const day = passengerDay(trip({ status: 'in_progress' }), at('07:40'));
     expect(day.arrived).toBe('ready');
     expect(day.bar).toBe('arrived');
+  });
+});
+
+describe('the pickup code is read while my seat waits or rides (03 BK-5, get_pickup_code)', () => {
+  it('is read for a confirmed or a boarded seat on a trip that has not ended', () => {
+    expect(passengerDay(trip(), at('07:30')).code).toBe(true);
+    expect(
+      passengerDay(trip({ status: 'in_progress' }, { status: 'boarded' }), at('07:50')).code,
+    ).toBe(true);
+  });
+
+  it('is not read once the ride is over, or for a seat the server closed', () => {
+    expect(passengerDay(trip({ status: 'arrived' }), at('08:30')).code).toBe(false);
+    expect(passengerDay(trip({}, { status: 'completed' }), at('08:30')).code).toBe(false);
+    expect(passengerDay(trip({}, { status: 'no_show' }), at('08:00')).code).toBe(false);
+    expect(passengerDay(trip({}, { status: 'driver_no_show' }), at('08:00')).code).toBe(false);
+    expect(passengerDay(trip({ status: 'cancelled' }), at('07:30')).code).toBe(false);
   });
 });

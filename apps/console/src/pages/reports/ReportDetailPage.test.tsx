@@ -183,6 +183,31 @@ describe('ReportDetailPage', () => {
     expect(screen.getByText('Dismissed')).toBeTruthy();
   });
 
+  it('shows the Audit trail block of the report below its related reports', async () => {
+    const { client, calls } = fakeClient((call) =>
+      call.name === 'admin_entity_audit'
+        ? ok([{ action: 'report.create', at: AT, actor: KARIM, reason: null, diff: {} }])
+        : ok(report()),
+    );
+    renderPage(client, routes, `/reports/${ID}`);
+    const block = await screen.findByRole('region', { name: 'Audit trail' });
+    expect(await within(block).findByText('Report filed')).toBeTruthy();
+    expect(within(block).getByText('Karim Saad')).toBeTruthy();
+    expect(calls.filter((c) => c.name === 'admin_entity_audit')).toEqual([
+      { name: 'admin_entity_audit', args: { p_entity: 'report', p_entity_id: ID } },
+    ]);
+  });
+
+  it('keeps the report when the Audit trail cannot be read', async () => {
+    const { client } = fakeClient((call) =>
+      call.name === 'admin_entity_audit' ? refused('forbidden', 403) : ok(report()),
+    );
+    renderPage(client, routes, `/reports/${ID}`);
+    const block = await screen.findByRole('region', { name: 'Audit trail' });
+    expect(await within(block).findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Harassment' })).toBeTruthy();
+  });
+
   it('shows a report with no assignee and no related reports', async () => {
     const { client } = fakeClient(() => ok(report({ assigned_to: null, related: [] })));
     renderPage(client, routes, `/reports/${ID}`);

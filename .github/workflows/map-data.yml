@@ -1,0 +1,165 @@
+# map-data (design 01 §9.3, §5.4.5; B15, RD part 2; ADR 0016 amendment): once a month a GitHub runner builds the map
+# files (tools/tiles/build.ts: Planetiler in Docker, Noto glyphs, the OpenFreeMap sprite, every input checked by a
+# pin) and sends them to the staging host as ONE tar over the deploy key: `deploy.sh mapdata tiles <yyyymmdd>
+# <sha256>`, the data-only forced command of runbook step 16. The host keeps no registry login and downloads
+# nothing; it reads the tar name by name and refuses anything that is not exactly a tiles build for that date.
+# Two jobs, so the key never sits beside repository code:
+# - `build` runs repository code (the tiles tool) with no environment, no secret and a read-only token, and leaves
+#   the tar in an artifact together with its date and SHA-256 (job outputs);
+# - `send` holds the `staging` environment (the key, the host name and its pinned host key) and runs no
+#   repository code and no third-party action: it fetches that artifact with the run's own token, checks it
+#   against the digest the build job reported, and sends it. The `staging` environment allows the branch main
+#   only: that rule is the real control; the `if` below keeps a copy of this file on another branch from building.
+# A run that finds a deploy in progress is refused by the host's lock and tries again twice, 90 seconds apart.
+# Run again on the same day, the host refuses other bytes under a date already installed (send a new date).
+# The new archive reaches members only when the setting `map.tiles_url` names it: the host prints the value to
+# set at the end of the send step's log (a console change, not made here).
+name: map-data
+
+on:
+  schedule:
+    - cron: '17 3 3 * *' # the 3rd of each month, 03:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time; a run already going is never cancelled halfway (the host's lock refuses a second one anyway).
+concurrency:
+  group: map-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # STAGING_DEPLOY (a repository variable, not a secret) is `on` once the student has set the staging host up
+    # (B16c); until then every run is skipped, so no month passes building for a host that is not there.
+    if: >-
+      vars.STAGING_DEPLOY == 'on' &&
+      github.repository == 'christoyaz/cousj' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read # the checkout
+    outputs:
+      date: ${{ steps.pack.outputs.date }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # Downloads and checks every input, runs Planetiler by image digest, refuses an archive that does not hold
+      # every campus. Writes .tiles/ (the archive, fonts/, sprites/) and sources/ and tmp/, which are not sent.
+      - name: Build the map files
+        run: node tools/tiles/build.ts --out .tiles
+
+      - name: Pack them into one tar
+        id: pack
+        run: |
+          set -euo pipefail
+          archives=(.tiles/*.pmtiles)
+          if [[ ${#archives[@]} -ne 1 || ! "${archives[0]}" =~ ^\.tiles/lebanon-[0-9]{8}\.pmtiles$ ]]; then
+            echo 'the build must leave exactly one lebanon-<yyyymmdd>.pmtiles'
+            exit 1
+          fi
+          name="${archives[0]#.tiles/}"
+          date="${name#lebanon-}"
+          date="${date%.pmtiles}"
+          # The names the host's reader accepts, nothing else: never sources/ or tmp/.
+          tar --sort=name --owner=0 --group=0 --numeric-owner -cf tiles.tar -C .tiles "$name" fonts sprites
+          size="$(stat -c %s tiles.tar)"
+          if ((size > 268435456)); then
+            echo "the tar is $size bytes: over the host's 256 MiB cap (268435456), so it would be refused"
+            exit 1
+          fi
+          digest="$(sha256sum tiles.tar | cut -d' ' -f1)"
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          echo "packed lebanon-$date: $size bytes"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: map-tiles
+          path: tiles.tar
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
+
+  send:
+    needs: build
+    if: >-
+      vars.STAGING_DEPLOY == 'on' &&
+      github.repository == 'christoyaz/cousj' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    permissions:
+      actions: read # this run's artifact
+    steps:
+      - name: Fetch the tar the build job made
+        id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          DATE: ${{ needs.build.outputs.date }}
+          DIGEST: ${{ needs.build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$DATE" =~ ^[0-9]{8}$ && "$(date -u -d "${DATE:0:4}-${DATE:4:2}-${DATE:6:2}" +%Y%m%d 2>/dev/null)" == "$DATE" ]] ||
+            { echo 'the build job gave no real yyyymmdd date: refusing'; exit 1; }
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]] || { echo 'the build job gave no SHA-256: refusing'; exit 1; }
+          id="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" \
+            --jq '[.artifacts[] | select(.name == "map-tiles" and (.expired | not))] | sort_by(.created_at) | last | .id // empty')"
+          [[ "$id" =~ ^[0-9]+$ ]] || { echo 'this run has no map-tiles artifact: refusing'; exit 1; }
+          gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > map-tiles.zip
+          [[ "$(unzip -Z1 map-tiles.zip)" == tiles.tar ]] || { echo 'the artifact is not exactly tiles.tar: refusing'; exit 1; }
+          unzip -p map-tiles.zip tiles.tar > tiles.tar.part
+          mv tiles.tar.part tiles.tar
+          got="$(sha256sum tiles.tar | cut -d' ' -f1)"
+          [[ "$got" == "$DIGEST" ]] ||
+            { echo 'the tar does not match the digest the build job reported: refusing'; exit 1; }
+          echo "fetched tiles.tar for lebanon-$DATE ($(stat -c %s tiles.tar) bytes)"
+
+      - name: Send it to the host (it checks every name, and the digest again)
+        id: send
+        env:
+          DATE: ${{ needs.build.outputs.date }}
+          DIGEST: ${{ needs.build.outputs.sha256 }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$DATE" =~ ^[0-9]{8}$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]] || { echo 'not a date and a digest: refusing'; exit 1; }
+          [[ -n "$STAGING_SSH_KEY" && -n "$STAGING_HOST" && -n "$STAGING_KNOWN_HOSTS" ]] ||
+            { echo 'the staging environment lacks STAGING_SSH_KEY, STAGING_HOST or STAGING_KNOWN_HOSTS'; exit 1; }
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          umask 077
+          printf '%s\n' "$STAGING_SSH_KEY" > "$dir/key"
+          printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$dir/known_hosts"
+          sent=no
+          for attempt in 1 2 3; do
+            if ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes -o ConnectTimeout=20 \
+              -o ServerAliveInterval=30 "deploy@$STAGING_HOST" "mapdata tiles $DATE $DIGEST" < tiles.tar; then
+              sent=yes
+              break
+            fi
+            echo "attempt $attempt of 3 failed"
+            if ((attempt < 3)); then sleep 90; fi
+          done
+          [[ "$sent" == yes ]] || { echo 'the host refused the map files after 3 attempts'; exit 1; }
+          {
+            echo "### Map files sent to staging"
+            echo "- Archive date: $DATE"
+            echo "- SHA-256 of the tar: $DIGEST"
+            echo "- The setting map.tiles_url is changed in the console: the host's log above ends with its value."
+          } >> "$GITHUB_STEP_SUMMARY"

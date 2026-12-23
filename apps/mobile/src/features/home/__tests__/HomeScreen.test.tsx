@@ -112,6 +112,7 @@ const riding: Home = {
     },
     pickupEtaAt: '2026-12-16T05:41:00+00:00',
     promisedPickupAt: null,
+    driverStartedAt: null,
   },
   attention: none,
 };
@@ -134,6 +135,7 @@ const driving: Home = {
     driver: null,
     pickupEtaAt: null,
     promisedPickupAt: null,
+    driverStartedAt: null,
   },
   attention: none,
 };
@@ -339,6 +341,101 @@ describe('HomeScreen (M11)', () => {
     expect(mockPush.mock.calls).toEqual([
       [{ pathname: '/trip/[tripId]', params: { tripId: TRIP } }],
     ]);
+  });
+
+  describe('Open trip day (S0-86: from T−60 a 48 dp button to M36)', () => {
+    const OPEN_AT = new Date('2026-12-16T04:20:00Z'); // 60 min before the seat's 05:20 departure
+    const DRIVING_OPEN_AT = new Date('2026-12-16T13:30:00Z'); // 60 min before the trip's 14:30
+
+    it('a booked seat: no button before T−60, the button from T−60 opens M36 and not M26', async () => {
+      mockQuery = { status: 'ready', readAt: new Date('2026-12-16T04:19:59Z'), home: riding };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+      await screen.unmount();
+      mockQuery = { status: 'ready', readAt: OPEN_AT, home: riding };
+      await renderWithI18n(<HomeScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Open trip day' }));
+      expect(mockPush.mock.calls).toEqual([
+        [{ pathname: '/trip/[tripId]/day', params: { tripId: TRIP } }],
+      ]);
+    });
+
+    it('a trip driven: the button sits beside the card, which still opens M26, not inside its button', async () => {
+      mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: driving };
+      await renderWithI18n(<HomeScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Open trip day' }));
+      await fireEvent.press(screen.getByRole('button', { name: /^Today · From CST Mar Roukoz,/ }));
+      expect(mockPush.mock.calls).toEqual([
+        [{ pathname: '/trip/[tripId]/day', params: { tripId: TRIP } }],
+        [{ pathname: '/trip/[tripId]', params: { tripId: TRIP } }],
+      ]);
+      expect(
+        screen.getByRole('button', { name: 'Open trip day' }).props.accessibilityLabel,
+      ).not.toMatch(/passengers/);
+    });
+
+    it('opens by itself when T−60 passes while Home stays open, with no new read', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-16T04:19:00Z') });
+      try {
+        mockQuery = { status: 'ready', readAt: new Date('2026-12-16T04:19:00Z'), home: riding };
+        await renderWithI18n(<HomeScreen />);
+        expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(2 * 60_000);
+        });
+        expect(screen.getByRole('button', { name: 'Open trip day' })).toBeOnTheScreen();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('the ride status line: none before T−60, "Ride hasn\'t started yet" from T−60, "On the way · live" once the driver has started', async () => {
+      const seat = riding.next;
+      if (seat === null || seat.side !== 'riding') throw new Error('fixture');
+      mockQuery = { status: 'ready', readAt: new Date('2026-12-16T04:19:59Z'), home: riding };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.queryByText("Ride hasn't started yet")).toBeNull();
+      expect(screen.queryByText('On the way · live')).toBeNull();
+      await screen.unmount();
+      mockQuery = { status: 'ready', readAt: OPEN_AT, home: riding };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.getByText("Ride hasn't started yet")).toBeOnTheScreen();
+      expect(screen.queryByText('On the way · live')).toBeNull();
+      await screen.unmount();
+      const started: Home = {
+        ...riding,
+        next: { ...seat, driverStartedAt: '2026-12-16T05:19:30+00:00' },
+      };
+      mockQuery = { status: 'ready', readAt: new Date('2026-12-16T05:20:00Z'), home: started };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.getByText('On the way · live')).toBeOnTheScreen();
+      expect(screen.queryByText("Ride hasn't started yet")).toBeNull();
+      expect(screen.getByRole('button', { name: 'Open trip day' })).toBeOnTheScreen();
+    });
+
+    it('a trip driven draws no status line', async () => {
+      mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: driving };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.queryByText("Ride hasn't started yet")).toBeNull();
+      expect(screen.queryByText('On the way · live')).toBeNull();
+    });
+
+    it('no button on a cancelled seat or a cancelled trip', async () => {
+      const seat = riding.next;
+      if (seat === null || seat.side !== 'riding') throw new Error('fixture');
+      const cancelledSeat: Home = { ...riding, next: { ...seat, status: 'cancelled_by_driver' } };
+      mockQuery = { status: 'ready', readAt: OPEN_AT, home: cancelledSeat };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+      await screen.unmount();
+      const cancelledTrip: Home = {
+        ...driving,
+        next: driving.next === null ? null : { ...driving.next, tripStatus: 'cancelled' },
+      };
+      mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: cancelledTrip };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+    });
   });
 
   it('one kind waiting: the line names it and opens its page', async () => {

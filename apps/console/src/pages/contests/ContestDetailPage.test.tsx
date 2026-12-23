@@ -189,6 +189,12 @@ describe('ContestDetailPage', () => {
     expect(screen.queryByText(t('console.contests.hereBeforeAbsent.no'))).toBeNull();
   });
 
+  it('says a late-arrival contest has no other party instead of a deleted member', async () => {
+    setup(ok(detail({ subject: 'late_arrival', other_party: null, booking: null })));
+    expect(await screen.findByText(t('console.contests.noOtherParty'))).toBeTruthy();
+    expect(screen.queryByText(t('console.member.deleted'))).toBeNull();
+  });
+
   it("shows each party's history, the related contests as links and a deleted member as such", async () => {
     setup(ok(detail({ contester: null })));
     expect(await screen.findByText(t('console.member.deleted'))).toBeTruthy();

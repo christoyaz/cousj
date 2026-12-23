@@ -455,6 +455,28 @@ print("window.__COUSJ_CONFIG__ = Object.freeze(" + json.dumps(config, sort_keys=
   mv -T "$tmp" "$file"
 }
 
+# The packages our functions import by relative path (../../../packages/<name>/...), which only the repository's
+# layout satisfies. The runtime sees them at /home/packages (docker-compose.cousj.yml mounts the staged
+# functions/_packages folder there), the one place that path lands from /home/deno/functions/<function>/.
+FUNCTION_PACKAGES=(push net i18n)
+# One file of each that a function imports (tools/checks/host-scripts.test.ts resolves every import of the staged tree).
+FUNCTION_PACKAGE_FILES=(push/src/index.ts net/src/index.ts i18n/index.ts i18n/en.json)
+
+# functions_tree_ok RELEASE: true when everything the runtime needs is in that release's checkout: upstream's router
+# and its import map (main/index.ts names /home/deno/functions/deno.jsonc), and the packages above.
+functions_tree_ok() {
+  local from="$1" file
+  [[ -f "$from/infra/supabase-docker/volumes/functions/main/index.ts" ]] || return 1
+  [[ -f "$from/infra/supabase-docker/volumes/functions/deno.jsonc" ]] || return 1
+  for file in "${FUNCTION_PACKAGE_FILES[@]}"; do
+    [[ -f "$from/packages/$file" ]] || return 1
+  done
+}
+
+# Refused now, before anything changes, rather than at step 4 with the database already migrated.
+functions_tree_ok "$release" ||
+  die 'the functions cannot be staged: the router, its import map or a package is missing from the release (nothing was changed)'
+
 # The console is built now, before anything changes and before the stack restarts; it goes live after the smoke test.
 build_console "$release"
 write_console_config "$COUSJ_ROOT/console-incoming"
@@ -478,22 +500,37 @@ secret_sets() {
   done
 }
 
-# stage_functions RELEASE: upstream's router and that release's functions, side by side in the runtime's
-# folder. The rollback stages the previous release's own files, never a leftover of an earlier run.
+# stage_functions RELEASE: upstream's router and import map, that release's functions and the packages they import,
+# side by side in the runtime's folder. The rollback stages the previous release's own files, never a leftover of
+# an earlier run. Deploy 50810846294 staged the router and the functions only: the import map and the packages were
+# missing, so no function could start.
+# Every step ends in `|| return 1`: a caller that writes `stage_functions ... || die` runs it with errexit off, so a
+# failed copy would not stop the function by itself (it would go on to swap a partial folder in).
 stage_functions() {
   local from="$1" staged="$data_dir/functions.next" dir name
+  functions_tree_ok "$from" || {
+    log 'the functions cannot be staged: the router, its import map or a package is missing from the release'
+    return 1
+  }
   rm -rf "$staged"
-  mkdir -p "$staged"
-  cp -R "$from/infra/supabase-docker/volumes/functions/main" "$staged/main"
+  mkdir -p "$staged/_packages" || return 1
+  cp -R "$from/infra/supabase-docker/volumes/functions/main" "$staged/main" || return 1
+  cp "$from/infra/supabase-docker/volumes/functions/deno.jsonc" "$staged/deno.jsonc" || return 1
   for dir in "$from"/supabase/functions/*/; do
     [[ -d "$dir" ]] || continue
     name="$(basename "$dir")"
-    [[ "$name" == main ]] && die 'a function named main would replace the router'
-    cp -R "$dir" "$staged/$name"
+    [[ "$name" == main || "$name" == _packages ]] && die "a function named $name would replace the router or the packages"
+    cp -R "$dir" "$staged/$name" || return 1
+  done
+  for name in "${FUNCTION_PACKAGES[@]}"; do
+    # The sources only: no installed modules, tests or tool settings. A package.json in the tree would make Deno
+    # resolve the workspace's `workspace:*` dependencies, which no host has.
+    tar -C "$from/packages" --exclude=node_modules --exclude='*.test.ts' --exclude=vitest.config.ts \
+      --exclude=tsconfig.json --exclude=package.json -cf - "$name" | tar -C "$staged/_packages" -xf - || return 1
   done
   rm -rf "$data_dir/functions.old"
-  if [[ -d "$data_dir/functions" ]]; then mv "$data_dir/functions" "$data_dir/functions.old"; fi
-  mv "$staged" "$data_dir/functions"
+  if [[ -d "$data_dir/functions" ]]; then mv "$data_dir/functions" "$data_dir/functions.old" || return 1; fi
+  mv "$staged" "$data_dir/functions" || return 1
   rm -rf "$data_dir/functions.old"
 }
 
@@ -567,6 +604,33 @@ select format('create database keycloak owner %I', :'kc_user')
   where not exists (select 1 from pg_database where datname = 'keycloak') \gexec
 SQL
   } | psql_as supabase_admin -v kc_user="$kc_user"
+fi
+
+# Realtime's own migrations make realtime.messages, realtime.topic() and realtime.send(jsonb, text, text, boolean),
+# which our migrations use (b12_realtime), and only the Realtime service runs them: on a fresh database they are
+# not there yet, because the stack comes up in step 5. So the service is started first when any of the three is
+# missing, and the script waits for all three (a healthy container is no proof: its health route answers while its
+# migrations are still running). Where all three exist (every later deploy), nothing here changes.
+realtime_wait="${COUSJ_REALTIME_WAIT_SECONDS:-300}"
+[[ "$realtime_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_REALTIME_WAIT_SECONDS must be a number of seconds'
+# realtime_schema_ready: true when the three exist (to_regclass and to_regprocedure answer null, not an error, for a
+# schema that does not exist yet).
+realtime_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select to_regclass('realtime.messages') is not null and to_regprocedure('realtime.topic()') is not null and to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null")" ||
+    die 'could not read the Realtime tables from the database (psql failed: the log above says why)'
+  [[ "$answer" == t ]]
+}
+if ! realtime_schema_ready; then
+  log 'Realtime has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait realtime || die 'Realtime did not start'
+  realtime_deadline=$((SECONDS + realtime_wait))
+  until realtime_schema_ready; do
+    ((SECONDS < realtime_deadline)) ||
+      die "Realtime did not create realtime.messages, realtime.topic() and realtime.send() within ${realtime_wait} s: read its log (docker logs realtime-dev.supabase-realtime)"
+    sleep 2
+  done
+  log 'Realtime made its tables'
 fi
 
 # The migrations, in version order, each in its own transaction with its row in the CLI's own table, so
@@ -651,7 +715,7 @@ end $$;
 SQL
 
 # --- 4. The functions ---
-stage_functions "$release"
+stage_functions "$release" || die "the functions of $sha could not be staged"
 
 # --- 5. The stack, then the Realtime tenant (its row exists once Realtime has started) ---
 compose "$release" build --pull=false caddy >/dev/null
@@ -666,28 +730,56 @@ import json, sys
 tenant = json.load(open(sys.argv[1]))["environments"][sys.argv[2]]["tenant"]
 for key in ("max_concurrent_users", "max_events_per_second", "max_joins_per_second",
             "max_bytes_per_second", "max_channels_per_client"):
-    print(int(tenant[key]))
+    value = int(tenant[key])
+    if not 1 <= value <= 2147483647:  # the trigger casts each to an int4: a larger one would block every write
+        sys.exit(f"{key} out of range")
+    print(value)
 PY
 )
 [[ "${#limits[@]}" -eq 5 ]] || die "infra/realtime/tenant.json: the $tenant_env limits could not be read"
+# Realtime upserts its tenant realtime-dev with upstream's defaults (private_only false, upstream's limits) every time it
+# starts (SEED_SELF_HOST), in a deploy and outside one (a crash, a reboot, `docker restart`). So the values are not only
+# written once: a trigger on the row forces them on every insert and update, and the seed of a later start runs through
+# it (B16c; written once after the restart, a restart outside a deploy left private_only false until the next deploy).
+# Auth and the functions runtime read their settings when they start; the functions runtime mounts its folder by path, so
+# it sees the staged folder only after a restart. On a first deploy the seeded row exists from Realtime's first start
+# until the statement below runs; there, and for up to 30 s after the statement (Realtime caches the tenant it served
+# last), the tenant is the seeded one: public channels allowed, upstream's limits. Channel data stays behind the policies
+# of realtime.messages.
+compose "$release" restart realtime auth functions >/dev/null
+compose "$release" up -d --wait
+
+# The guard and the tenant row, after the last start of Realtime of this run. The limits are the trigger's arguments
+# (psql variables, never built into SQL text), all in one transaction so a bad value leaves no trigger behind; a later deploy replaces the trigger, so a changed limit takes effect.
 psql_as supabase_admin -v users="${tenant_users:-${limits[0]}}" -v events="${limits[1]}" \
   -v joins="${limits[2]}" -v bytes="${limits[3]}" -v channels="${limits[4]}" <<'SQL'
-update _realtime.tenants set private_only = true,
-  max_concurrent_users = :'users'::int, max_events_per_second = :'events'::int,
-  max_joins_per_second = :'joins'::int, max_bytes_per_second = :'bytes'::int,
-  max_channels_per_client = :'channels'::int
-  where external_id = 'realtime-dev';
+begin;
+create or replace function _realtime.cousj_tenant_guard() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.private_only := true;
+  new.max_concurrent_users := tg_argv[0]::int;
+  new.max_events_per_second := tg_argv[1]::int;
+  new.max_joins_per_second := tg_argv[2]::int;
+  new.max_bytes_per_second := tg_argv[3]::int;
+  new.max_channels_per_client := tg_argv[4]::int;
+  return new;
+end
+$$;
+drop trigger if exists cousj_tenant_guard on _realtime.tenants;
+create trigger cousj_tenant_guard
+  before insert or update on _realtime.tenants
+  for each row when (new.external_id = 'realtime-dev')
+  execute function _realtime.cousj_tenant_guard(:'users', :'events', :'joins', :'bytes', :'channels');
+update _realtime.tenants set private_only = true where external_id = 'realtime-dev';
 do $$
 begin
   if not exists (select 1 from _realtime.tenants where external_id = 'realtime-dev' and private_only) then
     raise exception 'the Realtime tenant realtime-dev is missing';
   end if;
 end $$;
+commit;
 SQL
-# Realtime and Auth read the tenant row and the settings when they connect; the functions runtime mounts
-# its folder by path when it starts, so it sees the staged folder only after a restart.
-compose "$release" restart realtime auth functions >/dev/null
-compose "$release" up -d --wait
 
 # --- 6. The smoke test, then the switch (a failure rolls back through the EXIT trap) ---
 "$release/infra/scripts/smoke.sh" || die "the smoke test failed for $sha"

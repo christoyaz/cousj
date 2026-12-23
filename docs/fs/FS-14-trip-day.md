@@ -9,7 +9,7 @@
 | Steps | B38, B38a, B38b, B38c |
 | Screens | M36, M37, M38, M39, M40, M41 |
 | Console pages | — |
-| Settings | features.live_location, live.start_offset_s, trip.boarding_lead, noshow.absent_after_pickup, noshow.driver_report_after_pickup, contest.window, late.grace_s, late.full_refund_after_s, late.reevaluate_window, trip.auto_close_after, trip.arrival_reminder_after, arrival.too_early_floor_s, arrival.too_early_leg_factor, limits.contests_per_week, limits.live_starts_per_trip |
+| Settings | features.live_location, live.start_offset_s, trip.boarding_lead, noshow.absent_after_pickup, noshow.driver_report_after_pickup, contest.window, late.grace_s, late.full_refund_after_s, late.reevaluate_window, trip.auto_close_after, trip.arrival_reminder_after, arrival.too_early_floor_s, arrival.too_early_leg_factor, arrival.client_ts_trust_s, arrival.dwell_max_s, limits.contests_per_week, limits.live_starts_per_trip |
 | Notifications | trip.started, live.started, driver.at_pickup, noshow.marked, driver_no_show.reported, arrival.recorded, late_arrival.marked, contest.opened, contest.resolved |
 | Test flows | day-01, day-02, day-03, day-04, day-05, arr-01, arr-02, map-01 |
 | Brief and addendum rows | S-09, S-12, ADD-DOC-FEAT |

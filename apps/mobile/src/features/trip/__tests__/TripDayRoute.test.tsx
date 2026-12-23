@@ -1,6 +1,8 @@
 // M36 Trip day, the driver's view (B38 part 1c): the route reads get_trip and shows the next stop at the peek,
 // the other stops at half and the ActionBar below; every tap sends one fresh event id. The Supabase client is a fake.
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { BackHandler, Dimensions } from 'react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripDayRoute } from '../screens/TripDayRoute';
 
@@ -13,6 +15,32 @@ const mockPush = jest.fn<undefined, [unknown]>();
 const mockBack = jest.fn();
 let mockKeys = 0;
 let mockNow = new Date('2026-12-18T07:00:00+02:00');
+// A modal sheet that says it is closed only when the test lets its closing animation end.
+let mockHoldDismiss = false;
+let mockFinishDismiss: (() => void) | undefined;
+function MockBottomSheetModal({
+  ref,
+  children,
+  onDismiss,
+}: {
+  ref?: Ref<unknown>;
+  children?: ReactNode;
+  onDismiss?: () => void;
+}) {
+  useImperativeHandle(ref, () => ({
+    present: jest.fn(),
+    dismiss: () => {
+      if (mockHoldDismiss) mockFinishDismiss = onDismiss;
+      else onDismiss?.();
+    },
+  }));
+  return createElement(Fragment, null, children);
+}
+jest.mock('@gorhom/bottom-sheet', () => ({
+  __esModule: true,
+  ...jest.requireActual<Record<string, unknown>>('@gorhom/bottom-sheet/mock'),
+  BottomSheetModal: MockBottomSheetModal,
+}));
 
 jest.mock('expo-crypto', () => ({
   randomUUID: () => {
@@ -31,6 +59,7 @@ jest.mock('../../live/live-start', () => ({
   endLiveSharing: (tripId: string) => mockEnd(tripId),
   liveSharingTripId: () => mockSharingTrip,
   liveStopReason: () => mockStop,
+  liveEarlyArrival: () => false,
   clearLiveStop: () => {
     mockStop = undefined;
   },
@@ -195,6 +224,8 @@ beforeEach(() => {
   mockSharingTrip = undefined;
   mockStop = undefined;
   mockNow = new Date('2026-12-18T07:00:00+02:00');
+  mockHoldDismiss = false;
+  mockFinishDismiss = undefined;
   current = page();
   serve();
 });
@@ -313,15 +344,68 @@ describe('TripDayRoute', () => {
     expect(calls('report_arrival')[1]?.args).toMatchObject({ p_confirm_early: true });
   });
 
-  it('« Absent » is tappable once its time has come and sends mark_absent', async () => {
+  it('« Absent » asks first and sends mark_absent only on « Mark absent »', async () => {
     mockNow = new Date('2026-12-18T07:52:00+02:00');
     serve({
       mark_absent: () => ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' }),
     });
     await renderWithI18n(<TripDayRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    expect(
+      await screen.findByRole('header', { name: 'Mark Jad Tannous as absent?' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Jad Tannous can contest within 24 h.')).toBeOnTheScreen();
+    expect(calls('mark_absent')).toHaveLength(0);
+    // behind the sheet the day is hidden from the screen reader
+    expect(screen.queryByRole('button', { name: "I'm here" })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: "I'm here", includeHiddenElements: true }),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark absent' }));
     await waitFor(() => expect(calls('mark_absent')).toHaveLength(1));
     expect(calls('mark_absent')[0]?.args).toMatchObject({ p_booking_id: BOOKING });
+    await waitFor(() =>
+      expect(screen.queryByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeNull(),
+    );
+  });
+
+  it('the absent sheet keeps its words, and sends once, while it slides away', async () => {
+    mockNow = new Date('2026-12-18T07:52:00+02:00');
+    mockHoldDismiss = true;
+    serve({
+      mark_absent: () => ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    const confirm = await screen.findByRole('button', { name: 'Mark absent' });
+    await fireEvent.press(confirm);
+    // closing: the sheet is still drawn, with the passenger's name (not "this passenger")
+    expect(screen.getByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeOnTheScreen();
+    expect(screen.queryByText('Mark this passenger as absent?')).toBeNull();
+    await fireEvent.press(confirm);
+    await waitFor(() => expect(calls('mark_absent')).toHaveLength(1));
+    await act(() => {
+      mockFinishDismiss?.();
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeNull(),
+    );
+    expect(calls('mark_absent')).toHaveLength(1);
+  });
+
+  it('Cancel on the absent sheet records nothing', async () => {
+    mockNow = new Date('2026-12-18T07:52:00+02:00');
+    serve({
+      mark_absent: () => ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('header', { name: 'Mark Jad Tannous as absent?' })).toBeNull(),
+    );
+    expect(calls('mark_absent')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: "I'm here" })).toBeOnTheScreen();
   });
 
   it("shows the server's too_early on « I'm here » with the time it opens", async () => {
@@ -450,6 +534,8 @@ describe('TripDayRoute: the sheet and the bar', () => {
     current = page({ status: 'completed' });
     serve();
     await renderWithI18n(<TripDayRoute />);
+    // the wrap-up sheet is up first (M40): Done, then the day's only button
+    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
     expect(mockBack).toHaveBeenCalled();
   });
@@ -460,7 +546,8 @@ describe('TripDayRoute: the sheet and the bar', () => {
       current = page({ status });
       serve();
       await renderWithI18n(<TripDayRoute />);
-      await screen.findByRole('button', { name: 'Close' });
+      // behind the wrap-up sheet the day is hidden from the screen reader (M40)
+      await screen.findByRole('button', { name: 'Close', includeHiddenElements: true });
       expect(mockEnd).toHaveBeenCalledWith(TRIP);
     },
   );
@@ -614,5 +701,735 @@ describe('TripDayRoute: other states', () => {
       await Promise.resolve();
     });
     await waitFor(() => expect(calls('get_trip').length).toBeGreaterThanOrEqual(2));
+  });
+});
+
+describe('TripDayRoute: boarding by code (03 BK-5; DS-07)', () => {
+  const FIELD = 'Pickup code';
+  const at0732 = () => {
+    mockNow = new Date('2026-12-18T07:32:00+02:00');
+  };
+  const codeAnswer = (matched: boolean, triesLeft: number) =>
+    ok({
+      booking_id: BOOKING,
+      status: matched ? 'boarded' : 'confirmed',
+      matched,
+      tries_left: triesLeft,
+      pickup_code_at: matched ? T('07:33') : null,
+      boarded_at: matched ? T('07:33') : null,
+    });
+
+  it("offers the code field with « I'm here », not before the server's opening instant", async () => {
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Next stop · 07:46')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Board by code' })).not.toBeOnTheScreen();
+  });
+
+  it('keeps the button closed until four digits are typed, and drops what is not a digit', async () => {
+    at0732();
+    await renderWithI18n(<TripDayRoute />);
+    const field = await screen.findByLabelText(FIELD);
+    const board = screen.getByRole('button', { name: 'Board by code' });
+    expect(board).toBeDisabled();
+    await fireEvent.changeText(field, '42a7');
+    expect(screen.getByLabelText(FIELD)).toHaveProp('value', '427');
+    expect(screen.getByRole('button', { name: 'Board by code' })).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText(FIELD), '4271');
+    expect(screen.getByRole('button', { name: 'Board by code' })).toBeEnabled();
+  });
+
+  it('sends the four digits with one fresh event id, and reads the trip again on a match', async () => {
+    at0732();
+    serve({ submit_pickup_code: () => codeAnswer(true, 5) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '4271');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('submit_pickup_code')).toHaveLength(1));
+    expect(calls('submit_pickup_code')[0]?.args).toEqual({
+      p_booking_id: BOOKING,
+      p_code: '4271',
+      p_client_event_id: '00000001-0000-4000-8000-000000000000',
+    });
+    await waitFor(() => expect(calls('get_trip')).toHaveLength(2));
+  });
+
+  it('says how many tries are left on a wrong code, empties the field and reads nothing again', async () => {
+    at0732();
+    serve({ submit_pickup_code: () => codeAnswer(false, 3) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '1111');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(await screen.findByText("That code doesn't match. 3 tries left.")).toBeOnTheScreen();
+    expect(screen.getByLabelText(FIELD)).toHaveProp('value', '');
+    expect(calls('get_trip')).toHaveLength(1);
+    // the next guess is a new tap: a new event id (a repeated one would cost the same try)
+    await fireEvent.changeText(screen.getByLabelText(FIELD), '2222');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('submit_pickup_code')).toHaveLength(2));
+    expect(calls('submit_pickup_code')[1]?.args['p_client_event_id']).toBe(
+      '00000002-0000-4000-8000-000000000000',
+    );
+  });
+
+  it('says "1 try left" in the singular', async () => {
+    at0732();
+    serve({ submit_pickup_code: () => codeAnswer(false, 1) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '1111');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(await screen.findByText("That code doesn't match. 1 try left.")).toBeOnTheScreen();
+  });
+
+  it('after the fifth wrong code only « Picked up without code » and « Absent » are left', async () => {
+    at0732();
+    serve({
+      submit_pickup_code: () => codeAnswer(false, 0),
+      mark_boarded: () => ok({ booking_id: BOOKING, status: 'boarded', boarded_at: T('07:36') }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '1111');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(
+      await screen.findByText(
+        'The code is locked. Pick the passenger up without it, or mark them absent.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Picked up without code' }));
+    await waitFor(() => expect(calls('mark_boarded')).toHaveLength(1));
+    expect(calls('mark_boarded')[0]?.args).toEqual({
+      p_booking_id: BOOKING,
+      p_client_event_id: '00000002-0000-4000-8000-000000000000',
+    });
+    await waitFor(() => expect(calls('get_trip')).toHaveLength(2));
+  });
+
+  it('a code the server already closed (invalid_state, locked) shows the same locked state', async () => {
+    at0732();
+    serve({ submit_pickup_code: () => raised('invalid_state', 409, { state: 'locked' }) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '1111');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(await screen.findByRole('button', { name: 'Picked up without code' })).toBeOnTheScreen();
+  });
+
+  it("empties the field when the next passenger's turn comes, so one passenger's digits are never sent for another", async () => {
+    at0732();
+    current = page({
+      seats: [seat(BOOKING, 1, '07:31', '07:51'), seat(OTHER, 2, '07:31', '07:57')],
+    });
+    serve({ submit_pickup_code: () => codeAnswer(true, 5) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '4271');
+    // the page the trip is read as after the match: the first seat is on board
+    current = page({
+      seats: [
+        { ...seat(BOOKING, 1, '07:31', '07:51'), status: 'boarded', boarded_at: T('07:33') },
+        seat(OTHER, 2, '07:31', '07:57'),
+      ],
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('get_trip')).toHaveLength(2));
+    await waitFor(() => expect(screen.getByLabelText(FIELD)).toHaveProp('value', ''));
+    expect(screen.getByRole('button', { name: 'Board by code' })).toBeDisabled();
+  });
+
+  it('keeps the code field for a seat the passenger marked on board, and « Not now » moves on to the next stop', async () => {
+    at0732();
+    current = page({
+      seats: [
+        {
+          ...seat(BOOKING, 1, '07:31', '07:51', person('Jad', 'Tannous', true)),
+          status: 'boarded',
+          boarded_at: T('07:31'),
+          code_state: 'open',
+        },
+        seat(OTHER, 2, '07:43', '08:03'),
+      ],
+    });
+    serve({ submit_pickup_code: () => codeAnswer(true, 5) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Jdeideh bridge')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Jad Tannous, Verified')).toBeOnTheScreen();
+    // The passenger is in the car: no « I'm here » and no « Absent », only the code and « Not now ».
+    expect(screen.queryByRole('button', { name: "I'm here" })).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /Absent/ })).not.toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText(FIELD), '4271');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('submit_pickup_code')).toHaveLength(1));
+    expect(calls('submit_pickup_code')[0]?.args['p_booking_id']).toBe(BOOKING);
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    expect(await screen.findByText('Antelias church')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Not now' })).not.toBeOnTheScreen();
+  });
+
+  it("drops the old passenger's wrong-code notice when « Not now » moves the peek on", async () => {
+    at0732();
+    current = page({
+      seats: [
+        { ...seat(BOOKING, 1, '07:31', '07:51'), status: 'boarded', code_state: 'open' },
+        seat(OTHER, 2, '07:43', '08:03'),
+      ],
+    });
+    serve({ submit_pickup_code: () => codeAnswer(false, 3) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '4271');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(await screen.findByText("That code doesn't match. 3 tries left.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    expect(await screen.findByText('Antelias church')).toBeOnTheScreen();
+    expect(screen.queryByText(/That code doesn't match/)).not.toBeOnTheScreen();
+  });
+
+  it('the fifth wrong code on a seat the passenger boarded frees the peek for the next stop, with no notice left', async () => {
+    at0732();
+    current = page({
+      seats: [
+        { ...seat(BOOKING, 1, '07:31', '07:51'), status: 'boarded', code_state: 'open' },
+        seat(OTHER, 2, '07:43', '08:03'),
+      ],
+    });
+    serve({ submit_pickup_code: () => codeAnswer(false, 0) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '4271');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    expect(await screen.findByText('Antelias church')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Picked up without code' })).not.toBeOnTheScreen();
+    expect(screen.queryByText(/The code is locked/)).not.toBeOnTheScreen();
+  });
+
+  it('remembers every seat whose code closed: an earlier one does not come back when a later one closes', async () => {
+    at0732();
+    current = page({
+      seats: [
+        { ...seat(BOOKING, 1, '07:31', '07:51'), status: 'boarded', code_state: 'open' },
+        seat(OTHER, 2, '07:31', '08:03'),
+      ],
+    });
+    let sent = 0;
+    serve({
+      submit_pickup_code: () => {
+        sent += 1;
+        const answer = codeAnswer(false, 0);
+        return answer.data === null
+          ? answer
+          : ok({ ...answer.data, booking_id: sent === 1 ? BOOKING : OTHER });
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    // the first seat closes (fifth wrong code): the peek moves to the waiting seat
+    await fireEvent.changeText(await screen.findByLabelText(FIELD), '4271');
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('submit_pickup_code')).toHaveLength(1));
+    await waitFor(() => expect(screen.getByLabelText(FIELD)).toHaveProp('value', ''));
+    expect(screen.getByText('Antelias church')).toBeOnTheScreen();
+    // the second closes too: it shows « Picked up without code », and the first is not back
+    await fireEvent.changeText(screen.getByLabelText(FIELD), '4272');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Board by code' })).toBeEnabled(),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Board by code' }));
+    await waitFor(() => expect(calls('submit_pickup_code')).toHaveLength(2));
+    expect(await screen.findByRole('button', { name: 'Picked up without code' })).toBeOnTheScreen();
+    expect(screen.getByText('Antelias church')).toBeOnTheScreen();
+    expect(screen.queryByText('Jdeideh bridge')).not.toBeOnTheScreen();
+  });
+
+  it('a seat the passenger boarded whose code is used or locked leaves the peek', async () => {
+    at0732();
+    for (const code_state of ['used', 'locked']) {
+      current = page({
+        seats: [
+          { ...seat(BOOKING, 1, '07:31', '07:51'), status: 'boarded', code_state },
+          seat(OTHER, 2, '07:43', '08:03'),
+        ],
+      });
+      const view = await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('Antelias church')).toBeOnTheScreen();
+      expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
+      await view.unmount();
+    }
+  });
+
+  it('shows « Picked up without code » at once when the server already closed the code (after a restart)', async () => {
+    at0732();
+    current = page({
+      seats: [
+        { ...seat(BOOKING, 1, '07:31', '07:51'), code_state: 'locked' },
+        seat(OTHER, 2, '07:43', '08:03'),
+      ],
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: 'Picked up without code' })).toBeOnTheScreen();
+    expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
+  });
+
+  it('shows no code field for a seat the driver has no business with (nobody waiting)', async () => {
+    at0732();
+    current = page({ seats: [] });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Next stop · 07:46');
+    expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
+  });
+});
+
+describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
+  const SEAT = {
+    booking_id: BOOKING,
+    status: 'completed',
+    arrival: { at: T('08:21'), source: 'driver_tap' },
+    late: { minutes: 6, mark: true, contest_until: T('09:00') },
+    no_show: null,
+    rider: person('Jad', 'Tannous', true),
+  };
+  const wrapUp = (seats: unknown[] = [SEAT]) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: seats,
+  });
+  const over = (status = 'arrived') => {
+    mockNow = new Date('2026-12-18T08:25:00+02:00');
+    current = page({ status, started_at: T('07:25'), arrived_at: T('08:21') });
+  };
+
+  it("opens over an arrived trip with the arrival time and each rider's result", async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Arrived at CST Mar Roukoz 08:21')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('wrapup')).getByText('Jad Tannous')).toBeOnTheScreen();
+    expect(screen.getByText('6 min after your promise: a late-arrival mark')).toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(1);
+    expect(calls('get_trip_wrap_up')[0]?.args).toEqual({ p_trip_id: TRIP });
+  });
+
+  it('is not read, and not shown, while the trip has not arrived', async () => {
+    mockNow = new Date('2026-12-18T07:30:00+02:00');
+    current = page({ status: 'in_progress', started_at: T('07:25') });
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByRole('button', { name: 'Arrived' });
+    expect(calls('get_trip_wrap_up')).toHaveLength(0);
+    expect(screen.queryByText(/^Arrived at/)).not.toBeOnTheScreen();
+  });
+
+  it('Done closes the sheet and leaves the trip day on screen', async () => {
+    over('completed');
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen());
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeOnTheScreen();
+  });
+
+  it('shows the error with Try again when the read fails, and reads again on the tap', async () => {
+    over();
+    let tries = 0;
+    serve({
+      get_trip_wrap_up: () => {
+        tries += 1;
+        return tries === 1 ? raised('invalid_state', 409) : ok(wrapUp());
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: /Try again/ }));
+    expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(2);
+  });
+
+  it('reads again when the trip turns from arrived to completed', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('wrapup.seat');
+    current = page({ status: 'completed', started_at: T('07:25'), arrived_at: T('08:21') });
+    await act(() => {
+      mockTopicChanged?.();
+    });
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));
+  });
+
+  it('says there are no riders to show when the trip had no seat', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([])) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('No passengers on this trip.')).toBeOnTheScreen();
+  });
+
+  it('does not open for a cancelled trip, and reads nothing', async () => {
+    over('cancelled');
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByRole('button', { name: 'Close' });
+    expect(calls('get_trip_wrap_up')).toHaveLength(0);
+    expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
+  });
+
+  it('hides the trip day from the screen reader while the sheet is open, and shows it after Done', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('wrapup.seat');
+    // the day behind the sheet (its Close button) is out of reach of TalkBack and VoiceOver
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeOnTheScreen();
+  });
+
+  it('keeps the result on screen across arrived to completed, and a failed second read keeps it', async () => {
+    over();
+    let reads = 0;
+    serve({
+      get_trip_wrap_up: () => {
+        reads += 1;
+        return reads === 1 ? ok(wrapUp()) : raised('invalid_state', 409);
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('wrapup.seat');
+    current = page({ status: 'completed', started_at: T('07:25'), arrived_at: T('08:21') });
+    await act(() => {
+      mockTopicChanged?.();
+    });
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));
+    expect(screen.getByTestId('wrapup.seat')).toBeOnTheScreen();
+    expect(screen.queryByTestId('wrapup.error')).not.toBeOnTheScreen();
+  });
+
+  it('stays closed after Done when a failed read of the trip and Try again bring the day back', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+    let fail = true;
+    serve({
+      get_trip: () => (fail ? raised('internal', 500) : ok(current)),
+      get_trip_wrap_up: () => ok(wrapUp()),
+    });
+    await act(() => {
+      mockTopicChanged?.();
+    });
+    fail = false;
+    await fireEvent.press(await screen.findByRole('button', { name: /Try again/ }));
+    await screen.findByRole('button', { name: 'Close' });
+    expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
+  });
+});
+
+describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', () => {
+  const MARKED = {
+    booking_id: BOOKING,
+    status: 'driver_no_show',
+    arrival: null,
+    late: null,
+    no_show: { by: 'driver', at: T('07:52'), contest_until: T('23:00'), status: 'pending' },
+    rider: person('Jad', 'Tannous', true),
+  };
+  const wrapUp = (seats: unknown[]) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: seats,
+  });
+  const over = () => {
+    mockNow = new Date('2026-12-18T08:25:00+02:00');
+    current = page({ status: 'arrived', started_at: T('07:25'), arrived_at: T('08:21') });
+  };
+  const open = async () => {
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    );
+    await screen.findByRole('header', { name: 'What happened at the pickup?' });
+  };
+
+  it('shows Contest the mark on a seat the passenger reported, with the window', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    await open();
+    expect(screen.getByText('You can contest until Fri 18 Dec, 23:00')).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'I came' })).toBeOnTheScreen();
+  });
+
+  it('sends open_contest with one key, then shows the seat as under review', async () => {
+    over();
+    let opened = false;
+    serve({
+      get_trip_wrap_up: () =>
+        ok(
+          wrapUp([
+            opened
+              ? {
+                  ...MARKED,
+                  status: 'disputed',
+                  no_show: { ...MARKED.no_show, status: 'disputed' },
+                }
+              : MARKED,
+          ]),
+        ),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: OTHER, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'I came' }));
+    await fireEvent.changeText(screen.getByLabelText('Anything to add (optional)'), ' I waited ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Under review')).toBeOnTheScreen();
+    expect(calls('open_contest')).toHaveLength(1);
+    expect(calls('open_contest')[0]?.args).toEqual({
+      p_booking_id: BOOKING,
+      p_subject: 'driver_no_show',
+      p_reason_code: 'i_was_there',
+      p_note: 'I waited',
+      p_client_request_id: '00000001-0000-4000-8000-000000000000',
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('header', { name: 'What happened at the pickup?' }),
+      ).not.toBeOnTheScreen(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps the sheet open and says why when the server refuses (too late)', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([MARKED])),
+      open_contest: () => raised('too_late', 409, { closed_at: T('23:00') }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('The time to do this has passed.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'What happened at the pickup?' })).toBeOnTheScreen();
+  });
+
+  it('shows no link once the window has closed, or on a mark the driver made', async () => {
+    over();
+    const closed = { ...MARKED, no_show: { ...MARKED.no_show, contest_until: T('08:00') } };
+    const own = {
+      ...MARKED,
+      booking_id: OTHER,
+      status: 'no_show',
+      no_show: { ...MARKED.no_show, by: 'passenger' },
+    };
+    serve({ get_trip_wrap_up: () => ok(wrapUp([closed, own])) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findAllByTestId('wrapup.seat');
+    expect(
+      screen.queryByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the seat under review at once when the read after a sent contest fails', async () => {
+    over();
+    let opened = false;
+    serve({
+      get_trip_wrap_up: () => (opened ? raised('internal', 500) : ok(wrapUp([MARKED]))),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: OTHER, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Under review')).toBeOnTheScreen();
+    expect(
+      screen.queryByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    ).not.toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(2);
+  });
+
+  it('reads the result again when the server says the mark is no longer open to contest', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([MARKED])),
+      open_contest: () => raised('invalid_state', 409, { state: 'disputed' }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(
+      await screen.findByText("This can't be done any more. Refresh and try again."),
+    ).toBeOnTheScreen();
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));
+  });
+
+  it('shows the contest in the wrap-up sheet itself, and Close goes back to the result', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    await open();
+    expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
+    expect(
+      screen.queryByRole('header', { name: 'What happened at the pickup?' }),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('reads the result again on too_late as well', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([MARKED])),
+      open_contest: () => raised('too_late', 409, { closed_at: T('23:00') }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('The time to do this has passed.');
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(2));
+  });
+
+  it('keeps the contest sheet and what was typed when the clock passes the window mid-way', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    await open();
+    await fireEvent.changeText(screen.getByLabelText('Anything to add (optional)'), 'I waited');
+    mockNow = new Date('2026-12-18T23:01:00+02:00');
+    await act(() => {
+      mockTopicChanged?.();
+    });
+    expect(screen.getByRole('header', { name: 'What happened at the pickup?' })).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('I waited')).toBeOnTheScreen();
+  });
+
+  it('leaves the contest for the result on the back button, and bounds its height', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    const handlers: ((event: {
+      type: 'hardwareBackPress';
+      timeStamp: number;
+    }) => boolean | null | undefined)[] = [];
+    const add = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_event, handler) => {
+        handlers.push(handler);
+        return {
+          remove: () => {
+            handlers.splice(handlers.indexOf(handler), 1);
+          },
+        };
+      });
+    try {
+      await open();
+      const style = screen.getByTestId('contest.sheet').props.style as { maxHeight?: number };
+      expect(style.maxHeight).toBeGreaterThan(0);
+      expect(style.maxHeight).toBeLessThan(Dimensions.get('window').height);
+      let handled: boolean | null | undefined;
+      await act(() => {
+        handled = handlers[handlers.length - 1]?.({ type: 'hardwareBackPress', timeStamp: 0 });
+      });
+      expect(handled).toBe(true);
+      expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
+    } finally {
+      add.mockRestore();
+    }
+  });
+});
+
+describe('TripDayRoute: contesting the late-arrival mark from the wrap-up (M41)', () => {
+  const LATE = (over: Record<string, unknown> = {}) => ({
+    minutes: 8,
+    mark: true,
+    mark_status: 'pending',
+    contest_until: T('23:00'),
+    ...over,
+  });
+  const seatOf = (id: string, first: string, late: unknown) => ({
+    booking_id: id,
+    status: 'completed',
+    arrival: { at: T('08:21'), source: 'driver_tap' },
+    late,
+    no_show: null,
+    rider: person(first, 'Tannous', true),
+  });
+  const wrapUp = (seats: unknown[]) => ({
+    trip_id: TRIP,
+    trip_status: 'arrived',
+    arrived_at: T('08:21'),
+    bookings: seats,
+  });
+  const over = () => {
+    mockNow = new Date('2026-12-18T08:25:00+02:00');
+    current = page({ status: 'arrived', started_at: T('07:25'), arrived_at: T('08:21') });
+  };
+
+  it('shows one Contest the mark for the trip, asks why, warns about the note and sends late_arrival', async () => {
+    over();
+    let opened = false;
+    const review = (l: unknown) => (opened ? { ...(l as object), mark_status: 'disputed' } : l);
+    serve({
+      get_trip_wrap_up: () =>
+        ok(wrapUp([seatOf(BOOKING, 'Jad', review(LATE())), seatOf(OTHER, 'Lea', review(LATE()))])),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: OTHER, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(
+      await screen.findAllByText('8 min after your promise: a late-arrival mark'),
+    ).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Contest the mark/ })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Contest the mark, Jad Tannous' }));
+    expect(await screen.findByRole('header', { name: 'Why were you late?' })).toBeOnTheScreen();
+    expect(
+      screen.getByText('Only you and the moderators can read what you write here.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Police check' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findAllByText('8 min after your promise: mark under review')).toHaveLength(
+      2,
+    );
+    expect(calls('open_contest')[0]?.args).toMatchObject({
+      p_booking_id: BOOKING,
+      p_subject: 'late_arrival',
+      p_reason_code: 'police_check',
+      p_note: null,
+    });
+    expect(screen.queryByRole('button', { name: /^Contest the mark/ })).not.toBeOnTheScreen();
+  });
+
+  it('reads the mark under review at once when the read after a sent late contest fails', async () => {
+    over();
+    let opened = false;
+    serve({
+      get_trip_wrap_up: () =>
+        opened ? raised('internal', 500) : ok(wrapUp([seatOf(BOOKING, 'Jad', LATE())])),
+      open_contest: () => {
+        opened = true;
+        return ok({ dispute_id: OTHER, booking_id: BOOKING, status: 'disputed' });
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Contest the mark, Jad Tannous' }),
+    );
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(
+      await screen.findByText('8 min after your promise: mark under review'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Contest the mark/ })).not.toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(2);
+  });
+
+  it('shows no link when the mark is already confirmed', async () => {
+    over();
+    serve({
+      get_trip_wrap_up: () =>
+        ok(wrapUp([seatOf(BOOKING, 'Jad', LATE({ mark_status: 'confirmed' }))])),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('8 min after your promise: a late-arrival mark');
+    expect(screen.queryByRole('button', { name: /^Contest the mark/ })).not.toBeOnTheScreen();
   });
 });

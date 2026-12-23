@@ -53,11 +53,11 @@ select is((select (v ->> 'boarding_at') is null and (v ->> 'started_at') is null
     and v ? 'boarding_at' and v ? 'started_at' and v ? 'arrived_at' from d1), true,
   'the driver reads the trip''s three clock marks, null before the day starts');
 select is((select jsonb_array_length(v -> 'seats') from d1), 1, 'one seat: B1; U-CXL''s cancelled seat is not listed');
-select is((select (v #> '{seats,0}') - 'rider' from d1),
+select is((select (v #> '{seats,0}') - 'rider' - 'code_state' from d1),
   (select jsonb_build_object('booking_id', 'a3300000-0000-4000-8000-000000000001'::uuid, 'status', 'confirmed',
     'pickup_seq', 1, 'at_pickup_at', null, 'boarded_at', null,
     'here_opens_at', pk.at - interval '15 minutes', 'absent_opens_at', pk.at + interval '5 minutes') from pk),
-  'the seat (its rider is 49-get-trip-seat-riders''s): its status and pickup stop, no tap yet, « I''m here » from the pickup − 15 min, « Absent » from + 5 min (DL-1)');
+  'the seat (its rider is 49-get-trip-seat-riders''s, its code_state 49-get-trip-seat-code-state''s): its status and pickup stop, no tap yet, « I''m here » from the pickup − 15 min, « Absent » from + 5 min (DL-1)');
 
 -- 2. The openings follow the setting (never a constant of the screen).
 update public.app_settings set value = '9' where key = 'noshow.absent_after_pickup';

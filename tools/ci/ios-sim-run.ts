@@ -1,0 +1,485 @@
+// The iOS simulator lane's runner (design 09 §5.5; B06; ADR 0003). It runs on the Codemagic Mac after the
+// simulator build: it checks the built .app carries its privacy manifest (S0-144), boots iPhone 17 and the
+// small device of 05 §17 (iPhone SE (3rd generation), else iPhone 16e at the largest text size, with the
+// `simctl ui content_size` check), installs the .app, records the screen, runs the Maestro suite (Maestro
+// pinned and checksum-verified, ADR 0007), takes a screenshot and names every file with the commit SHA,
+// which the About screen shows on camera. `--check-xcode` asserts the selected Xcode before the build.
+// It needs macOS and Xcode; the logic is tested with a fake simctl (ios-sim-run.test.ts).
+// Usage: node tools/ci/ios-sim-run.ts --check-xcode 26.6
+//        node tools/ci/ios-sim-run.ts --app <.app or its folder> --suite <tag> [--devices "iPhone 17,small"]
+//          [--record] [--junit out/junit.xml] [--runtime 26.5]
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { repoRoot } from '../checks/lib/repo.ts';
+
+/** The Maestro CLI of ADR 0007, with the digest B04d checked against the release's published one. */
+export const MAESTRO = {
+  version: '2.11.0',
+  url: 'https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.11.0/maestro.zip',
+  sha256: '5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a',
+};
+
+const SMALL = 'iPhone SE (3rd generation)';
+const SMALL_FALLBACK = 'iPhone 16e';
+/** The largest text size of the simulator (`xcrun simctl ui <device> content_size`). */
+export const LARGEST_TEXT = 'accessibility-extra-extra-extra-large';
+
+export type Options =
+  | { mode: 'check-xcode'; xcode: string }
+  | {
+      mode: 'run';
+      app: string;
+      suite: string;
+      devices: string[];
+      record: boolean;
+      junit: string;
+      runtime: string;
+      out: string;
+    };
+
+type RunOptions = Extract<Options, { mode: 'run' }>;
+
+const fail = (message: string): never => {
+  throw new Error(`ios-sim-run: ${message}`);
+};
+
+export function parseArgs(argv: string[]): Options {
+  const values = new Map<string, string | undefined>();
+  let record = false;
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index] ?? '';
+    if (arg === '--record') {
+      record = true;
+    } else if (
+      ['--check-xcode', '--app', '--suite', '--devices', '--junit', '--runtime'].includes(arg)
+    ) {
+      values.set(arg, argv[index + 1]);
+      index += 1;
+    } else {
+      fail(`unknown argument ${arg}`);
+    }
+  }
+  if (values.has('--check-xcode')) {
+    const xcode = values.get('--check-xcode') ?? '';
+    if (!/^\d+\.\d+(?:\.\d+)?$/.test(xcode)) fail('the Xcode version must be x.y or x.y.z');
+    return { mode: 'check-xcode', xcode };
+  }
+  const app = values.get('--app') ?? '';
+  if (app === '') fail('name the app with --app');
+  const suite = values.get('--suite') ?? '';
+  if (!/^[a-z0-9-]+$/.test(suite)) fail('name the suite (a Maestro tag) with --suite');
+  const devices = (values.get('--devices') ?? 'iPhone 17,small')
+    .split(',')
+    .map((device) => device.trim())
+    .filter((device) => device !== '');
+  if (devices.length === 0) fail('name at least one device with --devices');
+  const runtime = values.get('--runtime') ?? '26.5';
+  if (!/^\d+(?:\.\d+)?$/.test(runtime)) fail('the runtime must be x or x.y');
+  const junit = values.get('--junit') ?? 'out/junit.xml';
+  if (!junit.endsWith('.xml')) fail('--junit must end in .xml');
+  return { mode: 'run', app, suite, devices, record, junit, runtime, out: 'out/ios' };
+}
+
+/** null when `xcodebuild -version` names the asked Xcode (or one of its patch releases). */
+export function checkXcode(output: string, wanted: string): string | null {
+  const selected = /^Xcode (\S+)\s*$/m.exec(output.split(/\r?\n/)[0] ?? '')?.[1];
+  if (selected === undefined)
+    return 'ios-sim-run: xcodebuild -version did not name an Xcode version';
+  return selected === wanted || selected.startsWith(`${wanted}.`)
+    ? null
+    : `ios-sim-run: Xcode ${selected} is selected, ADR 0003 asks for Xcode ${wanted}`;
+}
+
+/** The .app itself, or the one .app of a build products folder. */
+export function findApp(path: string, list: (dir: string) => string[]): string {
+  if (path.endsWith('.app')) return path;
+  const apps = list(path).filter((entry) => entry.endsWith('.app'));
+  if (apps.length === 0) fail(`no .app in ${path}`);
+  if (apps.length > 1) fail(`${String(apps.length)} .app bundles in ${path}`);
+  return `${path}/${apps[0] ?? ''}`;
+}
+
+/** S0-144: the built .app must carry PrivacyInfo.xcprivacy, or the run fails (05 §18.2, ADR 0006). */
+export function checkPrivacyManifest(
+  app: string,
+  exists: (path: string) => boolean,
+): string | null {
+  return exists(`${app}/PrivacyInfo.xcprivacy`)
+    ? null
+    : `ios-sim-run: ${app} has no PrivacyInfo.xcprivacy (05 §18.2, ADR 0006)`;
+}
+
+export interface DeviceType {
+  name: string;
+  identifier: string;
+}
+
+export interface Runtime {
+  identifier: string;
+  version: string;
+  platform?: string;
+  isAvailable?: boolean;
+  supportedDeviceTypes?: DeviceType[] | undefined;
+}
+
+const versionParts = (version: string): number[] => version.split('.').map(Number);
+const newer = (a: Runtime, b: Runtime): number => {
+  const [x, y] = [versionParts(a.version), versionParts(b.version)];
+  for (let index = 0; index < Math.max(x.length, y.length); index += 1) {
+    const diff = (y[index] ?? 0) - (x[index] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+};
+
+/** The asked iOS runtime from `xcrun simctl list runtimes --json`, else the newest one, with a note. */
+export function pickRuntime(json: string, wanted: string): { runtime: Runtime; note?: string } {
+  const listed = (JSON.parse(json) as { runtimes?: Runtime[] }).runtimes ?? [];
+  const available = listed
+    .filter((runtime) => runtime.platform === 'iOS' && runtime.isAvailable !== false)
+    .sort(newer);
+  const match = available.find(
+    (runtime) => runtime.version === wanted || runtime.version.startsWith(`${wanted}.`),
+  );
+  if (match !== undefined) return { runtime: match };
+  const newest = available[0] ?? fail('no iOS simulator runtime is available');
+  return {
+    runtime: newest,
+    note: `iOS ${wanted} is not installed: the lane used iOS ${newest.version}`,
+  };
+}
+
+export interface DevicePlan {
+  label: string;
+  name: string;
+  typeId: string;
+  contentSize?: string;
+  note?: string;
+}
+
+/** The simulators to create: a named device type, or `small` (05 §17). */
+export function planDevices(requested: string[], runtime: Runtime): DevicePlan[] {
+  const ios = `iOS ${runtime.version}`;
+  const types =
+    runtime.supportedDeviceTypes ?? fail(`simctl did not list the device types of ${ios}`);
+  const find = (name: string): DeviceType | undefined => types.find((type) => type.name === name);
+  return requested.map((label): DevicePlan => {
+    if (label !== 'small') {
+      const type = find(label) ?? fail(`${ios} does not offer ${label}`);
+      return { label, name: type.name, typeId: type.identifier };
+    }
+    const se = find(SMALL);
+    if (se !== undefined) return { label, name: se.name, typeId: se.identifier };
+    const fallback =
+      find(SMALL_FALLBACK) ?? fail(`${ios} offers neither ${SMALL} nor ${SMALL_FALLBACK}`);
+    return {
+      label,
+      name: fallback.name,
+      typeId: fallback.identifier,
+      contentSize: LARGEST_TEXT,
+      note: `${SMALL} is not offered on ${ios}: ${SMALL_FALLBACK} at the largest text size`,
+    };
+  });
+}
+
+export const slug = (name: string): string =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/** Every file of a device carries the commit SHA. */
+export function artefacts(
+  out: string,
+  junit: string,
+  sha: string,
+  label: string,
+): { video: string; screenshot: string; junit: string } {
+  const name = `${sha}-${slug(label)}`;
+  return {
+    video: `${out}/${name}.mp4`,
+    screenshot: `${out}/${name}.png`,
+    junit: junit.replace(/\.xml$/, `-${name}.xml`),
+  };
+}
+
+/** The seven characters the About screen shows (app.config.ts `commit()`). */
+export function shortSha(value: string | undefined): string {
+  if (value === undefined || !/^[0-9a-f]{7,40}$/i.test(value.trim())) {
+    fail('no commit SHA (CM_COMMIT, else git rev-parse HEAD)');
+  }
+  return (value ?? '').trim().toLowerCase().slice(0, 7);
+}
+
+export function maestroArgs(udid: string, suite: string, junit: string, sha: string): string[] {
+  return [
+    '--device',
+    udid,
+    'test',
+    join(repoRoot, 'e2e/maestro'),
+    '--include-tags',
+    suite,
+    '--format',
+    'junit',
+    '--output',
+    junit,
+    '-e',
+    `COMMIT=${sha}`,
+  ];
+}
+
+export function verifySha256(data: Uint8Array, expected: string): void {
+  const digest = createHash('sha256').update(data).digest('hex');
+  if (digest !== expected) fail(`maestro.zip has SHA-256 ${digest}, expected ${expected}`);
+}
+
+/** What installMaestro needs from the machine (tested with fakes). */
+export interface MaestroIo {
+  exists(path: string): boolean;
+  download(url: string): Promise<{ status: number; data: Uint8Array }>;
+  mkdir(path: string): void;
+  writeFile(path: string, data: Uint8Array): void;
+  /** ditto's exit status. */
+  unzip(zip: string, dir: string): number | null;
+}
+
+/** Maestro 2.11.0 (ADR 0007): downloaded once into `dir`, refused unless its SHA-256 matches, unzipped with ditto. */
+export async function installMaestro(
+  dir: string,
+  io: MaestroIo,
+  pin: { url: string; sha256: string } = MAESTRO,
+): Promise<string> {
+  const bin = join(dir, 'maestro', 'bin', 'maestro');
+  if (io.exists(bin)) return bin;
+  const response = await io.download(pin.url);
+  if (response.status < 200 || response.status > 299) {
+    fail(`maestro.zip download answered ${String(response.status)}`);
+  }
+  verifySha256(response.data, pin.sha256);
+  io.mkdir(dir);
+  const zip = join(dir, 'maestro.zip');
+  io.writeFile(zip, response.data);
+  if (io.unzip(zip, dir) !== 0) fail('ditto could not unzip maestro.zip');
+  return bin;
+}
+
+/** No usage reports to Maestro's maker (ADR 0007), whatever the environment says. */
+export const maestroEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
+  ...env,
+  MAESTRO_CLI_NO_ANALYTICS: '1',
+});
+
+export interface Deps {
+  run(command: string, args: string[]): { status: number | null; stdout: string; stderr: string };
+  record(udid: string, file: string): { stop(): Promise<void> };
+  exists: (path: string) => boolean;
+  list: (dir: string) => string[];
+  writeFile(path: string, text: string): void;
+  log(line: string): void;
+  /** The Maestro binary; `maestro` on the PATH when not given. */
+  maestro?: string;
+}
+
+interface DeviceResult {
+  label: string;
+  name: string;
+  udid?: string;
+  contentSize?: string;
+  maestro: 'passed' | 'failed' | 'not run';
+  video?: string;
+  screenshot?: string;
+  junit?: string;
+  error?: string;
+}
+
+async function runDevice(
+  plan: DevicePlan,
+  context: { options: RunOptions; runtime: Runtime; app: string; sha: string },
+  deps: Deps,
+): Promise<DeviceResult> {
+  const { options, runtime, app, sha } = context;
+  const files = artefacts(options.out, options.junit, sha, plan.label);
+  const simctl = (args: string[], what = args[0] ?? ''): string => {
+    const result = deps.run('xcrun', ['simctl', ...args]);
+    if (result.status !== 0) {
+      fail(
+        `${plan.label}: xcrun simctl ${what} failed (exit ${String(result.status)}): ${result.stderr.trim()}`,
+      );
+    }
+    return result.stdout.trim();
+  };
+  const udid = simctl(['create', `CoUSJ ${plan.label}`, plan.typeId, runtime.identifier]);
+  const result: DeviceResult = { label: plan.label, name: plan.name, udid, maestro: 'not run' };
+  try {
+    simctl(['bootstatus', udid, '-b']);
+    if (plan.contentSize !== undefined) simctl(['ui', udid, 'content_size', plan.contentSize]);
+    result.contentSize = simctl(['ui', udid, 'content_size']);
+    if (plan.contentSize !== undefined && result.contentSize !== plan.contentSize) {
+      fail(
+        `${plan.label}: the text size is ${result.contentSize}, not ${plan.contentSize} (the content_size check)`,
+      );
+    }
+    simctl(['install', udid, app]);
+    const recording = options.record ? deps.record(udid, files.video) : undefined;
+    try {
+      const maestro = deps.run(
+        deps.maestro ?? 'maestro',
+        maestroArgs(udid, options.suite, files.junit, sha),
+      );
+      result.maestro = maestro.status === 0 ? 'passed' : 'failed';
+      result.junit = files.junit;
+      simctl(['io', udid, 'screenshot', files.screenshot]);
+      result.screenshot = files.screenshot;
+    } finally {
+      await recording?.stop();
+      if (recording !== undefined) result.video = files.video;
+    }
+  } finally {
+    deps.run('xcrun', ['simctl', 'shutdown', udid]);
+    deps.run('xcrun', ['simctl', 'delete', udid]);
+  }
+  return result;
+}
+
+/** Boots, installs, tests and records on every device; 0 when every device passed the suite. */
+export async function runLane(options: RunOptions, sha: string, deps: Deps): Promise<number> {
+  const notes: string[] = [];
+  let runtime: Runtime;
+  let plans: DevicePlan[];
+  let app: string;
+  try {
+    app = findApp(options.app, deps.list);
+    const privacy = checkPrivacyManifest(app, deps.exists);
+    if (privacy !== null) {
+      deps.log(privacy);
+      return 1;
+    }
+    const listed = deps.run('xcrun', ['simctl', 'list', 'runtimes', '--json']);
+    const picked = pickRuntime(listed.stdout, options.runtime);
+    runtime = picked.runtime;
+    if (picked.note !== undefined) notes.push(picked.note);
+    plans = planDevices(options.devices, runtime);
+    for (const plan of plans) if (plan.note !== undefined) notes.push(plan.note);
+  } catch (error) {
+    deps.log((error as Error).message);
+    return 1;
+  }
+  for (const note of notes) deps.log(`ios-sim-run: ${note}`);
+  const devices: DeviceResult[] = [];
+  for (const plan of plans) {
+    try {
+      devices.push(await runDevice(plan, { options, runtime, app, sha }, deps));
+    } catch (error) {
+      const message = (error as Error).message;
+      deps.log(message);
+      devices.push({ label: plan.label, name: plan.name, maestro: 'not run', error: message });
+    }
+  }
+  const summary = {
+    commit: sha,
+    app,
+    suite: options.suite,
+    runtime: runtime.version,
+    runtimeId: runtime.identifier,
+    notes,
+    devices,
+  };
+  deps.writeFile(`${options.out}/${sha}-summary.json`, `${JSON.stringify(summary, null, 2)}\n`);
+  return devices.every((device) => device.maestro === 'passed') ? 0 : 1;
+}
+
+/* v8 ignore next -- @preserve */
+async function main(): Promise<void> {
+  const options = parseArgs(process.argv.slice(2));
+  if (options.mode === 'check-xcode') {
+    const version = spawnSync('xcodebuild', ['-version'], { encoding: 'utf8' });
+    const error = checkXcode(version.stdout, options.xcode);
+    if (error !== null) throw new Error(error.replace(/^ios-sim-run: /, ''));
+    console.log(`ios-sim-run: ${version.stdout.split('\n')[0] ?? ''} selected (ADR 0003)`);
+    return;
+  }
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout;
+  const sha = shortSha(process.env['CM_COMMIT'] || head);
+  mkdirSync(options.out, { recursive: true });
+  mkdirSync(dirname(options.junit), { recursive: true });
+  let maestro = process.env['MAESTRO_BIN'];
+  if (maestro === undefined || maestro === '') {
+    maestro = await installMaestro(
+      join(homedir(), '.cache', 'cousj-tools', `maestro-${MAESTRO.version}`),
+      {
+        exists: existsSync,
+        download: async (url) => {
+          const response = await fetch(url);
+          return { status: response.status, data: new Uint8Array(await response.arrayBuffer()) };
+        },
+        mkdir: (path) => {
+          mkdirSync(path, { recursive: true });
+        },
+        writeFile: (path, data) => {
+          writeFileSync(path, data);
+        },
+        unzip: (zip, dir) =>
+          spawnSync('ditto', ['-x', '-k', zip, dir], { stdio: 'inherit' }).status,
+      },
+    );
+  }
+  const bin = maestro;
+  const env = maestroEnv(process.env);
+  const deps: Deps = {
+    maestro: bin,
+    run(command, args) {
+      const result = spawnSync(command, args, {
+        encoding: 'utf8',
+        env,
+        maxBuffer: 64 * 1024 * 1024,
+        // Maestro's own output goes straight to the build log.
+        stdio: command === bin ? 'inherit' : 'pipe',
+      });
+      // With stdio inherit, Node leaves stdout and stderr null whatever the types say.
+      const text = (value: string | null): string => value ?? '';
+      return { status: result.status, stdout: text(result.stdout), stderr: text(result.stderr) };
+    },
+    record(udid, file) {
+      const child = spawn(
+        'xcrun',
+        ['simctl', 'io', udid, 'recordVideo', '--codec=h264', '--force', file],
+        {
+          stdio: 'inherit',
+        },
+      );
+      return {
+        stop: () =>
+          new Promise<void>((resolve) => {
+            if (child.exitCode !== null) {
+              resolve();
+              return;
+            }
+            child.once('exit', () => {
+              resolve();
+            });
+            child.kill('SIGINT');
+          }),
+      };
+    },
+    exists: existsSync,
+    list: (dir) => readdirSync(dir),
+    writeFile: (path, text) => {
+      writeFileSync(path, text);
+    },
+    log: (line) => {
+      console.log(line);
+    },
+  };
+  process.exitCode = await runLane(options, sha, deps);
+}
+
+/* v8 ignore next -- @preserve */
+if (import.meta.main) {
+  main().catch((error: unknown) => {
+    console.error(`ios-sim-run: ${(error as Error).message.replace(/^ios-sim-run: /, '')}`);
+    process.exit(1);
+  });
+}

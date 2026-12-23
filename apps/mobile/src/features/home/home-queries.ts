@@ -1,10 +1,11 @@
 // Home's read (05 M11 Reads, §7.2 ['home']; B30): get_home through @cousj/api-client, under the 10 s limit,
-// read again each time Home is focused (a request answered, a seat booked or a trip edited elsewhere shows on
-// return). A failed read keeps nothing: Home then draws the card at rest, which needs no read (S0-88).
+// read again each time Home is focused and each time the app returns to the foreground with Home on top (a request
+// answered, a seat booked, a trip edited or started elsewhere shows on return). A failed read keeps nothing: Home then draws the card at rest, which needs no read (S0-88).
 // useHomeBell is the bell's unread count (get_unread_counts, B25), read again on the same returns.
 import { getHome, type Home } from '@cousj/api-client';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { getSupabase } from '../../lib/supabase';
 import { useBellCount } from '../notifications';
 
@@ -21,24 +22,42 @@ export function useHome(): HomeQuery {
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), READ_TIMEOUT_MS);
-      void getHome(getSupabase(), controller.signal)
-        .then(
-          (result): HomeQuery =>
-            result.error === null
-              ? { status: 'ready', home: result.data, readAt: new Date() }
-              : { status: 'error' },
-          (): HomeQuery => ({ status: 'error' }),
-        )
-        .then((next) => {
-          if (live) setQuery(next);
-        })
-        .finally(() => clearTimeout(timer));
+      let controller: AbortController | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const read = (foreground: boolean) => {
+        // A read still running is dropped for the newer one.
+        controller?.abort();
+        clearTimeout(timer);
+        const own = new AbortController();
+        controller = own;
+        timer = setTimeout(() => own.abort(), READ_TIMEOUT_MS);
+        void getHome(getSupabase(), own.signal)
+          .then(
+            (result): HomeQuery =>
+              result.error === null
+                ? { status: 'ready', home: result.data, readAt: new Date() }
+                : { status: 'error' },
+            (): HomeQuery => ({ status: 'error' }),
+          )
+          .then((next) => {
+            if (!live || controller !== own) return;
+            // A re-read on return to the foreground that fails leaves what Home already shows: the member may be
+            // offline at the kerb, and the next focus or return reads again. A failed read on focus keeps nothing.
+            if (foreground && next.status === 'error') return;
+            setQuery(next);
+          });
+      };
+      read(false);
+      // Back from the background with Home still on top: the driver may have tapped Start trip meanwhile, and focus
+      // does not fire again (the ride status line, S0-86).
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') read(true);
+      });
       return () => {
         live = false;
+        controller?.abort();
         clearTimeout(timer);
-        controller.abort();
+        subscription.remove();
       };
     }, []),
   );

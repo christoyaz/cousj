@@ -249,3 +249,30 @@ describe('M29: the bar, Decline beside Accept', () => {
     expect(screen.queryByRole('header', { name: 'Accept anyway?' })).toBeNull();
   });
 });
+
+describe('RequestDetailScreen: the name opens the person card (05 M29, DS-04, DS-10)', () => {
+  it('pressing the header calls onOpenPerson, and the header says it opens the card', async () => {
+    const onOpenPerson = jest.fn();
+    await renderWithI18n(<RequestDetailScreen {...props(MAYA)} onOpenPerson={onOpenPerson} />);
+    const header = screen.getByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' });
+    expect(header).toHaveProp('accessibilityHint', 'Opens the person card');
+    await fireEvent.press(header);
+    expect(onOpenPerson).toHaveBeenCalledTimes(1);
+  });
+
+  it('an invite opens the card too, and a screen with no handler has no hint', async () => {
+    const onOpenPerson = jest.fn();
+    const { unmount } = await renderWithI18n(
+      <RequestDetailScreen {...props(KARIM)} onOpenPerson={onOpenPerson} />,
+    );
+    await fireEvent.press(
+      screen.getByRole('header', { name: 'Karim Haddad, Verified, invites you' }),
+    );
+    expect(onOpenPerson).toHaveBeenCalledTimes(1);
+    await unmount();
+    await renderWithI18n(<RequestDetailScreen {...props(KARIM)} />);
+    expect(
+      screen.getByRole('header', { name: 'Karim Haddad, Verified, invites you' }),
+    ).not.toHaveProp('accessibilityHint');
+  });
+});

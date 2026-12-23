@@ -2,7 +2,7 @@
 -- persona is the one of packages/test-fixtures/personas.json with the same code (tools/security/personas.test.ts
 -- is the drift test); its account id is its Keycloak `sub`. A generated test file (security/rls-gen.ts) sets
 -- cousj_fixtures and includes this file inside its own transaction, so everything here rolls back with it.
--- The rows exist for the tables of B03, B09, B11a, B11b, B13a, B28, B31, B33, B35 and B39; each later step adds its fixture rows of 02 §12.1
+-- The rows exist for the tables of B03, B09, B11a, B11b, B13a, B28, B31, B33, B35, B39 and B43; each later step adds its fixture rows of 02 §12.1
 -- (V1, C1 …) with its tables. MA1, MA2 and U-BAN's banned_subjects row came with those tables (B40 part 1a).
 --
 -- pg_prove runs every .sql file under supabase/tests, this one too: run on its own, it loads nothing and
@@ -433,6 +433,28 @@ from public.campuses as c where c.code = 'CST';
 insert into public.live_sessions (id, trip_id, driver_id, consent_version, started_at, expires_at)
 select 'a3a00000-0000-4000-8000-000000000001', t.id, t.driver_id, 'live_location@v2', now(), now() + interval '2 hours'
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+
+-- B43 part 1 (02 §6.1.10): U-DRV's export of three days ago, built, handed out and expired since; U-PAST's export
+-- of two days ago that never finished (requested) and one that is building now, which svc.export_mark_ready's matrix
+-- call closes (its next_allowed_at is already past, so no persona has an export that counts against its day, and
+-- each may request one).
+insert into public.data_exports (id, user_id, status, object_path, requested_at, ready_at, expires_at, next_allowed_at)
+select 'e4300000-0000-4000-8000-000000000001', p.user_id, 'expired',
+  p.user_id::text || '/e4300000-0000-4000-8000-000000000001.zip', now() - interval '3 days',
+  now() - interval '3 days', now() - interval '2 days', now() - interval '2 days'
+from tests.personas as p where p.code = 'U-DRV';
+insert into public.data_exports (id, user_id, status, requested_at, next_allowed_at)
+select x.id::uuid, p.user_id, x.status::public.export_status, now() - x.age, now() - interval '1 minute'
+from tests.personas as p,
+  (values ('e4300000-0000-4000-8000-000000000002', 'requested', interval '2 days'),
+    ('e4300000-0000-4000-8000-000000000003', 'building', interval '1 minute')) as x (id, status, age)
+where p.code = 'U-PAST';
+-- B43 part 2: U-DRV's second export, asked a minute ago and not built yet, which svc.export_account's matrix call takes
+-- (requested to building); like the others it does not count against the day.
+insert into public.data_exports (id, user_id, status, requested_at, next_allowed_at)
+select 'e4300000-0000-4000-8000-000000000004', p.user_id, 'requested', now() - interval '1 minute',
+  now() - interval '1 second'
+from tests.personas as p where p.code = 'U-DRV';
 
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with

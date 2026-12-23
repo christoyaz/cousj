@@ -4,9 +4,11 @@
 // same bytes. It writes only the tables already on main: the rides (requests, bookings, chats) are tools/seed/seed-rides.ts,
 // the weekly series and the drivers' live-location consent tools/seed/seed-series.ts, the reports and the contest
 // tools/seed/seed-safety.ts, and the rest of 02 §14.4 arrives with its steps. Prints the script with `node tools/seed/seed.ts --now <iso>`.
+import { createHash } from 'node:crypto';
 import { read } from '../checks/lib/repo.ts';
 import { ridesSql } from './seed-rides.ts';
 import { safetySql } from './seed-safety.ts';
+import { marksSql } from './seed-marks.ts';
 import { seriesSql } from './seed-series.ts';
 
 type Group = 'student' | 'teacher' | 'psg';
@@ -43,6 +45,14 @@ interface TripSpec {
   passengers: string[];
 }
 
+type PlaceKind = 'landmark' | 'highway_exit' | 'meeting_point';
+interface PlaceSpec {
+  name: string;
+  kind: PlaceKind;
+  locality: string;
+  district: string;
+}
+
 interface DemoData {
   states: Record<string, State>;
   roles: Record<string, ('admin' | 'moderator')[]>;
@@ -51,6 +61,7 @@ interface DemoData {
   blocks: [string, string][];
   campuses: Record<string, Point>;
   points: Record<string, Point>;
+  places: PlaceSpec[];
   trips: TripSpec[];
 }
 
@@ -104,7 +115,7 @@ const personaFile = JSON.parse(read('packages/test-fixtures/personas.json')) as 
   personas: Persona[];
 };
 
-/** The campus reference points of supabase/seed.sql (seed.test.ts checks they match). */
+/** The campus reference points of the b23_reference_rows migration (seed.test.ts checks they match). */
 export const CAMPUS_POINTS: Readonly<Record<string, Point>> = data.campuses;
 /** The local Keycloak realm's issuer (01 §5.2.3), as the pgTAP fixtures write it. */
 const ISSUER = 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev';
@@ -195,6 +206,50 @@ export function nearestKm(line: readonly Point[], point: Point): number {
   return Math.min(...line.map((vertex) => haversineM(vertex, point))) / 1000;
 }
 
+export interface DemoPlace extends PlaceSpec {
+  /** A fixed id (the same on every reset), so a place that is already there is recognised. */
+  id: string;
+  point: Point;
+}
+
+/**
+ * The common spots of the demo layer (02 §6.2.2, 05 M17): approximate public points (town centres, squares,
+ * motorway exits), each at the point the trips already use. Never a home, never a campus gate.
+ */
+export function demoPlaces(): DemoPlace[] {
+  return data.places.map((place) => {
+    const hex = createHash('md5').update(`cousj-demo-place:${place.name}`).digest('hex');
+    const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+    return { ...place, id, point: pointOf(place.name, data.points) };
+  });
+}
+
+/**
+ * The common spots as SQL. `public.places` is kept by the staging wipe, so a second load must add nothing: a row
+ * whose id or name is already there is left exactly as it is (never updated, never duplicated).
+ */
+export function placesSql(): string {
+  const values = rows(
+    demoPlaces().map((p) => [
+      `${lit(p.id)}::uuid`,
+      lit(p.name),
+      `${lit(p.kind)}::public.place_kind`,
+      `${pointSql(p.point)}::geography`,
+      lit(p.locality),
+      lit(p.district),
+    ]),
+  );
+  return `-- Common spots (public places only): loaded once, kept by the wipe, never overwritten.
+insert into public.places (id, name, kind, location, locality, district)
+select v.id, v.name, v.kind, v.location, v.locality, v.district
+from (values
+${values}
+) as v (id, name, kind, location, locality, district)
+where not exists (select 1 from public.places p where p.id = v.id or p.name = v.name)
+on conflict (id) do nothing;
+`;
+}
+
 /** A demo point by name (a public spot or road waypoint, never a home). */
 export function pointNamed(name: string): Point {
   return pointOf(name, data.points);
@@ -269,8 +324,18 @@ function planTrip(spec: TripSpec, now: Date, today: string): PlanTrip {
   };
 }
 
-/** The whole demo layer for a reset at `now`. */
-export function demoPlan(now: Date): DemoPlan {
+/**
+ * The issuer a seeded identity names (auth.identities, private.identity_links). Local, it is the dev Keycloak's; on
+ * staging it is the host's own realm, `https://idp.<domain>/realms/<realm>` (demo-reset.sh passes KEYCLOAK_ISSUER_URL).
+ * Anything else is refused, so a typo cannot seed identities no sign-in will ever match.
+ */
+export const ISSUER_SHAPE =
+  /^https?:\/\/[a-z0-9]+(?:[.-][a-z0-9]+)*(?::\d{1,5})?\/realms\/[A-Za-z0-9_-]+$/;
+
+/** The whole demo layer for a reset at `now`; `issuer` is the realm the identities belong to (default: local). */
+export function demoPlan(now: Date, issuer: string = ISSUER): DemoPlan {
+  if (!ISSUER_SHAPE.test(issuer))
+    throw new Error('seed: the issuer must look like https://host/realms/name');
   const today = beirutDate(now);
   const trips = data.trips.map((spec) => planTrip(spec, now, today));
   // 02 §14.3, S0-38: the mark at the first completed drive with a completed booking, or the first completed
@@ -303,7 +368,7 @@ export function demoPlan(now: Date): DemoPlan {
         verifiedAt: verified.get(p.username) ?? null,
       };
     });
-  return { tenant: personaFile.tenant, issuer: ISSUER, members, trips, blocks: data.blocks };
+  return { tenant: personaFile.tenant, issuer, members, trips, blocks: data.blocks };
 }
 
 export const lit = (value: string | number | boolean | null): string =>
@@ -319,8 +384,8 @@ export const rows = (list: string[][]): string =>
   list.map((r) => `  (${r.join(', ')})`).join(',\n');
 
 /** The demo layer as SQL, without its transaction (the integration test runs it inside its own). */
-export function demoSql(now: Date): string {
-  const plan = demoPlan(now);
+export function demoSql(now: Date, issuer: string = ISSUER): string {
+  const plan = demoPlan(now, issuer);
   const at = (ms: number): string => ts(new Date(now.getTime() + ms).toISOString());
   const byName = new Map(plan.members.map((m) => [m.username, m]));
   const id = (username: string): string => lit(byName.get(username)?.sub ?? '');
@@ -505,15 +570,17 @@ cross join lateral (values
 ) as s (seq, kind, driver_end)
 where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[]);
 `);
+  out.push(placesSql());
   out.push(ridesSql(plan, now));
   out.push(seriesSql(plan, now));
   out.push(safetySql(plan, now));
+  out.push(marksSql(plan, now));
   return out.join('\n');
 }
 
 /** The script demo:reset loads: the demo layer in one transaction, so a failure leaves nothing half-seeded. */
-export function demoScript(now: Date): string {
-  return `begin;\n${demoSql(now)}\ncommit;\n`;
+export function demoScript(now: Date, issuer: string = ISSUER): string {
+  return `begin;\n${demoSql(now, issuer)}\ncommit;\n`;
 }
 
 /** Every e-mail address in `text` that is not on a reserved .test domain (02 §14.2). */
@@ -523,14 +590,45 @@ export function emailsOutsideTest(text: string): string[] {
     .filter((address) => !address.toLowerCase().endsWith('.test'));
 }
 
+/**
+ * The command line: `--now <iso>` (default: now), `--issuer <https://host/realms/name>` (default: the local Keycloak's)
+ * and `--no-transaction`, which prints the script without its own begin/commit so a caller (demo-reset.sh on
+ * staging) can run a wipe and the load as one transaction. Anything else is refused.
+ */
+export function parseArgs(argv: readonly string[]): { now: Date; issuer: string; bare: boolean } {
+  let now = new Date();
+  let issuer = ISSUER;
+  let bare = false;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--now') {
+      now = new Date(argv[(i += 1)] ?? '');
+      if (Number.isNaN(now.getTime())) {
+        throw new Error('seed: --now takes an ISO instant, e.g. --now 2027-01-18T06:00:00Z');
+      }
+    } else if (arg === '--issuer') {
+      issuer = argv[(i += 1)] ?? '';
+      if (!ISSUER_SHAPE.test(issuer)) {
+        throw new Error(
+          'seed: --issuer takes a realm URL, e.g. https://idp.example.test/realms/usj-dev',
+        );
+      }
+    } else if (arg === '--no-transaction') {
+      bare = true;
+    } else {
+      throw new Error(`seed: unknown argument ${String(arg)}`);
+    }
+  }
+  return { now, issuer, bare };
+}
+
 /* v8 ignore next -- @preserve */
 if (import.meta.main) {
-  const at = process.argv.indexOf('--now');
-  const now = at === -1 ? new Date() : new Date(process.argv[at + 1] ?? '');
-  if (Number.isNaN(now.getTime())) {
-    console.error('seed: --now takes an ISO instant, e.g. --now 2027-01-18T06:00:00Z');
+  try {
+    const { now, issuer, bare } = parseArgs(process.argv.slice(2));
+    process.stdout.write(bare ? demoSql(now, issuer) : demoScript(now, issuer));
+  } catch (error) {
+    console.error((error as Error).message);
     process.exitCode = 2;
-  } else {
-    process.stdout.write(demoScript(now));
   }
 }

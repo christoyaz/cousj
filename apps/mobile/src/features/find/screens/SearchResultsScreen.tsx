@@ -1,5 +1,7 @@
-// M23, the search results (05 M23, S0-58, S0-63 … S0-66, S0-94; the S6-Results board): the content of the
-// results sheet, without the map. With results: the heading "3 drivers going to CST Mar Roukoz" (or
+// M23, the search results (05 M23, S0-58, S0-63 … S0-66, S0-94; the S6-Results board): the three-height results
+// sheet (§4.9), without the map, which the route draws behind it. Peek: the heading and the best match's row (M28's
+// way); the rows after it are the half and full content, a virtualised list under the pinned bar; with several rows
+// it opens at half so the ranked list is seen on arrival, otherwise at peek. With results: the heading "3 drivers going to CST Mar Roukoz" (or
 // "leaving"), then each result as the TripCard in its outlined box, in the order the server ranked them
 // (detour, then time fit): never re-sorted here, and no ranking line (H2). A card opens the trip (M26) with
 // its trip id; its driver row is a second target that opens the person card (M35) with the driver's id and
@@ -8,12 +10,12 @@
 // mapped message and Try again. While it runs, the loading rows (Skeleton). Post my request (M24) is in the bar in
 // every state once B32 gives it; until then the bar is not drawn. Fed by props; the
 // times are the read model's instants, formatted by lib/time.ts and TripCard.
-// Not built here, waiting (decisions log, Sat 28 Nov 2026): the map, the three-height sheet and its peek
-// (B27's sheet); the "Might be tight for the driver's promise" chip (a TripCard slot); the bar's icon; X7's "Alert me about new matches" (off). The empty tile holds
+// Not built here, waiting (decisions log, Sat 28 Nov 2026): the "Might be tight for the driver's promise" chip (a TripCard slot); the bar's icon; X7's "Alert me about new matches" (off). The empty tile holds
 // the find glyph: the board's car-off glyph has no icon name.
 import { tokens } from '@cousj/design-tokens';
 import type { ReactNode } from 'react';
-import { FlatList, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { formatTime, formatTimeRange } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
@@ -26,6 +28,7 @@ import {
   TripCard,
   type TripDirection,
 } from '../../../ui';
+import { AppBottomSheet, SheetFlatList } from '../../../ui/AppBottomSheet';
 
 /** One ranked row of `search-trips` (05 M23 Reads), as the screen reads it. */
 export interface SearchResult {
@@ -62,6 +65,8 @@ export interface SearchResultsScreenProps {
   onOpenDriver: (tripId: string) => void;
   /** Opens Post my request (M24, B32); without it the bar is not drawn. */
   onPostRequest?: () => void;
+  /** The height the sheet rests at, in dp, each time it changes: the route gives it to the map (§4.9). */
+  onSheetHeight?: (height: number) => void;
   onRetry: () => void;
   /** Get help under the error: opens the help screen (M67). */
   onHelp: () => void;
@@ -75,10 +80,12 @@ export function SearchResultsScreen({
   onOpenTrip,
   onOpenDriver,
   onPostRequest,
+  onSheetHeight,
   onRetry,
   onHelp,
 }: SearchResultsScreenProps) {
   const theme = useAppTheme();
+  const { bottom } = useSafeAreaInsets();
   const { t } = useTranslation();
   const toCampus = direction === 'to_campus';
   // Shown as lib/time.ts's one range (never broken after the dash), read as "between … and …".
@@ -127,58 +134,76 @@ export function SearchResultsScreen({
     );
   }
 
-  const container = {
-    flexGrow: 1,
-    padding: tokens.layout.gutter,
-    gap: theme.space['3'],
-  };
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-      {state.status === 'ready' && state.results.length > 0 ? (
-        // 05 §16: a FlatList keyed by the trip id; the heading is its header.
-        <FlatList
-          data={state.results}
-          keyExtractor={(result) => result.tripId}
-          contentContainerStyle={container}
-          ListHeaderComponent={
-            <AppText
-              role="sectionTitle"
-              accessibilityRole="header"
-              style={{ color: theme.colors.onSurface }}
-            >
-              {toCampus
-                ? t('find.results.title.to', {
-                    count: state.results.length,
-                    campus: campus.shortName,
-                  })
-                : t('find.results.title.from', {
-                    count: state.results.length,
-                    campus: campus.shortName,
-                  })}
-            </AppText>
-          }
-          renderItem={({ item: result, index }) => (
-            <TripCard
-              campus={campus}
-              driver={result.driver}
-              seatsLeft={result.seatsLeft}
-              {...result.times}
-              onPress={() => onOpenTrip(result.tripId)}
-              onDriverPress={() => onOpenDriver(result.tripId)}
-              testID={`results.row.${index}`}
-            />
-          )}
-          testID="results.list"
-        />
+  const results = state.status === 'ready' ? state.results : [];
+  const [best] = results;
+  const card = (result: SearchResult, index: number) => (
+    <TripCard
+      campus={campus}
+      driver={result.driver}
+      seatsLeft={result.seatsLeft}
+      {...result.times}
+      onPress={() => onOpenTrip(result.tripId)}
+      onDriverPress={() => onOpenDriver(result.tripId)}
+      testID={`results.row.${index}`}
+    />
+  );
+  const edge = tokens.layout.gutter;
+  const heading = (
+    <AppText
+      role="sectionTitle"
+      accessibilityRole="header"
+      style={{ color: theme.colors.onSurface }}
+    >
+      {toCampus
+        ? t('find.results.title.to', { count: results.length, campus: campus.shortName })
+        : t('find.results.title.from', { count: results.length, campus: campus.shortName })}
+    </AppText>
+  );
+  // The peek: the heading and the best match, or the one state the search is in.
+  const peek = (
+    <View
+      testID={best === undefined ? undefined : 'results.list'}
+      style={{ paddingHorizontal: edge, paddingBottom: theme.space['3'], gap: theme.space['3'] }}
+    >
+      {best !== undefined ? (
+        <>
+          {heading}
+          {card(best, 0)}
+        </>
       ) : (
-        <ScrollView contentContainerStyle={container}>{body}</ScrollView>
-      )}
-      {onPostRequest === undefined ? null : (
-        <ActionBar
-          primary={{ label: t('find.results.postRequest'), onPress: onPostRequest }}
-          testID="results.action"
-        />
+        body
       )}
     </View>
+  );
+  return (
+    <AppBottomSheet
+      // A new sheet when the answer arrives: it opens at its height, which is read once.
+      key={results.length > 1 ? 'half' : 'peek'}
+      testID="results.sheet"
+      initialIndex={results.length > 1 ? 1 : 0}
+      scrolls={false}
+      onIndexChange={(_index, height) => onSheetHeight?.(height)}
+      peek={peek}
+      bar={
+        onPostRequest === undefined ? (
+          // No action yet: the sheet still clears the bottom inset, as over a bar.
+          <View testID="results.sheet-bar-inset" style={{ height: bottom + theme.space['4'] }} />
+        ) : (
+          <ActionBar
+            primary={{ label: t('find.results.postRequest'), onPress: onPostRequest }}
+            testID="results.action"
+          />
+        )
+      }
+    >
+      {/* 05 §16: a virtualised list keyed by the trip id, the rows after the best match. */}
+      <SheetFlatList
+        data={results.slice(1)}
+        keyExtractor={(result) => result.tripId}
+        contentContainerStyle={{ paddingHorizontal: edge, gap: theme.space['3'] }}
+        renderItem={({ item, index }) => card(item, index + 1)}
+        testID="results.more"
+      />
+    </AppBottomSheet>
   );
 }

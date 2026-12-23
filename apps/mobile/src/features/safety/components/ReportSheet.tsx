@@ -42,6 +42,12 @@ export interface ReportSheetProps {
   showPaymentCategory?: boolean;
   /** False when there is nothing to block (a trip or a message of nobody blockable): no checkbox. */
   canBlock?: boolean;
+  /**
+   * True for a report filed from a chat: step 2 offers "Attach my messages with <name>", ticked, and the answer
+   * is the reporter's yes to attaching the pair's conversation (03 `create_report`). False elsewhere: no box,
+   * and nothing attached.
+   */
+  canAttachConversation?: boolean;
 }
 
 function Heading({ text }: { text: string }) {
@@ -66,12 +72,14 @@ export function ReportSheet({
   status,
   showPaymentCategory = false,
   canBlock = true,
+  canAttachConversation = false,
 }: ReportSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [picked, setPicked] = useState<ReportCategoryRow | null>(null);
   const [note, setNote] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(false);
+  const [attach, setAttach] = useState(true);
   const sending = status === 'sending';
   const page = {
     paddingHorizontal: tokens.layout.gutter,
@@ -123,6 +131,7 @@ export function ReportSheet({
       category: picked.category,
       note: trimmed === '' ? null : trimmed,
       alsoBlock: canBlock && alsoBlock,
+      includeConversation: canAttachConversation && attach,
     });
   };
   const counted = { count: note.length, max: REPORT_NOTE_MAX };
@@ -137,6 +146,7 @@ export function ReportSheet({
             setPicked(null);
             setNote('');
             setAlsoBlock(false);
+            setAttach(true);
           }}
           testID="report-back"
         />
@@ -165,6 +175,15 @@ export function ReportSheet({
           </AppText>
         )}
       </View>
+      {canAttachConversation ? (
+        <ToggleChip
+          label={t('report.attachConversation', { name: subjectName })}
+          checked={attach}
+          onChange={setAttach}
+          disabled={sending}
+          testID="report-attach-conversation"
+        />
+      ) : null}
       {canBlock ? (
         <ToggleChip
           label={t('report.alsoBlock', { name: subjectName })}

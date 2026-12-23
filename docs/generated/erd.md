@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-41 tables in the schemas `public`, `private`, `svc` and `wallet`, 74 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+42 tables in the schemas `public`, `private`, `svc` and `wallet`, 75 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -157,6 +157,7 @@ erDiagram
     timestamptz effective_ts
     arrival_flag[] flags
     jsonb evidence
+    int4 late_by_s "nullable"
   }
   public_attestations {
     uuid id PK
@@ -220,6 +221,7 @@ erDiagram
     text timezone
     bool active
     int2 sort
+    timestamptz updated_at
   }
   public_consents {
     int8 id PK
@@ -246,6 +248,17 @@ erDiagram
     timestamptz passenger_read_at "nullable"
     timestamptz created_at
     timestamptz updated_at
+  }
+  public_data_exports {
+    uuid id PK
+    uuid user_id FK
+    export_status status
+    text object_path "nullable"
+    timestamptz requested_at
+    timestamptz ready_at "nullable"
+    timestamptz expires_at "nullable"
+    timestamptz next_allowed_at
+    text error_code "nullable"
   }
   public_disputes {
     uuid id PK
@@ -611,6 +624,7 @@ erDiagram
   public_profiles |o--o{ public_conversations : "conversations_driver_id_fkey"
   public_profiles |o--o{ public_conversations : "conversations_passenger_id_fkey"
   public_trips ||--o{ public_conversations : "conversations_trip_id_fkey"
+  public_profiles ||--o{ public_data_exports : "data_exports_user_id_fkey"
   public_profiles |o--o{ public_disputes : "disputes_against_user_id_fkey"
   public_bookings |o--o{ public_disputes : "disputes_booking_id_fkey"
   public_profiles |o--o{ public_disputes : "disputes_opened_by_fkey"

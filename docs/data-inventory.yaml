@@ -739,7 +739,7 @@ entries:
     visible_to: [system]
     legal_basis: membership
     retention: until the session ends (the cleanup joins auth.sessions)
-    retention_job: the session_sso cleanup job (08 §5.9, Core); until then the profile cascade
+    retention_job: 'private.job_retention_exports (B43 part 7; 02 §10.1): the row of a session that has ended, once it is an hour old'
     on_account_deletion: delete
     tag: P1
   - table: private.session_sso
@@ -750,7 +750,7 @@ entries:
     visible_to: [system]
     legal_basis: membership
     retention: until the session ends (the cleanup joins auth.sessions)
-    retention_job: the session_sso cleanup job (08 §5.9, Core); until then the profile cascade
+    retention_job: 'private.job_retention_exports (B43 part 7; 02 §10.1): the row of a session that has ended, once it is an hour old'
     on_account_deletion: delete
     tag: P1
   - table: private.session_sso
@@ -761,7 +761,7 @@ entries:
     visible_to: [system]
     legal_basis: membership
     retention: until the session ends (the cleanup joins auth.sessions)
-    retention_job: the session_sso cleanup job (08 §5.9, Core); until then the profile cascade
+    retention_job: 'private.job_retention_exports (B43 part 7; 02 §10.1): the row of a session that has ended, once it is an hour old'
     on_account_deletion: delete
     tag: P1
   - table: public.user_roles
@@ -1226,6 +1226,17 @@ entries:
     retention_job: none
     on_account_deletion: not_personal
     tag: P1
+  - table: public.campuses
+    column: updated_at
+    purpose: "the stale-save check of the console's campus form (06 §9.7, C07)"
+    sensitivity: R
+    source: system
+    visible_to: [members (every row), admins]
+    legal_basis: membership
+    retention: while the campus is listed
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: Core
   - table: public.places
     column: id
     purpose: the place id (02 §6.2.2)
@@ -4456,6 +4467,23 @@ entries:
     on_account_deletion: 'kept; actor_id has no FK and points to nobody once the profile is gone (02 §6 deletion)'
     tag: Core
   - table: public.arrival_events
+    column: late_by_s
+    purpose: "seconds a trip-level arrival was after the driver's promise (effective_ts - latest_arrival_at), floored at 0; null otherwise (B38c, 02 §6.10.2)"
+    sensitivity: X
+    source: system
+    visible_to:
+      [
+        the trip's driver,
+        the booking's passenger (own),
+        the trip's passengers (trip-level events),
+        'staff (through admin_get_dispute, from B42)',
+      ]
+    legal_basis: membership
+    retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.2)'
+    retention_job: 'private.job_retention_trip_events (B43)'
+    on_account_deletion: 'kept; actor_id has no FK and points to nobody once the profile is gone (02 §6 deletion)'
+    tag: Core
+  - table: public.arrival_events
     column: flags
     purpose: 'the server checks raised on the tap (too_early in B38)'
     sensitivity: X
@@ -4499,7 +4527,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4517,7 +4545,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4535,7 +4563,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4553,7 +4581,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4571,7 +4599,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4589,7 +4617,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4607,7 +4635,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4625,7 +4653,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4643,7 +4671,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4661,7 +4689,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4679,7 +4707,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4697,7 +4725,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4715,7 +4743,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4733,7 +4761,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4762,7 +4790,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4791,7 +4819,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4809,7 +4837,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -5892,4 +5920,103 @@ entries:
     retention: '30 days after the trip ends unless a dispute or report holds it (02 §6.10.1)'
     retention_job: 'private.job_retention_trip_events (B43)'
     on_account_deletion: 'kept; driver_id is set null once the profile is gone (02 §6.10.1, §6 deletion)'
+    tag: Core
+  - table: public.data_exports
+    column: id
+    purpose: the export, named in export.ready and in its file name
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: user_id
+    purpose: the member who asked
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: status
+    purpose: requested, building, ready, expired or failed (02 §9)
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: object_path
+    purpose: the file in the private exports bucket, '{user_id}/{export_id}.zip' (01 §11)
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: requested_at
+    purpose: when the member asked
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: ready_at
+    purpose: when the file was stored
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: expires_at
+    purpose: '24 hours after ready_at: the file is deleted then'
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: next_allowed_at
+    purpose: '24 hours after the request: one export a day (limits.exports_per_day)'
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
+    tag: Core
+  - table: public.data_exports
+    column: error_code
+    purpose: why a build failed, a code only, never a message
+    sensitivity: P
+    source: system
+    visible_to: [self]
+    legal_basis: legal
+    retention: 'the file 24 hours, the row 30 days (02 §6.1.10)'
+    retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
+    on_account_deletion: delete
     tag: Core

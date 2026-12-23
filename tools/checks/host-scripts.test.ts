@@ -18,9 +18,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, posix, relative } from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { OVERRIDE, services } from './compose-guard.ts';
 import { parseEnvNames } from './env-check.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
@@ -970,6 +971,11 @@ function origin(): {
     'infra/compose/docker-compose.yml': 'name: cousj\n',
     'infra/compose/images.lock': `# fixture\n${NODE_IMAGE}\n`,
     'infra/supabase-docker/volumes/functions/main/index.ts': '// router\n',
+    'infra/supabase-docker/volumes/functions/deno.jsonc': '{ "imports": {} }\n',
+    'packages/push/src/index.ts': 'export {};\n',
+    'packages/net/src/index.ts': 'export {};\n',
+    'packages/i18n/index.ts': 'export {};\n',
+    'packages/i18n/en.json': '{}\n',
     'infra/realtime/tenant.json': read('infra/realtime/tenant.json'),
     'supabase/migrations/20261201000000_b16a_stub.sql': 'select 1;\n',
   };
@@ -1000,6 +1006,113 @@ function origin(): {
   };
 }
 
+/**
+ * The part of a stub `docker` that answers deploy.sh's question whether Realtime's own migrations have made
+ * realtime.messages, realtime.topic() and realtime.send() (B16c; 01 §5.4.5). They exist unless the marker file
+ * `realtime-absent` is there (a fresh database); starting the realtime service creates them (removes the marker)
+ * unless `realtime-stuck` is also there (its migrations never finish).
+ */
+const REALTIME_STUB = [
+  'if [[ "$*" == *"to_regclass(\'realtime.messages\')"* ]]; then',
+  '  echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
+  '  [[ -e "$COUSJ_ROOT/realtime-psql-fails" ]] && exit 1',
+  '  if [[ -e "$COUSJ_ROOT/realtime-absent" ]]; then echo f; else echo t; fi',
+  '  exit 0',
+  'fi',
+  'if [[ "$*" == *" up -d --wait realtime" && ! -e "$COUSJ_ROOT/realtime-stuck" ]]; then',
+  '  rm -f "$COUSJ_ROOT/realtime-absent"',
+  'fi',
+];
+
+/**
+ * The files of this repository a function needs on the host: the functions, the packages they import, and upstream's
+ * router and import map (deploy 50810846294: none of the last three was staged, so no function could start).
+ */
+function functionsRuntimeFiles(): Record<string, string> {
+  const listed = spawnSync(
+    'git',
+    [
+      '-C',
+      repoRoot,
+      'ls-files',
+      'supabase/functions',
+      'packages/push',
+      'packages/net',
+      'packages/i18n',
+      'infra/supabase-docker/volumes/functions',
+    ],
+    { encoding: 'utf8' },
+  );
+  return Object.fromEntries(
+    listed.stdout
+      .split('\n')
+      .filter((file) => file !== '')
+      .map((file) => [file, readFileSync(join(repoRoot, file), 'utf8')]),
+  );
+}
+
+/**
+ * Every import of the staged functions folder that the runtime could not load, given the mounts of the `functions`
+ * service in docker-compose.cousj.yml (a folder of the data directory to a path in the container): a relative
+ * import must land on a staged file inside a mounted folder, a bare one must be named in the import map, and the
+ * import map (main/index.ts's importMapPath) must be staged. Tests and their helpers are never loaded by the runtime.
+ */
+function unloadableImports(dataDir: string): string[] {
+  const mounts = (services(read(OVERRIDE)).get('functions')?.volumes ?? [])
+    // `${COUSJ_DATA_DIR:?}` holds a colon itself, so it is replaced before the volume is split.
+    .map((volume) => volume.replace('${COUSJ_DATA_DIR:?}', '@data@').split(':'))
+    .filter(([source]) => source?.startsWith('@data@'))
+    .map(([source = '', target = '/']) => ({
+      target,
+      host: join(dataDir, ...source.replace('@data@', '').split('/')),
+    }))
+    .sort((a, b) => b.target.length - a.target.length);
+  const toHost = (path: string): string | undefined => {
+    const mount = mounts.find((m) => path === m.target || path.startsWith(`${m.target}/`));
+    return mount === undefined
+      ? undefined
+      : join(mount.host, ...path.slice(mount.target.length).split('/'));
+  };
+  const problems: string[] = [];
+  const root = mounts.find((m) => m.target === '/home/deno/functions');
+  if (root === undefined) return ['the functions service mounts no folder at /home/deno/functions'];
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)],
+    );
+  const router = join(root.host, 'main/index.ts');
+  const mapPath = /importMapPath = `([^`]+)`/.exec(
+    existsSync(router) ? readFileSync(router, 'utf8') : '',
+  )?.[1];
+  const mapHost = mapPath === undefined ? undefined : toHost(mapPath);
+  let names: string[] = [];
+  if (mapHost === undefined || !existsSync(mapHost)) {
+    problems.push(`the import map ${String(mapPath)} is not staged`);
+  } else {
+    const map = JSON.parse(readFileSync(mapHost, 'utf8')) as { imports?: Record<string, string> };
+    names = Object.keys(map.imports ?? {});
+  }
+  // An import statement starts its line (a word `import` inside a comment or a string does not), a dynamic one is a call.
+  const specifier =
+    /^\s*(?:import|export)\s[\w\s*{},$]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/gm;
+  for (const file of walk(root.host)) {
+    const inContainer = posix.join(root.target, ...relative(root.host, file).split(/[\\/]/));
+    if (!/\.(ts|js)$/.test(file) || /\.test\.ts$|\/testing\//.test(inContainer)) continue;
+    for (const match of readFileSync(file, 'utf8').matchAll(specifier)) {
+      const wanted = match[1] ?? match[2] ?? match[3] ?? '';
+      const shown = `${inContainer.slice(root.target.length + 1)} imports ${wanted}`;
+      if (wanted.startsWith('.')) {
+        const target = toHost(posix.join(posix.dirname(inContainer), wanted));
+        if (target === undefined) problems.push(`${shown}: outside every mounted folder`);
+        else if (!existsSync(target)) problems.push(`${shown}: not staged`);
+      } else if (!/^(node|jsr|npm):/.test(wanted) && !names.includes(wanted)) {
+        problems.push(`${shown}: not in the import map`);
+      }
+    }
+  }
+  return problems;
+}
+
 describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout: RUN_MS }, () => {
   /** A host whose stub Docker logs its arguments and its standard input, and fails on a listed pattern. */
   function deployHost(overrides: Record<string, string> = {}): Host {
@@ -1014,8 +1127,11 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
         docker: [
           'if [[ "$*" == "compose version --short" ]]; then echo "${COMPOSE_STUB_VERSION:-2.30.1}"; exit 0; fi',
           ...DOCKER_RUN_STUB,
+          ...REALTIME_STUB,
           'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
-          'cat >> "$COUSJ_ROOT/stdin.log"',
+          'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
+          // A marker in the call log where a statement writes the Realtime tenant row, to read the order of the run.
+          'if grep -q "update _realtime.tenants" <<<"$input"; then echo "TENANT-ROW-WRITTEN" >> "$COUSJ_ROOT/calls.log"; fi',
           'if [[ -s "$COUSJ_ROOT/docker-fails" ]] && grep -qEf "$COUSJ_ROOT/docker-fails" <<<"$*"; then exit 1; fi',
           'exit 0',
         ].join('\n'),
@@ -1147,6 +1263,235 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(stdin).toContain('set log_min_error_statement = panic;');
   });
 
+  it('starts Realtime before the migrations on a fresh database, where its tables are not there yet (B16c)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'realtime-absent'), '');
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_REALTIME_WAIT_SECONDS: '0',
+    });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    const compose = `releases/${a}/infra/compose/docker-compose.yml`;
+    const up = calls.indexOf(`${compose} up -d --wait realtime`);
+    expect(up).toBeGreaterThan(-1);
+    // Once only, after the db is up and before the first migration is applied as postgres.
+    expect(calls.indexOf(`${compose} up -d --wait realtime`, up + 1)).toBe(-1);
+    expect(calls.indexOf(`${compose} up -d --wait db`)).toBeLessThan(up);
+    expect(up).toBeLessThan(calls.indexOf('-U postgres'));
+    // The three names are asked for together, and again after Realtime started.
+    const asks = calls
+      .split('\n')
+      .filter((line) => line.includes("to_regclass('realtime.messages')"));
+    expect(asks.length).toBeGreaterThanOrEqual(2);
+    expect(asks[0]).toContain("to_regprocedure('realtime.topic()')");
+    expect(asks[0]).toContain("to_regprocedure('realtime.send(jsonb,text,text,boolean)')");
+    expect(calls.indexOf(asks[0] ?? '')).toBeLessThan(up);
+    expect(calls.lastIndexOf(asks[asks.length - 1] ?? '')).toBeGreaterThan(up);
+  });
+
+  it('writes the Realtime tenant row after the last start of Realtime, which seeds it again every time (B16c)', () => {
+    // Realtime upserts the tenant realtime-dev with upstream's defaults (private_only false) at every start, so a
+    // row written before the restart of step 5 is lost: the smoke test found private_only false on a real stack.
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    const compose = `releases/${a}/infra/compose/docker-compose.yml`;
+    const written = calls.indexOf('TENANT-ROW-WRITTEN');
+    expect(written).toBeGreaterThan(-1);
+    expect(calls.indexOf('TENANT-ROW-WRITTEN', written + 1)).toBe(-1);
+    // After the restart and the wait for the whole stack, and before the smoke test.
+    const restart = calls.indexOf(`${compose} restart realtime auth functions`);
+    expect(restart).toBeGreaterThan(-1);
+    expect(written).toBeGreaterThan(calls.indexOf(`${compose} up -d --wait\n`, restart));
+    expect(written).toBeLessThan(calls.indexOf(`smoke ${a}`));
+  });
+
+  it('installs a guard on the tenant row so that every later start of Realtime leaves it private (B16c)', () => {
+    // Realtime upserts the tenant realtime-dev with upstream's defaults at every start, also outside a deploy (a crash,
+    // a reboot). A BEFORE INSERT OR UPDATE trigger on the row forces the values, so no start can undo them.
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const sql = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    const guard =
+      sql.match(/create or replace function _realtime\.cousj_tenant_guard\(\)[\s\S]*?\$\$;/)?.[0] ??
+      '';
+    expect(guard).toContain('returns trigger');
+    expect(guard).toContain("set search_path = ''");
+    expect(guard).toContain('new.private_only := true');
+    for (const column of [
+      'max_concurrent_users',
+      'max_events_per_second',
+      'max_joins_per_second',
+      'max_bytes_per_second',
+      'max_channels_per_client',
+    ]) {
+      expect(guard).toMatch(new RegExp(`new\\.${column} := `));
+    }
+    // The limits are the trigger's arguments (psql variables, never string-built SQL).
+    expect(sql).toMatch(
+      /drop trigger if exists cousj_tenant_guard on _realtime\.tenants;\s*create trigger cousj_tenant_guard\s+before insert or update on _realtime\.tenants\s+for each row when \(new\.external_id = 'realtime-dev'\)\s+execute function _realtime\.cousj_tenant_guard\(:'users', :'events', :'joins', :'bytes', :'channels'\);/,
+    );
+    // One statement run installs the guard and writes the row, after the last start of Realtime, before the smoke test.
+    const calls = readFileSync(h.log, 'utf8');
+    expect(calls.match(/TENANT-ROW-WRITTEN/g)).toHaveLength(1);
+    expect(sql.indexOf('cousj_tenant_guard()')).toBeLessThan(
+      sql.indexOf('update _realtime.tenants'),
+    );
+  });
+
+  it('installs the guard and writes the row in one transaction, so a bad value leaves no trigger (B16c)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    expect(h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir }).status).toBe(0);
+    const sql = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    const start = sql.indexOf('create or replace function _realtime.cousj_tenant_guard');
+    const end = sql.indexOf('smoke', start);
+    const block = sql.slice(start - 20, end > 0 ? end : undefined);
+    expect(block).toMatch(/begin;\s*create or replace function _realtime\.cousj_tenant_guard/);
+    expect(block).toMatch(/end \$\$;\s*commit;/);
+  });
+
+  it('refuses a Realtime limit that is not an int4 before it touches the database tenant row', () => {
+    const repo = origin();
+    const bad = JSON.parse(read('infra/realtime/tenant.json')) as {
+      environments: { staging: { tenant: Record<string, number> } };
+    };
+    bad.environments.staging.tenant['max_events_per_second'] = 99999999999;
+    const a = repo.commit('A', { 'infra/realtime/tenant.json': JSON.stringify(bad) });
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('the staging limits could not be read');
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('cousj_tenant_guard');
+  });
+
+  it('stops with its own message, and starts nothing, when psql cannot read the Realtime tables', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'realtime-psql-fails'), '');
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('could not read the Realtime tables from the database');
+    expect(readFileSync(h.log, 'utf8')).not.toContain('up -d --wait realtime');
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
+  });
+
+  it('changes nothing when the Realtime tables are already there (a later deploy)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    expect(calls).toContain("to_regclass('realtime.messages')");
+    expect(calls).not.toContain('up -d --wait realtime');
+  });
+
+  it('stops with a clear message, before any migration, when the Realtime tables never come', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'realtime-absent'), '');
+    writeFileSync(join(h.root, 'realtime-stuck'), '');
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_REALTIME_WAIT_SECONDS: '0',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('Realtime did not create realtime.messages');
+    expect(run.out).toContain('no previous release: the stack is stopped, its data kept');
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
+    expect(existsSync(join(h.root, 'current'))).toBe(false);
+  });
+
+  it('refuses a wait that is not a number of seconds', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_REALTIME_WAIT_SECONDS: 'soon',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('COUSJ_REALTIME_WAIT_SECONDS must be a number of seconds');
+  });
+
+  // Deploy 50810846294: stage_functions copied only upstream's main and supabase/functions, but the router names
+  // /home/deno/functions/deno.jsonc as its import map and our functions import ../../../packages/{push,net,i18n}.
+  it('stages the import map and the packages the functions import, so that every import loads', () => {
+    const repo = origin();
+    const a = repo.commit('A', functionsRuntimeFiles());
+    const b = repo.commit('B');
+    const h = deployHost();
+    const env = { COUSJ_REPO_URL: repo.dir };
+    const dataDir = (): string =>
+      readFileSync(join(h.root, '.env'), 'utf8').match(/^COUSJ_DATA_DIR=(.*)$/m)?.[1] ?? '';
+
+    expect(h.run('deploy.sh', [a], env).status).toBe(0);
+    expect(unloadableImports(dataDir())).toEqual([]);
+    // Tests and node_modules of a package are not shipped.
+    expect(existsSync(join(dataDir(), 'functions/_packages/push/src/index.ts'))).toBe(true);
+    expect(existsSync(join(dataDir(), 'functions/_packages/push/src/expo.test.ts'))).toBe(false);
+    expect(existsSync(join(dataDir(), 'functions/_packages/push/node_modules'))).toBe(false);
+
+    // The same check proves itself: with a staged file or the import map gone, it names what would not load.
+    rmSync(join(dataDir(), 'functions/_packages/net'), { recursive: true });
+    expect(unloadableImports(dataDir()).join('\n')).toContain(
+      '_shared/osrm.ts imports ../../../packages/net/src/index.ts: not staged',
+    );
+    rmSync(join(dataDir(), 'functions/deno.jsonc'));
+    expect(unloadableImports(dataDir()).join('\n')).toContain(
+      'the import map /home/deno/functions/deno.jsonc is not staged',
+    );
+
+    // The rollback stages the previous release's functions the same way (here `up` fails for B).
+    writeFileSync(join(h.root, 'docker-fails'), `releases/${b}/.* up -d --wait --remove-orphans\n`);
+    expect(h.run('deploy.sh', [b], env).status).toBe(1);
+    expect(unloadableImports(dataDir())).toEqual([]);
+  });
+
+  it('fails the deploy, and swaps nothing in, when copying the packages fails half way', () => {
+    const repo = origin();
+    const a = repo.commit('A', functionsRuntimeFiles());
+    const h = deployHost();
+    // A tar that fails for the packages (a full disk, an unreadable file) and is the real one otherwise.
+    writeFileSync(
+      join(h.bin, 'tar'),
+      '#!/usr/bin/env bash\n[[ "$*" == *--exclude=node_modules* ]] && exit 1\nexec /usr/bin/tar "$@"\n',
+    );
+    chmodSync(join(h.bin, 'tar'), 0o755);
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(`the functions of ${a} could not be staged`);
+    expect(existsSync(join(h.root, 'current'))).toBe(false);
+  });
+
+  it('refuses a release whose functions are missing a package or the import map, before the stack changes', () => {
+    for (const missing of [
+      'packages/net/src/index.ts',
+      'infra/supabase-docker/volumes/functions/deno.jsonc',
+    ]) {
+      const repo = origin();
+      const a = repo.commit('A', { ...functionsRuntimeFiles(), [missing]: null });
+      const h = deployHost();
+      const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('the functions cannot be staged');
+      expect(existsSync(join(h.root, 'current'))).toBe(false);
+    }
+  });
+
   it('refuses a secret that could end its quotes, before psql runs', () => {
     const repo = origin();
     const a = repo.commit('A');
@@ -1216,6 +1561,7 @@ describe(
           docker: [
             'if [[ "$*" == "compose version --short" ]]; then echo 2.30.1; exit 0; fi',
             ...DOCKER_RUN_STUB,
+            ...REALTIME_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             'cat >> "$COUSJ_ROOT/stdin.log"',
             'exit 0',
@@ -1658,7 +2004,8 @@ describe('dns-update.sh (01 §5.6.3)', () => {
   });
 });
 
-describe('smoke.sh (01 §5.4.5)', () => {
+// Its tests run smoke.sh up to six times each; the same limit as the whole-run deploy tests (RUN_MS, above).
+describe('smoke.sh (01 §5.4.5)', { timeout: RUN_MS }, () => {
   // smoke.sh's release is the folder it runs from: here the repository itself.
   const releaseName = basename(repoRoot);
   // A stub curl that answers like the healthy stack; `broken` names the paths that answer wrongly.
@@ -1683,11 +2030,14 @@ esac`;
 sql="\${@: -1}"
 case "$sql" in
   *private_only*) echo t ;;
+  *cousj_tenant_guard*) echo "\${FAKE_GUARD:-1}" ;;
   *app.env*) echo staging ;;
   *has_schema_privilege*) echo 0 ;;
   # The log-settings query also names auto_explain.log_parameter_max_length, so it is matched first.
   *log_min_duration_statement*) [[ "$*" == *"-U postgres"* ]] && echo "\${FAKE_LOG_SETTINGS:-5,0}" || exit 1 ;;
   *log_parameter_max_length*) echo "\${FAKE_PARAM_LIMITS_ZERO:-2,0}" ;;
+  # The reference rows (B23): asked as postgres, the count of active campuses.
+  *"from public.campuses"*) [[ "$*" == *"-U postgres"* ]] && echo "\${FAKE_CAMPUSES:-9}" || exit 1 ;;
   *) exit 1 ;;
 esac`;
 
@@ -1748,6 +2098,25 @@ esac`;
     expect(out).toContain('smoke: 3 check(s) failed');
   });
 
+  // B16c: Realtime seeds its tenant again at every start; the trigger that keeps the row private must be there.
+  it('fails when the trigger that keeps the Realtime tenant private is missing or switched off', () => {
+    for (const count of ['0', '']) {
+      const h = host(stagingEnv(), {
+        curl: healthyCurl(),
+        docker: healthyDocker.replace('"${FAKE_GUARD:-1}"', `"${count}"`),
+      });
+      const { status, out } = h.run('smoke.sh');
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL Realtime tenant guard trigger is missing or off');
+    }
+    const healthy = host(stagingEnv(), { curl: healthyCurl(), docker: healthyDocker }).run(
+      'smoke.sh',
+    );
+    expect(healthy.out).toContain(
+      'PASS Realtime tenant stays private across restarts (guard trigger on)',
+    );
+  });
+
   // 01 §14.1, AR-7: the running Postgres, not only the compose file, must keep bind values out of its logs.
   it('fails when Postgres still logs query parameters (a limit above 0, or one set for a role or database)', () => {
     for (const zero of ['1,0', '0,0', '2,1', '2', '']) {
@@ -1763,6 +2132,27 @@ esac`;
       'smoke.sh',
     );
     expect(healthy.out).toContain('PASS Postgres logs no query parameters');
+  });
+
+  // B23 reference rows: a host with no active campus offers no trip (staging was deployed that way). The answer
+  // must be a number of at least 1; zero, an empty answer (the query failed) and anything else fail the deploy.
+  it('fails when the database has no active campus, or the count cannot be read', () => {
+    for (const count of ['0', '', 'ERR', '-1', '1; x']) {
+      const h = host(stagingEnv(), {
+        curl: healthyCurl(),
+        docker: healthyDocker.replace('"${FAKE_CAMPUSES:-9}"', `"${count}"`),
+      });
+      const { status, out } = h.run('smoke.sh');
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL the database has no active campus');
+    }
+    for (const count of ['1', '9']) {
+      const { out } = host(stagingEnv(), {
+        curl: healthyCurl(),
+        docker: healthyDocker.replace('"${FAKE_CAMPUSES:-9}"', `"${count}"`),
+      }).run('smoke.sh');
+      expect(out).toContain('PASS the database has at least one active campus');
+    }
   });
 
   // 01 §14.1: slow queries from 1 s, DDL statements, session-level LOG lines and auto_explain's parameter limit
@@ -1851,6 +2241,137 @@ esac`;
     expect(out).toContain('PASS ops-health reports this release and a database that answers');
     expect(out).not.toContain(SECRET);
     expect(read('infra/scripts/smoke.sh')).not.toMatch(/-H "x-ops-token/i);
+  });
+
+  // Deploy 50810846294 came up with the functions runtime, Caddy's certificate for idp and Keycloak still starting
+  // on 2 CPUs. A check waits while its answer is empty or a 5xx (nothing serves yet), then judges the final
+  // status exactly as before; the wait is bounded (SMOKE_WAIT_SECONDS, five seconds a round).
+  describe('waits for what is still starting', () => {
+    const sleepStub = { sleep: 'echo "sleep $*" >> "$COUSJ_ROOT/sleeps.log"; exit 0' };
+    /**
+     * A curl that answers `answer` ("empty" = no reply at all, as when a certificate is not ready) to the first
+     * `times` calls of `path`, then like the healthy stack; every call of that path is counted.
+     */
+    const flaky = (path: string, times: number, answer: string, inner = healthyCurl()): string => `
+url="\${@: -1}"
+path="/\${url#https://*/}"
+if [[ "$path" == '${path}' ]]; then
+  n=$(( $(cat "$COUSJ_ROOT/n.count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$COUSJ_ROOT/n.count"
+  if (( n <= ${String(times)} )); then
+    ${answer === 'empty' ? 'exit 28' : `printf 'HTTP/2 ${answer}\\r\\n\\r\\n{"code":"BOOT_ERROR"}'; exit 0`}
+  fi
+fi
+${inner}`;
+    const counted = (h: Host): number => {
+      const file = join(h.root, 'n.count');
+      return existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0;
+    };
+    const slept = (h: Host): number => {
+      const file = join(h.root, 'sleeps.log');
+      return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').length : 0;
+    };
+
+    it('waits for the functions runtime while it answers 5xx or nothing, then checks the 405', () => {
+      for (const answer of ['503', '502', 'empty']) {
+        const h = host(stagingEnv(), {
+          curl: flaky('/functions/v1/push-receipts', 3, answer),
+          docker: healthyDocker,
+          ...sleepStub,
+        });
+        const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '30' });
+        expect(out).toContain('PASS the functions runtime serves our functions');
+        expect(out).toContain('smoke: OK');
+        expect(status).toBe(0);
+        expect(counted(h)).toBe(4);
+        expect(slept(h)).toBe(3);
+      }
+    });
+
+    it('waits for ops-health (the same runtime) while it answers 5xx or nothing, then checks the 401', () => {
+      const h = host(stagingEnv(), {
+        curl: flaky('/functions/v1/ops-health', 2, '503'),
+        docker: healthyDocker,
+        ...sleepStub,
+      });
+      const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '30' });
+      expect(out).toContain('PASS ops-health refuses a call without its token');
+      expect(out).toContain('PASS ops-health reports this release and a database that answers');
+      expect(status).toBe(0);
+    });
+
+    it('waits for idp (its own certificate, then Keycloak) before it reads the discovery document', () => {
+      for (const answer of ['empty', '502']) {
+        const h = host(stagingEnv(), {
+          curl: flaky('/realms/usj-dev/.well-known/openid-configuration', 3, answer),
+          docker: healthyDocker,
+          ...sleepStub,
+        });
+        const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '30' });
+        expect(out).toContain('PASS Keycloak publishes the public issuer');
+        expect(status).toBe(0);
+        expect(counted(h)).toBe(4);
+      }
+    });
+
+    it('stops waiting at the bound and fails with the same lines as before', () => {
+      const h = host(stagingEnv(), {
+        curl: flaky('/functions/v1/push-receipts', 999, '503'),
+        docker: healthyDocker,
+        ...sleepStub,
+      });
+      const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '15' });
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL the functions runtime does not serve our functions');
+      // /healthz answered at once; 15 s is three rounds of five seconds, then one last look.
+      expect(counted(h)).toBe(4);
+      expect(slept(h)).toBe(3);
+      const idp = host(stagingEnv(), {
+        curl: flaky('/realms/usj-dev/.well-known/openid-configuration', 999, 'empty'),
+        docker: healthyDocker,
+        ...sleepStub,
+      });
+      const late = idp.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '15' });
+      expect(late.status).toBe(1);
+      expect(late.out).toContain('FAIL Keycloak does not publish');
+      expect(counted(idp)).toBe(4);
+    });
+
+    // curl's own --max-time (15 s) is not part of the five-second rounds: the bound is a deadline, not a round count.
+    it('counts the time the requests take against the bound', { timeout: 40_000 }, () => {
+      const slow = `
+url="\${@: -1}"
+if [[ "$url" == */functions/v1/push-receipts ]]; then
+  n=$(( $(cat "$COUSJ_ROOT/n.count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$COUSJ_ROOT/n.count"
+  sleep 6
+  exit 28
+fi
+${healthyCurl()}`;
+      const h = host(stagingEnv(), {
+        curl: slow.replace(/^ {2}sleep 6$/m, '  /bin/sleep 6'),
+        docker: healthyDocker,
+        ...sleepStub,
+      });
+      const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '10' });
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL the functions runtime does not serve our functions');
+      // Two rounds would allow three calls; the first two take 12 s, which is past the 10 s deadline.
+      expect(counted(h)).toBe(2);
+    });
+
+    it('does not wait for a wrong final status: a 200 or a 404 where a 405 is wanted fails at once', () => {
+      for (const answer of ['200', '404', '401']) {
+        const h = host(stagingEnv(), {
+          curl: flaky('/functions/v1/push-receipts', 999, answer),
+          docker: healthyDocker,
+          ...sleepStub,
+        });
+        const { status, out } = h.run('smoke.sh', [], { SMOKE_WAIT_SECONDS: '30' });
+        expect(status).toBe(1);
+        expect(out).toContain('FAIL the functions runtime does not serve our functions');
+        expect(counted(h)).toBe(1);
+        expect(slept(h)).toBe(0);
+      }
+    });
   });
 });
 
@@ -2061,8 +2582,14 @@ describe('bootstrap-host.sh (01 §5.4; runbook steps 5 to 9)', { timeout: RUN_MS
       id: `if [ "$1" = -u ]; then echo "\${FAKE_UID:-0}"; exit 0; fi
 if [ "$1" = -nG ]; then echo "\${FAKE_GROUPS:-deploy}"; exit 0; fi
 [ -e "${marks}/user-$1" ]`,
-      getent: `echo "ubuntu:x:1000:1000::${prefix}/home/ubuntu:/bin/bash"`,
-      adduser: `echo "adduser $*" >> "${log}"; touch "${marks}/user-\${!#}"`,
+      // `getent group NAME` answers for the groups in FAKE_EXISTING_GROUPS (Google's Ubuntu image already has `admin`).
+      getent: `if [ "$1" = group ]; then [[ " \${FAKE_EXISTING_GROUPS:-} " == *" $2 "* ]]; exit; fi
+echo "ubuntu:x:1000:1000::${prefix}/home/ubuntu:/bin/bash"`,
+      // The real adduser refuses a new user whose own group already exists, unless it is told --ingroup.
+      adduser: `if [[ " \${FAKE_EXISTING_GROUPS:-} " == *" \${!#} "* && "$*" != *--ingroup* ]]; then
+  echo "adduser: The group already exists." >&2; exit 1
+fi
+echo "adduser $*" >> "${log}"; touch "${marks}/user-\${!#}"`,
       usermod: `echo "usermod $*" >> "${log}"`,
       chown: `echo "chown $*" >> "${log}"`,
       'apt-get': `echo "apt-get $*" >> "${log}"`,
@@ -2345,6 +2872,30 @@ if [ "$1" = -nG ]; then echo "\${FAKE_GROUPS:-deploy}"; exit 0; fi
     expect(out).toContain('Docker Compose 2.24.4 or later is needed');
   });
 
+  it('makes an account whose group already exists with --ingroup (Google\u2019s Ubuntu image has a group admin)', () => {
+    // Found on the real staging host (21 Dec 2026): `adduser admin` stops with "The group `admin' already exists".
+    const b = boot();
+    const first = b.run(good(b), { FAKE_EXISTING_GROUPS: 'admin' });
+    expect(first.status, first.out).toBe(0);
+    const calls = b.calls();
+    expect(calls).toContain('adduser --disabled-password --gecos  --ingroup admin admin');
+    expect(calls).toContain('adduser --disabled-password --gecos  deploy');
+    expect(calls.filter((c) => c.includes('--ingroup'))).toHaveLength(1);
+    // A re-run finds both accounts and adds nobody.
+    expect(b.run(good(b), { FAKE_EXISTING_GROUPS: 'admin' }).status).toBe(0);
+    expect(b.calls().filter((c) => c.startsWith('adduser'))).toHaveLength(2);
+  });
+
+  it('refuses to take over an existing group deploy (it could carry sudo rights or other members)', () => {
+    const b = boot();
+    const { status, out } = b.run(good(b), { FAKE_EXISTING_GROUPS: 'deploy admin' });
+    expect(status).toBe(1);
+    expect(out).toContain('a group deploy already exists');
+    expect(b.calls().filter((c) => c.includes('deploy deploy') || c.endsWith(' deploy'))).toEqual(
+      [],
+    );
+  });
+
   it('refuses a deploy account that is in the sudo or docker group', () => {
     const b = boot();
     const { status, out } = b.run(good(b), { FAKE_GROUPS: 'deploy docker' });
@@ -2429,6 +2980,7 @@ describe(
           docker: [
             'if [[ "$*" == "compose version --short" ]]; then echo 2.30.1; exit 0; fi',
             ...DOCKER_RUN_STUB,
+            ...REALTIME_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             'cat >> "$COUSJ_ROOT/stdin.log"',
             'exit 0',

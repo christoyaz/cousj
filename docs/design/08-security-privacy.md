@@ -1343,7 +1343,7 @@ CodeQL is **not** used: its licence forbids CI use on a private, non-open-source
 ### 19.1 Log inventory (ASVS 16.1.1)
 | Source | Content | Personal-data rule | Retention | Access |
 |---|---|---|---|---|
-| `audit_log` | §13.4 | member ids only; `meta` whitelisted | 12 months (money actions with the ledger) | admins (reads audited) |
+| `audit_log` | §13.4 | member ids only; `meta` whitelisted | 12 months (money actions with the ledger) | admins (reads audited); *as built Mon 21 Dec 2026, B20:* a moderator reads the 20 newest rows of one report they may open through `admin_entity_audit` (06 §10), as a DTO, unaudited like the report page's other reads |
 | Edge Function logs | JSON lines: `ts`, `request_id`, `fn`, `user_id`, `action`, `outcome`, `error_code`, `duration_ms` | no bodies, tokens, e-mails, names, coordinates, message text, wallet references | Cloud: platform default; self-host: ≈ 14 days, the Docker log rotation (01 §14.1; amended Wed 7 Oct 2026, ADD-SEC-RECON: was 30 days) | operators |
 | Reverse proxy access log | method, route template, status, duration, `request_id`; **no query string**, no `Authorization`, no body; client IP masked to /16 (IPv4) or /32 (IPv6) by Caddy's `ip_mask 16 32` (01 §7.2; amended Wed 7 Oct 2026, ADD-SEC-RECON: was /24 and /48) | as stated | 14 days (`roll_keep_for 336h`, 01 §14.1; was 30 days) | operators |
 | OSRM | access log **off** (coordinates are in its URLs) [V, 09 §3.5] | — | — | — |
@@ -1457,7 +1457,7 @@ The law has no breach-notification duty, no DPO duty and no explicit transfer ru
 | `notification_outbox` | recipient, generic text key, ids | Push dispatch | system | sent: 7 days | deleted |
 | `push_tokens` | device push token, platform | Push | system | until logout, deletion, or a dead-token receipt | deleted |
 | `wallet_*`, `withdrawals` (X6) | balances, holds, ledger, operation references (fictitious in every environment we run) | Money | owner; admins in disputes | financial retention set by USJ legal before go-live [U]; demo data resettable | owner reference replaced by a tombstone id |
-| `audit_log` | actor and target ids, action, reason | Accountability | admins | 12 months (money actions follow the ledger) | ids stay as UUIDs of a deleted account (no longer linkable) |
+| `audit_log` | actor and target ids, action, reason | Accountability | admins (and a moderator, for one report's trail) | 12 months (money actions follow the ledger) | ids stay as UUIDs of a deleted account (no longer linkable; the report trail shows no id for an actor without a profile) |
 | `rate_limit_counters`, `idempotency_keys` | member id, counters, request hashes | Anti-abuse, retries | system | 48 h after the window ends / 7 days [02 §6.13.2, 03 §1.4] | deleted |
 | Platform and proxy logs | IP (truncated at our proxy), route, status | Operations and security | operators | §19.1 | expire |
 | WAF logs: the staging test WAF lane; USJ's WAF in production (added Wed 7 Oct 2026, ADD-SEC-DP) | masked client IP, method, path, status, the rule that fired; no bodies, tokens or query strings | Perimeter security (ADD-SEC) | operators (staging: the student; production: STI security) | §19.1 WAF row | expire |
@@ -1493,6 +1493,7 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 | `private.job_retention_reliability` | events older than 12 months |
 | `private.job_retention_audit` | `audit_log` rows older than 12 months (except money actions), after writing a checkpoint hash |
 | `private.job_purge_counters` | rate-limit counters 48 h after their window ends (amended Fri 13 Nov 2026, B11b cross-check); idempotency keys after 7 days |
+| `private.job_retention_exports` *(as built Tue 22 Dec 2026, B43 part 7; 02 §10.1)* | export files and rows (§20.10): a ready export is expired at `expires_at`, its file removed by the hourly Edge Function `export-sweep`, its row deleted 30 days after `expires_at`; `session_sso` rows of ended sessions |
 
 Tests T-RET-01..10: back-dated fixtures, run the job with `p_now`, assert counts; a held item survives; a job run twice changes nothing more.
 

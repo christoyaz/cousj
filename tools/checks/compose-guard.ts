@@ -49,6 +49,20 @@ const EDGE_SERVICE = 'caddy';
 const EDGE_PORTS = ['80', '443'];
 const PINNED = /^[\w./-]+(?::[\w.-]+)?@sha256:[0-9a-f]{64}$/;
 
+/**
+ * The keys of a service's `healthcheck` that set how long Compose waits, in seconds. Only a key the file sets is
+ * present, so `{ ...upstream, ...override }` is Compose's own merge of the two mappings.
+ */
+export interface Healthcheck {
+  interval?: number;
+  retries?: number;
+  startPeriod?: number;
+  /** `disable: true`: Compose runs no check, so `up --wait` waits for the container to run only. */
+  disabled?: boolean;
+  /** Durations the guard could not read, as `key value`, and a Compose tag on the mapping. */
+  unreadable?: string[];
+}
+
 export interface Service {
   image?: string;
   build?: string;
@@ -70,6 +84,8 @@ export interface Service {
   environment: string[];
   /** true when the service sets an `entrypoint`, which would take the words of `command` as its own arguments. */
   entrypoint: boolean;
+  /** The waiting keys of the service's own `healthcheck`; undefined when it sets none. */
+  healthcheck?: Healthcheck;
 }
 
 const HOST_NAMESPACES = ['network_mode', 'pid', 'ipc', 'userns_mode'];
@@ -97,6 +113,49 @@ function commandReadable(node: unknown): boolean {
   return isSeq(node) && node.tag === undefined && node.items.every((item) => isScalar(item));
 }
 
+/** Seconds in a Compose duration (`90s`, `1m30s`, `500ms`, `2h`); undefined when it is none of those. */
+export function durationSeconds(value: string): number | undefined {
+  if (!/^(\d+(\.\d+)?(ms|s|m|h))+$/.test(value)) return undefined;
+  const unit = { ms: 0.001, s: 1, m: 60, h: 3600 } as const;
+  let total = 0;
+  for (const part of value.matchAll(/(\d+(?:\.\d+)?)(ms|s|m|h)/g)) {
+    total += Number(part[1]) * unit[part[2] as keyof typeof unit];
+  }
+  return total;
+}
+
+const shown = (value: unknown): string =>
+  typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+    ? String(value)
+    : JSON.stringify(value);
+
+/** `present`: the service writes a healthcheck key at all (a null or tagged scalar there is not a mapping to merge). */
+function healthcheck(node: unknown, present: boolean): Healthcheck | undefined {
+  if (!present) return undefined;
+  if (!isMap(node)) return { unreadable: ['@notmap'] };
+  const out: Healthcheck = {};
+  const unreadable: string[] = [];
+  // !reset drops upstream's mapping and !override replaces it whole (test included): neither is a key-by-key merge.
+  if (typeof node.tag === 'string' && node.tag.startsWith('!')) unreadable.push(`@tag ${node.tag}`);
+  const duration = (key: string): number | undefined => {
+    const raw = node.get(key);
+    if (raw === undefined) return undefined;
+    const seconds = typeof raw === 'string' ? durationSeconds(raw) : undefined;
+    if (seconds === undefined) unreadable.push(`${key} ${shown(raw)}`);
+    return seconds;
+  };
+  const interval = duration('interval');
+  if (interval !== undefined) out.interval = interval;
+  const startPeriod = duration('start_period');
+  if (startPeriod !== undefined) out.startPeriod = startPeriod;
+  const retries = node.get('retries');
+  if (typeof retries === 'number' && Number.isInteger(retries)) out.retries = retries;
+  else if (retries !== undefined) unreadable.push(`retries ${shown(retries)}`);
+  if (node.get('disable') === true) out.disabled = true;
+  if (unreadable.length > 0) out.unreadable = unreadable;
+  return out;
+}
+
 export function services(text: string): Map<string, Service> {
   const out = new Map<string, Service>();
   const root = parse(text).get('services', true);
@@ -107,6 +166,7 @@ export function services(text: string): Map<string, Service> {
     if (!isMap(body)) continue;
     const map = body;
     const ports = map.get('ports', true);
+    const health = healthcheck(map.get('healthcheck', true), map.has('healthcheck'));
     const image = map.get('image');
     const build = map.get('build');
     out.set(name, {
@@ -126,6 +186,7 @@ export function services(text: string): Map<string, Service> {
       envFile: map.has('env_file'),
       environment: environmentNames(map.get('environment', true)),
       entrypoint: map.has('entrypoint'),
+      ...(health === undefined ? {} : { healthcheck: health }),
     });
   }
   return out;
@@ -287,6 +348,52 @@ export function fromLines(dockerfile: string): string[] {
     .filter((image): image is string => image !== undefined);
 }
 
+/** A deploy's `up --wait` starts every service at once, so the first probes find a busy host (13 containers, 2 CPUs). */
+export const HEALTH_MIN_START_PERIOD = 30;
+export const HEALTH_MIN_WINDOW = 120;
+/** Compose's defaults for a key nobody sets. */
+const HEALTH_DEFAULTS = { interval: 30, retries: 3, startPeriod: 0 } as const;
+
+/**
+ * What Compose waits before it calls a container unhealthy: failures count only after `start_period`, then `retries`
+ * of them in a row, `interval` apart. The two files' mappings merge key by key, so the override may set one key.
+ * Deploy 50810846294 failed because upstream's meta had no start period and 3 retries 5 s apart: 15 s.
+ */
+export function healthFindings(
+  name: string,
+  upstream: Healthcheck | undefined,
+  override: Healthcheck | undefined,
+): string[] {
+  if (upstream === undefined && override === undefined) return [];
+  const merged: Healthcheck = { ...upstream, ...override };
+  if (merged.disabled === true) return [];
+  const unreadable = [...(upstream?.unreadable ?? []), ...(override?.unreadable ?? [])];
+  if (unreadable.includes('@notmap')) {
+    return [
+      `${name}: the healthcheck is not a plain mapping of keys, which this guard cannot read through`,
+    ];
+  }
+  const tags = unreadable.filter((item) => item.startsWith('@tag '));
+  if (tags.length > 0) {
+    return [
+      `${name}: the healthcheck carries the Compose tag ${tags[0]?.slice(5) ?? ''}, which this guard cannot read through`,
+    ];
+  }
+  if (unreadable.length > 0) {
+    return [
+      `${name}: the healthcheck has a duration this guard cannot read (${unreadable.join(', ')})`,
+    ];
+  }
+  const interval = merged.interval ?? HEALTH_DEFAULTS.interval;
+  const retries = merged.retries ?? HEALTH_DEFAULTS.retries;
+  const startPeriod = merged.startPeriod ?? HEALTH_DEFAULTS.startPeriod;
+  const window = startPeriod + interval * retries;
+  if (startPeriod >= HEALTH_MIN_START_PERIOD && window >= HEALTH_MIN_WINDOW) return [];
+  return [
+    `${name}: the healthcheck has start_period ${String(startPeriod)}s and a window of ${String(window)}s; it needs a start_period of at least ${String(HEALTH_MIN_START_PERIOD)}s and start_period + interval x retries of at least ${String(HEALTH_MIN_WINDOW)}s (a deploy starts 13 containers on 2 CPUs)`,
+  ];
+}
+
 export function checkStack(
   upstream: Map<string, Service>,
   override: Map<string, Service>,
@@ -403,6 +510,7 @@ export function checkStack(
         }
       }
     }
+    findings.push(...healthFindings(name, up?.healthcheck, ours.healthcheck));
     const ports = [...(ours.portsReplaced ? [] : (up?.ports ?? [])), ...ours.ports];
     for (const spec of ports) {
       const { host, published } = portBinding(spec);

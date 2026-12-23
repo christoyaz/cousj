@@ -6,12 +6,12 @@
 
 ## 5.1 Two layers of data
 
-| Layer     | Loaded by                                                                                  | What it holds today                                                                                                                                                                                                            |
-| --------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Reference | `pnpm db:reset` (and so `pnpm demo:reset`), from `supabase/config.toml`                    | `supabase/seed.sql`: the 9 campuses and the holiday calendar 2026-27 (17 rows). `supabase/seed/local-placeholders.sql`: a **placeholder** live-location notice, local stack only, so a driver can publish. No person, no trip. |
-| Demo      | `pnpm demo:reset --target local` (chapter 5.3), from `tools/seed/seed.ts` and its siblings | The fictitious members, their identities, trips, requests, seats, chats, weekly series and a few reports. Local stack only.                                                                                                    |
+| Layer     | Loaded by                                                                                  | What it holds today                                                                                                                                                                                                                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reference | `pnpm db:reset` (and so `pnpm demo:reset`), from `supabase/config.toml`                    | the migration `supabase/migrations/20261222160000_b23_reference_rows.sql`: the 9 campuses and the holiday calendar 2026-27 (17 rows), on every host (`supabase/seed.sql` holds no rows now). `supabase/seed/local-placeholders.sql`: a **placeholder** live-location notice, local stack only, so a driver can publish. No person, no trip. |
+| Demo      | `pnpm demo:reset --target local` (chapter 5.3), from `tools/seed/seed.ts` and its siblings | The fictitious members, their identities, trips, requests, seats, chats, weekly series and a few reports. Local stack only.                                                                                                                                                                                                                 |
 
-The app's settings (`app_settings`) are not in `seed.sql`: the migrations insert them. Design 02 §14.1 also lists faculties, about 50 places, vehicle models, pricing settings and the fuel table in the reference layer. **NOT BUILT in the seed:** `seed.sql` carries campuses and holidays only; the `faculties` and `places` tables exist but nothing fills them, and the `vehicle_models`, `pricing_settings` and wallet tables are not in the migrations yet (the steps that add them will add their rows).
+The app's settings (`app_settings`) are not in `seed.sql`: the migrations insert them (so do the campuses and holidays now). Design 02 §14.1 also lists faculties, about 50 places, vehicle models, pricing settings and the fuel table in the reference layer. **NOT BUILT in the seed:** the reference-rows migration carries campuses and holidays only; the `faculties` and `places` tables exist but nothing fills them, and the `vehicle_models`, `pricing_settings` and wallet tables are not in the migrations yet (the steps that add them will add their rows).
 
 Every person, e-mail address and plate in the demo layer is fictitious (design 02 §14.2): e-mails end in the reserved `.test` domain, and no phone number exists.
 
@@ -49,7 +49,7 @@ The backend is up (chapter 04: `pnpm dev:up`, Docker running). Then, from the re
 pnpm demo:reset --target local
 ```
 
-`--target local` is required. Any other target is refused before anything runs: `staging` answers that it is not built yet (it waits for the staging host), every other value is refused (the demo seed never leaves local and staging), and a missing or repeated `--target` is refused too.
+`--target local` is required. Any other target is refused before anything runs: `staging` answers that its reset is a script on the staging host (`infra/scripts/demo-reset.sh`, run by the student: `docs/runbooks/demo-reset.md`), every other value is refused (the demo seed never leaves local and staging), and a missing or repeated `--target` is refused too.
 
 The script does four things in order and stops at the first failure, each step with a time limit (5 minutes for the database reset, 3 for each of the two set-up steps, 2 for the demo load):
 
@@ -75,6 +75,7 @@ What the seed files contain (read from `supabase/seed/*.json`, not counted in a 
 - 22 one-off trips from `demo.json`: 12 scheduled, 8 completed, 1 lapsed and 1 cancelled, with their stops and the Verified marks that follow from the completed trips.
 - 6 weekly series (`demo-series.json`), turned into trips by the same job that does it in production, so the number of trips they add depends on the reset day and on the holiday calendar (not measured). Each driver also holds the live-location consent.
 - 13 bookings and 6 pending requests, with chat messages for the seats (`demo-rides.json`), and 2 absent passengers and a few reports with one contest (`demo-safety.json`), for the console scenes.
+- One pending late arrival (the database measures it from an arrival 9 minutes after the promise, no dispute), a passenger's late cancellation (90 minutes before the trip) and a driver's late cancellation of a trip (90 minutes before, with the reason "car problem"), for demo scene DS-10 (`demo-marks.json`, `tools/seed/seed-marks.ts`).
 - 2 blocks (Karim blocks Ziad Hayek; Elie Karam blocks Omar Zein).
 
 A quick check once the seed is loaded: open Studio (`http://127.0.0.1:54323`, local only), table `profiles`, and expect 40 rows; table `trips` should hold at least the 22 above. These two numbers come from the seed code, not from a run.

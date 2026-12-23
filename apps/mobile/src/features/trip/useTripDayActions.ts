@@ -7,10 +7,12 @@
 import {
   listMyConsents,
   markAbsent,
+  markBoarded,
   recordConsent,
   reportArrival,
   signalAtPickup,
   startTrip,
+  submitPickupCode,
   type RpcResult,
 } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
@@ -34,6 +36,8 @@ const UNKNOWN: AppError = { code: 'unknown', params: {} };
 
 const REF = 'M36';
 const TOO_EARLY = tk('tripday.tooEarly');
+const CODE_WRONG = tk('tripday.code.wrong');
+const CODE_LOCKED = tk('tripday.code.locked.driver');
 // What the driver reads when sharing did not start, or stopped by itself (04 §5.1, 08 L-5); the trip runs either way.
 const NOT_SHARED: Record<LiveNotShared, string> = {
   services_off: tk('live.notShared.services_off'),
@@ -92,6 +96,16 @@ export interface TripDayActions {
   start: () => void;
   here: (bookingId: string) => void;
   absent: (bookingId: string) => void;
+  /** The passenger's four digits (03 BK-5): a match boards the seat; a wrong code says the tries left. */
+  code: (bookingId: string, digits: string) => void;
+  /** Wrong codes answered so far: the screen empties its field each time this changes. */
+  codeMisses: number;
+  /** The seats whose code the server closed (five wrong codes): « Picked up without code » is offered for them. */
+  codeLocked: ReadonlySet<string>;
+  /** Drops a wrong-code or closed-code notice (it was about the passenger the peek just left). */
+  clearCodeNotice: () => void;
+  /** « Picked up without code »: boards the seat but never earns the passenger the mark (03 BK-5). */
+  boardWithoutCode: (bookingId: string) => void;
   /** `confirmEarly` after the driver confirmed an early tap. */
   arrived: (confirmEarly?: boolean) => void;
 }
@@ -99,6 +113,8 @@ export interface TripDayActions {
 export function useTripDayActions(tripId: string, onChanged: () => void): TripDayActions {
   const { submitting, run } = useWrite();
   const [notice, setNotice] = useState<DayNotice | null>(null);
+  const [codeMisses, setCodeMisses] = useState(0);
+  const [codeLocked, setCodeLocked] = useState<ReadonlySet<string>>(new Set());
   // Why sharing last stopped by itself, from live-start: it outlives this screen, so a driver who left and came
   // back (or whose app was closed and opened) still reads it (04 §5.7). A tap clears it, as it clears `notice`, except the time limit's, which goes with the trip.
   const live = useLiveSharing(tripId);
@@ -272,9 +288,68 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
     [run, onChanged, tripId, live.stopReason],
   );
 
+  // submit_pickup_code: a wrong code is an answer, not an error (its try is spent), so it is read here, not in send().
+  const sendCode = useCallback(
+    async (bookingId: string, digits: string) => {
+      setNotice(null);
+      let answer: Awaited<ReturnType<typeof submitPickupCode>> | null;
+      try {
+        answer = await run(
+          `code:${bookingId}:${digits}`,
+          (clientEventId, signal) =>
+            submitPickupCode(getSupabase(), { bookingId, code: digits, clientEventId }, signal),
+          (result) => result.error === null,
+        );
+      } catch {
+        setNotice(noticeOf({ code: 'network', params: {} }));
+        return;
+      }
+      if (answer === null) return;
+      if (answer.error !== null) {
+        const closed =
+          answer.error.code === 'invalid_state' && answer.error.params['state'] === 'locked';
+        if (closed) {
+          setCodeLocked((was) => new Set(was).add(bookingId));
+          setNotice({ kind: 'error', key: CODE_LOCKED, params: {} });
+        } else setNotice(noticeOf(appError(answer.error)));
+        return;
+      }
+      if (answer.data.matched) {
+        onChanged();
+        return;
+      }
+      setCodeMisses((n) => n + 1);
+      if (answer.data.triesLeft === 0) {
+        setCodeLocked((was) => new Set(was).add(bookingId));
+        setNotice({ kind: 'error', key: CODE_LOCKED, params: {} });
+      } else {
+        setNotice({ kind: 'error', key: CODE_WRONG, params: { count: answer.data.triesLeft } });
+      }
+    },
+    [run, onChanged],
+  );
+
+  const clearCodeNotice = useCallback(
+    () =>
+      setNotice((n) =>
+        n !== null && n.kind === 'error' && (n.key === CODE_WRONG || n.key === CODE_LOCKED)
+          ? null
+          : n,
+      ),
+    [],
+  );
+
   return {
     busy: submitting,
-    notice: notice ?? stopped,
+    notice: notice ?? (live.earlyArrival ? { kind: 'early' } : null) ?? stopped,
+    code: (bookingId, digits) => void sendCode(bookingId, digits),
+    codeMisses,
+    codeLocked,
+    clearCodeNotice,
+    boardWithoutCode: (bookingId) =>
+      void send(`boarded:${bookingId}`, (clientEventId, signal) =>
+        markBoarded(getSupabase(), { bookingId, clientEventId }, signal),
+      ),
     sharing: live.sharing,
     // the time limit was just used up: no second window (04 §5.2, the consent text says 2 hours at most)
     canResume: !live.sharing && !sharingBusy && consent === null && live.stopReason !== 'expired',

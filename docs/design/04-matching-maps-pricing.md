@@ -735,7 +735,7 @@ The student chose "Core: detected live" (S0-58): the detector, the `geofence` so
 | Priority | Evidence | `A` (the arrival instant) |
 |---|---|---|
 | 1 | a clean `geofence` `arrived` event at the campus (no `too_early`, `far`, `mocked` or `teleport` flag) | `effective_ts − evidence.dwell_s` (the entry time) |
-| 2 | otherwise the driver's trip-level « Arrived » tap (a flagged geofence event falls to this level) | `effective_ts` of the earliest such tap |
+| 2 | otherwise the driver's trip-level « Arrived » tap (a flagged geofence event falls to this level) *(as built Tue 22 Dec 2026, B38c: the driver's last « Dropped off » list that arrives the trip counts too, at its `effective_ts`, unless its events carry the `far`, `mocked` or `teleport` flag; 03 §3.10)* | `effective_ts` of the earliest such tap |
 | 3 | otherwise (passenger confirmations only, or an auto-close) | none: `late_status = 'not_measured'` (DL-12: the passenger's tap never measures lateness) |
 
 - A higher-priority event received within `late.reevaluate_window` (15 min) after the first campus arrival event replaces `A`; after that `A` is final (03).

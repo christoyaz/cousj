@@ -116,7 +116,12 @@ describe('ReportSheet, step 2 (S11-Safety F3)', () => {
     await openStep2(label);
     await fireEvent.press(send());
     expect(p.onSubmit).toHaveBeenCalledTimes(1);
-    expect(p.onSubmit).toHaveBeenCalledWith({ category, note: null, alsoBlock: false });
+    expect(p.onSubmit).toHaveBeenCalledWith({
+      category,
+      note: null,
+      alsoBlock: false,
+      includeConversation: false,
+    });
   });
 
   it('"Didn\'t respect the charter" keeps its own title on step 2 and is filed as charter', async () => {
@@ -131,7 +136,12 @@ describe('ReportSheet, step 2 (S11-Safety F3)', () => {
     await renderWithI18n(<ReportSheet {...p} />);
     await openStep2('Payment problem');
     await fireEvent.press(send());
-    expect(p.onSubmit).toHaveBeenCalledWith({ category: 'payment', note: null, alsoBlock: false });
+    expect(p.onSubmit).toHaveBeenCalledWith({
+      category: 'payment',
+      note: null,
+      alsoBlock: false,
+      includeConversation: false,
+    });
   });
 
   it('sends the trimmed note, and null for a note of white space', async () => {
@@ -144,6 +154,7 @@ describe('ReportSheet, step 2 (S11-Safety F3)', () => {
       category: 'unsafe_driving',
       note: 'He ran a red light.',
       alsoBlock: false,
+      includeConversation: false,
     });
     await fireEvent.changeText(noteField(), '   ');
     await fireEvent.press(send());
@@ -151,6 +162,7 @@ describe('ReportSheet, step 2 (S11-Safety F3)', () => {
       category: 'unsafe_driving',
       note: null,
       alsoBlock: false,
+      includeConversation: false,
     });
   });
 
@@ -166,6 +178,7 @@ describe('ReportSheet, step 2 (S11-Safety F3)', () => {
       category: 'harassment',
       note: null,
       alsoBlock: true,
+      includeConversation: false,
     });
     await fireEvent.press(alsoBlock());
     expect(alsoBlock()).not.toBeChecked();
@@ -182,6 +195,7 @@ describe('ReportSheet, step 2 (S11-Safety F3)', () => {
       category: 'fake_identity',
       note: null,
       alsoBlock: false,
+      includeConversation: false,
     });
   });
 
@@ -300,5 +314,68 @@ describe('ReportSheet, the words', () => {
     expect(
       screen.getByText(`A moderator reviews every report. ${name} isn't told who reported.`),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('ReportSheet, the choice to attach the conversation (B39 part 3b)', () => {
+  const LABEL = `Attach my messages with ${NAME}`;
+  const attach = () => screen.getByRole('checkbox', { name: LABEL });
+
+  it('offers it on step 2 only, ticked, when the caller allows it', async () => {
+    await renderWithI18n(<ReportSheet {...props({ canAttachConversation: true })} />);
+    expect(screen.queryByRole('checkbox', { name: LABEL })).toBeNull();
+    await openStep2('Other');
+    expect(attach()).toBeChecked();
+    expectTouchTarget(attach());
+  });
+
+  it('sends the choice with the report, and unticking sends false', async () => {
+    const p = props({ canAttachConversation: true });
+    await renderWithI18n(<ReportSheet {...p} />);
+    await openStep2('Other');
+    await fireEvent.press(send());
+    expect(p.onSubmit).toHaveBeenLastCalledWith({
+      category: 'other',
+      note: null,
+      alsoBlock: false,
+      includeConversation: true,
+    });
+    await fireEvent.press(attach());
+    expect(attach()).not.toBeChecked();
+    await fireEvent.press(send());
+    expect(p.onSubmit).toHaveBeenLastCalledWith({
+      category: 'other',
+      note: null,
+      alsoBlock: false,
+      includeConversation: false,
+    });
+  });
+
+  it('is not offered, and never sent as true, when the caller does not allow it (the default)', async () => {
+    const p = props();
+    await renderWithI18n(<ReportSheet {...p} />);
+    await openStep2('Other');
+    expect(screen.queryByRole('checkbox', { name: LABEL })).toBeNull();
+    await fireEvent.press(send());
+    expect(p.onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ includeConversation: false }),
+    );
+  });
+
+  it('starts ticked again after Back and a new category', async () => {
+    await renderWithI18n(<ReportSheet {...props({ canAttachConversation: true })} />);
+    await openStep2('Other');
+    await fireEvent.press(attach());
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await openStep2('Harassment or threats');
+    expect(attach()).toBeChecked();
+  });
+
+  it('is disabled while sending', async () => {
+    await renderWithI18n(
+      <ReportSheet {...props({ canAttachConversation: true, status: 'sending' })} />,
+    );
+    await openStep2('Other');
+    expect(attach()).toBeDisabled();
   });
 });

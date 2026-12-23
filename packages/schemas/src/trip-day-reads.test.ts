@@ -136,14 +136,38 @@ describe('parseTripWrapUp (get_trip_wrap_up)', () => {
     const parsed = parseTripWrapUp({
       ...answer,
       bookings: [
-        { ...seat, late: { minutes: 12, mark: true, contest_until: '2026-12-19T06:00:00+00:00' } },
+        {
+          ...seat,
+          late: {
+            minutes: 12,
+            mark: true,
+            mark_status: 'pending',
+            contest_until: '2026-12-19T06:00:00+00:00',
+          },
+        },
       ],
     });
     expect(parsed?.bookings[0]?.late).toEqual({
       minutes: 12,
       mark: true,
+      markStatus: 'pending',
       contestUntil: '2026-12-19T06:00:00+00:00',
     });
+  });
+
+  it("reads the mark's state (B38c part 2b-1), and null when it is absent or there is no mark", () => {
+    const read = (late: object) =>
+      parseTripWrapUp({ ...answer, bookings: [{ ...seat, late }] })?.bookings[0]?.late?.markStatus;
+    const base = { minutes: 3, mark: false, contest_until: null };
+    expect(read({ ...base, mark: true, mark_status: 'disputed' })).toBe('disputed');
+    expect(read({ ...base, mark: true, mark_status: 'confirmed' })).toBe('confirmed');
+    expect(read({ ...base, mark_status: null })).toBeNull();
+    expect(read(base)).toBeNull();
+  });
+
+  it('is null when the mark state is not one the server has', () => {
+    const late = { minutes: 3, mark: true, mark_status: 'voided', contest_until: null };
+    expect(parseTripWrapUp({ ...answer, bookings: [{ ...seat, late }] })).toBeNull();
   });
 
   it('is null for a malformed answer', () => {
@@ -155,9 +179,16 @@ describe('parseTripWrapUp (get_trip_wrap_up)', () => {
     expect(
       parseTripWrapUp({
         ...answer,
-        bookings: [{ ...seat, arrival: { at: seat.arrival.at, source: 'geofence' } }],
+        bookings: [{ ...seat, arrival: { at: seat.arrival.at, source: 'admin' } }],
       }),
     ).toBeNull();
+    // B38c: the geofence is a source of the arrival since report_arrival takes it.
+    expect(
+      parseTripWrapUp({
+        ...answer,
+        bookings: [{ ...seat, arrival: { at: seat.arrival.at, source: 'geofence' } }],
+      }),
+    ).not.toBeNull();
     expect(
       parseTripWrapUp({
         ...answer,

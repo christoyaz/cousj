@@ -7,8 +7,10 @@
 // server's refusal of a send is worded with errorText; "Reconnecting…" shows after 5 s without the topic.
 // While the read runs, S-LOAD; a failed read, S-ERR with Try again; `not_found`, a param that is no id, and a
 // thread whose other member is hidden (a block, a sanction, a deletion) are M68, which never says why (05
-// M68, 08 §6.4). The header opens M35 and, by its action, M26; ⋯ opens M35 too, which holds 05 section 11's
-// Report and Block, until the menu sheet comes with B39's routes. The clock moves every 30 s, so the chips
+// M68, 08 §6.4). The header opens M35 and, by its action, M26; ⋯ opens the menu sheet over the chat (05 M42,
+// S0-127): "Report <full name>", then M62's two sheets, whose send is one create_report on the member, from the
+// chat, with the pair's conversation and, when ticked, a block (useReportMember); a snackbar confirms (B39 part
+// 3b). Block's own row waits for M63's route. The clock moves every 30 s, so the chips
 // appear at T−60 on an open screen. B35 part 3d: my stored message reads "Read" (the double check) once the
 // other member's read marker (`other_read_at`, the time of the newest message they read) reaches its time, to
 // the microsecond; a send waiting for the network is a pending bubble like one being sent (05 §9.1); the
@@ -21,8 +23,15 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, ErrorState, Skeleton } from '../../../ui';
+import { AppIconButton, AppSnackbar, ErrorState, ModalSheet, Skeleton } from '../../../ui';
 import { NotFoundRoute } from '../../boot';
+import {
+  MemberMenuSheet,
+  ReportSheet,
+  useReportMember,
+  type ReportOutcome,
+  type ReportSubmission,
+} from '../../safety';
 import type { ChatMessage } from '../components/MessageThread';
 import { useConversation, type PendingSend } from '../conversation-queries';
 import { quickRepliesOpen, type RideSide } from '../quick-replies';
@@ -98,11 +107,16 @@ function chatMessages(
   ];
 }
 
+/** The ⋯ menu, then M62's sheets (S0-127): one is open at a time. */
+type Sheet = 'closed' | 'menu' | 'report';
+/** What the snackbar says after a send that filed the report. */
+type Filed = Exclude<ReportOutcome, 'failed'>;
+
 export function ConversationRoute() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const params = useLocalSearchParams<{ conversationId?: string | string[] }>();
   // A list or no value is no id: useConversation answers notFound for it without a call.
   const conversationId = typeof params.conversationId === 'string' ? params.conversationId : '';
@@ -110,6 +124,9 @@ export function ConversationRoute() {
   const { query, retry, send, resend, loadOlder } = useConversation(conversationId, focused);
   const now = useNow();
   const [draft, setDraft] = useState('');
+  const [sheet, setSheet] = useState<Sheet>('closed');
+  const [filed, setFiled] = useState<Filed | null>(null);
+  const report = useReportMember();
 
   const onBack = () => {
     if (router.canGoBack()) router.back();
@@ -124,45 +141,106 @@ export function ConversationRoute() {
     const departureAt = new Date(trip.departureAt);
     const open = conversation.state === 'open';
     const refusal = query.refusal === null ? undefined : errorText(query.refusal, REF);
+    const name = `${other.firstName} ${other.lastName}`;
+    const closeSheet = () => {
+      report.reset();
+      setSheet('closed');
+    };
+    const sendReport = async (submission: ReportSubmission) => {
+      const outcome = await report.submit(other.id, submission);
+      if (outcome === null || outcome === 'failed') return;
+      setSheet('closed');
+      setFiled(outcome);
+    };
+    const filedText: Record<Filed, string> = {
+      sent: t('report.sent'),
+      sent_blocked: t('report.sent.blocked', { name }),
+      sent_block_failed: t('report.sent.blockFailed', { name }),
+    };
     return (
-      <ConversationScreen
-        other={{ name: `${other.firstName} ${other.lastName}`, verified: other.verified }}
-        trip={{ direction: trip.direction, campusCode: trip.campus.code, departureAt }}
-        side={conversation.role}
-        messages={chatMessages(
-          conversation.role,
-          query.messages,
-          query.pending,
-          t('chat.message.removed'),
-          conversation.otherReadAt,
-        )}
-        now={now}
-        quickReplies={
-          open && quickRepliesOpen({ departureAt, arrived: OVER.has(trip.status), now })
-        }
-        readOnly={open ? null : { kept: false, deletesOn: new Date(conversation.purgeAfter) }}
-        draft={draft}
-        onChangeDraft={setDraft}
-        onSend={() => {
-          const body = draft.trim();
-          if (body === '') return;
-          send({ body });
-          setDraft('');
-        }}
-        onQuickReply={(code) => send({ quickReply: code })}
-        onRetry={(id) => {
-          if (id.startsWith(PENDING)) resend(id.slice(PENDING.length));
-        }}
-        onBack={onBack}
-        onOpenPerson={() => router.push(`/person/${other.id}`)}
-        onOpenTrip={() => router.push(`/trip/${trip.id}`)}
-        onMore={() => router.push(`/person/${other.id}`)}
-        focused={focused}
-        refusal={refusal === undefined ? undefined : t(refusal.key, refusal.params)}
-        reconnecting={query.reconnecting}
-        older={query.older}
-        onLoadOlder={loadOlder}
-      />
+      <View style={{ flex: 1 }}>
+        <ConversationScreen
+          other={{ name, verified: other.verified }}
+          trip={{ direction: trip.direction, campusCode: trip.campus.code, departureAt }}
+          side={conversation.role}
+          messages={chatMessages(
+            conversation.role,
+            query.messages,
+            query.pending,
+            t('chat.message.removed'),
+            conversation.otherReadAt,
+          )}
+          now={now}
+          quickReplies={
+            open && quickRepliesOpen({ departureAt, arrived: OVER.has(trip.status), now })
+          }
+          readOnly={open ? null : { kept: false, deletesOn: new Date(conversation.purgeAfter) }}
+          draft={draft}
+          onChangeDraft={setDraft}
+          onSend={() => {
+            const body = draft.trim();
+            if (body === '') return;
+            send({ body });
+            setDraft('');
+          }}
+          onQuickReply={(code) => send({ quickReply: code })}
+          onRetry={(id) => {
+            if (id.startsWith(PENDING)) resend(id.slice(PENDING.length));
+          }}
+          onBack={onBack}
+          onOpenPerson={() => router.push(`/person/${other.id}`)}
+          onOpenTrip={() => router.push(`/trip/${trip.id}`)}
+          onMore={() => setSheet('menu')}
+          focused={focused}
+          refusal={refusal === undefined ? undefined : t(refusal.key, refusal.params)}
+          reconnecting={query.reconnecting}
+          older={query.older}
+          onLoadOlder={loadOlder}
+        />
+        <ModalSheet
+          visible={sheet === 'menu'}
+          onDismiss={closeSheet}
+          testID="conversation-menu-sheet"
+        >
+          <MemberMenuSheet
+            personName={name}
+            onReport={() => setSheet('report')}
+            onClose={closeSheet}
+          />
+        </ModalSheet>
+        <ModalSheet
+          visible={sheet === 'report'}
+          busy={report.status === 'sending'}
+          onDismiss={closeSheet}
+          testID="conversation-report-sheet"
+        >
+          <ReportSheet
+            subjectName={name}
+            status={report.status}
+            canAttachConversation
+            onSubmit={(submission) => void sendReport(submission)}
+            onClose={closeSheet}
+          />
+        </ModalSheet>
+        {/* Above the composer, so the confirmation hides nothing the member types in. */}
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            top: theme.space['0'],
+            start: theme.space['0'],
+            end: theme.space['0'],
+            bottom: bottom + theme.size.touchMin + theme.space['4'],
+          }}
+        >
+          <AppSnackbar
+            visible={filed !== null}
+            message={filed === null ? '' : filedText[filed]}
+            onDismiss={() => setFiled(null)}
+            testID="conversation-report-sent"
+          />
+        </View>
+      </View>
     );
   }
   let body;

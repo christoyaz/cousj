@@ -27,12 +27,17 @@ and in staging (design 01 §8.2; 08 §5.1). Every account in it is fictitious.
 
 - `pnpm dev:up` starts it on `http://idp.127.0.0.1.sslip.io:8080` with the realm imported (dev-file
   storage in memory, re-imported at each start). After `pnpm realm:gen`, restart it:
-  `docker compose -f infra/compose/docker-compose.dev.yml restart keycloak`. For the phone, set
-  `KC_HOSTNAME` and `GOTRUE_CALLBACK_URL` to the PC's LAN name (`idp.<LAN>.sslip.io`,
-  `api.<LAN>.sslip.io`; 01 §5.2.3), and `KEYCLOAK_ISSUER_URL` to the same issuer
-  (`http://idp.<LAN>.sslip.io:8080/realms/usj-dev`), which `pnpm idp:test` reads.
-  On the stack's Docker network the default host `idp.127.0.0.1.sslip.io` is an alias of Keycloak, so
-  GoTrue's container reaches the same issuer URL as the browser.
+  `docker compose -f infra/compose/docker-compose.dev.yml restart keycloak`. For a phone on the same Wi-Fi, set
+  `COUSJ_LAN_IP` to the PC's private IPv4 address (for example `192.168.1.20`) before `pnpm dev:up`:
+  `tools/dev/lan-env.ts` then gives Keycloak (`KC_HOSTNAME`), GoTrue (`KEYCLOAK_ISSUER_URL` and
+  `GOTRUE_CALLBACK_URL`, read by `supabase/config.toml`) and the compose alias the same names
+  (`idp.<address>.sslip.io`, `api.<address>.sslip.io`; 01 §5.2.3), and refuses an address that is not private.
+  Do not set `KC_HOSTNAME`, `KEYCLOAK_ISSUER_URL` or `GOTRUE_CALLBACK_URL` by hand: a stack started with a bare
+  `supabase start` leaves GoTrue the literal text `env(KEYCLOAK_ISSUER_URL)`, which `dev:up` detects and refuses.
+  `pnpm dev:lan` prints the two values the phone's build needs; `pnpm idp:test` reads the same names, so run it
+  as `node tools/dev/lan-env.ts pnpm idp:test` when the stack was started for a LAN address.
+  On the stack's Docker network the issuer host (`idp.127.0.0.1.sslip.io`, or `idp.<address>.sslip.io`) is an
+  alias of Keycloak, so GoTrue's container reaches the same issuer URL as the browser.
 - `pnpm idp:test` signs every persona in through `cousj-supabase` (the authorisation-code flow, as GoTrue
   does) and checks the claims against `packages/test-fixtures/claims.schema.json`. Since B08a it also signs a
   persona in through GoTrue's built-in `keycloak` provider (`supabase/config.toml`) with PKCE, as the app

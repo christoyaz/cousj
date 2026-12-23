@@ -194,13 +194,13 @@ steps:
     notes: 'part 1, the cousj-light style build (tools/map-style/, built by node with the tools tests as its check); part 2, pnpm tiles:build (tools/tiles/build.ts, ADR 0016: Planetiler 0.11.2 by digest, the MD5-checked Geofabrik extract, the Noto Sans glyphs and the ofm_f384 sprite by SHA-256, the archive refused unless it holds every campus) and gl-style-validate as a tools test; open: the first real Lebanon run, on a network that reaches Geofabrik and planetiler.onthegomap.com'
   B14b:
     status: in-progress
-    notes: 'part 1, the map controls and the attribution plate; part 2, the stop list (src/ui, plain React Native); part 3, MapLibre 11.4.0 (ADR 0015), CousjMap and location asked when the pin picker first opens, after an explainer (Q8b); part 4, the map settings; part 5, RouteMap with the route, campus and marker layers; open: the marker images, the chip images, S-UI-2 in a development build, and the reference screenshots'
+    notes: 'part 1, the map controls and the attribution plate; part 2, the stop list (src/ui, plain React Native); part 3, MapLibre 11.4.0 (ADR 0015), CousjMap and location asked when the pin picker first opens, after an explainer (Q8b); part 4, the map settings; part 5, RouteMap with the route, campus and marker layers; part 6, the chip helper (ids, sizes, cluster text, cache); open: the native chip-image module and useChipImages, the marker images, S-UI-2 in a development build, and the reference screenshots'
   B15:
     status: in-progress
     notes: "part merged: the database slice publish_trip needs (private.route_quotes, svc.store_route_quote for publish quotes, private.check_publish_quote); part 4a: private.route_cache, svc.store_route and svc.read_route; part 3b: @cousj/net (safeFetch) and the traffic adapter (none); part 3a: the ETA model (private.plan_stop_times and its helpers, the eta.* settings, _shared/eta-model.ts, the golden ETA-1 to ETA-8 in pgTAP and Deno); part 3c: trip-quote's database side (public.begin_trip_quote, svc.quote_context and five settings); part 3d: the trip-quote Edge Function, mode publish, and quotePublish in @cousj/api-client; part 5a: insert mode's database side (public.begin_insert_quote, svc.insert_quote_context); the function's insert mode, the other modes, the OSRM service and route-retry to come"
   B16a:
     status: in-progress
-    notes: 'part 1: the production compose (upstream self-host compose vendored at d65dacdb, our override with every image pinned), the Caddy edge with rate limits, the host scripts (deploy with rollback, preflight, smoke, host-audit, dns-update, gen-secrets), compose-guard and ADR 0017; the stack first boots on the real host at B16c; ops-health and the config check staging rules to come'
+    notes: 'part 1: the production compose (upstream self-host compose vendored at d65dacdb, our override with every image pinned), the Caddy edge with rate limits, the host scripts (deploy with rollback, preflight, smoke, host-audit, dns-update, gen-secrets), compose-guard and ADR 0017; part 4: ops-health and svc.ops_health (the watchdog probe reads it); the stack first boots on the real host at B16c; the config check staging rules to come'
   B18:
     status: in-progress
   B18a:
@@ -208,8 +208,8 @@ steps:
     pr: 77
     notes: 'merged as "B18 part 1"; started out of order in its own lane (S0-166, Wed 11 Nov 2026); its record stays evidence/steps/b18/scaffold.md'
   B18b:
-    status: in-progress
-    notes: "on main: the console's Playwright and axe tests, the Caddy CSP and nonce, get_public_config at start-up, the shared components and the console tokens; left: the three carried lines (Lucide check of the console half of UI-6, the Semgrep R-2 rule, the logical-class lint inside cva) and the three-browser run, which today runs only nightly"
+    status: done
+    notes: "done: part 1 (StatusBadge, UserChip, DateTime), part 2 (shadcn/ui, ReasonDialog, DetailSheet, Toaster, MoneyText, get_public_config() at start-up), part 3 (pnpm e2e:console with Playwright, axe and the CSP listener; the Caddy console site; the console-e2e steps in CI's db job, Chromium on pull requests and all three browsers nightly), part 4 (DataTable, CampusFilter, the --success and --warning tokens), and the carried checks of #473 (the Lucide check, the Semgrep R-2 rule console-table-write, the logical-class lint inside cva)"
   B18c:
     notes: 'hosting; waits for B16c'
   B23:
@@ -220,7 +220,7 @@ steps:
     notes: "parts merged: the first-run RPCs (#123), the account state and legal reads (#126), the update and not-found pages (#135), the first-run and driver pages (#136), their typed reads and writes (#152, #155), the boot runner and account_state_cache (#156), the restricted page and route (#158, #165), the environment ribbon (#162), the boot gate (#163, #179), what M06 and M08 send (#164), the How CoUSJ works sheet (#168), M06's route (#170), the driver page wired (#176), M10's route (#188), How CoUSJ works shown once on Home after Continue (#262), the /welcome and auth/callback sign-in routes (M02, M03); open: onb-01 (it needs B28's publish screens). Carries T-SEC-4 (03 §8.1) from B11a: each client RPC on the B11a tables (confirm_age_18, record_consent, attest_driver ...) called by a non-participant returns not_found, through its rpc-matrix.yaml others code; carries the boot runner from B11c (05 §6.1: get_my_account_state, the 10 s timeout, the offline account_state_cache), since B24 builds get_my_account_state"
   B25:
     status: in-progress
-    notes: 'on main: the inbox M43, the tabs, the bell, push registration and Android channels, deep-link routing and the list, mark-read and push-token RPCs; left: the user: Realtime channel client, the in-context push pre-prompt sheet, the notif-01 and link-01 flows, and the device evidence (staging push clip, TalkBack)'
+    notes: 'on main: the inbox M43, the tabs, the bell (now refreshed live), push registration and Android channels, deep-link routing, the list, mark-read and push-token RPCs, the user: Realtime channel client and its shell listener; left: the in-context push pre-prompt sheet, the notif-01 and link-01 flows, and the device evidence (staging push clip, TalkBack)'
   B26:
     status: in-progress
     notes: "the own profile, faculties and the person card database merged (#128); the legal texts' Markdown reader (lib/markdown-lite.ts) built ahead of M66 (#161); the own profile's typed calls (getMyProfile, updateMyProfile) (#169) and data hooks (#175); the person card and faculty list typed reads (getPersonCard, listFaculties) (#177) and hooks (#178); M64 Settings built (the Settings screen and route, the per-device navigation app preference that M37 will read); open: the other screens of the card (M15, M35, M44, M66, M66b, M67 as far as not yet on main), their RPC calls and routes"
@@ -232,7 +232,7 @@ steps:
     notes: "on main: trips and trip_stops, publish_trip, get_trip, the trip topic and the publish screens M16, M19, M20, M21 and M38 with the driver view; left: M20's route map (an empty slot until B14b), the S0-78 first-publish sheet (needs B25's pre-prompt), the Find passengers now button (its M28 screen comes with B32), and pub-01 on the phone"
   B30:
     status: in-progress
-    notes: "on main: the search_trips and recent-campus RPCs, the WhereTo and results screens M22 and M23 (no map), the trip card and the Home card M11; left: the search-trips Edge Function, trip-quote's refine mode, the M11 full map, the M23 map and sheet, the EXPLAIN and p95 evidence, and the find and home device flows"
+    notes: 'on main: the search_trips and recent-campus RPCs, the WhereTo and results screens M22 and M23, the route map behind the results, the trip card, the Home card M11 and Home''s campus map (every active campus; a tap opens M22 with it chosen); left: the search-trips Edge Function, trip-quote''s refine mode, the M11 map''s pin and position framing, zoom buttons and "Map unavailable", the M23 sheet, the EXPLAIN and p95 evidence, and the find and home device flows'
   B31:
     status: in-progress
     notes: 'on main: ride_requests and its RPCs, the passenger and driver trip sheets and the request sheet M27; left: the M26 map and three-height sheet, the RU-EXP and RU-SEAT checks by name, and the M26 screenshots and flows'
@@ -255,7 +255,7 @@ steps:
   B65:
     notes: 'moved to B38c (S0-58); nothing is built under this id'
   AT-1:
-    notes: 'fired Wed 7 Oct 2026 (ADD-AUTH): Branch B, our own Entra test directory; inserted after B48, before B55'
+    notes: "fired Wed 7 Oct 2026 (ADD-AUTH): Branch B, our own Entra test directory; dropped by the student on 15 Dec 2026: Keycloak stands in for USJ's Microsoft sign-in on local and staging, and the Azure for Students subscription holds backup storage only (no Entra object); see the 17 Dec 2026 correction"
   AT-2:
     notes: 'not fired: USJ gave no answer about an Apple developer team by Fri 30 Oct 2026 (the student, Questions tab Q7, Thu 26 Nov 2026), so the default applies and iOS evidence stays simulator-only; e-mail 2, which asks again, is drafted for the student to send before Fri 18 Dec 2026'
   AT-3:
@@ -269,7 +269,7 @@ steps:
     notes: 'parts 1 (block_user) and 2 (reports) merged; part 3a merged: the report, My reports, block and Blocked members screens, props-fed; open: typed calls, routes and the sheet host, the `charter` category, the chat menu Report'
   B32:
     status: in-progress
-    notes: 'parts 1a (table), 1b (pin RPCs), 1c (expiry, recent) and 2 (the area search for drivers) built; the invites (3) and the screens follow'
+    notes: 'parts 1a (table), 1b (pin RPCs), 1c (expiry, recent), 2 (the area search for drivers), the invites (create, accept, decline, withdraw, the invite quote) and the driver screen M28 (pins, sheet, Invite, entry points from M21 and M26) landed, and the passenger answers an invite on M29; open: M24, the passenger posting a request pin (no client yet), the pin refine, the map chips (B14b), and find-02 and find-03 on a phone'
   B19:
     status: in-progress
     notes: 'part 1, the database: private.require_staff (role in good standing and MFA, app.staff_mfa_required fails closed), admin_whoami, admin_session_start, the MFA check on the role RPCs; open: the sign-in, callback, MFA and no-access pages, the timeouts and consoleAuthStorage'
@@ -308,3 +308,18 @@ steps:
   B102:
     status: planned
     notes: after the freeze (student decision 17 Dec 2026)
+  B17:
+    status: in-progress
+    notes: 'part 1 (backup.sh, restic) in review; open: restore.sh and restore-drill.sh (part 2), the uptime-probe watchdog, ops-health reads backup_ok'
+  B46:
+    status: in-progress
+    notes: 'part 1: admin_overview (database); the C02 Overview page and the sidebar badges next'
+  B16b:
+    status: done
+    notes: 'deploy-staging.yml: after a push to main or a dispatch, off until STAGING_DEPLOY is on (B16c); no repository code on the runner, one forced-command key; ADR 0020; staging-e2e comes with its first user (B23)'
+  B41:
+    status: in-progress
+    notes: 'part 2 (database): admin_list_staff, role grant and revoke with the step-up setting, staff.admin_granted; part 3: the typed read and the read-only Staff page; open: grant and revoke on the page, the Users pages (C05), the sidebar link'
+  B45:
+    status: in-progress
+    notes: 'part 1, admin_list_settings and admin_update_settings with the step-up cap; open: admin_settings_history, the C09 and C10 pages, faculty and legal-document RPCs, the production-only refusals, the shared bounds fixtures'

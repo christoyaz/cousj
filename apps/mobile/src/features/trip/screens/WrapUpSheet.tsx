@@ -1,0 +1,149 @@
+// M40, the wrap-up, as a sheet over the trip (05 M40, S0-116, A2): the title "Arrived at CST 07:52" (a header, where
+// focus goes), then one line for each seat: the driver sees every rider by full name and the mark, with the result
+// ("6 min after your promise: a late-arrival mark"); a passenger reads their own seat's result ("8 min after the
+// promise"), with no name. Done is the only way out. Fed by props: the host reads the server and holds the open
+// state. A seat the viewer may contest (M41) carries a text button, "Contest the mark" for the driver and
+// "Something's wrong?" for a passenger. Not here yet (owed): the money line (X6) and Rate (X4), each behind its own step.
+import { tokens } from '@cousj/design-tokens';
+import { tk } from '@cousj/i18n';
+import type { Ref } from 'react';
+import { ScrollView, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { errorText } from '../../../lib/errors';
+import { useAppTheme } from '../../../theme/theme';
+import { AppButton, AppIcon, AppText, StatusStrip } from '../../../ui';
+import { VerifiedBadge } from '../../../ui/VerifiedBadge';
+import type { ContestOffer } from '../contest';
+import type { LineTone, WrapUpView, WrapUpViewer } from '../trip-wrap-up';
+import type { WrapUpQuery } from '../useWrapUp';
+
+const REF = 'M40';
+const CONTEST_LINK = {
+  driver: tk('wrapup.contest.driver'),
+  passenger: tk('wrapup.contest.rider'),
+};
+
+export interface WrapUpSheetProps {
+  /** What the sheet shows: null while the read is on its way or has failed. */
+  view: WrapUpView | null;
+  /** The read's state, for the loading line and the failure. */
+  query: WrapUpQuery;
+  /** The title when the read has not answered: the trip's own words. */
+  fallbackTitle: string;
+  onRetry: () => void;
+  onDone: () => void;
+  /** Who reads the sheet: the contest link is worded for the side that contests. */
+  viewer: WrapUpViewer;
+  /** The link of a seat that may be contested was pressed. */
+  onContest: (offer: ContestOffer) => void;
+  /** The title's header, where the host moves focus once the sheet is open. */
+  titleRef?: Ref<View>;
+}
+
+function Line({ tone, text }: { tone: LineTone; text: string }) {
+  const theme = useAppTheme();
+  const ink =
+    tone === 'ok'
+      ? theme.colors.success
+      : tone === 'neutral'
+        ? theme.colors.onSurfaceVariant
+        : theme.colors.error;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['1'] }}>
+      {tone === 'ok' ? <AppIcon name="status.ok" size="sm" color="success" /> : null}
+      {tone === 'late' ? <AppIcon name="promise.risk" size="sm" color="error" /> : null}
+      {tone === 'bad' ? <AppIcon name="status.error" size="sm" color="error" /> : null}
+      <AppText role="body" style={{ flexShrink: 1, color: ink }}>
+        {text}
+      </AppText>
+    </View>
+  );
+}
+
+export function WrapUpSheet({
+  view,
+  query,
+  fallbackTitle,
+  onRetry,
+  onDone,
+  viewer,
+  onContest,
+  titleRef,
+}: WrapUpSheetProps) {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
+  const title = view === null ? fallbackTitle : t(view.title.key, view.title.params);
+  const failure = query.status === 'error' ? errorText(query.error, REF) : null;
+  return (
+    <ScrollView
+      testID="wrapup"
+      accessibilityLabel={title}
+      style={{ backgroundColor: theme.colors.surface }}
+      contentContainerStyle={{
+        paddingHorizontal: tokens.layout.gutter,
+        paddingVertical: theme.space['4'],
+        gap: theme.space['4'],
+      }}
+    >
+      {/* Paper's Text gives its ref no node to focus, so the header is a View around the title. */}
+      <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title}>
+        <AppText role="screenTitle" accessibilityRole="none" style={{ textAlign: 'auto' }}>
+          {title}
+        </AppText>
+      </View>
+      {query.status === 'loading' ? (
+        <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+          {t('wrapup.loading')}
+        </AppText>
+      ) : null}
+      {failure === null || query.status !== 'error' ? null : (
+        <StatusStrip
+          kind="error"
+          text={t(failure.key, failure.params)}
+          onPress={onRetry}
+          action="retry"
+          busy={query.retrying}
+          testID="wrapup.error"
+        />
+      )}
+      {view !== null && view.seats.length === 0 ? (
+        <AppText role="body">{t('wrapup.empty')}</AppText>
+      ) : null}
+      {view?.seats.map((seat) => (
+        <View key={seat.bookingId} style={{ gap: theme.space['1'] }} testID="wrapup.seat">
+          {seat.rider === null ? null : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['1'] }}>
+              <AppText
+                role="cardTitle"
+                accessibilityLabel={
+                  seat.rider.verified
+                    ? `${seat.rider.name}, ${t('common.verified')}`
+                    : seat.rider.name
+                }
+                style={{ flexShrink: 1 }}
+              >
+                {seat.rider.name}
+              </AppText>
+              <VerifiedBadge verified={seat.rider.verified} variant="inline" decorative />
+            </View>
+          )}
+          <Line tone={seat.line.tone} text={t(seat.line.key, seat.line.params)} />
+          {seat.contest === null ? null : (
+            <AppButton
+              variant="text"
+              label={t(CONTEST_LINK[viewer])}
+              accessibilityLabel={
+                seat.rider === null
+                  ? undefined
+                  : t('wrapup.contest.driver.a11y', { name: seat.rider.name })
+              }
+              onPress={() => onContest(seat.contest as ContestOffer)}
+              testID="wrapup.contest"
+            />
+          )}
+        </View>
+      ))}
+      <AppButton label={t('common.done')} onPress={onDone} testID="wrapup.done" />
+    </ScrollView>
+  );
+}

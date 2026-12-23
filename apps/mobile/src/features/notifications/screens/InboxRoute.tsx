@@ -7,8 +7,8 @@
 // stays), whose Back (and Android's) returns to them. A failed read
 // is the error state with Try again and Get help (M67). Older pages load as the list nears its end (loadOlder);
 // a failed one shows under the rows with Try again (lane review, 15 Dec 2026). Not yet: the campus codes of the rows' second line (no campus read
-// exists yet: the line is left out, as for a campus not in the list), and the sheets M32 and M40 a route
-// may carry (B36, B39): the route alone opens.
+// exists yet: the line is left out, as for a campus not in the list), and M40's sheet (B39): the trip alone
+// opens. M32 (a changed trip) is asked for through the route's `sheet` parameter (openRoute).
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { InboxNotification } from '@cousj/api-client';
 import { errorText } from '../../../lib/errors';
 import type { LinkResult } from '../../../lib/links';
+import { openRoute } from '../../../lib/notification-route';
 import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, AppText } from '../../../ui';
@@ -115,7 +116,7 @@ export function InboxRoute() {
       return;
     }
     if (destination.route.pathname === '/notifications') return;
-    router.push(destination.route);
+    router.push(openRoute(destination));
   };
 
   return (

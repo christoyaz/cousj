@@ -6,12 +6,12 @@ import { forgetFind, rememberResults, startSearch, currentSearch } from '../../f
 import { DriverTripPage } from '../screens/DriverTripPage';
 import { PassengerTrip } from '../screens/PassengerTrip';
 
-const mockMap = jest.fn<undefined, [{ data: Record<string, unknown> }]>();
+const mockMap = jest.fn<undefined, [{ data: Record<string, unknown>; sheetHeight?: number }]>();
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     ...jest.requireActual<object>('../../../map'),
-    TripRouteMap: (props: { data: Record<string, unknown> }) => {
+    TripRouteMap: (props: { data: Record<string, unknown>; sheetHeight?: number }) => {
       mockMap(props);
       return <View testID="trip-route-map" />;
     },
@@ -24,6 +24,12 @@ jest.mock('expo-router', () => ({
 jest.mock('../trip-writes', () => ({
   useCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
   useCancelTrip: () => ({ submitting: false, cancel: jest.fn() }),
+  useBookingCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
+  useCancelBooking: () => ({ submitting: false, cancel: jest.fn() }),
+}));
+jest.mock('../useTripChange', () => ({
+  useTripChange: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
+  useKeepSeat: () => ({ submitting: false, keep: jest.fn() }),
 }));
 jest.mock('../request-mutations', () => ({
   useRequestSeat: () => ({ submitting: false, request: jest.fn() }),
@@ -114,6 +120,13 @@ describe('the fixed route map behind M26', () => {
       stops: [{ at: OTHER, n: 1 }],
       campus: { at: CST, code: 'CST' },
     });
+  });
+
+  it('keeps the markers in the open part: the map is told the height the sheet rests at', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={requester} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(mockMap.mock.lastCall?.[0].sheetHeight).toBeGreaterThan(0);
   });
 
   it("a pending request's page draws my own pin and no other rider", async () => {

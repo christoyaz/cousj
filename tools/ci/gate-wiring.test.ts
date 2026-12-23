@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { LOCAL_CLIENT_SECRET } from '../keycloak/realm.ts';
+import { DEFAULT_LAN_IP, stackEnv } from '../dev/lan-env.ts';
 import { decide, RUNNING_LIMIT_MS } from './ci-ok.ts';
 import config from '../vitest.config.ts';
 
@@ -1057,9 +1058,15 @@ describe('the B03a db job, its static checks and the local stack', () => {
     expect(keycloak?.get('client_id')).toBe('"cousj-supabase"');
     // The realm's dev value, the one infra/compose/docker-compose.dev.yml gives Keycloak (01 §6.3).
     expect(keycloak?.get('secret')).toBe(`"${LOCAL_CLIENT_SECRET}"`);
-    expect(keycloak?.get('url')).toBe('"http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev"');
-    expect(keycloak?.get('redirect_uri')).toBe(
-      '"http://api.127.0.0.1.sslip.io:54321/auth/v1/callback"',
+    // The sign-in host comes from the environment (tools/dev/lan-env.ts, so that a phone can use the PC's LAN
+    // name); its default and the CI step's values are the local realm's, pinned in tools/dev/lan-env.test.ts.
+    expect(keycloak?.get('url')).toBe('"env(KEYCLOAK_ISSUER_URL)"');
+    expect(keycloak?.get('redirect_uri')).toBe('"env(GOTRUE_CALLBACK_URL)"');
+    expect(stackEnv(DEFAULT_LAN_IP).KEYCLOAK_ISSUER_URL).toBe(
+      'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev',
+    );
+    expect(stackEnv(DEFAULT_LAN_IP).GOTRUE_CALLBACK_URL).toBe(
+      'http://api.127.0.0.1.sslip.io:54321/auth/v1/callback',
     );
     expect(repoFile('infra/compose/docker-compose.dev.yml')).toContain(
       `KEYCLOAK_SECRET: ${LOCAL_CLIENT_SECRET}`,
@@ -1522,7 +1529,7 @@ describe('the B13b Edge Functions in CI (design 09 §2, §5.2, §5.11; 01 §4 ro
 
   it('exposes svc to PostgREST, and the push functions take the signed header, not a user JWT', () => {
     expect(sections.get('api')?.get('schemas')).toBe('["public", "graphql_public", "svc"]');
-    for (const name of ['notify-dispatch', 'push-receipts']) {
+    for (const name of ['notify-dispatch', 'push-receipts', 'export-sweep']) {
       expect(sections.get(`functions.${name}`)?.get('verify_jwt')).toBe('false');
     }
     const secrets = sections.get('edge_runtime.secrets');
@@ -2165,9 +2172,10 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     expect(prChecks.on['workflow_call'] ?? null).toBeNull();
   });
 
-  // actionlint 1.7.12 refuses zizmor's `$/` form in a reusable workflow call, so the call keeps `./` with one
-  // inline ignore of self-repository, on that line only: no other zizmor finding may be silenced in .github.
-  it('silences zizmor once, self-repository on the call line, and nowhere else in .github', () => {
+  // actionlint 1.7.12 refuses zizmor's `$/` form in a reusable workflow call, so the calls keep `./` with one
+  // inline ignore of self-repository each, on those lines only (nightly's and weekly's): no other zizmor finding may
+  // be silenced in .github.
+  it('silences zizmor only as self-repository on the two call lines (nightly, weekly), and nowhere else in .github', () => {
     const found: string[] = [];
     const visit = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -2184,8 +2192,10 @@ describe('the nightly runs the pull request suite on main (branches need not be 
       expect(existsSync(fileURLToPath(new URL(`../../${config}`, import.meta.url))), config).toBe(
         false,
       );
+    // B06 adds the weekly run's call of ios-sim.yml: the same line, the same reason, one more place.
     expect(found).toEqual([
       'nightly.yml: uses: ./.github/workflows/pr-checks.yml # zizmor: ignore[self-repository]',
+      'weekly.yml: uses: ./.github/workflows/ios-sim.yml # zizmor: ignore[self-repository]',
     ]);
   });
 
@@ -2292,5 +2302,216 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
       }
     ).jobs;
     expect(Object.keys(jobs).sort()).toEqual(['ci-ok', 'db', 'static', 'unit']);
+  });
+});
+
+describe('every workflow keeps the hardening of 08 §18.2 and 09 §5.1 (B06)', () => {
+  const dir = fileURLToPath(new URL('../../.github/workflows/', import.meta.url));
+  const files = readdirSync(dir).filter((file) => /\.ya?ml$/.test(file));
+
+  it('reads the B06 lane among them', () => {
+    expect(files).toContain('ios-sim.yml');
+  });
+
+  it.each(files)('%s: contents read at the top, pinned actions, no stored credentials', (file) => {
+    const text = repoFile(`.github/workflows/${file}`);
+    const workflow = parse(text) as {
+      on?: Record<string, unknown>;
+      permissions?: Record<string, string>;
+      jobs: Record<string, { steps?: { uses?: string; with?: Record<string, unknown> }[] }>;
+    };
+    // `{}` (no permission at all, land.yml) is stricter than contents: read, so it passes too.
+    expect([{ contents: 'read' }, {}]).toContainEqual(workflow.permissions);
+    expect(Object.keys(workflow.on ?? {})).not.toContain('pull_request_target');
+    for (const line of text.split(/\r?\n/)) {
+      const uses = /^\s*(?:-\s+)?uses:\s*(\S+)(.*)$/.exec(line);
+      if (!uses || /^(?:\$|\.)\//.test(uses[1] ?? '')) continue;
+      expect(uses[1], line).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+      expect(uses[2], line).toMatch(/^\s+# v\d/);
+    }
+    for (const job of Object.values(workflow.jobs)) {
+      for (const step of job.steps ?? []) {
+        if (step.uses?.startsWith('actions/checkout@')) {
+          expect(step.with?.['persist-credentials']).toBe(false);
+        }
+      }
+    }
+  });
+});
+
+describe('the B06 iOS simulator lane (design 09 §5.1, §5.5; ADR 0003)', () => {
+  interface Step {
+    uses?: string;
+    run?: string;
+    env?: Record<string, string>;
+    with?: Record<string, unknown>;
+  }
+  interface Job {
+    if?: string;
+    environment?: string;
+    permissions?: Record<string, string>;
+    steps?: Step[];
+    uses?: string;
+    with?: Record<string, string>;
+    secrets?: Record<string, string>;
+  }
+  interface Lane {
+    on: Record<string, { inputs?: Record<string, { default?: string }>; types?: string[] } | null>;
+    jobs: Record<string, Job>;
+  }
+  const lane = (): Lane => parse(repoFile('.github/workflows/ios-sim.yml')) as Lane;
+
+  it('starts by hand (branch, suite), from another workflow, and on the ios-lane label', () => {
+    const { on, jobs } = lane();
+    expect(Object.keys(on).sort()).toEqual(['pull_request', 'workflow_call', 'workflow_dispatch']);
+    for (const event of ['workflow_dispatch', 'workflow_call']) {
+      expect(Object.keys(on[event]?.inputs ?? {}).sort()).toEqual(['branch', 'suite']);
+      expect(on[event]?.inputs?.['suite']?.default).toBe('ios-evidence');
+    }
+    expect(on['pull_request']?.types).toEqual(['labeled', 'synchronize', 'reopened']);
+    expect(jobs['trigger']?.if).toContain("github.event.label.name == 'ios-lane'");
+    expect(jobs['trigger']?.if).toContain(
+      "contains(github.event.pull_request.labels.*.name, 'ios-lane')",
+    );
+  });
+
+  it('has one job, trigger, with read-only contents, in the ios-lane environment (08 P1.8)', () => {
+    const { jobs } = lane();
+    expect(Object.keys(jobs)).toEqual(['trigger']);
+    expect(jobs['trigger']?.permissions).toEqual({ contents: 'read' });
+    expect(jobs['trigger']?.environment).toBe('ios-lane');
+  });
+
+  it('calls the Codemagic API through the tested script, the token only in its env', () => {
+    const steps = lane().jobs['trigger']?.steps ?? [];
+    const call = steps.filter((step) => step.run?.includes('node tools/ci/codemagic-trigger.ts'));
+    expect(call).toHaveLength(1);
+    expect(call[0]?.env?.['CODEMAGIC_API_TOKEN']).toBe('${{ secrets.CODEMAGIC_API_TOKEN }}');
+    expect(call[0]?.env?.['CODEMAGIC_APP_ID']).toBe('${{ vars.CODEMAGIC_APP_ID }}');
+    for (const step of steps) {
+      // No expression inside a script (template injection), and nothing that echoes or traces a value.
+      expect(step.run ?? '').not.toContain('${{');
+      expect(step.run ?? '').not.toMatch(/echo|printenv|set -x|\benv\b/);
+    }
+    const secretSteps = steps.filter((step) =>
+      Object.values(step.env ?? {}).some((value) => value.includes('secrets.')),
+    );
+    expect(secretSteps).toEqual(call);
+  });
+
+  it('gates on exactly the ios-lane label and always runs by hand or weekly (B06 review R1-1)', () => {
+    // Pinned whole: `||` for the label's `&&` would start Codemagic on any label (the 250 free minutes),
+    // and `==` for `!=` on the event name would skip the weekly and manual runs.
+    expect(lane().jobs['trigger']?.if).toBe(
+      "github.event_name != 'pull_request' || " +
+        "(github.event.action == 'labeled' && github.event.label.name == 'ios-lane') || " +
+        "(github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ios-lane'))",
+    );
+  });
+
+  it("sends the PR's head branch (never <n>/merge) or the input branch and suite (B06 review R1-1)", () => {
+    const steps = lane().jobs['trigger']?.steps ?? [];
+    const call = steps.find((step) => step.run?.includes('node tools/ci/codemagic-trigger.ts'));
+    expect(call?.env?.['BRANCH']).toBe(
+      "${{ github.event_name == 'pull_request' && github.head_ref || inputs.branch }}",
+    );
+    expect(call?.env?.['SUITE']).toBe(
+      "${{ github.event_name == 'pull_request' && 'ios-evidence' || inputs.suite }}",
+    );
+  });
+
+  it('is called by the weekly run for main with the ios-evidence suite (09 §5.4)', () => {
+    const weekly = parse(repoFile('.github/workflows/weekly.yml')) as { jobs: Record<string, Job> };
+    const job = weekly.jobs['ios-sim'];
+    expect(job?.uses).toBe('./.github/workflows/ios-sim.yml');
+    expect(job?.with).toEqual({ branch: 'main', suite: 'ios-evidence' });
+    expect(job?.permissions).toEqual({ contents: 'read' });
+    expect(job?.secrets).toEqual({ CODEMAGIC_API_TOKEN: '${{ secrets.CODEMAGIC_API_TOKEN }}' });
+  });
+
+  it('labels codemagic.yaml security-critical: it runs CI code on a Codemagic machine', () => {
+    const labeler = parse(repoFile('.github/labeler.yml')) as Record<
+      string,
+      { 'changed-files': { 'any-glob-to-any-file': string[] }[] }[]
+    >;
+    const globs = (labeler['security-critical'] ?? []).flatMap((rule) =>
+      rule['changed-files'].flatMap((entry) => entry['any-glob-to-any-file']),
+    );
+    expect(globs.some((glob) => matchesGlob('codemagic.yaml', glob))).toBe(true);
+  });
+});
+
+describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)', () => {
+  interface Codemagic {
+    workflows: Record<
+      string,
+      {
+        instance_type?: string;
+        max_build_duration?: number;
+        environment?: { xcode?: unknown; node?: unknown; vars?: Record<string, string> };
+        triggering?: { events?: unknown[] };
+        scripts?: { name: string; script: string }[];
+        artifacts?: string[];
+      }
+    >;
+  }
+  const codemagic = (): Codemagic => parse(repoFile('codemagic.yaml')) as Codemagic;
+  const workflow = () => codemagic().workflows['ios-sim-lane'];
+
+  it('is the one workflow, on the M2 Mac mini, within 60 minutes, never started by a push', () => {
+    expect(Object.keys(codemagic().workflows)).toEqual(['ios-sim-lane']);
+    expect(workflow()?.instance_type).toBe('mac_mini_m2');
+    expect(workflow()?.max_build_duration).toBeLessThanOrEqual(60);
+    expect(workflow()?.triggering?.events).toEqual([]);
+    expect(workflow()?.environment?.vars).toMatchObject({ APP_ENV: 'e2e', SUITE: 'ios-evidence' });
+  });
+
+  it('selects Xcode 26.6 and asserts it before anything else (BUILD-STEPS B06)', () => {
+    expect(String(workflow()?.environment?.xcode)).toBe('26.6');
+    expect(String(workflow()?.environment?.node)).toBe('24');
+    expect(workflow()?.scripts?.[0]?.script.trim()).toBe(
+      'node tools/ci/ios-sim-run.ts --check-xcode 26.6',
+    );
+  });
+
+  it('prebuilds the e2e profile, builds for the simulator unsigned, then boots, tests and records', () => {
+    const scripts = (workflow()?.scripts ?? []).map((script) => script.script);
+    const prebuild = scripts.findIndex((script) =>
+      script.includes('node tools/expo.ts e2e prebuild -p ios --clean'),
+    );
+    const build = scripts.findIndex((script) => script.includes('-sdk iphonesimulator'));
+    const run = scripts.findIndex((script) =>
+      script.includes('node tools/ci/ios-sim-run.ts --app'),
+    );
+    expect(prebuild).toBeGreaterThan(0);
+    expect(build).toBeGreaterThan(prebuild);
+    expect(run).toBeGreaterThan(build);
+    expect(scripts[build]).toContain('CODE_SIGNING_ALLOWED=NO');
+    expect(scripts[run]).toContain('--suite "$SUITE"');
+    expect(scripts[run]).toContain('--record');
+    expect(scripts[run]).toContain('--devices "iPhone 17,small"');
+  });
+
+  it('sets GIT_COMMIT for xcodebuild, where expo-constants embeds the config (B06 review R1-2)', () => {
+    // EXConstants' script phase reads app.config.ts again during xcodebuild; without GIT_COMMIT there,
+    // `commit()` falls back to `git rev-parse --short=7`, which can return more than the 7 characters
+    // ios-sim-run.ts passes to the flow as COMMIT.
+    const scripts = (workflow()?.scripts ?? []).map((script) => script.script);
+    const build = scripts.find((script) => script.includes('-sdk iphonesimulator')) ?? '';
+    expect(build).toMatch(/(?:^|\n)\s*GIT_COMMIT="\$CM_COMMIT" xcodebuild /);
+  });
+
+  it('keeps the videos, the screenshots, the summary, the JUnit reports and the .app', () => {
+    expect(workflow()?.artifacts).toEqual([
+      'out/ios/*.mp4',
+      'out/ios/*.png',
+      'out/ios/*.json',
+      'out/junit-*.xml',
+      'apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app',
+    ]);
+  });
+
+  it('leaves UIKit scene support off (ADR 0003)', () => {
+    expect(repoFile('apps/mobile/app.config.ts')).not.toContain('enableSceneSupport');
   });
 });

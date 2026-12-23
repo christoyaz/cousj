@@ -15,6 +15,7 @@ An ADR is required for:
 | ADR                                               | Title                                                                                                                                             | Status                    | Step                   |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------- |
 | [0001](0001-workspace-toolchain.md)               | The workspace toolchain (amended at B01b, B02a and B02b: the docs tools, the CI tools and Actions, the scanners and the pnpm trust policy)        | accepted, Sat 17 Oct 2026 | B01a, B01b, B02a, B02b |
+| [0003](0003-ios-simulator-lane.md)                | The iOS simulator lane (Xcode 26.6, scene support off)                                                                                            | proposed, Wed 11 Nov 2026 | B06                    |
 | [0004](0004-sbom-tool.md)                         | The SBOM tool: `pnpm sbom`                                                                                                                        | accepted, Sat 17 Oct 2026 | B02b                   |
 | [0005](0005-mobile-dependencies.md)               | The app's first dependencies and their install rules (Expo past the trust policy, fixed and accepted advisories)                                  | accepted, Sun 18 Oct 2026 | B04b                   |
 | [0006](0006-ios-privacy-and-export-compliance.md) | The iOS privacy manifest and export compliance (no non-exempt encryption; expo-crypto for LargeSecureStore)                                       | accepted, Sun 18 Oct 2026 | B04c                   |
@@ -42,7 +43,6 @@ An ADR is required for:
 | ---------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------- |
 | 0002, the environments                                                 | B16  | 09 §9.5; `BUILD-STEPS.md` B16 (carried Thu 12 Nov 2026, confirmed by the student Mon 16 Nov 2026) |
 | Moving the repository to WSL, only if the B03 measurements call for it | B03  | `BUILD-STEPS.md` B03; 01 §5.2.1                                                                   |
-| 0003, the iOS simulator lane (Xcode, scene support off)                | B06  | `BUILD-STEPS.md` B06; 09 §2.4 (`0003-ios-simulator-lane.md`)                                      |
 | The trap F3 option                                                     | B21  | `BUILD-STEPS.md` B21                                                                              |
 
 09 §9.5 names "ADR-0001 stack, 0002 environments, 0003 iOS lane". 0001 records the stack's build tools (the workspace toolchain), so 0002 and 0003 keep their subjects ([decisions log](../decisions-log.md), B01b).

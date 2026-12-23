@@ -1,0 +1,828 @@
+// infra/scripts/demo-reset.sh (design 09 §4.6, §5.7; B23 staging reset), run with bash against a scratch host folder and
+// a stub Docker, so no database, network or real host is touched. What it guards: it works on staging only and takes
+// nothing but `reset` or `check`; it stops, changing nothing, on every precondition that fails; the SQL it builds is the
+// real one (the stub runs the real tools/seed/seed.ts); the wipe and the load go to psql as ONE transaction that ends in
+// a commit (reset) or a rollback (check); and a failure of either step is reported, with what is and is not known about the database.
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { read, repoRoot } from './lib/repo.ts';
+
+// Every test starts bash scripts and some start node: under the CI's load (the whole tools suite runs at once) one of
+// them took 5.6 s against vitest's 5 s default (run 51150103600; the same test takes about 1 s alone).
+vi.setConfig({ testTimeout: 60_000 });
+
+const SCRIPT = join(repoRoot, 'infra/scripts/demo-reset.sh');
+const DOMAIN = 'cousj-staging.duckdns.org';
+const ISSUER = `https://idp.${DOMAIN}/realms/usj-dev`;
+// A fictitious value of the shape a secret has: it must never appear in a log, a command line or the SQL.
+const SECRET = 'fictitious-test-value-0123456789abcdef';
+
+// The stub `docker`: logs every call; `run` plays the Node container by running the real seed generator with the
+// arguments the script gave it; `compose ... exec` plays psql by saving what it reads on standard input.
+const DOCKER = [
+  'echo "docker $*" >> "$STUB_LOG"',
+  'if [[ "$1" == run ]]; then',
+  '  [[ -z "${STUB_RUN_FAIL:-}" ]] || exit 3',
+  '  [[ -z "${STUB_RUN_EMPTY:-}" ]] || exit 0',
+  '  [[ -z "${STUB_RUN_WRONG:-}" ]] || { echo "select 1;"; exit 0; }',
+  '  args=("$@")',
+  '  for i in "${!args[@]}"; do',
+  '    if [[ "${args[$i]}" == tools/seed/seed.ts ]]; then exec "$STUB_NODE" "$STUB_SEED" "${args[@]:$((i + 1))}"; fi',
+  '  done',
+  '  exit 9',
+  'fi',
+  'if [[ "$1" == compose && " $* " == *" exec -T storage "* ]]; then',
+  '  cat > "$STUB_STORAGE_INPUT"',
+  '  exit "${STUB_STORAGE_STATUS:-0}"',
+  'fi',
+  'if [[ "$1" == compose && " $* " == *" exec "* ]]; then',
+  '  cat > "$STUB_PSQL_INPUT"',
+  '  sleep "${STUB_PSQL_SLEEP:-0}"',
+  '  exit "${STUB_PSQL_STATUS:-0}"',
+  'fi',
+  'if [[ "$1" == compose && " $* " == *" stop "* ]]; then exit "${STUB_STOP_STATUS:-0}"; fi',
+  'if [[ "$1" == compose && " $* " == *" up "* ]]; then',
+  // Like the real docker compose, a start of a few seconds handles INT and TERM itself and stops at once.
+  '  if [[ "${STUB_UP_SLEEP:-0}" != 0 ]]; then',
+  '    "$STUB_NODE" "$(dirname "$0")/up-stub.js" || exit 130',
+  '  else echo "start progress" >&2; echo "docker UP-DONE" >> "$STUB_LOG"; fi',
+  '  exit "${STUB_UP_STATUS:-0}"',
+  'fi',
+  'exit 1',
+].join('\n');
+
+// The stand-in for a slow `docker compose up`: it handles INT and TERM itself (as the real one does) and exits 130.
+const UP_STUB = `process.stderr.write('start progress\\n');
+process.on('SIGINT', () => process.exit(130));
+process.on('SIGTERM', () => process.exit(130));
+setTimeout(() => {
+  require('node:fs').appendFileSync(process.env.STUB_LOG, 'docker UP-DONE\\n');
+}, Number(process.env.STUB_UP_SLEEP) * 1000);
+`;
+
+interface Host {
+  root: string;
+  release: string;
+  calls: () => string;
+  psqlInput: () => string;
+  storageInput: () => string;
+  run: (args?: string[], env?: Record<string, string>) => { status: number | null; out: string };
+}
+
+function host(values: Record<string, string> = {}, options: { release?: boolean } = {}): Host {
+  const root = mkdtempSync(join(tmpdir(), 'cousj-demo-reset-'));
+  const stubs = join(root, 'stubs');
+  mkdirSync(stubs);
+  writeFileSync(join(stubs, 'docker'), `#!/usr/bin/env bash\n${DOCKER}\n`);
+  chmodSync(join(stubs, 'docker'), 0o755);
+  writeFileSync(join(stubs, 'up-stub.js'), UP_STUB);
+  const env = {
+    APP_ENV: 'staging',
+    PUBLIC_BASE_DOMAIN: DOMAIN,
+    KEYCLOAK_ISSUER_URL: ISSUER,
+    POSTGRES_PASSWORD: SECRET,
+    ...values,
+  };
+  writeFileSync(
+    join(root, '.env'),
+    `${Object.entries(env)
+      .map(([name, value]) => `${name}=${value}`)
+      .join('\n')}\n`,
+  );
+  const release = join(root, 'releases', 'abcdef0123456789abcdef0123456789abcdef01');
+  if (options.release !== false) {
+    mkdirSync(join(release, 'tools/seed'), { recursive: true });
+    mkdirSync(join(release, 'infra/compose'), { recursive: true });
+    writeFileSync(
+      join(release, 'tools/seed/seed.ts'),
+      '// the real one runs in the stub container\n',
+    );
+    copyFileSync(
+      join(repoRoot, 'tools/seed/demo-wipe.sql'),
+      join(release, 'tools/seed/demo-wipe.sql'),
+    );
+    copyFileSync(
+      join(repoRoot, 'infra/compose/images.lock'),
+      join(release, 'infra/compose/images.lock'),
+    );
+    writeFileSync(join(release, 'infra/compose/docker-compose.yml'), 'services: {}\n');
+    symlinkSync(release, join(root, 'current'));
+  }
+  const log = join(root, 'calls.log');
+  const psql = join(root, 'psql-input.sql');
+  const storage = join(root, 'storage-input.js');
+  return {
+    root,
+    release,
+    calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : ''),
+    psqlInput: () => (existsSync(psql) ? readFileSync(psql, 'utf8') : ''),
+    storageInput: () => (existsSync(storage) ? readFileSync(storage, 'utf8') : ''),
+    run: (args = [], extra = {}) => {
+      const result = spawnSync('bash', [SCRIPT, ...args], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${stubs}:${process.env['PATH'] ?? ''}`,
+          COUSJ_ROOT: root,
+          STUB_LOG: log,
+          STUB_PSQL_INPUT: psql,
+          STUB_STORAGE_INPUT: storage,
+          STUB_NODE: process.execPath,
+          STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
+          ...extra,
+        },
+      });
+      return { status: result.status, out: `${result.stdout}${result.stderr}` };
+    },
+  };
+}
+
+const NOTHING_CHANGED = /nothing was changed/;
+
+describe('demo-reset.sh refuses what is not the staging host', () => {
+  it('refuses production, and every other APP_ENV, before it touches Docker', () => {
+    for (const env of ['production', 'local', 'ci', '']) {
+      const h = host({ APP_ENV: env });
+      const run = h.run();
+      expect(run.status).not.toBe(0);
+      expect(run.out).toMatch(/staging only/);
+      expect(run.out).toMatch(NOTHING_CHANGED);
+      expect(h.calls()).toBe('');
+    }
+  });
+
+  it('refuses an issuer that is not the host realm, or a domain that is not a plain host name', () => {
+    for (const [values, message] of [
+      [
+        { KEYCLOAK_ISSUER_URL: 'https://idp.example.test/realms/usj-dev' },
+        /KEYCLOAK_ISSUER_URL must be/,
+      ],
+      [
+        { KEYCLOAK_ISSUER_URL: `http://idp.${DOMAIN}/realms/usj-dev` },
+        /KEYCLOAK_ISSUER_URL must be/,
+      ],
+      [
+        { KEYCLOAK_ISSUER_URL: `https://idp.${DOMAIN}/realms/other` },
+        /KEYCLOAK_ISSUER_URL must be/,
+      ],
+      [
+        {
+          PUBLIC_BASE_DOMAIN: 'UPPER.test',
+          KEYCLOAK_ISSUER_URL: 'https://idp.UPPER.test/realms/usj-dev',
+        },
+        /not a plain host name/,
+      ],
+      [
+        { PUBLIC_BASE_DOMAIN: 'nodot', KEYCLOAK_ISSUER_URL: 'https://idp.nodot/realms/usj-dev' },
+        /not a plain host name/,
+      ],
+      // a second APP_ENV line: the environment file is not in the strict subset
+      [{ ZZ_EXTRA: 'a\nAPP_ENV=production' }, /strict subset/],
+    ] as const) {
+      const h = host(values);
+      const run = h.run();
+      expect(run.status, JSON.stringify(values)).not.toBe(0);
+      expect(run.out).toMatch(message);
+      expect(run.out).toMatch(NOTHING_CHANGED);
+      expect(h.calls()).toBe('');
+    }
+  });
+
+  it('does not echo the value of APP_ENV when it refuses', () => {
+    const h = host({ APP_ENV: 'fictitious-secret-123' });
+    const run = h.run();
+    expect(run.status).not.toBe(0);
+    expect(run.out).not.toContain('fictitious-secret-123');
+  });
+
+  it('takes only `reset` or `check`: no other word, option or second argument', () => {
+    for (const args of [
+      ['logs'],
+      ['--target', 'production'],
+      ['reset', 'now'],
+      ['check', '2027-01-01'],
+      ["reset';drop"],
+      ['production'],
+    ]) {
+      const h = host();
+      const run = h.run(args);
+      expect(run.status, args.join(' ')).not.toBe(0);
+      expect(run.out).toMatch(/usage: demo-reset\.sh \[reset \| check\]/);
+      expect(h.calls()).toBe('');
+    }
+  });
+
+  it('refuses while a deploy holds the lock', async () => {
+    const h = host();
+    const lock = join(h.root, 'deploy.lock');
+    // Another process holds the lock, as a running deploy.sh does.
+    const holder = spawn('flock', ['-x', lock, 'sleep', '30'], { stdio: 'ignore' });
+    try {
+      for (let i = 0; i < 100 && spawnSync('flock', ['-n', lock, 'true']).status === 0; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      const run = h.run();
+      expect(run.out).toMatch(/a deploy is running/);
+      expect(run.status).not.toBe(0);
+      expect(h.calls()).toBe('');
+    } finally {
+      holder.kill();
+    }
+  });
+
+  it('refuses with no release, or a release that has no demo files', () => {
+    const none = host({}, { release: false });
+    const run = none.run();
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/no release is deployed yet/);
+    expect(none.calls()).toBe('');
+    // an emptied images.lock pins no node image; an emptied or replaced wipe is not sent
+    const emptied = host();
+    writeFileSync(join(emptied.release, 'infra/compose/images.lock'), '');
+    const lock = emptied.run();
+    expect(lock.status).not.toBe(0);
+    expect(lock.out).toMatch(/pins no node image/);
+    const wipe = read('tools/seed/demo-wipe.sql');
+    const lines = wipe.trimEnd().split('\n');
+    for (const content of [
+      '',
+      'select 1;\n',
+      '-- x\nbegin;\n',
+      `${lines[0] ?? ''}\n`,
+      `${lines.slice(1).join('\n')}\n`,
+      `${lines.slice(0, -1).join('\n')}\n`,
+      wipe.replaceAll('demo wipe refused: app.env is', 'ignored'),
+    ]) {
+      const h = host();
+      writeFileSync(join(h.release, 'tools/seed/demo-wipe.sql'), content);
+      const r = h.run();
+      expect(r.status, JSON.stringify(content)).not.toBe(0);
+      expect(r.out).toMatch(/is not the whole staging wipe/);
+      expect(h.psqlInput()).toBe('');
+    }
+    // a release file that is a link is refused
+    const linked = host();
+    spawnSync('rm', [join(linked.release, 'tools/seed/seed.ts')]);
+    symlinkSync(join(repoRoot, 'tools/seed/seed.ts'), join(linked.release, 'tools/seed/seed.ts'));
+    const linkRun = linked.run();
+    expect(linkRun.status).not.toBe(0);
+    expect(linkRun.out).toContain('has no tools/seed/seed.ts');
+    expect(linked.calls()).toBe('');
+    for (const file of [
+      'tools/seed/seed.ts',
+      'tools/seed/demo-wipe.sql',
+      'infra/compose/images.lock',
+      'infra/compose/docker-compose.yml',
+    ]) {
+      const gone = host();
+      spawnSync('rm', [join(gone.release, file)]);
+      const r = gone.run();
+      expect(r.status, file).not.toBe(0);
+      expect(r.out).toContain(`has no ${file}`);
+      expect(gone.calls()).toBe('');
+    }
+  });
+});
+
+describe('demo-reset.sh builds the SQL in a locked-down container and sends it as one transaction', () => {
+  it('reset: the generator runs without network, read-only, as a plain user, on the pinned image', () => {
+    const h = host();
+    const run = h.run();
+    expect(run.status, run.out).toBe(0);
+    const [generate] = h.calls().split('\n');
+    expect(generate).toMatch(/^docker run /);
+    expect(generate).toContain('--network=none');
+    expect(generate).toContain('--read-only');
+    expect(generate).toContain('--user 1000:1000');
+    expect(generate).toContain('--cap-drop=ALL');
+    expect(generate).toContain('no-new-privileges');
+    expect(generate).toContain('--pids-limit=256');
+    expect(generate).toContain('--rm');
+    expect(generate).toContain('--memory-swap=512m');
+    expect(generate).toContain('--memory=512m');
+    expect(generate).toContain(`-v ${h.release}:/work:ro`);
+    const pinned = /^(node:\S+@sha256:[0-9a-f]{64})$/m.exec(read('infra/compose/images.lock'))?.[1];
+    expect(pinned).toBeDefined();
+    expect(generate).toContain(` ${String(pinned)} node tools/seed/seed.ts `);
+    expect(generate).toContain(`--issuer ${ISSUER}`);
+    expect(generate).toContain('--no-transaction');
+    expect(generate).toMatch(/--now \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z /);
+  });
+
+  it('reset: psql reads begin, the wipe, the seed and a commit, as supabase_admin, with ON_ERROR_STOP', () => {
+    const h = host();
+    const run = h.run(['reset']);
+    expect(run.status, run.out).toBe(0);
+    const input = h.psqlInput();
+    expect(input.startsWith('begin;\n')).toBe(true);
+    expect(input.trimEnd().endsWith('commit;')).toBe(true);
+    expect(input).not.toContain('rollback;');
+    expect(input).not.toContain('set constraints');
+    const wipe = read('tools/seed/demo-wipe.sql');
+    expect(input).toContain(wipe);
+    expect(input.indexOf(wipe)).toBeLessThan(input.indexOf('-- The CoUSJ demo seed'));
+    // the real seed, with the staging realm on its identities and no begin or commit of its own
+    expect(input).toContain(`'${ISSUER}'`);
+    expect(input).not.toContain('idp.127.0.0.1.sslip.io');
+    expect(input.match(/^begin;$/gm)).toHaveLength(1);
+    expect(input.match(/^commit;$/gm)).toHaveLength(1);
+    const exec = h
+      .calls()
+      .split('\n')
+      .find((line) => line.includes(' exec '));
+    expect(exec).toContain(
+      'exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres',
+    );
+    expect(run.out).toMatch(/the demo data is loaded/);
+  });
+
+  it('check: the same SQL ends in a rollback and says nothing changed', () => {
+    const h = host();
+    const run = h.run(['check']);
+    expect(run.status, run.out).toBe(0);
+    const input = h.psqlInput();
+    expect(input.trimEnd().endsWith('set constraints all immediate;\nrollback;')).toBe(true);
+    expect(input).not.toMatch(/^commit;$/m);
+    expect(run.out).toMatch(/rolled back; nothing changed/);
+  });
+
+  it('never prints or passes a secret of the environment file', () => {
+    const h = host();
+    const run = h.run();
+    expect(run.status, run.out).toBe(0);
+    expect(run.out).not.toContain(SECRET);
+    expect(h.calls()).not.toContain(SECRET);
+    expect(h.psqlInput()).not.toContain(SECRET);
+  });
+
+  it('a generator that fails, prints nothing, or prints something else changes nothing and never reaches psql', () => {
+    for (const [env, message] of [
+      [{ STUB_RUN_FAIL: '1' }, /could not be built/],
+      [{ STUB_RUN_EMPTY: '1' }, /unexpected size/],
+      [{ STUB_RUN_WRONG: '1' }, /does not start like the demo seed/],
+    ] as const) {
+      const h = host();
+      const run = h.run([], env);
+      expect(run.status).not.toBe(0);
+      expect(run.out).toMatch(message);
+      expect(run.out).toMatch(NOTHING_CHANGED);
+      expect(h.psqlInput()).toBe('');
+    }
+  });
+
+  it('a psql that fails is reported as leaving the database as it was', () => {
+    const h = host();
+    const run = h.run([], { STUB_PSQL_STATUS: '3' });
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/An error of SQL leaves the database as it was/);
+    expect(run.out).toMatch(/outcome of a reset is unknown/);
+    expect(run.out).not.toMatch(/the demo data is loaded/);
+  });
+
+  it('leaves no work folder behind, success or failure', () => {
+    for (const env of [{}, { STUB_PSQL_STATUS: '3' }, { STUB_RUN_FAIL: '1' }]) {
+      const h = host();
+      h.run([], env);
+      expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
+    }
+  });
+});
+
+// The calls of the log that name a compose action, in order, as one word each.
+function steps(h: Host): string[] {
+  const words: string[] = [];
+  for (const line of h.calls().split('\n')) {
+    if (line.startsWith('docker run ')) words.push('generate');
+    else if (line.includes(' exec -T db psql')) words.push('psql');
+    else if (line.includes(' exec -T storage node -')) words.push('exports');
+    else if (/ stop auth rest functions$/.test(line)) words.push('stop');
+    else if (/ up -d --wait --no-recreate auth rest functions$/.test(line)) words.push('start');
+  }
+  return words;
+}
+
+describe('demo-reset.sh stops the API and sign-in during a reset, and empties the exports bucket', () => {
+  it('reset: stops auth, rest and functions, runs the transaction, empties the bucket, starts them again', () => {
+    const h = host();
+    const run = h.run();
+    expect(run.status, run.out).toBe(0);
+    expect(steps(h)).toEqual(['generate', 'stop', 'psql', 'exports', 'start']);
+  });
+
+  it('check: stops nothing and empties nothing (the rolled-back transaction needs neither)', () => {
+    const h = host();
+    const run = h.run(['check']);
+    expect(run.status, run.out).toBe(0);
+    expect(steps(h)).toEqual(['generate', 'psql']);
+    expect(h.storageInput()).toBe('');
+  });
+
+  it('a failing psql still starts the services again, and the exports are left alone', () => {
+    const h = host();
+    const run = h.run([], { STUB_PSQL_STATUS: '3' });
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/An error of SQL leaves the database as it was/);
+    expect(steps(h)).toEqual(['generate', 'stop', 'psql', 'start']);
+  });
+
+  it('a generator that fails stops nothing', () => {
+    const h = host();
+    h.run([], { STUB_RUN_FAIL: '1' });
+    expect(steps(h)).toEqual(['generate']);
+  });
+
+  it('a stop that fails still tries to start every service, and changes nothing else', () => {
+    const h = host();
+    const run = h.run([], { STUB_STOP_STATUS: '1' });
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/could not be stopped/);
+    expect(run.out).toMatch(NOTHING_CHANGED);
+    expect(steps(h)).toEqual(['generate', 'stop', 'start']);
+    expect(h.psqlInput()).toBe('');
+  });
+
+  it('services that do not come back make the run fail loudly, even after a good reset', () => {
+    const h = host();
+    const run = h.run([], { STUB_UP_STATUS: '1' });
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/did not come back/);
+    expect(run.out).toMatch(/the demo data is loaded/);
+  });
+
+  it('an exports bucket that cannot be emptied fails after the commit and says what is left', () => {
+    const h = host();
+    const run = h.run([], { STUB_STORAGE_STATUS: '1' });
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/exports bucket could not be emptied/);
+    expect(run.out).toMatch(/the demo data is loaded/);
+    expect(steps(h)).toEqual(['generate', 'stop', 'psql', 'exports', 'start']);
+  });
+
+  // The script as a child in its own process group, signalled as a whole as a terminal's Ctrl-C does (bash runs its
+  // trap once the command it waits for has ended, so that command must get the signal too).
+  function launch(h: Host, extra: Record<string, string>, args: string[] = []) {
+    const child = spawn('bash', [SCRIPT, ...args], {
+      env: {
+        ...process.env,
+        PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
+        COUSJ_ROOT: h.root,
+        STUB_LOG: join(h.root, 'calls.log'),
+        STUB_PSQL_INPUT: join(h.root, 'psql-input.sql'),
+        STUB_STORAGE_INPUT: join(h.root, 'storage-input.js'),
+        STUB_NODE: process.execPath,
+        STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
+        ...extra,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
+    });
+    let out = '';
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.on('data', (chunk: Buffer) => {
+        out += chunk.toString();
+      });
+    }
+    const exited = new Promise<number | null>((resolve) => {
+      child.once('exit', (code) => {
+        resolve(code);
+      });
+    });
+    return { child, exited, output: () => out };
+  }
+
+  async function until(done: () => boolean): Promise<void> {
+    for (let i = 0; i < 1200 && !done(); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(done()).toBe(true);
+  }
+
+  // The stubs sleep (120 s) for longer than any test limit (60 s): a script that ignored the signal would wait out
+  // the sleep and fail the test by its limit, instead of passing after the sleep ended.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    for (const phase of ['in the transaction', 'while the services start'] as const) {
+      it(`${signal} ${phase}: services started, no work folder`, async () => {
+        const h = host();
+        const during = phase === 'in the transaction';
+        const run = launch(h, {
+          STUB_PSQL_SLEEP: during ? '120' : '0',
+          STUB_UP_SLEEP: during ? '0' : '3',
+        });
+        await until(() => steps(h).includes(during ? 'psql' : 'start'));
+        process.kill(-(run.child.pid ?? 0), signal);
+        const code = await run.exited;
+        // A signal in the transaction ends the run (143) after the services start again; one during the final start
+        // does not reach the start (its own process group), so the services come up and the run ends as a good one.
+        expect(code).toBe(during ? 143 : 0);
+        expect(run.output()).toContain(during ? 'interrupted' : 'emptying the exports bucket');
+        expect(h.calls()).toContain('docker UP-DONE');
+        expect(steps(h).at(-1)).toBe('start');
+        expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
+      }, 60_000);
+    }
+  }
+
+  it('a reader that went away (closed pipe) does not stop the services from starting', async () => {
+    const h = host();
+    const run = launch(h, { STUB_PSQL_SLEEP: '2', STUB_UP_SLEEP: '1' });
+    await until(() => steps(h).includes('psql'));
+    run.child.stdout.destroy();
+    run.child.stderr.destroy();
+    await run.exited;
+    expect(h.calls()).toContain('docker UP-DONE');
+    expect(steps(h).at(-1)).toBe('start');
+  }, 60_000);
+
+  it('a hang-up with the output closed still starts the services (bash must not die of SIGPIPE first)', async () => {
+    const h = host();
+    const run = launch(h, { STUB_PSQL_SLEEP: '120', STUB_UP_SLEEP: '1' });
+    await until(() => steps(h).includes('psql'));
+    run.child.stdout.destroy();
+    run.child.stderr.destroy();
+    process.kill(-(run.child.pid ?? 0), 'SIGHUP');
+    const code = await run.exited;
+    expect(code).toBe(143);
+    expect(h.calls()).toContain('docker UP-DONE');
+    expect(steps(h).at(-1)).toBe('start');
+    expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
+  }, 60_000);
+
+  it('two signals in a row still end in the start of the services', async () => {
+    const h = host();
+    const run = launch(h, { STUB_PSQL_SLEEP: '120', STUB_UP_SLEEP: '1' });
+    await until(() => steps(h).includes('psql'));
+    process.kill(-(run.child.pid ?? 0), 'SIGHUP');
+    process.kill(-(run.child.pid ?? 0), 'SIGTERM');
+    process.kill(-(run.child.pid ?? 0), 'SIGINT');
+    const code = await run.exited;
+    expect(code).toBe(143);
+    expect(h.calls()).toContain('docker UP-DONE');
+    expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
+  }, 60_000);
+
+  it('a check that is interrupted does not claim an unknown outcome (nothing was stopped or committed)', async () => {
+    const h = host();
+    const run = launch(h, { STUB_PSQL_SLEEP: '120' }, ['check']);
+    await until(() => steps(h).includes('psql'));
+    process.kill(-(run.child.pid ?? 0), 'SIGTERM');
+    const code = await run.exited;
+    expect(code).toBe(143);
+    expect(run.output()).not.toContain('interrupted');
+    expect(steps(h)).toEqual(['generate', 'psql']);
+  }, 60_000);
+
+  // A signal that lands right at the start of the clean-up, when the script ends by itself: injected on the first
+  // command of `cleanup` through BASH_ENV (a DEBUG trap with `set -T`), so the window is hit every time.
+  for (const [what, extra] of [
+    ['a good reset', {}],
+    ['a failing psql', { STUB_PSQL_STATUS: '3' }],
+  ] as const) {
+    it(`a signal at the very start of the clean-up after ${what} still starts the services`, async () => {
+      const h = host();
+      const hook = join(h.root, 'inject.sh');
+      writeFileSync(
+        hook,
+        [
+          'if [[ $0 == */demo-reset.sh ]]; then',
+          '  set -T',
+          "  trap 'if [[ ${FUNCNAME[0]:-} == cleanup && -z ${__x:-} ]]; then __x=1; kill -TERM $$; fi' DEBUG",
+          'fi',
+          '',
+        ].join('\n'),
+      );
+      const run = launch(h, { ...extra, BASH_ENV: hook });
+      const code = await run.exited;
+      expect(code).toBe(143);
+      expect(steps(h).at(-1)).toBe('start');
+      expect(h.calls()).toContain('docker UP-DONE');
+      expect(readdirSync(h.root).filter((name) => name.startsWith('demo-reset.'))).toEqual([]);
+    }, 60_000);
+  }
+
+  it('a start that never finishes is ended by its time limit, loudly, and the run ends non-zero', async () => {
+    const h = host();
+    const run = launch(h, { STUB_UP_SLEEP: '120', COUSJ_DEMO_START_SECONDS: '1' });
+    const code = await run.exited;
+    expect(code).not.toBe(0);
+    expect(run.output()).toMatch(/did not come back/);
+    expect(h.calls()).not.toContain('docker UP-DONE');
+  }, 60_000);
+});
+
+describe('the script that empties the exports bucket (runs inside the storage container)', () => {
+  // A stand-in for the Storage API: a bucket with folders per member, listing by prefix, bulk delete by path.
+  async function withStorage(
+    files: string[],
+    options: { listStatus?: number; deleteStatus?: number; deleteKeeps?: boolean } = {},
+  ): Promise<{
+    run: (key?: string) => Promise<{ status: number | null; out: string }>;
+    left: () => string[];
+    seen: string[];
+    stop: () => Promise<void>;
+  }> {
+    const { createServer } = await import('node:http');
+    const left = new Set(files);
+    const seen: string[] = [];
+    const server = createServer((req, res) => {
+      let raw = '';
+      req.on('data', (chunk: Buffer) => (raw += chunk.toString()));
+      req.on('end', () => {
+        seen.push(`${req.method ?? ''} ${req.url ?? ''} auth=${req.headers.authorization ?? ''}`);
+        const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+        if (req.method === 'POST' && req.url === '/object/list/exports') {
+          if (options.listStatus !== undefined) {
+            res.statusCode = options.listStatus;
+            res.end('{"error":"stand-in failure"}');
+            return;
+          }
+          const prefix = typeof body['prefix'] === 'string' ? body['prefix'] : '';
+          const seenNames = new Set<string>();
+          const rows: { name: string; id: string | null }[] = [];
+          for (const path of left) {
+            if (prefix !== '' && !path.startsWith(`${prefix}/`)) continue;
+            const rest = prefix === '' ? path : path.slice(prefix.length + 1);
+            const [head, ...tail] = rest.split('/');
+            if (head === undefined || seenNames.has(head)) continue;
+            seenNames.add(head);
+            rows.push({ name: head, id: tail.length === 0 ? `id-${head}` : null });
+          }
+          // The real API pages: limit and offset, in name order.
+          rows.sort((x, y) => x.name.localeCompare(y.name));
+          const limit = typeof body['limit'] === 'number' ? body['limit'] : 100;
+          const offset = typeof body['offset'] === 'number' ? body['offset'] : 0;
+          res.end(JSON.stringify(rows.slice(offset, offset + limit)));
+          return;
+        }
+        if (req.method === 'DELETE' && req.url === '/object/exports') {
+          if (options.deleteStatus !== undefined) {
+            res.statusCode = options.deleteStatus;
+            res.end('{"error":"stand-in failure"}');
+            return;
+          }
+          if (options.deleteKeeps !== true)
+            for (const path of body['prefixes'] as string[]) left.delete(path);
+          res.end('[]');
+          return;
+        }
+        res.statusCode = 400;
+        res.end('{}');
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+    const h = host();
+    h.run();
+    const script = h.storageInput();
+    expect(script).not.toBe('');
+    const file = join(h.root, 'exports.js');
+    writeFileSync(
+      file,
+      script.replace(/http:\/\/127\.0\.0\.1:5000/g, `http://127.0.0.1:${String(port)}`),
+    );
+    return {
+      // Asynchronous: the stand-in API lives in this process, so a blocking spawn would never be answered.
+      run: (key = 'the-container-key') =>
+        new Promise((resolve) => {
+          const child = spawn(process.execPath, [file], {
+            env: { PATH: process.env['PATH'] ?? '', SERVICE_KEY: key },
+          });
+          let out = '';
+          child.stdout.on('data', (chunk: Buffer) => {
+            out += chunk.toString();
+          });
+          child.stderr.on('data', (chunk: Buffer) => {
+            out += chunk.toString();
+          });
+          child.on('close', (status) => {
+            resolve({ status, out });
+          });
+        }),
+      left: () => [...left],
+      seen,
+      stop: () =>
+        new Promise<void>((resolve) => {
+          server.close(() => {
+            resolve();
+          });
+        }),
+    };
+  }
+
+  it('deletes every file of every member folder, with the container key, and nothing else', async () => {
+    const api = await withStorage(['u1/a.zip', 'u1/b.zip', 'u2/c.zip', 'root.zip']);
+    try {
+      const result = await api.run();
+      expect(result.status, result.out).toBe(0);
+      expect(api.left()).toEqual([]);
+      expect(api.seen.every((line) => line.endsWith('auth=Bearer the-container-key'))).toBe(true);
+      expect(api.seen.some((line) => line.startsWith('DELETE /object/exports'))).toBe(true);
+    } finally {
+      await api.stop();
+    }
+  });
+
+  it('an empty bucket is fine, and a missing key is not', async () => {
+    const empty = await withStorage([]);
+    try {
+      const done = await empty.run();
+      expect(done.status).toBe(0);
+      expect(done.out).toMatch(/emptied \(0 files\)/);
+      expect((await empty.run('')).status).not.toBe(0);
+    } finally {
+      await empty.stop();
+    }
+  });
+
+  it('pages: more than 100 member folders, and more than 100 files in one folder', async () => {
+    const many = [
+      ...Array.from({ length: 230 }, (_, i) => `member-${String(i)}/export.zip`),
+      ...Array.from({ length: 250 }, (_, i) => `busy/file-${String(i)}.zip`),
+    ];
+    const api = await withStorage(many);
+    try {
+      const result = await api.run();
+      expect(result.status, result.out).toBe(0);
+      expect(result.out).toMatch(/emptied \(480 files\)/);
+      expect(api.left()).toEqual([]);
+    } finally {
+      await api.stop();
+    }
+  });
+
+  it('fails, and says so, when a listing fails, a delete fails, or a delete removes nothing', async () => {
+    for (const options of [
+      { listStatus: 500 },
+      { listStatus: 404 },
+      { listStatus: 400 },
+      { deleteStatus: 500 },
+      { deleteKeeps: true },
+    ]) {
+      const api = await withStorage(['u1/a.zip', 'u1/b.zip'], options);
+      try {
+        const result = await api.run();
+        expect(result.status, JSON.stringify(options)).not.toBe(0);
+        expect(result.out).not.toMatch(/emptied/);
+        if (options.deleteStatus !== undefined) expect(result.out).toMatch(/delete failed/);
+        if (options.listStatus !== undefined) expect(result.out).toMatch(/listing failed/);
+      } finally {
+        await api.stop();
+      }
+    }
+  });
+
+  it('is sent on standard input and never carries a key on a command line', () => {
+    const h = host();
+    h.run();
+    expect(h.calls()).not.toMatch(/SERVICE_KEY|Bearer/);
+    expect(h.storageInput()).toContain('process.env.SERVICE_KEY');
+  });
+});
+
+describe('demo-reset.sh in the repository', () => {
+  it('is a host script the deploy installs, and is a plain executable file', () => {
+    expect(read('infra/scripts/lib/host-install.sh')).toMatch(
+      /HOST_SCRIPTS=\([^)]*\bdemo-reset\.sh\b/,
+    );
+    // the mode git records, not the one a checkout's umask gave
+    const recorded = spawnSync('git', ['ls-files', '-s', 'infra/scripts/demo-reset.sh'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    }).stdout;
+    expect(recorded).toMatch(/^100755 /);
+  });
+
+  it('is shellcheck clean', () => {
+    const probe = spawnSync('shellcheck', ['--version'], { encoding: 'utf8' });
+    // CI's runners ship shellcheck and a missing one fails there; a developer machine without it warns.
+    if (probe.status !== 0) {
+      if (process.env['CI']) throw new Error('shellcheck is not installed on this CI runner');
+      console.warn('shellcheck is not installed: demo-reset.sh was not checked here');
+      return;
+    }
+    const result = spawnSync('shellcheck', ['-x', '-P', 'SCRIPTDIR', SCRIPT], { encoding: 'utf8' });
+    expect(result.stdout + result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('keeps off the command line: it reads no secret and passes the SQL on standard input', () => {
+    const code = read('infra/scripts/demo-reset.sh')
+      .split('\n')
+      .filter((line) => !/^\s*#/.test(line));
+    expect(code.filter((line) => /\bset -x\b|xtrace|\bsource\b/.test(line))).toEqual([]);
+    expect(code.join('\n')).not.toMatch(/-c ["']/);
+  });
+});

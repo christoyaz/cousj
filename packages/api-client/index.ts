@@ -111,6 +111,9 @@ export {
   type SessionStartClient,
   type WhoamiClient,
 } from './src/console-staff.ts';
+// B20: the console's Audit trail block.
+export type { AuditActor, AuditEntry } from '@cousj/schemas';
+export { adminEntityAudit, type EntityAuditClient } from './src/console-audit.ts';
 // B40: the console's report reads.
 export type {
   ReportAction,
@@ -233,6 +236,13 @@ export {
 export type { PassengerPin, PassengerPinTimeKind } from '@cousj/schemas';
 export { searchPassengerRequests, type PassengerPinsClient } from './src/passenger-pins.ts';
 export { createInvite, type CreateInviteInput, type InviteClient } from './src/invites.ts';
+export {
+  cancelPassengerRequest,
+  createPassengerRequest,
+  listMyPassengerRequests,
+  type CreatePassengerRequestInput,
+  type MyPassengerRequestsClient,
+} from './src/my-passenger-requests.ts';
 export type { PinQuotePlace } from '@cousj/schemas';
 export {
   quoteInsert,
@@ -258,8 +268,23 @@ export {
   type RecentPinsClient,
 } from './src/places.ts';
 // B43: the privacy centre's reads.
-export { listMyConsents, type ConsentsClient } from './src/privacy.ts';
-export type { Consent, ConsentListPurpose } from '@cousj/schemas';
+export {
+  getDataExport,
+  listMyConsents,
+  requestDataExport,
+  signDataExport,
+  type ConsentsClient,
+  type DataExportClient,
+  type ExportFunctionClient,
+} from './src/privacy.ts';
+export type {
+  Consent,
+  ConsentListPurpose,
+  DataExportRead,
+  DataExportRow,
+  DataExportStatus,
+  ExportFile,
+} from '@cousj/schemas';
 export { CONSENT_LIST_PURPOSES } from '@cousj/schemas';
 
 // B38a: the driver's end of the live: topic.
@@ -271,6 +296,20 @@ export {
   type LiveChannelClient,
   type LiveRealtimeChannel,
 } from './src/live.ts';
+
+// B38a passenger side: the booked passenger's end of the live: topic.
+export {
+  getWatchedSession,
+  LIVE_WATCH_MIN_GAP_MS,
+  LIVE_WATCH_READ_TIMEOUT_MS,
+  liveWatchPorts,
+  watchLiveCar,
+  type LiveWatch,
+  type LiveWatchChannel,
+  type LiveWatchChannels,
+  type LiveWatchHandlers,
+  type LiveWatchPorts,
+} from './src/live-watch.ts';
 
 // B38a client part 4: the driver's session restart after a roster change.
 export {
@@ -405,7 +444,10 @@ export type { ArrivalConfirmed, ArrivalReport, LateStatus } from '@cousj/schemas
 export {
   confirmArrival,
   reportArrival,
+  reportGeofenceArrival,
+  type ArrivalEvidence,
   type ConfirmArrivalInput,
+  type GeofenceArrivalInput,
   type ReportArrivalInput,
   type TripArrivalClient,
 } from './src/trip-arrival.ts';
@@ -524,9 +566,33 @@ export {
   type SettingChange,
   type UpdateSettingsClient,
 } from './src/admin-settings.ts';
+// C07: the console's Campuses and places calls.
+export type { CampusRecord, CampusRow, GeoPoint, GeoPolygon, PlaceRow } from '@cousj/schemas';
+export {
+  adminListCampuses,
+  adminListPlaces,
+  adminSetPlaceActive,
+  adminUpsertCampus,
+  adminUpsertPlace,
+  type CampusClient,
+  type CampusFields,
+  type ListPlacesInput,
+  type PlaceFields,
+  type AdminPlaceKind,
+  type SetPlaceActiveInput,
+  type UpsertCampusInput,
+  type UpsertPlaceInput,
+} from './src/admin-campuses.ts';
 // B41: the console's Staff list.
-export type { StaffMember } from '@cousj/schemas';
-export { adminListStaff, type ListStaffClient } from './src/admin-staff.ts';
+export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
+export {
+  adminGrantRole,
+  adminListStaff,
+  adminRevokeRole,
+  type ListStaffClient,
+  type RoleClient,
+  type RoleInput,
+} from './src/admin-staff.ts';
 // B41: the console's Users search and detail.
 export type { UserDetail, UserHit, UserSearch } from '@cousj/schemas';
 export {

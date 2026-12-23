@@ -14,10 +14,10 @@ services:
     # the import skips a realm that already exists (B07 review).
     tmpfs: ['/opt/keycloak/data/h2:uid=1000,gid=0,mode=0770']
     environment:
-      # The single issuer host (01 §5.2.3). Both values default to the 127.0.0.1.sslip.io names. Do not set
-      # them to the PC's LAN name for a phone: a phone on the local stack is NOT BUILT, because
-      # supabase/config.toml fixes the Keycloak url and redirect_uri to 127.0.0.1.sslip.io (installation
-      # guide, chapter 06, section 6.8).
+      # The single issuer host (01 §5.2.3). `pnpm dev:up` sets KC_HOSTNAME and GOTRUE_CALLBACK_URL from
+      # COUSJ_LAN_IP (tools/dev/lan-env.ts), the PC's private IPv4 address when a phone on the Wi-Fi signs in;
+      # the same script gives GoTrue the same issuer through supabase/config.toml. Do not set them by hand:
+      # a Keycloak on one host and a GoTrue on another reject every sign-in.
       KC_HOSTNAME: ${KC_HOSTNAME:-http://idp.127.0.0.1.sslip.io:8080}
       KC_HEALTH_ENABLED: 'true'
       JAVA_OPTS_KC_HEAP: -Xms256m -Xmx512m
@@ -43,8 +43,9 @@ services:
       supabase:
         # The default issuer host resolves to 127.0.0.1, which inside a container is the container itself.
         # On the stack's network this alias sends it to Keycloak, so GoTrue reaches the same issuer URL as
-        # the browser (01 §5.2.3; Codex review, B07). A LAN name (idp.<LAN>.sslip.io) needs no alias.
-        aliases: [idp.127.0.0.1.sslip.io]
+        # the browser (01 §5.2.3; Codex review, B07). With a LAN address the alias is the LAN name, so GoTrue
+        # reaches Keycloak inside Docker and needs neither public DNS nor a router that answers private IPs.
+        aliases: ['idp.${COUSJ_LAN_IP:-127.0.0.1}.sslip.io']
 
   osrm:
     image: busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e

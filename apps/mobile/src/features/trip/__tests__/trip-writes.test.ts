@@ -5,7 +5,13 @@
 // an error sends the same key (03 §4.5), a success or another ask starts a new one. A page left while a call
 // runs aborts it.
 import { act, renderHook } from '@testing-library/react-native';
-import { useCancelTerms, useCancelTrip, useUpdateTrip } from '../trip-writes';
+import {
+  useBookingCancelTerms,
+  useCancelBooking,
+  useCancelTerms,
+  useCancelTrip,
+  useUpdateTrip,
+} from '../trip-writes';
 
 type Answer = { data: unknown; error: unknown; status: number };
 type Call = { name: string; args: Record<string, unknown>; signal: AbortSignal };
@@ -33,6 +39,7 @@ jest.mock('../../../lib/supabase', () => ({
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const KEY_1 = '00000001-0000-4000-8000-000000000000';
+const BOOKING = '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c';
 const KEY_2 = '00000002-0000-4000-8000-000000000000';
 const ok = (data: unknown): Answer => ({ data, error: null, status: 200 });
 const refused = (code: string, status: number): Answer => ({
@@ -257,5 +264,93 @@ describe('useCancelTrip', () => {
       ok: false,
       error: { code: 'late_fee_not_acknowledged', params: {} },
     });
+  });
+});
+
+describe('useBookingCancelTerms (M31, the passenger)', () => {
+  it("reads the seat's terms by booking once the sheet opens", async () => {
+    mockRespond = () =>
+      Promise.resolve(ok({ ...lateTerms, reason_required: false, passengers_affected: null }));
+    const { result, rerender } = await renderHook(
+      ({ open }: { open: boolean }) => useBookingCancelTerms(BOOKING, open),
+      { initialProps: { open: false } },
+    );
+    expect(mockCalls).toHaveLength(0);
+    await rerender({ open: true });
+    expect(mockCalls).toEqual([
+      expect.objectContaining({
+        name: 'get_cancel_terms',
+        args: { p_booking_id: BOOKING, p_scope: 'occurrence' },
+      }),
+    ]);
+    expect(result.current.query).toMatchObject({
+      status: 'ready',
+      terms: { countsAsLate: true, passengersAffected: null },
+    });
+  });
+
+  it('answers a failure, and reads again on refetch', async () => {
+    mockRespond = () => Promise.resolve(refused('forbidden', 403));
+    const { result } = await renderHook(() => useBookingCancelTerms(BOOKING, true));
+    expect(result.current.query).toEqual({
+      status: 'error',
+      error: { code: 'forbidden', params: {} },
+    });
+    mockRespond = () => Promise.resolve(ok(lateTerms));
+    await act(async () => {
+      result.current.refetch();
+      await Promise.resolve();
+    });
+    expect(mockCalls).toHaveLength(2);
+    expect(result.current.query.status).toBe('ready');
+  });
+});
+
+describe('useCancelBooking', () => {
+  it('sends the booking and the late acknowledgement with a key', async () => {
+    mockRespond = () =>
+      Promise.resolve(ok({ booking_id: BOOKING, status: 'cancelled_by_passenger', late: true }));
+    const { result } = await renderHook(() => useCancelBooking());
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.cancel({ bookingId: BOOKING, ackLate: true });
+    });
+    expect(mockCalls[0]).toMatchObject({
+      name: 'cancel_booking',
+      args: {
+        p_booking_id: BOOKING,
+        p_scope: 'occurrence',
+        p_ack_late: true,
+        p_client_request_id: KEY_1,
+      },
+    });
+    expect(outcome).toEqual({ ok: true, late: true });
+  });
+
+  it('answers a refusal, and a retry of the same ask keeps its key', async () => {
+    mockRespond = () => Promise.resolve(refused('late_fee_not_acknowledged', 409));
+    const { result } = await renderHook(() => useCancelBooking());
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.cancel({ bookingId: BOOKING, ackLate: false });
+    });
+    expect(outcome).toEqual({
+      ok: false,
+      error: { code: 'late_fee_not_acknowledged', params: {} },
+    });
+    await act(async () => {
+      await result.current.cancel({ bookingId: BOOKING, ackLate: false });
+    });
+    expect(mockCalls.map((c) => c.args.p_client_request_id)).toEqual([KEY_1, KEY_1]);
+  });
+
+  it('answers an unreadable reply as unknown', async () => {
+    mockRespond = () => Promise.reject(new Error('boom'));
+    const { result } = await renderHook(() => useCancelBooking());
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.cancel({ bookingId: BOOKING, ackLate: false });
+    });
+    expect(outcome).toEqual({ ok: false, error: { code: 'unknown', params: {} } });
   });
 });

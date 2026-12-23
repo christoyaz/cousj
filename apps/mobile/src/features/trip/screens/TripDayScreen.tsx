@@ -8,7 +8,7 @@
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -25,8 +25,11 @@ import {
   StatusStrip,
 } from '../../../ui';
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
+import { hiddenFromAccessibility } from '../../../ui/state';
 import { VerifiedBadge } from '../../../ui/VerifiedBadge';
 import { driverDay, type DayStop } from '../trip-day-driver';
+import { AbsentSheet } from './AbsentSheet';
+import { CodeEntry } from './CodeEntry';
 import type { TripDayActions } from '../useTripDayActions';
 
 export interface TripDayScreenProps {
@@ -52,12 +55,69 @@ function pointOf(trip: DriverTrip, seq: number): LatLng | undefined {
 /** The longest one sharing session runs (04 §5.2). */
 const SHARE_LIMIT_MS = 2 * 3_600_000;
 
-export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDayScreenProps) {
+/** Absent asks first (05 M39): the sheet is drawn beside the day, which is hidden from the screen reader while it is up. */
+export function TripDayScreen(props: TripDayScreenProps) {
+  // `open` is separate from the seat so the sheet keeps its words while it slides away (it stays mounted until then).
+  const [absentFor, setAbsentFor] = useState<{ bookingId: string; name: string | null } | null>(
+    null,
+  );
+  const [open, setOpen] = useState(false);
+  const { actions } = props;
+  return (
+    <>
+      <TripDayView
+        {...props}
+        onAbsent={(bookingId, name) => {
+          setAbsentFor({ bookingId, name });
+          setOpen(true);
+        }}
+        asking={open}
+      />
+      <AbsentSheet
+        visible={open}
+        name={absentFor?.name ?? null}
+        onConfirm={() => {
+          // One tap sends: `open` is false at once, so a second tap while the sheet closes sends nothing.
+          if (open && absentFor !== null) actions.absent(absentFor.bookingId);
+          setOpen(false);
+        }}
+        onCancel={() => setOpen(false)}
+      />
+    </>
+  );
+}
+
+interface TripDayViewProps extends TripDayScreenProps {
+  /** The driver tapped Absent for this seat: the sheet asks. */
+  onAbsent: (bookingId: string, name: string | null) => void;
+  /** The sheet is up: the day behind it is not read out. */
+  asking: boolean;
+}
+
+function TripDayView({
+  trip,
+  now,
+  actions,
+  onBack,
+  onNavigate,
+  onAbsent,
+  asking,
+}: TripDayViewProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const [sheetHeight, setSheetHeight] = useState(0);
-  const day = driverDay(trip, now);
+  // Seats the passenger boarded whose code the driver left with « Not now » (this screen only; the server keeps it open).
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  // A seat the passenger boarded whose code the server closed has nothing left for the driver either.
+  const left = new Set([...skipped, ...actions.codeLocked]);
+  const day = driverDay(trip, now, left);
+  // A wrong-code or closed-code notice belongs to the passenger the peek was on: it goes when the peek moves on.
+  const peekSeat = day.next?.bookingId ?? null;
+  const clearCodeNotice = actions.clearCodeNotice;
+  useEffect(() => {
+    clearCodeNotice();
+  }, [peekSeat, clearCodeNotice]);
   const edge = tokens.layout.gutter;
   const route = useMemo(
     () => (trip.route === null ? null : decodePolyline(trip.route)),
@@ -129,7 +189,10 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
     );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+    <View
+      style={{ flex: 1, backgroundColor: theme.colors.surface }}
+      {...(asking ? hiddenFromAccessibility : {})}
+    >
       {day.campus !== null && campusAt !== undefined ? (
         <RouteMap
           route={route}
@@ -247,12 +310,40 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
                         }
                         variant="tertiary"
                         disabled={next.absent !== 'ready' || actions.busy}
-                        onPress={() => next.bookingId !== null && actions.absent(next.bookingId)}
+                        onPress={() =>
+                          next.bookingId !== null &&
+                          onAbsent(next.bookingId, next.rider?.name ?? null)
+                        }
                         testID="tripday.absent"
                       />
                     </View>
                   </View>
                 )}
+                {next.code && next.bookingId !== null ? (
+                  // a wrong answer, or the next passenger, remounts the field, so it comes back empty
+                  <CodeEntry
+                    key={`${next.bookingId}:${String(actions.codeMisses)}`}
+                    locked={
+                      (next.bookingId !== null && actions.codeLocked.has(next.bookingId)) ||
+                      next.codeLocked
+                    }
+                    busy={actions.busy}
+                    onSubmit={(digits) =>
+                      next.bookingId !== null && actions.code(next.bookingId, digits)
+                    }
+                    onWithoutCode={() =>
+                      next.bookingId !== null && actions.boardWithoutCode(next.bookingId)
+                    }
+                    onSkip={
+                      next.codeSkippable
+                        ? () => {
+                            const id = next.bookingId;
+                            if (id !== null) setSkipped((was) => new Set(was).add(id));
+                          }
+                        : undefined
+                    }
+                  />
+                ) : null}
               </>
             )}
           </View>

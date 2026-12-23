@@ -127,7 +127,13 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
                   <UserChip member={chip(d.contester)} />
                 </Row>
                 <Row label={t('console.contests.column.otherParty')}>
-                  <UserChip member={chip(d.other_party)} />
+                  {d.subject === 'late_arrival' && d.other_party === null ? (
+                    <span className="text-muted-foreground">
+                      {t('console.contests.noOtherParty')}
+                    </span>
+                  ) : (
+                    <UserChip member={chip(d.other_party)} />
+                  )}
                 </Row>
                 <Row label={t('console.contests.reasonLabel')}>
                   {d.reason_code === null ? '' : contestLabel(t, 'reason', d.reason_code)}

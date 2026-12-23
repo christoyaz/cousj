@@ -172,4 +172,30 @@ describe('StopList (07 §5.4)', () => {
     expect(screen.queryByTestId('stop-list-row-0-status')).toBeNull();
     expect(visibleTexts()).not.toContain('Dropped');
   });
+
+  it('a row with no time is read and drawn without one (a stop the server shows only as an area)', async () => {
+    await renderWithI18n(
+      <StopList
+        stops={[
+          { kind: 'origin', at: at('07:20'), place: 'Jal el Dib' },
+          { kind: 'pickup', index: 1, who: 'prospect', area: 'Dekwaneh' },
+          { kind: 'campus', campus: 'CST Mar Roukoz' },
+        ]}
+        promise={PROMISE}
+      />,
+    );
+    const rows = screen
+      .getAllByTestId(/^stop-list-row-\d+$/)
+      .map((row) => row.props.accessibilityLabel as string);
+    expect(rows).toEqual([
+      'Departure, Jal el Dib, about 07:20',
+      'Stop 1, near Dekwaneh (approximate)',
+      'CST Mar Roukoz',
+    ]);
+    const texts = visibleTexts();
+    expect(texts).toContain('Near Dekwaneh (approximate)');
+    expect(texts).toContain('07:20');
+    // The only other time on the list is the promise's line.
+    expect(texts.filter((text) => /\d\d:\d\d/.test(text))).toHaveLength(2);
+  });
 });

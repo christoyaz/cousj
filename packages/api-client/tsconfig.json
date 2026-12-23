@@ -1,7 +1,9 @@
 {
+  "//": "DOM types (RequestInfo, fetch) are in scope on purpose: the tests use them; they came by accident from @types/jsdom until jsdom 20 left (22 Dec 2026).",
   "extends": "@cousj/config/tsconfig.node.json",
   "compilerOptions": {
     "composite": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "noEmit": false,
     "emitDeclarationOnly": true,
     "declaration": true,

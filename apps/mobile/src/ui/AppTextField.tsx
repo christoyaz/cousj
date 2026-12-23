@@ -38,6 +38,8 @@ export interface AppTextFieldProps {
   onBlur?: () => void;
   /** Shows the value without a keyboard (TimeField). */
   readOnly?: boolean;
+  /** The keyboard to open (a pickup code asks for the digits); the default one when left out. */
+  keyboardType?: 'default' | 'number-pad';
   /**
    * A glyph at the end edge, hidden from the screen reader. While in error the red error mark takes its
    * place and the message under the field has no mark of its own (the S7-Time boards, B28).
@@ -57,6 +59,7 @@ export function AppTextField({
   onFocus,
   onBlur,
   readOnly = false,
+  keyboardType = 'default',
   endIcon,
   testID = 'app-text-field',
 }: AppTextFieldProps) {
@@ -123,6 +126,7 @@ export function AppTextField({
         maxLength={maxLength}
         multiline={multiline}
         editable={!readOnly}
+        keyboardType={keyboardType}
         right={
           endIcon === undefined ? undefined : (
             <TextInput.Icon

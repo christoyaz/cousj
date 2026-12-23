@@ -3,7 +3,8 @@
 // role: a prospect has "Request a seat", a requester the strip "Request pending" (no time) and "Withdraw
 // request". Fictitious personas; every instant is given in UTC and read in Beirut time.
 import { tokens } from '@cousj/design-tokens';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { TripDetailSheet, type TripDetailSheetProps } from '../screens/TripDetailSheet';
@@ -68,6 +69,7 @@ describe('TripDetailSheet, a prospect (05 M26: Request a seat)', () => {
     const onDriverPress = jest.fn();
     await renderWithI18n(sheet({ viewer: { role: 'prospect', onRequest }, onDriverPress }));
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string)).toEqual([
+      'Show more', // the sheet's handle (S0-93)
       KARIM,
       'Request a seat',
     ]);
@@ -161,7 +163,7 @@ describe('TripDetailSheet, the driver (05 §4.2 P1, §4.3)', () => {
 });
 
 describe('TripDetailSheet, a booked passenger (05 M26; B38)', () => {
-  it('shows "You\'re booked" with the card and no action bar', async () => {
+  it('shows "You\'re booked" with the card and no action bar when the page offers no cancel', async () => {
     await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'confirmed' } }));
     expect(screen.getByText("You're booked")).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: KARIM })).toBeOnTheScreen();
@@ -175,5 +177,143 @@ describe('TripDetailSheet, a booked passenger (05 M26; B38)', () => {
   ] as const)('a %s seat reads "%s"', async (status, text) => {
     await renderWithI18n(sheet({ viewer: { role: 'booked', status } }));
     expect(screen.getByText(text)).toBeOnTheScreen();
+  });
+});
+
+describe('TripDetailSheet, Cancel my seat (05 M26, M31; B36 part 5)', () => {
+  it('a confirmed seat has the Cancel my seat action, which asks the page', async () => {
+    const onCancel = jest.fn();
+    await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'confirmed', onCancel } }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['boarded', 'completed'] as const)('a %s seat has no cancel action', async (status) => {
+    await renderWithI18n(sheet({ viewer: { role: 'booked', status, onCancel: jest.fn() } }));
+    expect(screen.queryByRole('button', { name: 'Cancel my seat' })).toBeNull();
+  });
+});
+
+describe("TripDetailSheet, the driver's change (05 M26 strip, S0-67, S0-111; B36)", () => {
+  const moved = { old: at('2026-10-12T04:25:00Z'), new: at('2026-10-12T04:35:00Z') };
+
+  it('replaces "You\'re booked" with the strip "Departure moved: 07:25 → 07:35", a second line and Review', async () => {
+    const onReview = jest.fn();
+    await renderWithI18n(
+      sheet({ viewer: { role: 'booked', status: 'confirmed', change: { moved, onReview } } }),
+    );
+    expect(screen.queryByText("You're booked")).toBeNull();
+    expect(screen.getByText('Departure moved: 07:25 → 07:35')).toBeOnTheScreen();
+    expect(screen.getByText('Keep your seat or cancel for free')).toBeOnTheScreen();
+    const strip = screen.getByRole('button', {
+      name: 'Departure moved: 07:25 → 07:35, Keep your seat or cancel for free, Review',
+    });
+    expectTouchTarget(strip);
+    // An `info` strip (07 §5.9, S0-67), not the late-risk look of a warning.
+    expect(strip).toHaveStyle({ backgroundColor: tokens.color.ext.infoContainer });
+    await fireEvent.press(strip);
+    expect(onReview).toHaveBeenCalledTimes(1);
+  });
+
+  it('a change that moves no departure reads "The driver changed this trip"', async () => {
+    await renderWithI18n(
+      sheet({
+        viewer: {
+          role: 'booked',
+          status: 'confirmed',
+          change: { moved: null, onReview: jest.fn() },
+        },
+      }),
+    );
+    expect(screen.getByText('The driver changed this trip')).toBeOnTheScreen();
+    expect(screen.queryByText(/Departure moved/)).toBeNull();
+  });
+});
+
+describe('TripDetailSheet, the stops of a viewer without a seat (05 P3, S0-95; DS-11)', () => {
+  const stops = {
+    entries: [
+      { kind: 'origin' as const, at: at('2026-10-12T04:25:00Z'), place: 'Jounieh' },
+      { kind: 'pickup' as const, index: 1, who: 'prospect' as const, area: 'Dekwaneh' },
+      { kind: 'campus' as const, campus: 'CST Mar Roukoz' },
+    ],
+    promise: { campus: 'CST Mar Roukoz', at: at('2026-10-12T04:55:00Z') },
+  };
+
+  it('lists them under the trip card, another rider only as an approximate area', async () => {
+    await renderWithI18n(sheet({ stops }));
+    expect(screen.getByTestId('trip.stops')).toBeOnTheScreen();
+    expect(screen.getByText('Near Dekwaneh (approximate)')).toBeOnTheScreen();
+    expect(screen.getByText('Jounieh')).toBeOnTheScreen();
+  });
+
+  it('shows no list when none is given', async () => {
+    await renderWithI18n(sheet());
+    expect(screen.queryByTestId('trip.stops')).toBeNull();
+  });
+});
+
+describe('TripDetailSheet, the three heights (05 §4.9, S0-66; M26)', () => {
+  const stops = {
+    entries: [
+      { kind: 'origin' as const, at: at('2026-10-12T04:25:00Z'), place: 'Jounieh' },
+      { kind: 'pickup' as const, index: 1, who: 'prospect' as const, area: 'Dekwaneh' },
+      { kind: 'campus' as const, campus: 'CST Mar Roukoz' },
+    ],
+    promise: { campus: 'CST Mar Roukoz', at: at('2026-10-12T04:55:00Z') },
+  };
+
+  it('is the three-height sheet: its handle is the "Show more" button', async () => {
+    await renderWithI18n(sheet());
+    expect(screen.getByTestId('trip.sheet')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
+  });
+
+  it('keeps the title and the driver row at peek, and the stop list for the half height', async () => {
+    await renderWithI18n(sheet({ stops }));
+    const peek = within(screen.getByTestId('trip.sheet-peek'));
+    expect(peek.getByText('Mon 12 Oct · To CST Mar Roukoz')).toBeOnTheScreen();
+    expect(peek.getByRole('button', { name: KARIM })).toBeOnTheScreen();
+    expect(peek.queryByTestId('trip.stops')).toBeNull();
+    expect(
+      within(screen.getByTestId('trip.sheet-content')).getByTestId('trip.stops'),
+    ).toBeOnTheScreen();
+  });
+
+  it('keeps the strip of a state at peek, with the title', async () => {
+    await renderWithI18n(sheet({ viewer: { role: 'requested', onWithdraw: jest.fn() } }));
+    expect(
+      within(screen.getByTestId('trip.sheet-peek')).getByText('Request pending'),
+    ).toBeOnTheScreen();
+  });
+
+  it("pins the viewer's action in the bar, outside the sheet's own content", async () => {
+    await renderWithI18n(sheet());
+    const bar = within(screen.getByTestId('trip.sheet-bar'));
+    expect(bar.getByTestId('trip.action-primary')).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('trip.sheet-content')).queryByTestId('trip.action-primary'),
+    ).toBeNull();
+  });
+
+  it('still opens as a sheet for a viewer with no action, with nothing in the bar', async () => {
+    await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'boarded' } }));
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('trip.action-primary')).toBeNull();
+  });
+
+  it('puts a blank strip in the bar of such a viewer, so the sheet rests above the bottom inset', async () => {
+    await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'boarded' } }));
+    const strip = within(screen.getByTestId('trip.sheet-bar')).getByTestId('trip.sheet-bar-inset');
+    expect(
+      (StyleSheet.flatten(strip.props.style as object) as { height: number }).height,
+    ).toBeGreaterThan(0);
+  });
+
+  it('tells the page the height it rests at, so the map keeps its markers in the open part', async () => {
+    const onSheetHeight = jest.fn<void, [number]>();
+    await renderWithI18n(sheet({ onSheetHeight }));
+    expect(onSheetHeight).toHaveBeenCalledWith(expect.any(Number));
+    expect(onSheetHeight.mock.lastCall?.[0]).toBeGreaterThan(0);
   });
 });

@@ -1,6 +1,7 @@
 // useHome: get_home once per focus, under the time limit; an answer is ready, a refusal or a throw an error.
 // useHomeBell: the bell's unread count, read again each time Home regains focus (05 M11; B25's note).
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { useHome, useHomeBell } from '../home-queries';
 
 const mockGetHome = jest.fn<Promise<unknown>, [unknown, AbortSignal]>();
@@ -32,7 +33,12 @@ const home = {
 };
 
 describe('useHome', () => {
-  beforeEach(() => mockGetHome.mockReset());
+  beforeEach(() => {
+    mockGetHome.mockReset();
+    // jest's AppState has no subscription to hand back.
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
+  });
+  afterEach(() => jest.restoreAllMocks());
 
   it('reads get_home and answers ready', async () => {
     mockGetHome.mockResolvedValue({ data: home, error: null });
@@ -49,6 +55,100 @@ describe('useHome', () => {
     mockGetHome.mockRejectedValue(new Error('boom'));
     const second = await renderHook(() => useHome());
     await waitFor(() => expect(second.result.current).toEqual({ status: 'error' }));
+  });
+
+  it('reads again when the app returns to the foreground while Home is focused, and stops listening when it loses focus', async () => {
+    let onChange: ((state: string) => void) | undefined;
+    const remove = jest.fn();
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      listener: (state: string) => void,
+    ) => {
+      onChange = listener;
+      return { remove };
+    }) as never);
+    try {
+      mockGetHome.mockResolvedValue({ data: home, error: null });
+      const { result, unmount } = await renderHook(() => useHome());
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(mockGetHome).toHaveBeenCalledTimes(1);
+      await act(() => {
+        onChange?.('background');
+      });
+      expect(mockGetHome).toHaveBeenCalledTimes(1);
+      await act(() => {
+        onChange?.('active');
+      });
+      expect(mockGetHome).toHaveBeenCalledTimes(2);
+      await unmount();
+      expect(remove).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('keeps the loaded Home when a re-read on return to the foreground fails, but a failed read on focus keeps nothing', async () => {
+    let onChange: ((state: string) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      listener: (state: string) => void,
+    ) => {
+      onChange = listener;
+      return { remove: jest.fn() };
+    }) as never);
+    mockGetHome.mockResolvedValueOnce({ data: home, error: null });
+    const { result } = await renderHook(() => useHome());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    // The real client resolves a transport failure as an error answer; a throw is kept too.
+    mockGetHome.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'network', params: {}, hint: null, status: 0 },
+    });
+    await act(() => {
+      onChange?.('active');
+    });
+    expect(mockGetHome).toHaveBeenCalledTimes(2);
+    expect(result.current.status).toBe('ready');
+    mockGetHome.mockRejectedValueOnce(new Error('Network request failed'));
+    await act(() => {
+      onChange?.('active');
+    });
+    expect(result.current.status).toBe('ready');
+    mockGetHome.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'network', params: {}, hint: null, status: 0 },
+    });
+    await act(() => {
+      mockFocusEffect?.();
+    });
+    await waitFor(() => expect(result.current).toEqual({ status: 'error' }));
+  });
+
+  it('a read that a newer one replaced never sets state, even when it fails late', async () => {
+    let onChange: ((state: string) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      listener: (state: string) => void,
+    ) => {
+      onChange = listener;
+      return { remove: jest.fn() };
+    }) as never);
+    let failFirst: (reason: Error) => void = () => undefined;
+    mockGetHome.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        failFirst = reject;
+      }),
+    );
+    mockGetHome.mockReturnValueOnce(new Promise(() => undefined));
+    const { result } = await renderHook(() => useHome());
+    await act(() => {
+      onChange?.('active');
+    });
+    await act(async () => {
+      failFirst(new Error('aborted'));
+      await Promise.resolve();
+    });
+    expect(result.current).toEqual({ status: 'loading' });
   });
 
   it('aborts the read when the page loses focus', async () => {
