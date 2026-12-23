@@ -202,7 +202,7 @@ describe('ResultsRoute (M23 wired)', () => {
     await renderWithI18n(<ResultsRoute />);
     expect(screen.getByText(/No driver matches yet/)).toBeOnTheScreen();
     expect(screen.queryByTestId('find.post.submit')).toBeNull();
-    await fireEvent.press(screen.getByTestId('results.action'));
+    await fireEvent.press(screen.getByTestId('results.action-primary'));
     expect(await screen.findByTestId('find.post.submit')).toBeOnTheScreen();
     expect(screen.getByText('Zouk Mosbeh, main road to CXA North Hill')).toBeOnTheScreen();
   });
@@ -212,7 +212,7 @@ describe('ResultsRoute (M23 wired)', () => {
     mockQuery = { status: 'ready', trips: [FIRST] };
     mockPost.mockResolvedValue({ ok: true, id: 'p', expiresAt: '2026-12-16T05:45:00+00:00' });
     await renderWithI18n(<ResultsRoute />);
-    await fireEvent.press(screen.getByTestId('results.action'));
+    await fireEvent.press(screen.getByTestId('results.action-primary'));
     await fireEvent.changeText(
       await screen.findByLabelText('Note to drivers (optional)'),
       'By the pharmacy.',
@@ -229,7 +229,7 @@ describe('ResultsRoute (M23 wired)', () => {
     mockQuery = { status: 'ready', trips: [FIRST] };
     mockPost.mockResolvedValue({ ok: false, error: { code: 'too_late', params: {} } });
     await renderWithI18n(<ResultsRoute />);
-    await fireEvent.press(screen.getByTestId('results.action'));
+    await fireEvent.press(screen.getByTestId('results.action-primary'));
     await fireEvent.press(await screen.findByTestId('find.post.submit'));
     expect(await screen.findByText('The time to do this has passed.')).toBeOnTheScreen();
     expect(screen.getByTestId('find.post.submit')).toBeOnTheScreen();
@@ -248,7 +248,7 @@ describe('ResultsRoute (M23 wired)', () => {
       error: { code: 'rate_limited', params: { limit: 'pin.max_created_per_day', max: 10 } },
     });
     await renderWithI18n(<ResultsRoute />);
-    await fireEvent.press(screen.getByTestId('results.action'));
+    await fireEvent.press(screen.getByTestId('results.action-primary'));
     await fireEvent.press(await screen.findByTestId('find.post.submit'));
     expect(
       await screen.findByText('You have too many open requests. Remove one in Requests first.'),
