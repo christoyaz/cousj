@@ -114,6 +114,8 @@ begin
 
   if v_days <> 0 then
     perform private.suspend_effects(p_user_id, case when v_ban then 'infinity'::timestamptz else v_until end, v_now);
+    -- 08 §5.8: the member is signed out; the next refresh fails and they sign in again to the restricted state.
+    perform private.end_user_sessions(p_user_id);
   end if;
   if v_ban then
     -- 06 §9.3: staff roles go with the ban (audited as role.revoke); the keyed hash of the identity stays refused at
@@ -154,11 +156,10 @@ begin
     'reports_actioned', v_closed));
 end;
 $$;
-
 revoke all on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) from public, anon, service_role;
 grant execute on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) to authenticated;
 comment on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) is
-  'Warns, suspends or bans a member (06 §9.3, 03 §3.17): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters, never oneself, staff only by an admin; ends what the suspension or ban covers, closes the reports it names, tells the member and the reporters; one audit row. A ban or a suspension locks the admin rows first and checks the actor''s standing again under the lock (one admin stays active). A suspension or a ban may carry the reason category the member is shown (S0-82).';
+  'Warns, suspends or bans a member (06 §9.3, 03 §3.17): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters, never oneself, staff only by an admin; ends what the suspension or ban covers and signs the member out, closes the reports it names, tells the member and the reporters; one audit row. A suspension or a ban may carry the reason category the member is shown (S0-82).';
 
 -- get_my_account_state is replaced whole; only reason_code is new.
 create or replace function public.get_my_account_state() returns jsonb
@@ -219,7 +220,8 @@ begin
     ), '[]'::jsonb),
     'locale', v.locale,
     'accept_invites', v.accept_invites,
-    'deletion_requested_at', v.deletion_requested_at
+    'deletion_requested_at', v.deletion_requested_at,
+    'deletion_due_at', case when v.deletion_requested_at is not null then private.deletion_due_at(v.deletion_requested_at) end
   );
 end;
 $$;
