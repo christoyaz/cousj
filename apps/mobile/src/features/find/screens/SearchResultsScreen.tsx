@@ -187,7 +187,7 @@ export function SearchResultsScreen({
       bar={
         onPostRequest === undefined ? (
           // No action yet: the sheet still clears the bottom inset, as over a bar.
-          <View style={{ height: bottom + theme.space['4'] }} />
+          <View testID="results.sheet-bar-inset" style={{ height: bottom + theme.space['4'] }} />
         ) : (
           <ActionBar
             primary={{ label: t('find.results.postRequest'), onPress: onPostRequest }}

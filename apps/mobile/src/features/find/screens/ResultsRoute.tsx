@@ -2,8 +2,8 @@
 // asked (the find session) once, through useSearchTrips: one search_trips call, read again only by Try again
 // (05 §10). The rows stay in the server's order; each is kept in the find session, so the trip (M26) and its
 // driver's card (M35) open from the row by the trip id. The window shown is the server's time fit, the asked time
-// ± 30 min (03 §4.4). With no search (the app restarted on this page) it goes back to M22. Not built here, waiting:
-// the map and its three-height sheet (B14b, B27), and Post my request (M24, B32): the bar is not drawn until then.
+// ± 30 min (03 §4.4). With no search (the app restarted on this page) it goes back to M22. The map behind the
+// three-height sheet is built (B14b, B27). Not built here, waiting: Post my request (M24, B32): the bar is not drawn until then.
 import type { SearchTrip } from '@cousj/api-client';
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';

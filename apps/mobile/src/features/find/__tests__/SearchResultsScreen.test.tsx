@@ -4,7 +4,9 @@
 // with no result the EmptyState line naming the window and the campus; a failed search the ErrorState; and
 // Post my request in the bar in every state. Fed by props; the people, campus and times are fictitious.
 import BottomSheet from '@gorhom/bottom-sheet';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { useState } from 'react';
 import { renderWithI18n } from '../../../test/render';
 import {
   SearchResultsScreen,
@@ -282,5 +284,53 @@ describe('SearchResultsScreen, the three heights (05 §4.9, S0-66, S0-94; M23)',
     const onSheetHeight = jest.fn<void, [number]>();
     await show({ onSheetHeight });
     expect(onSheetHeight.mock.lastCall?.[0]).toBeGreaterThan(0);
+  });
+
+  it('adds no scroll view of its own around the list: the FlatList is the only scroller (05 §16)', async () => {
+    await show();
+    let node = screen.getByTestId('results.more').parent;
+    while (node !== null && node.props.testID !== 'results.sheet-content') {
+      expect(node.type).not.toBe('RCTScrollView');
+      node = node.parent;
+    }
+    expect(node).not.toBeNull();
+  });
+
+  it('opens at the half height when the answer arrives after the loading rows, and tells the page the new height', async () => {
+    const onSheetHeight = jest.fn<void, [number]>();
+    let arrive: () => void = () => undefined;
+    function Harness() {
+      const [state, set] = useState<SearchResultsScreenProps['state']>({ status: 'loading' });
+      arrive = () => set({ status: 'ready', results: [FIRST, SECOND] });
+      return (
+        <SearchResultsScreen
+          campus={CAMPUS}
+          direction="to_campus"
+          timeWindow={WINDOW}
+          state={state}
+          onSheetHeight={onSheetHeight}
+          {...handlers}
+        />
+      );
+    }
+    await renderWithI18n(<Harness />);
+    expect(openedAt()).toBe(0);
+    const loadingHeight = onSheetHeight.mock.lastCall?.[0] ?? 0;
+    await act(async () => {
+      arrive();
+      await Promise.resolve();
+    });
+    expect(openedAt()).toBe(1);
+    expect(onSheetHeight.mock.lastCall?.[0]).toBeGreaterThan(loadingHeight);
+  });
+
+  it('puts a blank strip in the bar when no action is given, so the sheet clears the bottom inset', async () => {
+    await show({ onPostRequest: undefined });
+    const strip = within(screen.getByTestId('results.sheet-bar')).getByTestId(
+      'results.sheet-bar-inset',
+    );
+    expect(
+      (StyleSheet.flatten(strip.props.style as object) as { height: number }).height,
+    ).toBeGreaterThan(0);
   });
 });
