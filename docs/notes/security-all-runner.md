@@ -4,14 +4,15 @@ B50 part 1: `pnpm security:all` (the reviewer kit of design 08 §25.7, local too
 known-issues register.
 
 The runner runs each tool, keeps its output in `security/reports/<date>/` and writes a summary with the commit and the
-date. It passes only when every check ran and passed. It refuses a Docker on another machine, asks the Supabase CLI
-for the local database only, and turns that CLI's usage reporting off.
+date. It passes only when every check ran in full and passed. It refuses a Docker on another machine, pins the
+address the Supabase CLI connects to, refuses a database that does not hold the branch's migrations, and turns that
+CLI's usage reporting off. zizmor runs its offline audits only, and actionlint needs shellcheck.
 
 As built, against design 09 §4.14: Trivy is not in the run yet (not pinned in `tools/ci/versions.json`), and
 native-guard is left to CI. The run's `README.md` lists everything it does not cover.
 
 The register's five rows are the low findings of the audit of Thu 17 Dec 2026 that are still open, each re-checked on
-the code on Wed 23 Dec 2026, and one risk design 08 §23 already accepts.
+the code on Wed 23 Dec 2026, and one risk design 08 §4.1 already accepts.
 
 ## CHANGELOG
 

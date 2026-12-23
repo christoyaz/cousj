@@ -1,16 +1,24 @@
 // pnpm security:all, the reviewer kit (design 08 §25.7, 09 §4.14; B50 part 1): every local security tool in
 // one command, with each one's output and a summary in security/reports/<date>/ (git-ignored). It runs on the
 // repository and the local stack only: the database commands say --local, and a Docker on another machine is
-// refused. A check that could not run is NOT RUN, and the whole run then fails: nothing is skipped quietly.
-// Usage: pnpm security:all   (the database checks need pnpm dev:up; the tools: node tools/ci/fetch-tool.ts
-// gitleaks actionlint zizmor osv-scanner)
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+// refused, the Supabase CLI's address is pinned, and the database must hold this branch's migrations. A check
+// that could not run, or would run only in part, is NOT RUN, and the whole run then fails.
+// Usage: pnpm security:all   (the database checks need pnpm dev:up and pnpm db:reset; the tools: node
+// tools/ci/fetch-tool.ts gitleaks actionlint zizmor osv-scanner, and shellcheck for actionlint)
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { bounded, type BoundedResult, limitMessage } from '../checks/lib/bounded.ts';
 import { ignoreFiles } from '../checks/gitleaks-branch.ts';
-import { repoRoot } from '../checks/lib/repo.ts';
-import { sharedToolDir, toolsBinDir, toolVersion } from '../ci/fetch-tool.ts';
+import { read, repoRoot } from '../checks/lib/repo.ts';
+import {
+  pinFindings,
+  selectAsset,
+  sharedToolDir,
+  toolsBinDir,
+  toolVersion,
+} from '../ci/fetch-tool.ts';
 import { DB_CONTAINER } from './db.ts';
 
 type Command = [string, ...string[]];
@@ -23,8 +31,10 @@ export interface Step {
   command: Command;
   needs: Needs;
   limitMs: number;
-  /** A downloaded tool that must answer its pinned version before it is run. */
+  /** A downloaded tool: its bytes and its version must be the pinned ones before it is run. */
   pinned?: { tool: string; versionArg: string };
+  /** A Supabase CLI command: it passes only if it names the local database as its target. */
+  namesTarget?: boolean;
 }
 
 export interface Deps {
@@ -33,7 +43,14 @@ export interface Deps {
   write: (file: string, text: string) => void;
   /** Whether a file of the repository exists. */
   exists: (path: string) => boolean;
+  /** The file names in supabase/migrations/. */
+  migrations: () => string[];
+  readBinary: (path: string) => Uint8Array;
+  /** As in tools/ci/versions.json, e.g. linux-x64. */
+  platform: string;
   env: NodeJS.ProcessEnv;
+  /** Folders of this machine, each with the name it is written as in the reports (the pack is handed out). */
+  hide: [string, string][];
   now: Date;
   log: (line: string) => void;
 }
@@ -41,12 +58,26 @@ export interface Deps {
 const MINUTE = 60_000;
 const SUPABASE = 'node_modules/supabase/dist/supabase.js';
 
+/**
+ * What every command starts with. The Supabase CLI's --local follows SUPABASE_SERVICES_HOSTNAME and
+ * SUPABASE_DB_PORT, so both are set here (the port is supabase/config.toml's), and its usage reports are off.
+ */
+export const PINNED_ENV = {
+  SUPABASE_SERVICES_HOSTNAME: '127.0.0.1',
+  SUPABASE_DB_PORT: '54322',
+  SUPABASE_TELEMETRY_DISABLED: '1',
+  DO_NOT_TRACK: '1',
+};
+const LOCAL_TARGET = `Target: local stack (127.0.0.1:${PINNED_ENV.SUPABASE_DB_PORT})`;
+
 const NOT_HERE = [
   'ZAP baseline and API scan, and testssl: they need the staging host.',
   'MobSF: it needs a built APK.',
   'Trivy on the container images: not pinned in tools/ci/versions.json yet.',
   'The pentest subset (design 08 §25.4) and security/demo-attacks.sh: not written yet.',
   'native-guard: it builds the native projects; CI runs it on every pull request.',
+  "zizmor's online audits (they ask GitHub): CI runs them on every pull request and nightly.",
+  'An edited draft migration that keeps its version is not noticed: run pnpm db:reset first.',
   'Custom Semgrep rules beyond those in security/semgrep/rules: not written yet.',
 ];
 
@@ -112,8 +143,8 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
       pinned: { tool: 'actionlint', versionArg: '-version' },
     },
     {
-      name: 'zizmor',
-      command: [tool('zizmor'), '--no-progress', '.github'],
+      name: 'zizmor-offline',
+      command: [tool('zizmor'), '--offline', '--no-progress', '.github'],
       needs: 'none',
       limitMs: 10 * MINUTE,
       pinned: { tool: 'zizmor', versionArg: '--version' },
@@ -130,6 +161,7 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
       command: ['node', SUPABASE, 'test', 'db', '--local'],
       needs: 'stack',
       limitMs: 30 * MINUTE,
+      namesTarget: true,
     },
     script('config-check-db', 'security/config-check.ts', 'stack', '--db'),
     script('matrix-coverage', 'security/matrix-coverage.ts', 'stack'),
@@ -151,6 +183,7 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
       ],
       needs: 'stack',
       limitMs: 10 * MINUTE,
+      namesTarget: true,
     },
     script('db-advisors', 'tools/checks/advisors.ts', 'stack'),
   ];
@@ -233,8 +266,48 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
   const commit = changes === '' ? sha : `${sha}, with uncommitted changes`;
   const day = localDay(deps.now);
 
+  const write = (file: string, text: string): void => {
+    let clean = text;
+    for (const [folder, name] of deps.hide) {
+      for (const form of [folder, folder.replaceAll('\\', '/')]) {
+        clean = clean.replaceAll(form, name);
+      }
+    }
+    deps.write(`${day}/${file}`, clean);
+  };
+
+  /** Why the local database is not this branch's, or undefined when it holds the same migrations. */
+  const drift = async (): Promise<string | undefined> => {
+    const applied = await probe(
+      'docker',
+      'exec',
+      DB_CONTAINER,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-qAt',
+      '-c',
+      'select version from supabase_migrations.schema_migrations',
+    );
+    if (applied === undefined) return 'Its applied migrations cannot be read: pnpm db:reset.';
+    const inDatabase = new Set(applied.split(/\s+/).filter(Boolean));
+    const onBranch = new Set(
+      deps
+        .migrations()
+        .filter((file) => file.endsWith('.sql'))
+        .map((file) => file.split('_')[0] ?? ''),
+    );
+    const missing = [...onBranch].filter((version) => !inDatabase.has(version)).length;
+    const extra = [...inDatabase].filter((version) => !onBranch.has(version)).length;
+    if (missing === 0 && extra === 0) return undefined;
+    return `The local database does not match supabase/migrations (${String(missing)} not applied, ${String(extra)} not on this branch): pnpm db:reset.`;
+  };
+  const stale = stack ? await drift() : undefined;
+
   const rows: Row[] = [];
-  deps.write(`${day}/README.md`, summary(day, commit, 'INCOMPLETE (the run has not ended)', rows));
+  write('README.md', summary(day, commit, 'INCOMPLETE (the run has not ended)', rows));
 
   /** Why a check cannot be run, or why it fails without running. */
   const blocked = async (step: Step): Promise<[Result, string] | undefined> => {
@@ -242,9 +315,27 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
     if (step.needs === 'stack' && !stack) {
       return ['NOT RUN', 'The local stack is not running: pnpm dev:up.'];
     }
+    if (step.needs === 'stack' && stale !== undefined) return ['NOT RUN', stale];
+    if (step.name === 'actionlint' && (await probe('shellcheck', '--version')) === undefined) {
+      return [
+        'NOT RUN',
+        'shellcheck is needed: without it actionlint skips the run: scripts and says nothing.',
+      ];
+    }
     if (step.pinned !== undefined) {
       const { tool, versionArg } = step.pinned;
       const version = toolVersion(tool);
+      const asset = selectAsset(JSON.parse(read('tools/ci/versions.json')), tool, deps.platform);
+      const [wrong] = pinFindings(
+        tool,
+        step.command[0],
+        deps.readBinary,
+        asset,
+        deps.platform,
+        undefined,
+        sharedToolDir(tool, version, deps.env),
+      );
+      if (wrong !== undefined) return ['NOT RUN', wrong];
       const answer = await probe(step.command[0], versionArg);
       const first = answer?.split(/\r?\n/)[0]?.split(' ').at(-1);
       if (first !== version) {
@@ -271,26 +362,28 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
     let result: Result;
     if (reason !== undefined) {
       result = reason[0];
-      deps.write(`${day}/${file}`, `${head}${reason[1]}\n`);
+      write(file, `${head}${reason[1]}\n`);
     } else {
       deps.log(`security:all: ${step.name}…`);
       const label = `security:all: ${step.name}`;
       const ran = await deps.exec(step.command, step.limitMs, label);
       result = ran.status === 0 && !ran.timedOut ? 'passed' : 'FAILED';
-      const end = ran.timedOut
+      let end = ran.timedOut
         ? limitMessage(label, step.limitMs)
         : (ran.error?.message ?? `exit ${String(ran.status)}`);
-      deps.write(
-        `${day}/${file}`,
-        stripVTControlCharacters(`${head}${ran.stdout}${ran.stderr}\n${end}\n`),
-      );
+      const output = stripVTControlCharacters(`${ran.stdout}${ran.stderr}`);
+      if (step.namesTarget === true && result === 'passed' && !output.includes(LOCAL_TARGET)) {
+        result = 'FAILED';
+        end = `${end}\nRefused: the output does not say "${LOCAL_TARGET}", so what it checked is unknown.`;
+      }
+      write(file, `${head}${output}\n${end}\n`);
     }
     deps.log(`security:all: ${step.name}: ${result}`);
     rows.push({ name: step.name, result, file });
   }
 
   const passed = rows.every((row) => row.result === 'passed');
-  deps.write(`${day}/README.md`, summary(day, commit, passed ? 'PASSED' : 'FAILED', rows));
+  write('README.md', summary(day, commit, passed ? 'PASSED' : 'FAILED', rows));
   deps.log(`security:all: ${passed ? 'PASSED' : 'FAILED'}; see security/reports/${day}/README.md`);
   return passed ? 0 : 1;
 }
@@ -309,15 +402,20 @@ async function main(): Promise<void> {
       writeFileSync(join(reports, file), text);
     },
     exists: (path) => existsSync(join(repoRoot, path)),
+    migrations: () => readdirSync(join(repoRoot, 'supabase', 'migrations')),
+    readBinary: (path) => readFileSync(path),
+    platform: `${process.platform}-${process.arch}`,
     env: process.env,
+    hide: [
+      [repoRoot.replace(/[\\/]$/, ''), '<repo>'],
+      [homedir(), '<home>'],
+    ],
     now: new Date(),
     log: (line) => {
       console.log(line);
     },
   };
-  // The Supabase CLI sends usage figures by default: a security run talks to no vendor.
-  process.env['DO_NOT_TRACK'] = '1';
-  process.env['SUPABASE_TELEMETRY_DISABLED'] = '1';
+  Object.assign(process.env, PINNED_ENV);
   const tool = (name: string): string => toolPath(name, process.platform, process.env, existsSync);
   const pnpm = pnpmCommand(process.env['npm_execpath'], 'node');
   process.exitCode = await run(deps, steps(pnpm, tool));
