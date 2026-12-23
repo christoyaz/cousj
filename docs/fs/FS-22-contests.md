@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at c746a93.
+
+- A contest exists: a member contested a mark, two claims conflicted, or a trip was interrupted ([FS-14](FS-14-trip-day.md)).
+- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
+- Pages: `apps/console/src/pages/contests/`. The console has `/login` and `/auth/callback`, but no `/mfa` page and no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so with the second factor required nobody can finish signing in through the UI. These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,20 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+1. Staff get `staff.contest_new`.
+2. Queue (`admin_list_disputes`): open by default, oldest first, filters by subject, status and decision; overdue rows are flagged.
+3. Detail (`admin_get_dispute`, audited): the timeline with each event's source and server time, evidence as buckets (never a coordinate), the reason and note, each side's 12-month history, related contests.
+4. Decide (`admin_resolve_dispute`) with a reason and an optional message:
+
+| Subject | Decisions | Booking ends as |
+| --- | --- | --- |
+| Passenger or driver no-show | uphold, void | the claimed state, or completed or cancelled by system |
+| Conflicting claims | passenger absent, driver absent, both void | no-show, driver no-show, or completed or cancelled |
+| Interrupted trip | uphold, void | completed or cancelled by system |
+| Late arrival (trip-level, driver) | uphold, void | none |
+| Payment | none until X6 | |
+
+5. The marks are confirmed or voided together with the decision. Parties get `contest.resolved` (a late-arrival decision tells the driver).
 
 <!-- /hand:flows -->
 
@@ -35,7 +52,15 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Setting | Default |
+| --- | --- | --- |
+| Time a member has to contest | `contest.window` | 1440 min |
+| Target age before a contest is overdue | `moderation.contest_target_h` | 120 h, a fallback in SQL: no migration creates the setting |
+
+- A staff member who is a party to the trip does not see the contest and cannot decide it.
+- No money moves: the driver amount field is refused until X6.
+- A completion through a decision can earn the Verified mark.
+- The legal hold on the conversation ends with the decision unless a report names it.
 
 <!-- /hand:rules -->
 
@@ -43,7 +68,14 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+```mermaid
+stateDiagram-v2
+  [*] --> open
+  open --> decided
+  open --> withdrawn
+```
+
+The member side of `withdrawn` has a function (`withdraw_contest`) and no screen.
 
 <!-- /hand:states -->
 
@@ -59,6 +91,17 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `forbidden` | Not staff, or not the role needed |
+| `mfa_required` | No second factor on the session |
+| `reauth_required` | The single sign-on is too old |
+| `not_found` | Unknown contest, or the caller is a party to it (read) |
+| `self_action_forbidden` | Deciding a contest one is a party to |
+| `invalid_state` | Already decided or withdrawn |
+| `invalid_input` | Decision, booking state or marks that do not fit the subject |
+| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text |
+
+No rate limit applies. Decisions are idempotent on a client request id.
 
 <!-- /hand:errors -->

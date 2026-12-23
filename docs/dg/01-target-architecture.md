@@ -26,7 +26,7 @@ Three of the design's principles (design 01 §1) shape the deployment: TLS on ev
 
 ## What runs on the host
 
-The stack is Docker Compose. `infra/compose/docker-compose.cousj.yml` puts our services around the vendored upstream Supabase self-hosting files (`infra/supabase-docker`, pinned by commit). Each container image is pinned by digest in `infra/compose/images.lock`; chapter 11, a stub at this draft's date, is where changing one will be covered. Services are grouped in **profiles**, and `COMPOSE_PROFILES` in the host's environment file chooses which run.
+The stack is Docker Compose. `infra/compose/docker-compose.cousj.yml` puts our services around the vendored upstream Supabase self-hosting files (`infra/supabase-docker`, pinned by commit). Each container image is pinned by digest in `infra/compose/images.lock`; chapter 11, drafted since, is where changing one will be covered. Services are grouped in **profiles**, and `COMPOSE_PROFILES` in the host's environment file chooses which run.
 
 | Profile   | Services                                                                               | Role                                                                                                                                |
 | --------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -38,7 +38,7 @@ The stack is Docker Compose. `infra/compose/docker-compose.cousj.yml` puts our s
 
 Staging runs `core,pooler,studio,edge,idp-dev` (`infra/compose/staging.plain.env`). A production host runs `core` and `edge`, with the `pooler` and `studio` as STI chooses (UNVERIFIED: no production profile list has been run).
 
-Not in the stack, although the design lists them: the routing service (OSRM: the `infra/osrm` folder holds only a README, and with `OSRM_URL` unset every price quote is the straight-line estimate of design 04 §3.7), a test WAF (`waf` profile, B50a), a fictitious wallet partner (`mockwallet`, extra 6), an error-tracking server (none by decision of 15 Dec 2026) and an optional uptime monitor. The map files come from a build that the repository does not schedule yet (the design plans a quarterly refresh; the monthly one is the routing graph's): `deploy.sh` can receive them over the deploy key, and Caddy serves them (chapter 07).
+The routing service (`osrm`, profile `routing`) is in the compose file but **off**: its road graph is built off the host (`pnpm osrm:build`), sending it to the host is NOT BUILT, and with `OSRM_URL` empty (as in `staging.plain.env`) every price quote is the straight-line estimate of design 04 §3.7. Not in the stack, although the design lists them: a test WAF (`waf` profile, B50a), a fictitious wallet partner (`mockwallet`, extra 6), an error-tracking server (none by decision of 15 Dec 2026) and an optional uptime monitor. The map files come from a build that the repository does not schedule yet (the design plans a quarterly refresh; the monthly one is the routing graph's): `deploy.sh` can receive them over the deploy key, and Caddy serves them (chapter 07).
 
 Beside the containers, the host has: the release folders (`/opt/cousj/releases/<commit>`, five kept), the host scripts (`/opt/cousj/bin`, chapter 06b), the root-only environment file `/opt/cousj/.env` (chapter 03), the data folder (`/opt/cousj/data`: the database, the storage files, the console) and the backups (chapter 09). Chapter 02 builds that layout.
 

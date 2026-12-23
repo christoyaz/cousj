@@ -334,3 +334,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_delete_holiday_p_id uuid, p_reason text
     reason: deletes a calendar row (06 §9.8, §10); it begins with private.require_staff('admin') (a live admin, aal2 MFA, recent SSO), takes a reason of 10 to 500 characters and writes one calendar.delete audit row, proved by supabase/tests/database/80-admin-holidays.test.sql (B44)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_request_account_deletion_
+    reason: by design (03 §3.18, §4.10; 08 §20.11), the member asks to delete their own account; it takes no member id (auth.uid() only), needs a fresh sign-in (assert_recent_sso, reauth_required), refuses an account already being deleted (account_inactive), ends only the caller's own seats, trips, requests, pins and series, signs the caller out and audits account.deletion_requested, proved by supabase/tests/database/80-account-deletion-request.test.sql (B43)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_deletion_blockers_
+    reason: by design (03 §4.10), the member reads what stands in the way of their own deletion; it reads only auth.uid()'s trips, seats and disputes, returns ids and an action word (no name, no text) and refuses an account being deleted, proved by supabase/tests/database/80-account-deletion-request.test.sql (B43)

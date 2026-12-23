@@ -19,7 +19,9 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- The person has an account at the configured identity provider. The app reads which one from the public setting `auth.provider` (`keycloak` for the test login server, `azure` for Microsoft Entra).
+- The server's allow-lists accept the provider, the tenant id and the e-mail domain. These are database parameters (`app.auth_allowed_providers`, `app.auth_allowed_tids`, `app.auth_allowed_email_domains`), not `app_settings` keys.
+- Nothing about a real USJ Entra sign-in is verified: only the test login server is exercised by the repository's tests.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +29,22 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Main flow (screens M01 to M03; `apps/mobile/src/features/auth/sign-in.ts`):
+
+1. At start the boot gate reads `get_public_config()` and, with a session, `get_my_account_state()` (`apps/mobile/src/features/boot/`).
+2. M02 opens the provider in the system browser (never a web view), with PKCE, scopes `openid profile email` and `prompt=select_account`.
+3. The callback is exchanged once for a session. The provider's own tokens are dropped from it.
+4. At the first sign-in the access-token hook creates the profile and the private identity link, with first and last name and a member role (stored for console totals, never shown).
+5. A member who has not finished first run goes to it (FS-02); otherwise to Home.
+
+Alternative flows:
+
+- The browser is closed or cancelled: back to M02 (`auth.cancelled`).
+- A hook refuses the account: one generic refusal (`not_eligible`), with no reason.
+- Offline at start: the boot routes on the cached account state.
+- The build is older than `app.min_version`, or `app.maintenance` is on: M10, update required or maintenance.
+- Suspended or banned member: M09 (restricted).
+- Sign out ends live sharing, removes the realtime channels and the push token, then ends the session (`features/auth/sign-out-here.ts`). On the test login server the provider's own session stays open: a function that also opens its logout page exists, but no screen calls it yet (B08b).
 
 <!-- /hand:flows -->
 
@@ -35,7 +52,21 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Source |
+| --- | --- |
+| Before an account is created: allowed provider, one identity, allowed tenant, a valid object id, account type 0, allowed e-mail domain, verified domain (`xms_edov`), identity not already linked | hook `private.hook_before_user_created` (`supabase/migrations/20261112090000_b09_identity_roles_hooks.sql`) |
+| At every token: exactly one identity, same provider, tenant and object id as the link | `private.hook_custom_access_token` (same file) |
+| A session older than 30 days must sign in again (a constant in the hook) | same hook |
+| An account being deleted gets no token | same hook |
+| Access token lifetime 3600 s, refresh tokens rotate | `supabase/config.toml` |
+
+| `app_settings` key | Default | Use |
+| --- | --- | --- |
+| `auth.provider` | `keycloak` | which provider the app opens |
+| `app.min_version` | `0.0.0` for Android and iOS | forced update |
+| `app.maintenance` | `false` | maintenance page |
+
+The card lists `auth.max_session_age` and `auth.badge_groups`: neither key exists in the migrations. The 30-day limit is fixed in the hook, and the role comes from the provider's `roles` claim or the e-mail domain.
 
 <!-- /hand:rules -->
 
@@ -43,7 +74,17 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+```mermaid
+stateDiagram-v2
+  [*] --> SignedOut
+  SignedOut --> Onboarding: signed in, first run open
+  SignedOut --> Active: signed in, first run done
+  SignedOut --> SignedOut: refused or cancelled
+  Onboarding --> Active: first run done
+  Active --> Restricted: suspended or banned
+  Restricted --> Active: suspension over or lifted
+  Active --> SignedOut: sign out, session over 30 days
+```
 
 <!-- /hand:states -->
 
@@ -59,6 +100,13 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `not_eligible` | a hook refuses the account (HTTP 403) |
+| `reauth_required` | the session is older than 30 days (HTTP 401) |
+| `account_inactive` | the account is being deleted |
+| `auth.cancelled`, `network`, `unknown` | app-side outcomes of the browser flow and the code exchange |
+
+CoUSJ adds no sign-in rate limit of its own; the auth server's limits are in `supabase/config.toml`. Tests: `supabase/tests/hooks/`, `apps/mobile/src/features/auth/__tests__/`, `apps/mobile/src/features/boot/__tests__/`.
 
 <!-- /hand:errors -->

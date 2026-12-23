@@ -3,8 +3,9 @@
 // campus to the same point on the same day, the time empty (form.ts's returnTripForm). A weekly trip says so; its
 // Done opens its first trip, or My trips when its series has no date inside the horizon yet (B29). Find passengers
 // now opens M28 (B32 M28-P5) on top of the trip's page, so its Back lands there; a series with no trip yet has no
-// such button. The notifications sheet over this page waits for B25.
+// such button. The notifications sheet (S0-78) comes over this page when the phone was never asked (B25).
 import { useRouter } from 'expo-router';
+import { NotificationsPromptHost } from '../../notifications/NotificationsPromptHost';
 import { returnTripForm } from '../form';
 import { usePublishDraft } from '../PublishDraftProvider';
 import { PublishedScreen } from './PublishedScreen';
@@ -19,25 +20,28 @@ export function PublishDoneRoute() {
       ? (campuses.campuses.find(({ id }) => id === form.campusId)?.short_name ?? '')
       : '';
   return (
-    <PublishedScreen
-      day={form.day}
-      direction={form.direction}
-      campus={campus}
-      repeat={form.repeat}
-      onFindPassengers={
-        tripId === null
-          ? undefined
-          : () => {
-              router.replace(`/trip/${tripId}`);
-              router.push({ pathname: '/trip/[tripId]/passengers', params: { tripId } });
-            }
-      }
-      onAddReturn={() => {
-        dispatch({ type: 'replace', form: returnTripForm(form) });
-        setPublished(null);
-        router.replace('/publish');
-      }}
-      onDone={() => router.replace(tripId === null ? '/trips' : `/trip/${tripId}`)}
-    />
+    <>
+      <PublishedScreen
+        day={form.day}
+        direction={form.direction}
+        campus={campus}
+        repeat={form.repeat}
+        onFindPassengers={
+          tripId === null
+            ? undefined
+            : () => {
+                router.replace(`/trip/${tripId}`);
+                router.push({ pathname: '/trip/[tripId]/passengers', params: { tripId } });
+              }
+        }
+        onAddReturn={() => {
+          dispatch({ type: 'replace', form: returnTripForm(form) });
+          setPublished(null);
+          router.replace('/publish');
+        }}
+        onDone={() => router.replace(tripId === null ? '/trips' : `/trip/${tripId}`)}
+      />
+      <NotificationsPromptHost show context="publish" />
+    </>
   );
 }

@@ -1,6 +1,6 @@
 # 05 · Load the demo data
 
-> Sources: design 02 §14 (seed data design); `supabase/seed.sql`, `supabase/seed/local-placeholders.sql`, `supabase/seed/demo*.json`, `packages/test-fixtures/personas.json`, `tools/seed/demo-reset.ts`, `tools/seed/seed*.ts`, `tools/keycloak/realm.ts`, `infra/keycloak/personas.example.md`, the root `package.json` script `demo:reset`, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete).
+> Sources: design 02 §14 (seed data design); `supabase/seed.sql`, `supabase/seed/local-placeholders.sql`, `supabase/seed/demo*.json`, `packages/test-fixtures/personas.json`, `tools/seed/demo-reset.ts`, `tools/seed/seed*.ts`, `tools/keycloak/realm.ts`, `infra/keycloak/personas.example.md`, the root `package.json` script `demo:reset`, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete). Updated Wed 23 Dec 2026 against `main`.
 
 **Draft status.** Written from the scripts and the seed files. `pnpm demo:reset` was **not run** for this chapter: no timing and no row count below comes from a run. A count read from a data file says so; where a statement depends on a run, it says UNVERIFIED.
 
@@ -11,7 +11,7 @@
 | Reference | `pnpm db:reset` (and so `pnpm demo:reset`), from `supabase/config.toml`                    | the migration `supabase/migrations/20261222160000_b23_reference_rows.sql`: the 9 campuses and the holiday calendar 2026-27 (17 rows), on every host (`supabase/seed.sql` holds no rows now). `supabase/seed/local-placeholders.sql`: a **placeholder** live-location notice, local stack only, so a driver can publish. No person, no trip. |
 | Demo      | `pnpm demo:reset --target local` (chapter 5.3), from `tools/seed/seed.ts` and its siblings | The fictitious members, their identities, trips, requests, seats, chats, weekly series and a few reports. Local stack only.                                                                                                                                                                                                                 |
 
-The app's settings (`app_settings`) are not in `seed.sql`: the migrations insert them (so do the campuses and holidays now). Design 02 §14.1 also lists faculties, about 50 places, vehicle models, pricing settings and the fuel table in the reference layer. **NOT BUILT in the seed:** the reference-rows migration carries campuses and holidays only; the `faculties` and `places` tables exist but nothing fills them, and the `vehicle_models`, `pricing_settings` and wallet tables are not in the migrations yet (the steps that add them will add their rows).
+The app's settings (`app_settings`) are not in `seed.sql`: the migrations insert them (so do the campuses and holidays now). Design 02 §14.1 also lists faculties, about 50 places, vehicle models, pricing settings and the fuel table in the reference layer. **NOT BUILT in the reference layer:** the reference-rows migration carries campuses and holidays only. The demo layer adds 21 common spots (`places`, from `supabase/seed/demo.json`), which the staging wipe keeps; nothing fills `faculties`, and the `vehicle_models`, `pricing_settings` and wallet tables are not in the migrations yet (the steps that add them will add their rows).
 
 Every person, e-mail address and plate in the demo layer is fictitious (design 02 §14.2): e-mails end in the reserved `.test` domain, and no phone number exists.
 
@@ -51,6 +51,8 @@ pnpm demo:reset --target local
 
 `--target local` is required. Any other target is refused before anything runs: `staging` answers that its reset is a script on the staging host (`infra/scripts/demo-reset.sh`, run by the student: `docs/runbooks/demo-reset.md`), every other value is refused (the demo seed never leaves local and staging), and a missing or repeated `--target` is refused too.
 
+**Staging** has the same data through `sudo /opt/cousj/bin/demo-reset.sh` (`check` first, then `reset`): it wipes the members' data and reloads the demo layer in one transaction, stops the sign-in and API services while it does, and empties the export files (`infra/scripts/demo-reset.sh`; steps in `docs/runbooks/demo-reset.md`, which records no run on the host yet). It refuses any host whose `APP_ENV` is not `staging`.
+
 The script does four things in order and stops at the first failure, each step with a time limit (5 minutes for the database reset, 3 for each of the two set-up steps, 2 for the demo load):
 
 1. `supabase db reset --local`: **drops the local database and rebuilds it** from the migrations, then loads the reference layer of section 5.1. Everything you had in the local database is gone, including accounts made by signing in.
@@ -80,7 +82,7 @@ What the seed files contain (read from `supabase/seed/*.json`, not counted in a 
 
 A quick check once the seed is loaded: open Studio (`http://127.0.0.1:54323`, local only), table `profiles`, and expect 40 rows; table `trips` should hold at least the 22 above. These two numbers come from the seed code, not from a run.
 
-**Where it differs from design 02 §14.3 and §14.4, NOT BUILT yet:** the design describes about 60 trips, 8 series, cars (Karim's Kia Picanto and 15 others), places with precomputed routes, wallet accounts, ratings and notifications. The seed loads none of the cars, wallet, ratings or places, and has fewer trips and series. A search in the app therefore works on the 22 trips and the series trips; a screen that needs a car or a wallet shows its empty state. The lanes that own those tables add their rows to the seed when they land (B104 later extends the demo data).
+**Where it differs from design 02 §14.3 and §14.4, NOT BUILT yet:** the design describes about 60 trips, 8 series, cars (Karim's Kia Picanto and 15 others), places with precomputed routes, wallet accounts, ratings and notifications. The seed loads no cars, wallet accounts or ratings, has 21 common spots with no precomputed routes, and has fewer trips and series. A search in the app therefore works on the 22 trips and the series trips; a screen that needs a car or a wallet shows its empty state. The lanes that own those tables add their rows to the seed when they land (B104 later extends the demo data).
 
 ## 5.6 Start over
 
