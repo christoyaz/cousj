@@ -355,7 +355,18 @@ export interface TripSeries {
   status: 'active' | 'paused' | 'ended';
   /** The series' version, which update_trip_series takes. */
   editSeq: number;
+  /** What the weekly trip makes: Beirut "HH:MM" clock times (no promise from a campus), the seats, the note. */
+  departureTime: string;
+  latestArrivalTime: string | null;
+  seatsTotal: number;
+  notes: string | null;
 }
+
+/** A Postgres `time`, read to the minute. */
+const clockTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d(:\d\d)?$/)
+  .transform((time) => time.slice(0, 5));
 
 const tripSeries = z.object({
   series: z
@@ -364,6 +375,10 @@ const tripSeries = z.object({
       weekdays: z.array(z.number().int().min(1).max(7)).min(1),
       status: z.enum(['active', 'paused', 'ended']),
       edit_seq: z.number().int().positive(),
+      local_departure_time: clockTime,
+      local_latest_arrival_time: clockTime.nullable(),
+      seats_total: z.number().int().min(1).max(4),
+      notes: z.string().nullable(),
     })
     .nullable(),
 });
@@ -374,8 +389,18 @@ export function parseTripSeries(answer: unknown): { series: TripSeries | null } 
   if (!parsed.success) return null;
   const { series } = parsed.data[0];
   if (series === null) return { series: null };
-  const { edit_seq: editSeq, ...rest } = series;
-  return { series: { ...rest, editSeq } };
+  return {
+    series: {
+      id: series.id,
+      weekdays: series.weekdays,
+      status: series.status,
+      editSeq: series.edit_seq,
+      departureTime: series.local_departure_time,
+      latestArrivalTime: series.local_latest_arrival_time,
+      seatsTotal: series.seats_total,
+      notes: series.notes,
+    },
+  };
 }
 
 const seriesUpdated = z.object({ series_id: z.uuid(), edit_seq: z.number().int().positive() });

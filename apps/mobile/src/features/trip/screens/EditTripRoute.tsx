@@ -14,7 +14,7 @@
 // or no longer scheduled) says so, with Back. On a weekly trip the page starts with the scope (S0-111): "Only Mon
 // 5 Jan", or "Every Monday", which sends the change to the series (update_trip_series) just before this trip's own
 // update_trip; a series refused leaves the trip alone, and the version it answers is kept for a second Save.
-import type { DriverTrip } from '@cousj/api-client';
+import type { DriverTrip, SeriesPatch, TripSeries } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -51,6 +51,11 @@ import { EditScope, type EditScopeValue } from './EditScope';
 
 const REF = 'M30';
 
+/** The snackbar's sentence: a refusal, or what happened to the weekly trip. */
+type Notice =
+  | ErrorText
+  | { key: 'trip.edit.scope.series.gone' | 'trip.edit.scope.series.changed'; params?: undefined };
+
 interface Form {
   /** The trip version the form was filled from. */
   editSeq: number;
@@ -85,13 +90,19 @@ function patchOf(trip: DriverTrip, form: Form): EditPatch {
   };
 }
 
-/** "Every Monday": the same changes as the series keeps them, its times as the Beirut clock times typed. */
-function seriesPatchOf(patch: EditPatch, form: Form) {
+/**
+ * "Every Monday": what the page shows against what the series makes, so this day's own differences go to every week
+ * too. Times are the Beirut clock times on screen.
+ */
+function seriesPatchOf(series: TripSeries, form: Form): SeriesPatch {
+  const note = form.note.trim();
   return {
-    ...(patch.seatsTotal === undefined ? {} : { seatsTotal: patch.seatsTotal }),
-    ...(patch.notes === undefined ? {} : { notes: patch.notes }),
-    ...(patch.departureAt === undefined ? {} : { departureTime: form.leaveAt }),
-    ...(patch.latestArrivalAt === undefined ? {} : { latestArrivalTime: form.arriveBy }),
+    ...(form.seats === series.seatsTotal ? {} : { seatsTotal: form.seats }),
+    ...(note === (series.notes ?? '') ? {} : { notes: note === '' ? null : note }),
+    ...(form.leaveAt === series.departureTime ? {} : { departureTime: form.leaveAt }),
+    ...(form.arriveBy === '' || form.arriveBy === series.latestArrivalTime
+      ? {}
+      : { latestArrivalTime: form.arriveBy }),
   };
 }
 
@@ -193,12 +204,20 @@ export function EditTripRoute() {
   const editQuote = useEditQuote();
   const saveSeries = useUpdateSeries();
   const [seriesAttempt, setSeriesAttempt] = useState(0);
-  const series = useTripSeries(tripId, true, seriesAttempt);
+  const read = useTripSeries(tripId, true, seriesAttempt);
+  // The last series read stays while it is read again, so the choice never disappears under the driver's finger.
+  const [kept, setKept] = useState<TripSeries | null>(null);
+  if (read !== null && read !== kept) setKept(read);
   const [scope, setScope] = useState<EditScopeValue>('occurrence');
-  // The series' version after a save here, until it is read again.
-  const [savedSeries, setSavedSeries] = useState<{ attempt: number; editSeq: number } | null>(null);
+  // The series as a save here left it, until it is read again.
+  const [savedSeries, setSavedSeries] = useState<{ attempt: number; series: TripSeries } | null>(
+    null,
+  );
+  const series = savedSeries?.attempt === seriesAttempt ? savedSeries.series : (read ?? kept);
   const [form, setForm] = useState<Form | null>(null);
-  const [notice, setNotice] = useState<ErrorText | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  // The series was written and then this day was refused: the snackbar has to say both.
+  const [seriesKept, setSeriesKept] = useState(false);
   const [late, setLate] = useState<LateRisk | null>(null);
 
   const trip =
@@ -248,7 +267,7 @@ export function EditTripRoute() {
 
   const booked = trip.seatsTotal - trip.seatsLeft;
   const patch = patchOf(trip, shown);
-  const changed = Object.keys(patch).length > 0;
+  const tripChanged = Object.keys(patch).length > 0;
   const seatsLabel = t('trip.edit.seats');
   const end =
     trip.stops.find(
@@ -264,6 +283,9 @@ export function EditTripRoute() {
   const busy = save.submitting || saveSeries.submitting || editQuote.quoting;
   const weekdays = formatWeekdays(series?.weekdays ?? null);
   const weekly = series !== null && series.status !== 'ended' && weekdays !== null ? series : null;
+  const seriesPatch =
+    scope === 'series' && weekly !== null ? seriesPatchOf(weekly, shown) : ({} as SeriesPatch);
+  const changed = tripChanged || Object.keys(seriesPatch).length > 0;
   // What was quoted is what is sent: while a quote or an update is out, the fields do not take a change.
   const edit = (next: Form) => {
     if (!busy) setForm(next);
@@ -273,27 +295,50 @@ export function EditTripRoute() {
     if (STALE.has(code)) refetch();
   };
 
-  /** The series first, when every week is chosen. True when this trip may be sent. */
-  const sendSeries = async (): Promise<boolean> => {
-    if (weekly === null || scope !== 'series') return true;
+  /**
+   * The series first, when every week is chosen. Null: this trip must not be sent. Else whether the series was
+   * written, which a refusal of the trip then has to say.
+   */
+  const sendSeries = async (): Promise<{ wrote: boolean } | null> => {
+    if (scope !== 'series') return { wrote: false };
+    if (weekly === null) {
+      // The series ended or could not be read again: never save this day alone in its place.
+      setScope('occurrence');
+      setNotice({ key: 'trip.edit.scope.series.gone' });
+      return null;
+    }
+    if (Object.keys(seriesPatch).length === 0) return { wrote: false };
     const result = await saveSeries.update({
       seriesId: weekly.id,
-      expectedEditSeq:
-        savedSeries?.attempt === seriesAttempt ? savedSeries.editSeq : weekly.editSeq,
-      patch: seriesPatchOf(patch, shown),
+      expectedEditSeq: weekly.editSeq,
+      patch: seriesPatch,
     });
-    if (result === null) return false;
+    if (result === null) return null;
     if (result.ok) {
-      setSavedSeries({ attempt: seriesAttempt, editSeq: result.editSeq });
-      return true;
+      const { notes, latestArrivalTime, ...rest } = seriesPatch;
+      setSavedSeries({
+        attempt: seriesAttempt,
+        series: {
+          ...weekly,
+          ...rest,
+          ...(notes === undefined ? {} : { notes }),
+          ...(latestArrivalTime === undefined ? {} : { latestArrivalTime }),
+          editSeq: result.editSeq,
+        },
+      });
+      return { wrote: true };
     }
     if (STALE.has(result.error.code)) setSeriesAttempt((count) => count + 1);
-    setNotice(errorText(result.error, REF));
-    return false;
+    setNotice(
+      result.error.code === 'version_conflict'
+        ? { key: 'trip.edit.scope.series.changed' }
+        : errorText(result.error, REF),
+    );
+    return null;
   };
 
   /** update_trip with what changed; a refusal is told, a stale trip is read again, an update goes back. */
-  const sendTrip = (quoteId: string | undefined, ackLateRisk: boolean) =>
+  const sendTrip = (quoteId: string | undefined, ackLateRisk: boolean, seriesWritten: boolean) =>
     save
       .update({
         tripId: trip.id,
@@ -309,14 +354,24 @@ export function EditTripRoute() {
           return;
         }
         stale(result.error.code);
+        setSeriesKept(seriesWritten);
         setNotice(errorText(result.error, REF));
       });
   const send = (quoteId: string | undefined, ackLateRisk: boolean) =>
-    sendSeries().then((go) => (go ? sendTrip(quoteId, ackLateRisk) : undefined));
+    sendSeries().then((sent) => {
+      if (sent === null) return undefined;
+      // Every week may differ from the series while this day already has the values: nothing more to write.
+      if (!tripChanged) {
+        back();
+        return undefined;
+      }
+      return sendTrip(quoteId, ackLateRisk, sent.wrote);
+    });
 
   const onSave = () => {
     if (!changed) return;
     setNotice(null);
+    setSeriesKept(false);
     if (!timeChanged) {
       void send(undefined, false);
       return;
@@ -467,7 +522,13 @@ export function EditTripRoute() {
       >
         <AppSnackbar
           visible={notice !== null}
-          message={notice === null ? '' : t(notice.key, notice.params)}
+          message={
+            notice === null
+              ? ''
+              : seriesKept
+                ? t('trip.edit.scope.series.kept', { reason: t(notice.key, notice.params ?? {}) })
+                : t(notice.key, notice.params ?? {})
+          }
           onDismiss={() => setNotice(null)}
           testID="trip.edit.refusal"
         />

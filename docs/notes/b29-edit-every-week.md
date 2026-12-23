@@ -16,6 +16,6 @@
 
 ## decisions-log
 
-| Date            | Id             | Decision                                                                                                                                                                                                | Recorded in full |
-| --------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Wed 23 Dec 2026 | B29-EDIT-EVERY | "Every Monday" saves the series' times, seats and note, then this day with update_trip. Other days already made keep theirs, and the page says so. The series goes first, so a refusal changes nothing. | design 05 M30    |
+| Date            | Id             | Decision                                                                                                                                                                                                                                                           | Recorded in full |
+| --------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Wed 23 Dec 2026 | B29-EDIT-EVERY | "Every Monday" saves the series' times, seats and note, then this day with update_trip. Other days already made keep theirs, and the page says so. The series goes first: refused, nothing changes; if this day is then refused, the page says the weeks are kept. | design 05 M30    |

@@ -156,7 +156,9 @@ export async function getTripSeries(
 ): Promise<RpcResult<{ series: TripSeries | null }>> {
   const answer = await client
     .from('trips')
-    .select('series:trip_series(id,weekdays,status,edit_seq)')
+    .select(
+      'series:trip_series(id,weekdays,status,edit_seq,local_departure_time,local_latest_arrival_time,seats_total,notes)',
+    )
     .eq('id', tripId)
     .limit(1)
     .abortSignal(signal);

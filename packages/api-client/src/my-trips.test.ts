@@ -382,7 +382,8 @@ describe('getTripSeries', () => {
     const url = new URL(urls[0] ?? '');
     expect(url.pathname).toBe('/rest/v1/trips');
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      select: 'series:trip_series(id,weekdays,status,edit_seq)',
+      select:
+        'series:trip_series(id,weekdays,status,edit_seq,local_departure_time,local_latest_arrival_time,seats_total,notes)',
       id: `eq.${TRIP}`,
       limit: '1',
     });

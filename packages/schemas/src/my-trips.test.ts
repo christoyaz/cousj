@@ -240,11 +240,29 @@ describe('parseTripChange', () => {
 });
 
 describe('the weekly series (B29)', () => {
-  const series = { id: TRIP, weekdays: [1], status: 'active', edit_seq: 3 };
+  const series = {
+    id: TRIP,
+    weekdays: [1],
+    status: 'active',
+    edit_seq: 3,
+    local_departure_time: '07:30:00',
+    local_latest_arrival_time: null,
+    seats_total: 3,
+    notes: null,
+  };
 
   it('reads a weekly trip and a one-off from the one row', () => {
     expect(parseTripSeries([{ series }])).toEqual({
-      series: { id: TRIP, weekdays: [1], status: 'active', editSeq: 3 },
+      series: {
+        id: TRIP,
+        weekdays: [1],
+        status: 'active',
+        editSeq: 3,
+        departureTime: '07:30',
+        latestArrivalTime: null,
+        seatsTotal: 3,
+        notes: null,
+      },
     });
     expect(parseTripSeries([{ series: null }])).toEqual({ series: null });
   });

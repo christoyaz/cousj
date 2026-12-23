@@ -58,6 +58,12 @@ jest.mock('@cousj/api-client', () => ({
     mockSubscribe(id, handlers),
 }));
 // The series read (B29): the rows the trips table answers with; a one-off by default.
+const TEMPLATE = {
+  local_departure_time: '07:30:00',
+  local_latest_arrival_time: '08:10:00',
+  seats_total: 3,
+  notes: null,
+};
 let mockSeriesRows: unknown[] = [{ series: null }];
 // The next series read never answers.
 let mockSeriesHangs = false;
@@ -501,7 +507,9 @@ describe('TripRoute (M26 wired)', () => {
         return screen.findByRole('radio', { name: 'Every Monday from now on' });
       };
       beforeEach(() => {
-        mockSeriesRows = [{ series: { id: SERIES, weekdays: [1], status: 'active', edit_seq: 1 } }];
+        mockSeriesRows = [
+          { series: { id: SERIES, weekdays: [1], status: 'active', edit_seq: 1, ...TEMPLATE } },
+        ];
       });
       afterEach(() => {
         mockSeriesRows = [{ series: null }];
@@ -605,7 +613,9 @@ describe('TripRoute (M26 wired)', () => {
       });
 
       it('offers no scope once the weekly trip has ended', async () => {
-        mockSeriesRows = [{ series: { id: SERIES, weekdays: [1], status: 'ended', edit_seq: 1 } }];
+        mockSeriesRows = [
+          { series: { id: SERIES, weekdays: [1], status: 'ended', edit_seq: 1, ...TEMPLATE } },
+        ];
         mockRespond = byName({
           get_trip: () => ok(nextPage),
           get_cancel_terms: () => ok(freeTerms),
