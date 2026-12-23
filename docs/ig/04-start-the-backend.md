@@ -37,7 +37,7 @@ The migrations run when the stack first starts, and the database is empty of dem
 | E-mail catcher                                    | `http://127.0.0.1:54324`                            | `[local_smtp] port`; the app sends no real e-mail                     |
 | Keycloak                                          | `http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev` | the issuer; the same URL inside and outside Docker (design 01 §5.2.3) |
 
-**Not running yet, although design 01 §5.2.2 lists them:** the dev compose file holds only Keycloak and a placeholder `osrm` (a `busybox` that sleeps), so there is no routing engine, no tile server on port 8088 and no MockWallet on port 8089 in `pnpm dev:up`. Routing then falls back to the straight-line estimate (design 04 §3.7). NOT BUILT locally: no command starts a local routing engine or a tile server (`pnpm tiles:build` builds map files, and `pnpm osrm:build`, which design 01 §5.2.5 names, is not a script of `package.json`). Metro (port 8081) belongs to chapter 06.
+**Routing (optional).** `pnpm osrm:build` downloads Geofabrik's Lebanon extract and builds the car graph into `.osrm/` (needs Docker); `pnpm dev:routing` then starts `osrm` on the stack's network, and `OSRM_URL=http://osrm:5000` in `supabase/functions/.env` makes the functions use it. Without it, routing falls back to the straight-line estimate (design 04 §3.7). **Not running yet, although design 01 §5.2.2 lists them:** no tile server on port 8088 and no MockWallet on port 8089 in `pnpm dev:up` (`pnpm tiles:build` builds map files). Metro (port 8081) belongs to chapter 06.
 
 ## 4.4 Check it
 
@@ -64,4 +64,4 @@ A stack that is stopped and started again keeps the schema it had. After you pul
 
 ## 4.6 When it does not start
 
-The common causes are the machine's memory, a port already in use (54321 to 54324 or 8080) and the host name not resolving. Chapter 09 collects them with the fixes. Until it is written: `pnpm mem` for memory, `pnpm dev:doctor` for the toolchain, `docker ps` to see what runs, and `pnpm dev:down` before a second try.
+The common causes are the machine's memory, a port already in use (54321 to 54324 or 8080) and the host name not resolving. Chapter 09 collects them with the fixes. First: `pnpm mem` for memory, `pnpm dev:doctor` for the toolchain, `docker ps` to see what runs, and `pnpm dev:down` before a second try.

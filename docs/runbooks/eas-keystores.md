@@ -47,6 +47,12 @@ the exact version:
 0. **Before the first run.** `pnpm install` has been run at the repository root (`app.config.ts` imports `zod`), and
    the working directory is `apps/mobile`. Sign in once, typing the password yourself: `npx --yes eas-cli@28.2.0 login`.
    The account must be a member of the Expo organisation `cousj` (project `@cousj/cousj`). Claude does not see this.
+
+   **Set `APP_ENV` in the same terminal before every `eas credentials` run**, to the value of the profile you are about
+   to pick: `apps/mobile/app.config.ts` refuses to load without it. In PowerShell: `$env:APP_ENV = 'development'` (run 1),
+   then `$env:APP_ENV = 'staging'` (run 2). In Git Bash: `export APP_ENV=development`, then `export APP_ENV=staging`.
+   Set it again for the Verification runs below, to match the profile picked there.
+
 1. **Run 1: `app.cousj.dev`.** From `apps/mobile`:
 
    ```
