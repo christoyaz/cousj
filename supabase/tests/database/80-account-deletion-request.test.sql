@@ -10,7 +10,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(67);
+select plan(70);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -195,12 +195,22 @@ select is(pg_temp.run_as('U-ACC', $q$select public.get_trip('a2800000-0000-4000-
 -- ================================================================================================================
 -- 4. A driver: trips with their people ended, a trip in progress kept and runnable, the series ended
 -- ================================================================================================================
+create temp table nt as select * from public.trips where id = 'a2800000-0000-4000-8000-000000000002';
 -- A second seat on T1, so the passengers loop of the trip's cancellation runs (U-PAST, confirmed).
 create temp table seat as select * from public.bookings where id = 'a3300000-0000-4000-8000-000000000001';
 update seat set id = 'a3300000-0000-4000-8000-0000000000f1', passenger_id = pg_temp.uid('U-PAST'), status = 'confirmed',
   cancelled_at = null, cancel_reason_code = null;
 select pg_temp.flip($q$ insert into public.bookings select * from seat $q$);
 select pg_temp.flip($q$ update public.trips set seats_booked = 1 where id = 'a2800000-0000-4000-8000-000000000001' $q$);
+-- T3 is boarding with a confirmed seat only: the trip is not kept. S1 is paused: it ends too.
+update nt set id = 'a2800000-0000-4000-8000-000000000003', status = 'boarding', seats_booked = 1,
+  departure_at = departure_at + interval '3 days', window_end_at = window_end_at + interval '3 days',
+  latest_arrival_at = latest_arrival_at + interval '3 days';
+select pg_temp.flip($q$ select pg_temp.insert_trip_copy() $q$);
+update seat set id = 'a3300000-0000-4000-8000-0000000000f4', passenger_id = pg_temp.uid('U-UNR'),
+  trip_id = 'a2800000-0000-4000-8000-000000000003', status = 'confirmed';
+select pg_temp.flip($q$ insert into public.bookings select * from seat $q$);
+select pg_temp.flip($q$ update public.trip_series set status = 'paused', paused_until = current_date + 5 where id = 'a2900000-0000-4000-8000-000000000001' $q$);
 -- T2 is boarding with U-CXL already on board: the driver keeps it and the seat.
 update seat set id = 'a3300000-0000-4000-8000-0000000000f3', passenger_id = pg_temp.uid('U-CXL'),
   trip_id = 'a2800000-0000-4000-8000-000000000002', status = 'boarded';
@@ -212,6 +222,8 @@ select is(pg_temp.request('U-DRV') -> 'blockers',
     jsonb_build_object('kind', 'open_dispute', 'id', 'a3800000-0000-4000-8000-0000000000d1', 'action', 'wait_for_staff')),
   'the driver is left with the boarding trip that has someone on board, and the dispute');
 select is(pg_temp.state('trips', 'a2800000-0000-4000-8000-000000000002'), 'boarding', 'that trip is kept');
+select is(pg_temp.state('trips', 'a2800000-0000-4000-8000-000000000003'), 'cancelled', 'a boarding trip with nobody on board is cancelled');
+select is(pg_temp.state('bookings', 'a3300000-0000-4000-8000-0000000000f4'), 'cancelled_by_driver', 'with its confirmed seat');
 select is(pg_temp.state('bookings', 'a3300000-0000-4000-8000-0000000000f3'), 'boarded', 'and so is the seat on board');
 select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
 select is(pg_temp.request('U-DRV') -> 'blockers' -> 0 ->> 'kind', 'trip_in_progress', 'a second request keeps the trip in progress');
@@ -228,7 +240,7 @@ select is((select t.seats_booked::integer from public.trips as t where t.id = 'a
   'and the seat is given back');
 select is((select a.diff from private.audit_log as a where a.action = 'account.deletion_requested'
     and a.entity_id = pg_temp.uid('U-DRV')::text),
-  '{"trips_cancelled": 1, "seats_cancelled": 0, "requests_cancelled": 0}'::jsonb, 'the audit counts the trip');
+  '{"trips_cancelled": 2, "seats_cancelled": 0, "requests_cancelled": 0}'::jsonb, 'the audit counts the trip');
 select is(pg_temp.state('trips', 'a2800000-0000-4000-8000-000000000002'), 'in_progress', 'the trip in progress is kept');
 select is(pg_temp.run_as('U-DRV', $q$select public.get_trip('a2800000-0000-4000-8000-000000000002')$q$), 'ok',
   'the driver can still read it');
@@ -246,8 +258,7 @@ select is((select count(*) from public.reliability_events as e where e.id > (sel
 -- ================================================================================================================
 -- 5. Nothing new starts, even with a trip running; an arrived trip keeps nothing; staff powers stop
 -- ================================================================================================================
-create temp table nt as select * from public.trips where id = 'a2800000-0000-4000-8000-000000000002';
-update nt set id = gen_random_uuid(), status = 'scheduled';
+update nt set id = gen_random_uuid(), status = 'scheduled', seats_booked = 0;
 select throws_ok($q$ select pg_temp.insert_trip_copy() $q$, 'PT403', 'account_inactive', 'no new trip for a scheduled driver');
 create temp table nb as select * from public.bookings where id = 'a3300000-0000-4000-8000-0000000000f1';
 update nb set id = gen_random_uuid(), passenger_id = pg_temp.uid('U-UNR');
@@ -263,6 +274,8 @@ select pg_temp.flip($q$ update public.trips set status = 'in_progress' where id 
 select pg_temp.flip($q$ insert into public.user_roles (user_id, role, granted_by, reason)
   select pg_temp.uid('U-DRV'), 'admin', pg_temp.uid('ADM'), 'test' $q$);
 select is(private.has_role(pg_temp.uid('U-DRV'), 'admin'), false, 'a scheduled admin has no staff power, trip running or not');
+select is(pg_temp.run_as('ADM', format($q$select public.admin_revoke_role(%L::uuid, 'admin', 'test of the last admin')$q$, pg_temp.uid('ADM'))), 'PT409:last_admin',
+  'a scheduled admin does not count for revoking the last one either');
 select is(pg_temp.run_as('ADM', 'select public.request_account_deletion()'), 'PT409:last_admin',
   'so the one admin who can act cannot schedule their own deletion');
 select is((select pp.deletion_requested_at from public.profile_private as pp where pp.user_id = pg_temp.uid('ADM')), null::timestamptz,

@@ -92,7 +92,7 @@ grant execute on function public.accept_ride_request(uuid, uuid, boolean, uuid) 
 | `private.assert_active_member(uid)` | `profiles` row exists; not deleted or being deleted; the 18+ attestation and the current charter and privacy consents exist; no active suspension or ban. Nothing else: no faculty, role or badge is required (S0-19, S0-20; §4.1) | `account_inactive` with `detail.reason` ∈ `onboarding_incomplete`, `suspended`, `banned`, `deleting`, `deletion_scheduled` (a scheduled deletion with no trip running, B43) |
 | `private.assert_not_deleted(uid)` | as above, but a suspended or banned member passes | `account_inactive` (`deleting`) |
 | `private.assert_driver(uid)` | active member + a current licence-and-insurance attestation; from X3 on, a paid trip also needs a vehicle with a `vehicle_models` row | `driver_attestation_required`, `vehicle_required` |
-| `private.has_role(uid, role)` | a live `user_roles` row (`moderator` or `admin`; admin implies moderator) | — (boolean) |
+| `private.has_role(uid, role)` | a live `user_roles` row (`moderator` or `admin`; admin implies moderator), on an active account with no deletion scheduled (B43: a scheduled account has no staff power) | — (boolean) |
 | `private.is_blocked_between(a, b)` | a `blocks` row exists in either direction | — (boolean) |
 | `private.is_trip_participant(uid, trip_id)` | the trip's driver, or the passenger of a booking of that trip in any state except `cancelled_*` more than 24 h ago | — (boolean) |
 | `private.feature(name)` | `app_settings['features.<name>']` is true | — (boolean) |
