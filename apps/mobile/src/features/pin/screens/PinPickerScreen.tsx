@@ -233,7 +233,12 @@ export function PinPickerScreen({
     if (focus !== undefined) map.current?.easeTo({ lat: focus.lat, lng: focus.lng });
   }, [focusSeq]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const hint = driver ? tk('pin.departure_hint') : tk('pin.search_pickup_hint');
+  const hint =
+    purpose === 'home'
+      ? tk('pin.home_hint')
+      : driver
+        ? tk('pin.departure_hint')
+        : tk('pin.search_pickup_hint');
   const minutes =
     check.status === 'ready' && check.driveS !== null
       ? Math.max(1, Math.round(check.driveS / 60))

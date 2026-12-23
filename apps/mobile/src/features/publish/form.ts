@@ -44,6 +44,8 @@ export type PublishFormAction =
   | { type: 'campus'; campusId: string }
   | { type: 'direction'; direction: TripDirection }
   | { type: 'place'; place: PublishPlace }
+  /** The member's home point (02 S0-124b): it never replaces a chosen point. */
+  | { type: 'prefill'; place: PublishPlace }
   | { type: 'day'; day: LocalDate }
   | { type: 'leaveAt'; time: string }
   | { type: 'arriveBy'; time: string }
@@ -91,6 +93,10 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
           lng: round5(action.place.lng),
         },
       };
+    case 'prefill':
+      return form.place === null
+        ? publishFormReducer(form, { type: 'place', place: action.place })
+        : form;
     case 'day':
       return { ...form, day: action.day };
     case 'leaveAt':

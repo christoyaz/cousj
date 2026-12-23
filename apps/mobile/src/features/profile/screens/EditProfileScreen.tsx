@@ -12,7 +12,16 @@ import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIcon, AppText, Avatar, ErrorState, ListRow, Skeleton, ToggleChip } from '../../../ui';
+import {
+  AppButton,
+  AppIcon,
+  AppText,
+  Avatar,
+  ErrorState,
+  ListRow,
+  Skeleton,
+  ToggleChip,
+} from '../../../ui';
 
 /** M44's Faculty (optional): not loaded yet, failed to load, or ready to choose from. */
 export type FacultyChoice =
@@ -44,6 +53,8 @@ export interface EditProfileScreenProps {
   homeLabel?: string | null;
   /** Opens the home pin (M17). Left out: no Home row and no "Your rides" heading. */
   onEditHome?: () => void;
+  /** Given only while a home point is saved. */
+  onRemoveHome?: () => void;
   /** Left out: no Faculty section. */
   faculty?: FacultyChoice;
 }
@@ -161,6 +172,7 @@ export function EditProfileScreen({
   email,
   homeLabel = null,
   onEditHome,
+  onRemoveHome,
   faculty,
 }: EditProfileScreenProps) {
   const theme = useAppTheme();
@@ -185,6 +197,14 @@ export function EditProfileScreen({
             onPress={onEditHome}
             testID="profile-edit-home"
           />
+          {onRemoveHome === undefined ? null : (
+            <AppButton
+              variant="text"
+              label={t('profile.edit.home.remove')}
+              onPress={onRemoveHome}
+              testID="profile-edit-home-remove"
+            />
+          )}
         </>
       )}
     </ScrollView>

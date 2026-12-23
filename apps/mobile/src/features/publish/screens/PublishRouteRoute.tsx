@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, type AppError } from '../../../lib/errors';
-import { takePinResult, type PinPurpose } from '../../../lib/pin-result';
+import { takePinResult } from '../../../lib/pin-result';
+import { useHomePlace } from '../../pin';
 import { PageSnackbar } from '../components/PageSnackbar';
 import { DEFAULT_PUBLISH_RULES } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
@@ -33,7 +34,12 @@ export function PublishRouteRoute() {
     }
   }, [campus, campuses, form.campusId, dispatch]);
 
-  const purpose: PinPurpose = form.direction === 'to_campus' ? 'departure' : 'destination';
+  const purpose = form.direction === 'to_campus' ? 'departure' : 'destination';
+  // The start (or the end) opens at the member's home (02 S0-124b).
+  const home = useHomePlace(form.campusId, form.direction, purpose);
+  useEffect(() => {
+    if (home.status === 'ready') dispatch({ type: 'prefill', place: home.place });
+  }, [home, dispatch]);
   useFocusEffect(
     useCallback(() => {
       // A point for the other direction (flipped while M17 was open) is dropped, never kept for later.

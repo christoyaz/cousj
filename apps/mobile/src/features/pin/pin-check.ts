@@ -14,7 +14,8 @@ export const PIN_CHECK_LIMIT_MS = 10_000;
 export interface PinCheckRequest {
   campusId: string;
   direction: 'to_campus' | 'from_campus';
-  purpose: PinPurpose;
+  /** The server checks a home point as a pickup (PinPickerRoute). */
+  purpose: Exclude<PinPurpose, 'home'>;
   point: { lat: number; lng: number };
 }
 

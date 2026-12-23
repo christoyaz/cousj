@@ -27,6 +27,7 @@ export * from './src/insert-quote.ts';
 export * from './src/invite-quote.ts';
 export * from './src/pin-quote.ts';
 export * from './src/places.ts';
+export * from './src/home-point.ts';
 export * from './src/my-profile.ts';
 export * from './src/profile-reads.ts';
 export * from './src/search.ts';
