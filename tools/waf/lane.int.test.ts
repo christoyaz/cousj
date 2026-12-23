@@ -33,9 +33,12 @@ function docker(args: string[], env: Record<string, string> = {}): string {
 }
 
 /** WAF_SKIP_BUILD=1 reuses images already built (a machine whose builds need extra settings). */
-function up(mode: 'DetectionOnly' | 'On'): void {
+function up(mode: 'DetectionOnly' | 'On', paranoia: '1' | '2' = '1'): void {
   const build = process.env['WAF_SKIP_BUILD'] === '1' ? [] : ['--build'];
-  docker(['up', '-d', ...build, '--force-recreate', '--wait'], { WAF_ENGINE_MODE: mode });
+  docker(['up', '-d', ...build, '--force-recreate', '--wait'], {
+    WAF_ENGINE_MODE: mode,
+    WAF_BLOCKING_PARANOIA: paranoia,
+  });
 }
 
 interface Answer {
@@ -115,7 +118,9 @@ afterAll(() => {
 
 describe('detection mode (the lane’s default)', () => {
   beforeAll(() => {
-    up('DetectionOnly');
+    // A call that answers 2xx is logged only when its score reaches the blocking threshold, so a level 2 match
+    // shows only with level 2 counted. Nothing is blocked in this mode.
+    up('DetectionOnly', '2');
   });
 
   it('passes every normal call, and no rule matches one', async () => {
@@ -213,6 +218,7 @@ describe('blocking mode', () => {
   it.each([
     ['another argument', '/rest/v1/rpc/send_message', 'p_other'],
     ['another function', '/rest/v1/rpc/echo', 'p_body'],
+    ['a token argument elsewhere', '/rest/v1/rpc/echo', 'p_token'],
   ])('keeps each exclusion narrow: %s', async (_what, path, argument) => {
     const answer = await send({
       name: 'note elsewhere',
