@@ -1,4 +1,4 @@
-// M41's take-back as hooks (B38; 05 §2): `useTripContests` reads the trip's open contests the member may see (the
+// M41's take-back as hooks (B38; 05 §2): `useTripContests` reads the trip's open and withdrawn contests the member may see (the
 // dispute id the withdrawal needs: get_trip_wrap_up carries none), `useWithdrawContest` sends withdraw_contest under
 // 05 §4.4's 10 s. A read that fails is no list: no withdrawal is offered and nothing else changes. A tap while the
 // write runs sends nothing (null), and a page left while it runs aborts it. Nothing here is logged or kept.
@@ -13,7 +13,7 @@ const READ_TIMEOUT_MS = 10_000;
 const UNKNOWN: AppError = { code: 'unknown', params: {} };
 
 /**
- * The trip's open contests, read when `enabled` and again whenever `reread` changes (the wrap-up was read again). The
+ * The trip's open and withdrawn contests, read when `enabled` and again whenever `reread` changes (the wrap-up was read again). The
  * list names the trip it belongs to, so another trip's is never used.
  */
 export function useTripContests(

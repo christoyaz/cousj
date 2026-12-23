@@ -168,10 +168,7 @@ export function WrapUpSheet({
                 }
                 loading={withdrawing}
                 onPress={() => {
-                  if (!withdrawing && seat.withdraw !== null) {
-                    setConfirming(null);
-                    onWithdraw(seat.withdraw.disputeId);
-                  }
+                  if (!withdrawing && seat.withdraw !== null) onWithdraw(seat.withdraw.disputeId);
                 }}
                 testID="wrapup.withdraw.confirm"
               />

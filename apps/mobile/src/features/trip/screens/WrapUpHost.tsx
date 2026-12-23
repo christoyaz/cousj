@@ -108,6 +108,10 @@ export function WrapUpHost({
         seat.status === 'disputed' ||
         (seat.late?.mark === true && seat.late.markStatus === 'disputed'),
     ) ||
+      // A contest sent from this phone is read too: it may have been taken back (here, with the answer lost, or on
+      // another phone), and then the seat must not keep reading "under review".
+      contested.length > 0 ||
+      lateContested ||
       (rows?.seats.some((seat) => seat.contest !== null) ?? false));
   const read = useTripContests(tripId, needsContests, query);
   const contests = useMemo(() => [...endedHere, ...read], [endedHere, read]);

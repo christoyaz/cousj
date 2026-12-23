@@ -3,7 +3,7 @@
 // comes from the disputes table, which RLS shows to the contest's own parties; the answer of get_trip_wrap_up carries
 // none. The Supabase client is a fake with `rpc` and the one table read.
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { WrapUpHost } from '../screens/WrapUpHost';
 
@@ -116,9 +116,14 @@ const renderHost = (viewer: 'driver' | 'passenger') =>
     />,
   );
 const WITHDRAW = { name: 'Withdraw the contest' };
+// Lets the answer of the disputes read land before a test asserts that something is absent.
+const settle = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 const withdrawNow = async () => {
   await fireEvent.press(await screen.findByRole('button', { name: /^Withdraw the contest/ }));
-  await fireEvent.press(screen.getByRole('button', { name: /^Yes, withdraw/ }));
+  await fireEvent.press(screen.getByRole('button', { name: /^Yes, withdraw it/ }));
 };
 
 beforeEach(() => {
@@ -154,19 +159,24 @@ describe('WrapUpHost: withdrawing a contest (M41)', () => {
     expect(mockRpcCalls.filter((c) => c.name === 'withdraw_contest')).toHaveLength(0);
   });
 
-  it('offers nothing to the other side of the contest, nor when a moderator opened it', async () => {
-    mockDisputes = () => ok([row({ opened_role: 'driver' })]);
-    await renderHost('passenger');
-    await screen.findByText('Under review');
-    await waitFor(() => expect(mockTableCalls).toHaveLength(1));
-    expect(screen.queryByRole('button', WITHDRAW)).not.toBeOnTheScreen();
-  });
+  it.each(['driver', 'system'])(
+    'offers nothing to the passenger when the contest was opened by the %s side',
+    async (openedRole) => {
+      mockDisputes = () => ok([row({ opened_role: openedRole })]);
+      await renderHost('passenger');
+      await screen.findByText('Under review');
+      await waitFor(() => expect(mockTableCalls).toHaveLength(1));
+      await settle();
+      expect(screen.queryByRole('button', WITHDRAW)).not.toBeOnTheScreen();
+    },
+  );
 
   it('offers nothing when the disputes cannot be read, and the wrap-up still shows', async () => {
     mockDisputes = () => raised('boom', 500);
     await renderHost('passenger');
     await screen.findByText('Under review');
     await waitFor(() => expect(mockTableCalls).toHaveLength(1));
+    await settle();
     expect(screen.queryByRole('button', WITHDRAW)).not.toBeOnTheScreen();
   });
 
@@ -202,7 +212,7 @@ describe('WrapUpHost: withdrawing a contest (M41)', () => {
     expect(screen.queryByRole('button', WITHDRAW)).not.toBeOnTheScreen();
   });
 
-  it('shows what the server refused above the seat and keeps the button', async () => {
+  it('shows what the server refused above the seat and keeps the question open', async () => {
     mockRespond = (name) =>
       Promise.resolve(
         name === 'withdraw_contest' ? raised('invalid_state', 409) : ok(wrapUp([UNDER_REVIEW])),
@@ -210,7 +220,7 @@ describe('WrapUpHost: withdrawing a contest (M41)', () => {
     await renderHost('passenger');
     await withdrawNow();
     expect(await screen.findByTestId('wrapup.withdraw.refusal')).toBeOnTheScreen();
-    expect(screen.getByRole('button', WITHDRAW)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Yes, withdraw it' })).toBeOnTheScreen();
   });
 
   it('a second tap while the write runs sends nothing', async () => {
@@ -225,7 +235,9 @@ describe('WrapUpHost: withdrawing a contest (M41)', () => {
     await fireEvent.press(await screen.findByRole('button', WITHDRAW));
     const button = screen.getByRole('button', { name: 'Yes, withdraw it' });
     await fireEvent.press(button);
-    await fireEvent.press(button);
+    // The same button stays on the seat, busy, while the write runs: pressing it again sends nothing.
+    expect(screen.getByRole('button', { name: 'Yes, withdraw it' })).toBeBusy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Yes, withdraw it' }));
     expect(mockRpcCalls.filter((c) => c.name === 'withdraw_contest')).toHaveLength(1);
     release(ok({ dispute_id: DISPUTE, status: 'withdrawn', booking_status: null }));
   });
@@ -384,5 +396,57 @@ describe('WrapUpHost: a withdrawn contest is closed for good (one contest per ma
     mockDisputes = () => raised('boom', 500);
     await renderHost('passenger');
     expect(await screen.findByRole('button', { name: "Something's wrong?" })).toBeOnTheScreen();
+  });
+
+  it("the driver's confirm button is named with its own visible words and the rider", async () => {
+    serveFrom('disputed', lateSeat, {
+      subject: 'late_arrival',
+      opened_role: 'driver',
+      booking_id: null,
+    });
+    await renderHost('driver');
+    await fireEvent.press(await screen.findByRole('button', { name: /^Withdraw the contest/ }));
+    expect(screen.getByRole('button', { name: 'Yes, withdraw it, Jad Tannous' })).toBeOnTheScreen();
+  });
+
+  it('reads the seat as the server has it when the withdrawal committed but its answer was lost', async () => {
+    serveFrom('marked', absent, {
+      subject: 'passenger_no_show',
+      opened_role: 'passenger',
+      booking_id: BOOKING,
+    });
+    const served = mockRespond;
+    mockRespond = async (name, args) => {
+      const answer = await served(name, args);
+      return name === 'withdraw_contest' ? raised('boom', 500) : answer;
+    };
+    await renderHost('passenger');
+    await fireEvent.press(await screen.findByRole('button', { name: "Something's wrong?" }));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'I was there' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Under review')).toBeOnTheScreen();
+    await withdrawNow();
+    expect(await screen.findByText('You were marked absent')).toBeOnTheScreen();
+    expect(screen.queryByText('Under review')).not.toBeOnTheScreen();
+  });
+
+  it('reads the seat as withdrawn when the result cannot be read again after the withdrawal', async () => {
+    serveFrom('disputed', absent, {
+      subject: 'passenger_no_show',
+      opened_role: 'passenger',
+      booking_id: BOOKING,
+    });
+    const served = mockRespond;
+    mockRespond = async (name, args) => {
+      const answer = await served(name, args);
+      return name === 'get_trip_wrap_up' && mockRpcCalls.some((c) => c.name === 'withdraw_contest')
+        ? raised('boom', 500)
+        : answer;
+    };
+    await renderHost('passenger');
+    await withdrawNow();
+    expect(await screen.findByText('You were marked absent')).toBeOnTheScreen();
+    expect(screen.queryByText('Under review')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', WITHDRAW)).not.toBeOnTheScreen();
   });
 });
