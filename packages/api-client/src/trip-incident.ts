@@ -7,14 +7,17 @@
 import {
   parseContestOpened,
   parseContestWithdrawn,
+  parseTripContests,
   parseTripInterrupted,
   type ContestOpened,
   type ContestReasonCode,
   type ContestSubject,
   type ContestWithdrawn,
   type InterruptReason,
+  type TripContest,
   type TripInterrupted,
 } from '@cousj/schemas';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types.ts';
 import { settle, type Pending, type RpcResult } from './first-run-reads.ts';
 
@@ -122,4 +125,23 @@ export async function withdrawContest(
     const done = parseContestWithdrawn(data);
     return done !== null && done.disputeId.toLowerCase() === id ? done : null;
   });
+}
+
+/**
+ * The trip's open and withdrawn contests the member may read (RLS shows a dispute to its own parties; the answer of
+ * get_trip_wrap_up carries no dispute id). A table read takes the real client. A fault on the way is an error, never
+ * an empty list.
+ */
+export async function getTripContests(
+  client: SupabaseClient<Database>,
+  tripId: string,
+  signal: AbortSignal,
+): Promise<RpcResult<TripContest[]>> {
+  const answer = await client
+    .from('disputes')
+    .select('id,trip_id,booking_id,subject,opened_role,status')
+    .eq('trip_id', tripId)
+    .in('status', ['open', 'withdrawn'])
+    .abortSignal(signal);
+  return settle(answer, signal, (rows) => parseTripContests(rows, tripId));
 }

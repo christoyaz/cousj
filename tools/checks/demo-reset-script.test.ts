@@ -50,7 +50,9 @@ const DOCKER = [
   'fi',
   'if [[ "$1" == compose && " $* " == *" exec "* ]]; then',
   '  cat > "$STUB_PSQL_INPUT"',
-  '  sleep "${STUB_PSQL_SLEEP:-0}"',
+  // A psql that takes a while is one process that the signal itself ends, with no shell in between. It must not be a bash
+  // that waits on `sleep`: bash can drop a SIGINT that arrives as that child starts, and then waits out the sleep.
+  '  [[ "${STUB_PSQL_SLEEP:-0}" == 0 ]] || exec "$STUB_NODE" "$(dirname "$0")/psql-stub.js"',
   '  exit "${STUB_PSQL_STATUS:-0}"',
   'fi',
   'if [[ "$1" == compose && " $* " == *" stop "* ]]; then exit "${STUB_STOP_STATUS:-0}"; fi',
@@ -73,6 +75,12 @@ setTimeout(() => {
 }, Number(process.env.STUB_UP_SLEEP) * 1000);
 `;
 
+// The slow psql: it says that it runs only once it does, so a test that waits for that line signals a process that
+// is there to get the signal.
+const PSQL_STUB = `require('node:fs').appendFileSync(process.env.STUB_LOG, 'docker PSQL-RUNNING\\n');
+setTimeout(() => process.exit(Number(process.env.STUB_PSQL_STATUS || 0)), Number(process.env.STUB_PSQL_SLEEP) * 1000);
+`;
+
 interface Host {
   root: string;
   release: string;
@@ -89,6 +97,7 @@ function host(values: Record<string, string> = {}, options: { release?: boolean 
   writeFileSync(join(stubs, 'docker'), `#!/usr/bin/env bash\n${DOCKER}\n`);
   chmodSync(join(stubs, 'docker'), 0o755);
   writeFileSync(join(stubs, 'up-stub.js'), UP_STUB);
+  writeFileSync(join(stubs, 'psql-stub.js'), PSQL_STUB);
   const env = {
     APP_ENV: 'staging',
     PUBLIC_BASE_DOMAIN: DOMAIN,
@@ -510,8 +519,10 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     expect(done()).toBe(true);
   }
 
-  // The stubs sleep (120 s) for longer than any test limit (60 s): a script that ignored the signal would wait out
-  // the sleep and fail the test by its limit, instead of passing after the sleep ended.
+  const psqlRuns = (h: Host) => () => h.calls().includes('docker PSQL-RUNNING');
+
+  // The stubs sleep (120 s) for longer than any test limit (60 s), so a signal that does not end the stub cannot
+  // pass by waiting for the sleep. A script that ignores the signals fails on the exit code.
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     for (const phase of ['in the transaction', 'while the services start'] as const) {
       it(`${signal} ${phase}: services started, no work folder`, async () => {
@@ -521,7 +532,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
           STUB_PSQL_SLEEP: during ? '120' : '0',
           STUB_UP_SLEEP: during ? '0' : '3',
         });
-        await until(() => steps(h).includes(during ? 'psql' : 'start'));
+        await until(during ? psqlRuns(h) : () => steps(h).includes('start'));
         process.kill(-(run.child.pid ?? 0), signal);
         const code = await run.exited;
         // A signal in the transaction ends the run (143) after the services start again; one during the final start
@@ -538,7 +549,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
   it('a reader that went away (closed pipe) does not stop the services from starting', async () => {
     const h = host();
     const run = launch(h, { STUB_PSQL_SLEEP: '2', STUB_UP_SLEEP: '1' });
-    await until(() => steps(h).includes('psql'));
+    await until(psqlRuns(h));
     run.child.stdout.destroy();
     run.child.stderr.destroy();
     await run.exited;
@@ -549,7 +560,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
   it('a hang-up with the output closed still starts the services (bash must not die of SIGPIPE first)', async () => {
     const h = host();
     const run = launch(h, { STUB_PSQL_SLEEP: '120', STUB_UP_SLEEP: '1' });
-    await until(() => steps(h).includes('psql'));
+    await until(psqlRuns(h));
     run.child.stdout.destroy();
     run.child.stderr.destroy();
     process.kill(-(run.child.pid ?? 0), 'SIGHUP');
@@ -563,7 +574,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
   it('two signals in a row still end in the start of the services', async () => {
     const h = host();
     const run = launch(h, { STUB_PSQL_SLEEP: '120', STUB_UP_SLEEP: '1' });
-    await until(() => steps(h).includes('psql'));
+    await until(psqlRuns(h));
     process.kill(-(run.child.pid ?? 0), 'SIGHUP');
     process.kill(-(run.child.pid ?? 0), 'SIGTERM');
     process.kill(-(run.child.pid ?? 0), 'SIGINT');
@@ -576,7 +587,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
   it('a check that is interrupted does not claim an unknown outcome (nothing was stopped or committed)', async () => {
     const h = host();
     const run = launch(h, { STUB_PSQL_SLEEP: '120' }, ['check']);
-    await until(() => steps(h).includes('psql'));
+    await until(psqlRuns(h));
     process.kill(-(run.child.pid ?? 0), 'SIGTERM');
     const code = await run.exited;
     expect(code).toBe(143);
