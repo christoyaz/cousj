@@ -93,7 +93,7 @@ A conversation becomes read-only 7 days after the trip, 2 hours after a seat is 
 
 Our web server log keeps the request, the time, a shortened network address and the type of app or browser. Old log files are deleted after about two weeks; on a quiet server the current file can go back further. The sign-in service's own records can include your network address and device type. Nightly backup copies of the database and of stored files (which can include a data download file) are kept for the last seven days and four weeks. The server also keeps a copy of the database from before each of its last five updates, with no fixed time limit. Something removed can remain in these copies until they are replaced.
 
-If an account is banned, we keep a one-way fingerprint of its USJ directory identifiers while the ban stands.
+If an account is banned, we keep a one-way fingerprint of its USJ directory identifiers while the ban stands. It is used to refuse a new account for the same identity.
 
 ## Your choices and rights
 
