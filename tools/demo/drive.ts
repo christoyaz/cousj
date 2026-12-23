@@ -93,8 +93,9 @@ export async function drive(run: {
   sleep: (ms: number) => Promise<void>;
   atPickup: () => Promise<void>;
 }): Promise<void> {
-  const send = (p: Point) =>
+  const send = (p: Point) => {
     run.adb(['-s', run.serial, 'emu', 'geo', 'fix', p.lon.toFixed(6), p.lat.toFixed(6)]);
+  };
   const first = run.fixes[0];
   if (first === undefined) return;
   send(first);

@@ -5,7 +5,10 @@ import { read } from '../checks/lib/repo.ts';
 import { demoRoute, drive, fixes, parseArgs, type Fix } from './drive.ts';
 
 // The app's detector, imported by a path the type check does not follow: apps/mobile is another TypeScript project.
-const detectorPath: string = '../../apps/mobile/src/features/live/arrival-detector.ts';
+const detectorPath: string = new URL(
+  '../../apps/mobile/src/features/live/arrival-detector.ts',
+  import.meta.url,
+).pathname;
 interface Place {
   latitude: number;
   longitude: number;
