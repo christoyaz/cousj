@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(43);
+select plan(45);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona (aal2 for ADM): its result as jsonb, or {message, detail} when it raises.
@@ -80,7 +80,8 @@ select is(pg_temp.fac('{"code":"MXFAC","sort":1}', 'short') ->> 'message', 'reas
 select ok(exists (select 1 from jsonb_array_elements(pg_temp.run_as('ADM', 'select public.admin_list_faculties()')) as f
   where f ->> 'code' = 'MXFAC' and f -> 'active' = 'false'::jsonb), 'the console list holds closed faculties');
 
--- Legal documents. The licences kind asks nothing of members.
+-- Legal documents. The licences kind asks nothing of members. (PostgREST's role also preloads safeupdate, which
+-- this session may not load: that the clearing UPDATE passes it is proven by a run as authenticator, in the PR.)
 create temp table before_publish on commit drop as select pg_temp.waiting() as n;
 select is(pg_temp.pub('licences', 'licences@v90') - 'published_at',
   '{"kind":"licences","version":"licences@v90","title":"Matrix test text","requires_reacceptance":false}'::jsonb,
@@ -129,6 +130,21 @@ values ('licences', 'licences@v95', 'Racing text', 'A fictitious text.', clock_t
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v96')), 'invalid_input version newer_published',
   'a publish that began before the newest text is refused');
 rollback to savepoint later;
+
+-- An acceptance that began before a publish must not stamp the member as accepting the older text.
+savepoint stale;
+insert into public.legal_documents (kind, version, title, body_md, published_at)
+values ('charter', 'charter@v89', 'Racing text', 'A fictitious text.', clock_timestamp());
+select is(pg_temp.rule(pg_temp.pub('privacy_notice', 'privacy@v90')), 'invalid_input version newer_published',
+  'a publish of the other text of the pair waits for a fresh try');
+rollback to savepoint stale;
+insert into public.legal_documents (kind, version, title, body_md, published_at)
+values ('charter', 'charter@v89', 'Racing text', 'A fictitious text.', clock_timestamp());
+update public.profile_private set onboarded_at = null;
+select is(pg_temp.run_as('ADM', format('select public.accept_legal_document(''charter'', %L)',
+    private.legal_version('charter'))) ->> 'onboarded', 'false',
+  'a text published since the call began still counts');
+rollback to savepoint stale;
 
 select is(pg_temp.pub('charter', 'charter@v90') -> 'requires_reacceptance', 'true'::jsonb,
   'a new charter asks to be accepted again');

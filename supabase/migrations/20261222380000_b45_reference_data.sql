@@ -62,6 +62,47 @@ as $$
   }'::jsonb
 $$;
 
+-- 03 §4.1 as built by B24, with one change: the current texts are read against the clock, not the call's start, so an
+-- acceptance that waited behind a publish does not stamp the member as having accepted the older text.
+create or replace function private.complete_onboarding(p_uid uuid) returns boolean
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_done boolean;
+begin
+  select pp.onboarded_at is not null into v_done
+  from public.profile_private as pp where pp.user_id = p_uid for update;
+  if v_done is null or v_done then
+    return coalesce(v_done, false);
+  end if;
+  if not exists (
+    select 1 from public.attestations as a
+    where a.user_id = p_uid and a.kind = 'age_18_plus' and a.withdrawn_at is null
+  ) then
+    return false;
+  end if;
+  if exists (
+    select 1 from (values ('charter'::public.legal_document_kind), ('privacy_notice')) as k (kind)
+    where (
+      select c.action = 'grant' and c.text_version = (
+        select d.version from public.legal_documents as d
+        where d.kind = k.kind and d.published_at is not null and d.published_at <= pg_catalog.clock_timestamp()
+        order by d.published_at desc, d.created_at desc
+        limit 1)
+      from public.consents as c
+      where c.user_id = p_uid and c.purpose::text = k.kind::text
+      order by c.created_at desc, c.id desc
+      limit 1
+    ) is not true
+  ) then
+    return false;
+  end if;
+  update public.profile_private as pp set onboarded_at = now() where pp.user_id = p_uid;
+  return true;
+end;
+$$;
+revoke all on function private.complete_onboarding(uuid) from public, anon, authenticated, service_role;
+
 create function public.admin_list_faculties() returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -236,9 +277,12 @@ begin
   end if;
 
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('legal_publish', 0));
-  -- A text published after this call began (a scheduled one is later than the clock and does not count).
+  -- A text published after this call began (a scheduled one is later than the clock and does not count). The
+  -- charter and the privacy notice count for each other: each decides whether the other clears anyone.
   if exists (select 1 from public.legal_documents as d
-             where d.kind = p_kind::public.legal_document_kind and d.published_at > pg_catalog.now()
+             where (d.kind = p_kind::public.legal_document_kind
+                    or (p_kind in ('charter', 'privacy_notice') and d.kind in ('charter', 'privacy_notice')))
+               and d.published_at > pg_catalog.now()
                and d.published_at <= pg_catalog.clock_timestamp()) then
     perform private.invalid_input('version', 'newer_published');
   end if;
@@ -252,11 +296,11 @@ begin
     perform private.invalid_input('version', 'duplicate');
   end if;
 
-  -- Every row, with no filter: an acceptance that has stamped a row but not committed is then waited for and
-  -- cleared, where a filter on the old, still empty stamp would pass it by.
+  -- Every row (`where true`, which safeupdate asks for): an acceptance that has stamped a row but not committed is
+  -- then waited for and cleared, where a filter on the old, still empty stamp would pass it by.
   if v_row.requires_reacceptance and private.legal_version('charter') is not null
      and private.legal_version('privacy_notice') is not null then
-    update public.profile_private as pp set onboarded_at = null;
+    update public.profile_private as pp set onboarded_at = null where true;
   end if;
   perform private.audit(v_actor, 'legal_document.publish', 'legal_document', v_row.id::text,
     jsonb_build_object('kind', v_row.kind, 'version', replace(v_row.version, '@', ' '),
