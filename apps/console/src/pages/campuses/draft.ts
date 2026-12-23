@@ -64,7 +64,8 @@ function degrees(text: string, [low, high]: readonly [number, number]): number |
   return value >= low && value <= high ? value : null;
 }
 
-function pointOf(draft: CampusDraft): [number, number] | null {
+/** [longitude, latitude] as the server would keep it, or null while either field is not usable. */
+export function pointOf(draft: CampusDraft): [number, number] | null {
   const longitude = degrees(draft.longitude, LONGITUDE);
   const latitude = degrees(draft.latitude, LATITUDE);
   return longitude === null || latitude === null ? null : [rounded(longitude), rounded(latitude)];
