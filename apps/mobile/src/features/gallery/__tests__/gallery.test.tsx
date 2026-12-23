@@ -1,0 +1,73 @@
+// The developer-only gallery (07 §11.6, B05b): every component of the `ui` barrel is on it, and only a
+// development or e2e build can open it.
+import { screen, userEvent } from '@testing-library/react-native';
+import { Redirect } from 'expo-router';
+import { renderWithI18n } from '../../../test/render';
+import * as ui from '../../../ui';
+import { catalogue, NOT_SHOWN } from '../catalogue';
+import { galleryAllowed, GalleryRoute } from '../screens/GalleryRoute';
+import { GalleryScreen } from '../screens/GalleryScreen';
+
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<typeof import('expo-router')>('expo-router'),
+  Redirect: jest.fn(() => null),
+}));
+const mockExtra: { appEnv?: string } = {};
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {
+    get expoConfig() {
+      return { extra: mockExtra };
+    },
+  },
+}));
+
+const components = Object.entries(ui)
+  .filter(([name, value]) => /^[A-Z][a-z]/.test(name) && value !== null)
+  .map(([name]) => name);
+
+describe('who can open the gallery', () => {
+  it.each(['development', 'e2e'])('a %s build shows it', async (appEnv) => {
+    mockExtra.appEnv = appEnv;
+    await renderWithI18n(<GalleryRoute />);
+    expect(screen.getByTestId('gallery')).toBeOnTheScreen();
+    expect(Redirect).not.toHaveBeenCalled();
+  });
+
+  it.each(['staging', 'production', undefined, 'Development'])(
+    'a %s build goes home instead',
+    async (appEnv) => {
+      mockExtra.appEnv = appEnv;
+      await renderWithI18n(<GalleryRoute />);
+      expect(screen.queryByTestId('gallery')).not.toBeOnTheScreen();
+      expect(jest.mocked(Redirect).mock.calls[0]?.[0]).toEqual({ href: '/' });
+    },
+  );
+
+  it('refuses anything but the two developer profiles', () => {
+    expect([galleryAllowed('staging'), galleryAllowed('production'), galleryAllowed(null)]).toEqual(
+      [false, false, false],
+    );
+  });
+});
+
+describe('what the gallery shows', () => {
+  it('has a section for every component of the ui barrel, but the listed ones', () => {
+    expect([...Object.keys(catalogue), ...NOT_SHOWN].sort()).toEqual(components.sort());
+  });
+
+  it.each(Object.entries(catalogue))('draws %s', async (_name, Section) => {
+    await renderWithI18n(<Section />);
+    expect(screen.toJSON()).not.toBeNull();
+  });
+
+  it('switches between the colours, type and component pages', async () => {
+    const user = userEvent.setup();
+    await renderWithI18n(<GalleryScreen />);
+    expect(screen.getByText('primary')).toBeOnTheScreen();
+    await user.press(screen.getByRole('radio', { name: 'Type, space and icons' }));
+    expect(screen.getByText('screenTitle')).toBeOnTheScreen();
+    await user.press(screen.getByRole('radio', { name: 'Components' }));
+    expect(screen.getByRole('header', { name: 'AppButton' })).toBeOnTheScreen();
+  });
+});
