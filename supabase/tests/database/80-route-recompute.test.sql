@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(42);
+select plan(49);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -120,6 +120,7 @@ begin
     v := jsonb_build_object('answer', v,
       'trip', (select jsonb_build_object('route_version', t.route_version, 'status', t.route_status::text,
         'distance', t.route_distance_m, 'duration', t.route_duration_s, 'edit_seq', t.edit_seq,
+        'window_min', extract(epoch from t.window_end_at - t.departure_at) / 60, 'line_pts', extensions.st_npoints(t.route_line::extensions.geometry),
         'arrival_eq_last', t.planned_arrival_at = (select max(s.planned_eta_at) from public.trip_stops as s
           where s.trip_id = t.id and s.status <> 'removed'), 'dataset', t.osrm_dataset_version)
         from public.trips as t where t.id = c_trip),
@@ -202,8 +203,9 @@ select is(pg_temp.apply($$select 1$$, '@q', $$update public.trips set route_vers
   #>> '{trip,status}', 'stale', 'and the trip stays stale for the next try');
 select is(pg_temp.apply($$select 1$$, '@q', $$update private.route_quotes set expires_at = now() - interval '1 second' where mode = 'recompute'$$)
   #>> '{error}', 'forbidden', 'a stored quote cannot be edited, so none can be made to look old');
-select is(pg_temp.apply($$select 1$$, '@q', $$select pg_catalog.set_config('t.late', '1', true)$$) #>> '{answer,applied}', 'true',
-  'a fresh quote applies at once');
+select is(pg_temp.apply($$select 1$$, '@q', $$set local session_replication_role = replica;
+  update private.route_quotes set created_at = now() - interval '11 minutes', expires_at = now() - interval '1 minute' where mode = 'recompute';
+  set local session_replication_role = origin$$) #>> '{answer,reason}', 'expired', 'a quote past its expiry is dropped');
 select is(pg_temp.apply($$select 1$$, '@q', $$update public.trips set status = 'in_progress' where id = 'a2800000-0000-4000-8000-000000000001'$$)
   #>> '{answer,reason}', 'trip_not_open', 'a trip under way is left alone');
 select is(pg_temp.apply($$select 1$$, '@q', $$update public.trips set status = 'cancelled', cancelled_at = now() where id = 'a2800000-0000-4000-8000-000000000001'$$)
@@ -226,6 +228,36 @@ select is(pg_temp.out(pg_temp.after(
   $$select set_config('t.rid', (select (svc.store_recompute_quote(pg_temp.base()) ->> 'quote_id')) , true)$$,
   'svc', format('select svc.apply_route_recompute(%L::uuid, current_setting(''t.rid'')::uuid)', 'a2800000-0000-4000-8000-000000000002'))),
   'not_found quote_id', 'nor is another trip''s quote');
+-- (A trip from a campus has no campus time: nocampus() is the quote without it.)
+create function pg_temp.nocampus() returns text language sql immutable as $$ select '@q || ''{"campus_eta_at": null}''::jsonb' $$;
+-- The window (02: it ends 30 minutes after the promise, or after the planned arrival with none), the line, the stops
+-- that are done, and the driver's other trips (DL-18). T1 is to_campus with a promise; from_campus has none.
+create function pg_temp.from_campus() returns text
+language sql immutable as $$
+  select $s$update public.trips set direction = 'from_campus', latest_arrival_at = null where id = 'a2800000-0000-4000-8000-000000000001';
+    update public.trip_stops set kind = 'dropoff', promised_at = null where trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup';
+    select set_config('t.q', pg_temp.base()::text, true)$s$ $$;
+select is(round((pg_temp.apply() #>> '{trip,window_min}')::numeric)::text, '55', 'a trip to a campus keeps its window: the promise sets it');
+select is(round((pg_temp.apply(pg_temp.from_campus(), pg_temp.nocampus()) #>> '{trip,window_min}')::numeric)::text, '51',
+  'a trip from a campus ends its window 30 minutes after the new planned arrival (21 + 30)');
+select is(pg_temp.apply() #>> '{trip,line_pts}', '2', 'the trip takes the quote''s route line');
+select is((select jsonb_agg(round((x ->> 'eta_min')::numeric) order by (x ->> 'seq')::int)
+  from jsonb_array_elements(pg_temp.apply($$update public.trip_stops set status = 'done' where trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup' and status = 'pending'$$,
+    $$@q$$, $$select 1$$) -> 'stops') as x), '[0, 11, 21]'::jsonb,
+  'a stop that is done keeps its time (only pending stops are re-timed)');
+-- A window that grows must not reach another trip of the driver: one the driver drives, or a seat the driver holds.
+create function pg_temp.long() returns text
+language sql immutable as $$ select 'select set_config(''t.q'', pg_temp.base(interval ''11 minutes'', interval ''24 hours 30 minutes'')::text, true)' $$;
+select is(pg_temp.apply(pg_temp.from_campus() || '; ' || pg_temp.long(), pg_temp.nocampus()) #>> '{answer,reason}', 'overlap',
+  'a window that would run into the driver''s next trip is left as it was');
+select is(pg_temp.apply(pg_temp.from_campus() || '; ' || pg_temp.long(), pg_temp.nocampus()) #>> '{trip,route_version}', '2', 'and the route stays stale for the driver');
+select is(pg_temp.apply($x$
+  set local session_replication_role = replica;
+  update public.trips set driver_id = (select user_id from tests.personas where code = 'U-ACC') where id = 'a2800000-0000-4000-8000-000000000001';
+  update public.bookings set passenger_id = (select user_id from tests.personas where code = 'U-ACC'), status = 'confirmed', cancelled_at = null,
+    cancel_reason_code = null where id = 'a3300000-0000-4000-8000-000000000003';
+  set local session_replication_role = origin$x$ || '; ' || pg_temp.from_campus() || '; ' || pg_temp.long(), pg_temp.nocampus()) #>> '{answer,reason}', 'overlap',
+  'and so is a window that would run into a seat the driver holds on another trip');
 select is(pg_temp.apply($$select 1$$, '@q', $$select 1$$) #>> '{answer,route_version}', '3', 'the answer carries the new route version');
 
 select * from finish();
