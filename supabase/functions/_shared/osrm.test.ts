@@ -408,6 +408,40 @@ Deno.test('matrix reads every point to every other, null where unreachable', asy
   );
 });
 
+Deno.test('matrix: a cell with a time but no length is unreachable, never 0 m', async () => {
+  const points: [number, number][] = [
+    [35.6195, 33.979],
+    [35.59512, 33.92353],
+  ];
+  await withOsrm(
+    [
+      {
+        status: 200,
+        body: {
+          code: 'Ok',
+          durations: [
+            [0, 120],
+            [100, 0],
+          ],
+          distances: [
+            [0, null],
+            [1400, 0],
+          ],
+        },
+      },
+    ],
+    async (url) => {
+      assert.deepEqual(await osrmClient({ url }).matrix(points), [
+        [{ durationS: 0, distanceM: 0 }, null],
+        [
+          { durationS: 100, distanceM: 1400 },
+          { durationS: 0, distanceM: 0 },
+        ],
+      ]);
+    },
+  );
+});
+
 Deno.test(
   'matrix: a wrong shape is unavailable, a pin it cannot snap is no_route, a single point is a fault',
   async () => {
