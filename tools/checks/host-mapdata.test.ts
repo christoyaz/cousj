@@ -826,3 +826,52 @@ describe('deploy.sh mapdata graph', () => {
     expect(existsSync(join(h.data, 'osrm/current'))).toBe(false);
   });
 });
+
+// The first deploy of this change is run by the deploy.sh already on the host, which installs the new pair for the
+// next one: the release must need nothing new from the host, and must behave as before while there is no graph.
+describe('mapdata graph: the deploy that brings it in', () => {
+  it('adds no host file and no unit beyond the names the installed scripts already allow', () => {
+    const lists = read('infra/scripts/lib/host-install.sh');
+    const names = (list: string): string[] =>
+      (new RegExp(`^${list}=\\(([^)]*)\\)`, 'm').exec(lists)?.[1] ?? '').split(' ');
+    expect(readdirSync(join(repoRoot, 'infra/scripts/lib')).sort()).toEqual(
+      [...names('HOST_LIBS'), ...names('HOST_LIBS_CHECKOUT')].sort(),
+    );
+    expect(names('HOST_LIBS')).toEqual(['common.sh', 'host-install.sh', 'backup.sh']);
+    expect(names('HOST_UNIT_NAMES')).toEqual([
+      'cousj-dns-update',
+      'cousj-backup',
+      'cousj-restore-drill',
+    ]);
+  });
+
+  it('turns routing on only once a graph is on the host', () => {
+    const h = routingHost();
+    const compose = (): void => {
+      const result = spawnSync(
+        'bash',
+        [
+          '-c',
+          '. "$1"; compose "$2" ps',
+          'x',
+          join(repoRoot, 'infra/scripts/lib/common.sh'),
+          h.root,
+        ],
+        {
+          env: {
+            ...process.env,
+            PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
+            COUSJ_ROOT: h.root,
+          },
+        },
+      );
+      expect(result.status).toBe(0);
+    };
+    compose();
+    expect(h.log()).toMatch(/^docker profiles= url= compose /);
+    mkdirSync(join(h.data, 'osrm/current'), { recursive: true });
+    writeFileSync(join(h.data, 'osrm/current/dataset.txt'), '20261222\n');
+    compose();
+    expect(h.log()).toMatch(/\ndocker profiles=core,edge,routing url=http:\/\/osrm:5000 compose /);
+  });
+});
