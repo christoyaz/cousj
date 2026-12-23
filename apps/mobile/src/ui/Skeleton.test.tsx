@@ -313,4 +313,17 @@ describe('Skeleton in the trip card’s shape (07 §5.11: "the card’s layout";
     }
     expect(screen.getByLabelText('Loading Results')).toBeOnTheScreen();
   });
+
+  it('spaces the cards as the results do, and ends the driver row with the chevron', async () => {
+    await draw();
+    expect(screen.getByTestId(`${ID}-cards`, hidden)).toHaveStyle({ gap: tokens.space['3'] });
+    expect(all('chevron')).toHaveLength(2);
+  });
+
+  it('has one line in place of the two times for a ride from the campus', async () => {
+    await renderWithI18n(<Skeleton screen="Results" rows={1} layout="tripCardLeaves" />);
+    await pass(300);
+    expect(all('times')).toHaveLength(1);
+    expect(bars()).toHaveLength(3); // the departure, the name, the seats chip
+  });
 });

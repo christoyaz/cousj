@@ -160,7 +160,7 @@ describe('SearchResultsScreen (M23)', () => {
     // Shaped like the trip cards to come (07 §5.11).
     expect(
       screen.getAllByTestId('results.loading-driver', { includeHiddenElements: true }),
-    ).toHaveLength(3);
+    ).toHaveLength(1); // one: the loading sheet stays about the height the results open at
     expect(cardNames()).toEqual([]);
     expect(screen.queryByText(/No driver matches yet/)).toBeNull();
   });
