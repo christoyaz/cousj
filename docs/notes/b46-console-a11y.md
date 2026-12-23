@@ -10,6 +10,6 @@ Browser checks of the campus form, and one set of accessibility checks over the 
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                           |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------------- |
-| Wed 23 Dec 2026 | B46  | Cloud thread (Claude Sonnet): campus form and accessibility browser tests, and four small layout fixes. |
+| Date            | Step | What was done                                                                                                                                                                     |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B46  | Cloud thread (Claude Sonnet): campus form and accessibility browser tests, and four small layout fixes. The Tab walk runs in Chromium only; WebKit and Firefox were not run here. |

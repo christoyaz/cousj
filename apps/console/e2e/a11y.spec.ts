@@ -125,6 +125,8 @@ async function tabThrough(page: Page, count: number) {
 
 /** Every control on screen is reached by Tab, and each shows where the focus is. */
 async function walk(page: Page) {
+  // Chromium only: whether Tab reaches links is a browser setting in WebKit and Firefox, so the walk would test that.
+  if (page.context().browser()?.browserType().name() !== 'chromium') return;
   const count = await markControls(page);
   expect(count).toBeGreaterThan(0);
   expect(await tabThrough(page, count)).toEqual({ reached: count, missed: [], unmarked: [] });
