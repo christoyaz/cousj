@@ -10,12 +10,13 @@ import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router';
 import { useConsoleClient } from '../api/client-context';
-import { unwrap } from '../api/read-failure';
+import { ReadFailure, unwrap } from '../api/read-failure';
 import { useStaff } from '../auth/useStaff';
 import type { AppEnv } from '../config';
 import { EnvBadge } from './EnvBadge';
 
 const POLL_MS = 60_000;
+const REFUSED = new Set(['forbidden', 'mfa_required', 'reauth_required']);
 
 const SECTIONS = [
   { to: '/', label: tk('console.overview.title') },
@@ -36,8 +37,12 @@ function Sections() {
   const overview = useQuery({
     queryKey: ['overview', null],
     queryFn: async ({ signal }) => unwrap(await adminOverview(client, null, signal)),
-    // A refused caller (signed out, not staff, step-up owed) is not asked again every minute.
-    refetchInterval: (query) => (query.state.status === 'error' ? false : POLL_MS),
+    // A refused caller (signed out, not staff, MFA or step-up owed) is not asked again every minute; any other
+    // failure is, so a passing fault does not leave the counts gone.
+    refetchInterval: (query) =>
+      query.state.error instanceof ReadFailure && REFUSED.has(query.state.error.code)
+        ? false
+        : POLL_MS,
     refetchIntervalInBackground: false,
   });
   // A decision changes what waits: read the counts again after any write, so no page has to know about the badges.

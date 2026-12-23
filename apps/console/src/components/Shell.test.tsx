@@ -80,7 +80,7 @@ async function renderAt(path: string, env: AppEnv = 'local', api = client()): Pr
 
 /** The counts as admin_overview answers them now; `refused` makes every later read fail. */
 function changing() {
-  const state = { reports: 3, refused: false, reads: 0 };
+  const state = { reports: 3, refused: false, failing: false, reads: 0 };
   const api = {
     rpc: (name: string) => ({
       abortSignal: () => {
@@ -89,12 +89,11 @@ function changing() {
             .rpc(name as never)
             .abortSignal(noSignal);
         state.reads += 1;
-        if (state.refused) {
-          return Promise.resolve({
-            data: null,
-            error: { code: 'PT403', message: 'forbidden' },
-            status: 403,
-          });
+        if (state.refused || state.failing) {
+          const [code, message, status] = state.refused
+            ? ['PT403', 'forbidden', 403]
+            : ['', 'Failed to fetch', 0];
+          return Promise.resolve({ data: null, error: { code, message }, status });
         }
         return client({ reports: state.reports })
           .rpc(name as never)
@@ -238,6 +237,20 @@ describe('the console shell (design 06 §8.1)', () => {
     expect(reads).toBe(2); // the poll asked once more
     await act(() => vi.advanceTimersByTimeAsync(180_000));
     expect(state.reads).toBe(reads);
+  });
+
+  it('asks again after a failure that is not a refusal', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { state, api } = changing();
+    await renderAt('/wallet', 'local', api);
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
+    state.failing = true;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(await within(nav).findByRole('link', { name: 'Reports' })).toBeTruthy();
+    state.failing = false;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(await within(nav).findByRole('link', { name: 'Reports 3 waiting' })).toBeTruthy();
   });
 
   it('shares one counts read with the Overview page', async () => {
