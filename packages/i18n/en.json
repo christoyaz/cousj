@@ -645,6 +645,7 @@
   "errors.auth.session_expired": "Your session ended. Please sign in again.",
   "errors.booking_conflict": "This clashes with another trip or ride at the same time.",
   "errors.campus_in_use": "This campus still has trips, repeating trips or open pins. Wait until they end, or ask their owners to cancel.",
+  "errors.conversation_not_attached": "This report has no conversation attached.",
   "errors.confirm_early_required": "This is earlier than the trip could arrive. Confirm to record it anyway.",
   "errors.driver_attestation_required": "Confirm your licence and insurance to drive.",
   "errors.duplicate_request": "You already asked for this trip.",
