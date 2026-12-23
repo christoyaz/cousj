@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(69);
+select plan(72);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -106,6 +106,23 @@ begin
 end;
 $$;
 
+-- The `trips` of the context after a setup, rolled back.
+create function pg_temp.trips_after(p_setup text) returns jsonb
+language plpgsql as $$
+declare
+  v jsonb;
+  v_detail text;
+begin
+  begin
+    execute p_setup;
+    raise exception using errcode = 'P0098', message = 'rollback', detail = (pg_temp.ctx(pg_temp.ids('r1')) #> '{ok,trips}')::text;
+  exception when sqlstate 'P0098' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    v := v_detail::jsonb;
+  end;
+  return v;
+end;
+$$;
 -- agree(), for another trip of U-DRV and its own ids: what the listing and the context both say.
 create function pg_temp.agree_on(p_setup text, p_trip uuid, p_ids text) returns jsonb
 language plpgsql as $$
@@ -289,7 +306,20 @@ select is(pg_temp.agree(format('insert into public.ride_requests (kind, trip_id,
     select ''invite'', t.id, p.passenger_id, t.driver_id, ''occurrence'', p.id, null, ''Jal el Dib'', ''pending'', least(t.departure_at - interval ''15 minutes'', now() + interval ''12 hours'', p.expires_at)
     from public.trips as t join public.passenger_requests as p on p.id = %L where t.id = %L', pg_temp.k('r2'), pg_temp.k('t1'))),
   pg_temp.both(array[pg_temp.k('r1')::text, pg_temp.k('r2')::text]), 'a pending invite of the driver''s own from R2 keeps R2 in both');
--- The same invite, but accepted (with its seat): out of both.
+-- An accepted invite from R2 whose seat was cancelled afterwards (the request row stays accepted): R2 stays out of both.
+select is(pg_temp.agree(format('insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at, confirmed_at, cancelled_at, edit_seq_seen)
+    select t.id, p.passenger_id, t.driver_id, ''cancelled_by_passenger'', ''Jal el Dib'', t.departure_at, t.window_end_at, now(), now(), t.edit_seq from public.trips as t join public.passenger_requests as p on p.id = %L where t.id = %L;
+    insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, scope, passenger_request_id, pickup_point, pickup_label, status, expires_at, decided_at, booking_id)
+    select ''invite'', t.id, p.passenger_id, t.driver_id, ''occurrence'', p.id, null, ''Jal el Dib'', ''accepted'', t.departure_at - interval ''15 minutes'', now(), b.id
+    from public.trips as t join public.passenger_requests as p on p.id = %L join public.bookings as b on b.trip_id = t.id and b.passenger_id = p.passenger_id where t.id = %L', pg_temp.k('r2'), pg_temp.k('t1'), pg_temp.k('r2'), pg_temp.k('t1'))),
+  pg_temp.both(array[pg_temp.k('r1')::text]), 'an accepted invite whose seat was cancelled: R2 stays out of both');
+-- The invited exception is one pin only: a second open pin of R2's member stays out beside the pending invite from R2.
+select is(pg_temp.agree_on(format('insert into public.passenger_requests select (jsonb_populate_record(p, jsonb_build_object(''id'', ''a3200000-0000-4000-8000-0000000000b2''))).* from public.passenger_requests as p where p.id = %L;
+    insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, scope, passenger_request_id, pickup_point, pickup_label, status, expires_at)
+    select ''invite'', t.id, p.passenger_id, t.driver_id, ''occurrence'', p.id, null, ''Jal el Dib'', ''pending'', least(t.departure_at - interval ''15 minutes'', now() + interval ''12 hours'', p.expires_at)
+    from public.trips as t join public.passenger_requests as p on p.id = %L where t.id = %L', pg_temp.k('r2'), pg_temp.k('r2'), pg_temp.k('t1')),
+    pg_temp.k('t1'), format('array[%L, %L, ''a3200000-0000-4000-8000-0000000000b2'']::uuid[]', pg_temp.k('r1'), pg_temp.k('r2'))),
+  pg_temp.both(array[pg_temp.k('r1')::text, pg_temp.k('r2')::text]), 'a second open pin of the invited member stays out of both');
 -- A boarded seat on the trip.
 select is(pg_temp.agree(format('insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at, edit_seq_seen)
     select t.id, %L, t.driver_id, ''boarded'', ''Jal el Dib roundabout'', t.departure_at, t.window_end_at, 1 from public.trips as t where t.id = %L', pg_temp.uid('U-PIN'), pg_temp.k('t1'))),
@@ -314,6 +344,8 @@ select is(pg_temp.agree('update public.app_settings set value = ''100000'' where
 select is(pg_temp.agree('update public.trip_stops set point = null where trip_id = ''a2800000-0000-4000-8000-000000000001'' and kind = ''pickup'' and status <> ''removed'''),
   jsonb_build_object('listed', to_jsonb(array[pg_temp.k('r1')::text, pg_temp.k('r2')::text]), 'context', '[]'::jsonb),
   'a live stop without a point: the search still lists R1 and R2, the read none (fails closed)');
+select is(pg_temp.trips_after('update public.trip_stops set point = null where trip_id = ''a2800000-0000-4000-8000-000000000001'' and kind = ''pickup'' and status <> ''removed'''),
+  '[]'::jsonb, 'a live stop without a point: no trip is sent either (never a null coordinate)');
 -- From a campus (the time fit reads the departure): U-DRV's trip from CST at 17:30 and U-UNR's pin leaving at 17:45.
 select is(pg_temp.agree_on('insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at, planned_arrival_at, window_end_at, seats_total, route_line, route_distance_m, route_duration_s, route_version)
     select ''a2800000-0000-4000-8000-0000000000f1'', t.occurrence_date, t.driver_id, t.campus_id, ''from_campus'', t.home_pin, t.home_label, (t.occurrence_date + time ''17:30'') at time zone ''Asia/Beirut'', (t.occurrence_date + time ''17:52'') at time zone ''Asia/Beirut'', (t.occurrence_date + time ''18:30'') at time zone ''Asia/Beirut'', 3, t.route_line, t.route_distance_m, t.route_duration_s, 1 from public.trips as t where t.id = ''a2800000-0000-4000-8000-000000000001'';
