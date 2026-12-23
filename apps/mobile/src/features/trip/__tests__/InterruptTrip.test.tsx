@@ -3,7 +3,15 @@
 // key per ask. The consequence is the server's rule (TR-7): `other` cancels the seats on board and counts as a late
 // cancellation; the three others send them to a moderator with no mark. The Supabase client is a fake.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import {
+  createElement,
+  Fragment,
+  useEffect,
+  useImperativeHandle,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { renderWithI18n } from '../../../test/render';
 import { InterruptTripHost } from '../screens/InterruptTripHost';
 
@@ -40,13 +48,19 @@ jest.mock('../../../lib/supabase', () => ({
 }));
 
 const TRIP = '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f';
+const BOOKING = '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c';
 const ok = (data: unknown): Answer => ({ data, error: null, status: 200 });
 const raised = (code: string, status: number): Answer => ({
   data: null,
   error: { code: `PT${String(status)}`, message: code, details: '{}' },
   status,
 });
-const interrupted = (outcome: string) => ({ trip_id: TRIP, status: 'cancelled', outcome });
+const interrupted = (seats: 'cancelled' | 'disputed') => ({
+  trip_id: TRIP,
+  status: 'cancelled',
+  cancelled_booking_ids: seats === 'cancelled' ? [BOOKING] : [],
+  disputed_booking_ids: seats === 'disputed' ? [BOOKING] : [],
+});
 
 const onClose = jest.fn();
 const onDone = jest.fn();
@@ -156,7 +170,7 @@ describe('InterruptTripHost (M36, the driver ends a running trip)', () => {
     await fireEvent.press(confirm());
     expect(sent()).toHaveLength(1);
     await act(async () => {
-      release(ok(interrupted('under_review')));
+      release(ok(interrupted('disputed')));
       await Promise.resolve();
     });
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
@@ -171,14 +185,20 @@ describe('InterruptTripHost (M36, the driver ends a running trip)', () => {
   });
 
   it('starts empty each time it opens', async () => {
-    const view = await renderHost();
+    const control: { show?: (visible: boolean) => void } = {};
+    function Host() {
+      const [visible, setVisible] = useState(true);
+      useEffect(() => {
+        control.show = setVisible;
+      }, []);
+      return (
+        <InterruptTripHost tripId={TRIP} visible={visible} onClose={onClose} onDone={onDone} />
+      );
+    }
+    await renderWithI18n(<Host />);
     await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
-    await view.rerender(
-      <InterruptTripHost tripId={TRIP} visible={false} onClose={onClose} onDone={onDone} />,
-    );
-    await view.rerender(
-      <InterruptTripHost tripId={TRIP} visible onClose={onClose} onDone={onDone} />,
-    );
+    await act(() => control.show?.(false));
+    await act(() => control.show?.(true));
     expect(confirm()).toBeDisabled();
   });
 });

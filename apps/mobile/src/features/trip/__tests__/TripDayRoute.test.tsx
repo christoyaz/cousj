@@ -1455,7 +1455,12 @@ describe('TripDayRoute: interrupting a running trip (03 TR-7; B38 leftovers)', (
     serve({
       interrupt_trip: () => {
         interrupted = true;
-        return ok({ trip_id: TRIP, status: 'cancelled', outcome: 'cancelled' });
+        return ok({
+          trip_id: TRIP,
+          status: 'cancelled',
+          cancelled_booking_ids: [BOOKING],
+          disputed_booking_ids: [],
+        });
       },
       get_trip: () => ok(interrupted ? page({ status: 'cancelled' }) : current),
     });
@@ -1464,7 +1469,8 @@ describe('TripDayRoute: interrupting a running trip (03 TR-7; B38 leftovers)', (
     expect(await screen.findByRole('header', { name: 'Interrupt this trip?' })).toBeOnTheScreen();
     expect(calls('interrupt_trip')).toHaveLength(0);
     await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
-    await fireEvent.press(screen.getAllByRole('button', { name: 'Interrupt trip' }).at(-1)!);
+    // The sheet's own button is the one in the sheet: the screen's text button has the same name.
+    await fireEvent.press(screen.getByTestId('tripday.interrupt.sheet-confirm'));
     await waitFor(() => expect(calls('interrupt_trip')).toHaveLength(1));
     expect(calls('interrupt_trip')[0]?.args).toMatchObject({ p_trip_id: TRIP, p_reason: 'other' });
     await waitFor(() => expect(calls('get_trip').length).toBeGreaterThan(1));

@@ -1,0 +1,33 @@
+# Google Play: foreground service declaration (DRAFT)
+
+**Status: draft written Wed 23 Dec 2026 on the student's decision of the same day (S0-144 question). Nothing is submitted. The student reads and approves this text before anything goes to Play Console; Claude never submits it.**
+
+This is the text for the "Foreground service permissions" declaration of Play Console (App content), for the permission `FOREGROUND_SERVICE_LOCATION` (design 08 L-2, §23's store row; the demo clip doubles as the declaration video, B48). The facts below are the design's, so a reviewer can check each against the code and the demo.
+
+## The feature, in plain words
+
+CoUSJ is a closed carpool app for the USJ community. A driver who offers a ride shares their position with the passengers who booked that trip, so the passengers can see the car coming. The sharing is the driver's own action, for one trip, and it stops by itself.
+
+## Foreground service type: location
+
+- **Why the user must see it running:** the position is shared while the app is not on screen (the driver uses a navigation app and the phone is in a holder). A foreground service with a visible notification is the only way that is honest to the driver: they always see that sharing is on.
+- **What starts it:** only the driver's tap on **Start trip**, after a consent screen ("Live location", `live_location@v2`) that says what is shared, with whom and for how long, and the Android permission prompt for precise location while the app is in use. It never starts by itself, never at launch and never in the background.
+- **What it does:** one position sent about every 5 to 30 seconds to the trip's booked passengers only, through a private channel that exists for that trip. The position is not stored on the server and not logged. The first 250 m of the trip are masked.
+- **How it ends (no Stop button, by design):** the driver does not stop it with a button, so a passenger is never left guessing why the car vanished. Sharing ends only by these rules: the driver arrives (the campus geofence, or the driver's **Arrived** tap), the driver **cancels** the trip, the driver **interrupts** the trip (Interrupt trip: breakdown, accident, emergency or other), the trip completes, or the 2 hour limit of one session is reached. The notification therefore has no Stop action either; the in-app actions that end the trip are Arrived, Cancel trip and Interrupt trip.
+- **Never in the background:** the app requests no `ACCESS_BACKGROUND_LOCATION` and uses no geofencing API; the service runs only while the driver's trip is running and the driver started it (CI guard `native-guard`, design 08 L-2).
+- **Privacy switch:** an administrator can turn the feature off for everyone (`features.live_location`), which ends every session at once.
+
+## Video for the reviewer (the demo clip)
+
+1. The driver opens a published trip and taps **Start trip**; the consent screen and the permission prompt appear.
+2. The notification of the foreground service shows; the passenger's phone shows the car moving.
+3. The driver taps **Arrived** (or **Interrupt trip** / **Cancel trip**); the notification goes and the passenger sees "Sharing ended".
+
+## Data safety form (consistent with this text)
+
+Precise location: collected, shared with the trip's passengers, ephemeral (not stored), required for drivers on a trip they drive.
+
+## Open points for the student
+
+- Approve or edit this text; the Play Console fields are filled by the student.
+- The video needs the phone session of the demo run (B53); this draft does not claim anything seen on a device.
