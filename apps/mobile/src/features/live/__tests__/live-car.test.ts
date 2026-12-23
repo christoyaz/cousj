@@ -7,6 +7,7 @@ import {
   ENDED_AFTER_MS,
   INITIAL_LIVE_CAR,
   LIMIT_SLACK_MS,
+  POLL_ACTIVE_MS,
   NOT_SHARED_AFTER_MS,
   STALE_AFTER_MS,
   acquireLiveCar,
@@ -134,8 +135,9 @@ describe('the time-limit end (05 M36: "Sharing ended (time limit)", read from th
   const EXPIRES = T0 + 2 * 60 * 60 * 1000;
   const withLimit = (at: string | number) =>
     ({ status: 'active', expiresAt: new Date(at).toISOString() }) as const;
-  const goneAt = (when: number, session = withLimit(EXPIRES)) =>
-    withSession(withSession(INITIAL_LIVE_CAR, session, T0), NONE, when);
+  // `lastActive`: when this phone last read the session as still active (default: just before it was found gone)
+  const goneAt = (when: number, session = withLimit(EXPIRES), lastActive = when - 30_000) =>
+    withSession(withSession(INITIAL_LIVE_CAR, session, T0), NONE, when, lastActive);
   const lineAfterWait = (state: LiveCarState) =>
     liveCarView(state, (state.noneSince ?? 0) + ENDED_AFTER_MS).line;
 
@@ -158,6 +160,27 @@ describe('the time-limit end (05 M36: "Sharing ended (time limit)", read from th
   it('allows a small slack for a phone clock a little behind the server', () => {
     expect(lineAfterWait(goneAt(EXPIRES - LIMIT_SLACK_MS + 1))).toEqual({ kind: 'endedLimit' });
     expect(lineAfterWait(goneAt(EXPIRES - LIMIT_SLACK_MS - 60_000))).toEqual({ kind: 'ended' });
+  });
+
+  it('pins the boundary: found gone exactly LIMIT_SLACK_MS before expires_at still reads "time limit"', () => {
+    expect(lineAfterWait(goneAt(EXPIRES - LIMIT_SLACK_MS))).toEqual({ kind: 'endedLimit' });
+  });
+
+  it('reads the plain line when the phone last saw the session active long before its expires_at', () => {
+    // the passenger blocked at minute 10, the phone asleep, the first empty read after the limit: no proof of a cap
+    const state = goneAt(EXPIRES + 10 * 60_000, withLimit(EXPIRES), T0 + 5 * 60_000);
+    expect(lineAfterWait(state)).toEqual({ kind: 'ended' });
+  });
+
+  it('reads "time limit" when the last active read was within a poll and the slack of expires_at', () => {
+    const state = goneAt(EXPIRES + 40_000, withLimit(EXPIRES), EXPIRES - POLL_ACTIVE_MS);
+    expect(lineAfterWait(state)).toEqual({ kind: 'endedLimit' });
+    const early = goneAt(
+      EXPIRES + 40_000,
+      withLimit(EXPIRES),
+      EXPIRES - POLL_ACTIVE_MS - LIMIT_SLACK_MS - 1,
+    );
+    expect(lineAfterWait(early)).toEqual({ kind: 'ended' });
   });
 
   it('reads the plain line when no expires_at was ever read', () => {
@@ -261,6 +284,9 @@ describe('the shared watcher', () => {
   it('keeps the expires_at the watcher read, so a session gone after it reads "time limit"', () => {
     const handle = acquireLiveCar('trip-1');
     const expiresAt = new Date(T0 + 3_600_000).toISOString();
+    made[0]?.handlers.onSession({ status: 'active', sessionId: 's', expiresAt });
+    // the minute read keeps finding it active up to the limit
+    clock = T0 + 3_560_000;
     made[0]?.handlers.onSession({ status: 'active', sessionId: 's', expiresAt });
     clock = T0 + 3_605_000;
     made[0]?.handlers.onSession({ status: 'none' });

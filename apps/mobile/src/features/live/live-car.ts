@@ -34,7 +34,7 @@ const POLL_FAST_MS = 10_000;
 const POLL_SLOW_MS = 30_000;
 const POLL_FAST_FOR_MS = 60_000;
 /** While a session shows, a slow re-read still catches an end that sent no `live.ended` (an expired session). */
-const POLL_ACTIVE_MS = 60_000;
+export const POLL_ACTIVE_MS = 60_000;
 
 export interface LiveCarState {
   /** What the last read of the session row said: nothing yet, no session, or a session. */
@@ -43,6 +43,8 @@ export interface LiveCarState {
   sawSession: boolean;
   /** The `expires_at` of the session last read, as a time of the server's clock; null when none was read. */
   expiresAtMs: number | null;
+  /** When this phone last read the session as active (kept when the session is gone); null before the first. */
+  activeSeenMs: number | null;
   /** When the row was first found empty since it was last seen with a session (the clock of this phone). */
   noneSince: number | null;
   /** The last position with a coordinate, and the time it arrived; null before the first and after an end. */
@@ -55,6 +57,7 @@ export const INITIAL_LIVE_CAR: LiveCarState = {
   session: 'unknown',
   sawSession: false,
   expiresAtMs: null,
+  activeSeenMs: null,
   noneSince: null,
   car: null,
   lastPosAt: null,
@@ -75,6 +78,8 @@ export function withSession(
   state: LiveCarState,
   session: { status: 'none' } | { status: 'active'; expiresAt?: string },
   now: number,
+  /** The time of the last read that found the session active (the store's own clock; it is not kept in the state, so a repeated read changes nothing). */
+  lastActiveAt?: number,
 ): LiveCarState {
   if (session.status === 'active') {
     const parsed = session.expiresAt === undefined ? Number.NaN : Date.parse(session.expiresAt);
@@ -82,10 +87,24 @@ export function withSession(
     // a read that finds the same session changes nothing (the screens read the state again only on a change); a
     // restarted session has its own expires_at, and only that one tells why it ends
     if (state.session === 'active' && state.expiresAtMs === expiresAtMs) return state;
-    return { ...state, session: 'active', sawSession: true, expiresAtMs, noneSince: null };
+    return {
+      ...state,
+      session: 'active',
+      sawSession: true,
+      expiresAtMs,
+      activeSeenMs: now,
+      noneSince: null,
+    };
   }
   if (state.session === 'none') return state;
-  return { ...state, session: 'none', noneSince: now, car: null, lastPosAt: null };
+  return {
+    ...state,
+    session: 'none',
+    activeSeenMs: lastActiveAt ?? state.activeSeenMs,
+    noneSince: now,
+    car: null,
+    lastPosAt: null,
+  };
 }
 
 /** The status line under the map: one of 05 M36's states, as a kind (the screen holds the words). */
@@ -111,7 +130,10 @@ export function liveCarView(state: LiveCarState, now: number): LiveCarView {
       const limit =
         state.expiresAtMs !== null &&
         state.noneSince !== null &&
-        state.noneSince >= state.expiresAtMs - LIMIT_SLACK_MS;
+        state.noneSince >= state.expiresAtMs - LIMIT_SLACK_MS &&
+        // and the phone saw it running up to the limit: a first empty read long after an early end proves no cap
+        state.activeSeenMs !== null &&
+        state.activeSeenMs >= state.expiresAtMs - POLL_ACTIVE_MS - LIMIT_SLACK_MS;
       return { marker: null, line: { kind: limit ? 'endedLimit' : 'ended' } };
     }
     if (state.noneSince !== null && now - state.noneSince >= NOT_SHARED_AFTER_MS) {
@@ -183,6 +205,7 @@ export function acquireLiveCar(tripId: string): LiveCarHandle {
       startedAt: deps.now(),
       refs: 0,
     };
+    let lastActiveAt: number | null = null;
     const set = (next: LiveCarState) => {
       fresh.state = next;
       for (const listener of [...fresh.listeners]) listener(next);
@@ -210,7 +233,9 @@ export function acquireLiveCar(tripId: string): LiveCarHandle {
         set(withPos(fresh.state, pos, deps.now()));
       },
       onSession: (session) => {
-        const next = withSession(fresh.state, session, deps.now());
+        const at = deps.now();
+        if (session.status === 'active') lastActiveAt = at;
+        const next = withSession(fresh.state, session, at, lastActiveAt ?? undefined);
         if (next !== fresh.state) {
           set(next);
           // the pace follows the last change: a session just lost is read again fast
