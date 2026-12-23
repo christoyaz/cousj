@@ -95,6 +95,25 @@ Deno.test("puts the trip's day and time in the line of the kinds that are about 
   assert.equal(pushContent('push.rating', { tripAt: at })?.body, 'How was your Mon 07:30 trip?');
 });
 
+Deno.test(
+  "tells a passenger of the pickup, not of the trip's leaving, since the reminder runs from the pickup",
+  () => {
+    const at = '2026-12-28T05:30:00Z';
+    assert.equal(
+      pushContent('push.reminder_15', { tripAt: at, role: 'passenger' })?.body,
+      'Pickup in about 15 minutes, Mon 07:30 trip',
+    );
+    assert.equal(
+      pushContent('push.reminder_60', { tripAt: at, role: 'passenger' })?.body,
+      'Pickup in about 60 minutes, Mon 07:30 trip',
+    );
+    assert.equal(
+      pushContent('push.reminder_15', { tripAt: at, role: 'driver' })?.body,
+      'Your Mon 07:30 trip leaves in about 15 minutes',
+    );
+  },
+);
+
 Deno.test('says whose message it is by the recipient side, never the text of it', () => {
   const at = '2026-12-28T05:30:00Z';
   assert.equal(

@@ -2,7 +2,7 @@
 -- name, a place, an amount or a message text. notify-dispatch renders the generic key with `{title_kind, day, time,
 -- role}`; the kind is the generic key, the day and time come from the trip's departure instant (Beirut time, drawn by
 -- the function), and the role is the recipient's side of that trip. So svc.outbox_claim now also hands over, for an
--- event whose inbox ctx names a trip (`ctx.trip_id`, a uuid), that trip's `departure_at` as `trip_at` and the
+-- event whose inbox ctx names a trip (`ctx.trip_id`, or for a message `ctx.conversation_id`, a uuid each), that trip's `departure_at` as `trip_at` and the
 -- recipient's `role` ('driver' or 'passenger'); both are null for any other event. Nothing else of the inbox ctx
 -- leaves the database: only those two values, which name no one and no place. The function is otherwise the one of
 -- B13a, unchanged (same claim, same attempts, same tokens).
@@ -48,9 +48,15 @@ begin
     order by c.id), '[]')
   into v
   from claimed as c join public.notifications as n on n.id = c.notification_id
-  left join public.trips as tr on tr.id = case
-    when n.ctx ->> 'trip_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-      then (n.ctx ->> 'trip_id')::uuid end;
+  -- The event's trip: ctx.trip_id when it names one, else the trip of ctx.conversation_id (a message event's ctx
+  -- is the conversation id alone, 08 §9.3). Each id is cast only when it has the form of a uuid.
+  left join public.conversations as cv on cv.id = case
+    when n.ctx ->> 'conversation_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      then (n.ctx ->> 'conversation_id')::uuid end
+  left join public.trips as tr on tr.id = coalesce(
+    case when n.ctx ->> 'trip_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      then (n.ctx ->> 'trip_id')::uuid end,
+    cv.trip_id);
   return v;
 end;
 $$;

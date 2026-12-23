@@ -1,11 +1,11 @@
 -- B34 (design 05 S0-122; 03 §3.20 "Lock-screen text is always generic"): svc.outbox_claim hands notify-dispatch the
 -- trip's departure instant and the recipient's role beside the generic key, so the lock-screen text can say the
--- trip's day and time ("Your Mon 07:30 trip is booked") and nothing else: never a name, a place, an amount, a
+-- trip's day and time ("Your Mon 07:30 trip has an update") and nothing else: never a name, a place, an amount, a
 -- message text or the inbox ctx. A row with no trip carries null for both. Fictitious personas; rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(9);
+select plan(12);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -21,6 +21,11 @@ select private.emit('request.accepted', pg_temp.uid('U-ACC'),
   jsonb_build_object('trip_id', 'a2800000-0000-4000-8000-000000000001'), 'b34t:acc');
 select private.emit('request.created', pg_temp.uid('U-DRV'),
   jsonb_build_object('trip_id', 'a2800000-0000-4000-8000-000000000001'), 'b34t:drv');
+-- A message event's ctx holds the conversation id alone (08 §9.3, B35): the trip comes through the conversation.
+select private.emit('message.new', pg_temp.uid('U-ACC'),
+  jsonb_build_object('conversation_id', 'a3500000-0000-4000-8000-000000000001'), 'b34t:msg-acc');
+select private.emit('message.new', pg_temp.uid('U-DRV'),
+  jsonb_build_object('conversation_id', 'a3500000-0000-4000-8000-000000000001'), 'b34t:msg-drv');
 select private.emit('moderation.warned', pg_temp.uid('U-ACC'), '{}', 'b34t:none');
 select private.emit('request.accepted', pg_temp.uid('U-ACC'),
   jsonb_build_object('trip_id', 'not-a-uuid'), 'b34t:bad');
@@ -57,6 +62,12 @@ select is(pg_temp.row_of('b34t:drv') ->> 'role', 'driver', 'the trip''s driver i
 select is(pg_temp.row_of('b34t:none') -> 'trip_at', 'null'::jsonb, 'an event with no trip has a null departure');
 select is(pg_temp.row_of('b34t:none') -> 'role', 'null'::jsonb, 'and a null role');
 select is(pg_temp.row_of('b34t:bad') -> 'trip_at', 'null'::jsonb, 'a ctx trip id that is no uuid reads as no trip, never an error');
+select is((pg_temp.row_of('b34t:msg-acc') ->> 'trip_at')::timestamptz,
+  (select t.departure_at from public.trips as t join public.conversations as c on c.trip_id = t.id
+    where c.id = 'a3500000-0000-4000-8000-000000000001'),
+  'a message event finds its trip through the conversation');
+select is(pg_temp.row_of('b34t:msg-acc') ->> 'role', 'passenger', 'a message to the passenger says passenger');
+select is(pg_temp.row_of('b34t:msg-drv') ->> 'role', 'driver', 'a message to the driver says driver');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.row_of('b34t:acc')) as k),
   array['attempt', 'collapse_key', 'deep_link', 'generic_key', 'id', 'notification_id', 'priority', 'role', 'tokens',
     'trip_at', 'type'],

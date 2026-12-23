@@ -54,10 +54,18 @@ const AT: Readonly<Record<string, string>> = {
   'push.action_needed': tk('push.at.action_needed'),
   'push.rating': tk('push.at.rating'),
 };
-/** A message's line also says whose message it is, by the recipient's side of the trip. */
-const AT_MESSAGE_BY_ROLE: Readonly<Record<string, string>> = {
-  driver: tk('push.at.message.driver'),
-  passenger: tk('push.at.message.passenger'),
+/**
+ * A line that depends on the recipient's side of the trip (05 S0-122's `role`): a message says whose it is; a
+ * passenger's reminder runs from the pickup, which can differ from the trip's departure time, so it names the
+ * pickup, not the leaving.
+ */
+const AT_BY_ROLE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'push.message': {
+    driver: tk('push.at.message.driver'),
+    passenger: tk('push.at.message.passenger'),
+  },
+  'push.reminder_60': { passenger: tk('push.at.reminder_60.passenger') },
+  'push.reminder_15': { passenger: tk('push.at.reminder_15.passenger') },
 };
 
 const BEIRUT = new Intl.DateTimeFormat('en-GB', {
@@ -102,12 +110,9 @@ export function pushContent(
   const heading = catalogue[title];
   if (heading === undefined) return undefined;
   const at = tripDayTime(trip.tripAt);
-  const template =
-    at === undefined
-      ? undefined
-      : key === 'push.message' && trip.role !== null && trip.role !== undefined
-        ? (AT_MESSAGE_BY_ROLE[trip.role] ?? AT[key])
-        : AT[key];
+  const byRole =
+    trip.role === null || trip.role === undefined ? undefined : AT_BY_ROLE[key]?.[trip.role];
+  const template = at === undefined ? undefined : (byRole ?? AT[key]);
   const line = template === undefined ? undefined : catalogue[template];
   if (at === undefined || line === undefined) return { title: heading, body };
   return { title: heading, body: line.replace('{{day}}', at.day).replace('{{time}}', at.time) };
