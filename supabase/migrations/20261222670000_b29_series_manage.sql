@@ -150,7 +150,8 @@ as $$
 declare
   v_series public.trip_series;
 begin
-  select * into v_series from public.trip_series as s where s.id = p_series and s.driver_id = p_driver for update;
+  select * into v_series from public.trip_series as s where s.id = p_series and s.driver_id = p_driver
+  for no key update; -- not FOR UPDATE: a cancel that updates a trip twice takes FOR KEY SHARE here (trip, then series)
   if not found then
     perform private.not_found('series_id');
   end if;
