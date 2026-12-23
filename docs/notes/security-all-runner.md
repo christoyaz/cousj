@@ -8,6 +8,10 @@ date. It passes only when every check ran in full and passed. It refuses a Docke
 address the Supabase CLI connects to, refuses a database that does not hold the branch's migrations, and turns that
 CLI's usage reporting off. zizmor runs its offline audits only, and actionlint needs shellcheck.
 
+The last check runs the attack tests of `tools/pentest` (`pnpm int:test pentest`) and prints their register,
+`security/pt-coverage.yaml`. Without the folder or the register it is NOT RUN, and so is a set with a skipped or todo
+test.
+
 As built, against design 09 §4.14: Trivy is not in the run yet (not pinned in `tools/ci/versions.json`), and
 native-guard is left to CI. The run's `README.md` lists everything it does not cover.
 

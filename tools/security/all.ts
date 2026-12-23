@@ -37,6 +37,8 @@ export interface Step {
   wholeHistory?: boolean;
   /** A Supabase CLI command: it passes only if it names the local database as its target. */
   namesTarget?: boolean;
+  /** The attack tests (design 08 §25.4): they need their folder and register, and must all run. */
+  attackTests?: boolean;
 }
 
 export interface Deps {
@@ -120,11 +122,14 @@ export function scrubEnv(env: NodeJS.ProcessEnv): void {
 
 const LOCAL_TARGET = `Target: local stack (127.0.0.1:${PINNED_ENV.SUPABASE_DB_PORT})`;
 
+const ATTACK_TESTS = 'tools/pentest';
+const ATTACK_REGISTER = 'security/pt-coverage.yaml';
+
 const NOT_HERE = [
   'ZAP baseline and API scan, and testssl: they need the staging host.',
   'MobSF: it needs a built APK.',
   'Trivy on the container images: not pinned in tools/ci/versions.json yet.',
-  'The pentest subset (design 08 §25.4) and security/demo-attacks.sh: not written yet.',
+  'security/demo-attacks.sh: not written yet.',
   'native-guard: it builds the native projects; CI runs it on every pull request.',
   "zizmor's online audits (they ask GitHub): CI runs them on every pull request and nightly.",
   'An edited draft migration that keeps its version is not noticed: run pnpm db:reset first.',
@@ -252,6 +257,14 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
       namesTarget: true,
     },
     script('db-advisors', 'tools/checks/advisors.ts', 'stack'),
+    // Last: the tests sign personas in and write to the local database.
+    {
+      name: 'pentest',
+      command: [...pnpm, 'int:test', 'pentest'],
+      needs: 'stack',
+      limitMs: 30 * MINUTE,
+      attackTests: true,
+    },
   ];
 }
 
@@ -408,6 +421,11 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
         return ['NOT RUN', `${tool} ${version} is needed: node tools/ci/fetch-tool.ts ${tool}`];
       }
     }
+    if (step.attackTests === true) {
+      for (const path of [ATTACK_TESTS, ATTACK_REGISTER]) {
+        if (!deps.exists(path)) return ['NOT RUN', `${path} does not exist yet.`];
+      }
+    }
     if (step.name === 'gitleaks') {
       if ((await probe('git', 'rev-parse', '--is-shallow-repository')) !== 'false') {
         return ['NOT RUN', 'This clone does not hold the whole history: git fetch --unshallow.'];
@@ -450,6 +468,19 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
           result = 'FAILED';
           end = `${end}\nRefused: ${String(read)} of ${String(total)} commits were read, so this is not a scan of the history.`;
         }
+      }
+      if (step.attackTests === true) {
+        // Vitest's own count, e.g. "Tests  7 passed | 1 skipped (8)".
+        const counts = /^\s*Tests\s+(.+)$/m.exec(output)?.[1] ?? '';
+        if (result === 'passed' && !/\b[1-9]\d* passed\b/.test(counts)) {
+          result = 'FAILED';
+          end = `${end}\nRefused: no attack test is reported as passed.`;
+        } else if (result === 'passed' && /\b(skipped|todo)\b/.test(counts)) {
+          result = 'NOT RUN';
+          end = `${end}\nSome attack tests were skipped, so the set ran only in part.`;
+        }
+        const register = deps.readBinary(join(repoRoot, ATTACK_REGISTER));
+        end = `${end}\n\n${ATTACK_REGISTER}:\n${new TextDecoder().decode(register)}`;
       }
       write(file, `${head}${output}\n${end}\n`);
     }
