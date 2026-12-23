@@ -33,7 +33,7 @@ State of main on 23 Dec 2026. Step statuses in [steps.md](../steps.md) lag behin
 
 ## Accepted risks and open issues
 
-The register is [known-issues.md](../sd/known-issues.md). It currently has **no rows**, and will be filled at the fix rounds. An empty register is not a statement that there are no defects.
+The register is [known-issues.md](../sd/known-issues.md). It holds its first rows (KI-01 to KI-05: open low findings and one accepted risk), and will be completed at the fix rounds. It is not a statement that there are no other defects.
 
 TODO(docs): the open P2/P3 issues and accepted residual risks from known-issues.md (B98 to B106).
 
