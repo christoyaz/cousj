@@ -180,17 +180,23 @@ export function AuthProvider({
     }
   }, [client]);
 
+  // The tab forgets the session before the sign-out request goes out and again when it settles: a server that
+  // never answers must not leave the member's data in the cache or the staff snapshot behind.
   const endLocal = useCallback(async () => {
     generation.current += 1;
-    try {
-      await client.auth.signOut({ scope: 'local' });
-    } catch {
-      // The tab forgets the session below whatever the server said.
-    } finally {
+    const forget = () => {
       storage.clearVerifiers();
       queryClient.clear();
       setStaff(null);
       setStartedAt(null);
+    };
+    forget();
+    try {
+      await client.auth.signOut({ scope: 'local' });
+    } catch {
+      // The tab has forgotten the session whatever the server said.
+    } finally {
+      forget();
     }
   }, [client, storage, queryClient]);
 

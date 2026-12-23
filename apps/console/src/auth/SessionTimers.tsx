@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/Dialog';
-import { STAFF_CALL_TIMEOUT_MS, useAuth } from './AuthProvider';
+import { useAuth } from './AuthProvider';
 
 const MINUTE = 60_000;
 export const IDLE_WARNING_MS = 13 * MINUTE;
@@ -26,7 +26,12 @@ export function SessionTimers() {
   const lastActivity = useRef(0);
   const warned = useRef(false);
 
+  // Set by the effect: ends the session when a limit has passed, and says whether it did.
+  const expire = useRef<() => boolean>(() => false);
+
   const stay = useCallback(() => {
+    // A limit that passed while the computer slept is not undone by the key that wakes it.
+    if (expire.current()) return;
     lastActivity.current = Date.now();
     warned.current = false;
     setWarning(false);
@@ -39,36 +44,33 @@ export function SessionTimers() {
     lastActivity.current = Date.now();
     warned.current = false;
 
-    // The server is asked to end the session, but a server that never answers must not keep the person here.
-    async function leave(reason: Reason) {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const limit = new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, STAFF_CALL_TIMEOUT_MS);
-      });
-      await Promise.race([endLocal(), limit]);
-      clearTimeout(timer);
-      void navigate(`/login?reason=${reason}`, { replace: true });
-    }
-
     function end(reason: Reason) {
       if (leaving) return;
       leaving = true;
-      setWarning(false);
-      void leave(reason);
+      // The tab forgets the session at once (endLocal's first step); the server's answer is not waited for.
+      endLocal().catch(() => undefined);
+      void navigate(`/login?reason=${reason}`, { replace: true });
     }
+
+    // True when a limit has passed (the session is then ending). A start time that cannot be read counts as past
+    // the 8 hours: fail closed.
+    expire.current = () => {
+      if (leaving) return true;
+      const now = Date.now();
+      if (!(now - began < ABSOLUTE_LIMIT_MS)) end('expired');
+      else if (now - lastActivity.current >= IDLE_LIMIT_MS) end('idle');
+      return leaving;
+    };
 
     function onActivity() {
       // While the dialog is up only its button counts: a Tab key or a click elsewhere must not hide the countdown.
-      if (!warned.current) lastActivity.current = Date.now();
+      if (warned.current || expire.current()) return;
+      lastActivity.current = Date.now();
     }
 
     function tick() {
-      const now = Date.now();
-      // A start time that cannot be read is treated as past the limit: fail closed.
-      if (!(now - began < ABSOLUTE_LIMIT_MS)) return end('expired');
-      const idle = now - lastActivity.current;
-      if (idle >= IDLE_LIMIT_MS) return end('idle');
-      if (idle >= IDLE_WARNING_MS && !warned.current) {
+      if (expire.current()) return;
+      if (Date.now() - lastActivity.current >= IDLE_WARNING_MS && !warned.current) {
         warned.current = true;
         setWarning(true);
       }
@@ -80,10 +82,11 @@ export function SessionTimers() {
     return () => {
       clearInterval(interval);
       setWarning(false);
+      expire.current = () => false;
       document.removeEventListener('pointerdown', onActivity, true);
       document.removeEventListener('keydown', onActivity, true);
     };
-  }, [startedAt, endLocal, navigate, stay]);
+  }, [startedAt, endLocal, navigate]);
 
   if (startedAt === null) return null;
   return (
@@ -93,7 +96,11 @@ export function SessionTimers() {
         if (!open) stay();
       }}
     >
-      <DialogContent>
+      <DialogContent
+        onInteractOutside={(event) => {
+          event.preventDefault();
+        }}
+      >
         <DialogTitle>{t('console.session.idle.title')}</DialogTitle>
         <DialogDescription>{t('console.session.idle.body')}</DialogDescription>
         <Button onClick={stay}>{t('console.session.idle.stay')}</Button>

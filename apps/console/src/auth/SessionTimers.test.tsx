@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthContext, STAFF_CALL_TIMEOUT_MS } from './AuthProvider';
+import { AuthContext } from './AuthProvider';
 import { fakeAuth } from './test-auth';
 import { consoleI18n } from '../i18n';
 import { SessionTimers } from './SessionTimers';
@@ -25,7 +25,23 @@ function mount(over: { startedAt?: string | null; endLocal?: () => Promise<void>
   const endLocal = vi.fn(over.endLocal ?? (() => Promise.resolve()));
   const router = createMemoryRouter(
     [
-      { path: '/', element: <SessionTimers /> },
+      {
+        path: '/',
+        element: (
+          <>
+            <SessionTimers />
+            <input
+              data-testid="child"
+              onKeyDown={(event) => {
+                event.stopPropagation();
+              }}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+              }}
+            />
+          </>
+        ),
+      },
       { path: '*', element: <Where /> },
     ],
     { initialEntries: ['/'] },
@@ -76,6 +92,7 @@ describe('the idle timeout', () => {
     await advance(2 * MIN);
     expect(endLocal).toHaveBeenCalledTimes(1);
     expect(where()).toBe('/login?reason=idle');
+    expect(dialog()).toBeNull();
   });
 
   it.each(['pointerdown', 'keydown'])('%s starts the 15 minutes again', async (type) => {
@@ -119,6 +136,53 @@ describe('the idle timeout', () => {
     expect(dialog()).toBeNull();
     await advance(2 * MIN);
     expect(dialog()).not.toBeNull();
+    expect(endLocal).not.toHaveBeenCalled();
+  });
+
+  it('does not revive an idle limit that passed while the computer slept (a key before the next tick)', async () => {
+    const { endLocal } = mount();
+    await advance(MIN);
+    vi.setSystemTime(new Date(Date.now() + 60 * MIN));
+    fireEvent.keyDown(document.body);
+    await advance(5000);
+    expect(endLocal).toHaveBeenCalledTimes(1);
+    expect(where()).toBe('/login?reason=idle');
+  });
+
+  it('does not revive it with "Stay signed in" either', async () => {
+    const { endLocal } = mount();
+    await advance(13 * MIN + 1000);
+    vi.setSystemTime(new Date(Date.now() + 60 * MIN));
+    fireEvent.click(screen.getByRole('button', { name: t('console.session.idle.stay') }));
+    await advance(5000);
+    expect(endLocal).toHaveBeenCalledTimes(1);
+    expect(where()).toBe('/login?reason=idle');
+  });
+
+  it.each(['keyDown', 'pointerDown'] as const)(
+    'counts a %s that a page element stops from bubbling (the listeners are on capture)',
+    async (event) => {
+      const { endLocal } = mount();
+      await advance(12 * MIN);
+      fireEvent[event](screen.getByTestId('child'));
+      await advance(14 * MIN);
+      expect(endLocal).not.toHaveBeenCalled();
+    },
+  );
+
+  it('Escape closes the dialog as "Stay signed in"; a click outside does not close it', async () => {
+    const { endLocal } = mount();
+    await advance(13 * MIN + 1000);
+    await advance(1000);
+    fireEvent.pointerDown(document.body);
+    fireEvent.pointerUp(document.body);
+    fireEvent.click(document.body);
+    await advance(1000);
+    expect(dialog()).not.toBeNull();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await advance(1000);
+    expect(dialog()).toBeNull();
+    await advance(14 * MIN);
     expect(endLocal).not.toHaveBeenCalled();
   });
 
@@ -186,12 +250,16 @@ describe('signing out', () => {
     expect(endLocal).toHaveBeenCalledTimes(1);
   });
 
-  it('goes on to the sign-in page when the server never answers the sign-out', async () => {
+  it('goes to the sign-in page at once, without waiting for the server', async () => {
     const { endLocal } = mount({ endLocal: () => new Promise<void>(() => undefined) });
     await advance(15 * MIN);
     expect(endLocal).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('where')).toBeNull();
-    await advance(STAFF_CALL_TIMEOUT_MS);
+    expect(where()).toBe('/login?reason=idle');
+  });
+
+  it('goes to the sign-in page even when the sign-out call throws', async () => {
+    mount({ endLocal: () => Promise.reject(new Error('down')) });
+    await advance(15 * MIN);
     expect(where()).toBe('/login?reason=idle');
   });
 
@@ -203,8 +271,11 @@ describe('signing out', () => {
   });
 
   it('stops watching when it unmounts', async () => {
+    const remove = vi.spyOn(document, 'removeEventListener');
     const { endLocal, view } = mount();
     view.unmount();
+    expect(remove).toHaveBeenCalledWith('pointerdown', expect.any(Function), true);
+    expect(remove).toHaveBeenCalledWith('keydown', expect.any(Function), true);
     await advance(9 * HOUR);
     expect(endLocal).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
