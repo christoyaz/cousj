@@ -3,7 +3,7 @@
 B43 part 1b (design 03 §3.18, §3.20): a member who asked to delete their account is signed out, so their phone gets no push for the ten days.
 `request_account_deletion` deletes the member's push tokens and cancels their queued pushes when no trip of theirs is running (a
 later request clears them once it ends), and `private.emit` queues no push for a scheduled member unless a trip of theirs runs
-(the in-app notice is still stored). The goodbye is a screen, never a push. The completion part deletes the tokens for good.
+(the in-app notice is still stored); `svc.outbox_claim` cancels, instead of claiming, a due push of a scheduled member with no trip running (a push queued during their last trip, or an in-flight one, never goes out once it is over). The goodbye is a screen, never a push. The completion part deletes the tokens for good.
 
 ## CHANGELOG
 

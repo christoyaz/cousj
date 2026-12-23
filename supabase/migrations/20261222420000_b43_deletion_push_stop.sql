@@ -3,7 +3,8 @@
 -- b43_account_deletion_request.sql, also deletes the member's push tokens and cancels their queued pushes when no trip of
 -- theirs is running (with one running they stay: the driver mid-trip is still told what happens on that trip; a later request
 -- clears them). (2) private.emit, as in b36_emit_push_key.sql, queues no push for a scheduled member unless a trip of
--- theirs runs; the in-app notice is still stored. The goodbye is a screen, never a push. The completion part deletes the
+-- theirs runs; the in-app notice is still stored. (3) svc.outbox_claim cancels, instead of claiming, a due push of such a member
+-- once no trip of theirs runs. The goodbye is a screen, never a push. The completion part deletes the
 -- tokens for good.
 
 create or replace function private.emit(
@@ -139,3 +140,55 @@ revoke all on function public.request_account_deletion() from public, anon, serv
 grant execute on function public.request_account_deletion() to authenticated;
 comment on function public.request_account_deletion() is
   'B43, 03 §3.18: asks to delete the caller''s account after a fresh sign-in; ends what the member has ahead, keeps a trip in progress, signs the member out, stops their pushes and schedules the deletion (due ten days later); answers {requested_at, due_at, blockers}.';
+
+-- svc.outbox_claim (b13a_push_outbox.sql) as it was, but a due push of a member with a deletion scheduled and no trip running is
+-- cancelled instead of claimed: a push queued during their last trip, or left in flight, must not go out once it is over (and a
+-- token re-registered by a still-valid access token must not revive it).
+create or replace function svc.outbox_claim(p_batch integer) returns jsonb
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v jsonb;
+begin
+  if p_batch is null or p_batch < 1 or p_batch > 100 then
+    raise exception using errcode = 'PT400', message = 'invalid_input',
+      detail = json_build_object('field', 'batch', 'rule', 'range')::text, hint = 'errors.invalid_input';
+  end if;
+  update private.notification_outbox as o set status = 'cancelled', last_error = 'no_token', claimed_at = null
+  where o.id in (
+    select d.id from private.notification_outbox as d
+    where d.status in ('pending', 'failed') and d.not_before <= now() and d.next_attempt_at <= now()
+      and (not exists (select 1 from public.push_tokens as t where t.user_id = d.recipient_id)
+           or (exists (select 1 from public.profile_private as pp
+                       where pp.user_id = d.recipient_id and pp.deletion_requested_at is not null)
+               and not exists (select 1 from private.running_trips(d.recipient_id))))
+    for update skip locked);
+  with due as (
+    select d.id from private.notification_outbox as d
+    where d.status in ('pending', 'failed') and d.not_before <= now() and d.next_attempt_at <= now()
+    order by d.next_attempt_at, d.id
+    limit p_batch
+    for update skip locked
+  ), claimed as (
+    update private.notification_outbox as o
+    set status = 'sending', attempts = o.attempts + 1, claimed_at = now()
+    from due where o.id = due.id
+    returning o.id, o.attempts, o.notification_id, o.recipient_id, o.event_type, o.generic_key, o.priority,
+      o.collapse_key
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', c.id, 'attempt', c.attempts, 'notification_id', c.notification_id, 'type', c.event_type,
+      'generic_key', c.generic_key,
+      'priority', c.priority, 'collapse_key', c.collapse_key, 'deep_link', n.deep_link,
+      'tokens', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'token', t.token) order by t.id), '[]')
+        from public.push_tokens as t where t.user_id = c.recipient_id))
+    order by c.id), '[]')
+  into v
+  from claimed as c join public.notifications as n on n.id = c.notification_id;
+  return v;
+end;
+$$;
+revoke all on function svc.outbox_claim(integer) from public, anon, authenticated;
+grant execute on function svc.outbox_claim(integer) to service_role;
+comment on function svc.outbox_claim(integer) is
+  'B13a, 03 §3.20: notify-dispatch claims up to 100 due outbox rows (sending, attempts + 1), with their tokens; B43: a due push of a member with a deletion scheduled and no trip running is cancelled, not claimed.';
