@@ -128,4 +128,37 @@ describe('BlockedMembersRoute: M63b', () => {
     });
     expect(screen.getByText('Jad Nassar is unblocked.')).toBeOnTheScreen();
   });
+
+  it('gives the second of two overlapping results its own line and its own time', async () => {
+    mockState = { status: 'ready', members: [MAYA, { id: 'u2', fullName: 'Jad Nassar' }] };
+    let maya: (value: 'unblocked') => void = () => undefined;
+    let jad: (value: 'failed') => void = () => undefined;
+    mockUnblock.mockReturnValueOnce(new Promise((resolve) => (maya = resolve)));
+    mockUnblock.mockReturnValueOnce(new Promise((resolve) => (jad = resolve)));
+    await renderWithI18n(<BlockedMembersRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Unblock Maya Khoury' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Unblock Jad Nassar' }));
+    await act(async () => {
+      maya('unblocked');
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Maya Khoury is unblocked.')).toBeOnTheScreen();
+    await act(() => {
+      jest.advanceTimersByTime(3_500);
+    });
+    await act(async () => {
+      jad('failed');
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Couldn't unblock Jad Nassar. Try again.")).toBeOnTheScreen();
+    // The second line has its own time: it is still there 3.5 s later, and gone only after its own.
+    await act(() => {
+      jest.advanceTimersByTime(3_500);
+    });
+    expect(screen.getByText("Couldn't unblock Jad Nassar. Try again.")).toBeOnTheScreen();
+    await act(() => {
+      jest.advanceTimersByTime(12_000);
+    });
+    expect(screen.queryByText("Couldn't unblock Jad Nassar. Try again.")).toBeNull();
+  });
 });
