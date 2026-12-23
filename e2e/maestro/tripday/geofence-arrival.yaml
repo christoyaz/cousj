@@ -95,5 +95,5 @@ tags:
 - assertTrue:
     condition: ${Date.now() - output.startedAt < 1680000}
     label: 'The wrap-up came before the auto-close could have closed the trip'
-- assertVisible: 'Arrived at CST \d\d:\d\d'
+- assertVisible: 'Arrived at CST Mar Roukoz \d\d:\d\d'
 - takeScreenshot: day-04-arrived
