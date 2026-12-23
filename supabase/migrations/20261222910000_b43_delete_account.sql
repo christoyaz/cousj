@@ -8,7 +8,7 @@
 -- reports and stops lose only the id) and writes one audit row, account.deleted, with counts only. A report's evidence snapshot is
 -- immutable (06 §9.3, private.reports_evidence_frozen): it keeps the target's name and id as filed until the retention job deletes
 -- the whole report (12 months after closure); the row's own target id is set null. The sign-in account
--- (auth.users) is removed by the Edge Function in the next part; the exports bucket's files go with export-sweep.
+-- (auth.users) goes in the same transaction; the exports bucket's files go with export-sweep.
 -- Ready = a deletion was requested, no trip of theirs is running (never mid-trip, even after the tenth day: the trip jobs end it), no seat
 -- of theirs under a contest (it keeps its passenger until staff decide), and, before the tenth day, no open dispute either; on the tenth
 -- day an open dispute about a trip they drove is kept without the name.
@@ -169,10 +169,14 @@ begin
 
   perform private.audit(null, 'account.deleted', 'user', p_user_id::text, v_effects);
   delete from public.profiles as p where p.id = p_user_id;
+  -- The sign-in account goes in the same transaction (its sessions, refresh tokens and identities follow by the cascades of auth):
+  -- no gap in which a token could still sign the member in and make a fresh, empty profile under the same id. No file of the member
+  -- is owned in Storage (the exports are written by the service), so the Storage API has nothing to remove first.
+  delete from auth.users as u where u.id = p_user_id;
   return jsonb_build_object('user_id', p_user_id) || v_effects;
 end;
 $$;
 revoke all on function svc.delete_account(uuid, timestamptz) from public, anon, authenticated;
 grant execute on function svc.delete_account(uuid, timestamptz) to service_role;
 comment on function svc.delete_account(uuid, timestamptz) is
-  'B43, 03 §3.18: completes a requested account deletion in one transaction (ends what is ahead, purges, withdraws consents, deletes the profile, audits); the sign-in account goes in the Edge Function.';
+  'B43, 03 §3.18: completes a requested account deletion in one transaction (ends what is ahead, purges, withdraws consents, deletes the profile and the sign-in account, audits).';
