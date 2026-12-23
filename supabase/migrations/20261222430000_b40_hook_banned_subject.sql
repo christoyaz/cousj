@@ -2,7 +2,7 @@
 -- T-HOOK-BUC-08). An identity whose keyed hash is in
 -- private.banned_subjects cannot create an account, so a ban survives deleting the account and signing up again.
 -- A row stands for as long as the ban does (admin_lift_sanction deletes it). The other rules of both functions are B09's,
--- unchanged; the grants stay (create or replace keeps them).
+-- unchanged, and the grants are B09's, stated again.
 
 create or replace function private.hook_before_user_created(event jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
@@ -49,6 +49,8 @@ exception when others then
   return '{"error": {"http_code": 403, "message": "not_eligible"}}'::jsonb;
 end;
 $$;
+revoke all on function private.hook_before_user_created(jsonb) from public, anon, authenticated, service_role;
+grant execute on function private.hook_before_user_created(jsonb) to supabase_auth_admin;
 
 create or replace function private.hook_custom_access_token(event jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
@@ -170,3 +172,5 @@ exception when others then
   return c_refused;
 end;
 $$;
+revoke all on function private.hook_custom_access_token(jsonb) from public, anon, authenticated, service_role;
+grant execute on function private.hook_custom_access_token(jsonb) to supabase_auth_admin;
