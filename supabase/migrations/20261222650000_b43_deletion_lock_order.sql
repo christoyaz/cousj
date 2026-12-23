@@ -2,7 +2,9 @@
 -- but the user locks of the member and of every passenger of a trip it cancels are taken in one ascending pass before the
 -- first cancellation. Before, the member's lock came first and each passenger's later (in private.deletion_cancel_trip), which
 -- deadlocks with a driver's interrupt_trip (ascending passenger locks) when a lower-id passenger of the member's trip also
--- rides a trip in progress with the member (found by the ban-sessions review, 23 Dec 2026).
+-- rides a trip in progress with the member (found by the ban-sessions review, 23 Dec 2026). The member's series rows are locked
+-- FOR NO KEY UPDATE, not FOR UPDATE: a driver's cancel of a weekly trip holds the trip row and needs only KEY SHARE on its
+-- series, so FOR UPDATE on the series (first) and the trip (second) deadlocks with it (same review). Nothing here changes a key.
 
 create or replace function private.deletion_effects(p_uid uuid, p_now timestamptz) returns jsonb
 language plpgsql volatile set search_path = ''
@@ -14,7 +16,7 @@ declare
   v_requests integer := 0;
   v_n integer;
 begin
-  perform 1 from public.trip_series as s where s.driver_id = p_uid and s.status in ('active', 'paused') order by s.id for update;
+  perform 1 from public.trip_series as s where s.driver_id = p_uid and s.status in ('active', 'paused') order by s.id for no key update;
   perform 1 from public.trips as t where t.id in (select private.sanction_trips(p_uid, 'infinity')
     union select s.trip_id from private.sanction_seats(p_uid, 'infinity') as s) order by t.id for update;
   -- 03 §1.8 level 4: every user lock the cancellations will need (the member's, and each passenger's of a trip to cancel) is
@@ -64,4 +66,4 @@ end;
 $$;
 revoke all on function private.deletion_effects(uuid, timestamptz) from public, anon, authenticated, service_role;
 comment on function private.deletion_effects(uuid, timestamptz) is
-  'B43, 03 §3.18: ends what a scheduled deletion ends at once (trips and seats not yet started, requests, pins, series), taking the user locks in one ascending pass first (03 §1.8); safe to run again.';
+  'B43, 03 §3.18: ends what a scheduled deletion ends at once (trips and seats not yet started, requests, pins, series), taking the series locks FOR NO KEY UPDATE and the user locks in one ascending pass (03 §1.8); safe to run again.';
