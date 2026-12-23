@@ -2278,6 +2278,7 @@ export type Database = {
         Returns: Json;
       };
       get_data_export: { Args: { p_export_id?: string }; Returns: Json };
+      get_deletion_blockers: { Args: Record<PropertyKey, never>; Returns: Json };
       get_home: { Args: Record<PropertyKey, never>; Returns: Json };
       get_last_trip_change: { Args: { p_booking_id: string }; Returns: Json };
       get_legal_document: { Args: { p_kind: string }; Returns: Json };
@@ -2392,6 +2393,7 @@ export type Database = {
         Args: { p_booking_id: string; p_client_event_id: string };
         Returns: Json;
       };
+      request_account_deletion: { Args: Record<PropertyKey, never>; Returns: Json };
       request_data_export: { Args: Record<PropertyKey, never>; Returns: Json };
       search_passenger_requests: { Args: { p_trip_id: string }; Returns: Json };
       search_trips: {

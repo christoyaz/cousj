@@ -316,6 +316,8 @@ language sql stable security definer set search_path = '' as $$
                  where a.user_id = p_uid and a.kind = 'driver_licence_insurance'
                    and a.withdrawn_at is null and (a.valid_until is null or a.valid_until > now()));
 $$;
+
+-- *As built Wed 23 Dec 2026 (B43 part 5a):* `private.is_active_member` is also false for a member with `profile_private.deletion_requested_at` set, unless `private.running_trips(uid)` lists a trip they keep (in progress, or boarding with someone on board); `private.has_role` is false for a scheduled member whatever the trip; `private.assert_active_member` refuses them with reason `deletion_scheduled` on the same terms. A trigger on trips, trip_series, bookings, ride_requests and passenger_requests refuses any new row for such a member.
 ```
 - Roles are read **live** from `user_roles` (instant revocation, ASVS 8.3.2), never from the JWT claims or `user_metadata` (advisor lint 0015 [V]); the `app_priv` claim of section 08 §5.5 is for the UI only.
 - `onboarded_at` is cleared for everyone in one `UPDATE` when a charter or privacy-notice version with `requires_reacceptance` is published, and set again when the member accepts, so the RLS check stays one indexed lookup [I].
