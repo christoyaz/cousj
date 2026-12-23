@@ -1133,6 +1133,11 @@ All device events are POST bodies (never URLs), carry `client_event_id` for idem
 | Consent grants (`record_consent`) | member | 20 grants per day (every grant call that passes the input checks, a no-op repeat included; a withdrawal is never limited, so withdrawing stays as easy as giving; added Sat 28 Nov 2026, B24 review rounds 1 and 2: the table it appends to and the audit log are append-only) | `limits.consents_per_day` (new) |
 | Sign-in, sign-up, token | IP | Supabase defaults | Auth config |
 
+*As built Wed 23 Dec 2026 (B47):* contests are counted in fixed 7-day Beirut windows; a live start past its limit
+is `rate_limited` with `{limit, max}` and no `retry_after_s`; the search flag is the moderator read
+`admin_list_search_flags` (user id, day, count), with no console page yet. The upload, top-up and withdrawal rows come
+with X1 and X6.
+
 **Shared addresses (added Wed 7 Oct 2026, ADD-SEC).** Campus Wi-Fi and mobile carriers put many members behind few addresses (NAT) [I]. The per-IP limits only stop floods; every business limit above is per member. Before go-live (B100) the edge values and Auth's per-IP values are checked against the k6 morning-peak profile and STI's answer on campus NAT (01 OQ-WAF-3), so a busy campus address is not refused at 08:00.
 
 ### 14.3 Tests
