@@ -10,6 +10,7 @@ import { Linking, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
+import { notePinConsent } from '../../../lib/pin-consent';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar } from '../../../ui';
 import { useMyConsents, withdraw } from '../queries';
@@ -53,8 +54,11 @@ export function ConsentsRoute() {
     void withdraw(consent.purpose, consent.version).then((result) => {
       running.current = false;
       setBusy(null);
-      if (result.error === null) reload();
-      else {
+      if (result.error === null) {
+        // The screens behind drop the position at once (lib/pin-consent).
+        if (consent.purpose === 'location_pin') notePinConsent('withdrawn');
+        reload();
+      } else {
         const { key, params } = errorText(result.error, REF);
         setRefusal(t(key, params));
       }
