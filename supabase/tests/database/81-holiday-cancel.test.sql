@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(10);
+select plan(11);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -142,6 +142,10 @@ select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.remove('holiday'), p_setup =
   'late_fee_not_acknowledged', 'on an ordinary date it is');
 select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.remove(null), p_setup => pg_temp.holiday('all'))),
   'late_fee_not_acknowledged', 'and with no reason it is, holiday or not');
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.remove('holiday'), p_setup => pg_temp.holiday('all')
+  || '; update public.trips set status = ''boarding'' where id = ''a8100000-0000-4000-8000-000000000001'''
+  || '; update public.trips set status = ''in_progress'' where id = ''a8100000-0000-4000-8000-000000000001''')),
+  'late_fee_not_acknowledged', 'a driver already on the way gets no holiday exemption');
 
 select * from finish();
 rollback;
