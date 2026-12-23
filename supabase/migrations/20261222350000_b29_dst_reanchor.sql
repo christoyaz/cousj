@@ -29,17 +29,16 @@ revoke all on function private.anchor_series_trip() from public, anon, authentic
 create trigger trips_anchor_insert after insert on public.trips
   for each row when (new.series_id is not null) execute function private.anchor_series_trip();
 
--- An edit that changes a time re-anchors that side only: an update that rewrites a time unchanged (as
--- update_trip_core does) must not adopt an instant the rules have since moved.
+-- An edit that changes a time re-anchors both, as the driver saw them when confirming: one side kept at the old wall
+-- time could put the latest arrival before the arrival, or the departure after it. An update that rewrites the times
+-- unchanged (as update_trip_core does) must not adopt instants the rules have since moved: the trigger's WHEN.
 create function private.reanchor_series_trip() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
   update private.series_trip_times as a
-  set local_departure = case when new.departure_at is distinct from old.departure_at
-      then new.departure_at at time zone 'Asia/Beirut' else a.local_departure end,
-    local_latest_arrival = case when new.latest_arrival_at is distinct from old.latest_arrival_at
-      then new.latest_arrival_at at time zone 'Asia/Beirut' else a.local_latest_arrival end
+  set local_departure = new.departure_at at time zone 'Asia/Beirut',
+    local_latest_arrival = new.latest_arrival_at at time zone 'Asia/Beirut'
   where a.trip_id = new.id;
   return null;
 end;
@@ -60,8 +59,9 @@ from public.trips as t where t.series_id is not null;
 -- 4): the next edit_seq and route version, the stops and pickup promises moved by the same amount, the seats free to
 -- cancel until the departure, the pending requests' expiry computed again, one trip_changes row, and trip.edited to
 -- each passenger and requester (one push a member for the whole run, DL-17). Each occurrence runs in its own block:
--- one the driver's other plans refuse (trips_no_overlap) stays as it is, and the run's job_runs row names it and the
--- SQLSTATE, nothing else. Returns the occurrences moved.
+-- one the driver's other trips refuse (trips_no_overlap) is tried again after the others have moved, then left; a
+-- move onto a seat of the driver's own is made. The run's job_runs row names each such trip with the SQLSTATE,
+-- 'locked' or 'seat_overlap', nothing else. Returns the occurrences moved.
 create function private.job_dst_reanchor(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -69,6 +69,12 @@ declare
   v_run bigint;
   v_moved integer := 0;
   v_errors text[] := '{}';
+  v_due uuid[];
+  v_ids uuid[];
+  v_driver uuid;
+  v_left uuid[];
+  v_left_errors text[];
+  v_before integer;
   v_id uuid;
   v_trip public.trips;
   v_anchor private.series_trip_times;
@@ -89,104 +95,131 @@ begin
   insert into private.job_runs (job, started_at) values ('dst-reanchor', pg_catalog.clock_timestamp())
   returning id into v_run;
 
-  -- 03 §1.8: drivers in ascending id, as materialise-series takes their locks.
-  for v_id in
-    select t.id from public.trips as t join private.series_trip_times as a on a.trip_id = t.id
-    where t.series_id is not null and t.status = 'scheduled' and (a.local_departure at time zone 'Asia/Beirut') > p_now
-      and ((a.local_departure at time zone 'Asia/Beirut') is distinct from t.departure_at
-        or (a.local_latest_arrival at time zone 'Asia/Beirut') is distinct from t.latest_arrival_at)
-    order by t.driver_id, t.departure_at, t.id
-  loop
-    begin
-      -- The trip, then its driver (03 §1.8 levels 3 and 4), and the row read again under the lock.
-      select * into v_trip from public.trips as t where t.id = v_id for update;
-      continue when not found or v_trip.status <> 'scheduled';
-      perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_trip.driver_id));
-      select * into strict v_anchor from private.series_trip_times as a where a.trip_id = v_id;
-      v_dep := v_anchor.local_departure at time zone 'Asia/Beirut';
-      v_latest := v_anchor.local_latest_arrival at time zone 'Asia/Beirut';
-      continue when v_dep <= p_now
-        or (v_dep = v_trip.departure_at and v_latest is not distinct from v_trip.latest_arrival_at);
-      v_shift := v_dep - v_trip.departure_at;
-      v_planned := v_trip.planned_arrival_at + v_shift;
-      v_window_end := coalesce(v_latest, v_planned, v_dep + interval '2 hours') + interval '30 minutes';
+  select coalesce(array_agg(t.id), '{}') into v_due
+  from public.trips as t join private.series_trip_times as a on a.trip_id = t.id
+  where t.series_id is not null and t.status = 'scheduled' and (a.local_departure at time zone 'Asia/Beirut') > p_now
+    and ((a.local_departure at time zone 'Asia/Beirut') is distinct from t.departure_at
+      or (a.local_latest_arrival at time zone 'Asia/Beirut') is distinct from t.latest_arrival_at);
 
-      v_fields := '{}';
-      if v_dep <> v_trip.departure_at then
-        v_fields := v_fields || jsonb_build_object('departure_at', jsonb_build_array(v_trip.departure_at, v_dep));
-      end if;
-      if v_latest is distinct from v_trip.latest_arrival_at then
-        v_fields := v_fields
-          || jsonb_build_object('latest_arrival_at', jsonb_build_array(v_trip.latest_arrival_at, v_latest));
-      end if;
-      select string_agg(k, ',' order by k) into v_changed from jsonb_object_keys(v_fields) as k;
-      v_seq := v_trip.edit_seq + 1;
-
-      -- A quote made before the move names the old instants, so the route version moves too (03 §3.7).
-      update public.trips as t
-      set departure_at = v_dep, latest_arrival_at = v_latest, planned_arrival_at = v_planned,
-        window_end_at = v_window_end, edit_seq = v_seq, route_version = t.route_version + 1, updated_at = p_now
-      where t.id = v_id
-      returning * into v_trip;
-
-      v_told := '{}';
-      for v_request in
-        select r.id, r.passenger_id, r.created_at from public.ride_requests as r
-        where r.trip_id = v_id and r.status = 'pending' and r.expires_at > p_now
-        order by r.id for update
-      loop
-        update public.ride_requests as r set expires_at = least(
-            v_dep - make_interval(mins => (private.setting('request.expiry_before_departure') #>> '{}')::integer),
-            v_request.created_at + make_interval(hours => (private.setting('request.ttl') #>> '{}')::integer))
-        where r.id = v_request.id;
-        if exists (select 1 from public.ride_requests as r where r.id = v_request.id and r.expires_at <= p_now) then
-          perform private.expire_request(v_request.id, p_now);
-          continue;
-        end if;
-        if v_request.passenger_id is not null then
-          v_told := v_told || v_request.passenger_id;
-        end if;
-      end loop;
-      perform 1 from public.bookings as b where b.trip_id = v_id and b.status in ('confirmed', 'boarded')
-      order by b.id for update;
-      for v_uid in
-        update public.bookings as b set free_cancel_until = v_dep, updated_at = p_now
-        where b.trip_id = v_id and b.status in ('confirmed', 'boarded')
-        returning b.passenger_id
-      loop
-        if v_uid is not null and not v_uid = any (v_told) then
-          v_told := v_told || v_uid;
-        end if;
-      end loop;
-
-      -- The pickups (drop-offs) the move takes past route.shift_notify_threshold_s, by booking (DL-3).
-      select coalesce(jsonb_agg(jsonb_build_object('booking_id', s.booking_id,
-          'shift_s', extract(epoch from v_shift)::integer) order by s.seq), '[]')
-        into v_shifted
-      from public.trip_stops as s
-      join public.bookings as b on b.id = s.booking_id and b.status in ('confirmed', 'boarded')
-      where s.trip_id = v_id and s.kind in ('pickup', 'dropoff') and s.planned_eta_at is not null
-        and abs(extract(epoch from v_shift)) > (private.setting('route.shift_notify_threshold_s') #>> '{}')::integer;
-      update public.trip_stops as s
-      set planned_eta_at = s.planned_eta_at + v_shift, promised_at = s.promised_at + v_shift
-      where s.trip_id = v_id and s.status <> 'removed';
-
-      insert into public.trip_changes (trip_id, edit_seq, changed_by, actor, fields, shifted_stops, created_at)
-      values (v_id, v_seq, null, 'system', v_fields, v_shifted, pg_catalog.clock_timestamp());
-
-      v_ctx := jsonb_build_object('trip_id', v_id, 'campus_id', v_trip.campus_id, 'direction', v_trip.direction,
-        'edit_seq', v_seq, 'changed', v_changed);
-      foreach v_uid in array v_told loop
-        perform private.emit('trip.edited', v_uid, v_ctx, 'trip.edited:' || v_id::text || ':' || v_seq::text || ':'
-          || v_uid::text, p_push_key => 'dst-reanchor:' || v_run::text || ':' || v_uid::text);
-      end loop;
-      perform private.broadcast('trip:' || v_id::text, 'trip.updated',
-        jsonb_build_object('trip_id', v_id, 'edit_seq', v_seq, 'route_version', v_trip.route_version));
-      v_moved := v_moved + 1;
-    exception when others then
-      v_errors := v_errors || (v_id::text || ': ' || sqlstate);
-    end;
+  -- 03 §1.8: every trip first (level 3, ascending id, a job skips a locked one), then their drivers (level 4,
+  -- ascending); all are held to the end of the run.
+  select coalesce(array_agg(x.id order by x.departure_at, x.id), '{}') into v_ids
+  from (select t.id, t.departure_at from public.trips as t where t.id = any (v_due) and t.status = 'scheduled'
+    order by t.id for update skip locked) as x;
+  select coalesce(array_agg(d.id::text || ': locked'), '{}') into v_errors
+  from unnest(v_due) as d (id) where not d.id = any (v_ids);
+  for v_driver in select distinct t.driver_id from public.trips as t where t.id = any (v_ids) order by 1 loop
+    perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_driver));
   end loop;
+
+  -- A driver's occurrences all move the same way, so one can sit where the next still is: pass again over what was
+  -- refused for as long as a pass moves something.
+  loop
+    v_left := '{}';
+    v_left_errors := '{}';
+    v_before := v_moved;
+    foreach v_id in array v_ids loop
+      begin
+        select * into strict v_trip from public.trips as t where t.id = v_id;
+        select * into strict v_anchor from private.series_trip_times as a where a.trip_id = v_id;
+        v_dep := v_anchor.local_departure at time zone 'Asia/Beirut';
+        v_latest := v_anchor.local_latest_arrival at time zone 'Asia/Beirut';
+        continue when v_dep <= p_now
+          or (v_dep = v_trip.departure_at and v_latest is not distinct from v_trip.latest_arrival_at);
+        v_shift := v_dep - v_trip.departure_at;
+        v_planned := v_trip.planned_arrival_at + v_shift;
+        v_window_end := coalesce(v_latest, v_planned, v_dep + interval '2 hours') + interval '30 minutes';
+
+        v_fields := '{}';
+        if v_dep <> v_trip.departure_at then
+          v_fields := v_fields || jsonb_build_object('departure_at', jsonb_build_array(v_trip.departure_at, v_dep));
+        end if;
+        if v_latest is distinct from v_trip.latest_arrival_at then
+          v_fields := v_fields
+            || jsonb_build_object('latest_arrival_at', jsonb_build_array(v_trip.latest_arrival_at, v_latest));
+        end if;
+        select string_agg(k, ',' order by k) into v_changed from jsonb_object_keys(v_fields) as k;
+        v_seq := v_trip.edit_seq + 1;
+
+        -- A quote made before the move names the old instants, so the route version moves too (03 §3.7).
+        update public.trips as t
+        set departure_at = v_dep, latest_arrival_at = v_latest, planned_arrival_at = v_planned,
+          window_end_at = v_window_end, edit_seq = v_seq, route_version = t.route_version + 1, updated_at = p_now
+        where t.id = v_id
+        returning * into v_trip;
+
+        v_told := '{}';
+        for v_request in
+          select r.id, r.passenger_id, r.created_at from public.ride_requests as r
+          where r.trip_id = v_id and r.status = 'pending' and r.expires_at > p_now
+          order by r.id for update
+        loop
+          update public.ride_requests as r set expires_at = least(
+              v_dep - make_interval(mins => (private.setting('request.expiry_before_departure') #>> '{}')::integer),
+              v_request.created_at + make_interval(hours => (private.setting('request.ttl') #>> '{}')::integer))
+          where r.id = v_request.id;
+          if exists (select 1 from public.ride_requests as r where r.id = v_request.id and r.expires_at <= p_now) then
+            perform private.expire_request(v_request.id, p_now);
+            continue;
+          end if;
+          if v_request.passenger_id is not null then
+            v_told := v_told || v_request.passenger_id;
+          end if;
+        end loop;
+        perform 1 from public.bookings as b where b.trip_id = v_id and b.status in ('confirmed', 'boarded')
+        order by b.id for update;
+        for v_uid in
+          update public.bookings as b set free_cancel_until = v_dep, updated_at = p_now
+          where b.trip_id = v_id and b.status in ('confirmed', 'boarded')
+          returning b.passenger_id
+        loop
+          if v_uid is not null and not v_uid = any (v_told) then
+            v_told := v_told || v_uid;
+          end if;
+        end loop;
+
+        -- The pickups (drop-offs) the move takes past route.shift_notify_threshold_s, by booking (DL-3).
+        select coalesce(jsonb_agg(jsonb_build_object('booking_id', s.booking_id,
+            'shift_s', extract(epoch from v_shift)::integer) order by s.seq), '[]')
+          into v_shifted
+        from public.trip_stops as s
+        join public.bookings as b on b.id = s.booking_id and b.status in ('confirmed', 'boarded')
+        where s.trip_id = v_id and s.kind in ('pickup', 'dropoff') and s.planned_eta_at is not null
+          and abs(extract(epoch from v_shift)) > (private.setting('route.shift_notify_threshold_s') #>> '{}')::integer;
+        update public.trip_stops as s
+        set planned_eta_at = s.planned_eta_at + v_shift, promised_at = s.promised_at + v_shift
+        where s.trip_id = v_id and s.status <> 'removed';
+
+        insert into public.trip_changes (trip_id, edit_seq, changed_by, actor, fields, shifted_stops, created_at)
+        values (v_id, v_seq, null, 'system', v_fields, v_shifted, pg_catalog.clock_timestamp());
+
+        v_ctx := jsonb_build_object('trip_id', v_id, 'campus_id', v_trip.campus_id, 'direction', v_trip.direction,
+          'edit_seq', v_seq, 'changed', v_changed);
+        foreach v_uid in array v_told loop
+          perform private.emit('trip.edited', v_uid, v_ctx, 'trip.edited:' || v_id::text || ':' || v_seq::text || ':'
+            || v_uid::text, p_push_key => 'dst-reanchor:' || v_run::text || ':' || v_uid::text);
+        end loop;
+        perform private.audit(null, 'trip.edit', 'trip', v_id::text,
+          jsonb_build_object('edit_seq', v_seq, 'changed', v_changed));
+        -- The wall time is the promise, so the move is made even onto a seat the driver holds; the run names it.
+        if private.user_has_overlap(v_trip.driver_id, v_dep, v_window_end, v_id) then
+          v_errors := v_errors || (v_id::text || ': seat_overlap');
+        end if;
+        perform private.broadcast('trip:' || v_id::text, 'trip.updated',
+          jsonb_build_object('trip_id', v_id, 'edit_seq', v_seq, 'route_version', v_trip.route_version));
+        v_moved := v_moved + 1;
+      exception
+        when exclusion_violation then
+          v_left := v_left || v_id;
+          v_left_errors := v_left_errors || (v_id::text || ': ' || sqlstate);
+        when others then
+          v_errors := v_errors || (v_id::text || ': ' || sqlstate);
+      end;
+    end loop;
+    exit when cardinality(v_left) = 0 or v_moved = v_before;
+      v_ids := v_left;
+  end loop;
+  v_errors := v_errors || v_left_errors;
 
   update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_moved,
     error = nullif(array_to_string(v_errors, '; '), '')
