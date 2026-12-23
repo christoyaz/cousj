@@ -1,7 +1,8 @@
 // "View full conversation" and "Remove message" on the report page (design 06 §9.3): the conversation is read only
 // after a reason (each read is audited), and removing a message asks for a reason too. The server decides who may
 // (R-3, R-15): its refusal is shown. Queried by role and name (09 §4.10).
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ReportDetailPage } from './ReportDetailPage';
 import { asStaff, fakeClient, ok, refused, renderPage, type Answer, type Call } from './testing';
@@ -62,8 +63,26 @@ const CONVERSATION = {
   truncated: false,
 };
 
+// The last page set up, for a test that leaves it or has the report read again.
+let router: ReturnType<typeof renderPage>;
+let queries: QueryClient;
+
+const readAgain = () => act(() => queries.invalidateQueries({ queryKey: ['report', ID] }));
+/** Everything either React Query cache holds, as text. */
+const cached = () =>
+  JSON.stringify([
+    queries
+      .getQueryCache()
+      .getAll()
+      .map((q) => q.state.data),
+    queries
+      .getMutationCache()
+      .getAll()
+      .map((m) => m.state.data),
+  ]);
+
 interface Setup {
-  status?: string;
+  status?: string | (() => string);
   roles?: string[];
   hasConversation?: boolean;
   conversation?: () => Answer;
@@ -79,20 +98,23 @@ function setup({
 }: Setup = {}) {
   const { client, calls } = fakeClient(
     asStaff(roles, (call: Call) => {
-      if (call.name === 'admin_get_report') return ok(report(status, hasConversation));
+      if (call.name === 'admin_get_report')
+        return ok(report(typeof status === 'function' ? status() : status, hasConversation));
       if (call.name === 'admin_get_report_conversation') return conversation();
       if (call.name === 'admin_remove_message') return remove();
       if (call.name === 'admin_entity_audit') return ok({ rows: [] });
       return refused('not_found', 404);
     }),
   );
-  renderPage(
+  queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  router = renderPage(
     client,
     [
       { path: '/reports', Component: () => null },
       { path: '/reports/:id', Component: ReportDetailPage },
     ],
     `/reports/${ID}`,
+    queries,
   );
   return calls;
 }
@@ -205,5 +227,119 @@ describe('the full conversation on the report page', () => {
     setup({ status: 'escalated', roles: ['admin'] });
     const list = await openConversation();
     expect(within(list).getAllByRole('button', { name: 'Remove message' }).length).toBe(2);
+  });
+
+  it('keeps no message text in a cache, and none on the page after leaving the report', async () => {
+    setup();
+    await openConversation();
+    // On the page, only this component's own memory: never the query cache.
+    expect(
+      JSON.stringify(
+        queries
+          .getQueryCache()
+          .getAll()
+          .map((q) => q.state.data),
+      ),
+    ).not.toContain('A rude fictitious line.');
+    await act(() => router.navigate('/reports'));
+    expect(screen.queryByText('A rude fictitious line.')).toBeNull();
+    await waitFor(() => expect(queries.getMutationCache().getAll()).toEqual([]));
+    expect(cached()).not.toContain('A rude fictitious line.');
+  });
+
+  it('sends one read and one removal for a double confirm', async () => {
+    const calls = setup();
+    const twice = async (open: HTMLElement, confirm: RegExp) => {
+      fireEvent.click(open);
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.change(within(dialog).getByRole('textbox', { name: /reason/i }), {
+        target: { value: REASON },
+      });
+      const button = within(dialog).getByRole('button', { name: confirm });
+      act(() => {
+        button.click();
+        button.click();
+      });
+    };
+    await twice(
+      await screen.findByRole('button', { name: 'View full conversation' }),
+      /view full conversation/i,
+    );
+    const list = await screen.findByRole('list', { name: 'Conversation messages' });
+    await twice(within(itemAt(list, 2)).getByRole('button'), /remove message/i);
+    await screen.findByText('Message removed.');
+    expect(named(calls, 'admin_get_report_conversation')).toHaveLength(1);
+    expect(named(calls, 'admin_remove_message')).toHaveLength(1);
+  });
+
+  it('marks only the removed message, and reads the audit trail again', async () => {
+    const calls = setup();
+    await screen.findByRole('button', { name: 'View full conversation' });
+    await waitFor(() => expect(named(calls, 'admin_entity_audit')).toHaveLength(1));
+    const list = await openConversation();
+    await waitFor(() => expect(named(calls, 'admin_entity_audit')).toHaveLength(2));
+    fireEvent.click(within(itemAt(list, 2)).getByRole('button', { name: 'Remove message' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('A rude fictitious line.');
+    await confirmWithReason(/remove message/i);
+    await screen.findByText('Message removed.');
+    expect(itemAt(list, 1).textContent).not.toContain('Removed');
+    expect(within(itemAt(list, 1)).getByRole('button')).toBeTruthy();
+    await waitFor(() => expect(named(calls, 'admin_entity_audit')).toHaveLength(3));
+  });
+
+  it('closes a removal the report no longer allows, and does not open it again by itself', async () => {
+    let status = 'in_review';
+    setup({
+      roles: ['admin'],
+      status: () => status,
+      remove: () => {
+        status = 'dismissed';
+        return refused('invalid_state', 409);
+      },
+    });
+    const list = await openConversation();
+    fireEvent.click(within(itemAt(list, 2)).getByRole('button', { name: 'Remove message' }));
+    await confirmWithReason(/remove message/i);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(list).queryByRole('button', { name: 'Remove message' })).toBeNull();
+    expect(itemAt(list, 2).textContent).not.toContain('Removed');
+
+    status = 'in_review';
+    await readAgain();
+    await within(list).findAllByRole('button', { name: 'Remove message' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('marks a message someone else removed first', async () => {
+    setup({ remove: () => refused('invalid_state', 409) });
+    const list = await openConversation();
+    fireEvent.click(within(itemAt(list, 2)).getByRole('button', { name: 'Remove message' }));
+    await confirmWithReason(/remove message/i);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(itemAt(list, 2).textContent).toContain('Removed');
+  });
+
+  it('starts a new removal without the last refusal', async () => {
+    setup({ remove: () => refused('forbidden', 403) });
+    const list = await openConversation();
+    fireEvent.click(within(itemAt(list, 2)).getByRole('button', { name: 'Remove message' }));
+    await confirmWithReason(/remove message/i);
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByRole('alert');
+    fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }));
+    fireEvent.click(within(itemAt(list, 1)).getByRole('button', { name: 'Remove message' }));
+    expect(within(await screen.findByRole('dialog')).queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the keyboard on the section after a read and after a removal', async () => {
+    setup();
+    const list = await openConversation();
+    const heading = screen.getByRole('heading', { name: 'Full conversation' });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    fireEvent.click(within(itemAt(list, 2)).getByRole('button', { name: 'Remove message' }));
+    await confirmWithReason(/remove message/i);
+    await screen.findByText('Message removed.');
+    await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 });

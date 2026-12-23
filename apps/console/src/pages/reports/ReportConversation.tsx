@@ -11,7 +11,7 @@ import {
   type ReportDetail,
 } from '@cousj/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
@@ -43,8 +43,21 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
     staff !== undefined &&
     staff !== null &&
     (d.status === 'in_review' || (d.status === 'escalated' && staff.admin));
-  // The report changed under the dialog (another moderator decided it): the removal is no longer offered.
+  // The report changed under the dialog (another moderator decided it): the chosen message is forgotten, so that the
+  // dialog never opens again by itself. The refusal that said so stays in the panel.
+  if (removing !== null && !mayRemove) setRemoving(null);
   const target = mayRemove ? removing : null;
+  const chosen = conversation?.messages.find((m) => m.id === target);
+
+  // The button that opened a dialog is gone after a read or a removal: the keyboard goes to the section's heading.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [focusHeading, setFocusHeading] = useState(0);
+  useEffect(() => {
+    if (focusHeading === 0) return;
+    // After the dialog's own focus return, which finds its opener gone.
+    const timer = setTimeout(() => headingRef.current?.focus());
+    return () => clearTimeout(timer);
+  }, [focusHeading]);
 
   // Both calls write an audit row, which the trail below the page shows.
   const rereadTrail = () =>
@@ -65,6 +78,7 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
     onSuccess: (data) => {
       setConversation(data);
       setAsking(false);
+      setFocusHeading((n) => n + 1);
       rereadTrail();
     },
     onSettled: () => {
@@ -87,29 +101,45 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
         ),
       ),
     onSuccess: ({ messageId }) => {
-      setConversation((shown) =>
-        shown === null
-          ? shown
-          : {
-              ...shown,
-              messages: shown.messages.map((m) =>
-                m.id === messageId ? { ...m, removed: true } : m,
-              ),
-            },
-      );
+      markRemoved(messageId);
       setRemoving(null);
       setRemovedDone(true);
+      setFocusHeading((n) => n + 1);
       rereadTrail();
     },
-    // Another moderator acted first: the report is read again so the buttons follow.
-    onError: (error) =>
-      failureCode(error) === 'invalid_state'
-        ? queryClient.invalidateQueries({ queryKey: ['report', d.id], exact: true })
-        : undefined,
+    // Another moderator acted first: the report is read again so the buttons follow. The server refuses the state for
+    // the report or for the message; if the report read now still takes a removal, the message is the one already gone.
+    onError: async (error, { messageId }) => {
+      if (failureCode(error) !== 'invalid_state') return;
+      try {
+        await queryClient.invalidateQueries(
+          { queryKey: ['report', d.id], exact: true },
+          { throwOnError: true },
+        );
+      } catch {
+        return;
+      }
+      const status = queryClient.getQueryData<ReportDetail>(['report', d.id])?.status;
+      if (status === 'in_review' || status === 'escalated') {
+        markRemoved(messageId);
+        setRemoving(null);
+      }
+    },
     onSettled: () => {
       inFlight.current = false;
     },
   });
+
+  function markRemoved(messageId: string) {
+    setConversation((shown) =>
+      shown === null
+        ? shown
+        : {
+            ...shown,
+            messages: shown.messages.map((m) => (m.id === messageId ? { ...m, removed: true } : m)),
+          },
+    );
+  }
 
   const error = (mutationError: unknown) =>
     mutationError === null ? null : (
@@ -118,7 +148,7 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
 
   return (
     <section aria-labelledby={titleId} className="grid gap-2 rounded-md border border-border p-4">
-      <h2 id={titleId} className="text-lg font-semibold">
+      <h2 id={titleId} ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
         {t('console.reports.conversation.title')}
       </h2>
       {conversation === null ? (
@@ -196,6 +226,11 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
         consequence={
           <div className="grid gap-1">
             <p>{t('console.reports.conversation.removeConsequence')}</p>
+            {chosen === undefined ? null : (
+              <blockquote className="max-h-40 overflow-y-auto border-s border-border ps-3 whitespace-pre-wrap">
+                {chosen.body}
+              </blockquote>
+            )}
             {error(remove.error)}
           </div>
         }
