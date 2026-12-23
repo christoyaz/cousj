@@ -22,11 +22,11 @@ Chapters 07 and 08 (the moderator and administrator chapters) moved to the Admin
 
 ## Status
 
-Chapters 01 to 04 (the core loop) have a first draft, written on Fri 18 Dec 2026 from the screens and strings on `main` and from the designs; no device was used. Each says in a status box what is built and what is not yet. Chapters 05 (safety and privacy), 06 (extras) and 09 (FAQ) have a first draft, written the same day in the same way: 05 says which parts are built (the Privacy centre, Consents, Settings, Help) and which are not (Block, Report, Download my data, Delete my account, Emergency); 06 has no how-to section yet because no extra is built; 09 repeats the six questions of the in-app help page and adds more.
+The chapters were drafted on Fri 18 Dec 2026 and brought up to date with `main` on Wed 23 Dec 2026, from the screens, strings and server code; no device was used. Each says in a status box what is built and what is not. Still **not built**: weekly seat bookings and stopping a repeating trip, editing a trip's times or pin, Delete my account, the Emergency screen and the other extras, and the notification prompt. The road-routing server is in the project but not switched on yet, so route times are estimates.
 
 ## French « Synthèse »: the member quick-start
 
-[synthese.fr.md](synthese.fr.md) is the French member quick-start (1–2 pages). The PDF template places it after the title page, and it is also built on its own as `CoUSJ-Demarrage-rapide-v<version>.pdf` (09 §9.2, §9.4). It is written when the guide is finished (B109) and checked against it at sign-off. A full French edition of this guide is added only if AT-4 fires (USJ requires French; 09 §9.4, `BUILD-STEPS.md` AT-4).
+[synthese.fr.md](synthese.fr.md) is the French member quick-start (1–2 pages). The PDF template places it after the title page, and it is also built on its own as `CoUSJ-Demarrage-rapide-v<version>.pdf` (09 §9.2, §9.4). A draft exists and matches the guide as of Wed 23 Dec 2026; it is checked again and signed off at B109. A full French edition of this guide is added only if AT-4 fires (USJ requires French; 09 §9.4, `BUILD-STEPS.md` AT-4).
 
 ## Screenshots
 

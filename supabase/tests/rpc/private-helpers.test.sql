@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(659);
+select plan(668);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -176,6 +176,15 @@ select ok(not has_function_privilege('service_role', 'private.job_privacy_retent
 select ok(not has_function_privilege('anon', 'private.job_retention_exports(timestamp with time zone)', 'execute'), 'anon may not execute private.job_retention_exports(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.job_retention_exports(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_retention_exports(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.job_retention_exports(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_retention_exports(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.job_retention_chat(timestamp with time zone)', 'execute'), 'anon may not execute private.job_retention_chat(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_retention_chat(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_retention_chat(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_retention_chat(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_retention_chat(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.refix_conversations(uuid)', 'execute'), 'anon may not execute private.refix_conversations(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.refix_conversations(uuid)', 'execute'), 'authenticated may not execute private.refix_conversations(uuid)');
+select ok(not has_function_privilege('service_role', 'private.refix_conversations(uuid)', 'execute'), 'service_role may not execute private.refix_conversations(uuid)');
+select ok(not has_function_privilege('anon', 'private.follow_trip_window()', 'execute'), 'anon may not execute private.follow_trip_window()');
+select ok(not has_function_privilege('authenticated', 'private.follow_trip_window()', 'execute'), 'authenticated may not execute private.follow_trip_window()');
+select ok(not has_function_privilege('service_role', 'private.follow_trip_window()', 'execute'), 'service_role may not execute private.follow_trip_window()');
 select ok(not has_function_privilege('anon', 'private.job_purge_counters(timestamp with time zone)', 'execute'), 'anon may not execute private.job_purge_counters(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.job_purge_counters(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_purge_counters(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.job_purge_counters(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_purge_counters(timestamp with time zone)');

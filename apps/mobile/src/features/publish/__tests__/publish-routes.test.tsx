@@ -21,6 +21,15 @@ import { PublishReviewRoute } from '../screens/PublishReviewRoute';
 import { PublishRouteRoute } from '../screens/PublishRouteRoute';
 import { PublishSeatsRoute } from '../screens/PublishSeatsRoute';
 
+// The notifications sheet is the push lane's (its own suites prove when it opens); here only that the page draws it.
+const mockPrompt = jest.fn<undefined, [{ show: boolean; context: string }]>();
+jest.mock('../../notifications/NotificationsPromptHost', () => ({
+  NotificationsPromptHost: (props: { show: boolean; context: string }) => {
+    mockPrompt(props);
+    return null;
+  },
+}));
+
 type Answer = { data: unknown; error: unknown; status: number };
 type Call = { name: string; args: unknown; signal: AbortSignal };
 
@@ -412,6 +421,14 @@ describe('M21 wired', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     await screen.findByText('Your trip is published');
   }
+
+  it('asks the notifications question over the page, as the first-publish sheet (S0-78)', async () => {
+    mockPrompt.mockClear();
+    await publishThenDone();
+    expect(mockPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ show: true, context: 'publish' }),
+    );
+  });
 
   it("opens the trip's page with Done", async () => {
     await publishThenDone();
