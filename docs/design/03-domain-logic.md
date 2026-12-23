@@ -988,8 +988,8 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
 | `restore_series_date` | `p_series_id`, `p_local_date` | Removes a `skip`, or adds `holiday_override` on a holiday; materialises now if inside the horizon | `invalid_input` |
 
 #### `admin_security_cancel` (client RPC, moderator; section 06 §10 owns the contract)
-- **Inputs:** `p_trip_ids uuid[]` (a bulk security closure, research 07 R9), `p_reason text` (≥ 10 chars).
-- **Effects:** TR-5 with `cancelled_by_system` (no marks, full refunds), one `audit_log` row per trip. **Notifications:** `trip.cancelled` with a neutral text.
+- **Inputs:** as section 06 §10: `p_trip_id`, `p_scope` (`occurrence`, `series_future`), `p_reason text` (≥ 10 chars), `p_user_message`, `p_report_ids`, `p_client_request_id` *(amended Wed 23 Dec 2026 (B40): the earlier bulk `p_trip_ids` list gave way to 06's contract)*.
+- **Effects:** TR-5 with `cancelled_by_system` (no marks, full refunds), one `audit_log` row per trip. **Notifications:** `trip.security_cancelled` (§3.20).
 
 ### 4.3 Route quotes (P1 rail, used from Core)
 
