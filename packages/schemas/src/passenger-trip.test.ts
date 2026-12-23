@@ -53,6 +53,15 @@ const passenger = {
 };
 
 describe('parsePassengerTrip', () => {
+  it("reads the weekdays of the trip's own series, null when none or not sent (B29), refuses a bad day", () => {
+    expect(parsePassengerTrip({ ...passenger, series_weekdays: [2, 4] })?.seriesWeekdays).toEqual([
+      2, 4,
+    ]);
+    expect(parsePassengerTrip({ ...passenger, series_weekdays: null })?.seriesWeekdays).toBeNull();
+    expect(parsePassengerTrip(passenger)?.seriesWeekdays).toBeNull();
+    expect(parsePassengerTrip({ ...passenger, series_weekdays: [8] })).toBeNull();
+  });
+
   it('reads the booked passenger page: the route, the stops with their riders, the co-riders and the seat (08 V-4)', () => {
     expect(parsePassengerTrip(passenger)).toEqual({
       relation: 'passenger',
@@ -67,6 +76,7 @@ describe('parsePassengerTrip', () => {
       editSeq: 1,
       routeVersion: 2,
       notes: 'Grey Kia',
+      seriesWeekdays: null,
       boardingAt: null,
       startedAt: null,
       arrivedAt: null,

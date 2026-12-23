@@ -8,6 +8,7 @@ import {
   formatTime,
   formatTimeRange,
   formatWeekday,
+  formatWeekdays,
   pickupRange,
 } from './time';
 
@@ -202,5 +203,19 @@ describe('formatSpokenDate (a11y annotations: "Monday 12 October", in Beirut; B3
         device.mockRestore();
       }
     }
+  });
+});
+
+describe("formatWeekdays (a series' weekdays on the person card, 05 M35)", () => {
+  it('says one day in full and several short, in week order, once each', () => {
+    expect(formatWeekdays([1])).toBe('Monday');
+    expect(formatWeekdays([7])).toBe('Sunday');
+    expect(formatWeekdays([5, 1, 3, 3])).toBe('Mon · Wed · Fri');
+    expect(formatWeekdays([1, 2, 3, 4, 5, 6, 7])).toBe('Mon · Tue · Wed · Thu · Fri · Sat · Sun');
+  });
+
+  it('says nothing for a one-off trip', () => {
+    expect(formatWeekdays(null)).toBeNull();
+    expect(formatWeekdays([])).toBeNull();
   });
 });
