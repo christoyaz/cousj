@@ -2334,6 +2334,7 @@ private:
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
     - private.deletion_effects(uuid, timestamp with time zone) # B43: what a scheduled deletion ends at once (trips, seats, requests, pins, series)
+    - private.job_complete_deletions(timestamp with time zone) # B43 part 6: the hourly job that completes the ready deletions (cron only)
     - private.deletion_marks_open(uuid) # B43: a mark involving the member is still open to contest (the member waits for it)
     - private.deletion_ready(uuid, timestamp with time zone) # B43: a requested deletion can complete (no trip running; before day 10 no open dispute)
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
