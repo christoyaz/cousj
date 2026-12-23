@@ -208,11 +208,11 @@ describe('AppBottomSheet for a screen reader (07 §5.10; a11y annotations P7)', 
 
   // Android would add its own expand and collapse actions for the state, which never reach the sheet.
   it('on Android gives no expanded state', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
     await open();
     const state = handle().props.accessibilityState as { expanded?: boolean } | undefined;
     expect(state?.expanded).toBeUndefined();
-    jest.restoreAllMocks();
+    os.restore();
   });
 
   it('on iOS tells whether it is expanded', async () => {
