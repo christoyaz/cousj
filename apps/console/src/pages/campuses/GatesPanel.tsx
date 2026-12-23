@@ -11,7 +11,7 @@ import {
   type PlaceRow,
 } from '@cousj/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
@@ -72,25 +72,54 @@ export function GatesPanel({ campusId }: { campusId: string }) {
               signal,
             );
       if (answer.error !== null) throw new SaveFailed(answer.error.code);
+      return answer.data;
     },
-    onSuccess: async (_, { target }) => {
+    onSuccess: async (row, { target }) => {
       setAction(null);
       if (target.kind === 'save') setEditing(null);
+      // Our own close or open moved the version of a gate being edited: the edit follows it.
+      else if (editing?.gate?.id === row.id) setEditing({ ...editing, gate: row });
       setNotice('saved');
+      // The answer is the stored gate: it stands even if the read that follows fails.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<PlaceRow[]>(queryKey, (rows = []) =>
+        rows.some((other) => other.id === row.id)
+          ? rows.map((other) => (other.id === row.id ? row : other))
+          : [...rows, row],
+      );
+      void queryClient.invalidateQueries({ queryKey });
       // The campus list counts its open gates.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey }),
-        queryClient.invalidateQueries({ queryKey: ['campuses'] }),
-      ]);
+      void queryClient.invalidateQueries({ queryKey: ['campuses'] });
     },
-    onError: async (error) => {
-      if (error.message !== 'version_conflict') return;
-      setAction(null);
-      setEditing(null);
-      setNotice('conflict');
+    onError: async (error, { target }) => {
+      if (error.message === 'version_conflict') {
+        setAction(null);
+        setEditing(null);
+        setNotice('conflict');
+      } else if (target.kind === 'save') return;
+      // A refused close or open may mean the gate changed under us: read it again.
       await queryClient.invalidateQueries({ queryKey });
     },
   });
+
+  // Focus follows the form: into its first field when it opens, and back to the button that opened it when it goes
+  // (that button is drawn again only then). After the dialog's own focus return, which finds its opener gone.
+  const formId = editing === null ? null : (editing.gate?.id ?? 'new');
+  const lastForm = useRef<string | null>(null);
+  useEffect(() => {
+    const before = lastForm.current;
+    lastForm.current = formId;
+    if (formId === before) return;
+    if (formId !== null) {
+      document.getElementById(`${ids}-field-name`)?.focus();
+      return;
+    }
+    const timer = setTimeout(
+      () => document.getElementById(`${ids}-${before ?? 'new'}`)?.focus(),
+      0,
+    );
+    return () => clearTimeout(timer);
+  }, [formId, ids]);
 
   const open = (next: Action) => {
     if (save.isPending) return;
@@ -150,6 +179,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       ) : (
         <GateTable
           gates={query.data}
+          idPrefix={ids}
           admin={admin}
           onEdit={(gate) => edit({ gate, draft: gateOf(gate) })}
           onActive={(gate) => open({ kind: 'active', gate })}
@@ -157,6 +187,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       )}
       {!admin ? null : editing === null ? (
         <Button
+          id={`${ids}-new`}
           className="justify-self-start"
           onClick={() => edit({ gate: null, draft: emptyGate() })}
         >
@@ -165,6 +196,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       ) : (
         <div className="grid max-w-2xl gap-4">
           <GateFields
+            idPrefix={ids}
             draft={editing.draft}
             onChange={(draft) => setEditing({ ...editing, draft })}
           />
@@ -220,11 +252,13 @@ const COLUMNS = ['name', 'locality', 'district', 'point', 'state'] as const;
 function GateTable({
   gates,
   admin,
+  idPrefix,
   onEdit,
   onActive,
 }: {
   gates: PlaceRow[];
   admin: boolean;
+  idPrefix: string;
   onEdit: (gate: PlaceRow) => void;
   onActive: (gate: PlaceRow) => void;
 }) {
@@ -262,6 +296,7 @@ function GateTable({
               {admin ? (
                 <td className="flex flex-wrap gap-2 p-2">
                   <Button
+                    id={`${idPrefix}-${gate.id}`}
                     variant="outline"
                     aria-label={t('console.campuses.gates.edit', { name: gate.name })}
                     onClick={() => onEdit(gate)}
@@ -292,9 +327,11 @@ function GateTable({
 }
 
 function GateFields({
+  idPrefix,
   draft,
   onChange,
 }: {
+  idPrefix: string;
   draft: GateDraft;
   onChange: (draft: GateDraft) => void;
 }) {
@@ -306,6 +343,7 @@ function GateFields({
         <label key={field} className="grid gap-1 text-sm font-medium">
           {t(`console.campuses.gates.field.${field}`)}
           <Input
+            id={`${idPrefix}-field-${field}`}
             value={draft[field]}
             autoComplete="off"
             aria-invalid={bad[field] === true && draft[field] !== ''}

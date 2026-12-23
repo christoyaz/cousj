@@ -70,14 +70,19 @@ async function fillNewGate() {
 }
 
 describe('GatesPanel', () => {
-  it('reads this campus’s gates and lists them', async () => {
-    const { sent } = setup({ list: [gate, { ...gate, id: 'x', name: 'Old gate' }] });
-    // A malformed id is a malformed answer: a fault, never a half-drawn table.
-    expect(await screen.findByRole('alert')).toBeTruthy();
+  it('reads this campus’s gates', async () => {
+    const { sent } = setup();
+    await table();
     expect(sent('admin_list_places')[0]?.args).toEqual({
       p_campus_id: CAMPUS,
       p_kind: 'campus_gate',
     });
+  });
+
+  it('shows a malformed answer as a fault, never a half-drawn table', async () => {
+    setup({ list: [{ ...gate, id: 'x' }] });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 
   it('shows each gate with its place, point and state', async () => {
@@ -197,5 +202,61 @@ describe('GatesPanel', () => {
     for (const name of ['Add gate', 'Edit Main gate', 'Close Main gate']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
+  });
+
+  const LATER = '2026-12-18T08:00:00+00:00';
+  /** The list answers once, then fails: what a write answered is all the page has. */
+  function failingReread(answer: Answer) {
+    let reads = 0;
+    const { client, calls } = fakeClient(
+      asStaff(['admin'], (call) => {
+        if (call.name !== 'admin_list_places') return answer;
+        reads += 1;
+        return reads === 1 ? ok([gate]) : refusal('unavailable');
+      }),
+    );
+    renderPage(client, [{ path: '/', element: <GatesPanel campusId={CAMPUS} /> }], '/');
+    return { sent: (name: string) => calls.filter((call) => call.name === name) };
+  }
+
+  it('keeps an open edit usable after closing that gate', async () => {
+    const { sent } = failingReread(ok({ ...gate, active: false, updated_at: LATER }));
+    await press('Edit Main gate');
+    await type('Gate name', 'North gate');
+    await press('Close Main gate');
+    await confirm('Close gate');
+    expect(await screen.findByRole('button', { name: 'Open Main gate' })).toBeTruthy();
+    await press('Save gate');
+    await confirm('Save gate');
+    await waitFor(() => expect(sent('admin_upsert_place')).toHaveLength(1));
+    expect(sent('admin_upsert_place')[0]?.args).toMatchObject({ p_expected_updated_at: LATER });
+  });
+
+  it('shows the saved gate even when the read after it fails', async () => {
+    failingReread(ok({ ...gate, name: 'North gate', updated_at: LATER }));
+    await press('Edit Main gate');
+    await type('Gate name', 'North gate');
+    await press('Save gate');
+    await confirm('Save gate');
+    expect(await screen.findByRole('rowheader', { name: 'North gate' })).toBeTruthy();
+  });
+
+  it('moves focus into the form, and back when it goes', async () => {
+    setup();
+    await press('Add gate');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Gate name' }));
+    await press('Cancel');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add gate' })),
+    );
+    await press('Edit Main gate');
+    await type('Gate name', 'North gate');
+    screen.getByRole('button', { name: 'Save gate' }).focus();
+    await press('Save gate');
+    await confirm('Save gate');
+    await screen.findByText('The gate was saved.');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Main gate' })),
+    );
   });
 });
