@@ -1,12 +1,12 @@
 // M06 "Before you start" wired to the server (05 §5 M06, S0-78; §6.1; B24): what the `(onboarding)/charter`
 // route shows. While the texts load, a progress bar read "Loading Before you start"; a read that failed is
 // ErrorState with lib/errors.ts's sentence and Try again; a member with nothing to accept (the first run
-// already done) goes to the index. Loaded, it is CharterScreen with the published texts, each body split into
+// already done) goes on to About you. Loaded, it is CharterScreen with the published texts, each body split into
 // paragraphs on its blank lines: a plain interim until the legal renderer (lib/markdown-lite.ts) is on main.
 // Continue accepts the texts shown and confirms 18+, asks Home for "How CoUSJ works" (S0-88), then goes to
-// "About you" (M06b, S0-141), which skips itself when the profile holds both choices and leaves for the index
-// (the boot gate keeps the member off it until its rule lets an active member stay on it; see the note
-// b24-about-you). The already-onboarded way goes to the index itself. Both ways first run
+// "About you" (M06b, S0-141), which skips itself and leaves for the index when the profile holds both choices;
+// the already-onboarded way goes there too, so the gate (boot-href's bootHref sends an active member leaving
+// /charter to /about-you) and this page never choose different pages. Both ways first run
 // the boot again (05 §6.1: it re-runs on an account change) and go only once that run lets the member there:
 // the gate still at needsOnboarding would send them back here, and this page home, in a loop. A refusal is
 // a snackbar with its sentence, and the boxes unlock as they were. A refusal a newer text explains (03 §4.1's
@@ -59,11 +59,11 @@ export function CharterRoute() {
   // A run that gives another state, or that a newer one superseded, leaves the gate to route.
   // `arriving` runs only when the member does go home (Continue's "How CoUSJ works", 05 M11 S0-88).
   const goHome = useCallback(
-    (arriving?: () => void, to: '/' | '/about-you' = '/') => {
+    (arriving?: () => void) => {
       void rerunBoot().then((next) => {
         if (next !== null && isAllowed(next, '/')) {
           arriving?.();
-          router.replace(to);
+          router.replace('/about-you');
         }
       });
     },
@@ -118,7 +118,7 @@ export function CharterRoute() {
     void accept(awaiting, documents).then((result) => {
       if (result.ok) {
         // Home opens with "How CoUSJ works" up, once (05 M11 S0-88).
-        goHome(showHowItWorksOnce, '/about-you');
+        goHome(showHowItWorksOnce);
         return;
       }
       setRefusal(errorText(result.error, REF));
