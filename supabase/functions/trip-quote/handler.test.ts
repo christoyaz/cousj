@@ -3,7 +3,7 @@
 // the one log line never holds a coordinate.
 import assert from 'node:assert/strict';
 import { OsrmError, type Osrm, type OsrmCell, type OsrmMatrix } from '../_shared/osrm.ts';
-import { tripQuoteHandler, type TripQuoteConfig } from './handler.ts';
+import { REFINE_BUDGET_MS, tripQuoteHandler, type TripQuoteConfig } from './handler.ts';
 import type { PinRouter } from './pin.ts';
 
 const CONFIG: TripQuoteConfig = {
@@ -1730,6 +1730,29 @@ Deno.test('the real OSRM client, through the handler, with a fake /table answer'
   assert.equal(seen.length, 1);
   assert.ok(seen[0]!.startsWith('/table/v1/driving/35.595120,33.923530;'));
 });
+
+Deno.test(
+  "refine asks both calls for the body's direction, and rounds to the setting's bucket",
+  async () => {
+    const from = await runRefine(refineBody({ direction: 'from_campus' }));
+    assert.equal(from.response.status, 200);
+    assert.equal(from.calls[0]!.body.p_direction, 'from_campus');
+    assert.equal(from.calls[1]!.body.p_direction, 'from_campus');
+    // the detour here is 300 s: a 600 s bucket makes it 600 s, 10 minutes
+    const api = fakeApi({
+      refineCtx: Response.json({
+        ...REFINE_CTX,
+        settings: { ...REFINE_CTX.settings, detour_bucket_s: 600 },
+      }),
+    });
+    const wide = await runRefine(refineBody(), api);
+    const out = (await wide.response.json()) as { results: Record<string, unknown>[] };
+    assert.equal(out.results[0]!.detour_s, 600);
+    assert.equal(out.results[0]!.detour_min_display, 10);
+    // the budget is 04 §2.3's 4 s
+    assert.equal(REFINE_BUDGET_MS, 4_000);
+  },
+);
 
 Deno.test('a refused refine read or a begin without a caller is a bare 500', async () => {
   const refused = fakeApi({

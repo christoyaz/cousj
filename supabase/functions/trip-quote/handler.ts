@@ -19,6 +19,9 @@ import { readRefineContext, refine, toMemberView, type RefineResult } from './re
 import { parseRefine, type ParsedRefine } from './refine-parse.ts';
 import { parsePin, pinCheck, type ParsedPin, type PinContext, type PinRouter } from './pin.ts';
 
+/** 04 §2.3: the refine mode's OSRM budget; past it the search keeps its own estimates. */
+export const REFINE_BUDGET_MS = 4_000;
+
 export interface TripQuoteConfig {
   supabaseUrl: string | undefined;
   /** The publishable (anon) key PostgREST asks of a member's call. */
@@ -500,7 +503,7 @@ export function tripQuoteHandler(
    * exact); then ONE OSRM `/table` over the pin and those points. Nothing is stored. OSRM down or over its 4 s budget
    * (counted from the start of the OSRM call, after the two reads) is an answer, not a fault: `estimates_only` with
    * no result, and the search keeps its own order. The answer holds the bucketed detour per trip and never a
-   * stop's point, label or id, nor an exact number (residual: the promises and the pass/fail flag; see the note).
+   * stop's point, label or id, nor an exact number; no stored promise is used (a promise is the ETA at the exact stop). Residual, in the note: the flag and the ranking are less exact than with true stops, and bucket edges can be searched with many pins.
    */
   async function refineMode(input: ParsedRefine, auth: string): Promise<Response> {
     const lat = round5(input.lat);
@@ -540,7 +543,7 @@ export function tripQuoteHandler(
     const over = new Promise<RefineResult>((resolve) => {
       timer = setTimeout(
         () => resolve({ mode: 'estimates_only', results: [] }),
-        options.refineBudgetMs ?? 4_000,
+        options.refineBudgetMs ?? REFINE_BUDGET_MS,
       );
     });
     const answer = await Promise.race([refine(ctx, [lng, lat], matrix), over]).finally(() =>
