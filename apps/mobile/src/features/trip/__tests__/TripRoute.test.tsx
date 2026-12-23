@@ -801,6 +801,102 @@ describe('TripRoute (M26 wired)', () => {
       expect(screen.getByRole('header', { name: 'Cancel your trip?' })).toBeOnTheScreen();
     });
   });
+
+  describe("the driver's Remove passenger (B36)", () => {
+    const BOOKING = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+    const SEAT = {
+      booking_id: BOOKING,
+      status: 'confirmed',
+      pickup_seq: 1,
+      at_pickup_at: null,
+      boarded_at: null,
+      here_opens_at: '2026-12-16T05:00:00+00:00',
+      absent_opens_at: '2026-12-16T05:40:00+00:00',
+      rider: {
+        id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
+        first_name: 'Léa',
+        last_name: 'Azar',
+        verified: false,
+      },
+    };
+    const withSeat = { ...driverPage, seats: [SEAT] };
+    const terms = {
+      free: true,
+      reason: 'window',
+      counts_as_late: false,
+      fee_minor: null,
+      reason_required: false,
+      passengers_affected: null,
+    };
+    const lateTerms = {
+      ...terms,
+      free: false,
+      reason: 'late',
+      counts_as_late: true,
+      reason_required: true,
+    };
+    const byName =
+      (answers: Record<string, () => Answer>) =>
+      (call: Call): Promise<Answer> =>
+        Promise.resolve((answers[call.name] ?? (() => raised('unexpected', 500)))());
+
+    it("removes a passenger with the server's terms, then reads the trip again", async () => {
+      mockRespond = byName({
+        get_trip: () => ok(withSeat),
+        get_cancel_terms: () => ok(lateTerms),
+        remove_passenger: () =>
+          ok({ booking_id: BOOKING, status: 'cancelled_by_driver', late: true }),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      expect(await screen.findByRole('header', { name: 'Remove Léa Azar?' })).toBeOnTheScreen();
+      expect(mockCalls[1]).toMatchObject({
+        name: 'get_cancel_terms',
+        args: { p_booking_id: BOOKING, p_scope: 'occurrence' },
+      });
+      await fireEvent.press(await screen.findByRole('radio', { name: 'Illness' }));
+      await fireEvent.press(screen.getByRole('button', { name: /^Remove passenger: / }));
+      expect(mockCalls[2]).toMatchObject({
+        name: 'remove_passenger',
+        args: {
+          p_booking_id: BOOKING,
+          p_scope: 'occurrence',
+          p_reason_code: 'illness',
+          p_ack_late: true,
+        },
+      });
+      await waitFor(() => expect(mockCalls[3]).toMatchObject({ name: 'get_trip' }));
+      expect(screen.queryByRole('header', { name: 'Remove Léa Azar?' })).toBeNull();
+    });
+
+    it('keeps the passenger with Keep passenger, sending nothing', async () => {
+      mockRespond = byName({ get_trip: () => ok(withSeat), get_cancel_terms: () => ok(terms) });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'Keep passenger' }));
+      expect(mockCalls.map((c) => c.name)).toEqual(['get_trip', 'get_cancel_terms']);
+    });
+
+    it('shows a refusal in the sheet and reads the terms again when they changed', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(withSeat),
+        get_cancel_terms: () => ok(terms),
+        remove_passenger: () => raised('late_fee_not_acknowledged', 409),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      await fireEvent.press(await screen.findByRole('button', { name: /^Remove passenger: / }));
+      await waitFor(() =>
+        expect(mockCalls.map((c) => c.name)).toEqual([
+          'get_trip',
+          'get_cancel_terms',
+          'remove_passenger',
+          'get_cancel_terms',
+        ]),
+      );
+      expect(screen.getByRole('header', { name: 'Remove Léa Azar?' })).toBeOnTheScreen();
+    });
+  });
 });
 
 // 05 §4.1 S-ERR: "with data loaded earlier, the data stays" under an acting error strip with Try again.
