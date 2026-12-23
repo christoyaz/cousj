@@ -1,10 +1,10 @@
 # 06 · Extras
 
-> Sources: 09 §9.2 (User guide, chapter 06); APP-CONCEPT (Phase 4); 05 (M50, M57, the settings rows); `docs/features.yaml`; the settings seeded in the database on `main` on Fri 18 Dec 2026. Written at: each extra's mini-gate (B60, B67, B73, B77, B80, B88, B97; `BUILD-STEPS.md` §7), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 06); APP-CONCEPT (Phase 4); 05 (M50, M57, the settings rows); `docs/features.yaml`; the settings seeded in the database on `main` on Wed 23 Dec 2026. Written at: each extra's mini-gate (B60, B67, B73, B77, B80, B88, B97; `BUILD-STEPS.md` §7), B109 (complete).
 
 The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra, so **an extra that is not shipped has no section here**.
 
-> **Status.** On `main` on Fri 18 Dec 2026, **no extra is built or switched on**: the on and off switches of the extras that have one exist in the server's settings and all read off (the traffic hint, X2, has a provider setting that is not stored yet and reads as none), and no screen of an extra is in the app. So this chapter has no how-to section yet. What follows is only a map of what each extra is meant to add, from the design, so you know what is coming. Nothing in this table can be used today, and details may change. Each section is written when its extra passes its mini-gate (B109 checks the whole chapter).
+> **Status.** On `main` on Wed 23 Dec 2026, **no extra is built or switched on**: the on and off switches of the extras that have one exist in the server's settings and all read off (the traffic hint, X2, has a provider setting that is not stored yet and reads as none), and no screen of an extra is in the app. So this chapter has no how-to section yet. What follows is only a map of what each extra is meant to add, from the design, so you know what is coming. Nothing in this table can be used today, and details may change. Each section is written when its extra passes its mini-gate (B109 checks the whole chapter).
 
 ## What is planned
 
