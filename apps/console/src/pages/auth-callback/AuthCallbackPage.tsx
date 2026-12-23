@@ -43,8 +43,9 @@ export function AuthCallbackPage() {
       }
       const outcome = await startStaffSession();
       if (outcome === 'failed') {
-        await endLocal();
+        // The message first: a sign-out that never answers must not leave the page on "Signing you in".
         setState('failed');
+        await endLocal();
         return;
       }
       void navigate(ROUTES[outcome], { replace: true });

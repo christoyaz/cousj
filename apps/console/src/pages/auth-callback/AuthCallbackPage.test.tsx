@@ -29,6 +29,10 @@ const tokenAnswer = {
 };
 const REDIRECT = `${window.location.origin}/auth/callback`;
 
+function requestUrl(input: RequestInfo | URL): string {
+  return input instanceof Request ? input.url : input.toString();
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -97,7 +101,7 @@ function Where() {
 
 /** The callback page is a new page load: a new client over a new store. */
 async function renderCallback(url: string, strict = false) {
-  window.history.pushState({}, '', url);
+  window.history.pushState({ marker: 'router-state' }, '', url);
   const storage = createConsoleAuthStorage();
   const client = createConsoleClient(config, storage);
   clients.push(client);
@@ -149,10 +153,21 @@ describe('the callback with a good code', () => {
   it('takes the code out of the URL, exchanges it, starts the staff session and goes to the Overview', async () => {
     await startFlow();
     const server = stubServer();
-    await renderCallback('/auth/callback?code=code-placeholder');
+    // The code is already gone from the address when supabase-js asks GoTrue (it would read a crafted sb_flow_id).
+    const tokenSeen: string[] = [];
+    const answer = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (requestUrl(input).includes('/auth/v1/token')) tokenSeen.push(window.location.href);
+      return (answer as NonNullable<typeof answer>)(input, init);
+    });
+    const { router } = await renderCallback('/auth/callback?code=code-placeholder');
     await waitFor(() => {
       expect(screen.getByTestId('where').textContent).toBe('/');
     });
+    expect(tokenSeen).toHaveLength(1);
+    expect(tokenSeen[0]).not.toContain('code');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(window.history.state).toEqual({ marker: 'router-state' });
     expect(window.location.search).toBe('');
     expect(window.location.href).not.toContain('code');
     expect(server.paths).toEqual([
@@ -274,6 +289,33 @@ describe('the callback without a good code', () => {
     expect(server.paths).toEqual([]);
     expect(storageKeys()).toEqual([]);
     expect(window.location.search).toBe('');
+  });
+
+  it('shows the failed sign-in when the code is empty, without any exchange', async () => {
+    await startFlow();
+    const server = stubServer();
+    await renderCallback('/auth/callback?code=');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      t('console.auth.callback_failed'),
+    );
+    expect(server.paths).toEqual([]);
+    expect(storageKeys()).toEqual([]);
+  });
+
+  it('shows the failed sign-in at once when the staff calls fail and the sign-out never answers', async () => {
+    await startFlow();
+    const server = stubServer();
+    server.sessionStart = json({ message: 'internal' }, 500);
+    const answer = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      requestUrl(input).includes('/auth/v1/logout')
+        ? new Promise<Response>(() => undefined)
+        : (answer as NonNullable<typeof answer>)(input, init),
+    );
+    await renderCallback('/auth/callback?code=code-placeholder');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      t('console.auth.callback_failed'),
+    );
   });
 
   it('shows the failed sign-in when there is no code at all', async () => {
