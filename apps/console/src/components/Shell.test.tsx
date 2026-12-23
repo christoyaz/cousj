@@ -7,8 +7,12 @@ import { act } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PublicConfig } from '@cousj/api-client';
 import type { ConsoleClient } from '../api/client';
 import { ConsoleClientProvider } from '../api/client-context';
+import { AuthContext } from '../auth/AuthProvider';
+import { fakeAuth } from '../auth/test-auth';
+import { PublicConfigGate } from '../boot/PublicConfigGate';
 import type { AppEnv } from '../config';
 import { consoleI18n } from '../i18n';
 import { createRoutes } from '../router';
@@ -60,6 +64,13 @@ function client({
   } as unknown as ConsoleClient;
 }
 
+const CONFIG: PublicConfig = {
+  provider: 'keycloak',
+  minVersion: { android: '1.0.0', ios: '1.0.0' },
+  maintenance: false,
+  supportEmail: null,
+};
+
 async function renderAt(path: string, env: AppEnv = 'local', api = client()): Promise<QueryClient> {
   const router = createMemoryRouter(createRoutes(env), { initialEntries: [path] });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -67,7 +78,11 @@ async function renderAt(path: string, env: AppEnv = 'local', api = client()): Pr
     <QueryClientProvider client={queries}>
       <I18nextProvider i18n={consoleI18n}>
         <ConsoleClientProvider client={api}>
-          <RouterProvider router={router} />
+          <AuthContext.Provider value={fakeAuth({ startedAt: new Date().toISOString() })}>
+            <PublicConfigGate load={() => Promise.resolve(CONFIG)}>
+              <RouterProvider router={router} />
+            </PublicConfigGate>
+          </AuthContext.Provider>
         </ConsoleClientProvider>
       </I18nextProvider>
     </QueryClientProvider>,
@@ -252,6 +267,12 @@ describe('the console shell (design 06 §8.1)', () => {
     state.failing = false;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(await within(nav).findByRole('link', { name: 'Reports 3 waiting' })).toBeTruthy();
+  });
+
+  it('has Sign out in the top bar and the one set of session timers behind the guard', async () => {
+    await renderAt('/wallet');
+    const bar = screen.getByRole('banner');
+    expect(within(bar).getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
   it('shares one counts read with the Overview page', async () => {

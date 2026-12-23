@@ -81,8 +81,9 @@ describe('Sign out in the top bar', () => {
       keycloak: KEYCLOAK,
       azure: 'https://other.example.test/x',
     });
-    await act(async () => {
+    await act(() => {
       fireEvent.click(button);
+      return Promise.resolve();
     });
     expect(end).toHaveBeenCalledWith('signed_out');
     expect(assign).toHaveBeenCalledWith(KEYCLOAK);
@@ -94,26 +95,29 @@ describe('Sign out in the top bar', () => {
       undefined,
       'azure',
     );
-    await act(async () => {
+    await act(() => {
       fireEvent.click(button);
+      return Promise.resolve();
     });
     expect(assign).toHaveBeenCalledWith('https://azure.example.test/x');
   });
 
   it('goes to /login with reason=signed_out when no URL is configured', async () => {
     const { button } = await mount({});
-    await act(async () => {
+    await act(() => {
       fireEvent.click(button);
+      return Promise.resolve();
     });
     expect(screen.getByTestId('where').textContent).toBe('/login?reason=signed_out');
     expect(assign).not.toHaveBeenCalled();
   });
 
   it('leaves even when the server never answers, once the limit has passed', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { button } = await mount({ keycloak: KEYCLOAK }, () => new Promise(() => undefined));
-    await act(async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await act(() => {
       fireEvent.click(button);
+      return Promise.resolve();
     });
     expect(assign).not.toHaveBeenCalled();
     await act(async () => {
@@ -124,9 +128,10 @@ describe('Sign out in the top bar', () => {
 
   it('ignores a second click while it is leaving', async () => {
     const { end, button } = await mount({ keycloak: KEYCLOAK });
-    await act(async () => {
+    await act(() => {
       fireEvent.click(button);
       fireEvent.click(button);
+      return Promise.resolve();
     });
     expect(end).toHaveBeenCalledTimes(1);
   });

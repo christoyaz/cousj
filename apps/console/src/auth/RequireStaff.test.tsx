@@ -32,7 +32,7 @@ function mount(over: Partial<AuthContextValue>) {
         path: '/',
         element: (
           <RequireStaff>
-            <p>the shell</p>
+            <p data-testid="shell" />
           </RequireStaff>
         ),
       },
@@ -55,13 +55,13 @@ function mount(over: Partial<AuthContextValue>) {
 describe('the route guard', () => {
   it('shows the shell to a staff session that has started', () => {
     mount({ staff: STAFF, startedAt: STARTED });
-    expect(screen.getByText('the shell')).toBeTruthy();
+    expect(screen.getByTestId('shell')).toBeTruthy();
   });
 
   it('sends a member with no session to /login', async () => {
     mount({});
     expect((await screen.findByTestId('where')).textContent).toBe('/login');
-    expect(screen.queryByText('the shell')).toBeNull();
+    expect(screen.queryByTestId('shell')).toBeNull();
   });
 
   it.each(['idle', 'expired', 'signed_out', 'denied'] as const)(

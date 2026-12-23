@@ -69,7 +69,7 @@ async function signedIn() {
         path: '/',
         element: (
           <RequireStaff>
-            <p>the shell</p>
+            <p data-testid="shell" />
           </RequireStaff>
         ),
       },
@@ -91,7 +91,7 @@ async function signedIn() {
     expect(await latest.startStaffSession()).toBe('ready');
     await router.navigate('/');
   });
-  expect(screen.getByText('the shell')).toBeTruthy();
+  expect(screen.getByTestId('shell')).toBeTruthy();
 }
 
 beforeEach(() => {
