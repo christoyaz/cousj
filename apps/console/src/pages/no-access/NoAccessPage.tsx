@@ -3,7 +3,7 @@
 import { tk } from '@cousj/i18n';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
-import { useAuth } from '../../auth/AuthProvider';
+import { STAFF_CALL_TIMEOUT_MS, useAuth } from '../../auth/AuthProvider';
 import { Button } from '../../components/ui/Button';
 
 const NOT_STAFF = tk('console.noAccess.not_staff');
@@ -16,8 +16,14 @@ export function NoAccessPage() {
   const [params] = useSearchParams();
   const sentence = params.get('cause') === 'restricted' ? RESTRICTED : NOT_STAFF;
 
+  // The tab forgets the session when the server answers; a server that never does must not hold the member here.
   async function signOut() {
-    await endLocal();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, STAFF_CALL_TIMEOUT_MS);
+    });
+    await Promise.race([endLocal(), limit]);
+    clearTimeout(timer);
     void navigate('/login?reason=denied', { replace: true });
   }
 
