@@ -84,5 +84,6 @@ export async function signInAsStaff(
   }
   await page.getByLabel(en('console.mfa.code')).fill(await freshCode(page, key));
   await page.getByRole('button', { name: en('console.mfa.verify') }).click();
-  await expect(page).toHaveURL('/');
+  // Not an expect: a failed one saves a snapshot of the page, which on /mfa shows the TOTP key.
+  await page.waitForURL('/', { timeout: 15_000 });
 }
