@@ -178,7 +178,7 @@
 | `react-native-paper` | **5.15.3**, pinned exactly (*added Wed 11 Nov 2026, B05b; ADR 0010*: the version whose source 07 verified; MIT) | the MD3 components and the theme (07 UI-1, §11); only `src/ui` and `src/theme` import it | Core |
 | `@expo/vector-icons` | SDK 57 set (15.1.1; *added Wed 11 Nov 2026, B05b; ADR 0010*) | Material Design Icons for `AppIcon` and Paper's icon props (07 UI-6, §4) | Core |
 | `react-native-svg` | SDK 57 set | route sketches, icons | Core |
-| `expo-font` + `@expo-google-fonts/inter` | SDK 57 set, 0.4.2 (07 §3.3 [V]) | the **one embedded font**, `Inter_800ExtraBold`, embedded at build time by the `expo-font` config plugin, for brand moments only (S0-40); app text uses the system fonts (SF Pro on iOS, Roboto on Android), never bundled | Core |
+| `expo-font` + `@expo-google-fonts/inter` | SDK 57 set, 0.4.2 (07 §3.3 [V]) | the **one embedded font**, `Inter_800ExtraBold`, embedded at build time by the `expo-font` config plugin, for brand moments only (S0-40); app text uses the system fonts (SF Pro on iOS, Roboto on Android), never bundled | Core *(Amended Wed 23 Dec 2026, B05b: Inter is loaded at start-up, not embedded; until then the headline shows in the phone's font. 07 §3.3.)* |
 | `expo-location` | 57.0.24 | just-in-time position; the driver's live task (S0-58) | Core |
 | `expo-task-manager` | 57.0.24 | the driver's live-location task (Core since S0-58) | Core |
 | `expo-notifications`, `expo-device` | 57.0.21, … | push token, channels, badge, responses | Core |

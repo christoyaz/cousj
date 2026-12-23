@@ -24,7 +24,7 @@ line and a cost row for each new dependency.
 | `@expo-google-fonts/inter`           | 0.4.2                         | the Inter ExtraBold file                                                                 | MIT AND OFL-1.1                | $0   |
 | `@cousj/design-tokens`               | workspace                     | the tokens and the icon map (B05a)                                                       | Apache-2.0 (ours)              | $0   |
 
-`use-latest-callback` (0.2.6) and `color-string` were already in the lockfile. Every package above is MIT;
+`use-latest-callback` (0.2.6) and `color-string` were already in the lockfile. Every package above is MIT, except the Inter package (MIT AND OFL-1.1);
 the Material Design Icons font inside `@expo/vector-icons` is Apache-2.0, an OSI licence the licence check
 accepts.
 
