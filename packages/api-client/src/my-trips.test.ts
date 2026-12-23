@@ -1,18 +1,21 @@
 // B36's typed calls (03 §4.2, §4.6; 05 M12, M30, M31, M32; 09 §2.6): each is one call under the caller's abort
 // signal, sends only what the member chose (never a fee or a price), and refuses an answer about another booking
 // or trip than the one sent.
+import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
   acknowledgeTripChange,
   cancelBooking,
   cancelTrip,
   endTripSeries,
+  getTripSeries,
   getCancelTerms,
   getLastTripChange,
   listMyTrips,
   updateTrip,
   type MyTripsClient,
 } from '../index.ts';
+import type { Database } from './database.types.ts';
 
 type Answer = () => Promise<{ data: unknown; error: unknown; status: number }>;
 
@@ -353,5 +356,34 @@ describe('endTripSeries', () => {
   it('refuses an answer about another series', async () => {
     const { client } = rpcClient(ok({ ...done, series_id: OTHER }));
     expect((await endTripSeries(client, input, signal())).error).not.toBeNull();
+  });
+});
+
+describe('getTripSeries', () => {
+  it("selects that trip's series, its days and status only, as a table read", async () => {
+    const urls: string[] = [];
+    const client = createClient<Database>('http://127.0.0.1:54321', 'publishable-key-placeholder', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: (request) => {
+          urls.push(request instanceof Request ? request.url : request.toString());
+          return Promise.resolve(
+            new Response(JSON.stringify([{ series: null }]), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        },
+      },
+    });
+    const result = await getTripSeries(client, TRIP, signal());
+    expect(result.data).toEqual({ series: null });
+    const url = new URL(urls[0] ?? '');
+    expect(url.pathname).toBe('/rest/v1/trips');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      select: 'series:trip_series(id,weekdays,status)',
+      id: `eq.${TRIP}`,
+      limit: '1',
+    });
   });
 });

@@ -221,7 +221,15 @@ export function useCancelBooking(): {
  * read fails: the sheet then offers only this trip.
  */
 export function useTripSeries(tripId: string, open: boolean): TripSeries | null {
-  const [state, setState] = useState<{ tripId: string; series: TripSeries | null } | null>(null);
+  // Each opening is its own read, as the terms': a sheet opened again never shows the last opening's series.
+  const [opens, setOpens] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpens((count) => count + 1);
+  }
+  const read = `${tripId}:${String(opens)}`;
+  const [state, setState] = useState<{ read: string; series: TripSeries | null } | null>(null);
   useEffect(() => {
     if (!open) return undefined;
     let live = true;
@@ -233,7 +241,7 @@ export function useTripSeries(tripId: string, open: boolean): TripSeries | null 
         () => null,
       )
       .then((series) => {
-        if (live) setState({ tripId, series });
+        if (live) setState({ read, series });
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -241,8 +249,8 @@ export function useTripSeries(tripId: string, open: boolean): TripSeries | null 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [tripId, open]);
-  return state?.tripId === tripId ? state.series : null;
+  }, [tripId, open, read]);
+  return state?.read === read ? state.series : null;
 }
 
 /** end_trip_series, cancelling the trips that have not left; the same idempotency rule as a cancel. */

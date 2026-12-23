@@ -562,6 +562,42 @@ describe('TripRoute (M26 wired)', () => {
         );
       });
 
+      it('starts on this day again each time the sheet opens', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await fireEvent.press(await open());
+        await fireEvent.press(screen.getByRole('button', { name: 'Keep my trip' }));
+        await fireEvent.press(screen.getByRole('button', { name: 'Cancel trip' }));
+        expect(await screen.findByRole('radio', { name: 'Only Mon 5 Jan' })).toBeChecked();
+        expect(screen.getByRole('radio', { name: 'Every Monday from now on' })).not.toBeChecked();
+      });
+
+      it("never shows the last opening's series while the new read runs", async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await open();
+        await fireEvent.press(screen.getByRole('button', { name: 'Keep my trip' }));
+        mockSeriesRows = [{ series: null }];
+        await fireEvent.press(screen.getByRole('button', { name: 'Cancel trip' }));
+        await screen.findByRole('button', { name: /^Cancel trip: / });
+        expect(screen.queryByRole('radio', { name: /from now on/ })).toBeNull();
+      });
+
+      it('offers no scope on a trip whose departure has passed', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(driverPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await renderWithI18n(<TripRoute />);
+        await fireEvent.press(await screen.findByRole('button', { name: 'Cancel trip' }));
+        await screen.findByRole('button', { name: /^Cancel trip: / });
+        expect(screen.queryByRole('radio', { name: /from now on/ })).toBeNull();
+      });
+
       it('offers no scope once the weekly trip has ended', async () => {
         mockSeriesRows = [{ series: { id: SERIES, weekdays: [1], status: 'ended' } }];
         mockRespond = byName({
