@@ -34,7 +34,7 @@ const SCREENS = {
   'a tab with its empty line': <TabShell screen="trips" title={TITLE} page="background" />,
   'M13 Requests': (
     <RequestsScreen
-      state={{ status: 'loading' }}
+      state={{ status: 'ready', toAnswer: [], sent: [], history: [] }}
       onOpen={noop}
       onWithdraw={noop}
       onRemoveRideRequest={noop}
@@ -51,7 +51,6 @@ const SCREENS = {
       onSignOut={noop}
     />
   ),
-  'M14 Chats': <ChatsScreen />,
   'M42 Chat': (
     <ConversationScreen
       other={{ name: 'Karim Haddad', verified: true }}
@@ -98,6 +97,30 @@ describe.each(Object.entries(SCREENS))('S-OFF on %s', (_name, element) => {
     setConnection({ offline: true, lastLoadedAt: LOADED });
     await renderWithI18n(element);
     expect(screen.getByText(SENTENCE)).toBeOnTheScreen();
+  });
+});
+
+const requests = (state: Parameters<typeof RequestsScreen>[0]['state']) => (
+  <RequestsScreen
+    state={state}
+    onOpen={noop}
+    onWithdraw={noop}
+    onRemoveRideRequest={noop}
+    onRetry={noop}
+    onHelp={noop}
+  />
+);
+
+describe.each([
+  ['Requests still loading', requests({ status: 'loading' })],
+  ['Requests that failed to load', requests({ status: 'error', retrying: false } as never)],
+  ['Chats still loading', <ChatsScreen key="chats" />],
+])('S-OFF with nothing loaded: %s', (_name, element) => {
+  it('claims no last load', async () => {
+    setConnection({ offline: true, lastLoadedAt: LOADED });
+    await renderWithI18n(element);
+    expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+    expect(screen.queryByText(SENTENCE)).toBeNull();
   });
 });
 

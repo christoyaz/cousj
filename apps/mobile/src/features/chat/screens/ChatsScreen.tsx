@@ -62,7 +62,7 @@ export function ChatsScreen() {
           paddingBottom: theme.space['4'],
         }}
       >
-        <OfflineNotice />
+        <OfflineNotice loaded={query.status === 'ready'} />
         <ChatsList
           state={state}
           now={new Date()}

@@ -16,4 +16,4 @@ This register lists every open P2 and P3 issue and every accepted residual risk.
 | Id  | Severity | Component | Evidence path | Fix PR or reason | Owner | Date |
 | --- | -------- | --------- | ------------- | ---------------- | ----- | ---- |
 
-The register is empty at B01b: no product code exists yet.
+The register has not been populated yet: it will be filled at the fix rounds. An empty table does not mean that no issue exists.

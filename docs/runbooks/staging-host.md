@@ -165,6 +165,11 @@ console-rollback` swaps the live and previous console (again to go forward). The
     administrator on the host, with the tar from `tar -cf tiles.tar -C .tiles lebanon-<date>.pmtiles fonts sprites`):
     `sudo /opt/cousj/bin/deploy.sh "mapdata tiles <date> $(sha256sum tiles.tar | cut -d' ' -f1)" < tiles.tar`.
     The sub-command exists from the first deploy of a commit that has it (step 14).
+    The routing graph goes the same way, as `mapdata graph <date> <sha256>` with the tar of what `pnpm osrm:build`
+    wrote: `tar -cf graph.tar -C .osrm/current $(ls .osrm/current)`, at most 1.5 GiB. It installs
+    `/opt/cousj/data/osrm/<date>/`, points `current` at it, starts `osrm` and asks it for one route; if none comes, the
+    previous graph is put back. From then on every deploy runs the routing service: nothing is added to `.env`.
+    To turn routing off, delete the link `/opt/cousj/data/osrm/current`, deploy, then `sudo docker rm -f cousj-osrm-1`.
 
 ## Test push (B13c)
 

@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at c746a93.
+
+- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
+- Page: the console's home route (`apps/console/src/pages/overview/OverviewPage.tsx`).
+- The console has `/login` and `/auth/callback`, but no `/mfa` page and no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so with the second factor required nobody can finish signing in through the UI. These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,11 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+1. The page calls `admin_overview`, optionally for one campus, and reads it again every 60 s while the tab is visible.
+2. "Needs you" lists the non-zero queues, overdue first, then reports, then contests, each linking to its filtered list.
+3. "Campuses this week" shows per active campus: trips in the next 7 days, booked seats and open pins.
+
+Not built: wallet, fuel-price and traffic-quota tiles (they belong to extras X3, X6 and X2).
 
 <!-- /hand:flows -->
 
@@ -35,7 +43,14 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Count | Rule |
+| --- | --- |
+| Report overdue | still `open` after `moderation.first_action_target_h` (48 h fallback) |
+| Contest overdue | open after `moderation.contest_target_h` (120 h fallback) |
+
+- Counts only: no id, name, e-mail or coordinate.
+- Reports and contests the caller is a party to are not counted.
+- Neither target setting is created by a migration, so both use the fallback.
 
 <!-- /hand:rules -->
 
@@ -43,7 +58,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+No state machine.
 
 <!-- /hand:states -->
 
@@ -59,6 +74,11 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `forbidden` | Not staff, or not the role needed |
+| `mfa_required` | No second factor on the session |
+| `reauth_required` | The single sign-on is too old |
+| `invalid_input` | An unknown campus id |
 
 <!-- /hand:errors -->

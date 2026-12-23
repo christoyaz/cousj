@@ -58,7 +58,7 @@ export function TripsScreen() {
           paddingTop: offline ? 0 : theme.space['9'] + theme.space['3'],
         }}
       >
-        <OfflineNotice />
+        <OfflineNotice loaded={query.status === 'ready'} />
         {query.status === 'error' && failure !== null ? (
           <ErrorState
             text={t(failure.key, failure.params)}

@@ -123,7 +123,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
             onWhereTo={() => router.push('/find')}
             onOffer={() => router.push('/publish')}
           >
-            <OfflineNotice line={false} />
+            <OfflineNotice line={false} loaded={home !== null} />
             {home === null ? null : (
               <AttentionLine
                 attention={home.attention}

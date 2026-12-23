@@ -6,14 +6,17 @@ import { formatTime } from '../../lib/time';
 import { useAppTheme } from '../../theme/theme';
 import { OfflineBanner } from '../../ui';
 
-export function OfflineNotice({ line }: { line?: boolean }) {
+/** `loaded={false}` where the screen shows nothing from the server (loading, or a failed read): no time then. */
+export function OfflineNotice({ line, loaded = true }: { line?: boolean; loaded?: boolean }) {
   const theme = useAppTheme();
   const { offline, lastLoadedAt } = useConnection();
   if (!offline) return null;
   return (
     <View style={{ alignSelf: 'stretch', padding: theme.space['2'] }}>
       <OfflineBanner
-        updated={lastLoadedAt === undefined ? undefined : formatTime(new Date(lastLoadedAt))}
+        updated={
+          !loaded || lastLoadedAt === undefined ? undefined : formatTime(new Date(lastLoadedAt))
+        }
         line={line}
       />
     </View>

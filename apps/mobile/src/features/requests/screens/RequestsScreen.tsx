@@ -68,7 +68,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
   if (state.status === 'loading') {
     return (
       <View testID="requests" style={page}>
-        <OfflineNotice />
+        <OfflineNotice loaded={false} />
         <Skeleton screen={t('requests.title')} rows={3} />
       </View>
     );
@@ -76,7 +76,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
   if (state.status === 'error') {
     return (
       <View testID="requests" style={page}>
-        <OfflineNotice />
+        <OfflineNotice loaded={false} />
         <ErrorState
           text={t('requests.error.loadFailed')}
           onRetry={onRetry}
