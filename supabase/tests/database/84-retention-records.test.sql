@@ -6,12 +6,13 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(25);
+select plan(40);
 set local search_path = "$user", public, extensions;
 
 alter table public.reports disable trigger user;
 alter table public.disputes disable trigger user;
 alter table public.moderation_actions disable trigger user;
+alter table public.reliability_events disable trigger user;
 
 create function pg_temp.n(p_table text) returns integer
 language plpgsql volatile as $$
@@ -111,7 +112,117 @@ select private.job_retention_reliability(now() + interval '20 months');
 select is(pg_temp.n('public.disputes') + pg_temp.n('public.reliability_events'), 0, 'settled ones and marks go');
 rollback to savepoint marks;
 
--- 5. The nightly job runs the three steps.
+-- 5. What an open case still needs stays. T1's contest, marks and report; 'late' is 20 months on.
+create function pg_temp.cases() returns text
+language sql volatile as $$
+  select pg_temp.n('public.disputes') || ' ' || pg_temp.n('public.reliability_events')
+$$;
+create function pg_temp.late() returns text
+language plpgsql volatile as $$
+begin
+  perform private.job_retention_reliability(now() + interval '20 months');
+  return pg_temp.cases();
+end;
+$$;
+savepoint needed;
+update public.disputes set status = 'withdrawn', updated_at = now(), reliability_event_id = null,
+  trip_id = 'a2800000-0000-4000-8000-000000000001';
+update public.reliability_events set trip_id = 'a2800000-0000-4000-8000-000000000001';
+create temp table c_ as select pg_temp.cases() as kept;
+savepoint by_trip;
+update public.reports set status = 'open', closed_at = null, booking_id = null,
+  trip_id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.late(), (select kept from c_), 'an open report on the trip keeps its contests and marks');
+rollback to savepoint by_trip;
+update public.reports set status = 'in_review', closed_at = null, trip_id = null,
+  booking_id = (select id from public.bookings where trip_id = 'a2800000-0000-4000-8000-000000000001' limit 1);
+select is(pg_temp.late(), (select kept from c_), 'so does one naming only a seat on it');
+rollback to savepoint by_trip;
+-- An open contest keeps every mark and every other contest of its trip, named by it or not.
+update public.disputes set status = 'open', reliability_event_id = null;
+select is(pg_temp.late(), (select kept from c_), 'an open contest keeps the marks it does not name');
+rollback to savepoint by_trip;
+insert into public.disputes (subject, trip_id, booking_id, opened_by, opened_role, reason_code, window_ends_at,
+  status, updated_at)
+select 'interrupted_trip', t.id, null, t.driver_id, 'driver', 'late_not_measured', now(), 'open', now()
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+select private.job_retention_reliability(now() + interval '20 months');
+select is(pg_temp.cases(), (select split_part(kept, ' ', 1)::int + 1 || ' ' || split_part(kept, ' ', 2) from c_),
+  'and the settled contests of its trip');
+rollback to savepoint needed;
+
+savepoint young;
+update public.disputes set status = 'withdrawn', updated_at = now() - interval '2 years';
+select private.job_retention_reliability((select max(created_at) from public.reliability_events)
+  + interval '12 months' - interval '1 day');
+select ok(pg_temp.n('public.reliability_events') > 0, 'a mark under 12 months old is kept');
+rollback to savepoint young;
+update public.disputes set status = 'decided', decision = 'uphold', resolved_at = now(),
+  updated_at = now() - interval '2 years';
+select private.job_retention_reliability(now() + interval '12 months' - interval '1 day');
+select ok(pg_temp.n('public.disputes') > 0, 'a decided contest is dated from its decision');
+rollback to savepoint young;
+
+-- Reports: one naming only a seat whose trip has an open contest; an actioned one; a held chat.
+savepoint seat_report;
+update public.reports set status = 'actioned', closed_at = now(), trip_id = null, booking_id =
+  (select id from public.bookings where trip_id = 'a2800000-0000-4000-8000-000000000001' limit 1),
+  conversation_id = null;
+update public.disputes set status = 'open', trip_id = 'a2800000-0000-4000-8000-000000000001';
+select private.job_retention_moderation(now() + interval '20 months');
+select ok(pg_temp.n('public.reports') > 0, 'a report on a contested trip''s seat is kept');
+update public.disputes set status = 'withdrawn';
+select private.job_retention_moderation(now() + interval '20 months');
+select is(pg_temp.n('public.reports'), 0, 'an actioned one goes afterwards');
+rollback to savepoint seat_report;
+update public.reports set status = 'dismissed', closed_at = now(), trip_id = null, booking_id = null;
+update public.disputes set status = 'withdrawn';
+update public.conversations set legal_hold = true where id = 'a3500000-0000-4000-8000-000000000001';
+update public.reports set conversation_id = 'a3500000-0000-4000-8000-000000000001';
+select private.job_retention_moderation(now() + interval '20 months');
+select ok(pg_temp.n('public.reports') > 0, 'a report whose held chat still exists waits for the chat to go');
+rollback to savepoint seat_report;
+
+-- Sanctions: a warning, a suspension lifted early, and one a reopened report still names.
+savepoint other_sanctions;
+update public.moderation_actions set action = 'warn', suspend_days = null, ends_at = null, created_at = now()
+where id = 'a4000000-0000-4000-8000-000000000001';
+select private.job_retention_moderation(now() + interval '12 months' + interval '1 day');
+select is(pg_temp.actions(), '2', 'a warning goes 12 months after it was given');
+rollback to savepoint other_sanctions;
+update public.moderation_actions set ends_at = now() + interval '100 days'
+where id = 'a4000000-0000-4000-8000-000000000001';
+insert into public.moderation_actions (id, target_user_id, moderator_id, action, starts_at, lifts_action_id, reason,
+  user_message, created_at)
+select 'a4000000-0000-4000-8000-000000000008', a.target_user_id, a.moderator_id, 'lift', now(), a.id,
+  'Fictitious appeal upheld.', 'Your account is open again.', now()
+from public.moderation_actions as a where a.id = 'a4000000-0000-4000-8000-000000000001';
+select private.job_retention_moderation(now() + interval '12 months' + interval '1 day');
+select is(pg_temp.actions(), '2', 'a lifted suspension counts from the lift');
+rollback to savepoint other_sanctions;
+update public.reports set status = 'in_review', closed_at = null;
+update public.moderation_actions set report_ids = (select array_agg(id) from public.reports)
+where id = 'a4000000-0000-4000-8000-000000000001';
+select private.job_retention_moderation(now() + interval '20 months');
+select is(pg_temp.actions(), '1,2', 'a sanction an open report names is kept');
+rollback to savepoint other_sanctions;
+
+-- Push rows: a dead or cancelled one goes, a failed or sending one is still the sender's.
+savepoint outbox;
+update private.notification_outbox set status = 'dead', created_at = now(), sent_at = null;
+select private.job_retention_notifications(now() + interval '169 hours');
+select is(pg_temp.n('private.notification_outbox'), 0, 'a dead push row goes');
+rollback to savepoint outbox;
+update private.notification_outbox set status = 'cancelled', created_at = now(), sent_at = null;
+select private.job_retention_notifications(now() + interval '169 hours');
+select is(pg_temp.n('private.notification_outbox'), 0, 'a cancelled one too');
+rollback to savepoint outbox;
+update private.notification_outbox set status = 'failed', created_at = now();
+select private.job_retention_notifications(now() + interval '169 hours');
+select ok(pg_temp.n('private.notification_outbox') > 0, 'a failed one is still to be retried');
+rollback to savepoint outbox;
+
+-- 6. The nightly job runs the three steps.
 update public.disputes set status = 'withdrawn';
 select private.job_privacy_retention(now() + interval '20 months');
 select is(pg_temp.n('public.notifications') + pg_temp.n('public.reports') + pg_temp.n('public.disputes'), 0,
