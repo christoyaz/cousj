@@ -1635,7 +1635,9 @@ describe('the pre-push hook', () => {
   const zero = '0'.repeat(40);
   const runHook = (
     setup: (dir: string, commit: (file: string) => string, base: string) => string,
-  ): { status: number; log: string[] } => {
+    // Git exports GIT_DIR to a hook when the push comes from a linked worktree.
+    hookEnv: (dir: string) => Record<string, string> = () => ({}),
+  ): { status: number; log: string[]; gitDirs: string[] } => {
     const dir = mkdtempSync(join(tmpdir(), 'pre-push-'));
     try {
       git(dir, 'init', '-q');
@@ -1646,12 +1648,15 @@ describe('the pre-push hook', () => {
           join(dir, 'tools/checks', f),
         );
       }
-      writeFileSync(join(dir, '.gitignore'), 'bin/\nlog.txt\n');
+      writeFileSync(join(dir, '.gitignore'), 'bin/\nlog.txt\nenv.txt\n');
       git(dir, 'add', '-A');
       git(dir, 'commit', '-q', '-m', 'base');
       const base = git(dir, 'rev-parse', 'HEAD');
       mkdirSync(join(dir, 'bin'));
-      writeFileSync(join(dir, 'bin/pnpm'), '#!/bin/sh\necho "$*" >> "$STUB_LOG"\n');
+      writeFileSync(
+        join(dir, 'bin/pnpm'),
+        '#!/bin/sh\necho "$*" >> "$STUB_LOG"\necho "${GIT_DIR-unset}" >> "$STUB_ENV"\n',
+      );
       chmodSync(join(dir, 'bin/pnpm'), 0o755);
       const commit = (file: string): string => {
         mkdirSync(join(dir, file, '..'), { recursive: true });
@@ -1664,6 +1669,8 @@ describe('the pre-push hook', () => {
       const hook = fileURLToPath(new URL('../../.githooks/pre-push', import.meta.url));
       const logFile = join(dir, 'log.txt');
       writeFileSync(logFile, '');
+      const envFile = join(dir, 'env.txt');
+      writeFileSync(envFile, '');
       let status = 0;
       try {
         execFileSync('sh', [hook, 'origin', 'url'], {
@@ -1674,12 +1681,16 @@ describe('the pre-push hook', () => {
             ...process.env,
             PATH: `${join(dir, 'bin')}${delimiter}${process.env['PATH'] ?? ''}`,
             STUB_LOG: logFile,
+            STUB_ENV: envFile,
+            ...hookEnv(dir),
           },
         });
       } catch (error) {
         status = (error as { status: number }).status;
       }
-      return { status, log: readFileSync(logFile, 'utf8').split('\n').filter(Boolean) };
+      const lines = (file: string): string[] =>
+        readFileSync(file, 'utf8').split('\n').filter(Boolean);
+      return { status, log: lines(logFile), gitDirs: lines(envFile) };
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -1687,6 +1698,19 @@ describe('the pre-push hook', () => {
   const withOrigin = (dir: string, base: string): void => {
     git(dir, 'update-ref', 'refs/remotes/origin/main', base);
   };
+
+  it("runs the checks without the hook's GIT_DIR, so a test's git cannot reach the real repo", () => {
+    const { status, gitDirs } = runHook(
+      (dir, commit, base) => {
+        withOrigin(dir, base);
+        return `refs/heads/b ${commit('README.md')} refs/heads/b ${zero}\n`;
+      },
+      (dir) => ({ GIT_DIR: join(dir, '.git') }),
+    );
+    expect(status).toBe(0);
+    expect(gitDirs.length).toBeGreaterThan(0);
+    expect(new Set(gitDirs)).toEqual(new Set(['unset']));
+  });
 
   it('runs, for a documentation-only push, the tools and design-tokens tests and no lint', () => {
     const { status, log } = runHook((dir, commit, base) => {
