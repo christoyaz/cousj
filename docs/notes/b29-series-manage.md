@@ -16,8 +16,8 @@ B29 series management part a: pause, resume and end a weekly series (database).
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Wed 23 Dec 2026 | B29 | Decided by Claude: pause_trip_series also takes p_reason_code, because a late cancel needs a code and 03 §4.2 listed only the text. All three calls take p_client_request_id (03 §1.4). |
-| Wed 23 Dec 2026 | B29 | Decided by Claude: a pause with an end date that also cancels trips cancels only the dates before the end date, since the series runs again from that date.                             |
-| Wed 23 Dec 2026 | B29 | Decided by Claude: a suspended driver may pause or end a series (it only takes away, as cancel_trip); resume needs a member who can drive, because it makes trips.                      |
+| Date            | Id  | Decision                                                                                                                                                                                | Recorded in full |
+| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Wed 23 Dec 2026 | B29 | Decided by Claude: pause_trip_series also takes p_reason_code, because a late cancel needs a code and 03 §4.2 listed only the text. All three calls take p_client_request_id (03 §1.4). | 03 §4.2          |
+| Wed 23 Dec 2026 | B29 | Decided by Claude: a pause with an end date that also cancels trips cancels only the dates before the end date, since the series runs again from that date.                             | 03 §4.2          |
+| Wed 23 Dec 2026 | B29 | Decided by Claude: a suspended driver may pause or end a series (it only takes away, as cancel_trip); resume needs a member who can drive, because it makes trips.                      | 03 §4.2          |
