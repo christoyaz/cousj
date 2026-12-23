@@ -33,6 +33,8 @@ export interface Step {
   limitMs: number;
   /** A downloaded tool: its bytes and its version must be the pinned ones before it is run. */
   pinned?: { tool: string; versionArg: string };
+  /** The secret scan: it passes only if it says it read about as many commits as the repository holds. */
+  wholeHistory?: boolean;
   /** A Supabase CLI command: it passes only if it names the local database as its target. */
   namesTarget?: boolean;
 }
@@ -70,9 +72,15 @@ export const PINNED_ENV = {
   // No personal or system git settings or attributes: "-diff" there hid file contents from gitleaks.
   GIT_ATTR_NOSYSTEM: '1',
   GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_CONFIG_COUNT: '2',
   GIT_CONFIG_KEY_0: 'core.attributesFile',
   GIT_CONFIG_VALUE_0: '/dev/null',
+  GIT_CONFIG_KEY_1: 'log.showRoot',
+  GIT_CONFIG_VALUE_1: 'true',
+  // No personal pnpm settings ("only: prod" left the dev packages out of the audit and the licences): pnpm
+  // looks for them in this folder, which does not exist.
+  XDG_CONFIG_HOME: join(repoRoot, 'node_modules', '.cache', 'security-all', 'no-config'),
 };
 // A run keeps only these (any case: Windows ignores it) and drops the rest. A block-list was tried first and
 // each review found one more variable that made a check pass without running: another project folder
@@ -92,7 +100,15 @@ const KEPT = new Set([
   ...['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY'],
   ...['XDG_RUNTIME_DIR', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'SSL_CERT_FILE', 'SSL_CERT_DIR'],
   ...['NODE_EXTRA_CA_CERTS', 'NPM_CONFIG_HTTPS_PROXY', 'NPM_CONFIG_PROXY', 'NPM_CONFIG_NOPROXY'],
-  ...['NPM_CONFIG_USERCONFIG', 'NPM_EXECPATH', 'PNPM_HOME', 'COREPACK_HOME', 'RUNNER_TEMP', 'CI'],
+  ...[
+    'NPM_CONFIG_USERCONFIG',
+    'NPM_EXECPATH',
+    'PNPM_HOME',
+    'COREPACK_HOME',
+    'COUSJ_TOOLS_DIR',
+    'RUNNER_TEMP',
+    'CI',
+  ],
 ]);
 
 export function scrubEnv(env: NodeJS.ProcessEnv): void {
@@ -148,8 +164,9 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
         tool('gitleaks'),
         'git',
         '--config=security/gitleaks.toml',
-        // --text and --no-textconv: an attribute (the repository's .git/info/attributes too) hides nothing.
-        '--log-opts=-m --all --text --no-textconv',
+        // --text, --no-textconv: an attribute (.git/info/attributes too) hides nothing. --no-color: colour
+        // forced by a config file made gitleaks read nothing and pass.
+        '--log-opts=-m --all --text --no-textconv --no-color',
         '--ignore-gitleaks-allow',
         '--redact',
         '--verbose',
@@ -160,6 +177,7 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
       needs: 'none',
       limitMs: 10 * MINUTE,
       pinned: { tool: 'gitleaks', versionArg: 'version' },
+      wholeHistory: true,
     },
     // Semgrep bounds each of its own Docker calls (semgrep.ts); this limit only ends a hung script.
     { ...script('semgrep', 'tools/ci/semgrep.ts', 'docker'), limitMs: 60 * MINUTE },
@@ -422,6 +440,15 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
       if (step.namesTarget === true && result === 'passed' && !output.includes(LOCAL_TARGET)) {
         result = 'FAILED';
         end = `${end}\nRefused: the output does not say "${LOCAL_TARGET}", so what it checked is unknown.`;
+      }
+      if (step.wholeHistory === true && result === 'passed') {
+        const total = Number((await probe('git', 'rev-list', '--all', '--count')) ?? Number.NaN);
+        const read = Number(/(\d+) commits scanned/.exec(output)?.[1] ?? Number.NaN);
+        // Not equality: a commit with no change is not counted. A silent scan reads none, or a fraction.
+        if (!(read > 0 && read >= total * 0.9)) {
+          result = 'FAILED';
+          end = `${end}\nRefused: ${String(read)} of ${String(total)} commits were read, so this is not a scan of the history.`;
+        }
       }
       write(file, `${head}${output}\n${end}\n`);
     }
