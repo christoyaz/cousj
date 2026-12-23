@@ -1883,7 +1883,12 @@ entries:
     purpose: 'the ISO weekdays the rule repeats on (1 = Monday)'
     sensitivity: M
     source: member
-    visible_to: [self (the driver), 'standing passengers (B37)']
+    visible_to:
+      [
+        self (the driver),
+        'standing passengers (B37)',
+        'members who can read a trip of the series, its weekdays only (get_trip, search_trips: series_weekdays, S0-58)',
+      ]
     legal_basis: membership
     retention: 'deleted 30 days after ended_at; an active series keeps its pin (02 §6.3.1)'
     retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): the row deleted 30 days after ended_at'

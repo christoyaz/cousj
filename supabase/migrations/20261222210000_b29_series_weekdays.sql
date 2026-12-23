@@ -2,7 +2,8 @@
 -- person card has the line but no data behind it. A trip page (the booked passenger's and the requester's) and each
 -- search row now carry `series_weekdays`: the ISO weekdays (1 = Monday) of the series the trip belongs to, as a sorted
 -- array, and only while that series is active and the trip is not detached from it; else null (a one-off trip, an
--- edited-on-its-own one, a paused or ended series). It is the one series fact sent: no series id, time, pin, status or
+-- edited-on-its-own one, a paused or ended series, and a trip that is completed, cancelled or lapsed, so a past rider never
+-- keeps a live view of the driver's routine). It is the one series fact sent: no series id, time, pin, status or
 -- count, and nothing about the driver's other trips or series. It reaches exactly the members who could already read
 -- the trip page or the row (every other filter of both functions is untouched), so it is no new reader of the series
 -- table, which stays closed to them (02 §5.3). The driver's page is unchanged: they know their own series. The helper
@@ -15,6 +16,7 @@ as $$
   select (select jsonb_agg(w.d order by w.d) from unnest(s.weekdays) as w (d))
   from public.trips as t join public.trip_series as s on s.id = t.series_id
   where t.id = p_trip_id and not t.detached and s.status = 'active'
+    and t.status in ('scheduled', 'boarding', 'in_progress', 'arrived')
 $$;
 revoke all on function private.series_weekdays(uuid) from public, anon, authenticated, service_role;
 comment on function private.series_weekdays(uuid) is

@@ -757,7 +757,7 @@ create policy profile_private_select on public.profile_private for select to aut
 | `ended_at` | timestamptz | yes | null | CHECK `(status = 'ended') = (ended_at is not null)` |
 
 - **Keys/indexes:** `(driver_id, status)`; `(status, materialised_through) where status in ('active','paused')` (generator).
-- **RLS:** SELECT for the driver and for passengers with an active or paused standing booking on it (section 08 §6.3: the weekly rule reveals a routine, so it is never in search). No DML (`publish_trip` with repeat, `update_trip_series`, `pause_trip_series`, `resume_trip_series`, `end_trip_series`, the materialisation job).
+- **RLS:** SELECT for the driver and for passengers with an active or paused standing booking on it (section 08 §6.3: the weekly rule reveals a routine, so the table is never in search; *amended Wed 23 Dec 2026, S0-58:* `get_trip` and `search_trips` carry only `series_weekdays`, the weekdays of the trip's own active, undetached series, for the person card). No DML (`publish_trip` with repeat, `update_trip_series`, `pause_trip_series`, `resume_trip_series`, `end_trip_series`, the materialisation job).
 ```sql
 create policy trip_series_select on public.trip_series for select to authenticated using (
   driver_id = (select auth.uid()) or private.rls_series_member(id));

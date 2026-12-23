@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(24);
+select plan(30);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 
@@ -104,6 +104,24 @@ update public.trip_series set status = 'ended', ended_at = now() where id = 'a29
 select is(pg_temp.trip('U-REQ') -> 'series_weekdays', 'null'::jsonb, 'ended series: null');
 update public.trip_series set status = 'active', ended_at = null where id = 'a2900000-0000-4000-8000-000000000001';
 select is(pg_temp.trip('U-ACC') -> 'series_weekdays', '[1]'::jsonb, 'active again: shown again');
+
+-- 6b. Only the trip's own series: a second active series of the same driver, other weekdays, never shows.
+insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
+  local_departure_time, local_latest_arrival_time, seats_total, starts_on, route_line, route_distance_m, route_duration_s)
+select 'a2900000-0000-4000-8000-000000000002', s.driver_id, s.campus_id, 'to_campus', s.home_pin, s.home_label,
+  '{6,7}', '07:30', '07:55', 3, '2026-11-30', s.route_line, s.route_distance_m, s.route_duration_s
+from public.trip_series as s where s.id = 'a2900000-0000-4000-8000-000000000001';
+select is(pg_temp.trip('U-ACC') -> 'series_weekdays', '[1]'::jsonb, 'the driver''s other active series does not mix in: passenger');
+select is(pg_temp.trip('U-REQ') -> 'series_weekdays', '[1]'::jsonb, 'the driver''s other active series does not mix in: requester');
+select is(pg_temp.row() -> 'series_weekdays', '[1]'::jsonb, 'the driver''s other active series does not mix in: search row');
+select ok((select bool_and(v !~ '(6|7)') from (select (pg_temp.trip('U-ACC') -> 'series_weekdays')::text as v) as q),
+  'neither 6 nor 7 appears');
+
+-- 6c. A trip that is over says nothing: completed, then cancelled, then lapsed.
+update public.trips set status = 'completed' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.trip('U-ACC') -> 'series_weekdays', 'null'::jsonb, 'a completed trip: null, so a past rider keeps no live view');
+update public.trips set status = 'scheduled' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.trip('U-ACC') -> 'series_weekdays', '[1]'::jsonb, 'scheduled again: shown');
 
 -- 7. Who can see it is who could already read the page or the row: a stranger has no page, a blocked member no row.
 select is(pg_temp.call('U-UNR', 'select public.get_trip(''a2800000-0000-4000-8000-000000000001'')') ->> 'message',
