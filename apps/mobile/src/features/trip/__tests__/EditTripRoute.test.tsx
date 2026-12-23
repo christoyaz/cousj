@@ -725,7 +725,7 @@ describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
   it('every week: changes the series with what changed, then this trip', async () => {
     await renderWithI18n(<EditTripRoute />);
     await fireEvent.press(await every());
-    expect(screen.getByText(/Days already shared keep theirs/)).toBeOnTheScreen();
+    expect(screen.getByText(/take the times, seats and note shown here/)).toBeOnTheScreen();
     await changeSeats();
     await fireEvent.press(save());
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
@@ -775,7 +775,10 @@ describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
     await changeSeats();
     await fireEvent.press(save());
     await waitFor(() => expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen());
+    // The page is back on this day alone, so nothing undoes the weeks just saved without being asked.
+    expect(screen.getByRole('radio', { name: /^Only / })).toBeChecked();
     // Back to this day's own 3 seats: the trip has nothing to write, the series (now 4) does, at its new version.
+    await fireEvent.press(await every());
     await fireEvent.press(screen.getByRole('button', { name: 'One seat fewer' }));
     await fireEvent.press(save());
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
@@ -868,6 +871,43 @@ describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
     );
     expect(names()).not.toContain('update_trip');
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('every week: a trip read again after the weeks were saved offers no silent way back', async () => {
+    let reads = 0;
+    mockRespond = byName({
+      get_trip: () => ok({ ...driverPage, edit_seq: reads++ === 0 ? 4 : 5 }),
+      update_trip: () => raised('version_conflict', 409),
+      update_trip_series: () => updated,
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    await waitFor(() => expect(names().filter((name) => name === 'get_trip')).toHaveLength(2));
+    await waitFor(() => expect(save()).toBeDisabled());
+  });
+
+  it('every week: a weekly trip that ended meanwhile is said so, and only then this day alone', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      update_trip: () => saved,
+      update_trip_series: () => {
+        mockSeries = { ...series, status: 'ended' };
+        return raised('invalid_state', 409);
+      },
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    await refusal();
+    await waitFor(() =>
+      expect(screen.queryByRole('radio', { name: 'Every Wednesday' })).toBeNull(),
+    );
+    await fireEvent.press(save());
+    expect(await screen.findByText(/The weekly trip has ended/)).toBeOnTheScreen();
+    expect(names()).not.toContain('update_trip');
   });
 
   it('every week: nothing is pressed twice while the series is being saved', async () => {

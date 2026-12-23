@@ -303,7 +303,7 @@ export function EditTripRoute() {
   const sendSeries = async (): Promise<{ wrote: boolean } | null> => {
     if (scope !== 'series') return { wrote: false };
     if (weekly === null) {
-      // The series ended or could not be read again: never save this day alone in its place.
+      // The series has ended: never save this day alone in its place without saying so.
       setScope('occurrence');
       setNotice({ key: tk('trip.edit.scope.series.gone') });
       return null;
@@ -356,6 +356,9 @@ export function EditTripRoute() {
         }
         stale(result.error.code);
         setSeriesKept(seriesWritten);
+        // The weeks are saved: what is left is this day's, so a trip read again cannot quietly send its old values
+        // back to every week.
+        if (seriesWritten) setScope('occurrence');
         setNotice(errorText(result.error, REF));
       });
   const send = (quoteId: string | undefined, ackLateRisk: boolean) =>
