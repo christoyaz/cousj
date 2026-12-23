@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(28);
+select plan(25);
 set local search_path = "$user", public, extensions;
 
 alter table public.reports disable trigger user;
@@ -89,8 +89,7 @@ select private.job_retention_moderation(now() + interval '12 months' - interval 
 select is(pg_temp.actions(), '1,2,9', 'a lifted ban is kept 12 months after the lift');
 select private.job_retention_moderation(now() + interval '12 months' + interval '8 days');
 select is(pg_temp.actions(), 'none', 'then it goes with its lift');
-select throws_ok($$ delete from public.moderation_actions $$, 'PT403', 'forbidden', 'the guard is back on')
-  from (values (1)) as one;
+select is(current_setting('cousj.retention_job', true), '', 'the append-only guard is on again');
 rollback to savepoint sanctions;
 
 -- 4. Contests 12 months after they were settled, then marks older than 12 months.

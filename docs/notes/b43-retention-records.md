@@ -1,0 +1,22 @@
+# b43-retention-records
+
+The nightly job deletes old notifications, closed cases and marks (B43 part 7e).
+
+## CHANGELOG
+
+### Added
+
+- B43: old notifications, push tokens, closed reports, ended sanctions, settled contests and old marks are deleted on
+  the schedule of the retention table.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                |
+| --------------- | ---- | -------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B43  | Cloud thread (Claude Sonnet): the notification, moderation and reliability steps of the job. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                         |     |
+| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Wed 23 Dec 2026 | B43 | Decided by Claude: a closed report waits while its trip has an open contest; a settled contest or a mark waits while a report on its trip is open; a withdrawn contest is dated from `updated_at`; lifts go with their sanction. |     |
