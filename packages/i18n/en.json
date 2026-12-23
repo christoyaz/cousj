@@ -315,6 +315,7 @@
   "console.reference.publishOpen": "Publish…",
   "console.reference.publishTitle": "Publish this text?",
   "console.reference.published": "Published.",
+  "console.reference.rule.draft": "This text is still marked as a draft.",
   "console.reference.rule.duplicate": "That version is already published.",
   "console.reference.rule.format": "Check the format of that field.",
   "console.reference.rule.newer_published": "A newer text was published meanwhile. Try again.",
