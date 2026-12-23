@@ -50,6 +50,15 @@ function setup(answer: (call: Call) => Answer = () => ok(detail), path = `/users
   return { calls };
 }
 
+const asRole = (role: 'moderator' | 'admin') => (call: Call) =>
+  call.name === 'admin_whoami'
+    ? ok({
+        user_id: 'b0000000-0000-4000-8000-000000000001',
+        display_name: 'Lina Fares',
+        roles: [role],
+      })
+    : ok(detail);
+
 afterEach(cleanup);
 
 const block = (name: string) => screen.findByRole('region', { name });
@@ -61,6 +70,21 @@ describe('UserDetailPage', () => {
     expect(calls.filter((c) => c.name === 'admin_get_user')).toEqual([
       { name: 'admin_get_user', args: { p_user_id: ID } },
     ]);
+  });
+
+  it('offers an admin "Manage roles" under the Decide panel, a link to the Staff page', async () => {
+    const { calls } = setup(asRole('admin'));
+    const link = await screen.findByRole('link', { name: 'Manage roles' });
+    expect(link.getAttribute('href')).toBe('/staff');
+    expect(calls.filter((c) => c.name === 'admin_get_user')).toHaveLength(1);
+  });
+
+  it('offers a moderator no "Manage roles"', async () => {
+    const { calls } = setup(asRole('moderator'));
+    await block('Identity');
+    await waitFor(() => expect(calls.some((c) => c.name === 'admin_whoami')).toBe(true));
+    await act(async () => {});
+    expect(screen.queryByRole('link', { name: 'Manage roles' })).toBeNull();
   });
 
   it('shows the identity: faculty, account state with the end of a suspension, since and last sign-in', async () => {
