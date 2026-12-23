@@ -117,6 +117,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `account_inactive` | 403 | §1.2 |
 | `driver_attestation_required`, `vehicle_required` | 403 | §1.2 |
 | `forbidden` | 403 | The caller has the wrong role for an object it may see |
+| `conversation_not_attached` | 409 | A staff read or removal of a report's conversation when the report has none (06 §9.3) *(Added Wed 23 Dec 2026 (B40): 06 named it)* |
 | `involved_party` | 403 | A staff member acts on a report, contest or trip they are a party to: its reporter, the driver or a passenger of its trip (06 §5.3). Its target gets `self_action_forbidden`, an action on their own account *(Added Thu 17 Dec 2026 (B40 part 2): 06 §5.3 named it; the console's report actions raise it; Fri 18 Dec 2026 (B40 L1): so do the sanction RPCs, for a member the staff member filed a report about or shares a trip with, 06 §5.3)* |
 | `mfa_required` | 403 | A staff RPC from a session that has not passed MFA (the JWT `aal` is not `aal2`) while `app.staff_mfa_required` is on (06 §4.5, §5.2) *(Added Tue 15 Dec 2026 (B19): 06 §10 named it; the matrix check reads this table)* |
 | `not_found` | 404 | Missing, **or invisible to the caller** (blocked, not a participant). Never reveal a block |
