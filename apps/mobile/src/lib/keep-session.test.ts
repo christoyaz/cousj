@@ -78,6 +78,7 @@ describe('a clear refusal from the sign-in server ends the session', () => {
     ['reused', 400, { code: 400, error_code: 'refresh_token_already_used' }],
     ['expired', 400, { code: 400, error_code: 'session_expired' }],
     ['of a session that is gone', 400, { code: 400, error_code: 'session_not_found' }],
+    ['the server calls not valid', 400, { code: 400, error_code: 'validation_failed' }],
     ['of a banned member', 400, { code: 400, error_code: 'user_banned' }],
     ['banned, in the newer shape', 400, { code: 'user_banned', message: 'Banned' }],
     ['refused by the hook: not eligible', 403, { code: 403, msg: 'not_eligible' }],
@@ -103,6 +104,7 @@ describe('anything else keeps the member signed in', () => {
       answer(429, { code: 429, error_code: 'over_request_rate_limit' }),
     ],
     ['a server error, 500', answer(500, { code: 500, error_code: 'unexpected_failure' })],
+    ['a 200 that is JSON but holds no session', answer(200, { status: 'blocked' })],
     ['a cut connection', () => Promise.reject(new TypeError('Network request failed'))],
   ])('%s', async (_name, base) => {
     kept(await refresh(base));
