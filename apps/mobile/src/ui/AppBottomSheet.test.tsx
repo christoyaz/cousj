@@ -74,6 +74,15 @@ describe('AppBottomSheet', () => {
     expect(screen.getByTestId('the-bar')).toBeOnTheScreen();
   });
 
+  it('scrolls its children by default, padded so the last one clears the bar', async () => {
+    await renderSheet();
+    let node = screen.getByText(LIST).parent;
+    while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+    expect(node).not.toBeNull();
+    const style = node?.props.contentContainerStyle as unknown;
+    expect(JSON.stringify(style)).toContain('"paddingBottom":104'); // the bar's first guess, until it is measured
+  });
+
   it('draws the bar outside the sheet, so no part of the sheet covers it', async () => {
     await renderSheet();
     const sheet = screen.getByTestId('app-bottom-sheet-content');
