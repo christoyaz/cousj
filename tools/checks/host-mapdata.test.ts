@@ -695,6 +695,8 @@ describe('deploy.sh mapdata graph', () => {
     expect(log).toContain('-v date=20261222 -v iso=2026-12-22');
     expect(log).toContain("private.audit(null, 'settings.update', 'setting', key,");
     expect(log).toContain('version = s.version + 1');
+    // An old value the audit check refuses (saved by hand in the console) is logged as withheld.
+    expect(log).toContain("case when private.diff_ok(to_jsonb(was)) then was else 'withheld' end");
     expect(readFileSync(join(h.root, 'mapdata.log'), 'utf8')).toMatch(
       / graph 20261222 [0-9a-f]{64} \d+\n$/,
     );

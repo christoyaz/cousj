@@ -217,9 +217,9 @@ with previous as (
 )
 select private.audit(null, 'settings.update', 'setting', key,
   jsonb_build_object('key', key, 'new', :'iso', 'version', version,
-    'old', regexp_replace(old, '^([0-9]{4})([0-9]{2})([0-9]{2})$', '\1-\2-\3')),
+    'old', case when private.diff_ok(to_jsonb(was)) then was else 'withheld' end),
   'mapdata graph ' || :'iso')
-from saved;
+from saved, regexp_replace(old, '^([0-9]{4})([0-9]{2})([0-9]{2})$', '\1-\2-\3') as was;
 SQL
 }
 
