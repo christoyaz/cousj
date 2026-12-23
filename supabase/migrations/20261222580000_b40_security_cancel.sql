@@ -45,6 +45,7 @@ as $$
     "place.update": {"fields": ["name", "locality", "district", "moved_m"], "reason": true},
     "place.activate": {"fields": ["active"], "reason": true},
     "place.deactivate": {"fields": ["active"], "reason": true},
+    "account.deletion_requested": {"fields": ["trips_cancelled", "seats_cancelled", "requests_cancelled"], "reason": false},
     "report.conversation_view": {"fields": [], "reason": true},
     "moderation.remove_message": {"fields": ["content_ref"], "reason": true},
     "trip.security_cancel": {"fields": ["status", "reports"], "reason": true}
