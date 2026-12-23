@@ -329,11 +329,22 @@ describe('AuthProvider.startStaffSession (06 §4.2 steps 4 and 5)', () => {
     });
   });
 
-  it('keeps nothing from a staff call that a sign-out overtook', async () => {
+  it.each([
+    ['whoami', 'admin_whoami', 'a SIGNED_OUT event'],
+    ['whoami', 'admin_whoami', 'endLocal'],
+    ['the session start', 'admin_session_start', 'a SIGNED_OUT event'],
+    ['the session start', 'admin_session_start', 'endLocal'],
+  ])('keeps nothing when a sign-out overtakes %s (%s: %s)', async (_step, deferred, signOutBy) => {
     let finish: (answer: Answer) => void = () => undefined;
+    // The late answer would, if kept, be a member who owes MFA (whoami) or a started session.
+    const late =
+      deferred === 'admin_whoami'
+        ? OK(whoamiAnswer({ aal: 'aal1', mfa: { required: true, enrolled: true } }))
+        : OK({ started_at: '2026-12-17T08:00:00Z' });
     const { client, listeners } = fakeClient({
       admin_whoami: OK(whoamiAnswer()),
-      admin_session_start: () =>
+      admin_session_start: OK({ started_at: '2026-12-17T08:00:00Z' }),
+      [deferred]: () =>
         new Promise<Answer>((resolve) => {
           finish = resolve;
         }),
@@ -352,12 +363,19 @@ describe('AuthProvider.startStaffSession (06 §4.2 steps 4 and 5)', () => {
       });
       await Promise.resolve();
     });
-    act(() => {
-      listeners[0]?.('SIGNED_OUT', null);
-    });
+    // Only endLocal's own counter stops the call here: this fake signOut raises no event.
+    if (signOutBy === 'endLocal') {
+      await act(async () => {
+        await latest.endLocal();
+      });
+    } else {
+      act(() => {
+        listeners[0]?.('SIGNED_OUT', null);
+      });
+    }
     // The server's answer arrives after the sign-out.
     await act(async () => {
-      finish(OK({ started_at: '2026-12-17T08:00:00Z' }));
+      finish(late);
       await Promise.resolve();
     });
     await waitFor(() => {
