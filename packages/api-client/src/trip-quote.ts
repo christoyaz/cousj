@@ -96,9 +96,10 @@ export interface EditQuoteInput {
 }
 
 /**
- * The driver's quote for moving a scheduled trip's departure (03 §4.3 edit): the answer's `quoteId` and
- * `breaksPromise` are what update_trip is then called with (`p_route_quote_id`, and `p_ack_late_risk` once the driver
- * has said yes to a late arrival). A caller who is not the trip's driver gets `not_found`. Throws a RangeError when
+ * The driver's quote for moving a scheduled trip's departure (03 §4.3 edit): the answer's `quoteId` is what
+ * update_trip is then called with (`p_route_quote_id`). `breaksPromise` is measured against the trip's CURRENT promise,
+ * which the patch may move: the screen asks `p_ack_late_risk` of the driver by comparing `campusEtaAt` with the
+ * promise after the patch, as update_trip does. A caller who is not the trip's driver gets `not_found`. Throws a RangeError when
  * `departureAt` is an invalid Date (a programming error: the screen holds a valid time).
  */
 export async function quoteEdit(
