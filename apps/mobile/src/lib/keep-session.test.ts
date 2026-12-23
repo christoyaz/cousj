@@ -115,7 +115,7 @@ describe('after a 429 it waits before asking again', () => {
 
   it.each([
     ['as long as Retry-After says', { 'retry-after': '120' }, 120_000],
-    ['60 s when the answer does not say', {} as Record<string, string>, 60_000],
+    ['60 s when the answer does not say', {}, 60_000],
   ])('%s', async (_name, headers, wait) => {
     const base = jest.fn(answer(429, 'slow down', headers));
     const fetch = keepSession(base);
