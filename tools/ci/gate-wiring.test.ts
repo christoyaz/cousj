@@ -87,6 +87,13 @@ const PINNED: [path: string, name: string, body: string][] = [
   ['package.json', 'e2e:console', 'node tools/e2e-console.ts'],
   ['package.json', 'db:reset', 'supabase db reset'],
   ['package.json', 'db:test', 'supabase test db'],
+  // B21: android-e2e.yml starts the local stack and loads the demo data with these two.
+  [
+    'package.json',
+    'dev:up',
+    'node tools/dev/lan-env.ts supabase start -x vector,logflare && node tools/dev/lan-env.ts --check && node tools/dev/lan-env.ts docker compose -f infra/compose/docker-compose.dev.yml up -d --wait && node tools/dev/lan-env.ts --check && node tools/keycloak/auth-gucs.ts && node tools/realtime/tenant.ts',
+  ],
+  ['package.json', 'demo:reset', 'node tools/seed/demo-reset.ts'],
   [
     'package.json',
     'db:lint',
