@@ -30,3 +30,5 @@ begin
 end;
 $$;
 revoke all on function private.job_retention_exports(timestamp with time zone) from public, anon, authenticated, service_role;
+comment on function private.job_retention_exports(timestamp with time zone) is
+  'B43 part 7a, 02 §10.1: expires ready exports at expires_at, deletes expired rows 30 days later, failed rows 30 days after requested_at (the student, 23 Dec 2026), and the SSO rows of ended sessions.';
