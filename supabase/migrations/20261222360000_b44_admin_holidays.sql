@@ -7,9 +7,15 @@
 --     confirmed, source_url, note. A day before today in Beirut is refused (past_date), a second row for a date and
 --     scope too (duplicate_holiday). A dry run validates, counts and writes nothing, and needs no reason: it is what
 --     the console shows before the reason is typed. The answer is the row plus existing_occurrences and
---     booked_passengers. A save applies 03 §3.2 to the trips of that day and scope that have not left: one with no
---     booking is cancelled (system, holiday, no mark); a booked one gets trip.holiday_prompt for its driver, or is
---     cancelled too when p_cancel_booked.
+--     booked_passengers. A new row, or any save with p_cancel_booked, applies 03 §3.2 to the trips of that day and
+--     scope that have not left: one with no booking is cancelled (system, holiday, no mark); a booked one gets
+--     trip.holiday_prompt for its driver, or is cancelled too when p_cancel_booked. An edit of the name, kind, note,
+--     source or "confirmed" touches no trip. Without p_cancel_booked, a public or USJ day leaves alone the trips of a
+--     series whose driver drives on holidays (skip_holidays off, or the date restored).
+-- Audit rows are written last: private.audit takes a lock on the whole log until commit, and a member's action takes
+-- its trip and user locks before it.
+-- Known limit: a publish that runs while a day is being saved can still put a trip on it, as one a second later may
+-- (publish_trip does not refuse holidays).
 --   * admin_delete_holiday(p_id, p_reason): admin only. The holiday skips of that date go (unless another row still
 --     covers it) and the series make the date now if it is inside the horizon. Nothing cancelled is restored.
 -- Audit: calendar.create / calendar.update / calendar.cancel_day / calendar.delete.
@@ -77,7 +83,7 @@ $$;
 revoke all on function private.holiday_json(public.holidays) from public, anon, authenticated, service_role;
 
 -- The trips a holiday of this date and scope meets (03 §3.2): that Beirut day, that campus or every one, either
--- direction, not yet left. In the lock order of the drivers (03 §1.8).
+-- direction, not yet left. In ascending id, the lock order of trips (03 §1.8).
 create function private.holiday_trips(p_date date, p_campus_id uuid, p_now timestamptz) returns setof uuid
 language sql stable set search_path = ''
 as $$
@@ -85,30 +91,30 @@ as $$
   where t.status in ('scheduled', 'boarding') and t.departure_at > p_now
     and (p_campus_id is null or t.campus_id = p_campus_id)
     and (t.departure_at at time zone 'Asia/Beirut')::date = p_date
-  order by t.driver_id, t.id
+  order by t.id
 $$;
 revoke all on function private.holiday_trips(date, uuid, timestamptz) from public, anon, authenticated, service_role;
 
 -- One notice of a calendar change: to them whoever the admin is (as private.sanction_notify, so that a member who
 -- blocked the admin still hears of their own trip), one push per recipient for the whole save (03 DL-17).
-create function private.holiday_notify(p_event text, p_to uuid, p_ctx jsonb, p_key text, p_holiday_id uuid) returns void
+create function private.holiday_notify(p_event text, p_to uuid, p_ctx jsonb, p_key text, p_operation uuid) returns void
 language plpgsql volatile set search_path = ''
 as $$
 declare
   v_claims constant text := current_setting('request.jwt.claims', true);
 begin
   perform pg_catalog.set_config('request.jwt.claims', '', true);
-  perform private.emit(p_event, p_to, p_ctx, p_key, now(), 'holiday:' || p_holiday_id::text || ':' || p_to::text);
+  perform private.emit(p_event, p_to, p_ctx, p_key, now(), 'holiday:' || p_operation::text || ':' || p_to::text);
   perform pg_catalog.set_config('request.jwt.claims', coalesce(v_claims, ''), true);
 end;
 $$;
 revoke all on function private.holiday_notify(text, uuid, jsonb, text, uuid)
   from public, anon, authenticated, service_role;
 
--- 03 §3.2 on one trip, its bookings read under the locks: cancels it (no booking, or p_cancel_booked) or asks its
--- driver. Answers the number of seats cancelled with it, or -1 when the trip stays.
+-- 03 §3.2 on one trip whose row and passengers the caller holds: cancels it (no booking, or p_cancel_booked) or asks
+-- its driver. Answers the number of seats cancelled with it, or -1 when the trip stays.
 create function private.holiday_apply_trip(p_trip_id uuid, p_cancel_booked boolean, p_holiday_id uuid,
-  p_now timestamptz) returns integer
+  p_operation uuid, p_now timestamptz) returns integer
 language plpgsql volatile set search_path = ''
 as $$
 declare
@@ -118,16 +124,10 @@ declare
   v_ctx jsonb;
   v_seats integer;
 begin
-  select * into v_trip from public.trips as t where t.id = p_trip_id for update;
+  select * into v_trip from public.trips as t where t.id = p_trip_id;
   if not found or v_trip.status not in ('scheduled', 'boarding') then
     return -1;
   end if;
-  for v_who in
-    select distinct b.passenger_id from public.bookings as b
-    where b.trip_id = p_trip_id and b.status in ('confirmed', 'boarded') and b.passenger_id is not null order by 1
-  loop
-    perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_who));
-  end loop;
   perform 1 from public.ride_requests as r where r.trip_id = p_trip_id and r.status = 'pending' order by r.id for update;
   perform 1 from public.bookings as b where b.trip_id = p_trip_id and b.status in ('confirmed', 'boarded')
     order by b.id for update;
@@ -138,7 +138,7 @@ begin
 
   if v_seats > 0 and not p_cancel_booked then
     perform private.holiday_notify('trip.holiday_prompt', v_trip.driver_id, v_ctx,
-      'trip.holiday_prompt:' || p_trip_id::text || ':' || p_holiday_id::text, p_holiday_id);
+      'trip.holiday_prompt:' || p_trip_id::text || ':' || p_holiday_id::text, p_operation);
     return -1;
   end if;
 
@@ -151,7 +151,7 @@ begin
     perform private.end_booking(v_id, 'cancelled_by_system', 'holiday', null, false, p_now);
     if v_who is not null then
       perform private.holiday_notify('booking.cancelled_by_system', v_who,
-        v_ctx || jsonb_build_object('booking_id', v_id), 'booking.cancelled_by_system:' || v_id::text, p_holiday_id);
+        v_ctx || jsonb_build_object('booking_id', v_id), 'booking.cancelled_by_system:' || v_id::text, p_operation);
     end if;
   end loop;
   for v_id, v_who in
@@ -161,18 +161,18 @@ begin
     perform private.cancel_request(v_id, 'trip_cancelled', p_now);
     if v_who is not null then
       perform private.holiday_notify('request.cancelled', v_who, v_ctx || jsonb_build_object('request_id', v_id),
-        'request.cancelled:' || v_id::text, p_holiday_id);
+        'request.cancelled:' || v_id::text, p_operation);
     end if;
   end loop;
   perform private.holiday_notify('trip.cancelled', v_trip.driver_id, v_ctx,
-    'trip.cancelled:' || p_trip_id::text || ':' || v_trip.driver_id::text, p_holiday_id);
+    'trip.cancelled:' || p_trip_id::text || ':' || v_trip.driver_id::text, p_operation);
   -- Releasing a seat moves route_version, so both counters are read again.
   perform private.broadcast('trip:' || p_trip_id::text, 'trip.updated', jsonb_build_object('trip_id', p_trip_id,
     'edit_seq', v_trip.edit_seq, 'route_version', (select t.route_version from public.trips as t where t.id = p_trip_id)));
   return v_seats;
 end;
 $$;
-revoke all on function private.holiday_apply_trip(uuid, boolean, uuid, timestamptz)
+revoke all on function private.holiday_apply_trip(uuid, boolean, uuid, uuid, timestamptz)
   from public, anon, authenticated, service_role;
 
 create function public.admin_list_holidays(p_campus_id uuid default null) returns jsonb
@@ -224,7 +224,11 @@ declare
   v_trips_cancelled integer := 0;
   v_seats_cancelled integer := 0;
   v_diff jsonb := '{}'::jsonb;
+  v_trips uuid[];
   v_trip uuid;
+  v_who uuid;
+  v_operation constant uuid := gen_random_uuid();
+  v_apply boolean;
 begin
   if not v_dry then
     v_reason := private.require_reason(p_reason);
@@ -365,8 +369,9 @@ begin
     end if;
   end if;
 
-  -- The series of the scope are held first: the hourly job passes over a locked series, and a publish waits, so
-  -- neither makes a trip of this date behind the save.
+  v_apply := v_old.id is null or v_cancel;
+  -- The series of the scope are held first, so that the hourly job (which passes over a locked series) and an edit of
+  -- a series make no trip of this date behind the save.
   perform 1 from public.trip_series as s where v_row.campus_id is null or s.campus_id = v_row.campus_id
     order by s.driver_id, s.id for update;
 
@@ -379,6 +384,47 @@ begin
     exception when unique_violation then
       raise exception using errcode = 'PT409', message = 'duplicate_holiday', hint = 'errors.duplicate_holiday';
     end;
+  elsif v_diff <> '{}'::jsonb then
+    update public.holidays as h set name = v_row.name, kind = v_row.kind, confirmed = v_row.confirmed,
+      source_url = v_row.source_url, note = v_row.note
+    where h.id = v_old.id returning * into v_row;
+  end if;
+
+  if v_apply then
+    -- 03 §1.8: every trip in ascending id, then every passenger in ascending id, then requests and bookings.
+    select coalesce(array_agg(x.id order by x.id), '{}') into v_trips
+    from (
+      select t.id from public.trips as t
+      where t.id in (select h from private.holiday_trips(v_row.local_date, v_row.campus_id, v_now) as h)
+      order by t.id
+      for update
+    ) as x;
+    for v_who in
+      select distinct b.passenger_id from public.bookings as b
+      where b.trip_id = any (v_trips) and b.status in ('confirmed', 'boarded') and b.passenger_id is not null
+      order by 1
+    loop
+      perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_who));
+    end loop;
+    foreach v_trip in array v_trips loop
+      -- Read again under the lock: a driver's edit that this save waited for may have moved the trip off the day.
+      continue when v_trip not in (select h from private.holiday_trips(v_row.local_date, v_row.campus_id, v_now) as h);
+      -- A driver who drives on holidays keeps a public or USJ day, unless the booked trips are cancelled too.
+      continue when not v_cancel and v_row.kind <> 'closure' and exists (
+        select 1 from public.trips as t
+        join public.trip_series as s on s.id = t.series_id
+        where t.id = v_trip and (not s.skip_holidays or exists (select 1 from public.trip_series_exceptions as x
+          where x.series_id = s.id and x.local_date = v_row.local_date and x.kind = 'holiday_override')));
+      v_seats := private.holiday_apply_trip(v_trip, v_cancel, v_row.id, v_operation, v_now);
+      if v_seats >= 0 then
+        v_trips_cancelled := v_trips_cancelled + 1;
+        v_seats_cancelled := v_seats_cancelled + v_seats;
+      end if;
+    end loop;
+  end if;
+
+  -- The audit rows last (the header).
+  if v_old.id is null then
     perform private.audit(v_actor, 'calendar.create', 'holiday', v_row.id::text, jsonb_build_object(
       'local_date', jsonb_build_array(null, v_row.local_date), 'campus', jsonb_build_array(null, v_code),
       'name', jsonb_build_array(null, private.campus_diff_value(to_jsonb(v_row.name))),
@@ -386,20 +432,9 @@ begin
       'source_url', jsonb_build_array(null, private.campus_diff_value(to_jsonb(v_row.source_url))),
       'note', jsonb_build_array(null, private.campus_diff_value(to_jsonb(v_row.note)))), v_reason);
   elsif v_diff <> '{}'::jsonb then
-    update public.holidays as h set name = v_row.name, kind = v_row.kind, confirmed = v_row.confirmed,
-      source_url = v_row.source_url, note = v_row.note
-    where h.id = v_old.id returning * into v_row;
     perform private.audit(v_actor, 'calendar.update', 'holiday', v_row.id::text, v_diff, v_reason);
   end if;
-
-  for v_trip in select x from private.holiday_trips(v_row.local_date, v_row.campus_id, v_now) as x loop
-    v_seats := private.holiday_apply_trip(v_trip, v_cancel, v_row.id, v_now);
-    if v_seats >= 0 then
-      v_trips_cancelled := v_trips_cancelled + 1;
-      v_seats_cancelled := v_seats_cancelled + v_seats;
-    end if;
-  end loop;
-  if v_cancel then
+  if v_cancel or v_trips_cancelled > 0 then
     perform private.audit(v_actor, 'calendar.cancel_day', 'holiday', v_row.id::text, jsonb_build_object(
       'local_date', v_row.local_date, 'campus', v_code, 'trips_cancelled', v_trips_cancelled,
       'bookings_cancelled', v_seats_cancelled), v_reason);
@@ -431,19 +466,18 @@ begin
     raise exception using errcode = 'PT409', message = 'past_date', hint = 'errors.past_date';
   end if;
   delete from public.holidays as h where h.id = v_old.id;
-  perform private.audit(v_actor, 'calendar.delete', 'holiday', v_old.id::text, jsonb_build_object(
-    'local_date', v_old.local_date,
-    'campus', (select c.code from public.campuses as c where c.id = v_old.campus_id),
-    'name', private.campus_diff_value(to_jsonb(v_old.name)), 'kind', v_old.kind), v_reason);
 
   -- 03 §4.12: the skips this row caused go, and the date is made now if it is inside the horizon. A series that
   -- fails is left to the hourly job, which records why.
+  -- Every series of the scope is held before the first driver's lock (a sanction holds a series and then waits for
+  -- a passenger's lock).
+  perform 1 from public.trip_series as s where v_old.campus_id is null or s.campus_id = v_old.campus_id
+    order by s.driver_id, s.id for update;
   for v_series in
     select s.id from public.trip_series as s
     where (v_old.campus_id is null or s.campus_id = v_old.campus_id)
       and not private.is_holiday(v_old.local_date, s.campus_id)
     order by s.driver_id, s.id
-    for update
   loop
     delete from public.trip_series_exceptions as x
     where x.series_id = v_series.id and x.local_date = v_old.local_date and x.kind = 'holiday_skip';
@@ -453,6 +487,10 @@ begin
       raise warning 'materialise after a deleted holiday failed: series %, %', v_series.id, sqlstate;
     end;
   end loop;
+  perform private.audit(v_actor, 'calendar.delete', 'holiday', v_old.id::text, jsonb_build_object(
+    'local_date', v_old.local_date,
+    'campus', (select c.code from public.campuses as c where c.id = v_old.campus_id),
+    'name', private.campus_diff_value(to_jsonb(v_old.name)), 'kind', v_old.kind), v_reason);
 end;
 $$;
 revoke all on function public.admin_delete_holiday(uuid, text) from public, anon, service_role;

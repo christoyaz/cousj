@@ -2291,7 +2291,7 @@ private:
     - private.holiday_json(holidays)
     - private.holiday_trips(date, uuid, timestamp with time zone)
     - private.holiday_notify(text, uuid, jsonb, text, uuid)
-    - private.holiday_apply_trip(uuid, boolean, uuid, timestamp with time zone)
+    - private.holiday_apply_trip(uuid, boolean, uuid, uuid, timestamp with time zone)
     - private.campus_diff_value(jsonb)
     - private.campus_point(jsonb)
     - private.campus_outline(jsonb)

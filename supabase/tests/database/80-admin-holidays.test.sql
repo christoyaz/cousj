@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(53);
+select plan(60);
 set local search_path = "$user", public, extensions;
 -- The fixtures below are written by hand as the owner, past the triggers; the calls run with them on again.
 set local session_replication_role = replica;
@@ -111,7 +111,8 @@ select is(pg_temp.trip(1), 'scheduled', 'a trip of another day is untouched');
 select is((select count(*)::int from public.reliability_events where trip_id = 'a2800000-0000-4000-8000-000000000002'), 0,
   'no reliability mark');
 select is((select string_agg(a.action || ':' || a.entity, ',' order by a.id) from private.audit_log as a
-  where a.id > :audit_before), 'calendar.create:holiday', 'one calendar.create audit row');
+  where a.id > :audit_before), 'calendar.create:holiday,calendar.cancel_day:holiday',
+  'audited as a create and, for the cancelled trip, a cancelled day');
 select is(pg_temp.why(pg_temp.save(pg_temp.day(2))), 'duplicate_holiday::', 'the same date and scope twice is refused');
 
 -- 4. A closure of another campus on T1's day touches nothing
@@ -146,7 +147,19 @@ select is((select a.action || ':' || (a.diff #>> '{trips_cancelled}') || ':' || 
   from private.audit_log as a where a.id > :audit_mid order by a.id desc limit 1), 'calendar.cancel_day:1:1',
   'one calendar.cancel_day audit row with the counts');
 
+select is((select count(distinct o.dedupe_key)::int from private.notification_outbox as o
+  where o.recipient_id = pg_temp.uid('U-DRV') and o.dedupe_key like 'holiday:%') >= 2, true,
+  'a later save pushes its driver again (one push per save)');
+
 -- 7. An edit
+-- An edit of the text touches no trip: T2's day again has one, published after the holiday was announced.
+set local session_replication_role = replica;
+update public.trips set status = 'scheduled', cancelled_at = null, cancelled_by = null, cancel_reason_code = null,
+  late_cancel = null where id = 'a2800000-0000-4000-8000-000000000002';
+set local session_replication_role = origin;
+select (select h.id from public.holidays as h where h.local_date = pg_temp.d(2) and h.campus_id is null) as day2 \gset
+select is(pg_temp.save(jsonb_build_object('id', :'day2', 'note', 'Typo fixed')) ->> 'note', 'Typo fixed', 'a note changes');
+select is(pg_temp.trip(2), 'scheduled', 'and the trip stays');
 select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', :'day1', 'local_date', pg_temp.d(4)))),
   'invalid_input:local_date:immutable', 'a row does not move to another day');
 select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', :'day1'))), 'invalid_input:holiday:no_change', 'nothing to save');
@@ -161,6 +174,23 @@ select is((select jsonb_array_length(pg_temp.run_as('MOD', 'select public.admin_
   'a moderator reads every row');
 select is((select jsonb_array_length(pg_temp.run_as('ADM', format('select public.admin_list_holidays(%L::uuid)', pg_temp.campus('CST'))))),
   3, 'a campus filter keeps its own rows and the all-campus ones');
+
+-- 8b. A series that drives on holidays keeps its trip on a public day, and loses it to a closure.
+set local session_replication_role = replica;
+update public.trips set series_id = 'a2900000-0000-4000-8000-000000000001', occurrence_date = pg_temp.d(2)
+  where id = 'a2800000-0000-4000-8000-000000000002';
+update public.trip_series set skip_holidays = false where id = 'a2900000-0000-4000-8000-000000000001';
+delete from public.holidays where local_date = pg_temp.d(2);
+set local session_replication_role = origin;
+select is(pg_temp.save(pg_temp.day(2)) ->> 'existing_occurrences', '1', 'the trip is on the day');
+select is(pg_temp.trip(2), 'scheduled', 'and stays: its driver drives on holidays');
+select is(pg_temp.save(pg_temp.day(2, jsonb_build_object('campus_id', pg_temp.campus('CSM'), 'kind', 'closure')))
+  ->> 'kind', 'closure', 'a closure of its campus');
+select is(pg_temp.trip(2), 'cancelled system holiday f', 'cancels it (T-CAMP-4)');
+set local session_replication_role = replica;
+update public.trips set series_id = null, occurrence_date = pg_temp.d(2) where id = 'a2800000-0000-4000-8000-000000000002';
+update public.trip_series set skip_holidays = true where id = 'a2900000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
 
 -- 9. Delete: a past row stays; a deleted day lets the series make its date again
 select is(pg_temp.del('a4400000-0000-4000-8000-000000000001') ->> 'message', 'past_date', 'a past row is not deleted');
