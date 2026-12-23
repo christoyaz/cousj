@@ -179,3 +179,9 @@ begin
     jsonb_build_object('booking_id', v.id, 'status', 'cancelled_by_driver', 'late', v_late));
 end;
 $$;
+-- create or replace keeps these; restated so the migration says them (sql-conventions).
+revoke all on function public.remove_passenger(uuid, text, public.cancel_reason, text, boolean, uuid)
+  from public, anon, service_role;
+grant execute on function public.remove_passenger(uuid, text, public.cancel_reason, text, boolean, uuid) to authenticated;
+comment on function public.remove_passenger(uuid, text, public.cancel_reason, text, boolean, uuid) is
+  'B36, 03 §4.2 BK-10: the driver removes a passenger; late under 12 h needs the ack and a reason code, except a holiday removal before the trip starts on a campus holiday.';
