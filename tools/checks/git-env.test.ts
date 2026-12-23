@@ -35,8 +35,12 @@ describe('the tests and the git variables of a hook', () => {
     () => {
       const decoy = mkdtempSync(join(tmpdir(), 'cousj-decoy-'));
       try {
-        const env = {
-          ...process.env,
+        // Built without any GIT_* name of its own, so that even with the setup file broken the decoy's
+        // `init` and `commit` below cannot reach another repository.
+        const env: NodeJS.ProcessEnv = {
+          ...Object.fromEntries(
+            Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name)),
+          ),
           GIT_CONFIG_GLOBAL: join(decoy, 'none'),
           GIT_CONFIG_NOSYSTEM: '1',
         };
