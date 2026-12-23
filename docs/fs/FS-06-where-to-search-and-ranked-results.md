@@ -70,7 +70,7 @@ Order: estimated detour, then time difference, then departure.
 | `limits.search_per_10min` | 60 |
 | `limits.search_per_day` | 400 |
 
-`match.max_detour_s` (1200), `match.detour_bucket_s` (120) and `match.refine_top_n` (10) exist but `search_trips` does not use the last two or apply the detour maximum. `limits.search_flag_per_day` (listed on this card) does not exist in the migrations.
+`match.max_detour_s` (1200), `match.detour_bucket_s` (120) and `match.refine_top_n` (10) exist but `search_trips` does not use the last two or apply the detour maximum. `limits.search_flag_per_day` (listed on this card, default 150) exists since B50: the setting, and `admin_list_search_flags(p_day)` that lists the members above it for a moderator (counts only); no console page shows it yet.
 
 <!-- /hand:rules -->
 
