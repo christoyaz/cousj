@@ -13,20 +13,61 @@ import type { AppEnv } from '../config';
 import { consoleI18n } from '../i18n';
 import { createRoutes } from '../router';
 
-// The index route is the Overview, which reads through the console's client: one that never answers, since
-// these tests are about the shell around the page.
-const idleClient = {
-  rpc: () => ({ abortSignal: () => new Promise(() => undefined) }),
-} as unknown as ConsoleClient;
+// The shell reads admin_whoami (which links to offer) and admin_overview (the queue badges); the pages' own reads
+// never answer, since these tests are about the shell around the page.
+function client({
+  roles = ['admin'],
+  reports = 0,
+  contests = 0,
+}: { roles?: string[] | null; reports?: number; contests?: number } = {}): ConsoleClient {
+  const never = new Promise(() => undefined);
+  const answers: Record<string, unknown> = {
+    admin_whoami:
+      roles === null
+        ? undefined
+        : {
+            user_id: '5e6f7a8b-9c0d-4e1f-a2b3-4c5d6e7f8a9b',
+            display_name: 'Lina Fares',
+            roles,
+            account_status: 'active',
+            aal: 'aal2',
+            mfa: { required: true, enrolled: true },
+            environment: null,
+            wallet_provider: null,
+            flags: {},
+          },
+    admin_overview: {
+      campus_id: null,
+      reports: {
+        open_unassigned: 0,
+        assigned_to_me: 0,
+        escalated: 0,
+        queue_total: reports,
+        oldest_open_at: null,
+        overdue: 0,
+      },
+      contests: { open: contests, overdue: 0 },
+      campuses: [],
+    },
+  };
+  return {
+    rpc: (name: string) => ({
+      abortSignal: () =>
+        answers[name] === undefined
+          ? never
+          : Promise.resolve({ data: answers[name], error: null, status: 200 }),
+    }),
+  } as unknown as ConsoleClient;
+}
 
-async function renderAt(path: string, env: AppEnv = 'local'): Promise<void> {
+async function renderAt(path: string, env: AppEnv = 'local', api = client()): Promise<void> {
   const router = createMemoryRouter(createRoutes(env), { initialEntries: [path] });
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <I18nextProvider i18n={consoleI18n}>
-        <ConsoleClientProvider client={idleClient}>
+        <ConsoleClientProvider client={api}>
           <RouterProvider router={router} />
         </ConsoleClientProvider>
       </I18nextProvider>
@@ -86,7 +127,7 @@ describe('the console shell (design 06 §8.1)', () => {
   it('links the sidebar to the Staff page, and opening it shows the page (06 §9.6)', async () => {
     await renderAt('/');
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
-    const link = within(nav).getByRole('link', { name: 'Staff and roles' });
+    const link = await within(nav).findByRole('link', { name: 'Staff and roles' });
     expect(link.getAttribute('href')).toBe('/staff');
     expect(link.getAttribute('aria-current')).toBeNull();
     act(() => {
@@ -94,6 +135,59 @@ describe('the console shell (design 06 §8.1)', () => {
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Staff and roles' })).toBeTruthy();
     expect(link.getAttribute('aria-current')).toBe('page');
+  });
+
+  it.each([
+    ['Overview', '/'],
+    ['Reports', '/reports'],
+    ['Contests', '/contests'],
+    ['Members', '/users'],
+    ['Sanctions', '/sanctions'],
+    ['Staff and roles', '/staff'],
+    ['Rules', '/rules'],
+    ['App settings', '/settings'],
+  ])('offers an admin %s in the sidebar', async (name, href) => {
+    await renderAt('/wallet');
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    expect((await within(nav).findByRole('link', { name })).getAttribute('href')).toBe(href);
+  });
+
+  it('marks only the page shown as current, not the Overview too', async () => {
+    await renderAt('/reports');
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    expect(within(nav).getByRole('link', { name: 'Reports' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(
+      within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+  });
+
+  it.each([
+    ['a moderator', ['moderator']],
+    ['a caller who cannot be read yet', null],
+  ])('does not offer %s the admin pages (06 §5.1)', async (_, roles) => {
+    await renderAt('/wallet', 'local', client({ roles, reports: 1 }));
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    // The badge shows the reads have answered.
+    await within(nav).findByRole('link', { name: 'Reports 1 waiting' });
+    expect(within(nav).queryByRole('link', { name: 'Staff and roles' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'App settings' })).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Rules' })).toBeTruthy();
+  });
+
+  it('counts what waits in each queue on its link (06 §8.1)', async () => {
+    await renderAt('/wallet', 'local', client({ reports: 3, contests: 2 }));
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    expect(await within(nav).findByRole('link', { name: 'Reports 3 waiting' })).toBeTruthy();
+    expect(within(nav).getByRole('link', { name: 'Contests 2 waiting' })).toBeTruthy();
+  });
+
+  it('shows no count on an empty queue', async () => {
+    await renderAt('/wallet', 'local', client({ reports: 0, contests: 2 }));
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    await within(nav).findByRole('link', { name: 'Contests 2 waiting' });
+    expect(within(nav).getByRole('link', { name: 'Reports' })).toBeTruthy();
   });
 
   it('opens and closes the sidebar from the menu button, which names what it controls', async () => {
