@@ -29,7 +29,7 @@ State of main on 23 Dec 2026. Step statuses in [steps.md](../steps.md) lag behin
 | Extras X1 to X7    | designed, behind flags, not enabled ([chapter 11](11-extras.md))                                                                                                                                                  |
 | Testing            | Maestro flows not yet run on a device; no iOS result; no load test (B101); no penetration test (B99); no accessibility results table (B102); no usability test (B103)                                             |
 | Operations         | no recorded backup or restore drill on the host; runbooks of B100 not written                                                                                                                                     |
-| Documentation      | generated catalogues (settings, RPC, notifications, licences, RCM) not built; [rcm.yaml](../rcm.yaml) statuses lag                                                                                                |
+| Documentation      | generated catalogues (settings, notifications, licences, RCM) not built; [rcm.yaml](../rcm.yaml) statuses lag                                                                                                     |
 
 ## Accepted risks and open issues
 

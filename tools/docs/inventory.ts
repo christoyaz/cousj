@@ -25,13 +25,19 @@ export function renderInventory(doc: unknown): string {
     throw new Error(`${INVENTORY_FILE}: no entries`);
   const tables = new Map<string, string[]>();
   for (const entry of entries as Record<string, unknown>[]) {
-    const table = String(entry['table']);
+    const table = entry['table'];
+    if (typeof table !== 'string' || table === '')
+      throw new Error(`${INVENTORY_FILE} ${String(entry['column'])}: table is missing`);
     const values = FIELDS.map(([key]) => {
       const value = entry[key];
       // A blank cell would read as "nothing to say"; a field left out stops the run instead.
       if (value === undefined || value === null)
         throw new Error(`${INVENTORY_FILE} ${table}.${String(entry['column'])}: ${key} is missing`);
-      const text = Array.isArray(value) ? value.join(', ') : (value as string);
+      const text = Array.isArray(value) ? value.join(', ') : value;
+      if (typeof text !== 'string')
+        throw new Error(
+          `${INVENTORY_FILE} ${table}.${String(entry['column'])}: ${key} is not text`,
+        );
       return cell(key === 'column' ? `\`${text}\`` : text);
     });
     tables.set(table, [...(tables.get(table) ?? []), `| ${values.join(' | ')} |`]);

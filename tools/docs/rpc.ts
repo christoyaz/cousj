@@ -45,6 +45,11 @@ export function renderRpcCatalogue(matrix: RpcMatrix): string {
   const rows = new Map(
     Object.entries(matrix.rpcs).map(([name, rpc]) => [name.replace(/^public\./, ''), rpc]),
   );
+  const twice = Object.keys(matrix.rpcs).filter(
+    (name) => name.startsWith('public.') && name.slice('public.'.length) in matrix.rpcs,
+  );
+  if (twice.length > 0)
+    throw new Error(`${RPC_MATRIX}: ${twice.join(', ').replaceAll('public.', '')} twice`);
   const names = [...rows.keys()].sort();
   if (names.length === 0) throw new Error(`${RPC_MATRIX}: no functions under rpcs`);
   const lost = names.filter((name) => !GROUPS.some((group) => group.holds(name)));
