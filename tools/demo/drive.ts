@@ -139,7 +139,9 @@ if (import.meta.main) {
     await drive({
       fixes: list,
       serial: options.serial,
-      adb: (args) => void execFileSync('adb', args, { stdio: 'ignore' }),
+      adb: (args) => {
+        execFileSync('adb', args, { stdio: 'ignore' });
+      },
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       atPickup: async () => {
         if (!options.wait) return;

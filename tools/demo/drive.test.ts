@@ -1,10 +1,25 @@
 // The emulator drive of DS-07 (drive.ts): the route comes from the seed's own TODAY trip, and the app's own arrival
 // detector, fed the fixes at the live task's rate, confirms the arrival. No emulator: adb is faked.
 import { describe, expect, it, vi } from 'vitest';
-import { createArrivalDetector } from '../../apps/mobile/src/features/live/arrival-detector.ts';
-import { distanceM } from '../../apps/mobile/src/features/live/live-position.ts';
 import { read } from '../checks/lib/repo.ts';
 import { demoRoute, drive, fixes, parseArgs, type Fix } from './drive.ts';
+
+// The app's detector, imported by a path the type check does not follow: apps/mobile is another TypeScript project.
+const detectorPath: string = '../../apps/mobile/src/features/live/arrival-detector.ts';
+interface Place {
+  latitude: number;
+  longitude: number;
+}
+const { createArrivalDetector } = (await import(detectorPath)) as {
+  createArrivalDetector: (target: { center: Place; radiusM: number }) => {
+    consider: (fix: Place & Record<string, unknown>, wallMs: number) => unknown;
+  };
+};
+const distanceM = (a: Place, b: Place) =>
+  Math.hypot(
+    (b.longitude - a.longitude) * 111_320 * Math.cos((a.latitude * Math.PI) / 180),
+    (b.latitude - a.latitude) * 111_320,
+  );
 
 const demo = read('supabase/seed/demo.json');
 const route = demoRoute(demo);
