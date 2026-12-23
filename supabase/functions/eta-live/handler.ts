@@ -111,7 +111,7 @@ export function etaLiveHandler(options: EtaLiveOptions): (request: Request) => P
     return (await response.json()) as unknown;
   }
 
-  /** The throttle of one session: a call inside the interval is refused, any other starts the interval. */
+  /** The throttle of one session: a call inside the interval is refused, any other starts the interval, even if routing then fails. */
   function throttle(sessionId: string, nowMs: number): void {
     const last = lastRouted.get(sessionId);
     if (last !== undefined && nowMs - last < minInterval) {
