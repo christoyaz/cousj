@@ -75,6 +75,7 @@ describe('parseRequesterTrip', () => {
       editSeq: 0,
       routeVersion: 1,
       notes: null,
+      seriesWeekdays: null,
       routeParts: ['wyzmEssnyE_@?'],
       driver: { id: DRIVER, firstName: 'Maya', lastName: 'Khoury', verified: true },
       ends: [
@@ -100,6 +101,15 @@ describe('parseRequesterTrip', () => {
       },
       estPickupEtaAt: '2026-12-16T05:31:00+00:00',
     });
+  });
+
+  it("reads the weekdays of the trip's own series, null when none or not sent (B29), refuses a bad day", () => {
+    expect(parseRequesterTrip({ ...requester, series_weekdays: [1, 5] })?.seriesWeekdays).toEqual([
+      1, 5,
+    ]);
+    expect(parseRequesterTrip({ ...requester, series_weekdays: null })?.seriesWeekdays).toBeNull();
+    expect(parseRequesterTrip(requester)?.seriesWeekdays).toBeNull();
+    expect(parseRequesterTrip({ ...requester, series_weekdays: [0] })).toBeNull();
   });
 
   it('reads a page from a campus with a point stop, and one with no route, no other rider and no note', () => {
