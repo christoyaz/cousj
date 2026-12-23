@@ -38,6 +38,8 @@ export async function fakeContestsApi(page: Page): Promise<FakeContestsApi> {
   const find = (id: unknown) => contests.find((c) => c.id === id);
   const open = () => contests.filter((c) => c.status === 'open');
 
+  const markRole = (c: Contest) => (c.subject === 'late_arrival' ? 'driver' : 'passenger');
+
   const row = (c: Contest) => ({
     id: c.id,
     subject: c.subject,
@@ -47,7 +49,7 @@ export async function fakeContestsApi(page: Page): Promise<FakeContestsApi> {
     window_ends_at: '2026-12-29T08:00:00+00:00',
     overdue: false,
     opened_role: c.subject === 'late_arrival' ? 'driver' : 'passenger',
-    reason_code: 'i_was_there',
+    reason_code: c.subject === 'late_arrival' ? 'road_closure' : 'i_was_there',
     contester: MAYA,
     other_party: c.subject === 'late_arrival' ? null : OMAR,
     trip_id: 'a8888888-8888-4888-8888-888888888888',
@@ -62,7 +64,10 @@ export async function fakeContestsApi(page: Page): Promise<FakeContestsApi> {
       c.status === 'decided' ? { id: LINA.user_id, display_name: LINA.display_name } : null,
     resolution_reason: c.reason,
     contester_history: { opened: 1, received: 0, decided_for: 0, decided_against: 0 },
-    other_party_history: null,
+    other_party_history:
+      c.subject === 'late_arrival'
+        ? null
+        : { opened: 0, received: 1, decided_for: 0, decided_against: 0 },
     trip: {
       id: 'a8888888-8888-4888-8888-888888888888',
       direction: 'to_campus',
@@ -76,13 +81,13 @@ export async function fakeContestsApi(page: Page): Promise<FakeContestsApi> {
         ? null
         : {
             id: 'b9999999-9999-4999-8999-999999999999',
-            status: 'no_show',
+            status: c.status === 'open' ? 'disputed' : 'completed',
             window_start_at: '2026-12-21T06:25:00+00:00',
             window_end_at: '2026-12-21T06:40:00+00:00',
             confirmed_at: null,
           },
     reliability_event: null,
-    pending_marks: c.status === 'open' ? [{ event_id: 7, role: 'passenger' }] : [],
+    pending_marks: c.status === 'open' ? [{ event_id: 7, role: markRole(c) }] : [],
     at_pickup_before_absent: false,
     timeline: [
       {
@@ -118,6 +123,20 @@ export async function fakeContestsApi(page: Page): Promise<FakeContestsApi> {
         const contest = find(args['p_dispute_id']);
         if (contest === undefined) return refuse('not_found', 404);
         if (contest.status !== 'open') return refuse('invalid_state', 409);
+        // What the server requires of a decision: a request id, a reason, every pending mark, and a booking state
+        // only where there is a booking.
+        const marks = args['p_marks'] as { event_id: number; decision: string }[] | undefined;
+        const late = contest.subject === 'late_arrival';
+        const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+        if (
+          !uuid.test(String(args['p_client_request_id'])) ||
+          String(args['p_reason']).trim().length < 10 ||
+          marks?.length !== 1 ||
+          marks[0]?.event_id !== 7 ||
+          late !== ((args['p_booking_status'] ?? null) === null)
+        ) {
+          return refuse('invalid_input', 400);
+        }
         contest.status = 'decided';
         contest.decision = String(args['p_decision']);
         contest.reason = String(args['p_reason']);

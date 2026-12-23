@@ -76,6 +76,7 @@ test('a late-arrival contest is decided without a booking state', async ({ page 
   await expect(decisionPanel(page)).toContainText(t('decision.uphold'));
   const call = api.calls.find((c) => c.name === 'admin_resolve_dispute');
   expect(call?.args['p_booking_status'] ?? null).toBeNull();
+  expect(call?.args['p_marks']).toEqual([{ event_id: 7, decision: 'confirm' }]);
   expect(api.contest(LATE)?.decision).toBe('uphold');
   await expectAccessible(page);
 });

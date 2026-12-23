@@ -22,6 +22,14 @@ test('the moderator sees what needs them and narrows the campuses table', async 
   await expect(needs.last()).toHaveAttribute('href', '/contests');
   const table = page.getByRole('table', { name: t('campuses.caption') });
   await expect(table.getByRole('row')).toHaveCount(3); // a campus with nothing stays listed
+  await expect(table.getByRole('row').nth(1).getByRole('cell')).toHaveText([
+    CAMPUS.short_name,
+    '4',
+    '6',
+    '2',
+  ]);
+  await expect(needs.nth(0)).toHaveAttribute('href', '/reports?status=open');
+  await expect(needs.nth(1)).toHaveAttribute('href', '/reports?status=open&assigned=unassigned');
   await expectAccessible(page);
 
   await page
