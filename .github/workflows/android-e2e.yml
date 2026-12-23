@@ -173,6 +173,10 @@ jobs:
             "$adb" shell settings put system user_rotation 1
           fi
           if [[ "$DARK_MODE" == true ]]; then "$adb" shell cmd uimode night yes; fi
+          # Kept in the log: what the device says it was given.
+          for q in 'wm size' 'wm density' 'settings get system font_scale' 'settings get system user_rotation'; do
+            "$adb" shell "$q"
+          done
 
       - name: Run the flows
         env:
