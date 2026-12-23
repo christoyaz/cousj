@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
-import { unwrap } from '../../api/read-failure';
+import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
@@ -25,6 +25,14 @@ import { Button } from '../../components/ui/Button';
 import { Input, Textarea } from '../../components/ui/Field';
 
 const CALL_LIMIT_MS = 15_000;
+// A version is <prefix>@v<number>, the prefix fixed by the kind (the server refuses any other).
+const VERSION_PREFIX: Record<LegalDocumentKind, string> = {
+  charter: 'charter',
+  privacy_notice: 'privacy',
+  live_location_notice: 'live_location',
+  wallet_terms: 'wallet_terms',
+  licences: 'licences',
+};
 // What the server says about a refused field that the generic sentence would not.
 const RULES = ['duplicate', 'format', 'newer_published', 'no_change'] as const;
 
@@ -49,7 +57,7 @@ const NEW_FACULTY: Draft = { code: '', name: '', kind: 'faculty', active: true, 
 
 /** The keys a save must carry: all of a new faculty, else only those that differ. */
 function changes(draft: Draft, old: AdminFaculty | null): FacultyFields {
-  const next = { ...draft, sort: Number(draft.sort) };
+  const next = { ...draft, name: draft.name.trim(), sort: Number(draft.sort) };
   const fields: FacultyFields = { code: next.code };
   if (old === null || next.name !== old.name) fields.name = next.name;
   if (old === null || next.kind !== old.kind) fields.kind = next.kind;
@@ -81,8 +89,9 @@ function Refusal({ error }: { error: unknown }) {
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   const rule = error instanceof Refused ? error.params['rule'] : undefined;
   const known = RULES.find((r) => r === rule);
+  const code = error instanceof Refused || error instanceof ReadFailure ? error.code : 'unknown';
   return known === undefined ? (
-    <ErrorMessage code={error instanceof Refused ? error.code : 'unknown'} reference={reference} />
+    <ErrorMessage code={code} reference={reference} />
   ) : (
     <p role="alert">{t(`console.reference.rule.${known}`)}</p>
   );
@@ -122,8 +131,15 @@ function Faculties() {
   const set = (patch: Partial<Draft>) =>
     setEditing((now) => (now === null ? null : { ...now, draft: { ...now.draft, ...patch } }));
   const fields = editing === null ? null : changes(editing.draft, editing.old);
+  // A new faculty must not take the code of one that exists: the server would change that one instead.
+  const taken =
+    editing !== null &&
+    editing.old === null &&
+    (query.data ?? []).some((row) => row.code === editing.draft.code);
   const ready =
     editing !== null &&
+    query.data !== undefined &&
+    !taken &&
     editing.draft.code !== '' &&
     editing.draft.name.trim() !== '' &&
     /^\d{1,4}$/.test(editing.draft.sort) &&
@@ -160,7 +176,7 @@ function Faculties() {
                   </td>
                   <td className="p-2">{row.sort}</td>
                   <td className="p-2">
-                    <Button variant="outline" onClick={() => open(row)}>
+                    <Button variant="outline" disabled={editing !== null} onClick={() => open(row)}>
                       {t('console.reference.edit', { code: row.code })}
                     </Button>
                   </td>
@@ -230,6 +246,11 @@ function Faculties() {
             />
             {t('console.reference.column.offered')}
           </label>
+          {taken ? (
+            <p role="alert" className="text-sm text-destructive md:col-span-2">
+              {t('console.reference.taken')}
+            </p>
+          ) : null}
           <div className="flex gap-2 md:col-span-2">
             <Button type="submit" disabled={!ready}>
               {t('console.reference.saveFaculty')}
@@ -240,6 +261,9 @@ function Faculties() {
           </div>
         </form>
       )}
+      {save.isSuccess && editing === null ? (
+        <p role="status">{t('console.reference.facultySaved')}</p>
+      ) : null}
       {save.isError ? <Refusal error={save.error} /> : null}
       <ReasonDialog
         open={asking}
@@ -275,7 +299,7 @@ function LegalTexts() {
     mutationFn: async (reason: string) => {
       const answer = await adminPublishLegal(
         client,
-        { kind, ...text, reason },
+        { kind, ...text, title: text.title.trim(), version: text.version.trim(), reason },
         AbortSignal.timeout(CALL_LIMIT_MS),
       );
       if (answer.error !== null) throw new Refused(answer.error.code, answer.error.params);
@@ -357,6 +381,11 @@ function LegalTexts() {
           {t('console.reference.column.version')}
           <Input value={text.version} onChange={(event) => set({ version: event.target.value })} />
         </label>
+        <p className="text-sm text-muted-foreground">
+          {t('console.reference.versionHint', {
+            example: `${VERSION_PREFIX[kind]}@v2`,
+          })}
+        </p>
         <label className="grid gap-1 text-sm font-medium">
           {t('console.reference.column.title')}
           <Input value={text.title} onChange={(event) => set({ title: event.target.value })} />
