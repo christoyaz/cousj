@@ -10,8 +10,8 @@ This version is for the competition. It is meant to hold invented data only, wit
 
 ## Who is responsible
 
-- Controller (who decides how your data is used): `[controller name: to be filled in]`
-- Contact for questions and requests about your data: `[contact role address: to be filled in]`
+- Controller (who decides how your data is used): CoUSJ student project (competition version)
+- Contact for questions and requests about your data: privacy@demo.usj.test
 - During the competition, the app and its server are run by the student who builds them.
 
 ## Why we use your data
@@ -108,7 +108,7 @@ In **Profile, Privacy centre** you can:
 
 You can turn notifications off in your phone's settings. You can change or remove your faculty in your profile.
 
-Lebanon's Law No. 81 of 2018 gives you rights over your personal data, including to be informed, to get a copy, to have it corrected or erased, and to go to the courts. To use a right that the app does not offer, or to complain, write to `[contact role address: to be filled in]`.
+Lebanon's Law No. 81 of 2018 gives you rights over your personal data, including to be informed, to get a copy, to have it corrected or erased, and to go to the courts. To use a right that the app does not offer, or to complain, write to privacy@demo.usj.test.
 
 ## Changes to this notice
 
