@@ -62,7 +62,7 @@ export async function fakeCampusApi(
 ): Promise<Call[]> {
   const rows: Record<string, unknown>[] = CAMPUSES.map((row) => ({ ...row }));
   return serveRpc(page, (name, args) => {
-    const boot = bootAnswer(name, { ...STAFF, roles: roles ?? [] });
+    const boot = bootAnswer(name, { ...STAFF, roles: roles ?? ['moderator'] });
     if (boot !== undefined) return boot;
     if (roles === null) return refuse('forbidden', 403);
     if (name === 'admin_list_campuses') return ok(rows);
