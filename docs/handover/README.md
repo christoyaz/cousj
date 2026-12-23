@@ -1,5 +1,7 @@
 # Handover
 
+**Drafts, not approved.** Blanks marked "[to be filled in by …]" are for the student or STI.
+
 > Sources: 09 §9.1 (deliverables map), §9.2 (Handover; `CONTRIBUTING.md` and the `docs/design/` banner); `BUILD-STEPS.md` B113; the brief's _Transfert de compétences (handover)_. Written at: B113.
 
 The brief asks for a _transfert de compétences_ (a transfer of skills): the winner supports the transfer to USJ's technical teams for _environ 4 à 6 semaines après l'annonce des résultats_ (about 4 to 6 weeks after the results are announced). This folder holds the handover pack. Output: a PDF and a video link (09 §9.1).
