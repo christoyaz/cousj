@@ -187,3 +187,70 @@ begin
   return jsonb_build_object('dispute_id', v_dispute, 'booking_id', p_booking_id, 'status', 'disputed');
 end;
 $$;
+
+-- The second older low: B47's core-invariants alert (staff.core_invariants_red) picked admins with private.is_active_member, which
+-- still says yes for an admin whose account deletion is scheduled while a trip of theirs runs (a driver mid-trip can finish).
+-- The recipients now come from private.has_role like every staff check. The body is main's (B38a's job_core_invariants) with
+-- that one condition changed; the ACL is unchanged (create or replace keeps it).
+create or replace function private.job_core_invariants(p_now timestamptz default now()) returns integer
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_run bigint;
+  v_kind text;
+  v_count integer;
+  v_found integer := 0;
+  v_errors text[] := '{}'::text[];
+  v_admin uuid;
+begin
+  insert into private.job_runs (job, started_at) values ('core-invariants', pg_catalog.clock_timestamp())
+  returning id into v_run;
+
+  for v_kind in select k.kind from (values ('seat_counter'), ('booking_without_stop'), ('booking_on_ended_trip'),
+      ('live_session_past_expiry')) as k (kind) order by k.kind loop
+    begin
+      v_count := case v_kind
+        -- RC-23: trips.seats_booked is the number of live bookings (03 §3.5).
+        when 'seat_counter' then (
+          select count(*)::integer from public.trips as t
+          where t.seats_booked is distinct from (
+            select count(*) from public.bookings as b where b.trip_id = t.id and b.status in ('confirmed', 'boarded')))
+        -- A live seat keeps its one pending stop (02 §6.3.4) until it completes (done) or is released (removed).
+        when 'booking_without_stop' then (
+          select count(*)::integer from public.bookings as b
+          where b.status in ('confirmed', 'boarded')
+            and not exists (select 1 from public.trip_stops as s where s.booking_id = b.id and s.status = 'pending'))
+        -- A cancelled or lapsed trip ends its bookings (03 §3.1, TR-4; BK-4).
+        when 'booking_on_ended_trip' then (
+          select count(*)::integer from public.bookings as b join public.trips as t on t.id = b.trip_id
+          where b.status in ('confirmed', 'boarded') and t.status in ('cancelled', 'lapsed'))
+        -- 03 §6: no live session past expires_at (the tick ends one within a minute; five minutes is the slack).
+        when 'live_session_past_expiry' then (
+          select count(*)::integer from public.live_sessions as s
+          where s.ended_at is null and s.expires_at < p_now - interval '5 minutes')
+      end;
+      if v_count > 0 then
+        v_found := v_found + 1;
+        for v_admin in
+          select distinct r.user_id from public.user_roles as r
+          where r.role = 'admin' and private.has_role(r.user_id, 'admin')
+          order by r.user_id
+        loop
+          perform private.emit('staff.core_invariants_red', v_admin,
+            jsonb_build_object('check', v_kind, 'rows', v_count),
+            'staff.core_invariants_red:' || v_kind || ':' || (p_now at time zone 'Asia/Beirut')::date::text || ':'
+              || v_admin::text);
+        end loop;
+      end if;
+    exception when others then
+      v_errors := v_errors || (v_kind || ': ' || sqlstate);
+    end;
+  end loop;
+
+  update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_found,
+    error = nullif(array_to_string(v_errors, '; '), '')
+  where r.id = v_run;
+  return v_found;
+end;
+$$;
+revoke all on function private.job_core_invariants(timestamptz) from public, anon, authenticated, service_role;
