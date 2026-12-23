@@ -2,7 +2,7 @@
 -- demo data, and each demo deployment setting, is named. Fictitious rows only; everything rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(17);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.rules() returns text
@@ -52,6 +52,17 @@ select set_config('app.auth_allowed_tids', 'aaaaaaaa-0000-4000-8000-000000000001
 
 update auth.identities set provider = 'keycloak' where provider_id = 'guard-one';
 select is(pg_temp.rules(), 'keycloak_identity:1', 'T-SEED-10: a Keycloak identity is refused');
+rollback to s;
+
+update auth.identities set identity_data = '{"sub":"guard-one","email":"\\"a@b\\"@demo.usj.test"}'
+  where provider_id = 'guard-one';
+select is(pg_temp.rules(), 'demo_domain:1', 'T-SEED-16: the domain is what follows the last @');
+rollback to s;
+
+insert into private.identity_links (user_id, provider, issuer, tid, oid, email)
+  values ('5f230000-0000-4000-8000-000000000001', 'azure', 'https://issuer.test', 'aaaaaaaa-0000-4000-8000-000000000001',
+    '5f230000-0000-4000-8000-00000000000b', 'guard.one@demo.usj.test');
+select is(pg_temp.rules(), 'demo_domain:1', 'T-SEED-17: a link with a demo address is refused');
 rollback to s;
 
 -- A sign-in that has not had its first token has no identity_links row yet: the tenant claim names it.
