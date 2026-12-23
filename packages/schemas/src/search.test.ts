@@ -67,6 +67,7 @@ const parsedTo = {
   latestArrivalAt: '2026-12-14T08:00:00+02:00',
   seatsLeft: 2,
   homeLabel: 'Jounieh – Kaslik',
+  seriesWeekdays: null,
   routeParts: ['wyzmEssnyE_@?'],
   driver: { firstName: 'Maya', lastName: 'Khoury', verified: true },
   estDetourS: 214,
@@ -100,6 +101,20 @@ const parsedTo = {
 };
 
 describe('parseSearchTrips', () => {
+  it("reads the weekdays of the trip's own series, null for a one-off trip or a server that sends none (B29)", () => {
+    expect(
+      parseSearchTrips([{ ...toRow, series_weekdays: [1, 3, 5] }])?.[0]?.seriesWeekdays,
+    ).toEqual([1, 3, 5]);
+    expect(parseSearchTrips([{ ...toRow, series_weekdays: null }])?.[0]?.seriesWeekdays).toBeNull();
+    expect(parseSearchTrips([toRow])?.[0]?.seriesWeekdays).toBeNull();
+  });
+
+  it('refuses weekdays that are not 1 to 7, or empty (a malformed answer is null)', () => {
+    for (const bad of [[0], [8], [], [1.5], ['1']]) {
+      expect(parseSearchTrips([{ ...toRow, series_weekdays: bad }])).toBeNull();
+    }
+  });
+
   it('reads a to-campus row in the area mode', () => {
     expect(parseSearchTrips([toRow])).toEqual([parsedTo]);
   });
