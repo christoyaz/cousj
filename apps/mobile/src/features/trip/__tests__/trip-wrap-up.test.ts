@@ -1,5 +1,6 @@
 // M40's view model (05 M40, S0-116, B38c): the title from the server's arrival instant and the line for each seat.
 import type { TripWrapUp, WrapUpBooking } from '@cousj/api-client';
+import type { TripContest } from '@cousj/schemas';
 import { wrapUpView } from '../trip-wrap-up';
 
 const NOW = new Date('2026-12-18T08:25:00+02:00');
@@ -309,5 +310,109 @@ describe('wrapUpView late-arrival contest (M41)', () => {
     const sent = view(two(), 'driver', { lateContested: true });
     expect(sent.seats.map((s) => s.line.key)).toEqual(['wrapup.late.review', 'wrapup.late.review']);
     expect(sent.seats.map((s) => s.contest)).toEqual([null, null]);
+  });
+});
+
+describe('wrapUpView withdraw offer (M41: the opener takes the contest back)', () => {
+  const DISPUTE = '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f';
+  const disputed = seat({
+    status: 'disputed',
+    noShow: {
+      by: 'passenger',
+      at: '2026-12-18T07:52:00+02:00',
+      contestUntil: '2026-12-19T07:51:00+02:00',
+      status: 'disputed',
+    },
+  });
+  const contest = (over: Partial<TripContest> = {}): TripContest => ({
+    disputeId: DISPUTE,
+    bookingId: disputed.bookingId,
+    subject: 'passenger_no_show',
+    openedRole: 'passenger',
+    status: 'open',
+    ...over,
+  });
+  const view = (
+    viewer: 'driver' | 'passenger',
+    contests: readonly TripContest[],
+    w: TripWrapUp = wrapUp([disputed]),
+  ) => wrapUpView(w, { viewer, campus: 'CST', direction: 'to_campus', now: NOW, contests });
+
+  it("offers the opener of a contest the withdrawal, on the seat's under-review line", () => {
+    expect(view('passenger', [contest()]).seats[0]?.withdraw).toEqual({ disputeId: DISPUTE });
+    expect(view('passenger', [contest()]).seats[0]?.line.key).toBe('wrapup.seat.review');
+  });
+
+  it('offers nothing before the contests are read, or to the side that did not open it', () => {
+    expect(
+      wrapUpView(wrapUp([disputed]), {
+        viewer: 'passenger',
+        campus: 'CST',
+        direction: 'to_campus',
+        now: NOW,
+      }).seats[0]?.withdraw,
+    ).toBeNull();
+    expect(view('driver', [contest()]).seats[0]?.withdraw).toBeNull();
+    expect(view('passenger', [contest({ openedRole: 'driver' })]).seats[0]?.withdraw).toBeNull();
+  });
+
+  it("offers nothing for another seat's contest, or on a seat that is not under review", () => {
+    expect(view('passenger', [contest({ bookingId: 'b-other' })]).seats[0]?.withdraw).toBeNull();
+    const plain = wrapUp([seat()]);
+    expect(
+      view('passenger', [contest({ bookingId: plain.bookings[0]?.bookingId ?? null })], plain)
+        .seats[0]?.withdraw,
+    ).toBeNull();
+  });
+
+  it("puts the driver's late-arrival withdrawal on the first seat whose mark is under review, once", () => {
+    const late = { minutes: 8, mark: true, markStatus: 'disputed' as const, contestUntil: null };
+    const w = wrapUp([seat({ bookingId: 'b1', late }), seat({ bookingId: 'b2', late })]);
+    const lateContest = contest({ bookingId: null, subject: 'late_arrival', openedRole: 'driver' });
+    const seats = view('driver', [lateContest], w).seats;
+    expect(seats[0]?.withdraw).toEqual({ disputeId: DISPUTE });
+    expect(seats[1]?.withdraw).toBeNull();
+    expect(view('passenger', [lateContest], w).seats[0]?.withdraw).toBeNull();
+  });
+
+  it('offers nothing for a withdrawn contest, and no new contest link on its mark (one contest per mark, ever)', () => {
+    const pending = seat({
+      status: 'no_show',
+      noShow: {
+        by: 'passenger',
+        at: '2026-12-18T07:52:00+02:00',
+        contestUntil: '2026-12-19T07:51:00+02:00',
+        status: 'pending',
+      },
+    });
+    const w = wrapUp([pending]);
+    const withdrawn = contest({ bookingId: pending.bookingId, status: 'withdrawn' });
+    expect(view('passenger', [], w).seats[0]?.contest).not.toBeNull();
+    expect(view('passenger', [withdrawn], w).seats[0]?.contest).toBeNull();
+    expect(view('passenger', [withdrawn], w).seats[0]?.withdraw).toBeNull();
+    // A withdrawn row hides the open row of the same dispute (the phone's own record wins over an older read).
+    const still = wrapUp([disputed]);
+    expect(
+      view('passenger', [{ ...contest(), status: 'withdrawn' }, contest()], still).seats[0]
+        ?.withdraw,
+    ).toBeNull();
+  });
+
+  it("closes the driver's late-arrival contest link once it was withdrawn", () => {
+    const late = {
+      minutes: 8,
+      mark: true,
+      markStatus: 'pending' as const,
+      contestUntil: '2026-12-19T07:51:00+02:00',
+    };
+    const w = wrapUp([seat({ bookingId: 'b1', late })]);
+    const lateWithdrawn = contest({
+      bookingId: null,
+      subject: 'late_arrival',
+      openedRole: 'driver',
+      status: 'withdrawn',
+    });
+    expect(view('driver', [], w).seats[0]?.contest).not.toBeNull();
+    expect(view('driver', [lateWithdrawn], w).seats[0]?.contest).toBeNull();
   });
 });
