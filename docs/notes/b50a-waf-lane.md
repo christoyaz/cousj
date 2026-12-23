@@ -10,9 +10,9 @@ The test WAF, local (B50a part 1).
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                                     |
-| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------- |
-| Wed 23 Dec 2026 | B50a | Claude built the local WAF lane, its scoped exclusions and log redaction (no matched value is kept), tests first. |
+| Date            | Step | What was done                                                                                                                                                                                  |
+| --------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B50a | Claude built the local WAF lane, its scoped exclusions and log redaction (no matched value is kept), tests first, ran the API suites through it and drafted the dossier annexes I and J parts. |
 
 ## decisions-log
 
