@@ -93,14 +93,16 @@ database restore_<time>"` when done.
   `sudo /opt/cousj/current/infra/scripts/restore.sh <snapshot id> --live`, then type the phrase it shows. It stops
   every service except the database, saves the live database to `/opt/cousj/backups/pre-restore/`, recreates it
   from the snapshot and tells you to deploy. Run `deploy.sh <sha of the current release>` to start everything, then
-  replay the account deletions newer than the backup (01 §13.1; the domain routine is not built yet: list them from
-  `audit_log` by hand). It refuses while a deploy runs (nothing is changed); wait for the deploy, or stop it first.
+  replay the account deletions newer than the backup (01 §13.1; the domain routine is not built yet: the restored `audit_log` is the backup's and
+  does not hold them: list them from the copy in `backups/pre-restore/<time>.dump`). It refuses while a deploy runs (nothing is changed); wait for the deploy, or stop it first.
 - **Old data comes back with a restore.** A backup holds what was stored when it was taken, so rows that the
-  nightly job has deleted since are back. After `--live` and before `deploy.sh`, while only the database runs, run the
-  job by hand (`compose` as below):
+  nightly job has deleted since are back. The database's own scheduled jobs (`pg_cron`) start again at once and work
+  on the old data; nothing leaves while the other services are stopped, but a push still waiting in the backup can be
+  sent again after the deploy. After `--live` and before `deploy.sh`, run the job by hand (`compose` as below):
   `compose exec -T db psql -U supabase_admin -d postgres -c "select private.job_privacy_retention(now())"`, then
   `compose exec -T db psql -U supabase_admin -d postgres -c "select error from private.job_runs where job = 'privacy-retention' order by id desc limit 1"`
-  must show an empty error. Run it once more after the deploy, which may bring newer steps. It removes only what has
+  must show an empty error. (A backup older than the job, taken before 23 December 2026, has no such function: skip
+  to the deploy, then run it.) Run it once more after the deploy, which may bring newer steps. It removes only what has
   passed its period: accounts deleted since the backup are replayed by hand, as above.
 - **A `--live` that failed:** the message says which state it left. If the database is "gone or only partly
   restored", everything but the database is stopped and the copy from before is
@@ -127,7 +129,8 @@ database restore_<time>"` when done.
 
 ## The drill on the local stack
 
-`pnpm drill:restore -- --replace-local-database` (Linux, Docker and a running local stack; it **replaces the local
+`pnpm drill:restore -- --replace-local-database` (Linux as root, a running local stack on this machine's Docker
+socket; it **replaces the local
 database**) runs `backup.sh`, `restore-drill.sh` and `restore.sh --live` as they are, against the local database and
 a repository in a temporary folder, with fictitious settings. It then checks the replaced database: every migration
 and scheduled job is there, pg_net is closed to members, Realtime is private only, the audit chain holds, and a row

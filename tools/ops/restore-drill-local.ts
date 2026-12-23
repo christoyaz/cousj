@@ -25,11 +25,25 @@ export interface Machine {
   restart: () => void;
 }
 
-export function refusal(argv: string[], env: NodeJS.ProcessEnv, platform: string): string | null {
+export interface Caller {
+  argv: string[];
+  env: NodeJS.ProcessEnv;
+  platform: string;
+  uid: number;
+  /** The Docker endpoint in force, as `docker context inspect` gives it. */
+  endpoint: string;
+}
+
+export function refusal({ argv, env, platform, uid, endpoint }: Caller): string | null {
   if (!argv.includes(FLAG)) return `drill:restore replaces the local database: pass ${FLAG}`;
   if (platform !== 'linux') return 'drill:restore runs the host scripts: Linux only';
+  if (uid !== 0)
+    return 'drill:restore needs root, as the host scripts do (restic runs with no capability)';
   if (env['DOCKER_HOST'] !== undefined)
     return 'drill:restore: DOCKER_HOST is set; only this machine’s Docker';
+  if (!endpoint.startsWith('unix://')) {
+    return `drill:restore runs only on a local Docker socket, not ${endpoint}`;
+  }
   return null;
 }
 
@@ -54,6 +68,13 @@ export function drill(machine: Machine): { ok: boolean; lines: string[] } {
     jobs: machine.sql('select count(*) from cron.job where active'),
   });
   const planted = (): string => machine.sql(`select count(*) from ${PLANTED}`);
+  // A script stopped by a signal ends with 128 or more: nothing further may run after that.
+  const run = (name: string, args: string[], what: string): boolean => {
+    const status = machine.script(name, args);
+    check(status === 0, what);
+    if (status >= 128) lines.push(`FAIL ${name} was interrupted: the drill stops here`);
+    return status === 0 || (name === 'restore-drill.sh' && status < 128);
+  };
   try {
     // What the deploy does to the live database of the host, so the drill restores a database like it.
     machine.sql(hostNetSql(read('infra/scripts/deploy.sh')));
@@ -63,18 +84,19 @@ export function drill(machine: Machine): { ok: boolean; lines: string[] } {
     machine.sql(`delete from ${PLANTED};
       insert into private.rate_limit_counters (action, subject, window_start, hits)
       values ('drill.probe@60', 'restore-drill', now() - interval '10 days', 1)`);
+    // Two rows of the trail, so that "the chain holds" is said of rows that went through the dump.
+    machine.sql(`select private.audit(null, 'report.view', 'report', 'restore-drill');
+      select private.audit(null, 'report.view', 'report', 'restore-drill')`);
+    const trail = (): string => machine.sql('select count(*) from private.audit_log');
     const before = state();
-    const backup = machine.script('backup.sh', []) === 0;
-    check(backup, 'backup.sh made a snapshot');
-    if (!backup) return { ok, lines };
+    const rows = trail();
+    if (!run('backup.sh', [], 'backup.sh made a snapshot')) return { ok, lines };
     machine.sql(`delete from ${PLANTED}`); // as that night's job would, after the backup
-    check(
-      machine.script('restore-drill.sh', []) === 0,
-      'restore-drill.sh restored it into a scratch database',
-    );
-    const live = machine.script('restore.sh', ['latest', '--live']) === 0;
-    check(live, 'restore.sh --live replaced the local database');
-    if (!live) return { ok, lines };
+    if (!run('restore-drill.sh', [], 'restore-drill.sh restored it into a scratch database'))
+      return { ok, lines };
+    if (!run('restore.sh', ['latest', '--live'], 'restore.sh --live replaced the local database')) {
+      return { ok, lines };
+    }
     const after = state();
     check(
       after.migrations === before.migrations,
@@ -97,8 +119,10 @@ export function drill(machine: Machine): { ok: boolean; lines: string[] } {
       'Realtime accepts private channels only',
     );
     check(
-      machine.sql('select count(*) from private.verify_audit_chain()') === '0',
-      'the audit chain holds',
+      Number(rows) >= 2 &&
+        trail() === rows &&
+        machine.sql('select count(*) from private.verify_audit_chain()') === '0',
+      `the audit chain holds over its ${rows} rows`,
     );
     check(planted() === '1', 'expired data came back with the restore, as it was in the backup');
     machine.sql('select private.job_privacy_retention(now())');
@@ -115,9 +139,27 @@ export function drill(machine: Machine): { ok: boolean; lines: string[] } {
 
 /* v8 ignore next -- @preserve */
 function main(): void {
-  const no = refusal(process.argv.slice(2), process.env, process.platform);
-  if (no !== null) throw new Error(no);
   const docker = spawnSync('which', ['docker'], { encoding: 'utf8' }).stdout.trim();
+  const endpoint = spawnSync(
+    docker,
+    ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'],
+    {
+      encoding: 'utf8',
+    },
+  ).stdout.trim();
+  const no = refusal({
+    argv: process.argv.slice(2),
+    env: process.env,
+    platform: process.platform,
+    uid: process.getuid?.() ?? -1,
+    endpoint,
+  });
+  if (no !== null) throw new Error(no);
+  // Every child talks to that socket, whatever context is chosen meanwhile.
+  delete process.env['DOCKER_CONTEXT'];
+  process.env['DOCKER_HOST'] = endpoint;
+  // Ctrl-C reaches the running script, which ends itself; this process stays to start the services and tidy up.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => {});
   const running = containers(docker, PROJECT);
   if (!running.includes(DB)) throw new Error(`drill:restore: ${DB} is not running (pnpm dev:up)`);
   const root = mkdtempSync(join(tmpdir(), 'cousj-drill-'));
@@ -175,13 +217,17 @@ function main(): void {
       if (run.status !== 0) throw new Error(run.stderr);
       return run.stdout.trim();
     },
-    script: (name, args) =>
-      spawnSync('bash', [join(repoRoot, 'infra/scripts', name), ...args], {
+    script: (name, args) => {
+      const run = spawnSync('bash', [join(repoRoot, 'infra/scripts', name), ...args], {
         env,
         input: args.includes('--live') ? 'restore live latest\n' : '',
         stdio: ['pipe', 'inherit', 'inherit'],
-      }).status ?? 1,
+      });
+      return run.signal === null ? (run.status ?? 1) : 130;
+    },
     restart: () => {
+      // A stop that was interrupted goes on in the daemon: ask again, which waits for it, before starting.
+      spawnSync(docker, ['stop', ...running.filter((name) => name !== DB)], { stdio: 'ignore' });
       spawnSync(docker, ['start', ...running], { stdio: 'ignore' });
     },
   };

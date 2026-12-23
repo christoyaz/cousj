@@ -45,8 +45,11 @@ export function translate(args: string[], box: Box): Call {
 
 /** The running containers of the local stack. */
 export function containers(docker: string, project: string): string[] {
-  const list = spawnSync(docker, ['ps', '--format', '{{.Names}}'], { encoding: 'utf8' });
-  return list.stdout.split('\n').filter((name) => name.endsWith(`_${project}`));
+  const filter = `label=com.supabase.cli.project=${project}`;
+  const list = spawnSync(docker, ['ps', '--filter', filter, '--format', '{{.Names}}'], {
+    encoding: 'utf8',
+  });
+  return list.stdout.split('\n').filter((name) => name !== '');
 }
 
 /* v8 ignore next -- @preserve */
