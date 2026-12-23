@@ -1,0 +1,83 @@
+// M26's two sheets on the driver's page (B36): Cancel trip and Remove passenger are two DriverCancelSheets. The
+// removal sheet keeps the passenger it was opened for while it closes (clearing the seat the same render as
+// `visible` would turn it into the whole-trip sheet for the length of the slide-out).
+import type { DriverTrip } from '@cousj/api-client';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithI18n } from '../../../test/render';
+import { DriverTripPage } from '../screens/DriverTripPage';
+
+jest.mock('../screens/DriverCancelSheet', () => {
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    DriverCancelSheet: ({
+      visible,
+      passenger,
+      onKeep,
+    }: {
+      visible: boolean;
+      passenger?: string;
+      onKeep: () => void;
+    }) =>
+      createElement(View, {
+        testID: 'sheet',
+        accessibilityLabel: `${String(visible)}|${passenger ?? 'trip'}`,
+        onPointerDown: onKeep,
+      }),
+  };
+});
+jest.mock('../trip-writes', () => ({
+  useCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
+  useBookingCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
+  useCancelTrip: () => ({ submitting: false, cancel: jest.fn() }),
+  useRemovePassenger: () => ({ submitting: false, remove: jest.fn() }),
+}));
+jest.mock('../../../map', () => ({ TripRouteMap: () => null, driverTripMap: () => null }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
+  useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }),
+}));
+
+const trip = {
+  id: '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f',
+  status: 'scheduled',
+  direction: 'to_campus',
+  campus: { id: 'c', code: 'CST', shortName: 'CST' },
+  departureAt: '2026-12-16T05:30:00+00:00',
+  latestArrivalAt: null,
+  plannedArrivalAt: null,
+  seatsTotal: 3,
+  seatsLeft: 2,
+  editSeq: 1,
+  notes: null,
+  stops: [],
+  seats: [
+    {
+      bookingId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+      status: 'confirmed',
+      pickupSeq: 1,
+      atPickupAt: null,
+      boardedAt: null,
+      hereOpensAt: '2026-12-16T05:00:00+00:00',
+      absentOpensAt: '2026-12-16T05:40:00+00:00',
+      codeState: null,
+      rider: { id: 'r', firstName: 'Léa', lastName: 'Azar', verified: false },
+    },
+  ],
+} as unknown as DriverTrip;
+
+const labels = () =>
+  screen.getAllByTestId('sheet').map((s) => s.props.accessibilityLabel as string);
+
+describe('DriverTripPage sheets', () => {
+  it('opens the removal sheet for the passenger, and keeps its wording after Keep passenger', async () => {
+    await renderWithI18n(
+      <DriverTripPage trip={trip} now={new Date('2026-12-16T04:00:00Z')} onChanged={jest.fn()} />,
+    );
+    expect(labels()).toEqual(['false|trip', 'false|trip']);
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Léa Azar' }));
+    expect(labels()).toEqual(['false|trip', 'true|Léa Azar']);
+    await fireEvent(screen.getAllByTestId('sheet')[1] as never, 'pointerDown');
+    expect(labels()).toEqual(['false|trip', 'false|Léa Azar']);
+  });
+});
