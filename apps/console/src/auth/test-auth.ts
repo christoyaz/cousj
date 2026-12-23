@@ -7,6 +7,8 @@ export function fakeAuth(over: Partial<AuthContextValue> = {}): AuthContextValue
     signIn: vi.fn(() => Promise.resolve(true)),
     completeSignIn: vi.fn(() => Promise.resolve('signed_in' as const)),
     startStaffSession: vi.fn(() => Promise.resolve('ready' as const)),
+    beginMfa: vi.fn(() => Promise.resolve({ kind: 'failed' as const })),
+    verifyMfa: vi.fn(() => Promise.resolve('verified' as const)),
     endLocal: vi.fn(() => Promise.resolve()),
     staff: null,
     startedAt: null,
