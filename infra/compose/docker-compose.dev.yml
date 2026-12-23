@@ -1,6 +1,6 @@
 # The local sidecar (design 01 §5.2.2): services next to the Supabase CLI stack, on its Docker network
 # `supabase_network_cousj`, so Edge Functions reach them by name. `keycloak` is the fictitious identity
-# provider, realm `usj-dev` (B07, 01 §8.2); `osrm` stays a placeholder until B15 brings the routing engine.
+# provider, realm `usj-dev` (B07, 01 §8.2); `osrm` (B15) runs only when its profile is asked for.
 # Images are pinned by digest and listed in images.lock. `pnpm dev:up` starts it after `supabase start`.
 name: cousj-dev
 
@@ -48,11 +48,33 @@ services:
         aliases: ['idp.${COUSJ_LAN_IP:-127.0.0.1}.sslip.io']
 
   osrm:
-    image: busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e
-    command: ['sleep', 'infinity']
+    # The routing engine (B15; ADR 0024). `pnpm osrm:build` makes the graph in .osrm/, then `pnpm dev:routing`
+    # starts this; without it trip-quote answers straight-line estimates (04 §3.7). OSRM_URL=http://osrm:5000.
+    image: ghcr.io/project-osrm/osrm-backend:v26.9.0-debian@sha256:8a1b1bc938412f15f9b5b32d794c4ec6bf4a85dfbbabfa0a014b70b187edb53b
+    profiles: [routing]
+    command:
+      - osrm-routed
+      - --algorithm
+      - mld
+      - --max-table-size
+      - '100'
+      - --max-viaroute-size
+      - '10'
+      - --verbosity
+      - WARNING
+      - /data/current/lebanon.osrm
+    volumes:
+      # Long form: with no graph built yet, fail here rather than let Docker make .osrm/ as root.
+      - type: bind
+        source: ../../.osrm
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
-      test: ['CMD', 'true']
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/5000']
       interval: 2s
+      retries: 30
     networks: [supabase]
 
 networks:
