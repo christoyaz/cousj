@@ -10,6 +10,7 @@ import {
   PINNED_ENV,
   pnpmCommand,
   run,
+  scrubEnv,
   type Step,
   steps,
   toolPath,
@@ -122,6 +123,10 @@ describe('the list of checks', () => {
   });
 
   it('runs every database check on the local stack only', () => {
+    // --workdir beats SUPABASE_WORKDIR: another folder's tests passed as this branch's (review round 2).
+    for (const name of ['pgtap', 'db-lint']) {
+      expect(line(byName(name)), name).toContain(' --workdir .');
+    }
     expect(line(byName('pgtap'))).toContain('test db --local');
     expect(line(byName('db-lint'))).toContain('db lint --local ');
     const stack = all().filter((step) => step.needs === 'stack');
@@ -329,6 +334,24 @@ describe('a run', () => {
 });
 
 describe('the helpers', () => {
+  it('drops every inherited variable that could point a tool elsewhere or quieten it', () => {
+    const env: NodeJS.ProcessEnv = {
+      PATH: '/bin',
+      HOME: '/home/maya',
+      SUPABASE_WORKDIR: '/tmp/other',
+      SUPABASE_CLI_BINARY_OVERRIDE: '/tmp/fake',
+      SUPABASE_SERVICES_HOSTNAME: '192.0.2.1',
+      GIT_DIR: '/tmp/other/.git',
+      Git_Work_Tree: '/tmp/other',
+      SHELLCHECK_OPTS: '-S error',
+      GITLEAKS_CONFIG: '/tmp/none.toml',
+      SEMGREP_RULES: 'p/none',
+      ZIZMOR_CONFIG: '/tmp/none.yml',
+    };
+    scrubEnv(env);
+    expect(env).toEqual({ PATH: '/bin', HOME: '/home/maya', ...PINNED_ENV });
+  });
+
   it('pins what the Supabase CLI connects to, and turns its usage reports off', () => {
     const port = /^\[db\][\s\S]*?^port = (\d+)$/m.exec(read('supabase/config.toml'))?.[1];
     expect(PINNED_ENV).toEqual({
