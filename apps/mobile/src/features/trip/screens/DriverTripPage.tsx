@@ -13,7 +13,12 @@ import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { driverTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
-import { useCancelTerms, useCancelTrip } from '../trip-writes';
+import {
+  useBookingCancelTerms,
+  useCancelTerms,
+  useCancelTrip,
+  useRemovePassenger,
+} from '../trip-writes';
 import { DriverCancelSheet } from './DriverCancelSheet';
 import { DriverTripSheet } from './DriverTripSheet';
 
@@ -38,6 +43,10 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
   const map = useMemo(() => driverTripMap(trip), [trip]);
   const terms = useCancelTerms(trip.id, cancelling);
   const cancelTrip = useCancelTrip();
+  const [removing, setRemoving] = useState<{ bookingId: string; name: string } | null>(null);
+  const [removeRefusal, setRemoveRefusal] = useState<ErrorText | null>(null);
+  const removeTerms = useBookingCancelTerms(removing?.bookingId ?? '', removing !== null);
+  const removePassenger = useRemovePassenger();
 
   const onConfirm = (reason: {
     reasonCode: Parameters<typeof cancelTrip.cancel>[0]['reasonCode'];
@@ -59,6 +68,30 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
       });
   };
 
+  const onRemoveConfirm = (reason: {
+    reasonCode: Parameters<typeof removePassenger.remove>[0]['reasonCode'];
+    reasonText: string;
+  }) => {
+    if (removing === null || removeTerms.query.status !== 'ready') return;
+    setRemoveRefusal(null);
+    void removePassenger
+      .remove({
+        bookingId: removing.bookingId,
+        ...reason,
+        ackLate: removeTerms.query.terms.countsAsLate,
+      })
+      .then((result) => {
+        if (result === null) return;
+        if (result.ok) {
+          setRemoving(null);
+          onChanged();
+          return;
+        }
+        setRemoveRefusal(errorText(result.error, REF));
+        if (result.error.code === TERMS_CHANGED) removeTerms.refetch();
+      });
+  };
+
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
@@ -77,6 +110,10 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
             setRefusal(null);
             setCancelling(true);
           }}
+          onRemovePassenger={(seat) => {
+            setRemoveRefusal(null);
+            setRemoving(seat);
+          }}
         />
       </View>
       <DriverCancelSheet
@@ -87,6 +124,16 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
         onConfirm={onConfirm}
         onKeep={() => setCancelling(false)}
         onRetry={terms.refetch}
+      />
+      <DriverCancelSheet
+        visible={removing !== null}
+        passenger={removing?.name}
+        terms={removeTerms.query}
+        submitting={removePassenger.submitting}
+        error={removeRefusal === null ? undefined : t(removeRefusal.key, removeRefusal.params)}
+        onConfirm={onRemoveConfirm}
+        onKeep={() => setRemoving(null)}
+        onRetry={removeTerms.refetch}
       />
     </View>
   );
