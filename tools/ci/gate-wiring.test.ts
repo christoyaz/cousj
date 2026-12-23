@@ -2182,7 +2182,7 @@ describe('the nightly runs the pull request suite on main (branches need not be 
   // actionlint 1.7.12 refuses zizmor's `$/` form in a reusable workflow call, so the calls keep `./` with one
   // inline ignore of self-repository each, on those lines only (nightly's and weekly's): no other zizmor finding may
   // be silenced in .github.
-  it('silences zizmor only as self-repository on the two call lines (nightly, weekly), and nowhere else in .github', () => {
+  it('silences zizmor only as self-repository on the three call lines (nightly, weekly), and nowhere else in .github', () => {
     const found: string[] = [];
     const visit = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -2203,6 +2203,8 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     expect(found).toEqual([
       'nightly.yml: uses: ./.github/workflows/pr-checks.yml # zizmor: ignore[self-repository]',
       'weekly.yml: uses: ./.github/workflows/ios-sim.yml # zizmor: ignore[self-repository]',
+      // B21 adds the weekly run's call of android-e2e.yml: the same line, the same reason.
+      'weekly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
     ]);
   });
 

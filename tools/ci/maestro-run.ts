@@ -5,7 +5,7 @@
 // flows after that long, and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
-// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--out <folder>]
+// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--font-scale <x.y>] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -62,6 +62,8 @@ export interface Options {
   out: string;
   reset: boolean;
   minutes: number;
+  /** The device's font scale, put back after the one flow that needs 2.0. */
+  fontScale: string;
 }
 
 export interface Quarantined {
@@ -93,6 +95,7 @@ export function parseArgs(argv: string[]): Options {
     out: 'out',
     reset: false,
     minutes: 60,
+    fontScale: '1.0',
   };
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i];
@@ -111,6 +114,7 @@ export function parseArgs(argv: string[]): Options {
     else if (name === '--out' && value !== '') options.out = value;
     else if (name === '--minutes' && /^[1-9][0-9]{0,2}$/.test(value))
       options.minutes = Number(value);
+    else if (name === '--font-scale' && /^[12]\.[0-9]$/.test(value)) options.fontScale = value;
     else fail(`unknown argument or value: ${String(name)} ${value}`);
   }
   if (options.suite === '') fail('name the suite: --suite <tag>');
@@ -290,7 +294,7 @@ async function main(): Promise<void> {
         timeout: 600_000,
       },
     );
-    if (large) fontScale('1.0');
+    if (large) fontScale(options.fontScale);
     if (options.record) {
       // The stop mark ends the loop; SIGINT lets the running part close its file, then it is pulled.
       adb([
