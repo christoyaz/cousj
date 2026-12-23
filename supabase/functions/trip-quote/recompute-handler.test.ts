@@ -300,13 +300,13 @@ Deno.test('OSRM back on an estimated route: a real route is stored and applied',
   assert.deepEqual(r.json, { candidates: 1, applied: 1, dropped: 0, skipped: 0, failed: 0 });
 });
 
-Deno.test('the sweep stops at its time budget; the rest wait for the next wake', async () => {
+/** A sweep whose every service call takes `stepMs` on the handler's clock. */
+async function timedSweep(ids: string[], stepMs: number, api = fakeApi({ candidates: ok(ids) })) {
   let t = NOW;
-  const api = fakeApi({ candidates: ok([T1, T2, T3]) });
   const handler = tripQuoteHandler({
     config: CONFIG,
     fetch: (input, init) => {
-      t += 20_000;
+      t += stepMs;
       return api.fetcher(input, init);
     },
     osrm: legOsrm,
@@ -322,15 +322,133 @@ Deno.test('the sweep stops at its time budget; the rest wait for the next wake',
       body: '{}',
     }),
   );
-  assert.equal(response.status, 200);
-  const counts = (await response.json()) as Record<string, number>;
-  assert.equal(counts.candidates, 3);
-  assert.ok(
-    counts.applied! + counts.dropped! + counts.skipped! + counts.failed! < 3,
-    'not all tried',
-  );
-  assert.ok(counts.applied! >= 1);
+  return { response, calls: api.calls, json: (await response.json()) as Record<string, unknown> };
+}
+
+Deno.test('no new trip starts after 40 s of work: the rest wait for the next wake', async () => {
+  // Every call takes 10 s: the list at 10 s, trip 1 at 20, 30, 40 s; at 40 s the budget is spent (>=, not >).
+  const r = await timedSweep([T1, T2, T3], 10_000);
+  assert.deepEqual(r.json, { candidates: 3, applied: 1, dropped: 0, skipped: 0, failed: 0 });
+  assert.equal(r.calls.length, 4, 'the list and one trip: context, store, apply');
+  // A quicker wake does all three.
+  const quick = await timedSweep([T1, T2, T3], 1_000);
+  assert.deepEqual(quick.json, { candidates: 3, applied: 3, dropped: 0, skipped: 0, failed: 0 });
 });
+
+Deno.test('a list of more than 20 ids is cut at 20, in order', async () => {
+  const ids = Array.from(
+    { length: 21 },
+    (_, n) => `7a000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`,
+  );
+  const api = fakeApi({ candidates: ok(ids) });
+  const r = await sweep(api);
+  assert.equal(r.json.candidates, 20);
+  const asked = api.calls
+    .filter((c) => c.path.endsWith('recompute_context'))
+    .map((c) => c.body.p_trip_id);
+  assert.deepEqual(asked, ids.slice(0, 20));
+});
+
+Deno.test(
+  "a trip refused with the function's own 404 or 409 is skipped; PostgREST's 404 is a failure",
+  async () => {
+    const mine = await sweep(fakeApi({ ctx: ok({ code: 'PT404', message: 'not_found' }, 404) }));
+    assert.deepEqual(mine.json, { candidates: 1, applied: 0, dropped: 0, skipped: 1, failed: 0 });
+    const theirs = await sweep(
+      fakeApi({ ctx: ok({ code: 'PGRST202', message: 'no function' }, 404) }),
+    );
+    assert.deepEqual(theirs.json, { candidates: 1, applied: 0, dropped: 0, skipped: 0, failed: 1 });
+    const other409 = await sweep(fakeApi({ ctx: ok({ code: '23505', message: 'x' }, 409) }));
+    assert.deepEqual(other409.json, {
+      candidates: 1,
+      applied: 0,
+      dropped: 0,
+      skipped: 0,
+      failed: 1,
+    });
+  },
+);
+
+Deno.test(
+  'without the service URL or key a valid wake is a 500 not_configured, nothing called',
+  async () => {
+    for (const config of [
+      { ...CONFIG, supabaseUrl: undefined },
+      { ...CONFIG, supabaseUrl: '' },
+      { ...CONFIG, serverKey: undefined },
+      { ...CONFIG, serverKey: '' },
+    ]) {
+      const api = fakeApi();
+      const r = await sweep(api, legOsrm, undefined, config);
+      assert.equal(r.response.status, 500);
+      assert.deepEqual(r.json, { message: 'not_configured' });
+      assert.equal(api.calls.length, 0);
+    }
+  },
+);
+
+Deno.test('a store that finds the route moved (a lost race) is skipped, not failed', async () => {
+  const lost = ok(
+    {
+      code: 'PT400',
+      message: 'invalid_input',
+      details: JSON.stringify({ field: 'route_version', rule: 'stale' }),
+    },
+    400,
+  );
+  const r = await sweep(fakeApi({ store: lost }));
+  assert.deepEqual(r.json, { candidates: 1, applied: 0, dropped: 0, skipped: 1, failed: 0 });
+  const other = ok(
+    {
+      code: 'PT400',
+      message: 'invalid_input',
+      details: JSON.stringify({ field: 'stops', rule: 'order' }),
+    },
+    400,
+  );
+  const bad = await sweep(fakeApi({ store: other }));
+  assert.deepEqual(bad.json, { candidates: 1, applied: 0, dropped: 0, skipped: 0, failed: 1 });
+});
+
+Deno.test('OSRM down: a ready route is never replaced by an estimate', async () => {
+  const api = fakeApi({ ctx: ok(ctxOf(T1, { route_status: 'ready' })) });
+  const r = await sweep(api, downOsrm);
+  assert.deepEqual(
+    api.calls.map((c) => c.path.split('/').pop()),
+    ['recompute_candidates', 'recompute_context'],
+  );
+  assert.deepEqual(r.json, { candidates: 1, applied: 0, dropped: 0, skipped: 1, failed: 0 });
+});
+
+Deno.test(
+  'OSRM found down once: the other trips that are not stale do not ask it again in that wake',
+  async () => {
+    let routes = 0;
+    const counting: Osrm = {
+      nearest: downOsrm.nearest,
+      route: (points) => {
+        routes += 1;
+        return downOsrm.route(points);
+      },
+    };
+    const api = fakeApi({
+      candidates: ok([T1, T2, T3]),
+      ctx: (body) =>
+        ok(
+          ctxOf(String(body.p_trip_id), {
+            route_status: body.p_trip_id === T3 ? 'stale' : 'estimated',
+          }),
+        ),
+    });
+    const r = await sweep(api, counting);
+    assert.deepEqual(r.json, { candidates: 3, applied: 1, dropped: 0, skipped: 2, failed: 0 });
+    assert.equal(
+      routes,
+      2,
+      'T1 finds it down; T2 is not asked; the stale T3 still needs its estimate',
+    );
+  },
+);
 
 Deno.test(
   'the answer and the one log line hold counts only: no id, coordinate or key',
