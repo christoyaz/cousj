@@ -69,6 +69,33 @@ export async function checkGraph(
 const docker = (args: string[]): string =>
   execFileSync('docker', args, { encoding: 'utf8' }).trim();
 
+/** `docker run` of the server as the host runs it (compose file, 04 §3.9): same command, same memory limit. */
+export function serveArgs(out: string): string[] {
+  return [
+    'run',
+    '--detach',
+    '--name',
+    CONTAINER,
+    '--memory',
+    '1536m',
+    '--publish',
+    `127.0.0.1:${String(PORT)}:5000`,
+    '--mount',
+    `type=bind,source=${out},target=/data,readonly`,
+    OSRM_IMAGE,
+    'osrm-routed',
+    '--algorithm',
+    'mld',
+    '--max-table-size',
+    '100',
+    '--max-viaroute-size',
+    '10',
+    '--verbosity',
+    'WARNING',
+    '/data/current/lebanon.osrm',
+  ];
+}
+
 /** Waits until the server answers: a large graph takes a few seconds to load. */
 async function ready(base: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -79,7 +106,7 @@ async function ready(base: string): Promise<void> {
       await sleep(1000);
     }
   }
-  docker(['logs', CONTAINER]);
+  console.log(docker(['logs', CONTAINER]));
   throw new Error('osrm-routed did not answer within 60 s');
 }
 
@@ -92,21 +119,7 @@ async function main(): Promise<void> {
     .filter((f) => f.startsWith('lebanon.osrm.') || f === 'dataset.txt')
     .reduce((sum, f) => sum + statSync(join(folder, f)).size, 0);
   const base = `http://127.0.0.1:${String(PORT)}`;
-  docker([
-    'run',
-    '--detach',
-    '--name',
-    CONTAINER,
-    '--publish',
-    `127.0.0.1:${String(PORT)}:5000`,
-    '--mount',
-    `type=bind,source=${folder},target=/data,readonly`,
-    OSRM_IMAGE,
-    'osrm-routed',
-    '--algorithm',
-    'mld',
-    '/data/lebanon.osrm',
-  ]);
+  docker(serveArgs(out));
   try {
     await ready(base);
     const { problems, lines } = await checkGraph(base, campusPoints(), (url) => fetch(url));

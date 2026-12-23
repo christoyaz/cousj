@@ -38,6 +38,7 @@ interface Step {
 }
 interface Job {
   if?: string;
+  concurrency?: { group: string; 'cancel-in-progress': boolean };
   needs?: string;
   environment?: string;
   permissions?: Record<string, string>;
@@ -74,6 +75,15 @@ describe('when and where it runs', () => {
 
   it('sends nothing until the student sets ROUTE_DATA_SEND to on', () => {
     expect(flat(job('send').if)).toBe(`vars.ROUTE_DATA_SEND == 'on' && ${GUARD}`);
+  });
+});
+
+describe('the live host', () => {
+  it('sends in the deploy queue, so no deploy meets the lock the upload holds', () => {
+    expect(job('send').concurrency).toEqual({
+      group: 'deploy-staging',
+      'cancel-in-progress': false,
+    });
   });
 });
 
@@ -161,6 +171,25 @@ describe('the pack step (run for real)', () => {
     );
   });
 
+  it('gives the same bytes for the same files, whenever they were built', () => {
+    const [first, second] = [scratch(), scratch()];
+    pack(first);
+    spawnSync('sleep', ['1.1']);
+    pack(second);
+    expect(sha256(readFileSync(join(second, 'graph.tar')))).toBe(
+      sha256(readFileSync(join(first, 'graph.tar'))),
+    );
+  });
+
+  it("refuses a build whose files are not the host's 26, before sending is ever on", () => {
+    const dir = scratch();
+    mkdirSync(join(dir, '.osrm/current'), { recursive: true });
+    writeFileSync(join(dir, '.osrm/current/lebanon.osrm.extra'), 'x');
+    const { status, out } = pack(dir);
+    expect(status).toBe(1);
+    expect(out).toContain('26');
+  });
+
   it("refuses a tar over the host's cap, so the failure shows here and not after the upload", () => {
     const dir = scratch();
     const stubs = join(dir, 'stubs');
@@ -174,7 +203,13 @@ describe('the pack step (run for real)', () => {
 });
 
 /** The fetch and send steps run for real, with a stub gh and ssh. */
-function send(digest: (bytes: Buffer) => string, date = DATE, member = 'graph.tar', sshExit = 0) {
+function send(
+  digest: (bytes: Buffer) => string,
+  date = DATE,
+  member = 'graph.tar',
+  sshExit = 0,
+  hostSays = '',
+) {
   const dir = scratch();
   const stubs = join(dir, 'stubs');
   mkdirSync(stubs);
@@ -192,7 +227,7 @@ esac
   );
   writeFileSync(
     join(stubs, 'ssh'),
-    `#!/usr/bin/env bash\necho "ssh $*" >&2\ncat >/dev/null\nexit ${String(sshExit)}\n`,
+    `#!/usr/bin/env bash\necho "ssh $*" >&2\ncat >/dev/null\necho "${hostSays}" >&2\nexit ${String(sshExit)}\n`,
   );
   writeFileSync(join(stubs, 'sleep'), '#!/usr/bin/env bash\n');
   for (const f of ['gh', 'ssh', 'sleep']) chmodSync(join(stubs, f), 0o755);
@@ -239,9 +274,14 @@ describe('the fetch and send steps (run for real)', () => {
     expect(out).not.toContain('ssh ');
   });
 
-  it('tries three times, then fails the run', () => {
-    const { status, out } = send(sha256, DATE, 'graph.tar', 1);
+  it.each([
+    ['a lost connection', 255, '', 3],
+    ['a deploy holding the lock', 1, 'error: another deploy is running', 3],
+    // Trying again would restart routing on the same bad graph.
+    ['a graph the host refused', 1, 'error: graph did not work', 1],
+  ])('after %s: exit %i, the host said "%s", %i sends', (_name, exit, says, sends) => {
+    const { status, out } = send(sha256, DATE, 'graph.tar', exit, says);
     expect(status).toBe(1);
-    expect(out.match(/^ssh /gm)).toHaveLength(3);
+    expect(out.match(/^ssh /gm)).toHaveLength(sends);
   });
 });

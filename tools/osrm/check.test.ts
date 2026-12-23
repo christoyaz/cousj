@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { repoRoot } from '../checks/lib/repo.ts';
 import { campusPoints } from '../tiles/build.ts';
-import { checkGraph, GOLDEN, MAX_SNAP_M } from './check.ts';
+import { checkGraph, GOLDEN, MAX_SNAP_M, serveArgs } from './check.ts';
 
 const BASE = 'http://127.0.0.1:5055';
 const CAMPUSES = campusPoints();
@@ -79,5 +83,18 @@ describe('the golden routes (04 §3.1)', () => {
     expect(problems).toHaveLength(2);
     expect(problems.join('\n')).toContain(`${first?.code ?? ''}: 501 m from a road`);
     expect(problems.join('\n')).toContain(`${second?.code ?? ''}: no route`);
+  });
+});
+
+describe('the server it measures', () => {
+  it("is the host's: the same command and memory limit, on the loopback address only", () => {
+    const compose = parse(
+      readFileSync(join(repoRoot, 'infra/compose/docker-compose.cousj.yml'), 'utf8'),
+    ) as { services: { osrm: { command: string[]; mem_limit: string; image: string } } };
+    const { command, mem_limit, image } = compose.services.osrm;
+    const args = serveArgs('/tmp/out');
+    expect(args.slice(args.indexOf(image) + 1)).toEqual(command.map(String));
+    expect(args[args.indexOf('--memory') + 1]).toBe(mem_limit);
+    expect(args[args.indexOf('--publish') + 1]).toMatch(/^127\.0\.0\.1:/);
   });
 });
