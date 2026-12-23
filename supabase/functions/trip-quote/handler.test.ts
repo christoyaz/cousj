@@ -2,7 +2,7 @@
 // body, the member's own call, the context, the store), whose key each call carries, the error bodies, and that
 // the one log line never holds a coordinate.
 import assert from 'node:assert/strict';
-import type { Osrm } from '../_shared/osrm.ts';
+import { OsrmError, type Osrm, type OsrmCell, type OsrmTable } from '../_shared/osrm.ts';
 import { tripQuoteHandler, type TripQuoteConfig } from './handler.ts';
 import type { PinRouter } from './pin.ts';
 
@@ -65,6 +65,19 @@ const INSERT_CTX = {
   request: { id: REQ, point: [35.595, 33.935], label: 'Fixture Pickup' },
 };
 
+// svc.refine_context's answer: the settings and the trips once, no request (B30 part 1b).
+const { request: _request, trip_id: _tripId, ...INSERT_TRIP } = INSERT_CTX;
+void _request;
+void _tripId;
+const REFINE_CTX = {
+  campus: INSERT_CTX.campus,
+  settings: { ...INSERT_CTX.settings, max_detour_s: 1200 },
+  holidays: [],
+  trips: [{ ...INSERT_TRIP, trip_id: TRIP }].map(
+    ({ campus: _c, settings: _s, holidays: _h, ...t }) => t,
+  ),
+};
+
 const PIN = '9e000000-0000-4000-8000-000000000002';
 // svc.invite_quote_context's answer: the same trip, the pin as the new stop with its area's locality, the bucket.
 const INVITE_CTX = {
@@ -90,6 +103,7 @@ function fakeApi(
     beginInviteForRequest?: Response;
     inviteCtx?: Response;
     pinCtx?: Response;
+    refineCtx?: Response;
   } = {},
 ) {
   const calls: Call[] = [];
@@ -134,6 +148,8 @@ function fakeApi(
         );
       case '/rest/v1/rpc/invite_quote_context':
         return over.inviteCtx ?? Response.json(INVITE_CTX);
+      case '/rest/v1/rpc/refine_context':
+        return over.refineCtx ?? Response.json(REFINE_CTX);
       case '/rest/v1/rpc/pin_context':
         return (
           over.pinCtx ??
@@ -300,7 +316,7 @@ Deno.test('the body is checked before any call', async () => {
   const cases: [string, string, string][] = [
     ['not json', 'body', 'json'],
     ['[]', 'body', 'object'],
-    [body({ mode: 'refine' }), 'mode', 'one_of'],
+    [body({ mode: 'sideways' }), 'mode', 'one_of'],
     [body({ campus_id: 'CST' }), 'campus_id', 'uuid'],
     [body({ direction: 'campus' }), 'direction', 'one_of'],
     [body({ point: { lat: 'x', lng: 35.5 } }), 'pin', 'lat_lng'],
@@ -1152,4 +1168,200 @@ Deno.test('the mode picks the keys: purpose only in pin, request_id only in inse
     assert.deepEqual(JSON.parse(out.details!), { field, rule: 'unknown_key' });
     assert.equal(calls.length, 0);
   }
+});
+
+// --- B30 refine mode (04 §2.3): the search's refined detour, two `/table` calls, nothing stored -----------------------
+
+const refineBody = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    mode: 'refine',
+    campus_id: CAMPUS,
+    direction: 'to_campus',
+    point: { lat: 33.923534, lng: 35.595124 },
+    trip_ids: [TRIP],
+    ...over,
+  });
+
+/** 900 s (9 000 m) from the pin to a stop and from a stop to the pin, so the trip's 1 500 s line becomes 1 800 s. */
+function fakeTable(fail = false) {
+  const calls: { n: number; direction: string }[] = [];
+  const table: OsrmTable = {
+    table(points, direction) {
+      calls.push({ n: points.length, direction });
+      if (fail) return Promise.reject(new OsrmError('unavailable'));
+      return Promise.resolve(
+        points.slice(1).map((): OsrmCell => ({ durationS: 900, distanceM: 9_000 })),
+      );
+    },
+  };
+  return { table, calls };
+}
+
+function runRefine(text: string, api = fakeApi(), table: OsrmTable = fakeTable().table) {
+  const logs: string[] = [];
+  const handler = tripQuoteHandler({
+    config: CONFIG,
+    fetch: api.fetcher,
+    osrm,
+    table,
+    now: () => NOW,
+    log: (l) => logs.push(l),
+  });
+  return handler(post(text)).then((response) => ({ response, logs, calls: api.calls }));
+}
+
+Deno.test(
+  'a refine call: begin_trip_quote in mode pin with the member token, refine_context with the server key, nothing stored',
+  async () => {
+    const t = fakeTable();
+    const { response, logs, calls } = await runRefine(refineBody(), fakeApi(), t.table);
+    assert.equal(response.status, 200);
+    const text = await response.text();
+    const out = JSON.parse(text) as { mode: string; results: Record<string, unknown>[] };
+    assert.equal(out.mode, 'refined');
+    assert.deepEqual(out.results, [
+      {
+        trip_id: TRIP,
+        route_version: 1,
+        insert_after_seq: 0,
+        detour_s: 300,
+        detour_m: 3_000,
+        detour_min_display: 5,
+        stop_eta_at: '2026-10-06T04:15:00.000Z',
+        campus_eta_at: '2026-10-06T04:31:00.000Z',
+        breaks_promise: false,
+      },
+    ]);
+    // Never a stop's point, label or id, nor the pin, in the answer.
+    for (const word of ['point', 'label', '50000000-0000', '33.92353', '35.59512', 'Fixture O'])
+      assert.equal(text.includes(word), false, word);
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      ['/rest/v1/rpc/begin_trip_quote', '/rest/v1/rpc/refine_context'],
+    );
+    assert.equal(calls[0]!.headers.authorization, TOKEN);
+    assert.equal(calls[0]!.headers.apikey, CONFIG.publicKey);
+    assert.deepEqual(calls[0]!.body, {
+      p_mode: 'pin',
+      p_campus_id: CAMPUS,
+      p_direction: 'to_campus',
+      p_pin_lat: 33.92353,
+      p_pin_lng: 35.59512,
+    });
+    assert.equal(calls[1]!.headers.apikey, CONFIG.serverKey);
+    assert.equal(calls[1]!.headers['content-profile'], 'svc');
+    assert.deepEqual(calls[1]!.body, {
+      p_caller: ME,
+      p_campus_id: CAMPUS,
+      p_direction: 'to_campus',
+      p_pin_lat: 33.92353,
+      p_pin_lng: 35.59512,
+      p_trip_ids: [TRIP],
+    });
+    // The pin and the two stops: three points, one call each way.
+    assert.deepEqual(t.calls.map((c) => c.direction).sort(), ['from_first', 'to_first']);
+    assert.ok(t.calls.every((c) => c.n === 3));
+    assert.deepEqual(logs, ['trip-quote: ok 200']);
+    assert.equal(logs.join().includes('33.9'), false);
+  },
+);
+
+Deno.test(
+  'a refine body is checked before any call: five keys, one to ten distinct trip ids',
+  async () => {
+    const ids = (n: number) =>
+      Array.from({ length: n }, (_, i) => `7a000000-0000-4000-8000-0000000000${String(10 + i)}`);
+    for (const [text, field, rule] of [
+      [refineBody({ departure_at: '2026-10-06T07:20:00+03:00' }), 'departure_at', 'unknown_key'],
+      [refineBody({ trip_ids: [] }), 'trip_ids', 'one_to_ten'],
+      [refineBody({ trip_ids: ids(11) }), 'trip_ids', 'one_to_ten'],
+      [refineBody({ trip_ids: ['nope'] }), 'trip_ids', 'uuid'],
+      [refineBody({ trip_ids: [TRIP, TRIP.toUpperCase()] }), 'trip_ids', 'distinct'],
+      [refineBody({ trip_ids: undefined }), 'trip_ids', 'one_to_ten'],
+      [refineBody({ point: { lat: 91, lng: 35.5 } }), 'pin', 'lat_lng'],
+      [refineBody({ point: { lat: 33.9, lng: 35.5, alt: 1 } }), 'pin', 'lat_lng'],
+      [refineBody({ direction: 'sideways' }), 'direction', 'one_of'],
+      [refineBody({ campus_id: 'x' }), 'campus_id', 'uuid'],
+    ] as const) {
+      const { response, calls } = await runRefine(text);
+      assert.equal(response.status, 400, `${field} ${rule}`);
+      const out = (await response.json()) as Record<string, string>;
+      assert.deepEqual(JSON.parse(out.details!), { field, rule });
+      assert.equal(calls.length, 0);
+    }
+    // Ten ids are enough.
+    assert.equal(
+      (await runRefine(refineBody({ trip_ids: [TRIP, ...ids(9)] }))).response.status,
+      200,
+    );
+  },
+);
+
+Deno.test(
+  'OSRM down is an answer: estimates_only, no result, and the trip is not touched',
+  async () => {
+    const { response, logs } = await runRefine(refineBody(), fakeApi(), fakeTable(true).table);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { mode: 'estimates_only', results: [] });
+    assert.deepEqual(logs, ['trip-quote: ok_estimates_only 200']);
+  },
+);
+
+Deno.test('with no OSRM configured the real client answers estimates_only', async () => {
+  const handler = tripQuoteHandler({
+    config: CONFIG,
+    fetch: fakeApi().fetcher,
+    osrm,
+    now: () => NOW,
+    log: () => undefined,
+  });
+  const response = await handler(post(refineBody()));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { mode: 'estimates_only', results: [] });
+});
+
+Deno.test('a refused member call goes back as it is and nothing is read', async () => {
+  const api = fakeApi({
+    begin: Response.json(
+      {
+        code: 'PT403',
+        message: 'account_inactive',
+        details: null,
+        hint: 'errors.account_inactive',
+      },
+      { status: 403 },
+    ),
+  });
+  const { response, calls } = await runRefine(refineBody(), api);
+  assert.equal(response.status, 403);
+  assert.equal(((await response.json()) as { message: string }).message, 'account_inactive');
+  assert.deepEqual(
+    calls.map((c) => c.path),
+    ['/rest/v1/rpc/begin_trip_quote'],
+  );
+});
+
+Deno.test(
+  'a read that names a trip not asked for, or breaks the shape, is a bare 500',
+  async () => {
+    const stranger = {
+      ...REFINE_CTX,
+      trips: [{ ...REFINE_CTX.trips[0]!, trip_id: '7a000000-0000-4000-8000-0000000000ff' }],
+    };
+    for (const ctx of [stranger, { ...REFINE_CTX, trips: 'x' }]) {
+      const { response, logs } = await runRefine(
+        refineBody(),
+        fakeApi({ refineCtx: Response.json(ctx) }),
+      );
+      assert.equal(response.status, 500);
+      assert.deepEqual(await response.json(), { message: 'internal' });
+      assert.deepEqual(logs, ['trip-quote: internal 500']);
+    }
+  },
+);
+
+Deno.test('a read that leaves a trip out answers without it', async () => {
+  const api = fakeApi({ refineCtx: Response.json({ ...REFINE_CTX, trips: [] }) });
+  const { response } = await runRefine(refineBody(), api);
+  assert.deepEqual(await response.json(), { mode: 'refined', results: [] });
 });

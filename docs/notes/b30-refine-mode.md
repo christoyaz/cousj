@@ -1,0 +1,24 @@
+# b30-refine-mode
+
+B30 part 1b-ii, trip-quote's `refine` mode (04 §2.3): the call that wires the computation of 1b-i to the read of 1a. Of the server's refined ranking: 1a `svc.refine_context`, 1b-i the computation, 1b-ii this mode, 2 the search-trips function and the api-client switch.
+
+Notes as built:
+
+- `POST {mode: "refine", campus_id, direction, point: {lat, lng}, trip_ids}` with the member's token, no other key, one to ten distinct trip ids (`invalid_input` before any call otherwise). The function calls `public.begin_trip_quote` in its `pin` mode with the member's token (the active member, the campus, the direction, E11's pin area and the shared limit), then `svc.refine_context` (part 1a, which leaves out every trip the member's search could not show), then two OSRM `/table` calls over the pin and the distinct stops of the trips (at most 61 points): from the pin to every stop, and from every stop to the pin. Nothing is stored.
+- Per trip the winner position is the one whose chain reaches the campus first (to the campus; the last drop-off from the campus), ties by the smaller largest shift of an existing stop, then the earlier position (03 §3.7 step 4). `detour_s` and `detour_m` are the new line minus the stored one, never negative; a trip over `match.max_detour_s` (1200 s), or with no position OSRM can route, is left out. `detour_min_display` is `ceil(detour_s × the time-of-day factor at the stop ÷ 60)`; `breaks_promise` is only a flag, never a filter.
+- The answer is `{mode, results}` and each result `{trip_id, route_version, insert_after_seq, detour_s, detour_m, detour_min_display, stop_eta_at, campus_eta_at, breaks_promise}`: numbers only, never a stop's point, label or id, and the log line is `trip-quote: ok 200` (or `ok_estimates_only`).
+- OSRM unconfigured, unreachable, slow (2 s a call) or answering a wrong shape is `{mode: "estimates_only", results: []}` with status 200: the search keeps today's estimate and order (part 2 tests that). Anything else is a 500 that says nothing of it.
+- The old handler test that used `refine` as an example of an unknown mode now uses `sideways`.
+- Needs part 1a deployed first (the function reads `svc.refine_context`); until then a refine call is a 500 and the search keeps its estimates.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                       |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B30  | Cloud thread (Claude Sonnet): trip-quote's refine mode and OSRM table call, for the search ranking. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                     | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Wed 23 Dec 2026 | B30 | Decided by Claude (technical; B30 split agreed by the coordinator): refine answers `estimates_only` with status 200 when OSRM is missing or fails, so the search degrades to today's order without an error. | 04 §2.3          |

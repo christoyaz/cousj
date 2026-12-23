@@ -7,11 +7,12 @@
 // after the computation, svc.store_route_quote with the server's key; the answer. An error
 // is 03 §1.3's body {code, message, details, hint}, so the app reads it as an RPC's. The one log line holds the
 // outcome only, never a coordinate, a token or a body (04 §3.1 PV-2, CLAUDE.md).
-import { osrmClient, type Osrm } from '../_shared/osrm.ts';
+import { osrmClient, type Osrm, type OsrmTable } from '../_shared/osrm.ts';
 import { round5 } from '../_shared/geo.ts';
 import { publishQuote, QuoteError, type Direction, type QuoteContext } from './quote.ts';
 import { insertQuote, readInsertContext } from './insert.ts';
 import { inviteQuote, readInviteContext } from './invite.ts';
+import { parseRefine, readRefineContext, refine, type ParsedRefine } from './refine.ts';
 import { parsePin, pinCheck, type ParsedPin, type PinContext, type PinRouter } from './pin.ts';
 
 export interface TripQuoteConfig {
@@ -28,6 +29,8 @@ export interface TripQuoteOptions {
   osrm?: Osrm;
   /** The pin check's OSRM calls; by default the config's client (`publish`'s too, unless `osrm` is given). */
   pinRouter?: PinRouter;
+  /** The refine mode's two `/table` calls; by default the config's client. */
+  table?: OsrmTable;
   now?: () => number;
   log?: (line: string) => void;
 }
@@ -83,12 +86,16 @@ type ParsedInvite = { mode: 'invite' } & (
   | { requestId: string; tripId?: undefined; pinId?: undefined }
 );
 
-function parse(raw: unknown, now: number): Parsed | ParsedInsert | ParsedInvite | ParsedPin {
+function parse(
+  raw: unknown,
+  now: number,
+): Parsed | ParsedInsert | ParsedInvite | ParsedPin | ParsedRefine {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
     throw invalid('body', 'object');
   const body = raw as Record<string, unknown>;
   // The mode picks the keys: pin.ts checks only a body whose mode is exactly `pin`.
   if (body.mode === 'pin') return parsePin(body);
+  if (body.mode === 'refine') return parseRefine(body);
   const keys =
     body.mode === 'insert'
       ? INSERT_KEYS
@@ -219,6 +226,7 @@ export function tripQuoteHandler(
   const client = osrmClient({ url: osrmUrl, ...(options.fetch ? { fetch: options.fetch } : {}) });
   const osrm = options.osrm ?? client;
   const pinRouter = options.pinRouter ?? client;
+  const table = options.table ?? client;
 
   async function svc<T>(name: string, args: Record<string, unknown>): Promise<T> {
     const response = await fetcher(`${supabaseUrl!.replace(/\/+$/, '')}/rest/v1/rpc/${name}`, {
@@ -387,6 +395,52 @@ export function tripQuoteHandler(
     );
   }
 
+  /**
+   * Mode `refine` (B30 part 1b; 04 §2.3): the search's refined detour for up to ten trips the member's own
+   * search_trips just showed. The member's own call is begin_trip_quote in its `pin` mode, whose checks are the
+   * ones a search pin needs (an active member, the campus, the direction, E11's pin area, the shared limit); then
+   * svc.refine_context with the service key and the caller it named, which leaves out every trip search_trips would
+   * not show that member; then two OSRM `/table` calls. Nothing is stored. OSRM down is an answer, not a fault:
+   * `estimates_only` with no result, and the search keeps its own order. The answer holds numbers per trip and
+   * never a stop's point, label or id.
+   */
+  async function refineMode(input: ParsedRefine, auth: string): Promise<Response> {
+    const lat = round5(input.lat);
+    const lng = round5(input.lng);
+    const begun = await fetcher(
+      `${supabaseUrl!.replace(/\/+$/, '')}/rest/v1/rpc/begin_trip_quote`,
+      {
+        method: 'POST',
+        headers: { apikey: publicKey!, authorization: auth, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          p_mode: 'pin',
+          p_campus_id: input.campusId,
+          p_direction: input.direction,
+          p_pin_lat: lat,
+          p_pin_lng: lng,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!begun.ok) return done(await passThrough(begun), 'refused');
+    const requestedBy = ((await begun.json()) as { requested_by?: unknown }).requested_by;
+    if (typeof requestedBy !== 'string' || !UUID.test(requestedBy)) throw new Fault('begin');
+    const ctx = readRefineContext(
+      await svc<unknown>('refine_context', {
+        p_caller: requestedBy,
+        p_campus_id: input.campusId,
+        p_direction: input.direction,
+        p_pin_lat: lat,
+        p_pin_lng: lng,
+        p_trip_ids: input.tripIds,
+      }),
+    );
+    // The read answers only ids it was asked about, once each.
+    if (ctx.trips.some((t) => !input.tripIds.includes(t.trip_id))) throw new Fault('refine ids');
+    const answer = await refine(ctx, [lng, lat], table);
+    return done(json(200, answer), answer.mode === 'refined' ? 'ok' : 'ok_estimates_only');
+  }
+
   return async (request) => {
     if (request.method !== 'POST') {
       return done(
@@ -412,6 +466,7 @@ export function tripQuoteHandler(
       const parsed = parse(raw, now());
       if (parsed.mode === 'insert') return await insert(parsed.requestId, auth);
       if (parsed.mode === 'invite') return await invite(parsed, auth);
+      if (parsed.mode === 'refine') return await refineMode(parsed, auth);
       const input = parsed;
       const lat = round5(input.lat);
       const lng = round5(input.lng);
