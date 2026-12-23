@@ -1,11 +1,11 @@
 # 06 · Personal data protection
 
 > Sources: 08 §24 (chapter 6); 08 §20, §20.14; `docs/data-inventory.yaml` (⚙ by `tools/docs/inventory.ts`, 09 §9.3). Written at: B51 (core), B106 (USJ's policies, the processors for the DPO, the WAF-log row, the Law 81/2018 re-check; complete).
-> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 This chapter is not legal advice. It gives USJ's legal service what it needs to decide. The design is [08 §20](../design/08-security-privacy.md); this chapter says what the code does today.
 
-**Summary of the gaps.** Access and export are built. Account deletion is not built (B43), most retention periods have no job yet (B43), and no legal text is published. All data used so far is fictitious (08 §22).
+**Summary of the gaps.** Access and export are built. Account deletion can only be requested in the database, not completed (B43), most retention periods have no job yet (B43), and no legal text is published. All data used so far is fictitious (08 §22).
 
 ## Roles and law
 
@@ -13,7 +13,7 @@ In the competition build no real personal data is processed, so no controller du
 
 | Law 81/2018 article (short)         | What main does                                                                                                                                                                                                       |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 85 rights apply to all              | Export is self-service. Deletion: not built (B43).                                                                                                                                                                   |
+| 85 rights apply to all              | Export is self-service. Deletion: the request exists in the database, completion and screen do not (B43).                                                                                                            |
 | 86 no solely automated judgement    | Sanctions and late-arrival contests are decided by staff (`supabase/tests/database/55-sanctions.test.sql`, `75-late-decision.test.sql`). Late marks are recorded automatically and can be contested; no money moves. |
 | 87, 91 minimisation, sensitive data | No column for phone, gender, birth date or health (see "Not collected"). Every column is listed in the inventory, checked in CI (`security/inventory-check.ts`).                                                     |
 | 88, 89 information                  | The privacy notice text is not published yet (the student's to write).                                                                                                                                               |
@@ -90,9 +90,9 @@ Built (B43). The member asks on the "Download my data" page; `export-my-data` bu
 
 ## Account deletion
 
-**Not built (B43).** The Privacy centre shows a "Delete my account" row, but there is no deletion page or function yet. The design is 08 §20.11 (deletion can always be started; what is open is settled first; some records are kept pseudonymised). The web deletion page is not built either. The store-compliance texts ([Annex F](annex-f-store-compliance.md)) are not written yet.
+The database part of the request is built (`request_account_deletion`, `get_deletion_blockers`, `supabase/migrations/20261222410000_b43_account_deletion_request.sql`); the completion (day-10 job, account erasure, Edge Function, app screens) is **not built** (step B43). A request needs a sign-in no older than 10 minutes. At once it cancels the member's trips and seats that have not started, their pending requests, open pins and repeating trips, signs them out and records an audit row; a trip in progress is kept until it is over. The account is then _scheduled_, due ten days after the request: it can start nothing (refusal `account_inactive`, reason `deletion_scheduled`), it has no staff powers, and the last admin who can act cannot request it (`last_admin`). Suspended and banned members can request it too. No screen calls it: the Privacy centre shows a "Delete my account" row, but there is no deletion page. The design is 08 §20.11 (deletion can always be started; what is open is settled first; some records are kept pseudonymised). The web deletion page is not built either. The store-compliance texts ([Annex F](annex-f-store-compliance.md)) are not written yet.
 
-Decided by the project owner on Wed 23 Dec 2026, **not built** (B43): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec). The record of failed exports: records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows). Where [design 03 §3.18](../design/03-domain-logic.md) differs (for example, a wallet balance blocks there), the newer decision applies and the design is still to be updated.
+Decided by the project owner on Wed 23 Dec 2026 (the request follows this; the goodbye message, the completion by day 10 and the keeping of a dispute without the name are not built): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec). The record of failed exports: records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows). Where [design 03 §3.18](../design/03-domain-logic.md) differs (for example, a wallet balance blocks there), the newer decision applies and the design is still to be updated.
 
 TODO(docs): the deletion flow as built, with PT-PRIV-02 (B43).
 

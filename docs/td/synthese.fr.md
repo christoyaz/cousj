@@ -1,6 +1,6 @@
 # Synthèse
 
-> Documentation technique (TD) de CoUSJ, rédigée en anglais. Cette synthèse sera finalisée à l'étape B105 et vérifiée par rapport au document terminé lors de la validation (design 09 §9.4). Première rédaction le jeudi 17 décembre 2026 d'après les documents de conception ; mise à jour le mercredi 23 décembre 2026 d'après les chapitres du TD et `main` (21bf842). Elle décrit ce qui est conçu, et dit pour chaque point si c'est déjà construit ou encore prévu.
+> Documentation technique (TD) de CoUSJ, rédigée en anglais. Cette synthèse sera finalisée à l'étape B105 et vérifiée par rapport au document terminé lors de la validation (design 09 §9.4). Première rédaction le jeudi 17 décembre 2026 d'après les documents de conception ; mise à jour le mercredi 23 décembre 2026 d'après les chapitres du TD et `main` (c746a93). Elle décrit ce qui est conçu, et dit pour chaque point si c'est déjà construit ou encore prévu.
 
 ## À quoi sert CoUSJ
 
@@ -51,7 +51,7 @@ Chaque option est derrière un interrupteur (`features.*`), désactivé tant que
 
 ## Où en est le projet
 
-Au mercredi 23 décembre 2026, les chapitres 01 à 17 du TD sont rédigés en première version d'après `main` (21bf842) ; ils seront revérifiés à B105. Selon `docs/steps.md`, qui retarde sur le code, 32 lignes sont terminées, 39 en cours et 85 prévues.
+Au mercredi 23 décembre 2026, les chapitres 01 à 17 du TD sont rédigés en première version d'après `main` (c746a93) ; ils seront revérifiés à B105. Selon `docs/steps.md`, qui retarde sur le code, 32 lignes sont terminées, 39 en cours et 85 prévues.
 
 | Domaine           | État sur `main`                                                                                                                                                                                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -59,10 +59,10 @@ Au mercredi 23 décembre 2026, les chapitres 01 à 17 du TD sont rédigés en pr
 | Connexion         | Application : écrans construits, Keycloak remplaçant le compte USJ. Console : pages de connexion et de retour construites ; les pages du second facteur et de refus d'accès manquent, donc la connexion à la console ne peut pas encore aboutir tant que le second facteur est exigé |
 | Itinéraires       | L'outil de construction du graphe et le service OSRM sont prêts, mais désactivés : la préproduction estime les trajets à vol d'oiseau                                                                                                                                                |
 | Trajets répétés   | La page du trajet indique les jours de la semaine ; les réservations hebdomadaires ne sont pas construites                                                                                                                                                                           |
-| Vie privée        | Consentements et export construits ; la suppression du compte et la plupart des purges ne le sont pas                                                                                                                                                                                |
+| Vie privée        | Consentements et export construits ; la suppression du compte ne l'est qu'en partie (la demande existe dans la base, pas son achèvement ni l'écran) et la plupart des purges ne le sont pas                                                                                          |
 | Options X1 à X7   | Non activées                                                                                                                                                                                                                                                                         |
 | Hébergement       | Préproduction sur une machine d'essai ; la production n'est pas déployée                                                                                                                                                                                                             |
 
-**Décidé le 23 décembre, pas encore construit :** à la suppression d'un compte, les places et trajets sont annulés et le membre déconnecté aussitôt ; un conducteur en plein trajet peut le terminer ; un message d'au revoir s'affiche, sans e-mail ; la suppression est achevée au plus tard au dixième jour ; un litige ouvert est conservé sans le nom ; un solde du portefeuille de test ne bloque pas. Les traces des exports échoués seront conservées 30 jours.
+**Décidé le 23 décembre (seule la demande est construite) :** à la suppression d'un compte, les places et trajets sont annulés et le membre déconnecté aussitôt ; un conducteur en plein trajet peut le terminer ; un message d'au revoir s'affiche, sans e-mail ; la suppression est achevée au plus tard au dixième jour ; un litige ouvert est conservé sans le nom ; un solde du portefeuille de test ne bloque pas. Les traces des exports échoués seront conservées 30 jours.
 
 Cette synthèse ne revendique aucun comportement sur un appareil réel ni sur iOS (aucun Mac n'est disponible). Le brief précise que l'USJ valide la sécurité de la solution avant toute mise en production. Pour le détail, voir les chapitres du TD.

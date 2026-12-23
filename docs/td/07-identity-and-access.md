@@ -1,7 +1,7 @@
 # 07 · Identity and access
 
 > Sources: design 08 §5–§6, design 01 §8. Written at: B51 (core), B105 (complete).
-> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 ## Identity providers
 
@@ -39,7 +39,7 @@ The token carries `app_status` and `app_priv` for the user interface only. Funct
 
 - Refresh tokens rotate; a session ends after 30 days (`GOTRUE_SESSIONS_TIMEBOX=720h` on staging, and rule C5 in the token hook).
 - Only a real provider sign-in records an "SSO time" (`private.session_sso`). `private.assert_recent_sso` reads it: 8 hours for every staff call; a short window (`wallet.step_up_max_age`, or 10 minutes for sanctions) for role changes and sanctions.
-- A blocked member, a suspension or a ban takes effect at once because every call re-checks the tables (`private.assert_active_member`).
+- A blocked member, a suspension or a ban takes effect at once because every call re-checks the tables (`private.assert_active_member`, which also refuses a scheduled deletion).
 
 ## Authorisation model
 
@@ -62,8 +62,10 @@ The server side is built (`require_staff`, `admin_whoami`, `admin_session_start`
 | `/login` (`pages/login/LoginPage.tsx`)                        | one "Sign in with your USJ account" button; the provider comes from `get_public_config()`; `?reason=` shows one of four fixed sentences                                                        |
 | `/auth/callback` (`pages/auth-callback/AuthCallbackPage.tsx`) | removes the code from the address bar, exchanges it once, clears the PKCE verifiers, then goes to the Overview, `/no-access` or `/mfa`; a caller without staff access is signed out of the tab |
 
-**Not built yet (step B19):** the `/mfa` and `/no-access` pages, so both of those destinations show "Page not found"; a route guard; sign-out and the staff name in the shell; the session timeouts. A second factor is required by default and no page can enrol or check one, so a staff member cannot finish signing in through the console unless the database setting `app.staff_mfa_required` is `off`. MFA enrolment is also off in the local configuration (`supabase/config.toml`, `[auth.mfa.totp]`). The pages have component tests; no sign-in from a browser against a running stack is recorded.
+`/no-access` (`pages/no-access/NoAccessPage.tsx`) shows one of two fixed sentences (not staff, or a restricted account) and a Sign out button.
 
-TODO(docs): the MFA enrolment, no-access page and timeouts as built, B19.
+**Not built yet (step B19):** the `/mfa` page, so that destination shows "Page not found"; a route guard; sign-out and the staff name in the shell; the session timeouts. A second factor is required by default and no page can enrol or check one, so a staff member cannot finish signing in through the console unless the database setting `app.staff_mfa_required` is `off`. MFA enrolment is also off in the local configuration (`supabase/config.toml`, `[auth.mfa.totp]`). The pages have component tests; no sign-in from a browser against a running stack is recorded.
 
-Account deletion is **not built yet** (step B43): the `deleting` state is enforced, but no member call requests it. Decided by the project owner on Wed 23 Dec 2026, **not built** (B43): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec).
+TODO(docs): the MFA enrolment and timeouts as built, B19.
+
+The database part of the request is built (`request_account_deletion`, `get_deletion_blockers`, `supabase/migrations/20261222410000_b43_account_deletion_request.sql`); the completion (day-10 job, account erasure, Edge Function, app screens) is **not built** (step B43). A request needs a sign-in no older than 10 minutes. At once it cancels the member's trips and seats that have not started, their pending requests, open pins and repeating trips, signs them out and records an audit row; a trip in progress is kept until it is over. The account is then _scheduled_, due ten days after the request: it can start nothing (refusal `account_inactive`, reason `deletion_scheduled`), it has no staff powers, and the last admin who can act cannot request it (`last_admin`). Suspended and banned members can request it too. The app has no screen that calls it yet. The `deleting` state is kept for the moment of completion. Decided by the project owner on Wed 23 Dec 2026, **not built** (B43): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec).

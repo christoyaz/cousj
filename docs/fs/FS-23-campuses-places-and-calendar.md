@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at 21bf842.
+Drafted Wed 23 Dec 2026 from main at c746a93.
 
 - Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
 - Reading needs `moderator`; changing campuses and places needs `admin`.
@@ -31,7 +31,7 @@ Drafted Wed 23 Dec 2026 from main at 21bf842.
 
 <!-- hand:flows -->
 
-Built in the database only:
+Built in the database, with a read-only campus list in the console (`/campuses`, `pages/campuses/CampusesPage.tsx`: code, names, open or closed, the four counts and whether the area is an outline or a circle):
 
 1. List campuses with counts of trips in 7 days, active series, open pins and gates (`admin_list_campuses`).
 2. Create a campus (always closed), edit it, open or close it (`admin_upsert_campus`).
@@ -39,12 +39,12 @@ Built in the database only:
 
 Not built yet:
 
-- The console pages C07 (campuses and places) and C08 (calendar): no route in `apps/console/src/router.tsx` (B44).
+- The edit form on C07, its places part, and page C08 (calendar): not in `apps/console/src/router.tsx` (B44).
 - Any staff function to add, confirm or edit holidays (B44).
 - The `trip.holiday_prompt` notification is in the catalogue and nothing emits it. Repeating trips do skip holidays when they are created from a series (`private.is_holiday`).
 - The mobile app watches a 300 m circle for arrival, not the campus outline ([FS-14](FS-14-trip-day.md)).
 
-TODO(docs): the C07 and C08 page flows, B44.
+TODO(docs): the C07 edit and places flows and the C08 page flows, B44.
 
 <!-- /hand:flows -->
 

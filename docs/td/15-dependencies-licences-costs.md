@@ -1,6 +1,6 @@
 # 15 · Dependencies, licences and costs
 
-> Sources: design 01 §3.1, §17; generated (the licence report, 09 §9.3). Written at: B51 (the licence and openness register), B105 (complete); a PR that adds a dependency updates it (09 §3.6). Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Sources: design 01 §3.1, §17; generated (the licence report, 09 §9.3). Written at: B51 (the licence and openness register), B105 (complete); a PR that adds a dependency updates it (09 §3.6). Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 This chapter lists what main uses. The design's register ([01 §3.1](../design/01-architecture.md)) adds the reasons for each choice and the planned items; versions here are the ones pinned on main. PostgreSQL requirements are in [chapter 04](04-data-model.md).
 

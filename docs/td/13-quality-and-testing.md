@@ -1,6 +1,6 @@
 # 13 · Quality and testing
 
-> Sources: design 09 §4, §5.10, the CI artifacts, B101. Written at: B02a (the first CI measurements), B51 (core), B101 (the load test), B102 (the accessibility results table), B105 (complete). This chapter is the TD's CI chapter that 09 §5.10 names: the CI minutes measured at B02, B06 and B21 are recorded here. Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Sources: design 09 §4, §5.10, the CI artifacts, B101. Written at: B02a (the first CI measurements), B51 (core), B101 (the load test), B102 (the accessibility results table), B105 (complete). This chapter is the TD's CI chapter that 09 §5.10 names: the CI minutes measured at B02, B06 and B21 are recorded here. Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 ## Strategy
 
@@ -17,7 +17,7 @@ File counts were taken with `git ls-files` on 23 Dec 2026. They count files, not
 | ------------------------------------------------------- | ---------------------------------- | ------------------------------- | --------------------------------------------------------------------------------- |
 | Database: structure, row-level security, every function | pgTAP                              | `supabase/tests/`               | 324 `*.test.sql`                                                                  |
 | Mobile app                                              | Jest, React Native Testing Library | `apps/mobile`                   | 303                                                                               |
-| Console                                                 | Vitest                             | `apps/console`                  | 47 unit files; Playwright specs in `apps/console/e2e`                             |
+| Console                                                 | Vitest                             | `apps/console`                  | 49 unit files; Playwright specs in `apps/console/e2e`                             |
 | Shared packages                                         | Vitest                             | `packages/*`                    | 101                                                                               |
 | Checks, scripts, CI tools                               | Vitest                             | `tools/`, `infra/`, `security/` | 107 (10 of them integration tests, `*.int.test.ts`)                               |
 | Edge Functions                                          | Deno                               | `supabase/functions`            | 24                                                                                |

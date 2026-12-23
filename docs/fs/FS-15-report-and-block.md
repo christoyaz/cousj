@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at 21bf842.
+Drafted Wed 23 Dec 2026 from main at c746a93.
 
 - A member who finished first run and is active or suspended can report; blocking needs an active account.
 - The other member must be someone the caller has met: a ride request or a conversation between the two. A banned or deleting member is out.

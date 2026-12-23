@@ -1,6 +1,6 @@
 # App. · RCM, ADR index, glossary and configuration reference
 
-> Sources: generated (the RCM from `docs/rcm.yaml`; the configuration reference from `tools/docs/config.ts`, 09 §9.3); `docs/adr/`; the glossary is hand-written. Written at: B105 (the FR/EN glossary; the configuration reference current as the annex); `pnpm docs:gen` refreshes the generated parts. Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Sources: generated (the RCM from `docs/rcm.yaml`; the configuration reference from `tools/docs/config.ts`, 09 §9.3); `docs/adr/`; the glossary is hand-written. Written at: B105 (the FR/EN glossary; the configuration reference current as the annex); `pnpm docs:gen` refreshes the generated parts. Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 ## A · Requirements coverage matrix (RCM)
 

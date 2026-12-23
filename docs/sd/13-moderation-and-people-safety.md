@@ -2,21 +2,21 @@
 
 > Sources: 08 §24 (chapter 13); 08 §9, §12, §13. Written at: B51 (core), the extras' parts at their mini-gates, B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 This chapter covers what a member can do about another member, what staff can do, and what is kept. Design: [08 §9, §12, §13](../design/08-security-privacy.md) and [06 §9](../design/06-admin-console.md).
 
 ## Status in brief
 
-| Area                                                 | State on `main`                                                                                                                                                                                                            |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Report, block, charter, chat term filter             | Built (database and app)                                                                                                                                                                                                   |
-| Staff report queue, triage, warn, suspend, ban, lift | Built (database and console pages). The console has sign-in and callback pages; the MFA and no-access pages are **not built** (B19), so with the second factor required staff cannot yet use a deployed console end to end |
-| Contests (no-show and late-arrival marks)            | Built                                                                                                                                                                                                                      |
-| Ratings (X4)                                         | **Not built**                                                                                                                                                                                                              |
-| Urgence screen (X5)                                  | **Not built**; `features.urgence` is off                                                                                                                                                                                   |
-| Escalation to USJ's harassment procedure             | **Not built** and not written; an in-console "escalate" only moves a report to administrators                                                                                                                              |
-| Retention of reports, sanctions and chats            | **Not built** (B43)                                                                                                                                                                                                        |
+| Area                                                 | State on `main`                                                                                                                                                                                                       |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Report, block, charter, chat term filter             | Built (database and app)                                                                                                                                                                                              |
+| Staff report queue, triage, warn, suspend, ban, lift | Built (database and console pages). The console has sign-in, callback and no-access pages; the MFA page is **not built** (B19), so with the second factor required staff cannot yet use a deployed console end to end |
+| Contests (no-show and late-arrival marks)            | Built                                                                                                                                                                                                                 |
+| Ratings (X4)                                         | **Not built**                                                                                                                                                                                                         |
+| Urgence screen (X5)                                  | **Not built**; `features.urgence` is off                                                                                                                                                                              |
+| Escalation to USJ's harassment procedure             | **Not built** and not written; an in-console "escalate" only moves a report to administrators                                                                                                                         |
+| Retention of reports, sanctions and chats            | **Not built** (B43)                                                                                                                                                                                                   |
 
 None of this has a device or staging run recorded here; the proofs are database, component and console tests.
 

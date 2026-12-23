@@ -1,7 +1,7 @@
 # 09 · Mobile security
 
 > Sources: 08 §24 (chapter 9); 08 §16. Written at: B51 (core), B106 (complete).
-> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 The target is MASVS 2.1, level MAS-L1. **This is not yet verified:** no MobSF scan and none of the on-device tests (PT-MOB, PT-DL) have been run. The checks below are on source, configuration and unit tests. iOS behaviour is not verified.
 
@@ -14,7 +14,7 @@ The target is MASVS 2.1, level MAS-L1. **This is not yet verified:** no MobSF sc
 | CRYPTO-1, 2        | Platform cryptography through `expo-crypto`; no app-held server secret                                                  | Bundle search (PT-MOB-02)                                                                                     |
 | AUTH-1             | Code flow with PKCE (S256) in the system browser; the server decides every permission                                   | PT-AUTH-04 on a device                                                                                        |
 | AUTH-2             | Not used: no local biometric lock                                                                                       | n/a                                                                                                           |
-| AUTH-3             | Recent sign-in required for staff functions (`private.require_staff`)                                                   | Member step-up before deletion (B43)                                                                          |
+| AUTH-3             | Recent sign-in required for staff functions (`private.require_staff`)                                                   | The deletion request has it in the database; no screen yet (B43)                                              |
 | NETWORK-1          | No cleartext in staging and production; no custom trust configuration there                                             | testssl, MobSF                                                                                                |
 | NETWORK-2          | Certificate pinning not done, with reasons ([chapter 7](07-communications-storage-and-secrets.md))                      | n/a                                                                                                           |
 | PLATFORM-1         | Deep links validated ([chapter 8](08-application-security.md))                                                          | Exported components are not checked by a guard; PT-DL-01                                                      |
@@ -26,7 +26,7 @@ The target is MASVS 2.1, level MAS-L1. **This is not yet verified:** no MobSF sc
 | CODE-4             | zod parsing, function checks and constraints                                                                            |                                                                                                               |
 | PRIVACY-1          | Foreground location only, asked in context; a refused permission leaves the map usable                                  | Device "location denied" run                                                                                  |
 | PRIVACY-2          | No tracking or analytics library; iOS manifest declares no tracking                                                     | MobSF tracker section                                                                                         |
-| PRIVACY-3, 4       | Privacy centre, consents, export                                                                                        | Privacy notice, store labels, deletion (B43)                                                                  |
+| PRIVACY-3, 4       | Privacy centre, consents, export                                                                                        | Privacy notice, store labels, deletion completion and screen (B43)                                            |
 | Resilience (MAS-R) | Not targeted: no root or jailbreak detection ([chapter 7](07-communications-storage-and-secrets.md))                    | n/a                                                                                                           |
 
 ## Permissions

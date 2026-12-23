@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (chapter 14); 08 §18. Written at: B51 (core), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 Design: [08 §18](../design/08-security-privacy.md) and [09](../design/09-engineering-workflow.md).
 

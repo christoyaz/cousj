@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (annexes). Written at: B106 (every chapter and annex; `BUILD-STEPS.md` B106).
 >
-> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 | Term               | Meaning                                                                                      |
 | ------------------ | -------------------------------------------------------------------------------------------- |

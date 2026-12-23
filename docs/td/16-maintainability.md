@@ -1,6 +1,6 @@
 # 16 · Maintainability
 
-> Sources: design 09 §2, §6. Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Sources: design 09 §2, §6. Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 ## Where things are
 
@@ -36,7 +36,7 @@ A campus is a row of `public.campuses`. The app reads the list from the server, 
 | Gate places     | `admin_upsert_place` with kind `campus_gate`, within 1,000 m of the campus point; `admin_set_place_active` closes one ([`20261222250000_c07_admin_places.sql`](../../supabase/migrations/20261222250000_c07_admin_places.sql))         |
 | Campus holidays | rows of `public.holidays` with the campus id. **No admin function yet** (step B44): use a new migration                                                                                                                                |
 
-Each function needs an admin with multi-factor sign-in and a reason, and writes an audit row. **The console pages for campuses and places are not built yet**; until then the call is made through the API. The nine campuses and the 2026-27 calendar are loaded by [`20261222160000_b23_reference_rows.sql`](../../supabase/migrations/20261222160000_b23_reference_rows.sql), which never overwrites an existing row. No gate place is loaded, since none is confirmed.
+Each function needs an admin with multi-factor sign-in and a reason, and writes an audit row. **The console only lists campuses (`/campuses`); it has no form to change them and no places page yet**, so until then the call is made through the API. The nine campuses and the 2026-27 calendar are loaded by [`20261222160000_b23_reference_rows.sql`](../../supabase/migrations/20261222160000_b23_reference_rows.sql), which never overwrites an existing row. No gate place is loaded, since none is confirmed.
 
 A campus outside the map data's area would also need new tiles and a new routing graph.
 

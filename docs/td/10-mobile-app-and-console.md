@@ -1,7 +1,7 @@
 # 10 · The mobile app and the console
 
 > Sources: design 05, design 06. Written at: B51 (core), B105 (complete).
-> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
 ## Mobile app
 
@@ -82,6 +82,6 @@ A static single-page app (`apps/console/`): React, Vite, react-router, TanStack 
 
 `/login` and `/auth/callback` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
 
-Not built yet: MFA and no-access pages, sign-out and the test-mode banner in the shell (step B19); a campuses and places page (step B44: the `admin_*` calls exist); an audit log page (step B20). See [chapter 07](07-identity-and-access.md).
+Not built yet: the MFA page, sign-out and the test-mode banner in the shell (step B19); the editing part of the campuses page and the places page (step B44: `/campuses` only lists today, and the `admin_*` calls exist); an audit log page (step B20). See [chapter 07](07-identity-and-access.md).
 
 Tests: Vitest component tests, and Playwright with axe against a fake staff API (`apps/console/e2e/`), run in CI.
