@@ -16,7 +16,7 @@
    or any other address is refused (a spelling that the URL parser turns into an allowed origin, such as a decimal
    loopback address, is the allowed origin). The k6 script carries a pattern that accepts those same origins and
    refuses by itself; a test checks that every origin the guard hands over passes it. The script follows no redirect
-   (`redirects: 0`) and fails the run when a request does not answer 200, so a redirect can neither leave our hosts
+   (`redirects: 0`) and fails the run when fewer than 99.5 % of its checks (the answer is 200) pass, so a redirect can neither leave our hosts
    with the key nor pass as a success.
    2a. **No vendor report.** The runner passes `--no-usage-report`: k6's anonymous usage report would contact Grafana on
    every run, and CLAUDE.md counts a vendor's report as contacting someone. The first two local runs of the cloud

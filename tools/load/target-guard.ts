@@ -14,7 +14,7 @@ const LOCAL_HOSTS: readonly string[] = ['127.0.0.1', 'localhost', '[::1]'];
 
 /**
  * What the k6 script accepts as BASE_URL, with no flag to open it: the local stack over HTTP or the staging API
- * over HTTPS, an origin only. Narrower than the guard on purpose (the script only needs the API).
+ * over HTTPS, an origin only: the same origins as the guard accepts (a test checks that every one the guard hands over passes).
  */
 export const K6_ALLOWED_TARGET =
   /^(?:http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}|https:\/\/(?:api\.)?cousj-staging\.duckdns\.org)$/;
