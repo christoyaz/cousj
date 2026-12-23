@@ -33,9 +33,12 @@ for (const [app, ...command] of RUNS) {
   const read = readdirSync(folder).map(
     (name) => JSON.parse(readFileSync(join(folder, name), 'utf8')) as Harvest,
   );
-  // An app that wrote nothing was not checked: a clean report would say nothing about it.
-  if (read.length === 0) lostApp = true;
-  const texts = read.reduce((sum, harvest) => sum + harvest.texts.length, 0);
+  // An app that gave no text was not checked: a clean report would say nothing about it. The harvest's own
+  // tests always write some, so they do not count.
+  const texts = read
+    .filter((harvest) => !harvest.file.includes('pseudo-harvest'))
+    .reduce((sum, harvest) => sum + harvest.texts.length, 0);
+  if (texts === 0) lostApp = true;
   console.log(`pseudo:check: ${app}: ${String(read.length)} test files, ${String(texts)} texts`);
   harvests.push(...read);
 }

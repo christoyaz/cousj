@@ -44,6 +44,8 @@ export function sourceStrings(sources: Map<string, string>): Map<string, string[
   return found;
 }
 
+const KEY_SHAPED = /(?<![\w@./-])[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_]+)+(?![\w@/-])/g;
+
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** One pattern per catalogue text. A text of placeholders only is left out: it would match anything. */
@@ -83,6 +85,16 @@ export function analyze(
       // An exact catalogue value is the catalogue's. A text written whole in the source is not, even when a
       // broad template (`{{campus}} to {{place}}`) fits it. Then the templates explain the rest.
       const exact = known.find(({ key }) => catalogue[key] === text);
+      // A dotted word, alone or inside a line, is a key shown raw when the catalogue has it, or when its
+      // first part is one the catalogue uses (not a host name) and the tests do not hold it as data.
+      for (const [word] of exact === undefined ? text.matchAll(KEY_SHAPED) : []) {
+        const root = `${word.split('.')[0] ?? ''}.`;
+        const data = new RegExp(`(?<![\\w.])${escape(word)}(?![\\w.])`).test(fixtures);
+        const lost = !data && Object.keys(catalogue).some((key) => key.startsWith(root));
+        if (catalogue[word] !== undefined || lost) {
+          missingKeys.set(`${screen}\n${word}`, { screen, text: word });
+        }
+      }
       // One lower-case word is a route stub or an id, not a label.
       const written = /[A-Z ]/.test(text) && literals.has(text);
       const match =
@@ -93,19 +105,8 @@ export function analyze(
           const longer = pseudoLocalize(text).length;
           mayBeCut.set(cut, { key: match.key, screen, text, longer });
         }
-        continue;
-      }
-      if (written) hardCoded.set(id, { screen, text });
-      // A dotted word, alone or inside a line, is a key when its first part is one the catalogue uses
-      // (not a host name) and the tests do not hold it as data.
-      for (const [word] of text.matchAll(
-        /(?<![\w@./-])[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_]+)+(?![\w@/-])/g,
-      )) {
-        const root = `${word.split('.')[0] ?? ''}.`;
-        const inCatalogue = Object.keys(catalogue).some((key) => key.startsWith(root));
-        if (inCatalogue && !fixtures.includes(word)) {
-          missingKeys.set(`${screen}\n${word}`, { screen, text: word });
-        }
+      } else if (written) {
+        hardCoded.set(id, { screen, text });
       }
     }
   }

@@ -16,21 +16,33 @@ function add(text: unknown, clip = false): void {
   seen.set(`${String(clip)}${text}`, clip ? { text, clip } : { text });
 }
 
-/** The line the children write (`{name} · {time}` is one line), and the elements under a line limit. */
+/** The lines the children write (`{name} · {time}` is one; an element ends a line), and under a limit. */
 function line(children: unknown, clip: boolean): void {
-  const parts = [children].flat();
-  add(parts.filter((part) => typeof part === 'string' || typeof part === 'number').join(''), clip);
-  if (!clip) return;
-  for (const part of parts) {
-    const props = (part as { props?: Props } | null)?.props;
-    if (props) line(props['children'], clip);
+  let run = '';
+  for (const part of [children].flat()) {
+    if (typeof part === 'string' || typeof part === 'number') {
+      run += String(part);
+      continue;
+    }
+    if (part === null || part === undefined || typeof part === 'boolean') continue;
+    add(run, clip);
+    run = '';
+    const props = (part as { props?: Props }).props;
+    if (clip && props) line(props['children'], clip);
   }
+  add(run, clip);
 }
 
 export function record(props: Props): void {
   if (!props) return;
   for (const name of NAMES) add(props[name]);
-  line(props['children'], typeof props['numberOfLines'] === 'number');
+  // A library that builds its own elements (Paper) still gets its words as these props.
+  add(props['label']);
+  add(props['description']);
+  const buttons = props['buttons'];
+  if (Array.isArray(buttons)) for (const button of buttons) add((button as Props)?.['label']);
+  // `numberOfLines={0}` is no limit.
+  line(props['children'], Number(props['numberOfLines']) > 0);
 }
 
 export const collected = (): { text: string; clip?: boolean }[] => [...seen.values()];
