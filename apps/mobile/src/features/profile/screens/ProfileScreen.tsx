@@ -12,6 +12,7 @@ import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, Avatar, ListRow, VerifiedBadge } from '../../../ui';
+import { OfflineNotice } from '../../connection';
 
 export type ProfileDestination =
   | 'editProfile'
@@ -74,6 +75,7 @@ export function ProfileScreen({
       style={{ backgroundColor: theme.colors.surface }}
       contentContainerStyle={{ paddingBottom: theme.space['6'] }}
     >
+      <OfflineNotice />
       <View
         style={{
           alignItems: 'center',
