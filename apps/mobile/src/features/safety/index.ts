@@ -14,7 +14,9 @@ export {
   type MyReportsScreenProps,
   type MyReportsState,
 } from './screens/MyReportsScreen';
+export { BlockedMembersRoute } from './screens/BlockedMembersRoute';
 export { BlockRoute } from './screens/BlockRoute';
+export { MyReportsRoute } from './screens/MyReportsRoute';
 export { ReportRoute } from './screens/ReportRoute';
 export { useReportMember, type ReportFrom, type ReportOutcome } from './useReportMember';
 export type {

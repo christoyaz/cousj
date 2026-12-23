@@ -45,7 +45,7 @@ describe('BlockedMembersScreen (M63b)', () => {
   });
 
   it('unblocking one row makes that button busy and leaves the other usable', async () => {
-    const p = props(ready, { unblockingId: 'u1' });
+    const p = props(ready, { unblockingIds: ['u1'] });
     await renderWithI18n(<BlockedMembersScreen {...p} />);
     const karim = screen.getByRole('button', { name: 'Unblock Karim Haddad' });
     expect(karim).toBeBusy();

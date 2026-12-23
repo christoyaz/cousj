@@ -19,8 +19,12 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { read, repoRoot } from './lib/repo.ts';
+
+// Every test of this file starts shell scripts (deploy.sh mapdata), so each gets 30 s, not Vitest's 5 s: CI's unit job failed on
+// 22 Dec when one took over 5 s on a loaded runner. Only the limit grows; no assertion, wait or retry is added.
+vi.setConfig({ testTimeout: 30_000 });
 
 const DEPLOY = join(repoRoot, 'infra/scripts/deploy.sh');
 const DATE = '20261217';

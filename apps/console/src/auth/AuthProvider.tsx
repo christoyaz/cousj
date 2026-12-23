@@ -1,0 +1,208 @@
+// The console's AuthProvider (design 06 §4.2, §4.3, §4.4; R-5; 08 §5.7). It sits outside the router, holds the
+// sign-in's moving parts and gives the pages four calls: signIn (PKCE, at the IdP the build's public config
+// names), completeSignIn (the callback's code exchange), startStaffSession (whoami, then the audited session
+// start) and endLocal (this tab's sign-out). The session itself stays inside supabase-js, in memory through
+// consoleAuthStorage; what the provider keeps for the pages is only the staff member's own whoami answer and
+// the start time of the staff session. The provider's tokens are never read here: completeSignIn drops the
+// exchange's answer, and the auth listener reads only the event's name, never its session. Nothing is logged.
+import {
+  adminSessionStart,
+  adminWhoami,
+  type SessionStartClient,
+  type StaffWhoami,
+  type WhoamiClient,
+} from '@cousj/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { ConsoleClient } from '../api/client';
+import type { ConsoleAuthStorage } from './consoleAuthStorage';
+
+/** The part of the console's client the provider uses. */
+export interface AuthClient {
+  rpc: WhoamiClient['rpc'] & SessionStartClient['rpc'];
+  auth: Pick<
+    ConsoleClient['auth'],
+    'signInWithOAuth' | 'exchangeCodeForSession' | 'signOut' | 'onAuthStateChange'
+  >;
+}
+
+/** The IdPs `auth.provider` may name (design 01 class C4). */
+export type SignInProvider = 'keycloak' | 'azure';
+
+/** The callback's code exchange: a session, the verifier gone (another tab), or any other failure. */
+export type ExchangeOutcome = 'signed_in' | 'verifier_missing' | 'failed';
+
+/** Where 06 §4.2 step 5 sends the member: the Overview, /no-access (two causes), /mfa, or a failed sign-in. */
+export type StaffOutcome = 'ready' | 'not_staff' | 'restricted' | 'mfa_required' | 'failed';
+
+export interface AuthContextValue {
+  /** Starts the sign-in; the browser leaves for the IdP. False when it could not start. */
+  signIn: (provider: SignInProvider) => Promise<boolean>;
+  /** Finishes the callback: no code means the IdP sent an error. The PKCE verifiers are cleared whatever happens. */
+  completeSignIn: (code: string | null) => Promise<ExchangeOutcome>;
+  /**
+   * whoami, then (when the member is active staff who passed MFA) the audited session start. For `not_staff` and
+   * `restricted` the caller signs this tab out (06 §4.2 step 5); a call that a sign-out overtook returns `failed`.
+   */
+  startStaffSession: () => Promise<StaffOutcome>;
+  /** This tab's sign-out: the session, the verifiers, the query cache and who they were. */
+  endLocal: () => Promise<void>;
+  /** The staff member's whoami, once known and not refused. */
+  staff: StaffWhoami | null;
+  /** When the staff session started on the server (06 §4.4's absolute lifetime). */
+  startedAt: string | null;
+}
+
+export const AuthContext = createContext<AuthContextValue | null>(null);
+
+/** The limit of each staff call; the app's boot read has the same (public-config.ts). */
+export const STAFF_CALL_TIMEOUT_MS = 10_000;
+
+const SCOPES = 'openid profile email';
+const VERIFIER_MISSING = 'AuthPKCECodeVerifierMissingError';
+
+async function within<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const limit = new AbortController();
+  const timer = setTimeout(() => {
+    limit.abort();
+  }, STAFF_CALL_TIMEOUT_MS);
+  try {
+    return await run(limit.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function AuthProvider({
+  client,
+  storage,
+  children,
+}: {
+  client: AuthClient;
+  storage: ConsoleAuthStorage;
+  children: ReactNode;
+}) {
+  const queryClient = useQueryClient();
+  const [staff, setStaff] = useState<StaffWhoami | null>(null);
+  const [startedAt, setStartedAt] = useState<string | null>(null);
+  // Bumped by every sign-out and every new staff call: a staff call that finishes after that is stale and
+  // keeps nothing, so a late answer never brings back a member who has signed out.
+  const generation = useRef(0);
+
+  useEffect(() => {
+    // Only the event's name is read: its session carries the provider's tokens too (06 §4.3).
+    const { data } = client.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        generation.current += 1;
+        setStaff(null);
+        setStartedAt(null);
+      }
+    });
+    return () => {
+      data.subscription.unsubscribe();
+    };
+  }, [client]);
+
+  const signIn = useCallback(
+    async (provider: SignInProvider) => {
+      try {
+        const { error } = await client.auth.signInWithOAuth({
+          provider,
+          options: { redirectTo: `${window.location.origin}/auth/callback`, scopes: SCOPES },
+        });
+        if (error === null) return true;
+      } catch {
+        // Treated as a refusal below.
+      }
+      // supabase-js may have written a verifier before it failed: nothing waits for a callback here.
+      storage.clearVerifiers();
+      return false;
+    },
+    [client, storage],
+  );
+
+  const completeSignIn = useCallback(
+    async (code: string | null): Promise<ExchangeOutcome> => {
+      try {
+        if (code === null) return 'failed';
+        // The answer is not read: its session holds the provider's tokens (08 §5.7).
+        const { error } = await client.auth.exchangeCodeForSession(code);
+        if (error === null) return 'signed_in';
+        return error.name === VERIFIER_MISSING ? 'verifier_missing' : 'failed';
+      } catch {
+        return 'failed';
+      } finally {
+        storage.clearVerifiers();
+      }
+    },
+    [client, storage],
+  );
+
+  const startStaffSession = useCallback(async (): Promise<StaffOutcome> => {
+    const mine = ++generation.current;
+    const stale = () => mine !== generation.current;
+    setStaff(null);
+    setStartedAt(null);
+    try {
+      const who = await within((signal) => adminWhoami(client, signal));
+      if (stale() || who.error !== null) return 'failed';
+      const me = who.data;
+      if (me.roles.length === 0) return 'not_staff';
+      if (me.accountStatus !== 'active') return 'restricted';
+      if (me.mfa.required && me.aal === 'aal1') {
+        setStaff(me);
+        return 'mfa_required';
+      }
+      const started = await within((signal) => adminSessionStart(client, signal));
+      if (stale()) return 'failed';
+      if (started.error !== null) {
+        // The server decides: a factor removed since whoami, or a role lost.
+        if (started.error.code === 'mfa_required') {
+          setStaff(me);
+          return 'mfa_required';
+        }
+        return started.error.code === 'forbidden' ? 'not_staff' : 'failed';
+      }
+      setStaff(me);
+      setStartedAt(started.data.startedAt);
+      return 'ready';
+    } catch {
+      return 'failed';
+    }
+  }, [client]);
+
+  const endLocal = useCallback(async () => {
+    generation.current += 1;
+    try {
+      await client.auth.signOut({ scope: 'local' });
+    } catch {
+      // The tab forgets the session below whatever the server said.
+    } finally {
+      storage.clearVerifiers();
+      queryClient.clear();
+      setStaff(null);
+      setStartedAt(null);
+    }
+  }, [client, storage, queryClient]);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({ signIn, completeSignIn, startStaffSession, endLocal, staff, startedAt }),
+    [signIn, completeSignIn, startStaffSession, endLocal, staff, startedAt],
+  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const value = useContext(AuthContext);
+  if (value === null) throw new Error('useAuth needs an AuthProvider');
+  return value;
+}

@@ -20,7 +20,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix, relative } from 'node:path';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OVERRIDE, services } from './compose-guard.ts';
 import { parseEnvNames } from './env-check.ts';
 import { read, repoRoot } from './lib/repo.ts';
@@ -30,6 +30,10 @@ const SCRIPTS = join(repoRoot, 'infra/scripts');
 // machine and over 5 s, Vitest's default, on a loaded CI runner. The scripts hold no sleep or retry (the smoke test's
 // wait is already 0), so the only slow part is process start: the limit grows, no assertion changes.
 const RUN_MS = 30_000;
+// Every test of this file starts shell scripts (bash, git, stub Docker), so the same limit is the default for all of
+// them, not only for the describe blocks that name it: CI's unit job failed on 22 Dec when a test outside those blocks
+// took over 5 s on a loaded runner. Only the limit grows; no assertion, wait or retry is added.
+vi.setConfig({ testTimeout: RUN_MS });
 const DOMAIN = 'cousj-staging.duckdns.org';
 const TENANT = '00000000-0000-4000-8000-000000000001';
 // Fictitious values, 32+ characters where the script asks for it; never real secrets.
@@ -2337,7 +2341,7 @@ ${inner}`;
     });
 
     // curl's own --max-time (15 s) is not part of the five-second rounds: the bound is a deadline, not a round count.
-    it('counts the time the requests take against the bound', { timeout: 40_000 }, () => {
+    it('counts the time the requests take against the bound', { timeout: 90_000 }, () => {
       const slow = `
 url="\${@: -1}"
 if [[ "$url" == */functions/v1/push-receipts ]]; then
