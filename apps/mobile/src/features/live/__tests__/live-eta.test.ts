@@ -206,6 +206,24 @@ describe('createLiveEta', () => {
     expect(eta.current()).toEqual({ stops: [], campus_s: 60, src: 'pace' });
   });
 
+  it('learns a crawl that starts right after a stop as traffic', async () => {
+    const { eta, call, clock } = setup([
+      [1, 'pickup', 0],
+      [null, 'campus', 600],
+    ]);
+    eta.observe(SESSION, at(33.9), true);
+    await flush();
+    const step = async (campus: number) => {
+      call.mockResolvedValue(answer([[null, 'campus', campus]], 1));
+      clock.now += 60_000;
+      eta.observe(SESSION, at(33.9), true);
+      await flush();
+    };
+    await step(600); // boarded, not moved yet
+    for (let i = 1; i <= 12; i += 1) await step(600 - 10 * i);
+    expect(eta.current()).toEqual({ stops: [], campus_s: 1440, src: 'pace' }); // 480 s of road at 3.0
+  });
+
   it('takes one dwell off the road time when a stop was passed without standing at it', async () => {
     const { eta, call, clock } = setup([
       [1, 'pickup', 200],

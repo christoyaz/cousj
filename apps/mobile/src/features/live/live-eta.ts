@@ -52,8 +52,11 @@ interface Measure {
   roadS: number;
   /** The time stood since the last stop was passed: it stands in for that stop's dwell. */
   stoodMs: number;
-  /** Still since it stood at a stop: the wait goes on after that stop is marked done. */
-  parked: boolean;
+  /**
+   * The road crept since the car stood at a stop, while it is under STILL_S in all: the wait goes on after that
+   * stop is marked done, and a crawl soon adds up to traffic. Undefined once the car has left.
+   */
+  creptS: number | undefined;
 }
 
 const roadOf = (answer: EtaLegs): number =>
@@ -76,7 +79,7 @@ export function createLiveEta(ports: LiveEtaPorts): LiveEtaEstimator {
 
   function learn(legs: EtaLegs, at: number): void {
     if (measure === undefined) {
-      measure = { last: { at, legs }, driveMs: 0, roadS: 0, stoodMs: 0, parked: false };
+      measure = { last: { at, legs }, driveMs: 0, roadS: 0, stoodMs: 0, creptS: undefined };
       return;
     }
     const { last } = measure;
@@ -87,8 +90,13 @@ export function createLiveEta(ports: LiveEtaPorts): LiveEtaEstimator {
       return next !== undefined && waitsAt(next.kind) && next.durationS <= AT_STOP_S;
     });
     const passed = waitsOf(last.legs) - waitsOf(legs);
-    measure.parked = Math.abs(covered) < STILL_S && (atStop || measure.parked);
-    if (measure.parked) {
+    const still = Math.abs(covered) < STILL_S;
+    if (atStop && still) measure.creptS = 0;
+    else if (measure.creptS !== undefined) {
+      const crept = measure.creptS + covered;
+      measure.creptS = still && Math.abs(crept) < STILL_S ? crept : undefined;
+    }
+    if (measure.creptS !== undefined) {
       // a stop marked done while still: its wait is left out here, and counts for no later stop
       if (passed > 0) measure.stoodMs = 0;
       else if (atStop) measure.stoodMs += at - last.at;
