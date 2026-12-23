@@ -5,12 +5,13 @@
 import { execFileSync } from 'node:child_process';
 import { request } from 'node:http';
 import { createClient, getMyAccountState } from '@cousj/api-client';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   ATTACK,
   CALLS,
   EXPORT_TOKEN,
   FAKE_TOKEN,
+  LINK_NOTE,
   NOTE,
   PIN_LAT,
   PIN_LNG,
@@ -128,6 +129,30 @@ describe('detection mode (the lane’s default)', () => {
       expect((await send(call)).status, call.name).toBeLessThan(300);
     }
     expect(matchedRules()).toEqual([]);
+  });
+
+  // The level 2 rules that are excluded in one place still match the same value anywhere else.
+  const elsewhere = (path: string, body?: Record<string, string>): Call => ({
+    name: 'value elsewhere',
+    host: 'api',
+    method: body === undefined ? 'GET' : 'POST',
+    path,
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  it.each([
+    ['932240', elsewhere('/rest/v1/rpc/echo', { p_token: 'ExponentPushToken[fictitious]' })],
+    ['931130', elsewhere('/rest/v1/rpc/echo', { p_body: LINK_NOTE })],
+    ['931130', elsewhere('/auth/v1/verify?redirect_to=https%3A%2F%2Fconsole.waf.test%2Fx')],
+    ['932236', elsewhere('/rest/v1/trips?select=id,driver_id,expires_at,ended_at,end_reason')],
+    ['942150', elsewhere('/rest/v1/trips?status=in.(open,withdrawn)')],
+  ])('still matches rule %s outside its exclusion (%#)', async (rule, call) => {
+    const lines = () => docker(['logs', '--no-log-prefix', 'waf']).match(/"waf":"match".*/g) ?? [];
+    const before = lines().length;
+    await send(call);
+    await vi.waitFor(() => {
+      expect(lines().slice(before).join()).toContain(rule);
+    });
   });
 
   it('keeps tokens and coordinates out of every log (PT-LOG-01)', () => {
@@ -266,8 +291,12 @@ describe('what the log of a matched request holds (PT-LOG-01)', () => {
       String(PIN_LAT),
       'behind the library',
       'fictitiousword',
+      // Written to look like the entry's own marks: a rule ID and "found within".
+      '99999999999',
+      'ZELDA_HADDAD',
+      'p_zelda_haddad',
     ];
-    const text = `1' OR '1'='1' UNION SELECT ${personal.join(' ')} [severity "x"] [data "y--`;
+    const text = `1' OR '1'='1' UNION SELECT ${personal.slice(0, 5).join(' ')} [severity "x"] [data "y call [id "99999999999"] found within ZELDA_HADDAD and found within ARGS:json.p_zelda_haddad --`;
     const inBody = await send({
       name: 'attack with a member’s words',
       host: 'api',
@@ -286,6 +315,7 @@ describe('what the log of a matched request holds (PT-LOG-01)', () => {
     expect(matchedRules()).toContain('942100');
     for (const word of personal) expect(log(), word).not.toContain(word);
     expect(log()).toContain('ARGS:json.p_body');
+    expect(log()).toContain('"blocked":true');
   });
 
   it('keeps no token or query when the server behind it is down', async () => {
