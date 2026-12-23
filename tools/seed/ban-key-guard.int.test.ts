@@ -70,6 +70,20 @@ ${write.replace(/^commit;$/m, '')}
 select decrypted_secret from vault.decrypted_secrets where name = 'ban_hash_key';
 rollback;`);
 
+  // One session cannot race: the order of the statements is checked, so the lock and its transaction stay.
+  it('locks the ban list in one transaction, from before the check until after the write', () => {
+    const steps = [
+      /^begin;$/m,
+      /^lock table private\.banned_subjects in share mode;$/m,
+      /ban_key_changed_with_bans/,
+      /vault\.update_secret/,
+      /vault\.create_secret/,
+      /^commit;$/m,
+    ].map((step) => write.search(step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+  });
+
   it('refuses another key when a ban stands, one placed after the first check included', () => {
     const result = attempt(`${entry}${ban}`, 'fictitious-new-key');
     expect(result.ok).toBe(false);
