@@ -5,7 +5,8 @@ A deploy no longer replaces the ban-list key while a ban stands (B40).
 The host needs nothing new: `BAN_HASH_KEY` in the host environment file, as today. If it is empty or missing, the
 deploy stops at the preflight, as today. If its value differs from the Vault's `ban_hash_key` while
 `private.banned_subjects` has a row, or the ban list cannot be read, the deploy stops before any migration or Vault
-write and the previous release keeps running. The check is in `deploy.sh`, so it applies from the deploy after the
+write and the previous release keeps running. The same condition is checked again in the Vault write's own transaction, so a ban placed during the
+deploy is not voided either. The check is in `deploy.sh`, so it applies from the deploy after the
 one that lands it (the host installs the new script at the end of a good deploy).
 
 ## CHANGELOG

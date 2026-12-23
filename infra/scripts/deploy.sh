@@ -884,15 +884,28 @@ set log_min_error_statement = panic;
 set log_statement = none;
 set log_min_duration_statement = -1;
 set auto_explain.log_min_duration = -1;
+-- One transaction, with the ban list locked against new rows: the check before the migrations, made again, so a ban
+-- placed since then is not voided either.
+begin;
+lock table private.banned_subjects in share mode;
 create temporary table wanted (name text primary key, secret text not null);
 insert into wanted values
   ('internal_functions_url', :'fn_url'),
   ('internal_functions_secret', :'fn_secret'),
   ('ban_hash_key', :'ban_key');
+do $$
+begin
+  if exists (select 1 from private.banned_subjects) and exists (select 1 from vault.decrypted_secrets as s
+    join wanted as w using (name) where w.name = 'ban_hash_key' and s.decrypted_secret is distinct from w.secret) then
+    raise exception 'ban_key_changed_with_bans';
+  end if;
+end $$;
 select vault.update_secret(s.id, w.secret) from wanted w join vault.decrypted_secrets s using (name)
   where s.decrypted_secret is distinct from w.secret;
 select vault.create_secret(w.secret, w.name) from wanted w
   where not exists (select 1 from vault.secrets s where s.name = w.name);
+drop table wanted;
+commit;
 SQL
 } | psql_as supabase_admin -v fn_url='http://functions:9000'
 
