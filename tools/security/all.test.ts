@@ -42,6 +42,12 @@ interface World {
   migrations?: string[];
 }
 
+/** What gitleaks says after a scan, on stderr, with its colours. */
+function scanned(commits: number): BoundedResult {
+  const stderr = `\u001b[90m9:00PM\u001b[0m INF ${String(commits)} commits scanned.\nINF no leaks found\n`;
+  return { status: 0, stdout: '', stderr, timedOut: false };
+}
+
 const LOCAL_TARGET = 'Target: local stack (127.0.0.1:54322)\n';
 const APPLIED = ['20260101000000', '20260102000000'];
 
@@ -58,6 +64,8 @@ const HEALTHY: [string, BoundedResult][] = [
   ['status --porcelain', ok('')],
   ['ls-files', ok('package.json\n')],
   ['gitleaks version', ok('8.30.1\n')],
+  ['rev-list --all --count', ok('100\n')],
+  ['gitleaks git', scanned(99)],
   ['actionlint -version', ok('1.7.12\n')],
   ['zizmor --version', ok('zizmor 1.30.1\n')],
 ];
@@ -161,8 +169,9 @@ describe('the list of checks', () => {
     const args = byName('gitleaks').command.slice(1).join(' ');
     const nightly = read('.github/workflows/nightly.yml').replaceAll('"', '');
     // A git attribute from any file ("-diff", a textconv) must not hide contents from the scan.
-    expect(args).toContain('--log-opts=-m --all --text --no-textconv ');
-    expect(nightly).toContain(`gitleaks ${args.replace(' --text --no-textconv', '')}`);
+    const extra = ' --text --no-textconv --no-color';
+    expect(args).toContain(`--log-opts=-m --all${extra} `);
+    expect(nightly).toContain(`gitleaks ${args.replace(extra, '')}`);
   });
 
   it('names only scripts that exist', () => {
@@ -323,6 +332,19 @@ describe('a run', () => {
     expect(w.written.get('2026-12-23/01-gitleaks.txt')).toContain('git fetch --unshallow');
   });
 
+  it('fails a gitleaks run that did not read the history, whatever its exit code', async () => {
+    // With colour forced in a git config file, gitleaks parsed nothing, scanned 0 commits and exited 0.
+    for (const answer of [scanned(0), scanned(50), ok('no leaks found')]) {
+      const w = world({ answers: [['gitleaks git', answer]] });
+      expect(await go(w)).toBe(1);
+      expect(w.summary()).toMatch(/\| gitleaks \| FAILED \|/);
+      expect(w.written.get('2026-12-23/01-gitleaks.txt')).toContain('commits');
+    }
+    const uncounted = world({ answers: [['rev-list --all --count', bad('no')]] });
+    expect(await go(uncounted)).toBe(1);
+    expect(uncounted.summary()).toMatch(/\| gitleaks \| FAILED \|/);
+  });
+
   it('refuses a .gitleaksignore, which would silence findings', async () => {
     const w = world({ answers: [['ls-files', ok('a.ts\n.gitleaksignore\n')]] });
     expect(await go(w)).toBe(1);
@@ -354,6 +376,7 @@ describe('the helpers', () => {
       DOCKER_HOST: 'unix:///run/docker.sock',
       HTTPS_PROXY: 'http://127.0.0.1:3128',
       NODE_EXTRA_CA_CERTS: '/etc/ca.crt',
+      COUSJ_TOOLS_DIR: '/opt/cousj-tools',
       npm_execpath: '/x/pnpm.cjs',
       RUNNER_TEMP: '/tmp/r',
     };
@@ -387,10 +410,16 @@ describe('the helpers', () => {
       // No personal or system git attributes: a "-diff" line there hid file contents from gitleaks.
       GIT_ATTR_NOSYSTEM: '1',
       GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_COUNT: '2',
       GIT_CONFIG_KEY_0: 'core.attributesFile',
       GIT_CONFIG_VALUE_0: '/dev/null',
+      GIT_CONFIG_KEY_1: 'log.showRoot',
+      GIT_CONFIG_VALUE_1: 'true',
+      // No personal pnpm settings: "only: prod" left the dev packages out of the audit and the licences.
+      XDG_CONFIG_HOME: expect.stringContaining('no-config') as string,
     });
+    expect(exists('node_modules/.cache/security-all/no-config')).toBe(false);
   });
 
   it('accepts only a Docker on this machine', () => {
