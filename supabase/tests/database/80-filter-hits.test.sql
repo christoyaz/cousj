@@ -1,0 +1,111 @@
+-- B39 (c), the word-filter hit counter (design 08 §9.4; decision "B35 part 2c"): a refused line is answered, not
+-- raised, so its count commits; three hits in 24 h file one automatic report; ten refusals in 24 h stop further text.
+-- Fictitious, made-up terms only; everything rolls back.
+begin;
+\set cousj_fixtures true
+\ir ../fixtures/personas.sql
+select plan(19);
+set local search_path = "$user", public, extensions;
+
+create function pg_temp.uid(p_code text) returns uuid
+language sql stable as $$
+  select p.user_id from tests.personas as p where p.code = p_code
+$$;
+
+-- Sends as a persona and keeps the effects. A returned answer comes back as it is, with the response status the
+-- function set; a raised error as {code, message, details}.
+create function pg_temp.send(p_code text, p_body text, p_qr text default null) returns jsonb
+language plpgsql as $$
+declare
+  v jsonb;
+  v_state text;
+  v_message text;
+  v_detail text;
+begin
+  perform pg_catalog.set_config('response.status', '', true);
+  begin
+    perform tests.authenticate_as(p_code);
+    v := public.send_message('a3500000-0000-4000-8000-000000000001', p_body, p_qr);
+    v := v || jsonb_build_object('status', nullif(pg_catalog.current_setting('response.status', true), ''));
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_message = message_text, v_detail = pg_exception_detail;
+    v := jsonb_build_object('code', v_state, 'message', v_message, 'details', v_detail);
+  end;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v;
+end;
+$$;
+
+create function pg_temp.hits(p_code text) returns integer
+language sql as $$
+  select coalesce(sum(c.hits), 0)::integer from private.rate_limit_counters as c
+  where c.action = 'filter_hit@60' and c.subject = pg_temp.uid(p_code)::text
+$$;
+
+create function pg_temp.auto_reports(p_code text) returns integer
+language sql as $$
+  select count(*)::integer from public.reports as r
+  where r.reporter_id is null and r.target_user_id = pg_temp.uid(p_code) and r.evidence -> 'automatic' = 'true'
+$$;
+
+update public.app_settings set value = '["zzslur"]'::jsonb where key = 'moderation.denylist';
+
+-- 1. The refusal is an answer with the error's shape and status, and it counts.
+create temporary table first_hit as select pg_temp.send('U-ACC', 'zzslur one') as r;
+select is((select r ->> 'status' from first_hit), '400', 'a refused line answers with HTTP 400');
+select is((select r - 'status' from first_hit),
+  jsonb_build_object('code', 'PT400', 'message', 'invalid_input',
+    'details', '{"field" : "body", "rule" : "community_rules"}', 'hint', 'errors.invalid_input'),
+  'and PostgREST''s error body');
+select is(pg_temp.hits('U-ACC'), 1, 'the hit is counted');
+select is((select count(*)::integer from public.messages where body like '%zzslur%'), 0, 'and nothing is stored');
+
+-- 2. The third hit in 24 h files one report, by nobody, about the sender.
+select pg_temp.send('U-ACC', 'zzslur two');
+select is(pg_temp.auto_reports('U-ACC'), 0, 'two hits file nothing');
+select pg_temp.send('U-ACC', 'zzslur three');
+select is(pg_temp.auto_reports('U-ACC'), 1, 'the third files a report');
+select is((select row(r.target_kind, r.category, r.source, r.status, r.note, r.conversation_id, r.evidence -> 'messages')::text
+    from public.reports as r where r.reporter_id is null and r.target_user_id = pg_temp.uid('U-ACC')),
+  row('member', 'inappropriate_message'::public.report_category, 'chat'::public.report_source,
+    'open'::public.report_status, 'Filed automatically: the community rules refused 3 texts in 24 hours.', null::uuid,
+    '[]'::jsonb)::text,
+  'a member report from the chat, with no text of the refused lines');
+select is((select a.actor_kind::text from private.audit_log as a
+    join public.reports as r on a.entity_id = r.id::text
+    where a.action = 'report.create' and r.reporter_id is null and r.target_user_id = pg_temp.uid('U-ACC')),
+  'system', 'the trail names the system');
+select pg_temp.send('U-ACC', 'zzslur four');
+select is(pg_temp.auto_reports('U-ACC'), 1, 'a fourth hit files no second report');
+
+-- 3. A report closed within the day is not filed again at once.
+update public.reports set status = 'dismissed', closed_at = now()
+where reporter_id is null and target_user_id = pg_temp.uid('U-ACC');
+select pg_temp.send('U-ACC', 'zzslur five');
+select is(pg_temp.auto_reports('U-ACC'), 1, 'one automatic report a day at most');
+
+-- 4. The tenth refusal is the last: then no text goes out, listed or not, so the list cannot be probed further.
+select pg_temp.send('U-ACC', 'zzslur ' || g) from generate_series(6, 10) as g;
+select is(pg_temp.hits('U-ACC'), 10, 'ten hits counted');
+select is(pg_temp.send('U-ACC', 'zzslur eleven') ->> 'message', 'rate_limited', 'an eleventh listed line: rate_limited');
+select is(pg_temp.send('U-ACC', 'an ordinary line') ->> 'message', 'rate_limited', 'and an ordinary one too');
+select is((pg_temp.send('U-ACC', 'an ordinary line') ->> 'details')::jsonb ->> 'retry_after_s',
+  (select ceil(extract(epoch from min(c.window_start) + interval '24 hours 1 minute' - now()))::text
+   from private.rate_limit_counters as c where c.action = 'filter_hit@60'),
+  'retry once the oldest hit leaves the window');
+select ok(pg_temp.send('U-ACC', null, 'running_5_late') ? 'message_id', 'a quick reply still goes');
+select is(pg_temp.hits('U-ACC'), 10, 'a capped call counts nothing');
+
+-- 5. Only the last 24 hours count.
+update private.rate_limit_counters set window_start = window_start - interval '25 hours' where action = 'filter_hit@60';
+select ok(pg_temp.send('U-ACC', 'an ordinary line') ? 'message_id', 'a day later the member writes again');
+delete from public.reports where reporter_id is null;
+select pg_temp.send('U-ACC', 'zzslur again');
+select is(pg_temp.auto_reports('U-ACC'), 0, 'old hits do not add to a new one');
+
+select ok(not has_function_privilege('authenticated', 'private.filter_refusal(uuid, text, text)', 'execute'),
+  'a member cannot call the counter');
+
+select * from finish();
+rollback;

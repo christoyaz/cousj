@@ -16,6 +16,7 @@ import {
   REALTIME_VSN,
   createClient,
   openLiveChannel,
+  sendMessage,
   subscribeConversation,
   subscribeLiveRestart,
   subscribeNotifications,
@@ -1008,6 +1009,47 @@ function storedOn(topic: string): number {
     }).trim(),
   );
 }
+
+describe('the word filter over PostgREST (B39; 08 §9.4)', () => {
+  it('a refused line answers invalid_input with HTTP 400, and its hit is committed', async () => {
+    const { conversationId, undo } = plantConversation(karimId, mayaId);
+    onTestFinished(undo);
+    const sql = (input: string): string =>
+      execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
+        input,
+        encoding: 'utf8',
+      }).trim();
+    const before = sql(
+      `select value from public.app_settings where key = 'moderation.denylist';\n`,
+    );
+    const hits = `from private.rate_limit_counters where action = 'filter_hit@60' and subject = '${mayaId}'`;
+    onTestFinished(() => {
+      sql(`update public.app_settings set value = '${before}' where key = 'moderation.denylist';
+        delete ${hits};\n`);
+    });
+    sql(`update public.app_settings set value = '["zzslur"]' where key = 'moderation.denylist';\n`);
+
+    const answer = await maya.rpc('send_message', {
+      p_conversation_id: conversationId,
+      p_body: 'a zzslur line',
+    });
+    expect(answer.status).toBe(400);
+    expect(answer.error).toMatchObject({ code: 'PT400', message: 'invalid_input' });
+    const typed = await sendMessage(
+      maya,
+      conversationId,
+      { body: 'a zzslur line' },
+      randomUUID(),
+      new AbortController().signal,
+    );
+    expect(typed).toMatchObject({ error: { code: 'invalid_input' } });
+
+    expect(sql(`select coalesce(sum(hits), 0) ${hits};\n`)).toBe('2');
+    expect(
+      sql(`select count(*) from public.messages where conversation_id = '${conversationId}';\n`),
+    ).toBe('0');
+  });
+});
 
 describe('the live: topic, live (B38a part 2; 02 §7.2; 08 §6.8, L-3, PT-LIVE-01..03)', () => {
   it('the driver sends a position and the booked passenger receives it; the passenger sends nothing; nothing is stored', async () => {
