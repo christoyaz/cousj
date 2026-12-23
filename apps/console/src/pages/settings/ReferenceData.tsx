@@ -415,7 +415,9 @@ function LegalTexts() {
           ? { confirmWord: 'PUBLISH', consequence: <p>{t('console.reference.warning')}</p> }
           : {
               consequence: (
-                <p>{t(drivers ? 'console.reference.driversWarning' : 'console.reference.final')}</p>
+                <p>
+                  {drivers ? t('console.reference.driversWarning') : t('console.reference.final')}
+                </p>
               ),
             })}
         pending={publish.isPending}
