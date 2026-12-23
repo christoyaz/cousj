@@ -22,19 +22,22 @@ import { repoRoot } from '../checks/lib/repo.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 
 const MAX_QUARANTINED = 2;
+/** Chrome keeps Keycloak's session, and Keycloak refuses a second persona in the same browser. */
+export const CLEAR_BROWSER = ['shell', 'pm', 'clear', 'com.android.chrome'];
+
 /** The flows that need another persona than the driver, or a value only the run knows (their headers). */
 export function flowEnv(file: string, now: Date): Record<string, string> {
   const passenger = { PERSONA_USERNAME: 'maya.khoury' };
   if (file === 'chat/quick-reply.yaml') return passenger;
   if (file !== 'find/search-request.yaml') return {};
-  const parts = new Intl.DateTimeFormat('en-US', {
+  // Two days on, as the app writes a chip (lib/time formatDate); the first two chips say "Today" and "Tomorrow".
+  const day = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Beirut',
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-  }).formatToParts(new Date(now.getTime() + 24 * 3_600_000));
-  const part = (type: string): string => parts.find((p) => p.type === type)?.value ?? '';
-  return { ...passenger, SEARCH_DAY: `${part('weekday')} ${part('day')} ${part('month')}` };
+  }).format(new Date(now.getTime() + 48 * 3_600_000));
+  return { ...passenger, SEARCH_DAY: day.replace(',', '') };
 }
 
 /** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
@@ -185,7 +188,7 @@ export function runSuite(input: {
       continue;
     }
     let passed = input.attempt(file, 1);
-    if (!passed && input.retry === 1) {
+    if (!passed && input.retry === 1 && input.timeIsUp?.() !== true) {
       passed = input.attempt(file, 2);
       if (passed) outcome.flaky.push(file);
     }
@@ -249,6 +252,7 @@ async function main(): Promise<void> {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
     }
+    if (!adb(CLEAR_BROWSER)) return false;
     // a11y/font-scale-2 leaves the scale to its caller (its header): without this it passes at 1.0.
     const large = file === 'a11y/font-scale-2.yaml';
     if (large && !fontScale('2.0')) return false;
@@ -274,7 +278,7 @@ async function main(): Promise<void> {
         '--flatten-debug-output',
         join(folder, file),
       ],
-      // takeScreenshot writes relative to the working folder.
+      // takeScreenshot writes into the debug folder, or relative to this one when there is none.
       {
         cwd: join(out, 'screenshots'),
         env: maestroEnv(process.env),

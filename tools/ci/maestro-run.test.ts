@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
+  CLEAR_BROWSER,
   flowEnv,
   parseArgs,
   parseQuarantine,
@@ -115,9 +116,19 @@ describe('what a flow is given', () => {
     expect(flowEnv('chat/quick-reply.yaml', now)).toEqual({ PERSONA_USERNAME: 'maya.khoury' });
     expect(flowEnv('find/search-request.yaml', now)).toEqual({
       PERSONA_USERNAME: 'maya.khoury',
-      SEARCH_DAY: 'Fri 25 Dec',
+      SEARCH_DAY: 'Sat 26 Dec',
     });
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
+    // The app names the first two days "Today" and "Tomorrow", and writes September as "Sept".
+    expect(flowEnv('find/search-request.yaml', new Date('2026-08-31T09:00:00Z'))).toMatchObject({
+      SEARCH_DAY: 'Wed 2 Sept',
+    });
+  });
+});
+
+describe('the browser between attempts', () => {
+  it('is cleared, or Keycloak keeps the last persona and refuses the next', () => {
+    expect(CLEAR_BROWSER).toEqual(['shell', 'pm', 'clear', 'com.android.chrome']);
   });
 });
 
@@ -206,6 +217,24 @@ describe('a run', () => {
     });
     expect(outcome).toMatchObject({ exitCode: 1, passed: ['a/one.yaml'], notRun: ['b/two.yaml'] });
     expect(seen[0]).toBe('a/one.yaml');
+  });
+
+  it('does not start a second run once the deadline has passed', () => {
+    let asked = 0;
+    const runs: number[] = [];
+    const outcome = runSuite({
+      flows: SUITE.slice(0, 1),
+      suite: 'core',
+      retry: 1,
+      quarantine: [],
+      attempt: (_file, number) => {
+        runs.push(number);
+        return false;
+      },
+      timeIsUp: () => asked++ > 0,
+    });
+    expect(runs).toEqual([1]);
+    expect(outcome).toMatchObject({ exitCode: 1, failed: ['a/one.yaml'] });
   });
 
   it('fails when no flow carries the suite tag, so an empty run is never green', () => {

@@ -87,7 +87,8 @@ jobs:
             -no-boot-anim -camera-back none -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
           adb="$ANDROID_HOME/platform-tools/adb"
-          for ((i = 0; i < 300; i++)); do
+          deadline=$((SECONDS + 600))
+          while ((SECONDS < deadline)); do
             kill -0 "$emulator_pid" 2>/dev/null || break
             booted="$(timeout 10 "$adb" shell getprop sys.boot_completed 2>/dev/null || true)"
             [[ "$booted" != 1* ]] || break
