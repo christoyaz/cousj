@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at 4976485.
+Drafted Wed 23 Dec 2026 from main at 21bf842.
 
 - The person has signed in once with the university identity provider and holds `moderator` or `admin` in `user_roles`.
 - The first admin is made on the server with `infra/scripts/bootstrap-admin.sh` (audited as `role.bootstrap`).

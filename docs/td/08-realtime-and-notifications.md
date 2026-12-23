@@ -1,7 +1,7 @@
 # 08 · Realtime and notifications
 
 > Sources: design 01 §10, §12; design 03 §3.20; generated (the notification catalogue, 09 §9.3). Written at: B51 (core), B105 (complete).
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 ## Channels
 
@@ -57,7 +57,7 @@ The repository holds no record of a push received on a phone. The Android push c
 | Trips and series          | `trip.edited/route_changed/cancelled/started/materialised`, `series.holiday_skipped/conflict_skipped`                                                                                                                                            | `trip.holiday_prompt`, `trip.security_cancelled`, `series_booking.ended` |
 | Trip day                  | `reminder.t60/t15`, `driver.at_pickup`, `booking.cancelled_by_passenger/removed_by_driver/cancelled_by_system`, `arrival.recorded`, `noshow.marked`, `driver_no_show.reported`, `late_arrival.marked`, `contest.opened/resolved`, `live.started` | `booking.renewed`, `booking.renewal_needs_funds`                         |
 | Chat, account, moderation | `message.new`, `export.ready`, `moderation.warned/suspended/banned/lifted`, `report.received/closed`                                                                                                                                             | `content.removed`                                                        |
-| Staff                     | `staff.admin_granted`, `staff.report_escalated`, `staff.contest_new`, `staff.core_invariants_red`                                                                                                                                                | `staff.report_new`, other `staff.*`                                      |
+| Staff                     | `staff.admin_granted`, `staff.report_new`, `staff.report_escalated`, `staff.contest_new`, `staff.core_invariants_red`                                                                                                                            | other `staff.*`                                                          |
 | Extras                    | none                                                                                                                                                                                                                                             | `rating.*`, `wallet.*`, `vehicle.review_decided`, `saved_search.match`   |
 
 TODO(docs): replace this table with the generated catalogue, B105.

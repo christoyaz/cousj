@@ -1,6 +1,6 @@
 # 03 · Environments and configuration
 
-> Sources: design 01 §5–§7. Written at: B22 (v1, at the G-F gate), B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Sources: design 01 §5–§7. Written at: B22 (v1, at the G-F gate), B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 Every variable named in a committed `.env.example` is listed in the generated [configuration reference](../generated/config-reference.md). Values are never committed.
 

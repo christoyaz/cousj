@@ -1,7 +1,7 @@
 # 09 · Matching, maps, routing, ETAs and Navigate
 
 > Sources: design 04. Written at: B51 (core), B105 (complete).
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 The design is [design 04](../design/04-matching-maps-pricing.md). The largest difference today: **no deployed host runs a routing engine.** The code, a graph build tool and a compose service are on main ([ADR 0024](../adr/0024-routing-engine-image.md)), but `OSRM_URL` is empty in `infra/compose/staging.plain.env`, so there `trip-quote` takes its fallback and every route is a straight-line estimate (step B15).
 

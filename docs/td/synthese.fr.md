@@ -1,6 +1,6 @@
 # Synthèse
 
-> Documentation technique (TD) de CoUSJ, rédigée en anglais. Cette synthèse sera finalisée à l'étape B105 et vérifiée par rapport au document terminé lors de la validation (design 09 §9.4). Première rédaction le jeudi 17 décembre 2026 d'après les documents de conception ; mise à jour le mercredi 23 décembre 2026 d'après les chapitres du TD et `main` (4976485). Elle décrit ce qui est conçu, et dit pour chaque point si c'est déjà construit ou encore prévu.
+> Documentation technique (TD) de CoUSJ, rédigée en anglais. Cette synthèse sera finalisée à l'étape B105 et vérifiée par rapport au document terminé lors de la validation (design 09 §9.4). Première rédaction le jeudi 17 décembre 2026 d'après les documents de conception ; mise à jour le mercredi 23 décembre 2026 d'après les chapitres du TD et `main` (21bf842). Elle décrit ce qui est conçu, et dit pour chaque point si c'est déjà construit ou encore prévu.
 
 ## À quoi sert CoUSJ
 
@@ -51,7 +51,7 @@ Chaque option est derrière un interrupteur (`features.*`), désactivé tant que
 
 ## Où en est le projet
 
-Au mercredi 23 décembre 2026, les chapitres 01 à 17 du TD sont rédigés en première version d'après `main` (4976485) ; ils seront revérifiés à B105. Selon `docs/steps.md`, qui retarde sur le code, 32 lignes sont terminées, 39 en cours et 85 prévues.
+Au mercredi 23 décembre 2026, les chapitres 01 à 17 du TD sont rédigés en première version d'après `main` (21bf842) ; ils seront revérifiés à B105. Selon `docs/steps.md`, qui retarde sur le code, 32 lignes sont terminées, 39 en cours et 85 prévues.
 
 | Domaine           | État sur `main`                                                                                                                                                                                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

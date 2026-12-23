@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (chapter 17); 08 §1. Written at: B106 (`BUILD-STEPS.md` B51 lists chapters 0–6 and 8–16).
 >
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 Targets ([08 §1](../design/08-security-privacy.md)): OWASP ASVS 5.0 (L1; L2 for V6, V7, V8, V10 and listed items) for the API and console; MASVS 2.1 MAS-L1 plus MAS-P for the app.
 

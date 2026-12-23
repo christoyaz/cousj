@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (chapter 11); 08 §10. Written at: X6's mini-gate (B88), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 **Money (X6) is not built.** There is no wallet schema, no MockWallet service, no payment flow, no webhook and no wallet screen on `main`. The settings `features.wallet` and `wallet.enabled` are off. The app takes no card, bank or wallet number, and no real or fictitious money moves.
 

@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (annexes); 08 §20.12. Written at: B106 (every chapter and annex; `BUILD-STEPS.md` B106).
 >
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 A short impact assessment by the project, not a legal opinion and not approved by USJ's DPO. Design: [08 §4.3, §20](../design/08-security-privacy.md). The data fields are listed in [`data-inventory.yaml`](../data-inventory.yaml) and chapter [06](06-personal-data-protection.md). Demo data is fictitious.
 

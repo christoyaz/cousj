@@ -1,7 +1,7 @@
 # 08 · Application security
 
 > Sources: 08 §24 (chapter 8); 08 §14, §15. Written at: B51 (core), B106 (complete).
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 Every state change goes through a database function that checks the caller and its arguments; clients have no direct write access to tables ([chapter 5](05-authorization.md)). The design is [08 §14–§15](../design/08-security-privacy.md).
 

@@ -2,13 +2,13 @@
 
 > Sources: 08 §24 (chapter 0); 08 §2 (the brief → control matrix, ⚙ by `tools/docs/brief-trace.ts`, 09 §9.3). Written at: B51 (core), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 ## What this dossier covers
 
 CoUSJ is a closed carpool app for the USJ community, built for the USJ student competition. It has an Expo mobile app (`apps/mobile`), a staff web console (`apps/console`) and a self-hosted Supabase backend (`supabase/`, `infra/`). Every account and record in development, tests and demonstrations is fictitious.
 
-| Item       | State on main at 4976485                                                                                                              |
+| Item       | State on main at 21bf842                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Release    | None. This is a draft against `main`, not against a tagged version                                                                    |
 | Local, CI  | Built: Supabase stack with Keycloak standing in for USJ's Microsoft sign-in                                                           |

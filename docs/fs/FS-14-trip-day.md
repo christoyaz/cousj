@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at 4976485.
+Drafted Wed 23 Dec 2026 from main at 21bf842.
 
 - The caller is an active member: the trip's driver, or a passenger holding a seat (`confirmed` or `boarded`).
 - A trip has a published departure; Start trip opens `trip.boarding_lead` (15 min) before it.

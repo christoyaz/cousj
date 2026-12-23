@@ -1,7 +1,7 @@
 # 09 · Mobile security
 
 > Sources: 08 §24 (chapter 9); 08 §16. Written at: B51 (core), B106 (complete).
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 The target is MASVS 2.1, level MAS-L1. **This is not yet verified:** no MobSF scan and none of the on-device tests (PT-MOB, PT-DL) have been run. The checks below are on source, configuration and unit tests. iOS behaviour is not verified.
 

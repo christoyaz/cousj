@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at 4976485.
+Drafted Wed 23 Dec 2026 from main at 21bf842.
 
 - A signed-in member who is not being deleted. A suspended or banned member can still open the page.
 - Route: Profile → Privacy centre (`apps/mobile/src/app/(account)/privacy/`).

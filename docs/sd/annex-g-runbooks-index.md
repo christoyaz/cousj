@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (annexes); 09 §9.2 (DG chapter 15); 08 §17.2 (RB-03), §19.5 (RB-IR). Written at: B100 (the runbooks and the maintenance calendar), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 The runbooks and their status are indexed once, in [`docs/runbooks/README.md`](../runbooks/README.md). The security-relevant ones:
 

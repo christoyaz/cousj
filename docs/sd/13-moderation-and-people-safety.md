@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (chapter 13); 08 §9, §12, §13. Written at: B51 (core), the extras' parts at their mini-gates, B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 This chapter covers what a member can do about another member, what staff can do, and what is kept. Design: [08 §9, §12, §13](../design/08-security-privacy.md) and [06 §9](../design/06-admin-console.md).
 

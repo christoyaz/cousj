@@ -1,6 +1,6 @@
 # 12 · Settings and administration
 
-> Sources: design 03 §1.6, design 06 §11; generated (the settings reference, 09 §9.3). Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Sources: design 03 §1.6, design 06 §11; generated (the settings reference, 09 §9.3). Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 ## The settings registry
 

@@ -1,7 +1,7 @@
 # 06 · Personal data protection
 
 > Sources: 08 §24 (chapter 6); 08 §20, §20.14; `docs/data-inventory.yaml` (⚙ by `tools/docs/inventory.ts`, 09 §9.3). Written at: B51 (core), B106 (USJ's policies, the processors for the DPO, the WAF-log row, the Law 81/2018 re-check; complete).
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 This chapter is not legal advice. It gives USJ's legal service what it needs to decide. The design is [08 §20](../design/08-security-privacy.md); this chapter says what the code does today.
 

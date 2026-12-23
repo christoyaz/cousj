@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (chapter 15); 08 §19 (RB-IR, §19.5). Written at: B51 (core), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 Design: [08 §19](../design/08-security-privacy.md). Operations detail: DG [chapter 10](../dg/10-monitoring-and-alerting.md) and [chapter 13](../dg/13-incident-response.md).
 

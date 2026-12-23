@@ -1,7 +1,7 @@
 # 07 · Communications, storage and secrets
 
 > Sources: 08 §24 (chapter 7); 08 §16 (§16.6), §17. Written at: B106 (`BUILD-STEPS.md` B51 lists chapters 0–6 and 8–16; B106 adds WAF compatibility, USJ's security mechanisms and the B99 results).
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 ## Transport
 

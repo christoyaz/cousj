@@ -1,6 +1,6 @@
 # 16 · Maintainability
 
-> Sources: design 09 §2, §6. Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Sources: design 09 §2, §6. Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 ## Where things are
 

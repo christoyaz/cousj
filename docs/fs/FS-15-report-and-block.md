@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at 4976485.
+Drafted Wed 23 Dec 2026 from main at 21bf842.
 
 - A member who finished first run and is active or suspended can report; blocking needs an active account.
 - The other member must be someone the caller has met: a ride request or a conversation between the two. A banned or deleting member is out.
@@ -46,11 +46,13 @@ Block:
 3. The other member learns only of each cancellation, in neutral words, never of the block.
 4. Unblocking (`unblock_user`) from Blocked members restores nothing.
 
+"My reports" (M62b): Profile → My reports (`/profile/reports`) lists the member's own reports from `list_my_reports`, read only.
+
+Staff are told of a new report with `staff.report_new` (`20261222320000_b40_report_new.sql`).
+
 Not built, or not reachable:
 
 - Reporting a trip or a single message: the server accepts `member`, `trip` and `message`, but the app files member reports only (`useReportMember.ts`; the chat menu attaches the conversation to a member report).
-- "My reports" (M62b): the screen and `list_my_reports` exist, but there is no route for `/profile/reports`, so the Profile row ends on the not-found page (B39).
-- No staff notice on a new report: `staff.report_new` is in the notification catalogue but nothing emits it (B40).
 - Rating reports arrive with X4.
 
 <!-- /hand:flows -->

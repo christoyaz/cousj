@@ -1,7 +1,7 @@
 # 06 · API
 
 > Sources: design 03, generated (the RPC catalogue, 09 §9.3). Written at: B51 (core), B105 (complete); a PR that adds or changes an Edge Function updates it (09 §3.6).
-> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 ## How the API is shaped
 

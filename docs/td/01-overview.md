@@ -1,6 +1,6 @@
 # 01 · Overview
 
-> Sources: APP-CONCEPT §1, §3. Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Sources: APP-CONCEPT §1, §3. Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 ## Purpose
 

@@ -1,6 +1,6 @@
 # 04 · Data model
 
-> Sources: design 01 §3.2, design 02, generated (the ERD and the table catalogue, 09 §9.3). Written at: B16 (the roles and schemas, read from the vendored init scripts, 01 §3.2), B51 (core, with the PostgreSQL requirements), B105 (complete); a PR that changes the model updates it (09 §3.6). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
+> Sources: design 01 §3.2, design 02, generated (the ERD and the table catalogue, 09 §9.3). Written at: B16 (the roles and schemas, read from the vendored init scripts, 01 §3.2), B51 (core, with the PostgreSQL requirements), B105 (complete); a PR that changes the model updates it (09 §3.6). Drafted Wed 23 Dec 2026 from main at 21bf842; re-verified at the B105/B106 sign-off.
 
 ## PostgreSQL requirements
 
