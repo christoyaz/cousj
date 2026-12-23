@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { campusPoints } from '../tiles/build.ts';
+import { checkGraph, GOLDEN, MAX_SNAP_M } from './check.ts';
+
+const BASE = 'http://127.0.0.1:5055';
+const CAMPUSES = campusPoints();
+
+interface Answers {
+  km?: (url: string) => number | undefined;
+  snapM?: (url: string) => number;
+}
+
+/** A fake osrm-routed: every golden route at the middle of its band, every campus on a road, unless told. */
+function osrm(answers: Answers = {}): (url: string) => Promise<Response> {
+  return (url) => {
+    if (url.includes('/nearest/'))
+      return Promise.resolve(
+        Response.json({ code: 'Ok', waypoints: [{ distance: answers.snapM?.(url) ?? 12 }] }),
+      );
+    const golden = GOLDEN.find((g) => url.endsWith(`/${g.from};${g.to}?overview=false`));
+    const km = answers.km?.(url) ?? (golden ? (golden.minKm + golden.maxKm) / 2 : 30);
+    return Promise.resolve(
+      km < 0
+        ? Response.json({ code: 'NoRoute' }, { status: 400 })
+        : Response.json({ code: 'Ok', routes: [{ distance: km * 1000 }] }),
+    );
+  };
+}
+
+describe('the golden routes (04 §3.1)', () => {
+  it('holds Kaslik exit → CST within 10 % of 20.3 km and Dora → CST at 8 to 11 km', () => {
+    expect(GOLDEN.map((g) => [g.name, g.from, g.to, g.minKm, g.maxKm])).toEqual([
+      ['Kaslik exit → CST', '35.6195,33.9790', '35.5620,33.8660', 18.3, 22.3],
+      ['Dora → CST', '35.5575,33.8975', '35.5620,33.8660', 8, 11],
+    ]);
+    expect(MAX_SNAP_M).toBe(500);
+  });
+
+  it('passes a graph that answers them and reaches every campus of the design list', async () => {
+    const asked: string[] = [];
+    const fake = osrm();
+    const { problems, lines } = await checkGraph(BASE, CAMPUSES, (url) => {
+      asked.push(url);
+      return fake(url);
+    });
+    expect(problems).toEqual([]);
+    expect(asked.filter((u) => u.includes('/nearest/'))).toHaveLength(CAMPUSES.length);
+    for (const c of CAMPUSES) {
+      expect(asked).toContain(`${BASE}/nearest/v1/driving/${String(c.lon)},${String(c.lat)}`);
+      expect(lines.some((l) => l.startsWith(`${c.code}: `))).toBe(true);
+    }
+  });
+
+  it.each([
+    ['too short', 18.2],
+    ['too long', 22.4],
+    ['missing', -1],
+  ])('refuses a golden route that is %s', async (_name, km) => {
+    const { problems } = await checkGraph(
+      BASE,
+      CAMPUSES,
+      osrm({ km: (url) => (url.includes('35.6195,33.9790;35.5620,33.8660') ? km : undefined) }),
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('Kaslik exit → CST');
+  });
+
+  it('refuses a campus farther than 500 m from a road, or with no route to it', async () => {
+    const [first, second] = CAMPUSES;
+    const at = (c: typeof first): string => `${String(c?.lon)},${String(c?.lat)}`;
+    const { problems } = await checkGraph(
+      BASE,
+      CAMPUSES,
+      osrm({
+        snapM: (url) => (url.endsWith(at(first)) ? 501 : 500),
+        km: (url) => (url.includes(`;${at(second)}?`) ? -1 : undefined),
+      }),
+    );
+    expect(problems).toHaveLength(2);
+    expect(problems.join('\n')).toContain(`${first?.code ?? ''}: 501 m from a road`);
+    expect(problems.join('\n')).toContain(`${second?.code ?? ''}: no route`);
+  });
+});
