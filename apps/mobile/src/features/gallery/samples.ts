@@ -96,7 +96,7 @@ export const S = {
   type: 'Type',
   space: 'Space',
   icons: 'Icons',
-  neutral2: 'As one line',
+  neutral2: 'Without the line under it',
   showTheBusySheet: 'Show the busy sheet',
   showTheDisabledSheet: 'Show the disabled sheet',
 } as const;

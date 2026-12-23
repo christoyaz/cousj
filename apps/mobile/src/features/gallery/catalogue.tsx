@@ -81,6 +81,7 @@ export const catalogue: Record<string, ComponentType> = {
         start={{ label: S.changeTime, onPress: noop }}
         text={{ label: S.notNow, onPress: noop }}
       />
+      <ui.ActionBar primary={{ label: S.publishTrip, onPress: noop, disabled: true }} />
     </Stack>
   ),
   AppButton: () => (
@@ -194,11 +195,17 @@ export const catalogue: Record<string, ComponentType> = {
         state="failed"
         onRetry={noop}
       />
+      <ui.ChatBubble text={S.seeYou} author={S.you} time="07:35" mine state="sent" />
     </Stack>
   ),
   ChatComposer: () => {
     const { text, setText } = useSample();
-    return <ui.ChatComposer value={text} onChangeText={setText} onSend={noop} />;
+    return (
+      <Stack>
+        <ui.ChatComposer value={text} onChangeText={setText} onSend={noop} />
+        <ui.ChatComposer value={S.onMyWay} onChangeText={noop} onSend={noop} sending />
+      </Stack>
+    );
   },
   ConfirmSheet: () => (
     <Stack>
@@ -281,6 +288,7 @@ export const catalogue: Record<string, ComponentType> = {
     <Stack>
       <ui.ErrorState text={S.weCanTLoadYourTrips} onRetry={noop} onHelp={noop} />
       <ui.ErrorState loaded onRetry={noop} />
+      <ui.ErrorState loaded retrying onRetry={noop} />
     </Stack>
   ),
   IconTile: () => (
@@ -431,7 +439,7 @@ export const catalogue: Record<string, ComponentType> = {
         onPress={noop}
       />
       <ui.StatusStrip kind="error" text={S.notSaved} action="retry" busy onPress={noop} />
-      <ui.StatusStrip kind="neutral" line text={S.neutral2} />
+      <ui.StatusStrip kind="neutral" line={false} text={S.neutral2} />
     </Stack>
   ),
   StopList: () => (
