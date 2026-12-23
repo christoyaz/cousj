@@ -69,7 +69,7 @@ function chipLayer(
 
 /** A time chip: "07:44", "CST by 07:55", beside its stop. */
 export function timeChipLayer(colors: MapColors, textScale: number) {
-  return chipLayer(
+  const layer = chipLayer(
     colors,
     textScale,
     'text',
@@ -77,6 +77,9 @@ export function timeChipLayer(colors: MapColors, textScale: number) {
     ['left', 'right', 'bottom', 'top'],
     1.4,
   );
+  // A time is always drawn, over another if it must be (07 §6.4).
+  const layout = { ...layer.layout, 'text-allow-overlap': true, 'icon-allow-overlap': true };
+  return { ...layer, layout };
 }
 
 /** A campus's short name, under its pin where there is room; it gives way to what is placed before it. */

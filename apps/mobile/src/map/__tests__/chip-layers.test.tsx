@@ -42,6 +42,13 @@ describe('the chip layers', () => {
     expect(Object.values(time.paint)).toEqual([tokens.color.map.label]);
   });
 
+  it('always draws a time chip, and lets a campus name give way (07 §6.4)', () => {
+    expect(time.layout).toMatchObject({ 'text-allow-overlap': true, 'icon-allow-overlap': true });
+    const campus = campusChipLayer(tokens.color.map, 1).layout;
+    expect(campus).not.toHaveProperty('text-allow-overlap');
+    expect(campus).not.toHaveProperty('icon-allow-overlap');
+  });
+
   it('writes a campus by its short name, under the pins it names', () => {
     const campus = campusChipLayer(tokens.color.map, 1);
     expect(campus.layout).toMatchObject({
