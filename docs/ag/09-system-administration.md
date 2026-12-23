@@ -33,6 +33,14 @@ On **Staff and roles** (`/staff`, admins only). The table shows name, account, r
 
 Both need a sign-in less than 10 minutes old (by default). You cannot change your own role. The **last active admin** cannot be revoked, and suspensions and bans are built so that one admin stays active. A ban removes the member's roles.
 
+![Staff and roles page with an admin, a moderator and the Grant a role search](img/09-staff-roles.png)
+
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+
+![Dialog to grant the moderator role, with a reason and the typed word GRANT](img/09-grant-dialog.png)
+
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+
 ## (c) A lost authenticator
 
 There is no self-service reset, and the runbook **RB-MFA-RESET is not written yet**. The plan: STI deletes the person's factor with database access, records `mfa.reset` with the ticket number as the reason, and the person enrols again. Two gaps today: there is no enrolment page (chapter 02), and `mfa.reset` is not in the audit log's list of actions, so the normal audit function would refuse it.
