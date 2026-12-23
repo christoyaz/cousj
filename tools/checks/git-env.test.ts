@@ -20,7 +20,7 @@ const CONFIGS = ['vitest.config.ts', 'vitest.int.config.ts', 'vitest.idp.config.
 describe('the tests and the git variables of a hook', () => {
   it('clears them before every test file, in every test configuration of tools/', () => {
     for (const config of CONFIGS) {
-      expect(read(`tools/${config}`), config).toContain("'./vitest.git-env.ts'");
+      expect(read(`tools/${config}`), config).toContain("'./vitest.git-env.setup.ts'");
     }
   });
 
