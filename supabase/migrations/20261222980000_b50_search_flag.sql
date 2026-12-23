@@ -4,7 +4,8 @@
 -- (private.rate_limit_counters: the action, the member, the day and the hits, nothing about what was searched), so the
 -- flag reads those counters and adds no table, no column and no log: no search text, place or coordinate is stored.
 -- admin_list_search_flags(p_day) answers {day, threshold, total, rows [{user_id, display_name, searches}]}: the members
--- strictly above the threshold on that Beirut day (default today, at most 366 days back, never the future), the
+-- strictly above the threshold on that Beirut day (default today, at most 2 days back, never the future: the nightly
+-- purge deletes a counter 48 hours after its day ends, so an older day would answer "nobody" and look clean), the
 -- searches of both kinds added, most first, at most 50 rows (total says how many are flagged). A moderator and an admin
 -- read it, with MFA; the caller is left out of the list (06 R-11). Not audited, as the other lists.
 -- Forward-only.
@@ -25,7 +26,7 @@ declare
   v_total integer;
   v_rows jsonb;
 begin
-  if v_day > v_today or v_day < v_today - 366 then
+  if v_day > v_today or v_day < v_today - 2 then
     perform private.invalid_input('day', 'range');
   end if;
   -- The window rl_hit keeps for a one-day limit: the Beirut midnight that starts that day.
@@ -55,4 +56,4 @@ $$;
 revoke all on function public.admin_list_search_flags(date) from public, anon, service_role;
 grant execute on function public.admin_list_search_flags(date) to authenticated;
 comment on function public.admin_list_search_flags(date) is
-  'The search flag (08 V-10): a moderator or admin with MFA lists the members whose searches in one Beirut day (default today, at most 366 days back) are above limits.search_flag_per_day, most first, at most 50 rows with the total; counts only, read from the daily rate-limit counters, no search text, place or coordinate; the caller is left out.';
+  'The search flag (08 V-10): a moderator or admin with MFA lists the members whose searches in one Beirut day (default today, at most 2 days back, as long as the counters are kept) are above limits.search_flag_per_day, most first, at most 50 rows with the total; counts only, read from the daily rate-limit counters, no search text, place or coordinate; the caller is left out.';

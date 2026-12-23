@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(14);
+select plan(17);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -80,8 +80,14 @@ update public.app_settings set value = '150' where key = 'limits.search_flag_per
 
 select is((select pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date + 1') ->> 'message'), 'invalid_input',
   'a day in the future is invalid_input');
-select is((select pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date - 400') ->> 'message'), 'invalid_input',
-  'a day more than a year back is invalid_input');
+select is((select pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date - 3') ->> 'message'), 'invalid_input',
+  'a day more than 2 days back is invalid_input (the counters are purged after 48 hours, so it could only look clean)');
+select pg_temp.hits('U-ACC', 'search_trips', -2, 200);
+select private.job_purge_counters(now());
+select is((select pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date - 2') -> 'total'), '1',
+  'after the nightly purge the day 2 days back is still there and lists its member');
+select is((select pg_temp.list('MOD') -> 'total'), '2', 'and today is untouched by the purge');
+select is((select pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date - 1') -> 'total'), '1', 'and so is yesterday');
 select is((select array_agg(c.column_name::text order by c.ordinal_position) from information_schema.columns as c
   where c.table_schema = 'private' and c.table_name = 'rate_limit_counters'),
   array['action', 'subject', 'window_start', 'hits'],
