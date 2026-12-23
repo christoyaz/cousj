@@ -2,6 +2,7 @@
 // The driver sees every stop that has a point, numbered. A pending request or a prospect sees the route, the
 // start, the campus and their own pin only: another rider's stop is an area (V-9) and RouteMap draws none. A
 // route piece that does not decode is left out, never drawn wrong.
+import type { OtherRoute } from './other-layers';
 import type { DriverTrip, PassengerTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
 import { decodePolyline } from '../lib/polyline';
 import type { LatLng } from './CousjMap';
@@ -16,6 +17,8 @@ export interface TripMapData {
   stops: readonly RouteStop[];
   /** The viewer's own pickup or drop-off pin. */
   myStop?: LatLng;
+  /** Search results only: the other drivers. */
+  others?: readonly OtherRoute[];
   campus: TripCampus;
 }
 
@@ -103,6 +106,7 @@ export function searchTripMap(
   selectedTripId: string | null,
   code: string,
   mine: LatLng,
+  chipOf: (trip: SearchTrip) => string | undefined = () => undefined,
 ): TripMapData | null {
   const end = (trip: SearchTrip, kind: 'origin' | 'destination') =>
     at(trip.stops.flatMap((s) => (s.type === 'end' && s.kind === kind ? [s.point] : []))[0]);
@@ -110,10 +114,19 @@ export function searchTripMap(
   const campusAt = trips
     .map((t) => end(t, campusKind(t.direction)))
     .find((point) => point !== undefined);
-  return build(selected?.direction ?? trips[0]?.direction ?? 'to_campus', code, campusAt, {
+  // The other drivers: their line and a circle at their end away from the campus (07 §5.3), with their chip.
+  const others = trips.flatMap((trip) => {
+    if (trip === selected) return [];
+    const at = end(trip, trip.direction === 'to_campus' ? 'origin' : 'destination');
+    const text = chipOf(trip);
+    if (at === undefined) return [];
+    return [{ at, parts: decoded(trip.routeParts), ...(text === undefined ? {} : { text }) }];
+  });
+  const map = build(selected?.direction ?? trips[0]?.direction ?? 'to_campus', code, campusAt, {
     parts: selected === undefined ? [] : decoded(selected.routeParts),
     stops: [],
     myStop: { lat: mine.lat, lng: mine.lng },
     start: selected === undefined ? undefined : end(selected, 'origin'),
   });
+  return map === null || others.length === 0 ? map : { ...map, others };
 }

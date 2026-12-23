@@ -43,6 +43,7 @@ export function TripRouteMap({
         stops={data.stops}
         {...(data.myStop === undefined ? {} : { myStop: data.myStop })}
         campus={data.campus}
+        {...(data.others === undefined ? {} : { others: data.others })}
         {...(requestAreas === undefined ? {} : { requestAreas })}
         {...(onSelectArea === undefined ? {} : { onSelectArea })}
         padding={padding}

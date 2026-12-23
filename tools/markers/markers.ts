@@ -26,6 +26,7 @@ export const MARKER_IDS = [
   ...STOP_NUMBERS.map((i) => `mk-stop-${String(i) as `${typeof i}`}` as const),
   ...STOP_NUMBERS.map((i) => `mk-stop-you-${String(i) as `${typeof i}`}` as const),
   'mk-chip',
+  'mk-other',
 ] as const;
 export type MarkerId = (typeof MARKER_IDS)[number];
 export const SCALES = [1, 2, 3] as const;
@@ -42,6 +43,8 @@ const TEAR = 'M15 39C13.6 39 2.5 26 2.5 15.5a12.5 12.5 0 0 1 25 0C27.5 26 16.4 3
 export const PIN_TIP_OFFSET = MARGIN + 1;
 const START_DIAMETER = 28; // S0-100
 const RING = 2.5;
+/** Another driver on Search results: a 20 dp hollow circle with a grey ring and car (07 §5.3). */
+const OTHER_DIAMETER = 20;
 /** A numbered stop (07 §5.3): 22 dp with a 2.5 dp navy ring, my own 24 dp with a 3 dp teal ring. */
 const STOP = { diameter: 22, ring: 2.5, token: 'color.map.pinDriver' };
 const MY_STOP = { diameter: 24, ring: 3, token: 'color.map.pinMine' };
@@ -89,6 +92,10 @@ const svg = (w: number, h: number, body: string): string =>
 export function markerSize(id: MarkerId): { width: number; height: number } {
   if (id === 'mk-start') {
     const side = START_DIAMETER + 2 * MARGIN;
+    return { width: side, height: side };
+  }
+  if (id === 'mk-other') {
+    const side = OTHER_DIAMETER + 2 * MARGIN;
     return { width: side, height: side };
   }
   if (id === 'mk-campus-block') return { width: TEAR_W, height: TEAR_H };
@@ -143,6 +150,18 @@ export function markerSvg(id: MarkerId): string {
           `<circle cx="${n(c)}" cy="${n(c)}" r="${n(START_DIAMETER / 2)}" fill="${WHITE}" filter="url(#shadow)"/>` +
           `<circle cx="${n(c)}" cy="${n(c)}" r="${n(START_DIAMETER / 2 - RING)}" fill="${tokenColour('color.map.pinDriver')}"/>` +
           glyph(MDI.car, c, c, 16),
+      );
+    }
+    case 'mk-other': {
+      const c = width / 2;
+      const grey = tokenColour('color.map.routeAlt');
+      return svg(
+        width,
+        height,
+        `<defs>${SHADOW_FILTER(width, height)}</defs>` +
+          `<circle cx="${n(c)}" cy="${n(c)}" r="${n(OTHER_DIAMETER / 2)}" fill="${WHITE}" filter="url(#shadow)"/>` +
+          `<circle cx="${n(c)}" cy="${n(c)}" r="${n((OTHER_DIAMETER - RING) / 2)}" fill="none" stroke="${grey}" stroke-width="${n(RING)}"/>` +
+          glyph(MDI.car, c, c, 12).replace(WHITE, grey),
       );
     }
     case 'mk-pickup':
