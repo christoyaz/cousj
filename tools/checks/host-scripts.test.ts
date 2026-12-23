@@ -2048,6 +2048,29 @@ esac`;
       }
     });
 
+    // deploy.sh writes the database settings after preflight: a stale one must not stop the deploy that corrects it.
+    it('preflight asks about the data only; smoke asks about the settings too', () => {
+      const log = join(mkdtempSync(join(tmpdir(), 'cousj-guard-')), 'args.log');
+      const docker = `printf '%s\\n' "$*" >> '${log.split('\\').join('/')}'\n${database('abc', 't', 'none')}`;
+      run('preflight.sh', 'production', docker);
+      expect(readFileSync(log, 'utf8')).toContain('from private.production_guard(false)');
+      run('smoke.sh', 'production', docker);
+      expect(readFileSync(log, 'utf8')).toContain('from private.production_guard()');
+    });
+
+    it('preflight refuses the demo tenant and demo domains in the environment file', () => {
+      const out = host(
+        stagingEnv({
+          APP_ENV: 'production',
+          AUTH_ALLOWED_TIDS: '11111111-1111-4111-8111-111111111111',
+          AUTH_ALLOWED_EMAIL_DOMAINS: 'usj.edu.lb,NET.demo.usj.test',
+        }),
+        { curl: 'exit 1', docker: database('', 't', 'none') },
+      ).run('preflight.sh').out;
+      expect(out).toContain('production must not allow the demo tenant (AUTH_ALLOWED_TIDS)');
+      expect(out).toContain('production must not allow a demo domain (AUTH_ALLOWED_EMAIL_DOMAINS)');
+    });
+
     it('preflight does not ask on staging, which holds the demo data', () => {
       const out = run('preflight.sh', 'staging', database('abc', 't', 'demo_profile:40'));
       expect(out).toContain('preflight: OK');
