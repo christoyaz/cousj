@@ -68,7 +68,10 @@ const HEALTHY: [string, BoundedResult][] = [
   ['gitleaks git', scanned(99)],
   ['actionlint -version', ok('1.7.12\n')],
   ['zizmor --version', ok('zizmor 1.30.1\n')],
+  ['int:test pentest', ok(' Test Files  2 passed (2)\n      Tests  7 passed (7)\n')],
 ];
+
+const REGISTER = 'PT-AUTH-01: tools/pentest/auth/pt-auth.int.test.ts\n';
 
 function world(setup: World = {}) {
   const ran: string[] = [];
@@ -86,9 +89,13 @@ function world(setup: World = {}) {
       written.set(file, text);
       writes.push([file, text]);
     },
-    exists: (path) => (setup.files ?? []).includes(path),
+    exists: (path) =>
+      (setup.files ?? ['tools/pentest', 'security/pt-coverage.yaml']).includes(path),
     migrations: () => setup.migrations ?? APPLIED.map((version) => `${version}_b01_thing.sql`),
-    readBinary: () => new TextEncoder().encode('not the pinned download'),
+    readBinary: (path) =>
+      new TextEncoder().encode(
+        path.endsWith('pt-coverage.yaml') ? REGISTER : 'not the pinned download',
+      ),
     platform: 'linux-x64',
     hide: [
       ['/work/repo', '<repo>'],
@@ -127,6 +134,7 @@ describe('the list of checks', () => {
       'inventory-check',
       'db-lint',
       'db-advisors',
+      'pentest',
     ]);
   });
 
@@ -151,6 +159,7 @@ describe('the list of checks', () => {
       'inventory-check',
       'db-lint',
       'db-advisors',
+      'pentest',
     ]);
     // The one address of the list is the audit's public registry, asserted above.
     const lines = all().map(line).join('\n').replace('https://registry.npmjs.org/', '');
@@ -353,6 +362,33 @@ describe('a run', () => {
     const ignored = world({ files: ['.gitleaksignore'] });
     expect(await go(ignored)).toBe(1);
     expect(ignored.executed(byName('gitleaks'))).toBe(false);
+  });
+
+  it('runs the attack tests of tools/pentest and prints their register', async () => {
+    expect(line(byName('pentest'))).toBe('pnpm int:test pentest');
+    const w = world();
+    expect(await go(w)).toBe(0);
+    expect(w.written.get('2026-12-23/20-pentest.txt')).toContain(REGISTER);
+  });
+
+  it('never passes the attack tests silently: missing, empty or partly skipped', async () => {
+    for (const files of [['security/pt-coverage.yaml'], ['tools/pentest']]) {
+      const w = world({ files });
+      expect(await go(w)).toBe(1);
+      expect(w.executed(byName('pentest'))).toBe(false);
+      expect(w.summary()).toMatch(/\| pentest \| NOT RUN \|/);
+    }
+    for (const [output, result] of [
+      ['No test files found\n', 'FAILED'],
+      ['      Tests  no tests\n', 'FAILED'],
+      ['      Tests  2 skipped (2)\n', 'FAILED'],
+      ['      Tests  7 passed | 1 skipped (8)\n', 'NOT RUN'],
+      ['      Tests  7 passed | 1 todo (8)\n', 'NOT RUN'],
+    ] as const) {
+      const w = world({ answers: [['int:test pentest', ok(output)]] });
+      expect(await go(w), output).toBe(1);
+      expect(w.summary(), output).toContain(`| pentest | ${result} |`);
+    }
   });
 
   it('says when the run was on uncommitted changes, so the commit is not the whole story', async () => {
