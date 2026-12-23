@@ -18,6 +18,7 @@
     "test": "pnpm -r --if-present test",
     "env:check": "node tools/checks/env-check.ts",
     "i18n:check": "node tools/checks/i18n.ts",
+    "pseudo:check": "node tools/pseudo/run.ts",
     "migrations-order": "node tools/checks/migrations-order.ts",
     "cleartext-guard": "node tools/checks/cleartext-guard.ts",
     "native-guard": "node tools/checks/native-guard.ts",
