@@ -191,6 +191,7 @@ function page(over: Record<string, unknown> = {}) {
     boarding_at: T('07:10'),
     started_at: null,
     arrived_at: null,
+    driver_started_at: over.started_at ?? null,
     seats: [
       seat(BOOKING, 1, '07:31', '07:51', person('Jad', 'Tannous', true)),
       seat(OTHER, 2, '07:43', '08:03'),
@@ -513,6 +514,21 @@ describe('TripDayRoute: the sheet and the bar', () => {
       expect(calls('record_consent')).toHaveLength(0);
       expect(mockBegin).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('a trip the clock started still offers Start trip, with Navigate and Arrived, and shares after it', async () => {
+    current = page({ status: 'in_progress', started_at: T('07:25'), driver_started_at: null });
+    serve({
+      start_trip: () => ok({ trip_id: TRIP, status: 'in_progress', started_at: T('07:25') }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: 'Navigate' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Arrived' })).toBeOnTheScreen();
+    // Sharing is refused until the tap (live sessions, 04 §5.1), so it is not offered yet.
+    expect(screen.queryByText("You're not sharing your position")).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start trip' }));
+    await waitFor(() => expect(mockBegin).toHaveBeenCalledTimes(1));
+    expect(calls('start_trip')).toHaveLength(1);
   });
 
   it('Start trip cannot be tapped with no live seat', async () => {

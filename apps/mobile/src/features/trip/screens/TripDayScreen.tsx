@@ -163,18 +163,27 @@ function TripDayView({
   const next = day.next;
   const notice = actions.notice;
 
+  const arrivedAction = {
+    label: t('tripday.arrived'),
+    onPress: () => actions.arrived(),
+    disabled: !day.arrived || actions.busy,
+  };
   const bar =
-    day.bar === 'over' ? (
+    day.bar === 'start_running' ? (
+      // The clock started the trip: the driver's tap is still what shares the position (TR-3, 04 §5.1).
+      <ActionBar
+        testID="tripday.action"
+        primary={{ label: t('tripday.start'), onPress: actions.start, loading: actions.busy }}
+        start={{ label: t('tripday.navigate'), icon: 'navigate', onPress: onNavigate }}
+        text={arrivedAction}
+      />
+    ) : day.bar === 'over' ? (
       <ActionBar testID="tripday.action" primary={{ label: t('common.close'), onPress: onBack }} />
     ) : day.bar === 'navigate' ? (
       <ActionBar
         testID="tripday.action"
         primary={{ label: t('tripday.navigate'), icon: 'navigate', onPress: onNavigate }}
-        text={{
-          label: t('tripday.arrived'),
-          onPress: () => actions.arrived(),
-          disabled: !day.arrived || actions.busy,
-        }}
+        text={arrivedAction}
       />
     ) : (
       <ActionBar
