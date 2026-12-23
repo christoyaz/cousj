@@ -1,0 +1,169 @@
+// The weekly web scan (design 08 §18.1; 09 §5.4 `zap`; B50). It scans our own local stack and our staging host and
+// nothing else: the targets are constants, and the command line takes no address. The repository is public, so only
+// counts and grades are ever printed.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { repoRoot } from '../checks/lib/repo.ts';
+import {
+  LOCAL_CONSOLE,
+  STAGING_CONSOLE,
+  STAGING_TLS_HOSTS,
+  failures,
+  localSpec,
+  parseTarget,
+  scanImage,
+  summaryLines,
+  testsslArgs,
+  tlsResult,
+  zapApiArgs,
+  zapBaselineArgs,
+  zapCounts,
+} from './web-scan.ts';
+
+const lock = readFileSync(join(repoRoot, 'infra/compose/images.lock'), 'utf8');
+
+describe('what may be scanned', () => {
+  it('takes only the words local and staging, never an address', () => {
+    expect(parseTarget(['local'])).toBe('local');
+    expect(parseTarget(['staging'])).toBe('staging');
+    for (const argv of [[], ['https://example.test'], ['staging', 'example.test'], ['prod']])
+      expect(() => parseTarget(argv)).toThrow(/web-scan/);
+  });
+
+  it('knows our staging host and this machine, and no other', () => {
+    expect(STAGING_CONSOLE).toBe('https://console.cousj-staging.duckdns.org/');
+    expect(STAGING_TLS_HOSTS).toEqual([
+      'console.cousj-staging.duckdns.org',
+      'api.cousj-staging.duckdns.org',
+      'idp.cousj-staging.duckdns.org',
+      'tiles.cousj-staging.duckdns.org',
+    ]);
+    expect(LOCAL_CONSOLE).toBe('http://localhost:8088/');
+  });
+
+  it('reads no address from the environment', () => {
+    const source = readFileSync(join(repoRoot, 'tools/security/web-scan.ts'), 'utf8');
+    expect(source.match(/process\.env/g) ?? []).toHaveLength(0);
+  });
+});
+
+describe('the scanners', () => {
+  it('come from images.lock, pinned by digest', () => {
+    for (const name of ['zaproxy/zap-stable', 'ghcr.io/testssl/testssl.sh'])
+      expect(scanImage(lock, name)).toMatch(new RegExp(`^${name}:[\\w.-]+@sha256:[0-9a-f]{64}$`));
+    expect(() => scanImage('', 'zaproxy/zap-stable')).toThrow(/web-scan/);
+  });
+
+  it('only listens (baseline) on staging, for one minute of crawling', () => {
+    const args = zapBaselineArgs({ image: 'zap', work: '/w', url: STAGING_CONSOLE });
+    expect(args).toContain('zap-baseline.py');
+    expect(args).not.toContain('zap-api-scan.py');
+    expect(args).not.toContain('--network');
+    expect(args.join(' ')).toContain(`-t ${STAGING_CONSOLE} -J report.json -I -m 1`);
+  });
+
+  it('attacks the API of the local stack only, as an anonymous caller', () => {
+    const args = zapApiArgs({ image: 'zap', work: '/w', publishableKey: 'sb_publishable_x' });
+    expect(args).toContain('zap-api-scan.py');
+    expect(args.join(' ')).toContain('--network host');
+    expect(args.join(' ')).toContain('-t openapi.json -f openapi');
+    expect(args.join(' ')).toContain('replacement=sb_publishable_x');
+    expect(args.join(' ')).not.toContain('duckdns');
+  });
+
+  it('refuses a key that could break out of ZAP’s option string', () => {
+    expect(() => zapApiArgs({ image: 'zap', work: '/w', publishableKey: 'a -config b' })).toThrow(
+      /web-scan/,
+    );
+  });
+
+  it('asks testssl for one host, as JSON', () => {
+    const args = testsslArgs({
+      image: 'testssl',
+      work: '/w',
+      host: 'api.cousj-staging.duckdns.org',
+    });
+    expect(args.slice(-1)).toEqual(['api.cousj-staging.duckdns.org:443']);
+    expect(args).toContain('--jsonfile');
+  });
+
+  it('points the API description at the local gateway, whatever host it names', () => {
+    const spec = JSON.stringify({
+      swagger: '2.0',
+      host: 'db.example.test:3000',
+      basePath: '/',
+      schemes: ['https'],
+      paths: { '/trips': {} },
+    });
+    expect(JSON.parse(localSpec(spec))).toMatchObject({
+      host: '127.0.0.1:54321',
+      basePath: '/rest/v1',
+      schemes: ['http'],
+      paths: { '/trips': {} },
+    });
+    expect(() => localSpec('{"swagger":"2.0","paths":{}}')).toThrow(/web-scan/);
+  });
+});
+
+describe('what comes out', () => {
+  const report = (name: string, codes: string[]): string =>
+    JSON.stringify({
+      site: [{ '@name': name, alerts: codes.map((riskcode) => ({ riskcode, name: 'x' })) }],
+    });
+
+  it('counts the alerts by risk', () => {
+    expect(zapCounts(report('http://localhost:8088', ['3', '2', '2', '0']), LOCAL_CONSOLE)).toEqual(
+      {
+        high: 1,
+        medium: 2,
+        low: 0,
+        info: 1,
+      },
+    );
+  });
+
+  it('fails a report that did not reach the target, rather than counting it clean', () => {
+    expect(() => zapCounts('{"site":[]}', LOCAL_CONSOLE)).toThrow(/web-scan/);
+    expect(() => zapCounts(report('http://other.test', []), LOCAL_CONSOLE)).toThrow(/web-scan/);
+  });
+
+  it('reads testssl’s grade and its serious findings, and fails without a grade', () => {
+    const rows = [
+      { id: 'overall_grade', severity: 'OK', finding: 'A+' },
+      { id: 'x', severity: 'HIGH', finding: 'y' },
+      { id: 'z', severity: 'CRITICAL', finding: 'w' },
+    ];
+    expect(tlsResult(JSON.stringify(rows))).toEqual({ grade: 'A+', serious: 2 });
+    expect(() => tlsResult('[]')).toThrow(/web-scan/);
+  });
+
+  it('prints counts and grades only: no alert name, no address, no finding', () => {
+    const lines = summaryLines([
+      { scan: 'console baseline', counts: { high: 0, medium: 1, low: 2, info: 3 } },
+      { scan: 'tls api', tls: { grade: 'A', serious: 0 } },
+      { scan: 'api scan', error: true },
+    ]);
+    expect(lines).toEqual([
+      'console baseline: 0 high, 1 medium, 2 low, 3 info',
+      'tls api: grade A, 0 serious findings',
+      'api scan: DID NOT RUN',
+    ]);
+  });
+
+  it('fails on a high alert, a grade under A, or a scan that did not run', () => {
+    expect(
+      failures([
+        { scan: 'a', counts: { high: 0, medium: 5, low: 0, info: 0 } },
+        { scan: 'b', tls: { grade: 'A+', serious: 0 } },
+      ]),
+    ).toEqual([]);
+    expect(
+      failures([
+        { scan: 'c', counts: { high: 1, medium: 0, low: 0, info: 0 } },
+        { scan: 'd', tls: { grade: 'A-', serious: 0 } },
+        { scan: 'e', error: true },
+      ]),
+    ).toEqual(['c', 'd', 'e']);
+  });
+});
