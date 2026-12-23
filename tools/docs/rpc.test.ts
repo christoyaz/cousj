@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RpcMatrix } from '../security/matrix.ts';
+import { loadRpc } from '../security/matrix.ts';
+import { cell } from './markdown.ts';
 import { generateRpcCatalogue, renderRpcCatalogue } from './rpc.ts';
 
 const matrix: RpcMatrix = {
@@ -39,7 +41,7 @@ describe('renderRpcCatalogue (09 §9.3)', () => {
 
   it('groups members, console and server functions, sorted by name', () => {
     const members = section('Member functions');
-    expect(members).toContain('2 functions');
+    expect(members).toContain('Functions: 2.');
     expect(members.indexOf('`get_home`')).toBeGreaterThan(-1);
     expect(members.indexOf('`get_home`')).toBeLessThan(members.indexOf('`send_message`'));
     expect(section('Console functions')).toContain('| `admin_grant_role` |');
@@ -63,6 +65,31 @@ describe('renderRpcCatalogue (09 §9.3)', () => {
   });
 
   it('lists every function of the committed matrix', () => {
-    expect(generateRpcCatalogue()).toContain('| `get_public_config` |');
+    const catalogue = generateRpcCatalogue();
+    for (const name of Object.keys(loadRpc().rpcs)) {
+      expect(catalogue, name).toContain(`| \`${name.replace(/^public\./, '')}\` |`);
+    }
+  });
+
+  it('groups a name written with its public schema as the bare name, and drops none in silence', () => {
+    const row = { call: 'x()', allow: [], others: '42501' };
+    const named = renderRpcCatalogue({
+      version: 1,
+      rpcs: { 'public.get_home': row, 'public.admin_x': row },
+    });
+    expect(named).toContain('| `get_home` |');
+    expect(named).toContain('| `admin_x` |');
+    expect(() => renderRpcCatalogue({ version: 1, rpcs: { 'wallet.k': row } })).toThrow(
+      /wallet\.k/,
+    );
+  });
+
+  it('escapes every value so that none can break its row', () => {
+    const odd = renderRpcCatalogue({
+      version: 1,
+      rpcs: { get_x: { call: 'x()', allow: [], others: 'a|b' } },
+    });
+    expect(odd).toContain('a\\|b');
+    expect(cell('a\\|b\rc')).toBe('a\\\\\\|b c');
   });
 });
