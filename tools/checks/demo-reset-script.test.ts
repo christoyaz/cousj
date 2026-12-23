@@ -50,7 +50,7 @@ const DOCKER = [
   'fi',
   'if [[ "$1" == compose && " $* " == *" exec "* ]]; then',
   '  cat > "$STUB_PSQL_INPUT"',
-  // A psql that takes a while is one process that handles the signal itself, as docker does. It must not be a bash
+  // A psql that takes a while is one process that the signal itself ends, with no shell in between. It must not be a bash
   // that waits on `sleep`: bash can drop a SIGINT that arrives as that child starts, and then waits out the sleep.
   '  [[ "${STUB_PSQL_SLEEP:-0}" == 0 ]] || exec "$STUB_NODE" "$(dirname "$0")/psql-stub.js"',
   '  exit "${STUB_PSQL_STATUS:-0}"',
