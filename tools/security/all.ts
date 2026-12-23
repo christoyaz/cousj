@@ -165,8 +165,9 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
         'git',
         '--config=security/gitleaks.toml',
         // --text, --no-textconv: an attribute (.git/info/attributes too) hides nothing. --no-color: colour
-        // forced by a config file made gitleaks read nothing and pass.
-        '--log-opts=-m --all --text --no-textconv --no-color',
+        // forced by a config file made gitleaks read nothing and pass. --diff-merges: log.diffMerges=off in
+        // .git/config cannot leave merge commits out.
+        '--log-opts=-m --all --text --no-textconv --no-color --diff-merges=separate',
         '--ignore-gitleaks-allow',
         '--redact',
         '--verbose',
