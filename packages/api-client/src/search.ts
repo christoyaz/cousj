@@ -1,12 +1,14 @@
 // B30's two search reads (02 §7.1; 03 §4.4; 05 M22, M23; 09 §2.6): searchTrips, the ranked trips to or from one
 // campus, and getMyRecentCampuses, the "Where to?" list's first rows. Each answer is parsed with @cousj/schemas
-// and settled as the first run's reads are (first-run-reads.ts). searchTrips reads the search_trips RPC, whose
-// rows carry the cheap estimates (04 §2.5's `estimates_only` mode): the Edge Function search-trips, which refines
-// them, does not exist yet, and its wrapper takes this one's place when it does (decisions log, Wed 9 Dec 2026).
+// and settled as the first run's reads are (first-run-reads.ts). searchTrips calls the search-trips Edge Function
+// first (B30 part 2; 04 §2.5): the same rows, re-ranked by the server's refined detour, or exactly search_trips' rows
+// in its order when the refine could not run (`estimates_only`). Where the function cannot be used at all (not
+// deployed, a fault, a malformed answer) it reads the search_trips RPC as before, so a search never depends on it.
 // The server ranks the rows; the client never re-sorts them (05 M23), and refuses a row of another campus or
 // direction than the one asked for (T-CAMP-1), never showing it in its place.
 import {
   parseRecentCampuses,
+  parseSearchAnswer,
   parseSearchTrips,
   type LatLng,
   type RecentCampus,
@@ -29,6 +31,8 @@ export interface SearchTripsQuery {
 
 /** The part of a client searchTrips uses; a SupabaseClient typed with the generated Database has it. */
 export interface SearchTripsClient {
+  /** Absent: the search reads the RPC only. */
+  functions?: SearchTripsFunctions;
   rpc(
     name: 'search_trips',
     args: {
@@ -42,17 +46,78 @@ export interface SearchTripsClient {
   ): { abortSignal(signal: AbortSignal): Pending };
 }
 
+/** The part of a client searchTrips uses to reach the search-trips function; a SupabaseClient has it. */
+export interface SearchTripsFunctions {
+  invoke(
+    name: 'search-trips',
+    options: { body: Record<string, unknown>; signal: AbortSignal },
+  ): Promise<{ data: unknown; error: unknown; response?: Response }>;
+}
+
 /** The part of a client getMyRecentCampuses uses. */
 export interface RecentCampusesClient {
   rpc(name: 'get_my_recent_campuses'): { abortSignal(signal: AbortSignal): Pending };
 }
 
-/** At most 20 trips (08 V-1), ranked by the server; none is []. */
+/**
+ * The search-trips function's answer as a result: an answer only when it parses and every row is of the campus and
+ * direction asked for; anything else is an error here, which sends searchTrips to the RPC.
+ */
+async function viaFunction(
+  functions: SearchTripsFunctions,
+  query: SearchTripsQuery,
+  signal: AbortSignal,
+): Promise<RpcResult<readonly SearchTrip[]>> {
+  const campusId = query.campusId.toLowerCase();
+  const parse = (data: unknown): readonly SearchTrip[] | null => {
+    const answer = parseSearchAnswer(data);
+    return answer?.trips.every(
+      (t) => t.campusId.toLowerCase() === campusId && t.direction === query.direction,
+    )
+      ? answer.trips
+      : null;
+  };
+  let sent: Awaited<ReturnType<SearchTripsFunctions['invoke']>>;
+  try {
+    sent = await functions.invoke('search-trips', {
+      body: {
+        direction: query.direction,
+        campus_id: query.campusId,
+        pin: { lat: query.pin.lat, lng: query.pin.lng },
+        local_date: query.localDate,
+        local_time: query.localTime,
+      },
+      signal,
+    });
+  } catch (error) {
+    return settle({ data: null, error, status: 0 }, signal, parse);
+  }
+  if (sent.error !== null && sent.error !== undefined) {
+    const status = sent.response?.status ?? 0;
+    return settle({ data: null, error: sent.error, status }, signal, parse);
+  }
+  // functions-js hands a body that is not JSON over as text: at 2xx that is a filter's page (05 §4.4).
+  return settle(
+    { data: typeof sent.data === 'string' ? null : sent.data, error: null, status: 200 },
+    signal,
+    parse,
+  );
+}
+
+/**
+ * At most 20 trips (08 V-1), ranked by the server; none is []. The search-trips function first, when the client has
+ * one; if it cannot answer, search_trips itself, whose own errors (not_found, rate_limited, account_inactive …) are
+ * the ones the caller sees. An aborted search is not retried.
+ */
 export async function searchTrips(
   client: SearchTripsClient,
   query: SearchTripsQuery,
   signal: AbortSignal,
 ): Promise<RpcResult<readonly SearchTrip[]>> {
+  if (client.functions !== undefined) {
+    const refined = await viaFunction(client.functions, query, signal);
+    if (refined.error === null || signal.aborted) return refined;
+  }
   const answer = await client
     .rpc('search_trips', {
       p_direction: query.direction,
