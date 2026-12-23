@@ -20,7 +20,7 @@ select is(tests.call_as('U-CXL', $$select public.request_account_deletion()$$), 
 select is(tests.call_as('U-NEW', $$select public.request_account_deletion()$$), 'ok', 'U-NEW may call request_account_deletion');
 select is(tests.call_as('U-BAN', $$select public.request_account_deletion()$$), 'ok', 'U-BAN may call request_account_deletion');
 select is(tests.call_as('MOD', $$select public.request_account_deletion()$$), 'ok', 'MOD may call request_account_deletion');
-select is(tests.call_as('ADM', $$select public.request_account_deletion()$$), 'ok', 'ADM may call request_account_deletion');
+select matches(tests.call_as('ADM', $$select public.request_account_deletion()$$), '^PT409:', 'ADM is refused request_account_deletion with PT409 (others)');
 select matches(tests.call_as('svc', $$select public.request_account_deletion()$$), '^42501:', 'svc is refused request_account_deletion with 42501');
 select ok(not exists (select 1 from pg_catalog.pg_proc as p where p.pronamespace = 'public'::regnamespace and p.proname = 'request_account_deletion' and pg_catalog.has_function_privilege('service_role', p.oid, 'execute')), 'service_role holds no EXECUTE on public.request_account_deletion (03 §1.1: service_role executes svc.* only)');
 

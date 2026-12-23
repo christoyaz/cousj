@@ -644,13 +644,28 @@ rpcs:
   # hand-written supabase/tests/database/80-account-deletion-request.test.sql.
   request_account_deletion: # 03 §3.18: ends what the member has ahead, keeps a trip in progress, signs out, schedules
     call: 'public.request_account_deletion()'
-    allow: [members] # needs a sign-in younger than wallet.step_up_max_age (reauth_required otherwise)
+    allow: [
+        U-DRV,
+        U-ACC,
+        U-REQ,
+        U-INV,
+        U-PIN,
+        U-UNR,
+        U-BLK,
+        U-SUS,
+        U-PAST,
+        U-CXL,
+        U-NEW,
+        U-BAN,
+        MOD,
+      ] # every member but the fixtures' only admin; needs a sign-in younger than wallet.step_up_max_age (reauth_required otherwise)
     deny:
       anon: '42501'
       svc: '42501' # 03 §1.1: service_role calls svc.* only
-    others: '42501'
+    others: PT409 # ADM is the only admin who can act in the fixtures (06 §9: at least one must stay)
     rules:
       a_sign_in_older_than_the_step_up_age: reauth_required
+      the_last_admin_who_can_act: last_admin
       account_deleting: account_inactive
   get_deletion_blockers: # 03 §4.10: a trip in progress and an open dispute, with the action that clears each
     call: 'public.get_deletion_blockers()'
@@ -2232,6 +2247,8 @@ private:
     - private.recompute_account_status(uuid, timestamp with time zone) # 02 §6.7.3 status rule, from the unlifted suspensions
     - private.moderation_cancel_trip(uuid, timestamp with time zone) # TR-5 for moderation: the trip, its seats and requests
     - private.deletion_due_at(timestamp with time zone) # B43: a scheduled deletion's latest completion, request plus ten days
+    - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
+    - private.running_trips(uuid) # B43: the trips a scheduled deletion keeps (in progress, arrived, or boarding with someone on board)
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
     - private.deletion_effects(uuid, timestamp with time zone) # B43: what a scheduled deletion ends at once (trips, seats, requests, pins, series)

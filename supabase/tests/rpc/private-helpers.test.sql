@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(638);
+select plan(644);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -506,6 +506,12 @@ select ok(not has_function_privilege('service_role', 'private.moderation_cancel_
 select ok(not has_function_privilege('anon', 'private.deletion_due_at(timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_due_at(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.deletion_due_at(timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_due_at(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.deletion_due_at(timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_due_at(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.refuse_scheduled_deletion()', 'execute'), 'anon may not execute private.refuse_scheduled_deletion()');
+select ok(not has_function_privilege('authenticated', 'private.refuse_scheduled_deletion()', 'execute'), 'authenticated may not execute private.refuse_scheduled_deletion()');
+select ok(not has_function_privilege('service_role', 'private.refuse_scheduled_deletion()', 'execute'), 'service_role may not execute private.refuse_scheduled_deletion()');
+select ok(not has_function_privilege('anon', 'private.running_trips(uuid)', 'execute'), 'anon may not execute private.running_trips(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.running_trips(uuid)', 'execute'), 'authenticated may not execute private.running_trips(uuid)');
+select ok(not has_function_privilege('service_role', 'private.running_trips(uuid)', 'execute'), 'service_role may not execute private.running_trips(uuid)');
 select ok(not has_function_privilege('anon', 'private.deletion_blockers(uuid)', 'execute'), 'anon may not execute private.deletion_blockers(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.deletion_blockers(uuid)', 'execute'), 'authenticated may not execute private.deletion_blockers(uuid)');
 select ok(not has_function_privilege('service_role', 'private.deletion_blockers(uuid)', 'execute'), 'service_role may not execute private.deletion_blockers(uuid)');
