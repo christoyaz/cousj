@@ -61,6 +61,8 @@ function setup(answer: (call: Call) => Answer = () => ok(detail), path = `/users
 const asRole = (role: 'moderator' | 'admin') => (call: Call) =>
   call.name === 'admin_whoami' ? ok(staffWhoami([role])) : ok(detail);
 
+afterEach(cleanup);
+
 const block = (name: string) => screen.findByRole('region', { name });
 
 describe('UserDetailPage', () => {
