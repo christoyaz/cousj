@@ -6,7 +6,7 @@
 
 ### Fixed
 
-- B52: `pnpm db:test` no longer needs a freshly reset local database. The same 15,146 tests pass after `pnpm demo:reset --target local` and after the int and idp suites.
+- B52: `pnpm db:test` no longer needs a freshly reset local database. The same 15,224 tests run after `pnpm demo:reset --target local` and after the int and idp suites.
 
 ## AI-USAGE
 

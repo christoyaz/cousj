@@ -7,12 +7,17 @@
 -- only the demo seed fills them), and realtime.messages. The demo seed also shortens the delays of the `demo`
 -- profile: they go back to the migrations' values (supabase/seed/demo-rides.json names the keys). `replica` skips
 -- the append-only triggers and the foreign keys for these statements only; the role is `origin` again before the
--- delete of the accounts. On a freshly reset database these tables are empty and the profile is `standard`, so
--- nothing changes there, and the defaults the tests read are still the migrations' own.
+-- delete of the accounts. A database with no account (a fresh reset) is left exactly as it is, so the tests read the
+-- migrations' own rows and defaults. On a demo-seeded database the restored default settings can hide a changed
+-- migration default; CI, which runs on an empty database, still catches it.
 do $clear$
 declare
   v_table text;
 begin
+  -- Not filled: touch nothing, so a row that a migration wrongly left is still there for the tests to catch.
+  if not exists (select 1 from auth.users) then
+    return;
+  end if;
   set local session_replication_role = replica;
   for v_table in
     select format('%I.%I', schemaname, tablename)
