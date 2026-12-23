@@ -7,7 +7,7 @@
 alter policy messages_select on public.messages using (
   hidden_at is null and private.rls_conversation_member(conversation_id));
 
--- audit_catalogue is replaced whole: main's list (as 20261222250000 left it) plus the two actions of this file.
+-- audit_catalogue is replaced whole: main's list (as 20261222410000 left it) plus the two actions of this file.
 create or replace function private.audit_catalogue() returns jsonb
 language sql immutable set search_path = ''
 as $$
@@ -48,6 +48,7 @@ as $$
     "place.update": {"fields": ["name", "locality", "district", "moved_m"], "reason": true},
     "place.activate": {"fields": ["active"], "reason": true},
     "place.deactivate": {"fields": ["active"], "reason": true},
+    "account.deletion_requested": {"fields": ["trips_cancelled", "seats_cancelled", "requests_cancelled"], "reason": false},
     "report.conversation_view": {"fields": [], "reason": true},
     "moderation.remove_message": {"fields": ["content_ref"], "reason": true}
   }'::jsonb
