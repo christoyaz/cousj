@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(24);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -48,6 +48,8 @@ select is(pg_temp.state_of('U-ACC'), 'null'::jsonb, 'an active member has none')
 
 -- A warning takes no category.
 select is(pg_temp.apply('MOD', 'U-UNR', 'warn', 'harassment') ->> 'message', 'invalid_input', 'a warning takes no category');
+select is(pg_temp.apply('MOD', 'U-UNR', 'suspend_7d') ->> 'message', 'invalid_input', 'a suspension needs a category');
+select is(pg_temp.apply('ADM', 'U-DRV', 'ban') ->> 'message', 'invalid_input', 'a ban needs a category');
 select is(pg_temp.apply('MOD', 'U-UNR', 'suspend_7d', 'rude') ->> 'message', 'invalid_input', 'a code off the list is refused');
 select is((select count(*) from public.moderation_actions as m where m.target_user_id = pg_temp.uid('U-UNR')), 0::bigint,
   'and neither refusal writes a row');
@@ -63,8 +65,9 @@ select is(pg_temp.run_as('U-ACC', $$select coalesce(jsonb_agg(reason_code), '[]'
 select is(pg_temp.apply('MOD', 'U-UNR', 'suspend_7d', 'harassment', 'a4100000-0000-4000-8000-000000000001') ->> 'message',
   'idempotency_key_reused', 'the same request id with another category is not a replay');
 
--- A longer suspension with no category ends last: it is the one shown, so no category shows.
-select pg_temp.apply('MOD', 'U-UNR', 'suspend_30d');
+-- An older row (from before the category was required): a longer suspension with no category ends last: it is the one shown, so no category shows.
+insert into public.moderation_actions (target_user_id, moderator_id, action, suspend_days, starts_at, ends_at, reason)
+values (pg_temp.uid('U-UNR'), pg_temp.uid('MOD'), 'suspend', 30, now(), now() + interval '30 days', 'An older fictitious row.');
 select is(pg_temp.state_of('U-UNR'), 'null'::jsonb, 'the suspension that ends last decides what shows');
 
 -- A lifted decision's category is never shown again: the one that still stands is.
