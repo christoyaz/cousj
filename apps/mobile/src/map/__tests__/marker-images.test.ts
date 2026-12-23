@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHIP_IMAGE } from '../chip-layers';
 import { MARKER_IMAGES } from '../marker-images';
+import { CLUSTER_IMAGE } from '../cluster-layers';
 import { OTHER_IMAGE } from '../other-layers';
 import { MARKER_IMAGE } from '../route-layers';
 
@@ -19,6 +20,7 @@ describe('MARKER_IMAGES', () => {
         MARKER_IMAGE.campusBlock,
         CHIP_IMAGE,
         OTHER_IMAGE,
+        CLUSTER_IMAGE,
         ...[1, 2, 3, 4].flatMap((n) => [MARKER_IMAGE.stop(n, false), MARKER_IMAGE.stop(n, true)]),
       ].sort(),
     );

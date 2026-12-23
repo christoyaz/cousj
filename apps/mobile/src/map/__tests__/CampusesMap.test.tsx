@@ -15,7 +15,9 @@ import { Dimensions } from 'react-native';
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+const mockEaseTo = jest.fn<undefined, [unknown]>();
 jest.mock('@maplibre/maplibre-react-native', () => {
+  const { useImperativeHandle } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const named =
     (prefix: string) =>
@@ -24,7 +26,10 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     );
   return {
     Map: (props: Record<string, unknown>) => <View testID="maplibre-map" {...props} />,
-    Camera: (props: Record<string, unknown>) => <View testID="maplibre-camera" {...props} />,
+    Camera: ({ ref, ...props }: { ref?: import('react').Ref<unknown> }) => {
+      useImperativeHandle(ref, () => ({ easeTo: mockEaseTo, zoomTo: jest.fn() }));
+      return <View testID="maplibre-camera" {...props} />;
+    },
     UserLocation: () => <View testID="maplibre-user-location" />,
     Images: (props: Record<string, unknown>) => <View testID="maplibre-images" {...props} />,
     GeoJSONSource: named('source:'),
@@ -98,10 +103,16 @@ describe('CampusesMap', () => {
     await render();
     expect(
       screen.getAllByTestId(/^layer:/, HIDDEN).map((l) => String(l.props.testID).slice(6)),
-    ).toEqual(['cousj-campus-labels', 'cousj-campus-pins', 'cousj-campus-block']);
+    ).toEqual([
+      'cousj-campus-labels',
+      'cousj-campus-pins',
+      'cousj-campus-block',
+      'cousj-campus-cluster',
+      'cousj-campus-cluster-labels',
+    ]);
     expect(data().features.map((f) => f.properties)).toEqual([
-      { id: 'cst-id', code: 'CST', name: CST.shortName },
-      { id: 'csh-id', code: 'CSH', name: CSH.shortName },
+      { id: 'cst-id', code: 'CST', name: CST.shortName, bit: 1 },
+      { id: 'csh-id', code: 'CSH', name: CSH.shortName, bit: 2 },
     ]);
     expect(data().features.map((f) => f.geometry.coordinates)).toEqual([
       [35.5632, 33.8653],
@@ -109,6 +120,37 @@ describe('CampusesMap', () => {
     ]);
     expect(screen.queryByTestId('source:cousj-route', HIDDEN)).toBeNull();
     expect(screen.queryByTestId('source:cousj-markers', HIDDEN)).toBeNull();
+  });
+
+  it('clusters pins that would overlap, up to zoom 14, naming the members by a mask (07 §6.4)', async () => {
+    await render();
+    const source = screen.getByTestId('source:cousj-campus', HIDDEN);
+    expect(source.props).toMatchObject({
+      cluster: true,
+      clusterRadius: 32,
+      clusterMaxZoom: 14,
+      clusterMinPoints: 2,
+      clusterProperties: { mask: ['+', ['get', 'bit']] },
+    });
+  });
+
+  it('zooms in past the clusters on a tap on one', async () => {
+    const onSelect = jest.fn();
+    await render({ onSelect });
+    await fireEvent(screen.getByTestId('source:cousj-campus', HIDDEN), 'press', {
+      nativeEvent: {
+        features: [
+          {
+            properties: { point_count: 2, mask: 3 },
+            geometry: { type: 'Point', coordinates: [35.53, 33.87] },
+          },
+        ],
+      },
+    });
+    expect(mockEaseTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [35.53, 33.87], zoom: 15 }),
+    );
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('frames all the campuses, and centres on a lone one at the default zoom', async () => {

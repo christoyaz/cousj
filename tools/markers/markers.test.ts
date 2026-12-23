@@ -48,6 +48,7 @@ describe('the marker set', () => {
       'mk-stop-you-4',
       'mk-chip',
       'mk-other',
+      'mk-cluster',
     ]);
     expect([...SCALES]).toEqual([1, 2, 3]);
     expect(markerFiles().map((f) => f.path)).toEqual(
