@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(42);
+select plan(44);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.at(p_local text) returns timestamptz
@@ -247,6 +247,32 @@ from public.trips as t where t.id = 'a2900000-0000-4000-8000-0000000000f7';
 select is(private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')), 2, 'both move');
 select is(pg_temp.last_run(), '2 ok', 'and no overlap is named, since none is left');
 rollback to savepoint late_seat;
+
+-- job_runs.error holds 1000 characters: a run with many refusals is still recorded, and still moves the rest.
+savepoint many;
+insert into public.trips (id, series_id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label,
+  departure_at, latest_arrival_at, planned_arrival_at, window_end_at, seats_total)
+select ('a2900000-0000-4000-8000-0000000010' || lpad(n::text, 2, '0'))::uuid, t.series_id, date '2027-08-01' + n,
+  t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label, pg_temp.at('2027-08-01 07:30') + make_interval(days => n),
+  pg_temp.at('2027-08-01 07:55') + make_interval(days => n), pg_temp.at('2027-08-01 07:52') + make_interval(days => n),
+  pg_temp.at('2027-08-01 08:25') + make_interval(days => n), 2
+from public.trips as t cross join generate_series(1, 30) as n where t.id = pg_temp.trip('2027-06-28');
+update private.series_trip_times as a set local_departure = a.local_departure - interval '1 minute'
+from public.trips as t where t.id = a.trip_id and t.occurrence_date >= '2027-08-01';
+select pg_temp.drift('2027-07-02', interval '1 hour');
+create function tests.refuse_august() returns trigger language plpgsql as $$
+begin
+  if new.occurrence_date >= '2027-08-01' then
+    raise exception using errcode = 'P0001', message = 'planted';
+  end if;
+  return new;
+end;
+$$;
+create trigger refuse_august before update on public.trips for each row execute function tests.refuse_august();
+select lives_ok($$ select private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')) $$, 'thirty refusals do not fail the run');
+select is((select r.rows || ' ' || length(r.error) from private.job_runs as r where r.job = 'dst-reanchor'
+  order by r.id desc limit 1), '1 1000', 'the other trip moved, and the error is cut to fit');
+rollback to savepoint many;
 
 -- 7. Nothing depends on the session's time zone.
 savepoint zone;
