@@ -53,6 +53,14 @@ export function Shell({ appEnv }: { appEnv: AppEnv }) {
                 {t('console.staff.title')}
               </NavLink>
             </li>
+            <li>
+              <NavLink
+                to="/audit"
+                className="flex min-h-12 items-center rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+              >
+                {t('console.auditLog.title')}
+              </NavLink>
+            </li>
           </ul>
         </nav>
         <main className="min-w-0 flex-1 p-6">
