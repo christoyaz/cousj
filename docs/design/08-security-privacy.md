@@ -440,6 +440,8 @@ Where provisioning should live (C3 in the hook, or a trigger on `auth.identities
 
 *Amended Thu 12 Nov 2026 (B09 review):* C4 records the step-up only for an IdP sign-in: `identity_links.last_sso_at` and `session_sso.sso_at` move only when `authentication_method` = `oauth` (what the pinned GoTrue sends for the app's PKCE sign-in, observed in the B09 record). The rule above read as a deny-list (anything but `token_refresh`), so a token minted by an MFA verify (`totp`, `mfa/phone`, `mfa/webauthn`) or an event without a method counted as a fresh SSO and passed §5.9's step-up without a sign-in at the IdP. Any other method mints a token and leaves both times unchanged (pgTAP `06-hook-custom-access-token`).
 
+*As built Wed 23 Dec 2026 (B40, rule B8):* the hook looks a hash up only while `private.banned_subjects` has a row, so a host with no ban needs no `ban_hash_key` to sign members up (a ban cannot be written without the key). With a ban standing and the key missing, every sign-up is refused. B8 is a sign-up rule: a banned member whose account still exists is not stopped by it; their tokens carry `app_status = banned` (C7) and the RPCs refuse them.
+
 **Hook tests (pgTAP, `supabase/tests/hooks/`):**
 | Test | Input fixture | Expected |
 |---|---|---|

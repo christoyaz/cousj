@@ -1,0 +1,21 @@
+# b40-hook-ban
+
+Sign-in hook rule B8: a banned identity cannot create a new account (B40).
+
+## CHANGELOG
+
+### Security
+
+- B40: the sign-up hook refuses a banned identity, also after its old account is deleted (rule B8).
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                       |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B40  | Cloud thread (Claude Sonnet): sign-up hook rule B8, T-HOOK-BUC-08 in pgTAP and on the live sign-in. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B40 | Decided by Claude (security; 08 §5.5 B8, §13.3). The Before User Created hook refuses an identity whose keyed hash is in `private.banned_subjects`. It computes the hash only while a ban row exists: a host with no ban needs no `ban_hash_key` to sign members up, and a ban cannot be written without the key. With a ban and no key, every sign-up is refused. No rule is added to the token hook: a banned member with an existing account still gets a token marked `banned` (C7), as design 08 has it. |
