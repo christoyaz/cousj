@@ -113,7 +113,8 @@ database restore_<time>"` when done.
   snapshot is two runs; do the database first.
   The data export files (the `exports` bucket) are in no snapshot made from 23 Dec 2026 on: they live 24 hours. After a
   restore a member whose export was ready cannot download it and asks for a new one. Older snapshots may still hold
-  export files until retention drops them (about 28 days).
+  export files until retention drops them (about 28 days): after restoring the storage files from one of those, delete
+  the restored `exports` folder (`storage/*/*/exports`), so expired exports do not come back.
 - **The roles** (`globals.sql`): `--storage` copies the snapshot's file to `/opt/cousj/backups/restored-globals-<time>.sql`
   (mode 0600, the password hashes are in it) and applies nothing. A rebuilt host has the roles from the database image
   and the passwords from `.env`; applying the old hashes over them could lock the services out. Read the file, apply a
