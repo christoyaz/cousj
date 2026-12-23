@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at c746a93.
+
+- A member who finished first run and is active or suspended can report; blocking needs an active account.
+- The other member must be someone the caller has met: a ride request or a conversation between the two. A banned or deleting member is out.
+- Screens: report sheet and block sheet from the person card, the chat menu (`apps/mobile/src/features/safety/`), and Profile → Blocked members (`apps/mobile/src/app/(app)/profile/blocked.tsx`).
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,29 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Report:
+
+1. The member picks a category, adds a note and chooses whether to include the conversation.
+2. `create_report` stores a frozen evidence snapshot (names, faculty where the reporter could see it, trip stops as labels, messages, request note; no coordinate).
+3. If a conversation is linked, it is held past its purge date while the report is open.
+4. The member gets an in-app `report.received`. The sheet can also block in the same step.
+5. Staff handle it in the console ([FS-20](FS-20-reports-and-moderation.md)).
+
+Block:
+
+1. The member sees what blocking will cancel (`get_block_effects`) and confirms (`block_user`).
+2. The pair's chats become read-only, pending requests and invites between them are cancelled, and shared future seats are cancelled by the system. A live share between them ends.
+3. The other member learns only of each cancellation, in neutral words, never of the block.
+4. Unblocking (`unblock_user`) from Blocked members restores nothing.
+
+"My reports" (M62b): Profile → My reports (`/profile/reports`) lists the member's own reports from `list_my_reports`, read only.
+
+Staff are told of a new report with `staff.report_new` (`20261222320000_b40_report_new.sql`).
+
+Not built, or not reachable:
+
+- Reporting a trip or a single message: the server accepts `member`, `trip` and `message`, but the app files member reports only (`useReportMember.ts`; the chat menu attaches the conversation to a member report).
+- Rating reports arrive with X4.
 
 <!-- /hand:flows -->
 
@@ -35,7 +61,16 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Setting | Default |
+| --- | --- | --- |
+| Reports per member per day | `limits.reports_per_day` | 10 |
+| New blocks per member per day | `limits.blocks_per_day` | 50 |
+
+- An identical report that is still open returns the same report id (same reporter, target, category and context).
+- With the conversation included: the message plus up to 10 before and 10 after, or the last 50 messages for a member or trip report. Removed messages are left out.
+- The note is at most 1000 characters. The evidence snapshot cannot be changed.
+- Blocking twice is a success with no second effect and is not counted.
+- Cancellations caused by a block carry no fee and no reliability mark. The reason columns members can read never say "block".
 
 <!-- /hand:rules -->
 
@@ -43,7 +78,24 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+A block has no states: it exists or not. A report:
+
+```mermaid
+stateDiagram-v2
+  [*] --> open
+  open --> in_review
+  open --> dismissed
+  in_review --> open
+  in_review --> escalated
+  in_review --> actioned
+  in_review --> dismissed
+  escalated --> actioned
+  escalated --> dismissed
+  actioned --> in_review
+  dismissed --> in_review
+```
+
+The member sees status only (Received, Under review, Closed).
 
 <!-- /hand:states -->
 
@@ -59,6 +111,13 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `not_found` | The target is not someone the caller may report or block |
+| `invalid_input` | Bad kind, category, source, id, note length, or blocking oneself (`not_self`) |
+| `rate_limited` | The daily report or block limit |
+| `account_inactive` | The account is not allowed to act |
+
+Both calls are idempotent on a client request id.
 
 <!-- /hand:errors -->
