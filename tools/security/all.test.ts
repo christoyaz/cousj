@@ -169,7 +169,7 @@ describe('the list of checks', () => {
     const args = byName('gitleaks').command.slice(1).join(' ');
     const nightly = read('.github/workflows/nightly.yml').replaceAll('"', '');
     // A git attribute from any file ("-diff", a textconv) must not hide contents from the scan.
-    const extra = ' --text --no-textconv --no-color';
+    const extra = ' --text --no-textconv --no-color --diff-merges=separate';
     expect(args).toContain(`--log-opts=-m --all${extra} `);
     expect(nightly).toContain(`gitleaks ${args.replace(extra, '')}`);
   });
