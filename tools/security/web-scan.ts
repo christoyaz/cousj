@@ -5,6 +5,7 @@
 // to read a finding, run the scan by hand with the report folder open.
 // Usage: node tools/security/web-scan.ts local|staging   (local needs `supabase start` and Docker)
 import { spawnSync } from 'node:child_process';
+import { createHmac, randomUUID } from 'node:crypto';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +23,9 @@ export const STAGING_TLS_HOSTS: readonly string[] = [
 /** The local gateway, where the API description and the attacks go. */
 const LOCAL_API = '127.0.0.1:54321';
 const CADDY = 'cousj-console-e2e';
+const SCANNER = 'cousj-web-scan';
+/** What the console's index page holds. */
+const CONSOLE_MARKER = 'id="root"';
 
 export type Target = 'local' | 'staging';
 export interface Counts {
@@ -78,6 +82,9 @@ export function zapBaselineArgs(options: { image: string; work: string; url: str
     '-I',
     '-m',
     '1',
+    // Without it ZAP downloads today's add-ons and runs them, past the digest pin.
+    '-z',
+    '-silent',
   ];
 }
 
@@ -85,16 +92,23 @@ export function zapApiArgs(options: {
   image: string;
   work: string;
   publishableKey: string;
+  token: string;
 }): string[] {
   // ZAP reads `-z` as a list of options split on spaces.
-  if (!/^[\w.-]+$/.test(options.publishableKey)) fail('the local key has an unexpected shape');
-  const header = 'replacer.full_list(0)';
+  for (const value of [options.publishableKey, options.token])
+    if (!/^[\w.-]+$/.test(value)) fail('a local key has an unexpected shape');
+  const header = (index: number, name: string, value: string): string[] =>
+    [
+      `description=${name}`,
+      'enabled=true',
+      'matchtype=REQ_HEADER',
+      `matchstr=${name}`,
+      `replacement=${value}`,
+    ].map((entry) => `replacer.full_list(${String(index)}).${entry}`);
+  // `Bearer` and the token are two words, so the value is quoted for ZAP's splitting of `-z`.
   const config = [
-    `${header}.description=apikey`,
-    `${header}.enabled=true`,
-    `${header}.matchtype=REQ_HEADER`,
-    `${header}.matchstr=apikey`,
-    `${header}.replacement=${options.publishableKey}`,
+    ...header(0, 'apikey', options.publishableKey),
+    ...header(1, 'Authorization', options.token),
   ];
   return [
     'run',
@@ -113,7 +127,14 @@ export function zapApiArgs(options: {
     'report.json',
     '-I',
     '-z',
-    config.map((entry) => `-config ${entry}`).join(' '),
+    [
+      '-silent',
+      ...config.map((entry) =>
+        entry.endsWith(`replacement=${options.token}`)
+          ? `-config "${entry.replace('replacement=', 'replacement=Bearer ')}"`
+          : `-config ${entry}`,
+      ),
+    ].join(' '),
   ];
 }
 
@@ -133,10 +154,43 @@ export function testsslArgs(options: { image: string; work: string; host: string
   ];
 }
 
+/**
+ * A two-hour token of the local stack for a signed-in caller who is no member. The anonymous caller may run one
+ * function only, so the API description and the attacks need it.
+ */
+export function memberToken(jwtSecret: string, now: Date): string {
+  const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const issued = Math.floor(now.getTime() / 1000);
+  const signed = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({
+    role: 'authenticated',
+    aud: 'authenticated',
+    sub: randomUUID(),
+    iat: issued,
+    exp: issued + 7200,
+  })}`;
+  return `${signed}.${createHmac('sha256', jwtSecret).update(signed).digest('base64url')}`;
+}
+
+/**
+ * Whether the target is there before it is scanned: over https the certificate must verify, so an address that has
+ * passed to someone else is not probed; with a marker, it must also serve our own page. No redirect is followed.
+ */
+export async function answers(get: typeof fetch, url: string, marker?: string): Promise<boolean> {
+  try {
+    const response = await get(url, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+    if (marker === undefined) return true;
+    return response.status === 200 && (await response.text()).includes(marker);
+  } catch {
+    return false;
+  }
+}
+
 /** PostgREST's own description, pointed at the local gateway whatever host it names. */
 export function localSpec(text: string): string {
   const spec = JSON.parse(text) as { paths?: Record<string, unknown> };
-  if (Object.keys(spec.paths ?? {}).length === 0) fail('the API description lists no path');
+  const paths = Object.keys(spec.paths ?? {});
+  if (paths.length < 10 || !paths.includes('/rpc/get_public_config'))
+    fail('the API description lists too little to scan');
   return JSON.stringify({ ...spec, host: LOCAL_API, basePath: '/rest/v1', schemes: ['http'] });
 }
 
@@ -158,8 +212,11 @@ export function zapCounts(text: string, target: string): Counts {
 
 export function tlsResult(text: string): Tls {
   const rows = JSON.parse(text) as { id?: string; severity?: string; finding?: string }[];
-  const grade = rows.find((row) => row.id === 'overall_grade')?.finding ?? '';
-  if (!/^[A-FMT][+-]?$/.test(grade)) fail('testssl gave no grade');
+  // Best first; testssl gives one grade per address of the name, and M and T are failures of trust.
+  const order = ['A+', 'A', 'A-', 'B', 'C', 'D', 'E', 'F', 'T', 'M'];
+  const grades = rows.filter((row) => row.id === 'overall_grade').map((row) => row.finding ?? '');
+  if (grades.length === 0 || grades.some((g) => !order.includes(g))) fail('testssl gave no grade');
+  const grade = order[Math.max(...grades.map((g) => order.indexOf(g)))] ?? '';
   const serious = rows.filter((row) => ['HIGH', 'CRITICAL'].includes(row.severity ?? '')).length;
   return { grade, serious };
 }
@@ -200,8 +257,17 @@ async function main(argv: string[]): Promise<void> {
     return made;
   };
   // Their output names addresses and findings, so none of it reaches the log. ZAP's exit codes 0 to 2 mean it ran.
-  const docker = (args: string[]): number =>
-    spawnSync('docker', args, { stdio: 'ignore', timeout: 20 * 60_000 }).status ?? 3;
+  // A container can ignore SIGTERM, so a late scan is killed, removed by name and counted as not run.
+  const docker = (args: string[]): number => {
+    const named = args[0] === 'run' && !args.includes('--name');
+    const result = spawnSync(
+      'docker',
+      named ? ['run', '--name', SCANNER, ...args.slice(1)] : args,
+      { stdio: 'ignore', timeout: 20 * 60_000, killSignal: 'SIGKILL' },
+    );
+    if (named) spawnSync('docker', ['rm', '--force', SCANNER], { stdio: 'ignore' });
+    return result.error === undefined ? (result.status ?? 3) : 3;
+  };
   const report = (work: string): string => readFileSync(join(work, 'report.json'), 'utf8');
   const scan = async (name: string, run: () => Promise<Partial<Result>>): Promise<void> => {
     try {
@@ -212,20 +278,22 @@ async function main(argv: string[]): Promise<void> {
     }
   };
   const baseline = (url: string): Promise<void> =>
-    scan('console baseline', () => {
+    scan('console baseline', async () => {
+      if (!(await answers(fetch, url, CONSOLE_MARKER))) fail('the console does not answer');
       const work = folder();
       if (docker(zapBaselineArgs({ image: zap, work, url })) > 2) fail('ZAP stopped');
-      return Promise.resolve({ counts: zapCounts(report(work), url) });
+      return { counts: zapCounts(report(work), url) };
     });
 
   try {
     if (target === 'staging') {
       const testssl = scanImage(lock, 'ghcr.io/testssl/testssl.sh');
       for (const host of STAGING_TLS_HOSTS)
-        await scan(`tls ${host.split('.')[0] ?? ''}`, () => {
+        await scan(`tls ${host.split('.')[0] ?? ''}`, async () => {
+          if (!(await answers(fetch, `https://${host}/`))) fail('no verified answer');
           const work = folder();
           docker(testsslArgs({ image: testssl, work, host }));
-          return Promise.resolve({ tls: tlsResult(report(work)) });
+          return { tls: tlsResult(report(work)) };
         });
       await baseline(STAGING_CONSOLE);
     } else {
@@ -236,7 +304,6 @@ async function main(argv: string[]): Promise<void> {
       });
       if (status.status !== 0) fail('start the local stack first (supabase start)');
       const stack = localStack(status.stdout);
-      const secret = /^SECRET_KEY="?([\w.-]+)"?$/m.exec(status.stdout)?.[1] ?? '';
       const built = spawnSync('pnpm', ['console:build'], {
         cwd: repoRoot,
         stdio: 'inherit',
@@ -259,16 +326,20 @@ async function main(argv: string[]): Promise<void> {
         }),
       );
       if (served !== 0) fail('Caddy did not start');
+      for (let second = 0; second < 30 && !(await answers(fetch, LOCAL_CONSOLE)); second += 1)
+        await new Promise((resolve) => setTimeout(resolve, 1000));
       await baseline(LOCAL_CONSOLE);
       await scan('api scan', async () => {
-        // The description is read with the local secret key (08 §18.1); the attacks are sent as an anonymous caller.
+        const jwtSecret = /^JWT_SECRET="?([^"\n]+)"?$/m.exec(status.stdout)?.[1] ?? '';
+        if (jwtSecret === '') fail('the local stack gave no token secret');
+        const token = memberToken(jwtSecret, new Date());
         const response = await fetch(`http://${LOCAL_API}/rest/v1/`, {
-          headers: { apikey: secret, authorization: `Bearer ${secret}` },
+          headers: { apikey: stack.publishableKey, authorization: `Bearer ${token}` },
         });
         if (!response.ok) fail('no API description');
         const work = folder();
         writeFileSync(join(work, 'openapi.json'), localSpec(await response.text()));
-        const args = zapApiArgs({ image: zap, work, publishableKey: stack.publishableKey });
+        const args = zapApiArgs({ image: zap, work, publishableKey: stack.publishableKey, token });
         if (docker(args) > 2) fail('ZAP stopped');
         return { counts: zapCounts(report(work), `http://${LOCAL_API}/`) };
       });

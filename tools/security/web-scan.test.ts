@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
   LOCAL_CONSOLE,
+  answers,
+  memberToken,
   STAGING_CONSOLE,
   STAGING_TLS_HOSTS,
   failures,
@@ -20,6 +22,12 @@ import {
   zapBaselineArgs,
   zapCounts,
 } from './web-scan.ts';
+
+/** Node's Response, as far as the preflight reads it. */
+const reply =
+  (status: number, body = ''): typeof fetch =>
+  () =>
+    Promise.resolve(new Response(body, { status }));
 
 const lock = readFileSync(join(repoRoot, 'infra/compose/images.lock'), 'utf8');
 
@@ -63,19 +71,26 @@ describe('the scanners', () => {
     expect(args.join(' ')).toContain(`-t ${STAGING_CONSOLE} -J report.json -I -m 1`);
   });
 
-  it('attacks the API of the local stack only, as an anonymous caller', () => {
-    const args = zapApiArgs({ image: 'zap', work: '/w', publishableKey: 'sb_publishable_x' });
+  it('attacks the API of the local stack only', () => {
+    const args = zapApiArgs({
+      image: 'zap',
+      work: '/w',
+      publishableKey: 'sb_publishable_x',
+      token: 'a.b.c',
+    });
     expect(args).toContain('zap-api-scan.py');
     expect(args.join(' ')).toContain('--network host');
     expect(args.join(' ')).toContain('-t openapi.json -f openapi');
     expect(args.join(' ')).toContain('replacement=sb_publishable_x');
+    expect(args.join(' ')).toContain('matchstr=Authorization');
+    expect(args.join(' ')).toContain('replacement=Bearer a.b.c"');
     expect(args.join(' ')).not.toContain('duckdns');
   });
 
   it('refuses a key that could break out of ZAP’s option string', () => {
-    expect(() => zapApiArgs({ image: 'zap', work: '/w', publishableKey: 'a -config b' })).toThrow(
-      /web-scan/,
-    );
+    expect(() =>
+      zapApiArgs({ image: 'zap', work: '/w', publishableKey: 'a -config b', token: 't' }),
+    ).toThrow(/web-scan/);
   });
 
   it('asks testssl for one host, as JSON', () => {
@@ -94,15 +109,59 @@ describe('the scanners', () => {
       host: 'db.example.test:3000',
       basePath: '/',
       schemes: ['https'],
-      paths: { '/trips': {} },
+      paths: Object.fromEntries(
+        [
+          '/',
+          '/rpc/get_public_config',
+          ...Array.from({ length: 10 }, (_, i) => `/rpc/f${String(i)}`),
+        ].map((path) => [path, {}]),
+      ),
     });
     expect(JSON.parse(localSpec(spec))).toMatchObject({
       host: '127.0.0.1:54321',
       basePath: '/rest/v1',
       schemes: ['http'],
-      paths: { '/trips': {} },
     });
-    expect(() => localSpec('{"swagger":"2.0","paths":{}}')).toThrow(/web-scan/);
+  });
+
+  it('refuses a description that lists next to nothing, which would scan green', () => {
+    for (const paths of [{}, { '/': {} }, { '/': {}, '/rpc/get_public_config': {} }])
+      expect(() => localSpec(JSON.stringify({ swagger: '2.0', paths }))).toThrow(/web-scan/);
+  });
+
+  it('calls the API as a signed-in caller of the local stack, so its functions are listed and reached', () => {
+    const [head, body, signature] = memberToken('secret', new Date('2026-12-23T00:00:00Z')).split(
+      '.',
+    );
+    expect(JSON.parse(Buffer.from(head ?? '', 'base64url').toString())).toEqual({
+      alg: 'HS256',
+      typ: 'JWT',
+    });
+    expect(JSON.parse(Buffer.from(body ?? '', 'base64url').toString())).toMatchObject({
+      role: 'authenticated',
+      aud: 'authenticated',
+      exp: Date.parse('2026-12-23T02:00:00Z') / 1000,
+    });
+    expect(signature).toMatch(/^[\w-]{43}$/);
+  });
+
+  it('asks nothing of add-on servers, so the pinned image is what runs', () => {
+    const base = zapBaselineArgs({ image: 'zap', work: '/w', url: STAGING_CONSOLE });
+    const api = zapApiArgs({ image: 'zap', work: '/w', publishableKey: 'k', token: 't' });
+    expect(base.slice(base.indexOf('-z'))[1]).toBe('-silent');
+    expect(api.slice(api.indexOf('-z'))[1]).toMatch(/^-silent /);
+  });
+
+  it('scans only a target that answers as it should, over a certificate that verifies', async () => {
+    await expect(answers(reply(200, '<div id="root">'), LOCAL_CONSOLE, 'id="root"')).resolves.toBe(
+      true,
+    );
+    await expect(answers(reply(502, 'id="root"'), LOCAL_CONSOLE, 'id="root"')).resolves.toBe(false);
+    await expect(answers(reply(200, 'parked'), LOCAL_CONSOLE, 'id="root"')).resolves.toBe(false);
+    // A TLS host only has to answer at all, whatever the status.
+    await expect(answers(reply(404), 'https://api.cousj-staging.duckdns.org/')).resolves.toBe(true);
+    const broken: typeof fetch = () => Promise.reject(new Error('certificate'));
+    await expect(answers(broken, 'https://api.cousj-staging.duckdns.org/')).resolves.toBe(false);
   });
 });
 
@@ -135,6 +194,9 @@ describe('what comes out', () => {
       { id: 'z', severity: 'CRITICAL', finding: 'w' },
     ];
     expect(tlsResult(JSON.stringify(rows))).toEqual({ grade: 'A+', serious: 2 });
+    // testssl tests every address of a name: the worst grade counts.
+    const two = [...rows, { id: 'overall_grade', severity: 'CRITICAL', finding: 'F' }];
+    expect(tlsResult(JSON.stringify(two)).grade).toBe('F');
     expect(() => tlsResult('[]')).toThrow(/web-scan/);
   });
 
