@@ -10,6 +10,8 @@ import type { HomeFocusQuery } from '../home-focus';
 import type { HomeQuery } from '../home-queries';
 import { HomeScreen } from '../screens/HomeScreen';
 
+afterEach(() => resetConnection());
+
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
@@ -171,7 +173,6 @@ describe('HomeScreen (M11)', () => {
     setConnection({ offline: true });
     await render();
     expect(screen.getByText("You're offline.")).toBeOnTheScreen();
-    resetConnection();
   });
 
   it('draws the bell named Notifications, opens the inbox, and shows no badge at 0', async () => {

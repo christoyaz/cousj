@@ -25,6 +25,8 @@ type Call = {
   signal: AbortSignal;
 };
 
+afterEach(() => resetConnection());
+
 const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
 
@@ -125,7 +127,6 @@ describe('TripsScreen (M12) wired to list_my_trips', () => {
     setConnection({ offline: true });
     await Promise.resolve(renderTrips());
     expect(await screen.findByText("You're offline.")).toBeOnTheScreen();
-    resetConnection();
   });
 
   it("reads Upcoming and Past for all sides, and opens a row's trip", async () => {

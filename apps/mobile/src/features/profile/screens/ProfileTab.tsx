@@ -80,7 +80,7 @@ export function ProfileTab() {
           paddingBottom: theme.space['4'],
         }}
       >
-        <OfflineNotice />
+        <OfflineNotice loaded={false} />
         {state.kind === 'error' && message !== null ? (
           <ErrorState
             text={t(message.key, message.params)}
