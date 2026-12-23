@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(47);
+select plan(48);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -207,6 +207,14 @@ select is(pg_temp.err(pg_temp.send('U-DRV', 'a3500000-0000-4000-8000-00000000000
 select is(pg_temp.err(pg_temp.send('U-ACC', 'a3500000-0000-4000-8000-000000000001', 'Mine.')), 'ok',
   'the other member''s day is their own');
 rollback to savepoint per_day;
+
+-- 9b. The daily cap is the setting limits.messages_per_day (08 §14.2; B47), not a number in the function.
+savepoint per_day_setting;
+update public.app_settings set value = '1' where key = 'limits.messages_per_day';
+select pg_temp.send('U-DRV', 'a3500000-0000-4000-8000-000000000001', 'Only one.', null, null, 'select null::jsonb', true);
+select is(pg_temp.err(pg_temp.send('U-DRV', 'a3500000-0000-4000-8000-000000000001', 'No more.')), 'rate_limited',
+  'the second of a day with limits.messages_per_day = 1: rate_limited');
+rollback to savepoint per_day_setting;
 
 -- 10. No client writes the tables directly (DM-1), and the inputs never reach an error message (08 §15.2).
 select ok(tests.no_write_privilege('public.messages') and tests.no_write_privilege('public.conversations'),

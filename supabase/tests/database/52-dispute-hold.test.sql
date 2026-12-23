@@ -98,6 +98,10 @@ language sql as $$
     %L)$q$, pg_temp.uid('U-DRV')::text, gen_random_uuid()))
 $$;
 
+-- U-ACC opens six contests in this file, more than a week's limit (limits.contests_per_week = 5, B47), which is
+-- not what it tests (39 and 74 do).
+update public.app_settings set value = '100' where key = 'limits.contests_per_week';
+
 -- 1. The shape.
 select has_function('private', 'release_dispute_hold', array['uuid'], 'private.release_dispute_hold exists');
 select ok(coalesce((select not has_function_privilege('authenticated', f.p, 'execute')
