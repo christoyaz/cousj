@@ -5,7 +5,7 @@
 -- (08 §5.6). The identities are as GoTrue stores them (auth.identities.identity_data). Fictitious data only.
 -- Rolled back.
 begin;
-select plan(64);
+select plan(65);
 
 -- Independent of the live stack: the idp suite signs the same fictitious personas in on this database, so
 -- their accounts are removed first, inside this rolled-back transaction (B09 review of the local loop).
@@ -294,6 +294,11 @@ select pg_temp.auth_user(32, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{cu
 select ok(pg_temp.refused(pg_temp.cat(32)), 'C3/B8: a ban without ban_hash_key provisions nobody');
 select is((select a -> 'claims' ->> 'app_status' from pg_temp.cat(31, 'token_refresh') as a), 'active', 'C3/B8: an existing account needs no key');
 delete from private.banned_subjects;
+
+-- B47: every token pays for this hook, so C1's count and the identity come from one read (no gap between them).
+select is((select count(*)::int from regexp_matches((select p.prosrc from pg_catalog.pg_proc as p
+    where p.oid = 'private.hook_custom_access_token(jsonb)'::regprocedure), 'from auth[.]identities', 'g')), 1,
+  'the hook reads auth.identities once');
 
 select * from finish();
 rollback;
