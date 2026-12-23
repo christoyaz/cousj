@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(30);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.c(p_n integer) returns uuid
@@ -115,6 +115,46 @@ select private.job_privacy_retention(now() + interval '90 days');
 select is((select r.error from private.job_runs as r where r.job = 'privacy-retention' order by r.id desc limit 1),
   'retention_chat: P0001', 'a failure names the step and the SQLSTATE');
 select is(pg_temp.left_(), '1,2,3', 'and deletes nothing');
+
+-- 5. A trip moved by a time edit takes its chats' dates with it (02 §6.5.1 "re-fixed by the steps that move a
+-- trip's end"), so the job never deletes a moved trip's chat on the old date. T1 (C1 open, C2 closed by its cancellation).
+create function pg_temp.move(p_by interval) returns void
+language sql as $$
+  update public.trips set departure_at = departure_at + p_by, planned_arrival_at = planned_arrival_at + p_by,
+    latest_arrival_at = latest_arrival_at + p_by, window_end_at = window_end_at + p_by
+  where id = (select c.trip_id from public.conversations as c where c.id = pg_temp.c(2))
+$$;
+create function pg_temp.dates(p_n integer) returns text
+language sql volatile as $$
+  select (c.read_only_at - t.window_end_at)::text || ' | ' || (c.purge_after - t.window_end_at)::text
+  from public.conversations as c join public.trips as t on t.id = c.trip_id where c.id = pg_temp.c(p_n)
+$$;
+drop trigger refuse_delete on public.conversations;
+savepoint moved;
+select pg_temp.move(interval '40 days');
+select is(pg_temp.dates(1), '7 days | 30 days', 'moved later: read-only and purge follow the trip');
+select private.job_retention_chat(now() + interval '45 days');
+select ok(exists (select 1 from public.conversations where id = pg_temp.c(2)), 'and it outlives the old purge date');
+select pg_temp.move(interval '-90 days');
+select is(pg_temp.dates(1), '7 days | 30 days', 'moved earlier too');
+rollback to savepoint moved;
+savepoint closed;
+update public.conversations set closed_reason = 'blocked', read_only_at = now() where id = pg_temp.c(2);
+select pg_temp.move(interval '40 days');
+select is((select c.read_only_at from public.conversations as c where c.id = pg_temp.c(2)), now(),
+  'a closed thread stays closed from the same instant');
+select is(split_part(pg_temp.dates(2), ' | ', 2), '30 days', 'while its purge date follows');
+select pg_temp.move(interval '-90 days');
+select ok((select c.read_only_at = c.purge_after from public.conversations as c where c.id = pg_temp.c(2)),
+  'a move far earlier never leaves read-only after the purge date');
+rollback to savepoint closed;
+-- A row left wrong by an edit made before the trigger: private.refix_conversations puts it right.
+savepoint stale;
+update public.conversations set purge_after = purge_after - interval '20 days' where id = pg_temp.c(1);
+select lives_ok($$ select private.refix_conversations(c.trip_id) from public.conversations as c
+  where c.id = pg_temp.c(1) $$, 'the refix runs');
+select is(pg_temp.dates(1), '7 days | 30 days', 'and restores the dates');
+rollback to savepoint stale;
 
 select * from finish();
 rollback;
