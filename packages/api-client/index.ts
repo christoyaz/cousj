@@ -236,6 +236,13 @@ export {
 export type { PassengerPin, PassengerPinTimeKind } from '@cousj/schemas';
 export { searchPassengerRequests, type PassengerPinsClient } from './src/passenger-pins.ts';
 export { createInvite, type CreateInviteInput, type InviteClient } from './src/invites.ts';
+export {
+  cancelPassengerRequest,
+  createPassengerRequest,
+  listMyPassengerRequests,
+  type CreatePassengerRequestInput,
+  type MyPassengerRequestsClient,
+} from './src/my-passenger-requests.ts';
 export type { PinQuotePlace } from '@cousj/schemas';
 export {
   quoteInsert,
