@@ -100,7 +100,7 @@ function pageOf({ entity, entityId }: AuditListRow): string | null {
   if (entity === 'user') return `/users/${id}`;
   if (entity === 'dispute') return `/contests/${id}`;
   if (entity === 'setting') return '/settings';
-  if (entity === 'campus') return '/campuses';
+  if (entity === 'campus') return `/campuses/${id}`;
   return null;
 }
 

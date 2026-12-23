@@ -198,6 +198,16 @@ describe('the audit log page', () => {
     ).toHaveProperty('pathname', `/reports/${REPORT}`);
   });
 
+  it('links a campus entry to that campus', async () => {
+    setup(() => answer([row(1, { action: 'campus.update', entity: 'campus' })]));
+    await waitFor(() => expect(within(table()).getAllByRole('row')).toHaveLength(2));
+    fireEvent.click(within(table()).getByRole('button'));
+    const sheet = await screen.findByRole('dialog');
+    expect(
+      within(sheet).getByRole('link', { name: t('console.auditLog.detail.open') }),
+    ).toHaveProperty('pathname', `/campuses/${REPORT}`);
+  });
+
   it('says a withheld row is withheld and offers no diff', async () => {
     setup(() => answer([row(1, { actor: null, reason: null, diff: null, withheld: true })]));
     await waitFor(() => expect(within(table()).getAllByRole('row')).toHaveLength(2));
