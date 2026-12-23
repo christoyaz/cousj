@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(30);
+select plan(41);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.t1() returns uuid
@@ -117,6 +117,14 @@ begin
   return (select count(*)::int from public.ride_requests);
 end;
 $$;
+create function pg_temp.undecided(p_status public.ride_request_status) returns integer
+language plpgsql volatile as $$
+begin
+  update public.ride_requests set status = p_status, decided_at = null, booking_id = null, expires_at = now();
+  perform private.job_retention_requests(now() + interval '721 hours');
+  return (select count(*)::int from public.ride_requests);
+end;
+$$;
 create temp table r_ as select count(*)::int as n from public.ride_requests;
 select ok((select n > 0 from r_), 'the fixtures have requests');
 savepoint requests;
@@ -131,8 +139,13 @@ select is(pg_temp.left_requests('cancelled', '721 hours'), 0, 'a cancelled one')
 rollback to savepoint requests;
 select is(pg_temp.left_requests('accepted', '721 hours'), (select n from r_), 'an accepted one stays');
 rollback to savepoint requests;
+select is(pg_temp.undecided('expired'), 0, 'with no decision date, the expiry counts');
+rollback to savepoint requests;
+select is(pg_temp.undecided('pending'), (select n from r_), 'a pending request stays');
+rollback to savepoint requests;
 
 -- 7. Trip events, 30 days after the trip, unless a case is open.
+create temp table kept_event_ as select * from public.arrival_events where trip_id = pg_temp.t1() limit 1;
 savepoint events;
 update public.disputes set status = 'withdrawn' where trip_id = pg_temp.t1();
 update public.reports set status = 'dismissed', closed_at = now() where status in ('open', 'in_review', 'escalated');
@@ -147,16 +160,55 @@ update public.reports set status = 'open', closed_at = null, trip_id = pg_temp.t
 where id = 'a3900000-0000-4000-8000-000000000001';
 select is(private.job_retention_trip_events((select ended from before_) + interval '721 hours'), 0,
   'so does an open report');
+update public.reports set status = 'in_review', closed_at = null where id = 'a3900000-0000-4000-8000-000000000001';
+select is(private.job_retention_trip_events((select ended from before_) + interval '721 hours'), 0, 'in review too');
+update public.reports set status = 'escalated' where id = 'a3900000-0000-4000-8000-000000000001';
+select is(private.job_retention_trip_events((select ended from before_) + interval '721 hours'), 0, 'and escalated');
 update public.reports set status = 'dismissed', closed_at = now() where id = 'a3900000-0000-4000-8000-000000000001';
 select private.job_retention_trip_events((select ended from before_) + interval '721 hours');
 select is(pg_temp.events(), '0 0', 'then they go');
-select throws_ok($$ delete from public.arrival_events $$, 'PT403', 'forbidden', 'the append-only guard is back on')
-where exists (select 1 from public.arrival_events);
+insert into public.arrival_events (trip_id, kind, source, client_ts, received_at, flags, evidence)
+select 'a2800000-0000-4000-8000-000000000002', a.kind, a.source, a.client_ts, a.received_at, a.flags,
+  a.evidence from kept_event_ as a;
+select throws_ok($$ delete from public.arrival_events $$, 'PT403', 'forbidden', 'the append-only guard is back on');
 rollback to savepoint events;
 
--- 8. The nightly job runs the three steps.
+-- 8. Every way a trip ends. An arrived one (a case still open keeps it from completing) loses every exact point but
+-- the driver's pin, which the trips CHECK holds until it completes; one still running keeps everything.
+savepoint arrived;
+update public.trips set status = 'arrived', arrived_at = now(), completed_at = null where id = pg_temp.t1();
+select private.job_retention_locations(now() + interval '721 hours');
+select is(pg_temp.points(), '1 0 0', 'arrived: the stop and pickup points and the route go, the pin waits');
+rollback to savepoint arrived;
+savepoint cancelled;
+update public.trips set status = 'cancelled', completed_at = null, cancelled_at = now(), cancel_reason_code = 'other'
+where id = pg_temp.t1();
+select private.job_retention_locations(now() + interval '721 hours');
+select is(pg_temp.points(), '0 0 0', 'cancelled');
+rollback to savepoint cancelled;
+savepoint lapsed;
+update public.trips set status = 'lapsed', completed_at = null where id = pg_temp.t1();
+select private.job_retention_locations(now() + interval '900 hours');
+select is(pg_temp.points(), '0 0 0', 'lapsed');
+rollback to savepoint lapsed;
+savepoint running;
+update public.trips set status = 'in_progress', completed_at = null where id = pg_temp.t1();
+update public.disputes set status = 'withdrawn' where trip_id = pg_temp.t1();
+update public.reports set status = 'dismissed', closed_at = now() where status in ('open', 'in_review', 'escalated');
+select private.job_retention_locations(now() + interval '900 hours');
+select private.job_retention_trip_events(now() + interval '900 hours');
+select is(pg_temp.points() || ' / ' || pg_temp.events(),
+  (select points || ' / ' || events from before_), 'a trip still running keeps everything');
+rollback to savepoint running;
+
+-- 9. The nightly job runs the three steps.
+update public.disputes set status = 'withdrawn' where trip_id = pg_temp.t1();
+update public.reports set status = 'dismissed', closed_at = now() where status in ('open', 'in_review', 'escalated');
+update public.ride_requests set status = 'declined', decided_at = now(), booking_id = null;
 select private.job_privacy_retention((select ended from before_) + interval '721 hours');
 select is(pg_temp.points(), '0 0 0', 'privacy-retention runs the location step');
+select is((select count(*)::int from public.ride_requests), 0, 'and the request step');
+select is(pg_temp.events(), '0 0', 'and the trip-event step');
 select is((select r.error from private.job_runs as r where r.job = 'privacy-retention' order by r.id desc limit 1),
   null::text, 'with no error');
 
