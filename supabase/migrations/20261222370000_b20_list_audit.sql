@@ -91,6 +91,12 @@ begin
     select d.id::text as id from public.disputes as d
     where private.is_dispute_party(v_actor, d.opened_by, d.against_user_id, d.trip_id)
   ),
+  -- Bookings a block cancelled for the reader: the actor of that row is the blocker.
+  my_cancellations as (
+    select c.entity_id as id from private.audit_log as c
+    join public.bookings as b on b.id::text = c.entity_id and v_actor in (b.passenger_id, b.driver_id)
+    where c.action = 'block.system_cancel' and c.actor_id is distinct from v_actor
+  ),
   -- Decisions whose actor and reason the reader may not learn, as admin_get_user withholds them.
   closed as (
     select m.action::text as action, m.target_user_id, m.moderator_id, m.starts_at, m.id
@@ -128,10 +134,9 @@ begin
       and not (a.entity = 'dispute' and a.entity_id in (select my_disputes.id from my_disputes))
       -- Another admin's read that asked for one of them names it too.
       and not coalesce(a.action = 'audit.view' and a.diff #>> '{filter,entity_id}' in (
-        select mine.id from mine union all select my_disputes.id from my_disputes), false)
-      and not (a.action = 'block.system_cancel' and a.actor_id is distinct from v_actor and exists (
-        select 1 from public.bookings as b
-        where b.id::text = a.entity_id and v_actor in (b.passenger_id, b.driver_id)))
+        select mine.id from mine union all select my_disputes.id from my_disputes
+        union all select my_cancellations.id from my_cancellations), false)
+      and not (a.action = 'block.system_cancel' and a.entity_id in (select my_cancellations.id from my_cancellations))
     order by a.at desc, a.id desc
     limit v_limit + 1
   ),

@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(50);
+select plan(52);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -204,6 +204,15 @@ select is(pg_temp.entities(pg_temp.list('{"action": "block.system_cancel"}')), '
   'the blocked member does not learn who blocked them');
 select is(pg_temp.entities(pg_temp.list('{"action": "block.system_cancel"}', p_code => 'MOD')),
   array['a3300000-0000-4000-8000-000000000001'], 'another admin reads it');
+
+select pg_temp.list('{"entity_id": "a3300000-0000-4000-8000-000000000001", "action": "block."}', p_code => 'MOD');
+select is(pg_temp.entities(pg_temp.list('{"action": "audit.view"}')) is not null
+  and not exists (select 1 from jsonb_array_elements(pg_temp.list('{"action": "audit.view"}') -> 'rows') as e
+                  where e #>> '{diff,filter,entity_id}' = 'a3300000-0000-4000-8000-000000000001'), true,
+  'nor another admin''s read that asked for that booking');
+select ok(exists (select 1 from jsonb_array_elements(pg_temp.list('{"action": "audit.view"}', p_code => 'MOD') -> 'rows') as e
+                  where e #>> '{diff,filter,entity_id}' = 'a3300000-0000-4000-8000-000000000001'),
+  'which the other admin does see');
 
 -- DP1, the fixtures' contest, with ADM as its contester.
 update public.disputes set opened_by = pg_temp.uid('ADM') where id = 'a3800000-0000-4000-8000-0000000000d1';
