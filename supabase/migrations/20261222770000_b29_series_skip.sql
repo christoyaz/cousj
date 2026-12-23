@@ -44,7 +44,9 @@ begin
   v_series := private.lock_own_series(p_series_id, v_uid, array['active', 'paused']::public.series_status[]);
   perform private.check_series_date(v_series, p_local_date, v_now);
   perform private.check_driver_reason(p_reason_code, p_reason_text, false);
-  select * into v_trip from public.trips as t where t.series_id = p_series_id and t.occurrence_date = p_local_date;
+  -- Locked, so that an edit moving the trip to another date cannot slip between this read and the cancel.
+  select * into v_trip from public.trips as t where t.series_id = p_series_id and t.occurrence_date = p_local_date
+  for update;
   if v_trip.id is null then
     if (p_local_date + v_series.local_departure_time) at time zone v_series.tz <= v_now then
       perform private.invalid_input('local_date', 'past');
@@ -68,7 +70,9 @@ comment on function public.skip_series_date(uuid, date, public.cancel_reason, te
   'B29, 03 §4.2: the driver skips one date of a weekly series; a trip already made for it is cancelled (late rules apply).';
 
 -- Drops the driver's skip, or records that they drive on a holiday, and makes the dates inside the horizon. It makes
--- trips, so it asks what resume asks. A trip already cancelled stays cancelled: its passengers were told.
+-- trips, so it asks what resume asks, and only for a date still far enough ahead to be published. A trip already
+-- cancelled stays cancelled: a series has one trip per date (02 §6.3). trip_id is the date's own trip, null when none
+-- was made (beyond the horizon, a paused series, or an overlap, which leaves a conflict_skip).
 create function public.restore_series_date(p_series_id uuid, p_local_date date, p_client_request_id uuid default null)
 returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -82,6 +86,7 @@ declare
   v_holiday boolean;
   v_skips integer;
   v_made uuid[];
+  v_trip uuid;
 begin
   perform private.assert_not_deleted(v_uid);
   v_response := private.idem_begin(v_uid, 'restore_series_date', p_client_request_id,
@@ -91,6 +96,10 @@ begin
   end if;
   v_series := private.lock_own_series(p_series_id, v_uid, array['active', 'paused']::public.series_status[]);
   perform private.check_series_date(v_series, p_local_date, v_now);
+  if (p_local_date + v_series.local_departure_time) at time zone v_series.tz
+    <= v_now + make_interval(mins => (private.setting('trip.publish_min_lead') #>> '{}')::integer) then
+    perform private.invalid_input('local_date', 'past');
+  end if;
   perform private.assert_driver(v_uid);
   if not private.has_consent(v_uid, 'live_location', private.consent_version('live_location')) then
     raise exception using errcode = 'PT409', message = 'live_consent_required',
@@ -117,8 +126,10 @@ begin
     on conflict on constraint trip_series_exceptions_key do nothing;
   end if;
   v_made := private.materialise_series(p_series_id, v_now);
-  return private.idem_finish(v_uid, p_client_request_id,
-    jsonb_build_object('series_id', p_series_id, 'local_date', p_local_date, 'trip_ids', to_jsonb(v_made)));
+  select t.id into v_trip from public.trips as t
+  where t.series_id = p_series_id and t.occurrence_date = p_local_date;
+  return private.idem_finish(v_uid, p_client_request_id, jsonb_build_object('series_id', p_series_id,
+    'local_date', p_local_date, 'trip_id', v_trip, 'trip_ids', to_jsonb(v_made)));
 end;
 $$;
 revoke all on function public.restore_series_date(uuid, date, uuid) from public, anon, service_role;

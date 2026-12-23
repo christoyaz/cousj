@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(33);
 set local search_path = "$user", public, extensions;
 set local timezone = 'Asia/Beirut';
 
@@ -185,6 +185,74 @@ select is(pg_temp.call('U-DRV', format(
   $x$select jsonb_build_object('a', public.skip_series_date('a8200000-0000-4000-8000-000000000001', %1$L, p_client_request_id => 'a8200000-0000-4000-8000-0000000000e1'),
    'b', public.skip_series_date('a8200000-0000-4000-8000-000000000001', %1$L, p_client_request_id => 'a8200000-0000-4000-8000-0000000000e1'))$x$,
   pg_temp.day(20))) #>> '{ok,b,local_date}', pg_temp.day(20)::text, 'a replay returns the stored answer');
+
+-- Retries (§1.4).
+create function pg_temp.twice(p_first text, p_second text) returns text
+language sql immutable as $$ select format('select jsonb_build_object(''a'', (%s), ''b'', (%s))', p_first, p_second) $$;
+create function pg_temp.keyed(p_call text) returns text
+language sql immutable as $$
+  select regexp_replace(p_call, '\)$', ', p_client_request_id => ''a8200000-0000-4000-8000-0000000000e2'')')
+$$;
+drop table r;
+create temp table r as select pg_temp.call('U-DRV', pg_temp.twice(
+  pg_temp.keyed(pg_temp.skip(pg_temp.first(), $x$, p_ack_late => true, p_reason_code => 'illness'$x$)),
+  pg_temp.keyed(pg_temp.skip(pg_temp.first(), $x$, p_ack_late => true, p_reason_code => 'illness'$x$)))) as v;
+select is((select v -> 'ok' -> 'b' from r), (select v -> 'ok' -> 'a' from r),
+  'a retried skip of a made date answers the same, the cancelled trip included');
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.twice(pg_temp.keyed(pg_temp.skip(pg_temp.day(20))),
+  pg_temp.keyed(pg_temp.skip(pg_temp.day(21)))))), 'idempotency_key_reused', 'the same key for another date (skip)');
+drop table r;
+create temp table r as select pg_temp.call('U-DRV', pg_temp.twice(pg_temp.keyed(pg_temp.restore(pg_temp.day(3))),
+  pg_temp.keyed(pg_temp.restore(pg_temp.day(3)))), p_setup => pg_temp.skipped(pg_temp.day(3))) as v;
+select is((select v -> 'ok' -> 'b' from r), (select v -> 'ok' -> 'a' from r), 'a retried restore answers the same');
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.twice(pg_temp.keyed(pg_temp.restore(pg_temp.day(3))),
+  pg_temp.keyed(pg_temp.restore(pg_temp.day(4)))), p_setup => pg_temp.skipped(pg_temp.day(3)))),
+  'idempotency_key_reused', 'the same key for another date (restore)');
+
+-- What restore asks, and what it says it made.
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3)), p_setup => pg_temp.skipped(pg_temp.day(3))
+  || format($x$update public.attestations set withdrawn_at = now() where user_id = %L$x$, pg_temp.uid('U-DRV')))),
+  'driver_attestation_required', 'nor one without the licence and insurance attestation');
+drop table r;
+create temp table r as select pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3)), pg_temp.at(pg_temp.day(3)),
+  pg_temp.skipped(pg_temp.day(3))) as v;
+select ok((select v -> 'ok' ->> 'trip_id' is not null from r), 'trip_id names the restored date''s trip');
+drop table r;
+create temp table r as select pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3)), pg_temp.at(pg_temp.day(3)),
+  pg_temp.skipped(pg_temp.day(3)) || format($x$insert into public.trips (occurrence_date, driver_id, campus_id,
+      direction, home_pin, home_label, departure_at, latest_arrival_at, planned_arrival_at, window_end_at, seats_total, route_distance_m,
+      route_duration_s, route_version)
+    select (d.at at time zone 'Asia/Beirut')::date, %L, c.id, 'to_campus', 'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik', d.at, d.at + interval '25 minutes',
+      d.at + interval '22 minutes', d.at + interval '55 minutes', 3, 20300, 1320, 1
+    from public.campuses as c, (select (%L::date + time '17:00') at time zone 'Asia/Beirut' as at) as d
+    where c.code = 'CST'$x$, pg_temp.uid('U-DRV'), pg_temp.day(3))) as v;
+select is((select jsonb_build_object('trip_id', v -> 'ok' -> 'trip_id', 'kinds', v -> 'probe' -> 'kinds') from r),
+  '{"trip_id": null, "kinds": ["conflict_skip"]}'::jsonb, 'an overlapped date is answered with no trip');
+
+-- A date that has left, and a paused series. T is taken off the series so that today has no trip; a series leaves
+-- between 05:00 and 22:59, so before 05:00 no departed time exists today.
+create function pg_temp.left() returns text
+language sql immutable as $$
+  select $x$update public.trips set series_id = null where id = 'a8200000-0000-4000-8000-000000000011';
+    update public.trip_series set local_departure_time = '05:00', local_latest_arrival_time = '05:40'
+      where id = 'a8200000-0000-4000-8000-000000000001';$x$
+$$;
+select case when (now() at time zone 'Asia/Beirut')::time > '05:00' then
+  is(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(0)), p_setup => pg_temp.left()) -> 'detail' ->> 'rule', 'past',
+    'today after its departure cannot be skipped')
+  else skip('no departure has left yet today', 1) end;
+-- With a publish lead of two days, tomorrow is already too close.
+select is(pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(1)), p_setup => pg_temp.skipped(pg_temp.day(1))
+  || $x$update public.app_settings set value = '2880' where key = 'trip.publish_min_lead';$x$) -> 'detail' ->> 'rule',
+  'past', 'a date inside the publish lead cannot be restored');
+create function pg_temp.paused() returns text
+language sql immutable as $$
+  select $x$update public.trip_series set status = 'paused' where id = 'a8200000-0000-4000-8000-000000000001';$x$
+$$;
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(20)), p_setup => pg_temp.paused())), 'ok',
+  'a paused series takes a skip');
+select is(pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3)), p_setup => pg_temp.paused()
+  || pg_temp.skipped(pg_temp.day(3))) #> '{ok}' ->> 'trip_id', null, 'and a restore, which makes no trip yet');
 
 select * from finish();
 rollback;
