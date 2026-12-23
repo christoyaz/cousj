@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(23);
+select plan(24);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -130,6 +130,13 @@ select is(pg_temp.resend('zzslur same'), 'invalid_input', 'a resend is refused a
 select is(pg_temp.hits('U-ACC'), 1, 'and counts once');
 select pg_temp.resend('zzslur other');
 select is(pg_temp.hits('U-ACC'), 2, 'the same id with other text counts');
+
+-- 7. The marker lives beside the request ids a member chooses: one planted under its key hides no hit (round 2).
+insert into private.idempotency_keys (user_id, key, rpc, args_hash, response)
+values (pg_temp.uid('U-ACC'),
+  md5('filter:b3900000-0000-4000-8000-000000000001:zzslur planted')::uuid, 'block_user', '', '{}');
+select pg_temp.resend('zzslur planted');
+select is(pg_temp.hits('U-ACC'), 3, 'a planted request id hides no hit');
 
 select ok(not has_function_privilege('authenticated', 'private.filter_refusal(uuid, text, text, uuid, text)', 'execute'),
   'a member cannot call the counter');

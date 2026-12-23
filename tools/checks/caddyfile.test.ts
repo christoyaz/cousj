@@ -344,10 +344,13 @@ describe('the Caddy container gets every name the Caddyfile reads', () => {
 describe('the word filter cannot be rolled back from the URL (08 §9.4; B39)', () => {
   const api = site(code(caddyfile), 'api');
 
-  it('refuses any query string on send_message, before the API is proxied', () => {
+  // `handle` runs before a bare `respond` in Caddy's own directive order, wherever each is written, so the
+  // refusal must be a `handle` of its own, before the one that proxies (review round 2).
+  it('refuses any query string on send_message in a handle block ahead of the API proxy', () => {
     expect(api).toMatch(
-      /@send_query \{\s*path \/rest\/v1\/rpc\/send_message\*\s*expression \{query\} != ""\s*\}\s*respond @send_query 400/,
+      /@send_query \{\s*path \/rest\/v1\/rpc\/send_message\*\s*expression \{query\} != ""\s*\}/,
     );
-    expect(api.indexOf('respond @send_query 400')).toBeLessThan(api.indexOf('handle @api'));
+    expect(api).toMatch(/^\s*handle @send_query \{\s*respond 400\s*\}/m);
+    expect(api.indexOf('handle @send_query')).toBeLessThan(api.indexOf('handle @api'));
   });
 });

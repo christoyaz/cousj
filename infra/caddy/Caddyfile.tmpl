@@ -162,7 +162,9 @@
 		path /rest/v1/rpc/send_message*
 		expression {query} != ""
 	}
-	respond @send_query 400
+	handle @send_query {
+		respond 400
+	}
 
 	@api path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/* /functions/v1/*
 	handle @api {
