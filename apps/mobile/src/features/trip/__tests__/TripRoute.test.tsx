@@ -59,13 +59,18 @@ jest.mock('@cousj/api-client', () => ({
 }));
 // The series read (B29): the rows the trips table answers with; a one-off by default.
 let mockSeriesRows: unknown[] = [{ series: null }];
+// The next series read never answers.
+let mockSeriesHangs = false;
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     from: () => ({
       select: () => ({
         eq: () => ({
           limit: () => ({
-            abortSignal: () => Promise.resolve({ data: mockSeriesRows, error: null, status: 200 }),
+            abortSignal: () =>
+              mockSeriesHangs
+                ? new Promise(() => undefined)
+                : Promise.resolve({ data: mockSeriesRows, error: null, status: 200 }),
           }),
         }),
       }),
@@ -500,6 +505,7 @@ describe('TripRoute (M26 wired)', () => {
       });
       afterEach(() => {
         mockSeriesRows = [{ series: null }];
+        mockSeriesHangs = false;
       });
 
       it('cancels only this day unless the driver chooses every week', async () => {
@@ -581,7 +587,7 @@ describe('TripRoute (M26 wired)', () => {
         });
         await open();
         await fireEvent.press(screen.getByRole('button', { name: 'Keep my trip' }));
-        mockSeriesRows = [{ series: null }];
+        mockSeriesHangs = true;
         await fireEvent.press(screen.getByRole('button', { name: 'Cancel trip' }));
         await screen.findByRole('button', { name: /^Cancel trip: / });
         expect(screen.queryByRole('radio', { name: /from now on/ })).toBeNull();
