@@ -45,6 +45,8 @@ export interface LiveTaskPorts {
   eta: () => LiveEta;
   /** B38b: each accepted fix, so the arrival times are asked for again when due (04 §5.6). */
   observe?: (sessionId: string, fix: Fix, moving: boolean) => void;
+  /** B38b: sharing ends: the call in flight is aborted and no position is held. */
+  stop?: () => void;
   copy: () => { title: string; body: string };
   refreshAuth?: () => Promise<void>;
 }
@@ -103,6 +105,7 @@ function defaultPorts(): LiveTaskPorts {
     openChannel: (topic, onEnded) => openLiveChannel(getSupabase(), topic, onEnded),
     eta: () => times.current(),
     observe: (sessionId, fix, moving) => times.observe(sessionId, fix, moving),
+    stop: () => times.stop(),
     copy: () => ({
       title: appI18n.t('live.service.title'),
       body: appI18n.t('live.service.body'),
@@ -280,6 +283,7 @@ export async function startLiveSharing(
     }
   } catch (error) {
     if (active === current) active = undefined;
+    ports.stop?.();
     await channel.close().catch(() => undefined);
     // a switch during the start may have joined another topic: leave that one too
     if (current.channel !== undefined && current.channel !== channel) {
@@ -328,6 +332,7 @@ export async function stopLiveSharing(): Promise<void> {
   const current = active;
   active = undefined;
   generation += 1;
+  current?.ports.stop?.(); // before any await: no position leaves after a stop
   await current?.channel?.close().catch(() => undefined);
   if (current !== undefined) await release(current);
 }
