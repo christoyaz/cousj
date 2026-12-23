@@ -21,6 +21,20 @@ it('reads lines and accessible names, and marks what a line limit holds', () => 
   ]);
 });
 
+it('reads library labels, takes 0 lines as no limit, and breaks a line at an element', () => {
+  record({ label: 'Nearby', description: 'In reach', buttons: [{ label: 'Weekly' }] });
+  record({ numberOfLines: 0, children: 'Unlimited' });
+  record({ children: ['Pick up', { props: {} }, 'now please'] });
+  const read = collected();
+  expect(read).toEqual(
+    expect.arrayContaining(
+      ['Nearby', 'In reach', 'Weekly', 'Unlimited', 'Pick up', 'now please'].map((text) => ({
+        text,
+      })),
+    ),
+  );
+});
+
 it('records every element rendered, so a state the screen left is still read', () => {
   installHarvest();
   const runtime = jest.requireMock<typeof import('react/jsx-runtime')>('react/jsx-runtime');

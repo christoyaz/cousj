@@ -112,4 +112,23 @@ describe('pseudo check: what a rendered text says about the catalogue', () => {
   it('names a screen from a Windows path too', () => {
     expect(screenName('C:\\r\\apps\\mobile\\src\\f\\__tests__\\T.test.tsx')).toBe('mobile: f/T');
   });
+
+  it('reports a catalogue key shown raw, even when a test holds it or a template fits the line', () => {
+    const found = analyze(
+      [
+        {
+          file: 'apps/mobile/src/a.test.tsx',
+          texts: [{ text: 'trip.title' }, { text: 'trip.lost seats left' }, { text: 'trip.tit' }],
+        },
+      ],
+      catalogue,
+      literals,
+      "t('trip.title')",
+    );
+    expect(found.missingKeys.map((finding) => finding.text)).toEqual([
+      'trip.title',
+      'trip.lost',
+      'trip.tit',
+    ]);
+  });
 });
