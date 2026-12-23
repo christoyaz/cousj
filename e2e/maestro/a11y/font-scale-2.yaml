@@ -1,0 +1,72 @@
+# a11y-01 (05 §19.2; design 09 §6 font-scale row, 05 D14): core screens at font scale 2.0, each primary button visible
+# and tappable. The flow does NOT set the scale: the lane does, before it, with `adb shell settings put system
+# font_scale 2.0` (and back to 1.0 after); the flow runs the same at any scale, so a run at 1.0 is a baseline. "Visible"
+# is the node in the screen's bounds; "tappable" is a tap that moves on to the next screen, which only Where to?, Offer a ride, Confirm and the tabs are asked for here: the Next of the publish step and the Search of M22 are inactive until a point and times are set, so they are checked as visible only (a gap). Screens: Home, M22 trip step,
+# M17 pin picker, M22 again with its Search, the publish step, and the Trips, Chats and Home tabs. Screenshots go to the
+# report for a person to read for text cut off, which no assertion here can see. UNVERIFIED: never run on a device.
+# Not covered: the request sheet, the chat composer, the trip day and the wrap-up (they need a booked trip), landscape
+# (a11y-02) and iOS.
+appId: app.cousj.dev
+tags:
+  - a11y
+  - core
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+# Home: the two primary actions.
+- assertVisible:
+    id: 'home.whereTo'
+- assertVisible:
+    id: 'home.offerRide'
+- takeScreenshot: a11y-01-home
+# Offer a ride and back: its first step has a Next at the bottom, visible at any scale.
+- tapOn:
+    id: 'home.offerRide'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route-action-primary'
+    timeout: 30000
+- takeScreenshot: a11y-01-publish
+- tapOn:
+    id: 'publish-back'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+# The tab bar: Trips, Chats and Home open from their labels, whatever the scale.
+- tapOn: 'Trips.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trips'
+    timeout: 30000
+- takeScreenshot: a11y-01-trips
+- tapOn: 'Chats.*'
+- extendedWaitUntil:
+    visible:
+      id: 'chats'
+    timeout: 30000
+- takeScreenshot: a11y-01-chats
+- tapOn: 'Home.*'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+# Where to? to the pin picker (the shared sub-flow ends on M17 with its Confirm).
+- runFlow: ../common/open-pin-picker.yaml
+- assertVisible:
+    id: 'pin.action'
+- takeScreenshot: a11y-01-pin
+- tapOn:
+    point: '50%,30%'
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- assertVisible:
+    id: 'find.action-primary'
+- takeScreenshot: a11y-01-find
