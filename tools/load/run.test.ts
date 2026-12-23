@@ -2,7 +2,8 @@
 // the script is mounted read-only, the target is checked first, the public key travels by name only (its value is
 // never on a command line), and the profile and its size are fixed names, never free text.
 import { describe, expect, it } from 'vitest';
-import { K6_IMAGE, dockerArgs, parseArgs, plan } from './run.ts';
+import { repoRoot } from '../checks/lib/repo.ts';
+import { K6_IMAGE, beirutTomorrow, dockerArgs, parseArgs, plan } from './run.ts';
 
 describe('parseArgs', () => {
   it('reads the target, the profile and the flags', () => {
@@ -11,6 +12,11 @@ describe('parseArgs', () => {
       profile: 'smoke',
       staging: false,
       full: false,
+      scenario: 'public',
+      tokens: null,
+      connections: null,
+      live: null,
+      rate: null,
     });
     expect(
       parseArgs([
@@ -26,6 +32,11 @@ describe('parseArgs', () => {
       profile: 'peak',
       staging: true,
       full: true,
+      scenario: 'public',
+      tokens: null,
+      connections: null,
+      live: null,
+      rate: null,
     });
   });
 
@@ -76,7 +87,19 @@ describe('plan', () => {
 });
 
 describe('dockerArgs', () => {
-  const args = dockerArgs({ origin: 'http://127.0.0.1:54321', profile: 'smoke' }, '/repo');
+  const args = dockerArgs(
+    {
+      origin: 'http://127.0.0.1:54321',
+      profile: 'smoke',
+      scenario: 'public',
+      tokens: null,
+      searchDate: null,
+      connections: null,
+      live: null,
+      rate: null,
+    },
+    '/repo',
+  );
 
   it('runs the pinned image, with the script mounted read-only and no shell', () => {
     expect(K6_IMAGE).toMatch(/^grafana\/k6:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
@@ -93,5 +116,262 @@ describe('dockerArgs', () => {
     expect(args.join(' ')).not.toMatch(/public-key|COUSJ_LOAD_APIKEY=/);
     expect(args).toContain('BASE_URL=http://127.0.0.1:54321');
     expect(args).toContain('PROFILE=smoke');
+  });
+});
+
+describe('the signed-in scenario (B101 part 2)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  const local = ['--target', 'http://127.0.0.1:54321', '--scenario', 'signed-in'];
+
+  it('reads the scenario and the token file, and knows two scenarios only', () => {
+    expect(parseArgs([...local, '--tokens', '/tmp/t.json'])).toMatchObject({
+      scenario: 'signed-in',
+      tokens: '/tmp/t.json',
+    });
+    expect(() => parseArgs(['--target', 'http://127.0.0.1:54321', '--scenario', 'x'])).toThrow(
+      /scenario/,
+    );
+  });
+
+  it('needs a token file, outside the repository, and refuses every target but the local stack', () => {
+    expect(() => plan(parseArgs(local), env)).toThrow(/--tokens/);
+    expect(() => plan(parseArgs([...local, '--tokens', `${repoRoot}t.json`]), env)).toThrow(
+      /outside the repository/,
+    );
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'https://api.cousj-staging.duckdns.org',
+          '--staging',
+          '--scenario',
+          'signed-in',
+          '--tokens',
+          '/tmp/t.json',
+        ]),
+        env,
+      ),
+    ).toThrow(/local stack/);
+    expect(plan(parseArgs([...local, '--tokens', '/tmp/t.json']), env)).toMatchObject({
+      scenario: 'signed-in',
+      tokens: '/tmp/t.json',
+    });
+  });
+
+  it('mounts the token file read-only and runs the signed-in script', () => {
+    const args = dockerArgs(
+      {
+        origin: 'http://127.0.0.1:54321',
+        profile: 'smoke',
+        scenario: 'signed-in',
+        tokens: '/tmp/t.json',
+        searchDate: '2026-12-25',
+        connections: null,
+        live: null,
+        rate: null,
+      },
+      '/repo',
+    );
+    expect(args).toContain('/tmp/t.json:/tokens/tokens.json:ro');
+    expect(args).toContain('SEARCH_DATE=2026-12-25');
+    expect(args.slice(-3)).toEqual(['run', '--no-usage-report', '/scripts/signed-in.js']);
+    expect(args.join(' ')).not.toMatch(/public-key/);
+  });
+
+  it('runs k6 as the caller when it reads the 0600 token file', () => {
+    const planned = {
+      origin: 'http://127.0.0.1:54321',
+      profile: 'smoke' as const,
+      scenario: 'signed-in' as const,
+      tokens: '/tmp/t.json',
+      searchDate: '2026-12-25',
+      connections: null,
+      live: null,
+      rate: null,
+    };
+    const args = dockerArgs(planned, '/repo', '1000:1000');
+    expect(args.slice(args.indexOf('--user'), args.indexOf('--user') + 2)).toEqual([
+      '--user',
+      '1000:1000',
+    ]);
+    expect(dockerArgs({ ...planned, tokens: null }, '/repo', '1000:1000')).not.toContain('--user');
+  });
+
+  it('does not mount a token file for the public scenario', () => {
+    const args = dockerArgs(
+      {
+        origin: 'http://127.0.0.1:54321',
+        profile: 'smoke',
+        scenario: 'public',
+        tokens: null,
+        searchDate: null,
+        connections: null,
+        live: null,
+        rate: null,
+      },
+      '/repo',
+    );
+    expect(args.join(' ')).not.toContain('/tokens');
+  });
+});
+
+describe('beirutTomorrow', () => {
+  it('is the next Beirut calendar day, the day after at 22:00 UTC, when Beirut is already past midnight', () => {
+    expect(beirutTomorrow(new Date('2026-12-23T12:00:00Z'))).toBe('2026-12-24');
+    expect(beirutTomorrow(new Date('2026-12-23T22:30:00Z'))).toBe('2026-12-25');
+  });
+  it('plans a signed-in run with that day', () => {
+    const planned = plan(
+      parseArgs([
+        '--target',
+        'http://127.0.0.1:54321',
+        '--scenario',
+        'signed-in',
+        '--tokens',
+        '/tmp/t.json',
+      ]),
+      { COUSJ_LOAD_APIKEY: 'k' },
+    );
+    expect(planned.searchDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('the Realtime scenario (B101 part 2)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  const base = [
+    '--target',
+    'http://127.0.0.1:54321',
+    '--scenario',
+    'realtime',
+    '--tokens',
+    '/tmp/t.json',
+  ];
+
+  it('plans the default size of its profile and takes a --connections number up to the design 2,000', () => {
+    expect(plan(parseArgs(base), env)).toMatchObject({ scenario: 'realtime', connections: 50 });
+    expect(plan(parseArgs([...base, '--profile', 'peak', '--full']), env)).toMatchObject({
+      connections: 500,
+    });
+    expect(plan(parseArgs([...base, '--connections', '2000']), env)).toMatchObject({
+      connections: 2000,
+    });
+    for (const bad of ['0', '2001', 'x', '1.5']) {
+      expect(() => plan(parseArgs([...base, '--connections', bad]), env)).toThrow(/connections/);
+    }
+  });
+
+  it('is for the local stack only and needs the token file; --connections is for it alone', () => {
+    expect(() =>
+      plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--scenario', 'realtime']), env),
+    ).toThrow(/--tokens/);
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'https://api.cousj-staging.duckdns.org',
+          '--staging',
+          '--scenario',
+          'realtime',
+          '--tokens',
+          '/tmp/t.json',
+        ]),
+        env,
+      ),
+    ).toThrow(/local stack/);
+    expect(() =>
+      plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--connections', '10']), env),
+    ).toThrow(/connections/);
+  });
+
+  it('hands the size to k6 as a plain value and runs the Realtime script', () => {
+    const args = dockerArgs(
+      plan(parseArgs([...base, '--connections', '300']), env),
+      '/repo',
+      '1:1',
+    );
+    expect(args).toContain('CONNECTIONS=300');
+    expect(args).toContain('/tmp/t.json:/tokens/tokens.json:ro');
+    expect(args.slice(-3)).toEqual(['run', '--no-usage-report', '/scripts/realtime.js']);
+  });
+});
+
+describe('the live-location scenario (B101 part 2)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  const base = [
+    '--target',
+    'http://127.0.0.1:54321',
+    '--scenario',
+    'live',
+    '--tokens',
+    '/tmp/t.json',
+    '--live',
+    '/tmp/l.json',
+  ];
+
+  it('needs the sessions file, and plans the design rate of its profile (40 positions a second at the peak)', () => {
+    expect(() => plan(parseArgs(base.slice(0, 6)), env)).toThrow(/--live/);
+    expect(plan(parseArgs(base), env)).toMatchObject({
+      scenario: 'live',
+      live: '/tmp/l.json',
+      rate: 10,
+    });
+    expect(plan(parseArgs([...base, '--profile', 'peak', '--full']), env)).toMatchObject({
+      rate: 40,
+    });
+    expect(plan(parseArgs([...base, '--rate', '250']), env)).toMatchObject({ rate: 250 });
+  });
+
+  it('keeps the rate whole and sane, and the two new flags to this scenario', () => {
+    for (const bad of ['0', '1001', 'x', '2.5']) {
+      expect(() => plan(parseArgs([...base, '--rate', bad]), env)).toThrow(/rate/);
+    }
+    expect(() =>
+      plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--rate', '5']), env),
+    ).toThrow(/rate/);
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'http://127.0.0.1:54321',
+          '--scenario',
+          'signed-in',
+          '--tokens',
+          '/tmp/t.json',
+          '--live',
+          '/tmp/l.json',
+        ]),
+        env,
+      ),
+    ).toThrow(/--live/);
+  });
+
+  it('is local only, and keeps both files out of the repository', () => {
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'https://api.cousj-staging.duckdns.org',
+          '--staging',
+          '--scenario',
+          'live',
+          '--tokens',
+          '/tmp/t.json',
+          '--live',
+          '/tmp/l.json',
+        ]),
+        env,
+      ),
+    ).toThrow(/local stack/);
+    expect(() => plan(parseArgs([...base.slice(0, 7), `${repoRoot}l.json`]), env)).toThrow(
+      /outside the repository/,
+    );
+  });
+
+  it('mounts both files read-only and hands the rate to k6 as a plain value', () => {
+    const args = dockerArgs(plan(parseArgs([...base, '--rate', '80']), env), '/repo', '1:1');
+    expect(args).toContain('/tmp/t.json:/tokens/tokens.json:ro');
+    expect(args).toContain('/tmp/l.json:/tokens/live.json:ro');
+    expect(args).toContain('POS_RATE=80');
+    expect(args.slice(-3)).toEqual(['run', '--no-usage-report', '/scripts/live.js']);
   });
 });

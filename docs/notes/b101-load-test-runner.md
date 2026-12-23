@@ -26,5 +26,5 @@ B101, part 1: the load test's runner, its target guard and the public-config smo
 steps:
   B101:
     status: in-progress
-    notes: 'part 1 landed: the k6 runner, the own-hosts-only guard and a public-config smoke on the local stack; open: the signed-in morning peak, Realtime connections, EXPLAIN plans, a staging run (Christo knows first)'
+    notes: 'parts 1 and 2 built: the k6 runner with public, signed-in, Realtime and live scenarios, local runs recorded; open: a staging run (Christo knows first), the live-location fan-out at the design rate (Realtime drops positions near 30-40 a second), create_ride_request and the real quote, plans of the chat reads at scale'
 ```
