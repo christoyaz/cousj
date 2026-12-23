@@ -2,7 +2,8 @@
 // or an empty form for `new`. Saving, opening and closing all go through admin_upsert_campus with the `updated_at`
 // read and a reason; a move of more than 500 m also needs the typed word MOVE. A new campus is created closed, so its
 // point and outline are checked before a second save opens it. Admins write; a moderator reads. After a save, or a
-// `version_conflict`, the campus is read again and the form starts from what was stored.
+// `version_conflict`, the campus is read again and the form starts from what was stored. A newer version read in the
+// background replaces an untouched form only: edits are kept, with a notice, and their save is refused by the server.
 import {
   adminListCampuses,
   adminUpsertCampus,
@@ -45,7 +46,11 @@ export function CampusDetailPage() {
   const client = useConsoleClient();
   const staff = useStaff();
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
-  const [notice, setNotice] = useState<'saved' | 'conflict' | null>(null);
+  // A notice belongs to the campus it was said about, not to the next one this page shows.
+  const [said, setSaid] = useState<{ id: string; kind: 'saved' | 'conflict' } | null>(null);
+  // Counts the reads we asked for (after a save or a conflict): each starts the form again.
+  const [generation, setGeneration] = useState(0);
+  const notice = said?.id === id ? said.kind : null;
   const create = id === 'new';
   const query = useQuery({
     queryKey: ['campuses'],
@@ -61,15 +66,22 @@ export function CampusDetailPage() {
   } else if (!create && query.data === undefined) {
     body = <p role="status">{t('console.campuses.loading')}</p>;
   } else if (campus === undefined) {
-    body = <ErrorMessage code="not_found" reference={reference} />;
+    body =
+      query.error !== null && 'code' in query.error && typeof query.error.code === 'string' ? (
+        <ErrorMessage code={query.error.code} reference={reference} />
+      ) : (
+        <p role="alert" className="text-destructive">
+          {t('console.campuses.missing')}
+        </p>
+      );
   } else {
     body = (
-      // A newer stored version (our save, or someone else's) starts the form again from it.
       <CampusEditor
-        key={campus === null ? 'new' : `${campus.id}:${campus.updated_at}`}
+        key={`${id}:${String(generation)}`}
         campus={campus}
         canEdit={staff?.admin === true}
-        onNotice={setNotice}
+        onNotice={(kind, about = id) => setSaid(kind === null ? null : { id: about, kind })}
+        onReload={() => setGeneration((count) => count + 1)}
       />
     );
   }
@@ -91,15 +103,19 @@ function CampusEditor({
   campus,
   canEdit,
   onNotice,
+  onReload,
 }: {
   campus: CampusRow | null;
   canEdit: boolean;
-  onNotice: (notice: 'saved' | 'conflict' | null) => void;
+  onNotice: (kind: 'saved' | 'conflict' | null, about?: string) => void;
+  onReload: () => void;
 }) {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // The version the edits started from: what a save compares with and names.
+  const [base, setBase] = useState(campus);
   const [draft, setDraft] = useState(() => (campus === null ? emptyDraft() : draftOf(campus)));
   const [action, setAction] = useState<Action | null>(null);
   const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
@@ -113,7 +129,7 @@ function CampusEditor({
         client,
         {
           campus: fields,
-          expectedUpdatedAt: campus?.updated_at ?? null,
+          expectedUpdatedAt: base?.updated_at ?? null,
           reason: result.reason,
         },
         AbortSignal.timeout(CALL_LIMIT_MS),
@@ -123,27 +139,35 @@ function CampusEditor({
     },
     onSuccess: async (saved: CampusRecord) => {
       setAction(null);
-      onNotice('saved');
-      if (campus === null) {
+      onNotice('saved', saved.id);
+      if (base === null) {
         // The new page reads the list, so it must hold the new row before we go there.
         await queryClient.invalidateQueries({ queryKey: ['campuses'], refetchType: 'all' });
         await navigate(`/campuses/${saved.id}`);
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ['campuses'] });
+      onReload();
     },
     onError: async (error) => {
       if (error instanceof SaveFailed && error.code === 'version_conflict') {
         setAction(null);
         onNotice('conflict');
         await queryClient.invalidateQueries({ queryKey: ['campuses'] });
+        onReload();
       }
     },
   });
 
-  const invalid = Object.keys(checkDraft(draft, { create: campus === null })).length > 0;
-  const changes = invalid ? {} : campusChanges(campus, draft);
-  const moved = campus !== null && movedMetres(campus, draft) > MOVE_LIMIT_M;
+  const invalid = Object.keys(checkDraft(draft, { create: base === null })).length > 0;
+  const changes = invalid ? {} : campusChanges(base, draft);
+  const moved = base !== null && movedMetres(base, draft) > MOVE_LIMIT_M;
+  const dirty = base !== null && (invalid || Object.keys(changes).length > 0);
+  const newer = campus !== null && base !== null && campus.updated_at !== base.updated_at;
+  if (newer && !dirty && action === null) {
+    setBase(campus);
+    setDraft(draftOf(campus));
+  }
   const open = (next: Action) => {
     save.reset();
     onNotice(null);
@@ -152,7 +176,7 @@ function CampusEditor({
   const confirm = (result: ReasonResult) => {
     if (inFlight.current || action === null) return;
     const fields: CampusFields =
-      action === 'save' ? changes : { id: campus?.id ?? '', active: action === 'open' };
+      action === 'save' ? changes : { id: base?.id ?? '', active: action === 'open' };
     inFlight.current = true;
     save.mutate(
       { fields, result },
@@ -195,6 +219,14 @@ function CampusEditor({
       {campus === null ? null : (
         <p>{campus.active ? t('console.campuses.open') : t('console.campuses.closed')}</p>
       )}
+      {newer && dirty && save.isIdle ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <span>{t('console.campuses.stale')}</span>
+          <Button variant="outline" onClick={onReload}>
+            {t('console.campuses.loadLatest')}
+          </Button>
+        </div>
+      ) : null}
       <CampusForm campus={campus} draft={draft} onChange={setDraft} canEdit={canEdit} />
       {canEdit ? (
         <div className="flex flex-wrap gap-3">
@@ -202,11 +234,18 @@ function CampusEditor({
             {campus === null ? t('console.campuses.create') : t('console.campuses.save')}
           </Button>
           {campus === null ? null : (
-            <Button variant="outline" onClick={() => open(campus.active ? 'close' : 'open')}>
+            <Button
+              variant="outline"
+              disabled={dirty}
+              onClick={() => open(campus.active ? 'close' : 'open')}
+            >
               {campus.active ? t('console.campuses.closeAction') : t('console.campuses.openAction')}
             </Button>
           )}
         </div>
+      ) : null}
+      {canEdit && dirty ? (
+        <p className="text-sm text-muted-foreground">{t('console.campuses.saveFirst')}</p>
       ) : null}
       <ReasonDialog
         open={action !== null}

@@ -2,7 +2,8 @@
 // reason; a move of more than 500 m needs the typed word MOVE; "Use a circle" saves a null outline; a new campus is
 // created closed and opened by a second save; closing and opening are their own actions; a moderator reads only; each
 // refusal reads in the console's words. Queried by role and name (09 §4.10); the server is faked at the client.
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { asStaff, fakeClient, ok, renderPage, type Answer, type Call } from '../reports/testing';
 import { CampusDetailPage } from './CampusDetailPage';
@@ -10,6 +11,13 @@ import { CampusDetailPage } from './CampusDetailPage';
 const AT = '2026-12-17T08:00:00+00:00';
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const REASON = 'Checked on the ground today.';
+const STALE = 'Someone else saved this campus. Your edits are kept and not saved.';
+/** The tab is looked at again, which reads the list again. */
+const refocus = () =>
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
 
 const record = {
   id: ID,
@@ -239,5 +247,105 @@ describe('CampusDetailPage', () => {
     setup({ path: '/campuses/00000000-0000-4000-8000-000000000000' });
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('does not open or close while the form holds unsaved edits', async () => {
+    setup();
+    await type('Name', 'Sciences campus');
+    const close = await screen.findByRole<HTMLButtonElement>('button', { name: 'Close campus' });
+    expect(close.disabled).toBe(true);
+    expect(screen.getByText('Save or undo your changes before opening or closing.')).toBeTruthy();
+  });
+
+  it('keeps the edits, and says so, when a refetch finds a newer version', async () => {
+    let list: unknown[] = [row];
+    const { client, calls } = fakeClient(
+      asStaff(['admin'], (call) => (call.name === 'admin_list_campuses' ? ok(list) : ok(record))),
+    );
+    renderPage(
+      client,
+      [{ path: '/campuses/:id', element: <CampusDetailPage /> }],
+      `/campuses/${ID}`,
+    );
+    await type('Name', 'My edit');
+    list = [{ ...row, name: 'Their edit', updated_at: '2026-12-18T08:00:00+00:00' }];
+    refocus();
+    expect(await screen.findByText(STALE)).toBeTruthy();
+    expect(((await field('Name')) as HTMLInputElement).value).toBe('My edit');
+    // The save still names the version the edit started from, so the server refuses to overwrite theirs.
+    await press('Save changes');
+    await confirm('Save campus');
+    await waitFor(() =>
+      expect(calls.find((call) => call.name === 'admin_upsert_campus')?.args).toMatchObject({
+        p_expected_updated_at: AT,
+      }),
+    );
+  });
+
+  it('takes the newer version when the form holds no edit', async () => {
+    let list: unknown[] = [row];
+    const { client } = fakeClient(asStaff(['admin'], () => ok(list)));
+    renderPage(
+      client,
+      [{ path: '/campuses/:id', element: <CampusDetailPage /> }],
+      `/campuses/${ID}`,
+    );
+    await field('Name');
+    list = [{ ...row, name: 'Their edit', updated_at: '2026-12-18T08:00:00+00:00' }];
+    refocus();
+    await waitFor(async () =>
+      expect(((await field('Name')) as HTMLInputElement).value).toBe('Their edit'),
+    );
+    expect(screen.queryByText(STALE)).toBeNull();
+  });
+
+  it('says there is no such campus in campus words', async () => {
+    setup({ path: '/campuses/00000000-0000-4000-8000-000000000000' });
+    expect(await screen.findByText('There is no such campus.')).toBeTruthy();
+  });
+
+  it('keeps what was typed while an uploaded file was read', async () => {
+    setup();
+    let finish: (text: string) => void = () => undefined;
+    const file = new File([''], 'outline.geojson');
+    Object.defineProperty(file, 'text', {
+      value: () => new Promise<string>((resolve) => (finish = resolve)),
+    });
+    const upload = await screen.findByLabelText('Upload a GeoJSON file');
+    fireEvent.change(upload, { target: { files: [file] } });
+    await type('Name', 'Typed meanwhile');
+    await act(() => {
+      finish('{}');
+      return Promise.resolve();
+    });
+    expect(((await field('Name')) as HTMLInputElement).value).toBe('Typed meanwhile');
+  });
+
+  it('does not carry "saved" over to another campus page', async () => {
+    const created = '00000000-0000-4000-8000-0000000000c9';
+    let list: unknown[] = [];
+    const { client } = fakeClient(
+      asStaff(['admin'], (call) => {
+        if (call.name === 'admin_list_campuses') return ok(list);
+        list = [{ ...row, id: created }];
+        return ok({ ...record, id: created });
+      }),
+    );
+    const router = renderPage(
+      client,
+      [{ path: '/campuses/:id', element: <CampusDetailPage /> }],
+      '/campuses/new',
+    );
+    await type('Code', 'NEW');
+    await type('Name', 'A new campus');
+    await type('Short name', 'New');
+    await type('Address', 'Somewhere');
+    await type('Latitude', '33.8');
+    await type('Longitude', '35.5');
+    await press('Create campus');
+    await confirm('Save campus');
+    expect(await screen.findByText('The campus was saved.')).toBeTruthy();
+    await act(() => router.navigate('/campuses/new'));
+    expect(screen.queryByText('The campus was saved.')).toBeNull();
   });
 });

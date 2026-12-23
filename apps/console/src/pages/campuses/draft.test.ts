@@ -76,6 +76,13 @@ describe('campusChanges', () => {
     expect(campusChanges(row, edit({ latitude: '33.860', longitude: '35.56000' }))).toEqual({});
   });
 
+  it('rounds to 5 decimals, as the server does, before it compares', () => {
+    expect(campusChanges(row, edit({ latitude: '33.860001' }))).toEqual({});
+    expect(campusChanges(row, edit({ latitude: '33.870004' }))).toMatchObject({
+      location: { coordinates: [35.56, 33.87] },
+    });
+  });
+
   it('saves a null outline for "use a circle", and the pasted polygon when it changes', () => {
     expect(campusChanges(row, edit({ outline: '  ' }))).toEqual({ id: row.id, geofence: null });
     expect(campusChanges(row, edit({ outline: JSON.stringify(OUTLINE, null, 2) }))).toEqual({});

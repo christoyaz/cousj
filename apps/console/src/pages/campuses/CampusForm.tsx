@@ -28,7 +28,8 @@ export function CampusForm({
   /** null for a new campus. */
   campus: CampusRow | null;
   draft: CampusDraft;
-  onChange: (next: CampusDraft) => void;
+  /** Takes an update, so a file read late never undoes what was typed meanwhile. */
+  onChange: (update: (current: CampusDraft) => CampusDraft) => void;
   canEdit: boolean;
 }) {
   const { t } = useTranslation();
@@ -37,7 +38,8 @@ export function CampusForm({
   // An empty new form is not a list of mistakes: a field is flagged once it holds something or had a value.
   const flagged = (name: DraftField) =>
     bad[name] === true && (campus !== null || draft[name] !== '');
-  const set = (name: DraftField, value: string) => onChange({ ...draft, [name]: value });
+  const set = (name: DraftField, value: string) =>
+    onChange((current) => ({ ...current, [name]: value }));
   const latitude = Number(draft.latitude);
   const longitude = Number(draft.longitude);
   const mappable = bad.latitude !== true && bad.longitude !== true;

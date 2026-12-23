@@ -67,8 +67,11 @@ function degrees(text: string, [low, high]: readonly [number, number]): number |
 function pointOf(draft: CampusDraft): [number, number] | null {
   const longitude = degrees(draft.longitude, LONGITUDE);
   const latitude = degrees(draft.latitude, LATITUDE);
-  return longitude === null || latitude === null ? null : [longitude, latitude];
+  return longitude === null || latitude === null ? null : [rounded(longitude), rounded(latitude)];
 }
+
+/** The server keeps 5 decimals, so more of them is not a change. */
+const rounded = (value: number): number => Number(value.toFixed(5));
 
 const isPosition = (value: unknown): boolean =>
   Array.isArray(value) && value.length >= 2 && value.every((part) => typeof part === 'number');
@@ -92,7 +95,10 @@ export function outlineOf(text: string): GeoPolygon | null | undefined {
   }
   const vertices = (rings as unknown[][]).reduce((sum, ring) => sum + ring.length, 0);
   if (vertices > MAX_VERTICES) return undefined;
-  return { type, coordinates: rings as GeoPolygon['coordinates'] };
+  const snapped = (rings as number[][][]).map((ring) =>
+    ring.map(([x = 0, y = 0]): [number, number] => [rounded(x), rounded(y)]),
+  );
+  return { type, coordinates: snapped };
 }
 
 /** The fields the server would refuse, each named once. */
