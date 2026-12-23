@@ -5159,8 +5159,7 @@ entries:
     source: system
     visible_to:
       [
-        the two members of the conversation; moderators only through a report: its evidence,
-        or the attached conversation read with a reason,
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
       ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
@@ -5174,8 +5173,7 @@ entries:
     source: system
     visible_to:
       [
-        the two members of the conversation; moderators only through a report: its evidence,
-        or the attached conversation read with a reason,
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
       ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
@@ -5189,8 +5187,7 @@ entries:
     source: system
     visible_to:
       [
-        the two members of the conversation; moderators only through a report: its evidence,
-        or the attached conversation read with a reason,
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
       ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
@@ -5204,8 +5201,7 @@ entries:
     source: system
     visible_to:
       [
-        the two members of the conversation; moderators only through a report: its evidence,
-        or the attached conversation read with a reason,
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
       ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
@@ -5219,8 +5215,7 @@ entries:
     source: member
     visible_to:
       [
-        the two members of the conversation; moderators only through a report: its evidence,
-        or the attached conversation read with a reason,
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
       ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
@@ -5234,8 +5229,7 @@ entries:
     source: member
     visible_to:
       [
-        the two members of the conversation; moderators only through a report: its evidence,
-        or the attached conversation read with a reason,
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
       ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
@@ -5249,8 +5243,7 @@ entries:
     source: member
     visible_to:
       [
-        the two members of the conversation; moderators only through a report: its evidence,
-        or the attached conversation read with a reason,
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
       ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
@@ -5259,13 +5252,12 @@ entries:
     tag: Core
   - table: public.messages
     column: hidden_at
-    purpose: 'when a moderator removed it (the body is kept for staff, hidden from the members)'
+    purpose: 'when a moderator removed it (the body stays for staff and is hidden from the members)'
     sensitivity: P
     source: system
     visible_to:
       [
-        the two members of the conversation; moderators only through a report: its evidence,
-        or the attached conversation read with a reason,
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
       ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
@@ -5279,8 +5271,7 @@ entries:
     source: system
     visible_to:
       [
-        the two members of the conversation; moderators only through a report: its evidence,
-        or the attached conversation read with a reason,
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
       ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
