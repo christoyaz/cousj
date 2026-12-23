@@ -17,8 +17,9 @@ the DEP clip. Personas are fictitious. Captions say "USJ community".
 - **Data:** the demo seed and reset on staging (B23 part b and demo script §8 to be confirmed). Reset before each take.
 - **Push:** DS-04 (and DS-09, DS-11) need push working on staging; no device evidence yet (B25, B34).
 - **Devices:** **Phone** = the student's Android phone (Maya Khoury; Yara Rizk in DS-01). **Emulator** = Android
-  emulator (Karim Haddad). **Browser** = console on the laptop (moderator Lina Fares). B111 says "real devices":
-  caption emulator and simulator shots as such, or find a second real phone (student to decide).
+  emulator (Karim Haddad). **Browser** = console on the laptop (moderator Lina Fares). Decided by the
+  student (23 Dec 2026): emulator shots are allowed and every one carries the on-screen caption "Android emulator"; it
+  is never called a phone, in a caption or in the narration. Simulator shots are captioned as simulator too.
 - **On screen:** keep the "STAGING · fictitious data" ribbon visible; type passwords and codes off camera; turn
   phone notifications from other apps off.
 
