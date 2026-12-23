@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(61);
+select plan(65);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -121,6 +121,13 @@ select is((select array_agg(k order by k) from a, jsonb_object_keys(r #> '{ok,tr
 select is((select r #> '{ok,trips,0,route_version}' from a), '2'::jsonb, 'its route version');
 select is((select (r #>> '{ok,trips,0,departure_at}')::timestamptz = t.departure_at
   from a, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), true, 'its departure');
+select is((select (r #>> '{ok,trips,0,latest_arrival_at}')::timestamptz = t.latest_arrival_at and t.latest_arrival_at <> t.planned_arrival_at
+  from a, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), true,
+  'its latest arrival (the public promise, not the planned arrival over the exact stops)');
+select is((select r #>> '{ok,trips,0,direction}' from a), 'to_campus', 'its direction');
+select is((select e -> 'point' = jsonb_build_array(extensions.st_x(s.point::extensions.geometry), extensions.st_y(s.point::extensions.geometry))
+  from a, jsonb_array_elements(r #> '{ok,trips,0,stops}') as e, public.trip_stops as s
+  where e ->> 'kind' = 'destination' and s.id = (e ->> 'id')::uuid), true, 'the destination is exact (public)');
 select is((select string_agg(concat_ws(':', s ->> 'seq', s ->> 'kind', s ->> 'label'), ' ' order by (s ->> 'seq')::int)
   from a, jsonb_array_elements(r #> '{ok,trips,0,stops}') as s),
   '0:origin:origin 1:pickup:pickup 2:destination:destination',
@@ -303,6 +310,7 @@ select is(pg_temp.out(pg_temp.q(p_lat => '91')), 'invalid_input pin lat_lng', 'a
 select is(pg_temp.out(pg_temp.q(p_ids => 'null::uuid[]')), 'invalid_input trip_ids max_10', 'no list of ids');
 select is(pg_temp.out(pg_temp.q(p_ids => '(select array_agg(gen_random_uuid()) from generate_series(1, 11))')),
   'invalid_input trip_ids max_10', 'eleven ids');
+select is(pg_temp.ids(pg_temp.q(p_ids => '(select array_agg(gen_random_uuid()) from generate_series(1, 9)) || ''a2800000-0000-4000-8000-000000000001''::uuid')), '1', 'exactly ten ids are allowed');
 select is(pg_temp.ids(pg_temp.q(p_ids => '''{}''::uuid[]')), '', 'no id, no trip');
 
 select * from finish();
