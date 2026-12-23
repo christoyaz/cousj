@@ -14,7 +14,7 @@ When a seat is accepted, a chat opens between the driver and the passenger. It l
 
 - Tap the box (**Message**) and type, up to 1,000 characters. A message shows **Sending**, **Sent** or **Read**; a failed one shows **Not sent** with **Retry**. **Show earlier messages** loads older ones.
 - From the first hour before departure, **quick replies** save typing. Passengers: _On my way_, _I'm at the pickup_, _5 min late_, _10 min late_, _I'm in the car_, _I can't find you_. Drivers: _I'm at the pickup point_, _On my way_, _I can't find you_, and the same two delay replies.
-- After the trip, and after a cancellation, the chat becomes **read-only** for a while and is meant to be deleted later, unless a report keeps it (_not built yet:_ nothing deletes chats today).
+- After the trip, and after a cancellation, the chat becomes **read-only** for a while and is deleted 30 days after the trip, unless a report or contest keeps it.
 - The top of the chat opens the trip (**Show the trip**).
 
 The **⋯** menu of a chat has **Report** for the other member; **Block** is on their person card (chapter 05).

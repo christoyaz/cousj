@@ -28,19 +28,21 @@
 
 <!-- hand:flows -->
 
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
+
 Main flow (screen M06 and the "About you" page; `apps/mobile/src/features/onboarding/`):
 
-1. The member confirms being 18 or older (`confirm_age_18`).
-2. The member accepts the charter and the privacy notice at the version shown (`accept_legal_document`).
-3. When the 18+ statement and both current acceptances exist, the server marks the member onboarded.
-4. The "About you" page saves the optional faculty and home campus (`update_my_profile`). The "How CoUSJ works" sheet is shown once on Home.
+1. The member confirms being 18 or older (`confirm_age_18`). (`database/14-first-run.test.sql`)
+2. The member accepts the charter and the privacy notice at the version shown (`accept_legal_document`). (`database/14-first-run.test.sql`, `onboarding/__tests__/CharterRoute.test.tsx`)
+3. When the 18+ statement and both current acceptances exist, the server marks the member onboarded. (`database/14-first-run.test.sql`)
+4. The "About you" page saves the optional faculty and home campus (`update_my_profile`). The "How CoUSJ works" sheet is shown once on Home. (`onboarding/__tests__/AboutYouRoute.test.tsx`, `home/__tests__/HomeScreen.intro.test.tsx`)
 
 Driver attestation (screen M08), asked only when needed:
 
-1. Publishing answers `driver_attestation_required` and the app opens M08.
-2. The driver confirms a valid licence and insurance (`attest_driver`); the app returns to the trip being written.
+1. Publishing answers `driver_attestation_required` and the app opens M08. (`publish/__tests__/publish-routes.test.tsx`)
+2. The driver confirms a valid licence and insurance (`attest_driver`); the app returns to the trip being written. (`database/14-first-run.test.sql`, `onboarding/__tests__/DriverRoute.test.tsx`)
 
-Alternative flows: a newer published charter or privacy notice is listed by `get_my_account_state` as awaiting acceptance. The server's active-member check looks only at the first onboarding, so it does not refuse a member who has not accepted the newer text. Running a step again changes nothing.
+Alternative flows: a newer published charter or privacy notice is listed by `get_my_account_state` as awaiting acceptance. The server's active-member check looks only at the first onboarding, so it does not refuse a member who has not accepted the newer text. Running a step again changes nothing. (`database/15-account-state.test.sql`, `database/14-first-run.test.sql`; that the server does not refuse the member meanwhile: no test)
 
 <!-- /hand:flows -->
 
@@ -50,16 +52,16 @@ Alternative flows: a newer published charter or privacy notice is listed by `get
 
 | Rule | Value |
 | --- | --- |
-| 18+ statement | wording `age_18_plus@v1`, required |
-| Driver statement | licence and insurance both required, wording `driver_licence_insurance@v1`, valid 12 months |
-| Charter and privacy notice | the accepted version must be the newest published one |
-| Attesting again while valid | keeps the existing row |
+| 18+ statement | wording `age_18_plus@v1`, required (`database/14-first-run.test.sql`) |
+| Driver statement | licence and insurance both required, wording `driver_licence_insurance@v1`, valid 12 months (`database/14-first-run.test.sql`) |
+| Charter and privacy notice | the accepted version must be the newest published one (`database/14-first-run.test.sql`) |
+| Attesting again while valid | keeps the existing row (`database/14-first-run.test.sql`) |
 
 | `app_settings` key | Default | Use |
 | --- | --- | --- |
-| `limits.consents_per_day` | 20 | grants recorded by `record_consent` per member per Beirut day; it does not count `accept_legal_document` |
+| `limits.consents_per_day` | 20 | grants recorded by `record_consent` per member per Beirut day; it does not count `accept_legal_document` (`database/14-first-run.test.sql`) |
 
-Faculty is optional; no faculty or role is needed to use the app.
+Faculty is optional; no faculty or role is needed to use the app. (`database/14-first-run.test.sql`)
 
 <!-- /hand:rules -->
 
@@ -92,9 +94,9 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `invalid_input` (`must_be_adult`, `must_be_true`, `one_of`, `stale_version`, `format`) | a box not ticked, an unknown kind, or an outdated wording |
-| `account_inactive` (`onboarding_incomplete`, `suspended`, `banned`, `deleting`) | `attest_driver` needs an active member |
-| `rate_limited` | over `limits.consents_per_day` |
+| `invalid_input` (`must_be_adult`, `must_be_true`, `one_of`, `stale_version`, `format`) | a box not ticked, an unknown kind, or an outdated wording (`database/14-first-run.test.sql`) |
+| `account_inactive` (`onboarding_incomplete`, `suspended`, `banned`, `deleting`) | `attest_driver` needs an active member (`database/14-first-run.test.sql`) |
+| `rate_limited` | over `limits.consents_per_day` (`database/14-first-run.test.sql`) |
 
 Sources: `supabase/migrations/20261128090000_b24a_first_run.sql`; tests `supabase/tests/database/14-first-run.test.sql`, `15-account-state.test.sql`.
 

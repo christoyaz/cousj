@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 03); 06 §9.3; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/reports/`, `pages/sanctions/`, `packages/i18n/en.json` (`console.reports.*`, `console.sanctions.*`), migrations `b40_*` and `b46_admin_overview`.
 
-**Draft status.** The queue, the report page and the sanctions are built. **Console sign-in is not finished** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. No screenshots yet.
+**Draft status.** The queue, the report page and the sanctions are built. **Nobody has completed a console sign-in yet** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. No screenshots yet.
 
 **If someone is in danger, the console is not the tool.** A new report puts a notice in the app inbox of each moderator and administrator who is no party to it (only administrators for a report about a staff member), with at most one push every ten minutes. Nobody watches around the clock. Use the emergency services and USJ's own procedure. That escalation path is not written yet (open question OQ-EB-21).
 

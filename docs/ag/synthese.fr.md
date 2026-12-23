@@ -6,7 +6,7 @@
 
 Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Aucune capture d'écran n'est encore fournie.
 
-**Point essentiel : la connexion à la console n'est pas terminée.** La page de connexion, la page de retour et la page « accès refusé » existent ; la page de second facteur (MFA) et la déconnexion de la barre supérieure sont NON CONSTRUITES. Avec le second facteur exigé (réglage par défaut), personne ne peut donc entrer dans la console. Les écrans décrits n'ont jamais été utilisés avec un vrai compte du personnel.
+**Point essentiel : personne ne s'est encore connecté à la console.** Les pages de connexion, de retour, de second facteur (MFA) et « accès refusé » existent ; la déconnexion de la barre supérieure est NON CONSTRUITE. Les écrans décrits n'ont jamais été utilisés avec un vrai compte du personnel.
 
 **En cas de danger pour une personne**, la console n'est pas l'outil : elle n'envoie aucune alerte. Appelez les secours et suivez la procédure de l'USJ, dont le circuit reste à définir.
 
@@ -16,7 +16,7 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 
 ## Ce qui existe dans la console
 
-- **Vue d'ensemble** : ce qui attend une action et les campus de la semaine. Une page séparée, `/campuses`, liste les campus (lecture seule).
+- **Vue d'ensemble** : ce qui attend une action et les campus de la semaine. Une page séparée, `/campuses`, liste les campus ; un administrateur peut en créer, modifier, ouvrir ou fermer un.
 - **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement. Lire toute une conversation est NON CONSTRUIT.
 - **Contestations** : file et décision. Une décision est définitive.
 - **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
@@ -27,7 +27,7 @@ Le menu ne contient que deux liens (membres, personnel). Les autres pages s'ouvr
 
 ## Ce qui est NON CONSTRUIT
 
-La modification des campus, les pages des lieux et du calendrier (les fonctions serveur des campus et des lieux existent, pas celles du calendrier) ; la page du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
+Les pages des lieux et du calendrier (les fonctions serveur des lieux existent, pas celles du calendrier) ; la page du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
 
 ## Administration du système
 

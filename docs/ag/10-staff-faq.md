@@ -4,7 +4,7 @@
 
 **Draft status.** Answers follow chapters 01 to 09.
 
-**How do I sign in?** You cannot yet: the sign-in page exists, but the second-factor page does not (chapter 02).
+**How do I sign in?** With "Sign in with your USJ account", then a code from an authenticator app. Nobody has completed a sign-in yet (chapter 02).
 
 **Why is there no menu link to Reports?** The menu has only **Members** and **Staff and roles**. Open Reports and Contests from the Overview.
 
@@ -18,7 +18,7 @@
 
 **I dismissed a report wrongly.** An admin can **Reopen** it.
 
-**Can I add a holiday or close a campus?** Not from the console yet (chapter 06).
+**Can I add a holiday or close a campus?** An admin can close a campus on its console page; holidays cannot be added from the console (chapter 06).
 
 **A member wants their account deleted.** Not built yet (chapter 09 (f)).
 
