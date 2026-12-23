@@ -1,0 +1,30 @@
+# b101-load-test-runner
+
+B101, part 1: the load test's runner, its target guard and the public-config smoke scenario (design 09 §4.13).
+
+## CHANGELOG
+
+### Added
+
+- B101: `node tools/load/run.ts` runs the k6 morning-peak script in its pinned container (ADR 0025) against the local stack, or against our own staging host with `--staging`. It refuses every other target, in the runner and again in the script; the default is a 20-second smoke, the design load needs `--full`. Part 1 calls the public config RPC; the signed-in steps and the Realtime connections come next.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                |
+| --------------- | ---- | -------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B101 | Cloud thread (Claude Sonnet): the load test runner, target guard, k6 smoke script, ADR 0025. |
+
+## decisions-log
+
+| Date            | Id   | Decision                                                                                                                                                                                                                                                                                                                                                                                    | Recorded in full              |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Wed 23 Dec 2026 | B101 | Decided by Claude: k6 2.4.0 in its container pinned by digest (ADR 0025); the runner and the script both refuse any target but the local stack and our own staging host, and staging needs `--staging`; the design load needs `--full`; the public key goes to the container by name only; the image digest lives in `tools/load/run.ts`, not in `images.lock`, so a deploy never pulls it. | docs/adr/0025-k6-load-test.md |
+
+## steps-status
+
+```yaml
+steps:
+  B101:
+    status: in-progress
+    notes: 'part 1 landed: the k6 runner, the own-hosts-only guard and a public-config smoke on the local stack; open: the signed-in morning peak, Realtime connections, EXPLAIN plans, a staging run (Christo knows first)'
+```

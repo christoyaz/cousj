@@ -1,0 +1,63 @@
+/* global __ENV -- the k6 runtime provides it */
+// The morning peak (design 09 §4.13, 01 §15.1), part 1: the public config RPC under the design's request rate.
+// Run it with `node tools/load/run.ts` (ADR 0025), never by hand: the runner refuses every target but the local stack
+// and our own staging host, and this script refuses them again by itself. Fictitious data only; no member signs in
+// here (the signed-in search, request, accept and chat steps are the next part).
+//   PROFILE=smoke  5 requests a second for 20 s.
+//   PROFILE=peak   ramp to 10 requests a second (the average, 01 §15.1), hold, a burst of 100 for 30 s, back down.
+import http from 'k6/http';
+import { check } from 'k6';
+
+// Keep this text equal to K6_ALLOWED_TARGET of tools/load/target-guard.ts (a test compares them).
+const ALLOWED_TARGET =
+  /^(?:http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}|https:\/\/(?:api\.)?cousj-staging\.duckdns\.org)$/;
+const BASE_URL = __ENV.BASE_URL || '';
+const PROFILE = __ENV.PROFILE || 'smoke';
+const KEY = __ENV.COUSJ_LOAD_APIKEY || '';
+
+if (!ALLOWED_TARGET.test(BASE_URL)) {
+  throw new Error('refused: BASE_URL is neither the local stack nor our staging host');
+}
+if (PROFILE !== 'smoke' && PROFILE !== 'peak') throw new Error('refused: PROFILE is smoke or peak');
+if (KEY === '') throw new Error('refused: COUSJ_LOAD_APIKEY is not set');
+
+const SMOKE = {
+  executor: 'constant-arrival-rate',
+  rate: 5,
+  timeUnit: '1s',
+  duration: '20s',
+  preAllocatedVUs: 10,
+  maxVUs: 20,
+};
+const PEAK = {
+  executor: 'ramping-arrival-rate',
+  startRate: 1,
+  timeUnit: '1s',
+  preAllocatedVUs: 100,
+  maxVUs: 400,
+  stages: [
+    { target: 10, duration: '1m' },
+    { target: 10, duration: '3m' },
+    { target: 100, duration: '10s' },
+    { target: 100, duration: '30s' },
+    { target: 10, duration: '10s' },
+    { target: 0, duration: '30s' },
+  ],
+};
+
+export const options = {
+  scenarios: { public_config: PROFILE === 'peak' ? PEAK : SMOKE },
+  // 09 §4.13: RPC p95 < 500 ms, error rate < 0.5 %.
+  thresholds: {
+    http_req_failed: ['rate<0.005'],
+    'http_req_duration{kind:rpc}': ['p(95)<500'],
+  },
+};
+
+export default function () {
+  const response = http.post(`${BASE_URL}/rest/v1/rpc/get_public_config`, '{}', {
+    headers: { apikey: KEY, 'content-type': 'application/json' },
+    tags: { kind: 'rpc' },
+  });
+  check(response, { 'public config answers 200': (r) => r.status === 200 });
+}
