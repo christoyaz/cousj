@@ -153,10 +153,18 @@ Deno.test(
   async () => {
     const lines: string[] = [];
     const seen: string[] = [];
-    const real = { error: console.error, log: console.log, warn: console.warn };
+    const real = {
+      error: console.error,
+      log: console.log,
+      warn: console.warn,
+      info: console.info,
+      debug: console.debug,
+    };
     console.error = (...args: unknown[]) => seen.push(args.map(String).join(' '));
     console.log = (...args: unknown[]) => seen.push(args.map(String).join(' '));
     console.warn = (...args: unknown[]) => seen.push(args.map(String).join(' '));
+    console.info = (...args: unknown[]) => seen.push(args.map(String).join(' '));
+    console.debug = (...args: unknown[]) => seen.push(args.map(String).join(' '));
     try {
       const used = Response.json({ message: 'x' }, { status: 400 });
       await used.text();
@@ -183,6 +191,8 @@ Deno.test(
       console.error = real.error;
       console.log = real.log;
       console.warn = real.warn;
+      console.info = real.info;
+      console.debug = real.debug;
     }
     assert.equal(lines.length, 3);
     assert.ok(lines.every((l) => !l.includes('SECRET')));
@@ -192,10 +202,18 @@ Deno.test(
 
 Deno.test('a thrown fault writes nothing to the console but the injected log', async () => {
   const seen: string[] = [];
-  const real = { error: console.error, log: console.log, warn: console.warn };
+  const real = {
+    error: console.error,
+    log: console.log,
+    warn: console.warn,
+    info: console.info,
+    debug: console.debug,
+  };
   console.error = (...args: unknown[]) => seen.push(args.map(String).join(' '));
   console.log = (...args: unknown[]) => seen.push(args.map(String).join(' '));
   console.warn = (...args: unknown[]) => seen.push(args.map(String).join(' '));
+  console.info = (...args: unknown[]) => seen.push(args.map(String).join(' '));
+  console.debug = (...args: unknown[]) => seen.push(args.map(String).join(' '));
   try {
     const wrapped = withRequestId(
       'f',
@@ -209,6 +227,8 @@ Deno.test('a thrown fault writes nothing to the console but the injected log', a
     console.error = real.error;
     console.log = real.log;
     console.warn = real.warn;
+    console.info = real.info;
+    console.debug = real.debug;
   }
   assert.deepEqual(seen, []);
 });

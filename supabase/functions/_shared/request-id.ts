@@ -1,7 +1,8 @@
 // The request id of an Edge Function's answer (design 08 §15.6, ASVS 16.5.1, PT-ERR-01): every answer carries it in
 // the `x-request-id` header, an error answer also in its JSON body as `request_id`, and a fault nothing caught
-// is a generic 500 that holds the id and nothing of the fault. The id is the proxy's when it sent a UUID in
-// `x-request-id` (so one id follows a call through every log), else a new one. The function's log line for a
+// is a generic 500 that holds the id and nothing of the fault. The id is the one the request came with in
+// `x-request-id` when it is a UUID (the proxy's, once it sets one, so one id follows a call through every log; a caller
+// can send one too and nothing is decided on it), else a new one. The function's log line for a
 // failure holds the id, the function's name and the status, never a body, a token, an e-mail or a coordinate.
 // B50.
 
