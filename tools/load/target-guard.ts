@@ -4,11 +4,10 @@
 // machine, a look-alike name, a name with a login in front, a port, a path. The runner checks the target here
 // before Docker starts, and the k6 script carries the same pattern (K6_ALLOWED_TARGET) so it refuses by itself too.
 
-/** The names of our staging host that a test may use (the session's network allowlist, 08 §25.2). */
+/** The names of our staging host that a test may use (08 §25.2; the API is the load target, so www is not listed). */
 export const STAGING_HOSTS: readonly string[] = [
   'cousj-staging.duckdns.org',
   'api.cousj-staging.duckdns.org',
-  'www.cousj-staging.duckdns.org',
 ];
 
 const LOCAL_HOSTS: readonly string[] = ['127.0.0.1', 'localhost', '[::1]'];
@@ -45,6 +44,9 @@ export function checkTarget(target: string, options: { staging: boolean }): Targ
   if (url.pathname !== '/') return refuse('the target must be an origin, with no path');
   if (LOCAL_HOSTS.includes(url.hostname)) {
     if (url.protocol !== 'http:') return refuse('the local stack is plain http');
+    // The port is written out (the URL parser drops :80), as the k6 script's pattern needs it.
+    if (url.port === '')
+      return refuse("write the local stack's port, for example http://127.0.0.1:54321");
     return { ok: true, kind: 'local', origin: url.origin };
   }
   if (STAGING_HOSTS.includes(url.hostname)) {

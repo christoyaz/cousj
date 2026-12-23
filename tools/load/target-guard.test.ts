@@ -27,16 +27,15 @@ describe('the local stack', () => {
 });
 
 describe('our staging host', () => {
-  it.each([
-    'https://cousj-staging.duckdns.org',
-    'https://api.cousj-staging.duckdns.org',
-    'https://www.cousj-staging.duckdns.org/',
-  ])('lets %s through only with the staging flag', (target) => {
-    expect(checkTarget(target, { staging: true })).toMatchObject({ ok: true, kind: 'staging' });
-    const refused = checkTarget(target, { staging: false });
-    expect(refused.ok).toBe(false);
-    expect(refused.ok ? '' : refused.reason).toMatch(/staging/);
-  });
+  it.each(['https://cousj-staging.duckdns.org', 'https://api.cousj-staging.duckdns.org/'])(
+    'lets %s through only with the staging flag',
+    (target) => {
+      expect(checkTarget(target, { staging: true })).toMatchObject({ ok: true, kind: 'staging' });
+      const refused = checkTarget(target, { staging: false });
+      expect(refused.ok).toBe(false);
+      expect(refused.ok ? '' : refused.reason).toMatch(/staging/);
+    },
+  );
 
   it.each([
     'http://cousj-staging.duckdns.org', // cleartext
@@ -44,6 +43,7 @@ describe('our staging host', () => {
     'https://cousj-staging.duckdns.org.', // a trailing dot is another name
     'https://waf-api.cousj-staging.duckdns.org', // the WAF lane is its own test (08 §25.2)
     'https://other.cousj-staging.duckdns.org', // a name we never listed
+    'https://www.cousj-staging.duckdns.org', // only the API is a load target
     'https://evil-cousj-staging.duckdns.org',
     'https://cousj-staging.duckdns.org.evil.example',
     'https://xn--cousj-staging-9ib.duckdns.org',
@@ -68,6 +68,9 @@ describe('everything else', () => {
     'http://127.0.0.1:54321/path',
     'http://127.0.0.1:54321/?x=1',
     'http://127.0.0.1:54321/#frag',
+    'https://127.0.0.1:54321', // the local stack is plain http
+    'http://127.0.0.1', // the port is part of the target: the script needs it written out
+    'http://127.0.0.1:80',
     'ftp://127.0.0.1',
     'file:///etc/passwd',
     'javascript:alert(1)',
@@ -84,9 +87,32 @@ describe('everything else', () => {
 describe('the pattern inside the k6 script', () => {
   const allowed = (target: string) => K6_ALLOWED_TARGET.test(target);
 
+  it('has the script follow no redirect and fail the run when a request does not answer 200', () => {
+    const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
+    expect(script).toMatch(/redirects:\s*0/);
+    expect(script).toMatch(/checks:\s*\['rate>0\.995'\]/);
+  });
+
   it('is the same text as the one the script carries, so the script refuses by itself too', () => {
     const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
     expect(script).toContain(K6_ALLOWED_TARGET.source);
+  });
+
+  it('accepts every origin the guard lets through: the script never refuses what the runner passed', () => {
+    const targets = [
+      'http://127.0.0.1:54321',
+      'http://127.0.0.1:8000/',
+      'http://localhost:54321',
+      'http://[::1]:54321',
+      'http://2130706433:54321',
+      'https://cousj-staging.duckdns.org',
+      'https://api.cousj-staging.duckdns.org/',
+    ];
+    for (const target of targets) {
+      const checked = checkTarget(target, { staging: true });
+      expect(checked.ok, target).toBe(true);
+      expect(checked.ok && allowed(checked.origin), target).toBe(true);
+    }
   });
 
   it('agrees with the guard on every origin the guard lets through, and on the worst look-alikes', () => {

@@ -6,14 +6,22 @@
 ## Decision
 
 1. **Tool and image:** k6 `2.4.0`, as `grafana/k6:2.4.0@sha256:d41bb79c…a7a276` (the digest of its multi-architecture
-   index, written in full in `tools/load/run.ts`). It runs in a container on the machine that starts the test; it is
+   index, written in full in `tools/load/run.ts`, not in `infra/compose/images.lock`, so a deploy never pulls it). It runs in a container on the machine that starts the test; it is
    never installed in the repository, never part of the app or of any image we ship, and its scripts are our own
    code.
 2. **Own hosts only (08 §25.2).** `node tools/load/run.ts` checks the target before Docker starts
-   (`tools/load/target-guard.ts`): the local stack (`127.0.0.1`, `localhost`, `[::1]`, over http), or one of the three
-   names of our staging host (https, its own port, and only with `--staging`). A login in the URL, a path, a query, a
-   backslash, a trailing dot, a look-alike name or any other address is refused. The k6 script carries the same
-   pattern and refuses by itself; a test keeps the two equal.
+   (`tools/load/target-guard.ts`): the local stack (`127.0.0.1`, `localhost`, `[::1]`, over http, the port written
+   out), or the staging host's bare name or its `api.` name (https, no port, and only with `--staging`). Only a plain
+   origin passes: a login that stays in the URL, a path, a query, a backslash, a look-alike name, a trailing-dot name
+   or any other address is refused (a spelling that the URL parser turns into an allowed origin, such as a decimal
+   loopback address, is the allowed origin). The k6 script carries a pattern that accepts those same origins and
+   refuses by itself; a test checks that every origin the guard hands over passes it. The script follows no redirect
+   (`redirects: 0`) and fails the run when a request does not answer 200, so a redirect can neither leave our hosts
+   with the key nor pass as a success.
+   2a. **No vendor report.** The runner passes `--no-usage-report`: k6's anonymous usage report would contact Grafana on
+   every run, and CLAUDE.md counts a vendor's report as contacting someone. The first two local runs of the cloud
+   session (23 Dec) were made before the flag existed; that session's network refuses unlisted hosts, so the report
+   most likely never left, but this was not checked.
 3. **Small by default, the design load by choice.** The default profile (`smoke`) is 5 requests a second for 20
    seconds. The design's morning peak (01 §15.1: about 10 a second, a burst of 100) needs `--full`; against staging
    it also needs `--staging`, and Christo is told before any staging run.

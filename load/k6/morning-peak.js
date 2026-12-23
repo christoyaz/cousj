@@ -50,6 +50,8 @@ export const options = {
   // 09 §4.13: RPC p95 < 500 ms, error rate < 0.5 %.
   thresholds: {
     http_req_failed: ['rate<0.005'],
+    // A redirect or any other answer than 200 is not a pass (k6 counts a 3xx as not failed).
+    checks: ['rate>0.995'],
     'http_req_duration{kind:rpc}': ['p(95)<500'],
   },
 };
@@ -58,6 +60,8 @@ export default function () {
   const response = http.post(`${BASE_URL}/rest/v1/rpc/get_public_config`, '{}', {
     headers: { apikey: KEY, 'content-type': 'application/json' },
     tags: { kind: 'rpc' },
+    // Never follow a redirect: it could leave our own hosts, with the key (08 §25.2).
+    redirects: 0,
   });
   check(response, { 'public config answers 200': (r) => r.status === 200 });
 }

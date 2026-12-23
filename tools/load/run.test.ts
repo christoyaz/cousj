@@ -84,7 +84,8 @@ describe('dockerArgs', () => {
     expect(args).toContain('--rm');
     expect(args).toContain(K6_IMAGE);
     expect(args).toContain('/repo/load/k6:/scripts:ro');
-    expect(args.slice(-2)).toEqual(['run', '/scripts/morning-peak.js']);
+    // k6's anonymous usage report would contact Grafana on every run: switched off (CLAUDE.md, no vendor reports).
+    expect(args.slice(-3)).toEqual(['run', '--no-usage-report', '/scripts/morning-peak.js']);
   });
 
   it('passes the key by name and the target and profile as plain values', () => {

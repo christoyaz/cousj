@@ -1,6 +1,6 @@
 # Load test (B101)
 
-The k6 morning-peak test (design 09 §4.13, 01 §15.1). ADR 0025 says why k6 and why only our own hosts.
+The k6 morning-peak test (design 09 §4.13, 01 §15.1). ADR 0025 says why k6 and why only our own hosts (k6 follows no redirect and sends no usage report).
 
 ## Run it on the local stack
 

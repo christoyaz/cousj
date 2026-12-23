@@ -91,6 +91,8 @@ export function dockerArgs(planned: Plan, root: string): string[] {
     `PROFILE=${planned.profile}`,
     K6_IMAGE,
     'run',
+    // k6's anonymous usage report would contact Grafana on every run: off (CLAUDE.md, no vendor reports).
+    '--no-usage-report',
     '/scripts/morning-peak.js',
   ];
 }
