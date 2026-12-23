@@ -3,10 +3,15 @@
 # Live-location notice (`live_location@v2`)
 
 The text a driver accepts before publishing a trip, shown in the sheet "Live location while you drive" with "Share
-my location" and "Not now". It is design 08 §20.8's `live.disclosure` with one correction to match the code: the
-time limit counts from the driver's latest arrival time, not the planned one
-(`supabase/migrations/20261219090000_b38a_live_switch_race.sql`). Nothing here is published anywhere until the student
-approves it.
+my location" and "Not now". It starts from design 08 §20.8's `live.disclosure` and is corrected to match the code:
+
+- the time limit counts from the latest arrival time (`supabase/migrations/20261219090000_b38a_live_switch_race.sql`);
+- on iPhone the position is read only while the app is open (`apps/mobile/src/features/live/live-task.ts`);
+- the position is hidden from passengers near the start, but still sent to the server to work out arrival times, which
+  passengers receive (`live-task.ts`, `live-eta.ts`, `supabase/functions/eta-live/handler.ts`, which stores nothing).
+
+Design 08's wording and the code differ on these points, so design 08 changes with the approved text. Nothing here is
+published anywhere until the student approves it.
 
 ## The text
 
@@ -14,12 +19,14 @@ Title: **Live location while you drive**
 
 To offer rides, you share your live location while you drive. Only the booked passengers of the trip see your position
 on the map, from when you tap Start trip until the trip ends: arrival at the campus, the last drop-off, or the time
-limit (30 minutes after your latest arrival time, and never more than 2 hours). During the trip only, the app keeps
-using your location when it is in the background or the screen is off. Your location is sent live and never stored.
-During the trip your phone also uses your location, on the device only, to detect arrival at the campus; only the
-"arrived" event is sent, never the position. If you don't accept, you can still ride as a passenger, but you can't offer
-rides. If your phone's location is off during a trip, the trip still goes ahead and your passengers see that your
-location isn't shared. You can withdraw this in the Privacy centre; it then applies from your next trip.
+limit (30 minutes after your latest arrival time, and never more than 2 hours). Near where you start, your position is
+hidden from them. Your position is also sent to our server to work out arrival times, which your booked passengers
+receive, also while your position is hidden. Your location is never stored. During the trip only: on Android the app
+keeps using your location when it is in the background or the screen is off; on iPhone it uses it only while the app is
+open on screen. Your phone also uses your location to detect arrival at the campus and tells us that you arrived. If you
+don't accept, you can still ride as a passenger, but you can't offer rides. If your phone's location is off during a
+trip, the trip still goes ahead and your passengers see that your location isn't shared. You can withdraw this in the
+Privacy centre; it then applies from your next trip.
 
 ## Not yet tried on a phone
 

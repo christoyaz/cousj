@@ -55,7 +55,7 @@ This charter is the set of rules members accept to use CoUSJ, the carpool app fo
 
 ## If the rules are broken
 
-- A moderator or administrator can give a warning, suspend an account for 7 or 30 days, or ban it (an administrator only). A person decides, never the app on its own.
+- A moderator or administrator can give a warning, suspend an account for 7 or 30 days, or ban it (an administrator only). A person decides, never the app on its own. While a ban stands, the same USJ account cannot be used to create a new CoUSJ account.
 - You are told in the app. The message may not say why: you can ask at the contact above.
 - A suspension cancels your trips and seats that leave before it ends; a ban cancels all of your upcoming ones. Your waiting requests are closed. Repeating trips are paused by a suspension and ended by a ban. You cannot search, offer, ask for rides or send messages while it lasts. You can still download your data.
 - If you think a decision is wrong, write to `[contact role address: to be filled in]`.
