@@ -5,8 +5,13 @@
 // guard only: authorisation is always the server's (RLS and the RPCs' caller checks).
 import type { BootState } from './boot-machine';
 
-/** The route a state lands on; null for unreachable, which BootCover draws over any guarded route (#208). */
-export function bootHref(state: BootState): string | null {
+/**
+ * The route a state lands on; null for unreachable, which BootCover draws over any guarded route (#208).
+ * `from` is the path being left: a member who has just accepted "Before you start" is `active` while still on
+ * `/charter`, and the first run's next page is About you (M06b), the same place M06's own Continue goes, so the
+ * two never race to different pages.
+ */
+export function bootHref(state: BootState, from?: string): string | null {
   switch (state.kind) {
     case 'signedOut':
       return '/welcome';
@@ -17,7 +22,7 @@ export function bootHref(state: BootState): string | null {
     case 'needsOnboarding':
       return '/charter';
     case 'active':
-      return '/';
+      return from === '/charter' ? '/about-you' : '/';
     case 'unreachable':
       return null;
   }
@@ -32,8 +37,12 @@ export const isUnguarded = (path: string) =>
   path === '/help' ||
   path === '/emergency';
 
-/** The pages that belong to one state, so no other state may stay on them. */
-const STATE_PAGES = ['/welcome', '/update-required', '/restricted', '/charter', '/about-you'];
+/**
+ * The pages that belong to one state, so no other state may stay on them. `/about-you` is not here: M06b is
+ * the first run's second page, and it saves through update_my_profile, which takes an active member only, so
+ * it follows "Before you start" and an active member may stay on it (needsOnboarding may too).
+ */
+const STATE_PAGES = ['/welcome', '/update-required', '/restricted', '/charter'];
 
 /** True when `state` may stay on `path` (05 §3.1's guards). */
 export function isAllowed(state: BootState, path: string): boolean {

@@ -333,10 +333,10 @@ describe('CharterRoute: M06 reads its texts (05 M06, §6.1)', () => {
     expect(mockCalls[0]?.signal.aborted).toBe(true);
   });
 
-  it('leaves for the index when no text awaits and 18+ is confirmed (already onboarded)', async () => {
+  it('leaves for About you when no text awaits and 18+ is confirmed (already onboarded; it skips itself to the index when the profile holds both)', async () => {
     mockRespond = served([], true);
     await renderWithI18n(<CharterRoute />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you'));
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(sent().map(({ name }) => name)).toEqual(['get_my_account_state']);
     expect(screen.queryByRole('checkbox')).toBeNull();

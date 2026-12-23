@@ -12,7 +12,7 @@ export function BootRedirect(): null {
   const router = useRouter();
   useEffect(() => {
     if (state === null || isAllowed(state, pathname)) return;
-    const href = bootHref(state);
+    const href = bootHref(state, pathname);
     if (href !== null) router.replace(href);
   }, [state, pathname, router]);
   return null;

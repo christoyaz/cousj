@@ -2112,7 +2112,7 @@ Proposed to the owners of 02, 03, 04 and 07 (they own the final names).
 |---|---|---|
 | `pickupRange(etaAt, promisedAt?)` in `app/src/trip/pickup-range.ts` (tests `pickup-range.test.ts`; 04 §5.6.1 owns it) | app helper | §4.3 Pickup range: centre = the later of the two, ± 2 min, whole minutes |
 | `get_trip().stops[].promised_at` (pickups) and the pickup `eta_at` / `promised_at` of `get_home().next_occurrence` | read-model fields | the range's promised pickup (02 already stores `trip_stops.promised_at`) |
-| the context trip's weekly days on `get_person_card` and on the `search-trips` rows (from 02 `trip_series.weekdays`) | read-model fields | M35's "Drives this trip every Mon · Wed · Fri" |
+| the context trip's weekly days on `get_trip` (passenger, requester) and on the `search-trips` rows (from 02 `trip_series.weekdays`; *as built Wed 23 Dec 2026: `get_person_card` takes no trip, so the trip page carries them for the card*) | read-model fields | M35's "Drives this trip every Mon · Wed · Fri" |
 | `live_consent_required` for every trip, both directions | error code | §4.4 |
 | the S0-58 keys of §13.3 | i18n keys | §13.3 |
 | `day-03` `tripday/live-share.yaml`, `day-04` `tripday/geofence-arrival.yaml`, `day-05` `tripday/late-arrival.yaml` (were `e2-01`, `e2-02`, `e2-03`) | Maestro flows | §19.2 |
