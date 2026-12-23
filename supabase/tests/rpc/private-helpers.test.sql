@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(629);
+select plan(641);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -560,6 +560,18 @@ select ok(not has_function_privilege('service_role', 'private.campus_json(campus
 select ok(not has_function_privilege('anon', 'private.place_json(places, text)', 'execute'), 'anon may not execute private.place_json(places, text)');
 select ok(not has_function_privilege('authenticated', 'private.place_json(places, text)', 'execute'), 'authenticated may not execute private.place_json(places, text)');
 select ok(not has_function_privilege('service_role', 'private.place_json(places, text)', 'execute'), 'service_role may not execute private.place_json(places, text)');
+select ok(not has_function_privilege('anon', 'private.holiday_json(holidays)', 'execute'), 'anon may not execute private.holiday_json(holidays)');
+select ok(not has_function_privilege('authenticated', 'private.holiday_json(holidays)', 'execute'), 'authenticated may not execute private.holiday_json(holidays)');
+select ok(not has_function_privilege('service_role', 'private.holiday_json(holidays)', 'execute'), 'service_role may not execute private.holiday_json(holidays)');
+select ok(not has_function_privilege('anon', 'private.holiday_trips(date, uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.holiday_trips(date, uuid, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.holiday_trips(date, uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.holiday_trips(date, uuid, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.holiday_trips(date, uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.holiday_trips(date, uuid, timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.holiday_notify(text, uuid, jsonb, text, uuid)', 'execute'), 'anon may not execute private.holiday_notify(text, uuid, jsonb, text, uuid)');
+select ok(not has_function_privilege('authenticated', 'private.holiday_notify(text, uuid, jsonb, text, uuid)', 'execute'), 'authenticated may not execute private.holiday_notify(text, uuid, jsonb, text, uuid)');
+select ok(not has_function_privilege('service_role', 'private.holiday_notify(text, uuid, jsonb, text, uuid)', 'execute'), 'service_role may not execute private.holiday_notify(text, uuid, jsonb, text, uuid)');
+select ok(not has_function_privilege('anon', 'private.holiday_apply_trip(uuid, boolean, uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.holiday_apply_trip(uuid, boolean, uuid, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.holiday_apply_trip(uuid, boolean, uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.holiday_apply_trip(uuid, boolean, uuid, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.holiday_apply_trip(uuid, boolean, uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.holiday_apply_trip(uuid, boolean, uuid, timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.campus_diff_value(jsonb)', 'execute'), 'anon may not execute private.campus_diff_value(jsonb)');
 select ok(not has_function_privilege('authenticated', 'private.campus_diff_value(jsonb)', 'execute'), 'authenticated may not execute private.campus_diff_value(jsonb)');
 select ok(not has_function_privilege('service_role', 'private.campus_diff_value(jsonb)', 'execute'), 'service_role may not execute private.campus_diff_value(jsonb)');

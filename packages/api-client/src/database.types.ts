@@ -2094,6 +2094,7 @@ export type Database = {
         Returns: Json;
       };
       admin_assign_report: { Args: { p_assignee?: string; p_report_id: string }; Returns: Json };
+      admin_delete_holiday: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       admin_dismiss_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_entity_audit: { Args: { p_entity: string; p_entity_id: string }; Returns: Json };
       admin_escalate_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
@@ -2117,6 +2118,7 @@ export type Database = {
         Args: { p_cursor?: Json; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
+      admin_list_holidays: { Args: { p_campus_id?: string }; Returns: Json };
       admin_list_places: {
         Args: { p_campus_id?: string; p_kind?: Database['public']['Enums']['place_kind'] };
         Returns: Json;
@@ -2161,6 +2163,15 @@ export type Database = {
       admin_update_settings: { Args: { p_changes: Json; p_reason: string }; Returns: Json };
       admin_upsert_campus: {
         Args: { p_campus: Json; p_expected_updated_at: string; p_reason: string };
+        Returns: Json;
+      };
+      admin_upsert_holiday: {
+        Args: {
+          p_cancel_booked?: boolean;
+          p_dry_run?: boolean;
+          p_holiday: Json;
+          p_reason?: string;
+        };
         Returns: Json;
       };
       admin_upsert_place: {
