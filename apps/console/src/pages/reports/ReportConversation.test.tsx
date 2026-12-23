@@ -3,7 +3,6 @@
 // (R-3, R-15): its refusal is shown. Queried by role and name (09 §4.10).
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ConsoleClient } from '../../api/client';
 import { ReportDetailPage } from './ReportDetailPage';
 import { asStaff, fakeClient, ok, refused, renderPage, type Answer, type Call } from './testing';
 
@@ -88,7 +87,7 @@ function setup({
     }),
   );
   renderPage(
-    client as ConsoleClient,
+    client,
     [
       { path: '/reports', Component: () => null },
       { path: '/reports/:id', Component: ReportDetailPage },
@@ -106,6 +105,13 @@ async function confirmWithReason(confirm: RegExp) {
     target: { value: REASON },
   });
   fireEvent.click(within(dialog).getByRole('button', { name: confirm }));
+}
+
+/** The list item at `index`, which the test knows to be there. */
+function itemAt(list: HTMLElement, index: number): HTMLElement {
+  const item = within(list).getAllByRole('listitem')[index];
+  if (item === undefined) throw new Error(`no list item ${String(index)}`);
+  return item;
 }
 
 async function openConversation() {
@@ -160,26 +166,25 @@ describe('the full conversation on the report page', () => {
   it('removes a member message with a reason, marks it, and does not read the conversation again', async () => {
     const calls = setup();
     const list = await openConversation();
-    const items = within(list).getAllByRole('listitem');
     // A system line and an already removed one carry no button.
-    expect(within(items[0]!).queryByRole('button')).toBeNull();
-    expect(within(items[3]!).queryByRole('button')).toBeNull();
+    expect(within(itemAt(list, 0)).queryByRole('button')).toBeNull();
+    expect(within(itemAt(list, 3)).queryByRole('button')).toBeNull();
 
-    fireEvent.click(within(items[2]!).getByRole('button', { name: 'Remove message' }));
+    fireEvent.click(within(itemAt(list, 2)).getByRole('button', { name: 'Remove message' }));
     await confirmWithReason(/remove message/i);
     await screen.findByText('Message removed.');
     const [remove] = named(calls, 'admin_remove_message');
     expect(remove?.args).toMatchObject({ p_report_id: ID, p_message_id: 3, p_reason: REASON });
     expect((remove?.args as { p_client_request_id: string }).p_client_request_id).toBeTruthy();
-    expect(items[2]?.textContent).toContain('Removed');
-    expect(within(items[2]!).queryByRole('button')).toBeNull();
+    expect(itemAt(list, 2).textContent).toContain('Removed');
+    expect(within(itemAt(list, 2)).queryByRole('button')).toBeNull();
     expect(named(calls, 'admin_get_report_conversation')).toHaveLength(1);
   });
 
   it('keeps the dialog and the message when the server refuses the removal', async () => {
     setup({ remove: () => refused('forbidden', 403) });
     const list = await openConversation();
-    fireEvent.click(within(list).getAllByRole('button', { name: 'Remove message' })[0]!);
+    fireEvent.click(within(itemAt(list, 1)).getByRole('button', { name: 'Remove message' }));
     await confirmWithReason(/remove message/i);
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(within(dialog).getByRole('alert')).toBeTruthy());
