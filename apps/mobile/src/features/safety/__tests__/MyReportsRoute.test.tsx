@@ -54,6 +54,7 @@ describe('MyReportsRoute: M62b', () => {
     await renderWithI18n(<MyReportsRoute />);
     expect(screen.getByTestId('report-row-5b000000-0000-4000-8000-0000000000a1')).toBeOnTheScreen();
     expect(screen.getByText('Under review')).toBeOnTheScreen();
+    expect(screen.getByText(/Harassment or threats/u)).toBeOnTheScreen();
   });
 
   it('shows the error form with Try again and Get help', async () => {
@@ -73,5 +74,7 @@ describe('MyReportsRoute: M62b', () => {
     mockState = { status: 'loading' };
     await renderWithI18n(<MyReportsRoute />);
     expect(screen.getByTestId('my-reports')).toBeOnTheScreen();
+    expect(screen.queryByText("You haven't sent any reports.")).toBeNull();
+    expect(screen.queryByTestId('my-reports.empty')).toBeNull();
   });
 });

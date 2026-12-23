@@ -90,7 +90,12 @@ describe('useMyReports', () => {
     );
     const { result } = await renderHook(() => useMyReports());
     await act(async () => {
-      jest.advanceTimersByTime(10_000);
+      jest.advanceTimersByTime(9_999);
+      await Promise.resolve();
+    });
+    expect(signals[0]?.aborted).toBe(false);
+    await act(async () => {
+      jest.advanceTimersByTime(1);
       await Promise.resolve();
     });
     expect(signals[0]?.aborted).toBe(true);
