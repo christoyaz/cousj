@@ -62,7 +62,7 @@ Design 05 §16 sets the targets, measured on release builds. **No measurement is
 | Android download   | 35 MB                                      |
 | Trip-day memory    | 300 MB                                     |
 
-CI builds the Android bundle (`pnpm mobile:bundle` in `.github/workflows/pr-checks.yml`); no size limit check was found.
+CI builds the Android bundle (`pnpm mobile:bundle` in `.github/workflows/pr-checks.yml`); `tools/checks/bundle-budget.ts` then compares its size with the baseline (`docs/perf/baseline.md`).
 
 Tests: component tests with React Native Testing Library, and Maestro flows in `e2e/maestro/` run by `pnpm e2e:android` on a phone or emulator. No workflow runs the Android flows; the iOS lane is wired for one flow (`e2e/maestro/ios-about.yaml`), with no recorded result.
 

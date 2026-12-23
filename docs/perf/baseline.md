@@ -11,11 +11,13 @@ Linux cloud machine with 4 CPU cores and Node 24. The sizes are in bytes and in 
 | Console, first load (files `index.html` names, gzip)       | 266,117 B   | none in the design |
 | Console, all JavaScript and CSS (gzip)                     | 317,063 B   | none in the design |
 
-`pnpm mobile:bundle` and `pnpm console:build` run `tools/checks/bundle-budget.ts`. It warns, and fails nothing, when a
-size is more than 10 % over the table above, or the app's JavaScript is over 6 MB. **The app is over that budget now**,
-by about 1.7 MB (28 %), so every run warns until the bundle shrinks or the budget changes.
+`pnpm mobile:bundle` and `pnpm console:build` run `tools/checks/bundle-budget.ts`. It **fails** when a size is more
+than 10 % over the table above: accept the growth by changing `bundle-baseline.json`, with its date and commit, in the
+same pull request (the recorded exception of 05 §16). It only **warns** when the app's JavaScript is over 6 MB. **The
+app is over that budget now**, by about 1.7 MB (28 %), so every app bundle warns until it shrinks or the budget changes.
 
-A new baseline is a change to `bundle-baseline.json` with its own date and commit.
+"First load" counts what `index.html` names. The sign-in page then fetches its own page file and the font, which are not
+in that number (its page file is in the total).
 
 ## Console load time (measured once, not checked)
 
@@ -30,6 +32,9 @@ a stand-in, 7 cold loads, medians:
 
 No network delay, TLS, server compression or host is in these numbers, so they only show a change in the build, not
 what a member of staff waits on staging. They are not checked in CI, where timings vary too much.
+
+To repeat: `pnpm --filter @cousj/console build`, then `vite preview`; in a new browser context each time, open `/login`
+with `/config.js` and `get_public_config` answered by stand-ins, and read the navigation and paint timings.
 
 ## Not measured: needs a phone or an Android build
 

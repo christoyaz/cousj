@@ -1844,7 +1844,7 @@ Measured on **release builds** on the borrowed Android 11+ phone (the reference 
 | Lists | `FlatList` with `keyExtractor`, `getItemLayout` where rows are fixed; ≤ 50 rows per page | review |
 | Maps | one mounted `Map` at a time; unmounted on blur; no follow mode; camera re-fit only when markers leave the padded viewport (research 09 §4) | review |
 
-*As built Wed 23 Dec 2026 (B49):* the two bundle sizes are checked after each build and only warn (over the budget, or more than 10 % over the baseline); the first baseline is 7,699,033 B, over the 6 MB budget ([baseline](../perf/baseline.md)). The other rows wait for a device.
+*As built Wed 23 Dec 2026 (B49):* the two bundle sizes are checked after each build: more than 10 % over the baseline fails (a new baseline is the recorded exception), and over the 6 MB budget only warns, as the app already is; the first baseline is 7,699,033 B, over the 6 MB budget ([baseline](../perf/baseline.md)). The other rows wait for a device.
 
 ---
 

@@ -1,11 +1,10 @@
-// B49: the size baseline of design 05 §16. It runs after `pnpm mobile:bundle` and `pnpm console:build` and warns,
-// without failing, when a size is more than 10 % over the recorded baseline (docs/perf/bundle-baseline.json) or the
-// app's JavaScript is over the design's budget. It exits 1 only when it can't measure. The Android download size,
-// start-up and memory need a device and are not checked here (docs/perf/baseline.md).
+// B49: the size baseline of design 05 §16. It runs after `pnpm mobile:bundle` and `pnpm console:build`. A size more
+// than 10 % over the recorded baseline (docs/perf/bundle-baseline.json) fails; a new baseline in the same pull
+// request is the recorded exception. The app's JavaScript over the design's budget only warns. It also fails when it
+// can't measure. The Android download size, start-up and memory need a device (docs/perf/baseline.md).
 // Usage: node tools/checks/bundle-budget.ts <mobile|console>
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { repoRoot } from './lib/repo.ts';
 
@@ -43,20 +42,30 @@ export function measureConsole(dist: string): Sizes {
   const first = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/g)].map(
     (match) => match[1] ?? '',
   );
+  if (!first.some((path) => path.endsWith('.js')))
+    throw new Error(`index.html of ${dist} names no script under /assets: nothing to measure`);
   const every = filesUnder(dist).filter((path) => /\.(js|css)$/.test(path));
   const sum = (paths: string[]) =>
     paths.reduce((total, path) => total + gzipped(join(dist, path)), 0);
   return { initial_gzip_bytes: sum(first), total_gzip_bytes: sum(every) };
 }
 
-export function judge(target: Target, sizes: Sizes, baseline: Baseline): string[] {
+export interface Verdict {
+  failures: string[];
+  warnings: string[];
+}
+
+export function judge(target: Target, sizes: Sizes, baseline: Baseline): Verdict {
+  const failures: string[] = [];
   const warnings: string[] = [];
+  const record = 'record a new baseline in docs/perf/bundle-baseline.json to accept it';
   for (const [name, size] of Object.entries(sizes)) {
     const before = baseline[target][name];
-    if (before === undefined) warnings.push(`${target} ${name}: ${String(size)} B has no baseline`);
+    if (before === undefined)
+      failures.push(`${target} ${name}: ${String(size)} B has no baseline: ${record}`);
     else if (size > before * TOLERANCE)
-      warnings.push(
-        `${target} ${name}: ${String(size)} B is more than 10 % over the baseline of ${String(before)} B (${baseline.commit}, ${baseline.date})`,
+      failures.push(
+        `${target} ${name}: ${String(size)} B is more than 10 % over the baseline of ${String(before)} B (${baseline.commit}, ${baseline.date}): ${record}`,
       );
   }
   const js = sizes['js_bundle_bytes'];
@@ -64,7 +73,7 @@ export function judge(target: Target, sizes: Sizes, baseline: Baseline): string[
     warnings.push(
       `mobile js_bundle_bytes: ${String(js)} B is over the ${String(MOBILE_BUDGET_BYTES)} B budget of design 05 §16`,
     );
-  return warnings;
+  return { failures, warnings };
 }
 
 export interface Options {
@@ -94,10 +103,10 @@ export function run(argv: string[], options: Options = {}): number {
   const sizes = (target === 'mobile' ? measureMobile : measureConsole)(dirs[target]);
   log(`bundle-budget: ${target} ${JSON.stringify(sizes)}`);
   const recorded = JSON.parse(readFileSync(baseline, 'utf8')) as Baseline;
-  for (const warning of judge(target, sizes, recorded))
-    log(`${ci ? '::warning::' : 'warning: '}${warning}`);
-  return 0;
+  const { failures, warnings } = judge(target, sizes, recorded);
+  for (const warning of warnings) log(`${ci ? '::warning::' : 'warning: '}${warning}`);
+  for (const failure of failures) log(`${ci ? '::error::' : 'error: '}${failure}`);
+  return failures.length === 0 ? 0 : 1;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)
-  process.exitCode = run(process.argv.slice(2));
+if (import.meta.main) process.exitCode = run(process.argv.slice(2));

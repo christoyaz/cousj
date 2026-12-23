@@ -1,5 +1,5 @@
-// B49: the size baseline of design 05 §16. The check warns and never fails a build for a size: it fails only when
-// there is nothing to measure or the baseline cannot be read. Every file below is made in a temporary folder.
+// B49: the size baseline of design 05 §16. A size more than 10 % over the baseline fails; the design's 6 MB budget
+// only warns. Every file below is made in a temporary folder.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -71,6 +71,13 @@ describe('measuring', () => {
     });
   });
 
+  it('refuses an index.html whose scripts it cannot find, rather than count nothing', () => {
+    const root = folder();
+    file(root, 'index.html', '<script src="./assets/index-a.js"></script>');
+    file(root, 'assets/index-a.js', 'a');
+    expect(() => measureConsole(root)).toThrow(/no script/);
+  });
+
   it('refuses an index.html that names a missing file', () => {
     const root = folder();
     file(root, 'index.html', '<script src="/assets/gone.js"></script>');
@@ -80,21 +87,34 @@ describe('measuring', () => {
 
 describe('judging', () => {
   it('says nothing up to 10 % over the baseline and inside the budget', () => {
-    expect(judge('mobile', { js_bundle_bytes: 1100 }, BASELINE)).toEqual([]);
+    expect(judge('mobile', { js_bundle_bytes: 1100 }, BASELINE)).toEqual({
+      failures: [],
+      warnings: [],
+    });
   });
 
-  it('warns above 10 % over the baseline, naming the baseline commit', () => {
-    const [warning] = judge(
+  it('fails above 10 % over the baseline, naming the baseline commit', () => {
+    const { failures } = judge(
       'console',
       { initial_gzip_bytes: 1101, total_gzip_bytes: 2000 },
       BASELINE,
     );
-    expect(warning).toMatch(/initial_gzip_bytes.*abc1234/);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toMatch(/initial_gzip_bytes.*abc1234.*bundle-baseline\.json/);
   });
 
-  it("warns above the design's 6 MB for the app's JavaScript, whatever the baseline", () => {
+  it('fails on a size the baseline does not record', () => {
+    expect(judge('mobile', { other_bytes: 1 }, BASELINE).failures).toHaveLength(1);
+  });
+
+  it("only warns above the design's 6 MB for the app's JavaScript", () => {
     const big = { ...BASELINE, mobile: { js_bundle_bytes: MOBILE_BUDGET_BYTES + 1 } };
-    const warnings = judge('mobile', { js_bundle_bytes: MOBILE_BUDGET_BYTES + 1 }, big);
+    const { failures, warnings } = judge(
+      'mobile',
+      { js_bundle_bytes: MOBILE_BUDGET_BYTES + 1 },
+      big,
+    );
+    expect(failures).toEqual([]);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatch(/design 05 §16/);
   });
@@ -107,9 +127,9 @@ describe('running', () => {
     return path;
   };
 
-  it('warns as a CI annotation and still succeeds', () => {
+  const mobileRun = (bytes: number) => {
     const root = folder();
-    file(root, 'entry.hbc', Buffer.alloc(5000));
+    file(root, 'entry.hbc', Buffer.alloc(bytes));
     const lines: string[] = [];
     const code = run(['mobile'], {
       dirs: { mobile: root, console: root },
@@ -117,8 +137,19 @@ describe('running', () => {
       ci: true,
       log: (line) => lines.push(line),
     });
+    return { code, lines };
+  };
+
+  it('succeeds in silence at the baseline', () => {
+    const { code, lines } = mobileRun(1000);
     expect(code).toBe(0);
-    expect(lines.some((line) => line.startsWith('::warning::'))).toBe(true);
+    expect(lines.filter((line) => line.startsWith('::'))).toEqual([]);
+  });
+
+  it('fails with a CI annotation when a size grew past the baseline', () => {
+    const { code, lines } = mobileRun(5000);
+    expect(code).toBe(1);
+    expect(lines.some((line) => line.startsWith('::error::'))).toBe(true);
     expect(lines.join('\n')).toContain('5000');
   });
 
