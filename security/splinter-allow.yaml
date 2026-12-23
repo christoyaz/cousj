@@ -317,6 +317,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_entity_audit_p_entity text, p_entity_id uuid
     reason: the Audit trail of one report (06 §8.2, §10); it begins with private.require_staff('moderator') (a live staff role, good standing, aal2 MFA), refuses the report's reporter and target as not_found, returns only the 20 newest rows as {action, actor, at, diff, reason} (no hash, no id, no report.view row) and writes no row, proved by supabase/tests/database/72-entity-audit.test.sql (B20)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_audit_p_filter jsonb, p_cursor jsonb, p_limit integer
+    reason: the audit log (06 §9.11); it begins with private.require_staff('admin') (a live admin role, good standing, aal2 MFA), leaves out or withholds rows about the caller's own reports, contests and sanctions, returns no hash or request id and audits each read as audit.view, proved by supabase/tests/database/80-list-audit.test.sql (B20)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_settings_history_p_key text
     reason: the history of one registry key (06 §10); it begins with private.require_staff('admin') (MFA, good standing), an unknown key is not_found, it returns the 100 newest settings.update audit rows as {version, old, new, reason, at} with no actor, proved by supabase/tests/database/71-settings-history-rules.test.sql (B45 part 2c)
   - name: authenticated_security_definer_function_executable
@@ -325,3 +328,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_data_export_p_export_id uuid
     reason: by design (03 §1.1, §4.10; 05 M60), the member reads the state of their own export; it reads only auth.uid()'s rows (another member's export id is not_found, like a missing one) and refuses a member being deleted, proved by supabase/tests/database/51-privacy-export.test.sql (B43)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_request_account_deletion_
+    reason: by design (03 §3.18, §4.10; 08 §20.11), the member asks to delete their own account; it takes no member id (auth.uid() only), needs a fresh sign-in (assert_recent_sso, reauth_required), refuses an account already being deleted (account_inactive), ends only the caller's own seats, trips, requests, pins and series, signs the caller out and audits account.deletion_requested, proved by supabase/tests/database/80-account-deletion-request.test.sql (B43)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_deletion_blockers_
+    reason: by design (03 §4.10), the member reads what stands in the way of their own deletion; it reads only auth.uid()'s trips, seats and disputes, returns ids and an action word (no name, no text) and refuses an account being deleted, proved by supabase/tests/database/80-account-deletion-request.test.sql (B43)

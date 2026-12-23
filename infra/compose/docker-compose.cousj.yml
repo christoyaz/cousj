@@ -376,6 +376,8 @@ services:
     image: ghcr.io/project-osrm/osrm-backend:v26.9.0-debian@sha256:8a1b1bc938412f15f9b5b32d794c4ec6bf4a85dfbbabfa0a014b70b187edb53b
     profiles: [routing]
     restart: unless-stopped
+    # The host has no swap: routing never takes more than its budget (design 04 §3.1).
+    mem_limit: 1536m
     command:
       - osrm-routed
       - --algorithm
