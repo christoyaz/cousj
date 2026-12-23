@@ -183,6 +183,90 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+  # C07 part 1 (06 §9.7, §10): the campuses list with its form fields and counts, drafted by Claude from 06 §10's row
+  # (moderator or admin, MFA, not audited). What it counts is proven by supabase/tests/database/77-admin-list-campuses.test.sql.
+  admin_list_campuses: # 06 §9.7: every campus (closed ones too), counts only; moderator or admin, MFA
+    call: 'public.admin_list_campuses()'
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden # a suspended member holds no staff power (02 §5.2)
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  # C07 part 2 (06 §9.7, §10, §5.6): the one write to campuses, drafted by Claude from 06 §10's row (admin only, MFA,
+  # a reason, audited). The call creates a closed campus; what it validates, refuses and logs is proved by
+  # supabase/tests/database/78-admin-upsert-campus.test.sql.
+  admin_upsert_campus: # 06 §9.7: create a closed campus or save the keys given; admin only, MFA, a reason
+    call: 'public.admin_upsert_campus(''{"code":"MXC","name":"Matrix test campus","short_name":"MXC test","address":"A fictitious street","location":{"type":"Point","coordinates":[35.6,33.9]}}''::jsonb, null, ''matrix check of the campus save'')'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden # a moderator reads the campuses list, never saves (06 §9.7)
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      stale_updated_at: version_conflict
+      code_text_point_outline_alias_rule_or_no_change: invalid_input
+      unknown_campus: not_found
+      closing_the_last_active_campus: last_active_campus
+      closing_a_campus_with_a_trip_a_series_or_a_pin: campus_in_use
+    audit: campus.create
+  # C07 part 3 (06 §9.7 Places, §10): the places calls, drafted by Claude from 06 §10's rows (the list: moderator or admin;
+  # the two writes: admin only, MFA, a reason, audited). What they validate, refuse and log is proved by
+  # supabase/tests/database/79-admin-places.test.sql.
+  admin_list_places: # 06 §9.7: the places of a campus or kind, closed ones too; moderator or admin, MFA
+    call: 'public.admin_list_places(null, null)'
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden # a suspended member holds no staff power (02 §5.2)
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_upsert_place: # 06 §9.7: create a place or save the keys given; admin only, MFA, a reason
+    call: 'public.admin_upsert_place(''{"kind":"landmark","name":"Matrix landmark","locality":"Kaslik","district":"Kesrouan","location":{"type":"Point","coordinates":[35.62,33.98]}}''::jsonb, null, ''matrix check of the place save'')'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden # a moderator reads the places, never saves (06 §9.7)
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      stale_updated_at: version_conflict
+      name_locality_district_kind_point_campus_rule_or_no_change: invalid_input
+      unknown_place_or_campus: not_found
+      gate_beyond_1000_m_of_its_campus_point: gate_too_far
+    audit: place.create
+  admin_set_place_active: # 06 §9.7: close or open a place, never delete; admin only, MFA, a reason
+    call: "public.admin_set_place_active((select p.id from public.places as p where p.active order by p.id limit 1), false, 'matrix check of the place switch')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      unknown_place: not_found
+      no_change: invalid_input
+    audit: place.deactivate
   # B40 part 1b (03 §3.17; 06 §9.3, §10; 08 §6.7, §13.3): the two report reads, drafted by Claude from 06 §10's rows.
   # The rules rows are proven by supabase/tests/database/52-admin-report-reads.test.sql.
   admin_list_reports: # 06 §9.3: the queue, filtered and paged; moderator or admin, MFA
@@ -741,6 +825,21 @@ rpcs:
       pin_not_lat_lng: invalid_input
       pin_outside_lebanon_or_not_1_to_100_km: pin_out_of_area # 04 E11
       more_than_limits_quotes_per_min_a_minute: rate_limited # 03 §4.3
+  begin_edit_quote: # B36 part 3c; 03 §4.3: trip-quote's edit mode calls it with the member's own token
+    call: public.begin_edit_quote('a2800000-0000-4000-8000-000000000001')
+    # The trip's driver only; everyone else, and a missing trip, gets not_found.
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive # 03 §1.2: an active member (onboarding_incomplete)
+      U-SUS: account_inactive # 02 §12.1
+      U-BAN: account_inactive # 02 §12.1
+      svc: '42501'
+    others: not_found
+    rules:
+      not_the_trips_driver: not_found # 03 §1.3
+      trip_not_scheduled: invalid_state
+      more_than_limits_quotes_per_min_a_minute: rate_limited # shared with begin_trip_quote
   begin_insert_quote: # B15 part 5a; 03 §3.7, §4.3: trip-quote's insert mode calls it with the member's own token
     call: public.begin_insert_quote('a3100000-0000-4000-8000-000000000001')
     # The trip's driver only (#216: an insert quote's requester is the driver); everyone else is not_found.
@@ -1697,6 +1796,15 @@ rpcs:
       unknown_export: not_found
       not_requested_or_asked_before_the_build_window: invalid_state
       account_deleting: account_inactive
+  # B43 part 7 (01 §11, 02 §6.1.10): export-sweep's read of what to keep in the exports bucket, the paths of the exports
+  # that are ready and not due. It takes no argument, names no member and returns paths only; the keep list is proven by
+  # supabase/tests/database/78-privacy-retention.test.sql.
+  svc.export_sweep_keep:
+    call: 'svc.export_sweep_keep()'
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
   # B15 slice (03 §1.1, §3.7, §4.3; 02 §6.4.2): drafted by Claude from 03 §4.3's service-RPC table ("trip-quote |
   # Validates the shape and inserts the immutable quote"). The rules rows are proven by the hand-written
   # supabase/tests/database/18-route-quotes.test.sql. The call is a valid publish quote of U-DRV, to CST.
@@ -1716,7 +1824,7 @@ rpcs:
     rules:
       not_a_json_object: invalid_input
       an_unknown_key: invalid_input # a traffic value or a price is never stored (04 PV-3; X3 adds its own)
-      a_mode_other_than_publish_insert_or_invite: invalid_input # edit and recompute come with their steps (B36)
+      a_mode_other_than_publish_insert_or_invite: invalid_input # edit has svc.store_edit_quote (B36); recompute comes with its step
       an_invite_quote_naming_a_request_or_no_open_pin_of_the_trip: invalid_input # B32 part 4; 70-invite-quote
       a_missing_or_mistyped_field: invalid_input
       a_negative_distance_or_duration: invalid_input
@@ -1770,6 +1878,40 @@ rpcs:
       campus_closed_missing_or_null: not_found
       pin_not_lat_lng: invalid_input
       departure_missing_or_infinite: invalid_input
+  svc.edit_quote_context: # B36 part 3c; 03 §4.3: trip-quote's edit read with the service key
+    call: svc.edit_quote_context('a2800000-0000-4000-8000-000000000001', '2030-01-07T05:30:00Z')
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      trip_missing: not_found
+      trip_not_scheduled: invalid_state
+      departure_missing: invalid_input # quote_context's rule
+  svc.store_edit_quote: # B36 part 3c; 03 §4.3: an edit quote stored with the service key (40-edit-quote proves the rules)
+    call: >-
+      svc.store_edit_quote((select jsonb_build_object('mode', 'edit', 'trip_id', x.c ->> 'trip_id',
+      'route_version', x.c -> 'route_version', 'requested_by', :U-DRV, 'inputs_hash', repeat('0', 64),
+      'stops', (select jsonb_agg(jsonb_build_object('seq', (s ->> 'seq')::integer, 'kind', s -> 'kind',
+      'stop_id', s -> 'id', 'point', s -> 'point', 'label', s -> 'label', 'eta_at', s -> 'planned_eta_at')
+      || case when (s ->> 'seq')::integer > 0 then '{"leg_distance_m": 10000, "leg_duration_s": 600}'::jsonb else '{}'::jsonb end
+      order by (s ->> 'seq')::integer) from jsonb_array_elements(x.c -> 'stops') as s),
+      'route_line', '{"type": "LineString", "coordinates": [[35.6267, 33.9817], [35.5, 33.88]]}'::jsonb,
+      'distance_m', 20300, 'duration_s', 1320, 'detour_m', 0, 'detour_s', 0, 'provider', 'osrm',
+      'campus_eta_at', x.c -> 'stops' -> -1 -> 'planned_eta_at')
+      from (select svc.edit_quote_context('a2800000-0000-4000-8000-000000000001', '2030-01-07T05:30:00Z') as c) as x))
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501' # every member: no usage on schema svc (03 §1.1)
+    rules:
+      not_a_json_object: invalid_input
+      an_unknown_key_or_a_mode_other_than_edit: invalid_input
+      a_missing_or_mistyped_field: invalid_input
+      a_stale_route_version_or_a_requester_who_is_not_the_trips_driver: invalid_input
+      stops_not_the_trips_live_ones_in_order_each_at_its_own_point: invalid_input
+      route_line_not_a_geojson_linestring_of_2_to_10000_points: invalid_input
+      trip_not_scheduled: invalid_state
   svc.insert_quote_context: # B15 part 5a; 03 §4.3: trip-quote's insert read with the service key
     call: svc.insert_quote_context('a3100000-0000-4000-8000-000000000001')
     allow: [svc]
@@ -1874,6 +2016,11 @@ private:
     - private.outbox_wake()
     - private.job_outbox_sweep(timestamp with time zone)
     - private.job_push_receipts(timestamp with time zone)
+    # B43 part 7, 03 §6, 02 §10.1: the nightly privacy-retention job and its sub-steps (each takes the clock).
+    - private.job_privacy_retention(timestamp with time zone)
+    - private.job_retention_exports(timestamp with time zone)
+    - private.job_purge_counters(timestamp with time zone)
+    - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
     # versions and the onboarding stamp the first-run RPCs share.
     - private.legal_version(legal_document_kind)
@@ -2083,6 +2230,13 @@ private:
     - private.export_data(uuid)
     - private.export_notification_ctx(jsonb) # a notification's context cut to the member's own ids, instants and codes
     - private.export_disputes(uuid) # the contests the member is a party to (02 §6.8.2's policy)
+    # C07 part 2 (06 §9.7; drafted by Claude from 02 §5.1's internal-helper family): the campus form's row builder
+    # and the two GeoJSON parsers admin_upsert_campus uses.
+    - private.campus_json(campuses)
+    - private.place_json(places, text)
+    - private.campus_diff_value(jsonb)
+    - private.campus_point(jsonb)
+    - private.campus_outline(jsonb)
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:
     - private.rls_in_ride_context(uuid)

@@ -26,16 +26,21 @@
   `request.expiry_before_departure`, `noshow.absent_after_pickup`, `noshow.driver_report_after_pickup`,
   `contest.window`, `release.t1_window`, `release.t2_window`. A value an admin tuned in the console for one of these is
   lost; write it down first if it matters.
-- **Not touched:** the migrations, Keycloak's database, the storage files, the Vault, Realtime, the backups.
+- **Emptied besides the database:** the files of the private `exports` bucket (members' data exports), through the
+  Storage API, after the database commit. Any other storage files are not touched.
+- **Not touched:** the migrations, Keycloak's database, the Vault, Realtime, the backups, and the jobs inside the
+  database (pg_cron keeps running; they act on rows that exist, and the wipe leaves none of a member's).
 - **Then loaded:** the demo seed of the checked-out release (`current`), with the identities on this host's realm
   (`KEYCLOAK_ISSUER_URL`), so a persona's first sign-in lands on the seeded account.
 
 The wipe and the load are one transaction: an SQL error in either rolls both back, so staging is never half-done.
 
-**For now the API keeps running during a reset** (a later change stops sign-in and the API for its duration and empties
-the exports bucket). Run it when nobody is using staging: a request that lands during the transaction waits for the
-table locks, but one that arrives after the commit can name a member who is gone. Files in the `exports` bucket, if any,
-stay.
+**Sign-in and the API stop for the reset.** For a `reset` (not for `check`) the script stops GoTrue (`auth`),
+PostgREST (`rest`) and the Edge functions (`functions`) before the transaction and starts them again when it ends,
+good or bad, or when the script is interrupted (the start has its own time limit, 300 seconds, and is not stopped by a second Ctrl-C). During that time (about a minute) the app on staging gets errors.
+This keeps a request that was already on its way from writing a row for a member the wipe has just deleted (a few
+tables keep a member id with no foreign key). If they do not come back, the script says so and ends with an error:
+start them with `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml up -d --wait --no-recreate auth rest functions`, or run a deploy.
 
 ## Steps
 
@@ -48,7 +53,8 @@ stay.
    rolls it back, after running the checks that wait for a commit (the deferred constraint triggers): it proves the
    wipe and the load go through on this host, and changes nothing. It prints
    `the wipe and the load went through and were rolled back; nothing changed`.
-3. **Reset.** `sudo /opt/cousj/bin/demo-reset.sh` (the same as `... reset`). It prints `the demo data is loaded`.
+3. **Reset.** `sudo /opt/cousj/bin/demo-reset.sh` (the same as `... reset`). It prints `the demo data is loaded`,
+   then `exports bucket emptied (n files)`.
 4. Sign in as a demo persona (password and list: `infra/keycloak/personas.example.md`) and open Home.
 
 ## Verification
@@ -75,11 +81,16 @@ series make trips by the same job as production, and the holiday break of 24 Dec
   connection instead, the outcome of a `reset` is unknown (psql may have committed): the simplest way out is to run
   the reset again, which is safe to repeat. The Verification query above cannot tell an old reset from a new one on a
   host that already holds demo data. After a failed `check` nothing changed (its SQL never commits): run `check` again.
+- `the demo data is loaded, but the exports bucket could not be emptied`: the database part is done and staging has
+  the demo data. Run the reset again (it is safe to repeat), or empty the bucket by hand. The services were started.
+- `interrupted: the outcome of a reset is unknown`: you pressed Ctrl-C (or the connection dropped) during the reset. The
+  services were started again; the database may or may not have the new data. Run the reset again (safe to repeat).
+- `... did not come back`: see "Sign-in and the API stop" above. The data itself is as the log says.
 - The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is off. Until the
   student's real notice is published and the flag is on, the demo drivers hold no live-location consent and live
   sharing (DS-07) refuses; that is not a reset fault.
 
 ## Rollback
 
-There is none to run: a reset that fails with an error of SQL changes nothing. After a reset that went through, the previous data is not kept
+There is none to run: a reset that fails with an error of SQL changes nothing in the database (the exports files are only emptied after the commit). After a reset that went through, the previous data is not kept
 by the script; the nightly backup (`cousj-backup`, 00:30 UTC) holds the day before (`backups.md`).

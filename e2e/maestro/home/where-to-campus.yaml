@@ -1,0 +1,95 @@
+# home-01 (05 §19.2; demo scenes DS-03, DS-06): Home draws the campus card, "Where to?" lists every active campus,
+# choosing CST opens its trip step, a point is placed by a tap on the map, the time is set, and the search lists only
+# that campus's trips (or says none match). UNVERIFIED: never run on a device. Not covered: tapping a campus marker on
+# Home's map (S0-85, S0-90): the markers are symbol layers with no accessibility node or id, so a tap would be by
+# screen position; "Where to?" is the way here, and HomeScreen's onSelect test covers the marker. "An inactive
+# fixture campus is absent" needs that fixture in the seed. The point is NOT taken from the common spots: the seed
+# holds no `places` rows (list_places reads public.places, which only the tests fill), so a tap on the map stands in.
+appId: app.cousj.dev
+tags:
+  - home
+  - core
+  - scene:DS-03
+  - scene:DS-06
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+# The campus card is there whether the map style loaded or "Map unavailable" stands in for it.
+- assertVisible:
+    id: 'home.card'
+- assertVisible: 'Where to?'
+- assertVisible: 'Offer a ride'
+- assertNotVisible: '(?i).*\b(student|teacher|psg staff|moderator|admin)\b.*'
+- takeScreenshot: home-01-home
+- tapOn:
+    id: 'home.whereTo'
+- extendedWaitUntil:
+    visible:
+      id: 'find.campus'
+    timeout: 30000
+# Every active campus of the seed is a row, none hard-coded in the app.
+- assertVisible:
+    id: 'find.campus.CST'
+- assertVisible:
+    id: 'find.campus.CSM'
+- assertVisible:
+    id: 'find.campus.CSH'
+- takeScreenshot: home-01-campuses
+- tapOn:
+    id: 'find.campus.CST'
+- extendedWaitUntil:
+    visible:
+      id: 'find.route'
+    timeout: 30000
+- assertVisible: '.*CST Mar Roukoz.*'
+# The pickup (to campus) or drop-off (from campus) point: M17, a tap on the map above the sheet, then Confirm.
+- tapOn: 'From · pickup point|To · drop-off point|From .*\. Change the pickup point|To .*\. Change the drop-off point'
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: 'Not now'
+- tapOn:
+    point: '50%,30%'
+# Confirm is inactive while the point is checked (a short wait, then the check): try again until M22 is back.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: 'find.time'
+    timeout: 30000
+# The time: Android's dialog closes on OK; the iOS wheels take the time they show when the field is pressed again.
+- tapOn:
+    id: 'find.time'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: 'OK'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: 'find.time'
+- tapOn: 'Search'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list|results.empty'
+    timeout: 60000
+# Only this campus's trips: the title (or the empty line) names CST and no other campus.
+- assertVisible: '.*CST Mar Roukoz.*'
+- assertNotVisible: '.*CSM Medical Sciences.*'
+- takeScreenshot: home-01-results

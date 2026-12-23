@@ -13,7 +13,7 @@ import type { AppIconName } from '@cousj/design-tokens/icons';
 import { tokens } from '@cousj/design-tokens';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useAppTheme } from '../../../theme/theme';
 import { errorText, type AppError } from '../../../lib/errors';
 import {
@@ -26,6 +26,8 @@ import {
   ConfirmSheet,
 } from '../../../ui';
 import { formatDate, formatTime } from '../../../lib/time';
+import { withAlpha } from '../../../ui/colour';
+import { RIPPLE } from '../../../ui/state';
 import { MemberName } from '../components/parts';
 import type { InviteToQuote, RequestDetail, RequestToQuote } from '../types';
 
@@ -52,6 +54,8 @@ export interface RequestDetailScreenProps {
   /** `ackLateRisk` is true only after "Accept anyway" (03 §4.5 `p_ack_late_risk`). */
   onAccept: (ackLateRisk: boolean) => void;
   onDecline: () => void;
+  /** The name and what it asks are one tap that opens the other member's person card (M35; DS-04, DS-10). */
+  onOpenPerson?: () => void;
 }
 
 const HIDDEN = {
@@ -100,6 +104,7 @@ export function RequestDetailScreen({
   busy,
   onAccept,
   onDecline,
+  onOpenPerson,
 }: RequestDetailScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -202,17 +207,32 @@ export function RequestDetailScreen({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
             <Avatar name={otherMember.name} />
             <View style={{ flex: 1, gap: theme.space['1'] }}>
-              <View
+              <Pressable
                 accessible
                 accessibilityRole="header"
                 accessibilityLabel={heading}
-                style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.space['1'] }}
+                accessibilityHint={
+                  onOpenPerson === undefined ? undefined : t('person.open.a11yHint')
+                }
+                onPress={onOpenPerson}
+                android_ripple={
+                  onOpenPerson === undefined
+                    ? undefined
+                    : { color: withAlpha(theme.colors.onSurface, RIPPLE) }
+                }
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  columnGap: theme.space['1'],
+                  minHeight: theme.size.touchMin,
+                  alignItems: 'center',
+                }}
               >
                 <MemberName member={otherMember} />
                 <AppText role="body" style={{ color: theme.colors.onSurface }}>
                   {asked}
                 </AppText>
-              </View>
+              </Pressable>
               <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
                 {toCampus ? t('trip.line.short.to', day) : t('trip.line.short.from', day)}
               </AppText>

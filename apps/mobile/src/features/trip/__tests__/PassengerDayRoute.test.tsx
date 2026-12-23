@@ -94,7 +94,12 @@ const at = (hhmm: string) => new Date(T(hhmm));
 
 /** get_trip's passenger page as the server sends it, through the real parser (the route test fakes only the read). */
 function page(
-  over: { status?: string; direction?: 'to_campus' | 'from_campus' } = {},
+  over: {
+    status?: string;
+    direction?: 'to_campus' | 'from_campus';
+    /** `null`: the clock started the trip, the driver has not tapped Start trip (default: tapped at 07:26 once in progress). */
+    driverStartedAt?: string | null;
+  } = {},
   seat: { status?: string; boardedAt?: string } = {},
 ) {
   const parsed = parsePassengerTrip({
@@ -110,6 +115,12 @@ function page(
     edit_seq: 0,
     route_version: 1,
     notes: null,
+    driver_started_at:
+      over.driverStartedAt !== undefined
+        ? over.driverStartedAt
+        : over.status === 'in_progress'
+          ? T('07:26')
+          : null,
     route: '_p~iF~ps|U_ulLnnqC',
     driver: { id: DRIVER, first_name: 'Maya', last_name: 'Khoury', verified: true },
     stops: [
@@ -350,6 +361,14 @@ describe('TripDayRoute for a booked passenger', () => {
       p_client_event_id: '00000001-0000-4000-8000-000000000000',
     });
     await waitFor(() => expect(mockRefetch).toHaveBeenCalledTimes(1));
+  });
+
+  it('says the ride has not started while only the clock has started the trip (no Start trip tap yet)', async () => {
+    mockNow = at('07:30');
+    mockTrip = page({ status: 'in_progress', driverStartedAt: null });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText("Ride hasn't started yet")).toBeOnTheScreen();
+    expect(screen.queryByText('On the way · live')).not.toBeOnTheScreen();
   });
 
   it("« Driver didn't come » is greyed with the server's time until it opens", async () => {

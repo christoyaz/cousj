@@ -6,7 +6,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { expectTouchTarget } from '../test/touch-target';
 import { renderWithI18n } from '../test/render';
-import { AppBottomSheet, sheetSnapPoints } from './AppBottomSheet';
+import { AppBottomSheet, SheetFlatList, sheetSnapPoints } from './AppBottomSheet';
 
 interface SheetProps {
   index: number;
@@ -74,6 +74,15 @@ describe('AppBottomSheet', () => {
     expect(screen.getByTestId('the-bar')).toBeOnTheScreen();
   });
 
+  it('scrolls its children by default, padded so the last one clears the bar', async () => {
+    await renderSheet();
+    let node = screen.getByText(LIST).parent;
+    while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+    expect(node).not.toBeNull();
+    const style = node?.props.contentContainerStyle as unknown;
+    expect(JSON.stringify(style)).toContain('"paddingBottom":104'); // the bar's first guess, until it is measured
+  });
+
   it('draws the bar outside the sheet, so no part of the sheet covers it', async () => {
     await renderSheet();
     const sheet = screen.getByTestId('app-bottom-sheet-content');
@@ -136,5 +145,22 @@ describe('AppBottomSheet', () => {
     );
     expect(lastSheet(draw).index).toBe(2);
     expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  it('lets a screen bring its own virtualised list (05 §16), padded so its last row clears the bar', async () => {
+    await renderWithI18n(
+      <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={<Text>{BAR}</Text>} scrolls={false}>
+        <SheetFlatList
+          testID="the-list"
+          data={['a', 'b']}
+          keyExtractor={(item: string) => item}
+          renderItem={({ item }: { item: string }) => <Text testID={`row-${item}`}>{item}</Text>}
+        />
+      </AppBottomSheet>,
+    );
+    expect(screen.getByTestId('row-a')).toBeOnTheScreen();
+    expect(screen.getByTestId('row-b')).toBeOnTheScreen();
+    const style = screen.getByTestId('the-list').props.contentContainerStyle as unknown;
+    expect(JSON.stringify(style)).toContain('"paddingBottom":104'); // the bar's first guess, until it is measured
   });
 });

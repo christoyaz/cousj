@@ -27,7 +27,8 @@ export type RequestsBox = 'to_answer' | 'sent' | 'history';
 /** A route of 05 §3.2's route table with its parameters, as Expo Router takes it. */
 export type LinkRoute =
   | { pathname: '/auth/callback' }
-  | { pathname: '/trip/[tripId]'; params: { tripId: string } }
+  // `sheet` is set by the app for a notification's tap (openRoute); parseLink never yields it.
+  | { pathname: '/trip/[tripId]'; params: { tripId: string; sheet?: 'changes' } }
   | { pathname: '/trip/[tripId]/day'; params: { tripId: string } }
   | { pathname: '/request/[requestId]'; params: { requestId: string } }
   | { pathname: '/chat/[conversationId]'; params: { conversationId: string } }

@@ -23,7 +23,10 @@ export type ReportOutcome = 'sent' | 'sent_blocked' | 'sent_block_failed' | 'fai
 
 type Answer = { ok: true } | { ok: false; error: AppError };
 
-export function useReportMember(): {
+/** Where the member files it from: the chat (the default) or the person card (`profile`, 05 M62's two entries). */
+export type ReportFrom = 'chat' | 'profile';
+
+export function useReportMember(source: ReportFrom = 'chat'): {
   status: ReportSendStatus;
   submit: (userId: string, report: ReportSubmission) => Promise<ReportOutcome | null>;
   /** Clears a failure, when the sheet is opened again. */
@@ -50,7 +53,7 @@ export function useReportMember(): {
                 targetKind: 'member',
                 targetId: userId,
                 category: report.category,
-                source: 'chat',
+                source,
                 note: report.note ?? undefined,
                 includeConversation: report.includeConversation,
                 clientRequestId,
@@ -95,7 +98,7 @@ export function useReportMember(): {
       if (blocked === null) return null;
       return blocked.ok ? 'sent_blocked' : 'sent_block_failed';
     },
-    [runReport, runBlock],
+    [source, runReport, runBlock],
   );
 
   const submit = useCallback(
