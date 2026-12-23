@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(638);
+select plan(641);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -470,6 +470,9 @@ select ok(not has_function_privilege('service_role', 'private.filter_cap(uuid)',
 select ok(not has_function_privilege('anon', 'private.filter_refusal(uuid, text, text, uuid, text)', 'execute'), 'anon may not execute private.filter_refusal(uuid, text, text, uuid, text)');
 select ok(not has_function_privilege('authenticated', 'private.filter_refusal(uuid, text, text, uuid, text)', 'execute'), 'authenticated may not execute private.filter_refusal(uuid, text, text, uuid, text)');
 select ok(not has_function_privilege('service_role', 'private.filter_refusal(uuid, text, text, uuid, text)', 'execute'), 'service_role may not execute private.filter_refusal(uuid, text, text, uuid, text)');
+select ok(not has_function_privilege('anon', 'private.note_refusal(uuid, text, uuid)', 'execute'), 'anon may not execute private.note_refusal(uuid, text, uuid)');
+select ok(not has_function_privilege('authenticated', 'private.note_refusal(uuid, text, uuid)', 'execute'), 'authenticated may not execute private.note_refusal(uuid, text, uuid)');
+select ok(not has_function_privilege('service_role', 'private.note_refusal(uuid, text, uuid)', 'execute'), 'service_role may not execute private.note_refusal(uuid, text, uuid)');
 select ok(not has_function_privilege('anon', 'private.report_trip_block(uuid)', 'execute'), 'anon may not execute private.report_trip_block(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.report_trip_block(uuid)', 'execute'), 'authenticated may not execute private.report_trip_block(uuid)');
 select ok(not has_function_privilege('service_role', 'private.report_trip_block(uuid)', 'execute'), 'service_role may not execute private.report_trip_block(uuid)');
