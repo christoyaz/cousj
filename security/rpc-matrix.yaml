@@ -638,6 +638,44 @@ rpcs:
     rules:
       another_members_export: not_found
       account_deleting: account_inactive
+  # B43 part 5a (03 §3.18, §4.10; 08 §20.11; Christo's decision of 23 Dec 2026): drafted by Claude from those rows. The
+  # deletion is the member's own right, so every member state may ask (03 §1.2: suspended and banned members keep their
+  # privacy rights), after a fresh sign-in; an account already being deleted is refused. The rules rows are proven by the
+  # hand-written supabase/tests/database/80-account-deletion-request.test.sql.
+  request_account_deletion: # 03 §3.18: ends what the member has ahead, keeps a trip in progress, signs out, schedules
+    call: 'public.request_account_deletion()'
+    allow: [
+        U-DRV,
+        U-ACC,
+        U-REQ,
+        U-INV,
+        U-PIN,
+        U-UNR,
+        U-BLK,
+        U-SUS,
+        U-PAST,
+        U-CXL,
+        U-NEW,
+        U-BAN,
+        MOD,
+      ] # every member but the fixtures' only admin; needs a sign-in younger than wallet.step_up_max_age (reauth_required otherwise)
+    deny:
+      anon: '42501'
+      svc: '42501' # 03 §1.1: service_role calls svc.* only
+    others: PT409 # ADM is the only admin who can act in the fixtures (06 §9: at least one must stay)
+    rules:
+      a_sign_in_older_than_the_step_up_age: reauth_required
+      the_last_admin_who_can_act: last_admin
+      account_deleting: account_inactive
+  get_deletion_blockers: # 03 §4.10: a trip in progress and an open dispute, with the action that clears each
+    call: 'public.get_deletion_blockers()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
   # B25 (03 §1.2, §4.8; 05 M43, §7.2 ['counts'], §8; 02 §6.6.1): drafted by Claude from those rows and from
   # B13a's public.notifications row of rls-matrix.yaml (own rows, in any account state), the technical cells
   # the student delegated (Fri 13 Nov 2026). The caller's own rows only: the call takes no member id. The
@@ -1551,6 +1589,74 @@ rpcs:
       late_without_the_ack: late_fee_not_acknowledged
       late_without_a_reason_code: invalid_input
       same_key_other_arguments: idempotency_key_reused
+  # B29 series management part a (03 §3.2 SE-2 to SE-4, §4.2; drafted by Claude): the series' own driver. S1
+  # (U-DRV's) is active, so its resume is invalid_state for the driver; the rules are 80-series-manage.test.sql's.
+  pause_trip_series:
+    call: "public.pause_trip_series('a2900000-0000-4000-8000-000000000001')"
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      not_active: invalid_state
+      pause_date_not_in_the_future: invalid_input
+      late_occurrence_without_the_ack: late_fee_not_acknowledged
+      same_key_other_arguments: idempotency_key_reused
+  resume_trip_series:
+    call: "public.resume_trip_series('a2900000-0000-4000-8000-000000000001')"
+    allow: []
+    deny:
+      U-DRV: invalid_state # the owner reaches the state check
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      not_paused: invalid_state
+      cannot_drive: driver_attestation_required
+      no_live_location_consent: live_consent_required
+      past_its_end_date: invalid_state
+      same_key_other_arguments: idempotency_key_reused
+  end_trip_series:
+    call: "public.end_trip_series('a2900000-0000-4000-8000-000000000001')"
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      already_ended: invalid_state
+      late_occurrence_without_the_ack: late_fee_not_acknowledged
+      same_key_other_arguments: idempotency_key_reused
+  # B29 series management part b (03 §4.2; drafted by Claude): the series' own driver. Skip takes S1's next weekday
+  # over a week ahead; the rules are 82-series-skip.test.sql's.
+  skip_series_date:
+    call: >-
+      public.skip_series_date('a2900000-0000-4000-8000-000000000001', (select d::date from generate_series(current_date + 8, current_date + 14, interval '1 day') d where extract(isodow from d) < 6 limit 1))
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      not_a_date_the_series_runs: invalid_input
+      late_occurrence_without_the_ack: late_fee_not_acknowledged
+      same_key_other_arguments: idempotency_key_reused
+  restore_series_date:
+    call:
+      >- # yesterday: past every ownership check, then a date the series no longer runs on, on any day
+      public.restore_series_date('a2900000-0000-4000-8000-000000000001', current_date - 1)
+    allow: []
+    deny:
+      U-DRV: invalid_input # the owner reaches the date checks
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      not_skipped: invalid_input
+      its_trip_was_cancelled: invalid_state
+      cannot_drive: driver_attestation_required
+      same_key_other_arguments: idempotency_key_reused
   get_cancel_terms: # 03 §4.6 (read; 05 M31): the booking's passenger or driver, or the trip's driver
     call: "public.get_cancel_terms('a3300000-0000-4000-8000-000000000001')"
     allow: [U-ACC, U-DRV] # B1's passenger (cancel_booking's terms) and T1's driver (remove_passenger's)
@@ -2027,6 +2133,9 @@ private:
     # B43 part 7, 03 §6, 02 §10.1: the nightly privacy-retention job and its sub-steps (each takes the clock).
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
+    - private.job_retention_chat(timestamp with time zone)
+    - private.refix_conversations(uuid)
+    - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
@@ -2125,12 +2234,18 @@ private:
     # shared steps, owner only. private.end_booking is also B39's block cancel (DL-9).
     - private.release_booking(uuid) # also B38's no-shows (BK-7, BK-8)
     - private.end_booking(uuid, booking_status, cancel_reason, text, boolean, timestamp with time zone)
-    - private.cancel_trip_core(uuid, uuid, cancel_reason, text, boolean, timestamp with time zone) # also B29's series cancels
+    - private.cancel_trip_core(uuid, uuid, cancel_reason, text, boolean, timestamp with time zone, uuid) # also B29's series cancels
+    # B29 series management part a (03 §3.2, §1.8; drafted by Claude from 03 §1.1 "Internal: other functions and
+    # pg_cron (owner)"): the bulk cancel of a series' trips and the caller's own series under lock.
+    - private.cancel_series_trips(uuid, uuid, date, cancel_reason, text, boolean, timestamp with time zone)
+    - private.lock_own_series(uuid, uuid, series_status[])
+    - private.check_series_date(trip_series, date, timestamp with time zone) # part b
     - private.check_driver_reason(cancel_reason, text, boolean)
     - private.check_cancel_scope(text)
     - private.booking_rule(bookings, text)
     - private.passenger_cancel_terms(bookings, trips, timestamp with time zone)
     - private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)
+    - private.holiday_exempt(cancel_reason, timestamp with time zone, uuid) # B36 follow-up, 03 §4.2
     - private.not_found(text)
     - private.late_not_acknowledged()
     # B36 part 3a (03 §3.8, §4.2 update_trip): the edit itself, shared with B29's series edits (L15).
@@ -2218,6 +2333,12 @@ private:
     - private.suspend_effects(uuid, timestamp with time zone, timestamp with time zone) # a suspension's effects on rides, series, live sharing and the account
     - private.recompute_account_status(uuid, timestamp with time zone) # 02 §6.7.3 status rule, from the unlifted suspensions
     - private.moderation_cancel_trip(uuid, timestamp with time zone) # TR-5 for moderation: the trip, its seats and requests
+    - private.deletion_due_at(timestamp with time zone) # B43: a scheduled deletion's latest completion, request plus ten days
+    - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
+    - private.running_trips(uuid) # B43: the trips a scheduled deletion keeps (in progress, or boarding with someone on board)
+    - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
+    - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
+    - private.deletion_effects(uuid, timestamp with time zone) # B43: what a scheduled deletion ends at once (trips, seats, requests, pins, series)
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
     - private.sanction_involved(uuid, uuid, timestamp with time zone) # 06 §5.3: a report filed or a trip shared with the target
     - private.sanction_notify(text, uuid, jsonb, text) # a notice sent as the system's own (no acting member)

@@ -399,6 +399,7 @@ export type {
   TripChange,
   TripChangeAcknowledged,
   TripChangeField,
+  TripSeries,
   TripUpdated,
 } from '@cousj/schemas';
 export { DRIVER_CANCEL_REASONS } from '@cousj/schemas';
@@ -406,8 +407,10 @@ export {
   acknowledgeTripChange,
   cancelBooking,
   cancelTrip,
+  endTripSeries,
   getCancelTerms,
   getLastTripChange,
+  getTripSeries,
   listMyTrips,
   updateTrip,
   type CancelTripInput,
@@ -467,6 +470,7 @@ export { CONTEST_REASON_CODES, CONTEST_SUBJECTS, INTERRUPT_REASONS } from '@cous
 export {
   interruptTrip,
   openContest,
+  getTripContests,
   withdrawContest,
   type InterruptTripInput,
   type OpenContestInput,

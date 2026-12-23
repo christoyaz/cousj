@@ -2,7 +2,15 @@
 // is one call under the caller's abort signal; its answer is parsed with @cousj/schemas, and an answer for another
 // trip, booking or dispute than the one sent is a malformed answer.
 import { describe, expect, it } from 'vitest';
-import { interruptTrip, openContest, withdrawContest, type TripIncidentClient } from '../index.ts';
+import {
+  createClient,
+  getTripContests,
+  interruptTrip,
+  openContest,
+  withdrawContest,
+  type Database,
+  type TripIncidentClient,
+} from '../index.ts';
 
 type Answer = () => Promise<{ data: unknown; error: unknown; status: number }>;
 
@@ -231,5 +239,78 @@ describe('withdrawContest', () => {
       new AbortController().signal,
     );
     expect(result.error).toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('getTripContests (the disputes table, as RLS lets the member read it)', () => {
+  type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  const client = (fetch: Fetch) =>
+    createClient<Database>('http://127.0.0.1:54321', 'publishable-key-placeholder', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch },
+    });
+  const serve =
+    (body: unknown, urls: string[] = []): Fetch =>
+    (request) => {
+      urls.push(request instanceof Request ? request.url : request.toString());
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    };
+  const row = {
+    id: DISPUTE,
+    trip_id: TRIP,
+    booking_id: BOOKING,
+    subject: 'passenger_no_show',
+    opened_role: 'passenger',
+    status: 'open',
+  };
+
+  it("selects the trip's open and withdrawn disputes, six columns only, and parses them", async () => {
+    const urls: string[] = [];
+    const result = await getTripContests(
+      client(serve([row], urls)),
+      TRIP,
+      new AbortController().signal,
+    );
+    expect(result).toEqual({
+      data: [
+        {
+          disputeId: DISPUTE,
+          bookingId: BOOKING,
+          subject: 'passenger_no_show',
+          openedRole: 'passenger',
+          status: 'open',
+        },
+      ],
+      error: null,
+    });
+    const url = new URL(urls[0] ?? '');
+    expect(url.pathname).toBe('/rest/v1/disputes');
+    expect(url.searchParams.get('select')).toBe('id,trip_id,booking_id,subject,opened_role,status');
+    expect(url.searchParams.get('trip_id')).toBe(`eq.${TRIP}`);
+    expect(url.searchParams.get('status')).toBe('in.(open,withdrawn)');
+  });
+
+  it('a malformed row is a fault, never an empty list', async () => {
+    const result = await getTripContests(
+      client(serve([{ id: 'x' }])),
+      TRIP,
+      new AbortController().signal,
+    );
+    expect(result.error).not.toBeNull();
+    expect(result.data).toBeNull();
+  });
+
+  it('a row of another trip is a fault', async () => {
+    const result = await getTripContests(
+      client(serve([{ ...row, trip_id: OTHER }])),
+      TRIP,
+      new AbortController().signal,
+    );
+    expect(result.error).not.toBeNull();
   });
 });

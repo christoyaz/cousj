@@ -4,17 +4,19 @@
 // cancel_trip with the reason and the acknowledgement of the terms shown (ackLate = counts_as_late), then closes
 // and the trip is read again (its Cancelled strip shows). A refusal stays in the sheet; when the terms changed
 // under it (late_fee_not_acknowledged: the cancel became late since they were read) they are read again, so the
-// late line and the reason show.
+// late line and the reason show. On a weekly trip that has not left, the sheet asks the scope (S0-111); "from now
+// on" sends end_trip_series (B29), whose late refusal may be about another of its trips.
 import type { DriverTrip } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
+import { formatDate, formatWeekdays } from '../../../lib/time';
 import { driverTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
-import { useCancelTerms, useCancelTrip } from '../trip-writes';
-import { DriverCancelSheet } from './DriverCancelSheet';
+import { useCancelTerms, useCancelTrip, useEndSeries, useTripSeries } from '../trip-writes';
+import { DriverCancelSheet, type CancelScope } from './DriverCancelSheet';
 import { DriverTripSheet } from './DriverTripSheet';
 
 const REF = 'M31';
@@ -38,6 +40,25 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
   const map = useMemo(() => driverTripMap(trip), [trip]);
   const terms = useCancelTerms(trip.id, cancelling);
   const cancelTrip = useCancelTrip();
+  const endSeries = useEndSeries();
+  const series = useTripSeries(trip.id, cancelling);
+  const [scope, setScope] = useState<CancelScope>('occurrence');
+  const [seriesLate, setSeriesLate] = useState(false);
+  const weekdays = formatWeekdays(series?.weekdays ?? null);
+  const departsAt = new Date(trip.departureAt);
+  // end_trip_series cancels the trips still to leave, so the choice is offered only while this one is.
+  const weekly =
+    series === null || series.status === 'ended' || weekdays === null || departsAt <= now
+      ? undefined
+      : {
+          date: formatDate(departsAt),
+          weekdays,
+          scope,
+          onScope: (next: CancelScope) => {
+            setRefusal(null);
+            setScope(next);
+          },
+        };
 
   const onConfirm = (reason: {
     reasonCode: Parameters<typeof cancelTrip.cancel>[0]['reasonCode'];
@@ -45,18 +66,27 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
   }) => {
     if (terms.query.status !== 'ready') return;
     setRefusal(null);
-    void cancelTrip
-      .cancel({ tripId: trip.id, ...reason, ackLate: terms.query.terms.countsAsLate })
-      .then((result) => {
-        if (result === null) return;
-        if (result.ok) {
-          setCancelling(false);
-          onChanged();
-          return;
-        }
-        setRefusal(errorText(result.error, REF));
-        if (result.error.code === TERMS_CHANGED) terms.refetch();
-      });
+    const wholeSeries = weekly?.scope === 'series' && series !== null;
+    const ackLate = terms.query.terms.countsAsLate || (wholeSeries && seriesLate);
+    const sent = wholeSeries
+      ? endSeries.end({ seriesId: series.id, ...reason, ackLate })
+      : cancelTrip.cancel({ tripId: trip.id, ...reason, ackLate });
+    void sent.then((result) => {
+      if (result === null) return;
+      if (result.ok) {
+        setCancelling(false);
+        onChanged();
+        return;
+      }
+      // Another trip of the series is late: the sheet shows the late line and asks the reason.
+      if (wholeSeries && result.error.code === TERMS_CHANGED) {
+        setSeriesLate(true);
+        terms.refetch();
+        return;
+      }
+      setRefusal(errorText(result.error, REF));
+      if (result.error.code === TERMS_CHANGED) terms.refetch();
+    });
   };
 
   return (
@@ -75,6 +105,8 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
           }
           onCancel={() => {
             setRefusal(null);
+            setScope('occurrence');
+            setSeriesLate(false);
             setCancelling(true);
           }}
         />
@@ -82,7 +114,9 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
       <DriverCancelSheet
         visible={cancelling}
         terms={terms.query}
-        submitting={cancelTrip.submitting}
+        weekly={weekly}
+        seriesLate={seriesLate}
+        submitting={cancelTrip.submitting || endSeries.submitting}
         error={refusal === null ? undefined : t(refusal.key, refusal.params)}
         onConfirm={onConfirm}
         onKeep={() => setCancelling(false)}

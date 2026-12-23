@@ -1,6 +1,6 @@
 # 09 · Backups and restore
 
-> Sources: design 01 §13.1 to §13.3; ADR 0021; `infra/scripts/backup.sh`, `restore.sh`, `restore-drill.sh`; the staging runbook `docs/runbooks/backups.md` (the commands, walked on staging). Written at: B52 (core draft: backups and restore as run on staging), B100 (the restore runbook), B108 (final; the DG rehearsal runs the restore drill).
+> Sources: design 01 §13.1 to §13.3; ADR 0021; `infra/scripts/backup.sh`, `restore.sh`, `restore-drill.sh`; the staging runbook `docs/runbooks/backups.md` (the commands, walked on staging). Written at: B52 (core draft: backups and restore as run on staging), B100 (the restore runbook), B108 (final; the DG rehearsal runs the restore drill). Updated Wed 23 Dec 2026 against `main`.
 
 **Draft status.** This chapter describes the backups as built for staging (B17) and states, apart, what production adds by design. No restore time is quoted yet: the drill records it, and the figure goes in here once a drill has run on a real host (B108). A line marked UNVERIFIED has no run behind it.
 
@@ -67,7 +67,7 @@ If a `--live` restore fails, its message says which state it left: the database 
 
 ### After a restore
 
-Re-run the account deletions newer than the backup: list the `account.deleted` entries in `audit_log` newer than the snapshot and delete those accounts again. The deletion routine of the privacy centre (B43) is in progress and the restore script does not call it yet, so until both exist there is nothing to replay and this is a known gap.
+Re-run the account deletions newer than the backup: list the `account.deleted` entries in `audit_log` newer than the snapshot and delete those accounts again. The data export and a nightly retention job of B43 are built, the account-deletion routine is not, so until it exists and the restore script calls it there is nothing to replay and this is a known gap.
 
 ## Verification
 

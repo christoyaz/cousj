@@ -5,7 +5,9 @@ import {
   parseBookingCancelled,
   parseCancelTerms,
   parseMyTrips,
+  parseSeriesEnded,
   parseTripCancelled,
+  parseTripSeries,
   parseTripChange,
   parseTripChangeAcknowledged,
   parseTripUpdated,
@@ -233,5 +235,37 @@ describe('parseTripChange', () => {
     expect(parseTripChange(bad)).toBeUndefined();
     const raw = { ...change, fields: [{ name: 'departure_at', old: null, new: 'tomorrow' }] };
     expect(parseTripChange(raw)).toBeUndefined();
+  });
+});
+
+describe('the weekly series (B29)', () => {
+  const series = { id: TRIP, weekdays: [1], status: 'active' };
+
+  it('reads a weekly trip and a one-off from the one row', () => {
+    expect(parseTripSeries([{ series }])).toEqual({ series });
+    expect(parseTripSeries([{ series: null }])).toEqual({ series: null });
+  });
+
+  it('refuses no row, two rows and an unknown status', () => {
+    expect(parseTripSeries([])).toBeNull();
+    expect(parseTripSeries([{ series }, { series }])).toBeNull();
+    expect(parseTripSeries([{ series: { ...series, status: 'deleted' } }])).toBeNull();
+  });
+
+  it('reads an ended series with the trips it cancelled, which may be none', () => {
+    const answer = {
+      series_id: TRIP,
+      status: 'ended',
+      cancelled_trip_ids: [],
+      late: false,
+      refunded_bookings: 0,
+    };
+    expect(parseSeriesEnded(answer)).toEqual({
+      seriesId: TRIP,
+      tripIds: [],
+      late: false,
+      refundedBookings: 0,
+    });
+    expect(parseSeriesEnded({ ...answer, status: 'active' })).toBeNull();
   });
 });

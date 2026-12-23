@@ -1,6 +1,6 @@
 # 03 · As a driver
 
-> Sources: 09 §9.2 (User guide, chapter 03); 03 (publish limits, the time promise, cancellation); 05 (M16 to M21, M26, M29, M30, M31, M37); the app on `main` on Fri 18 Dec 2026. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 03); 03 (publish limits, the time promise, cancellation); 05 (M16 to M21, M26, M29, M30, M31, M37); the app on `main` on Wed 23 Dec 2026. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), B109 (complete).
 
 You offer a trip you already make: from your area to a USJ campus, or from a campus back. Passengers ask to join; you decide. The app never sends you somewhere you did not offer to go. The examples use **Karim**, who drives to a campus, and **Maya**, who asks for a seat.
 
@@ -10,11 +10,11 @@ You offer a trip you already make: from your area to a USJ campus, or from a cam
 
 Tap **Offer a ride** on **Home**. The offer has three short pages ("1 of 3" to "3 of 3"):
 
-1. **Route and time.** Choose the campus and the direction (to the campus, or from it), then place your departure pin: a nearby corner or a landmark rather than your front door (see the pin help in chapter 02). Pick the day (today and the next seven days) and the times:
+1. **Route and time.** Choose the campus and the direction (to the campus, or from it), then place your departure pin: a nearby corner or a landmark rather than your front door (see the pin help in chapter 02). Unlike a passenger's pickup pin, your departure pin is shown **exactly** to people searching for your trip. Pick the day (today and the next seven days) and the times:
    - **To a campus:** **Leave at** and **At <campus> by**. The second one is your **promise**: the latest you will arrive. The page shows how long the drive usually takes at that hour ("Usually 35 min at this hour").
    - **From a campus:** **Leave <campus> at**.
 2. **Seats.** One to four seats (three by default).
-3. **Review.** Check the facts, then **Publish**. A notice reminds you who sees what: your route, departure pin and stops are visible to signed-in USJ members searching for that campus, direction and time; stop names are shown only to people in your car.
+3. **Review.** Check the facts, then **Publish**. (Driving times are straight-line estimates until the road-routing server is switched on; see chapter 02.) A notice reminds you who sees what: your route, departure pin and stops are visible to signed-in USJ members searching for that campus, direction and time; stop names are shown only to people in your car.
 
 A trip must be published at least 30 minutes before it leaves, and no more than seven days ahead. The first time you publish, the live-location consent sheet appears (chapter 01).
 
@@ -24,9 +24,11 @@ When the trip is published you can **Find passengers now** or **Add the return t
 
 ### Repeating trips
 
-On the first page, switch on **Every week** to publish the same trip each week on the same weekday ("Every Monday · holidays are skipped"). New dates appear as they come within seven days. A holiday is skipped for you, and you are told. Seats booked on a repeating trip are weekly bookings (B37, **not built yet**).
+Anyone who finds one of a repeating trip's dates sees which weekdays you make it.
 
-> **Built on `main`:** the **Every week** switch and its summary on the review and published pages.
+On the first page, switch on **Every week** to publish the same trip each week on the same weekday ("Every Monday · holidays are skipped"). New dates appear as they come within seven days. A holiday is skipped for you, and you are told. A passenger's request is for one date; weekly seats (B37) are **not built yet**.
+
+> **Built on `main`:** the **Every week** switch and its summary on the review and published pages. **Not built yet:** stopping a repeating trip from the app, or cancelling "every week from now on"; **Cancel trip** cancels the one date you opened.
 
 ## 3.2 The time promise
 
@@ -40,16 +42,20 @@ Open a request to see who asks (name, **✓ Verified** mark if earned, their opt
 
 When you accept, the passenger is booked, a chat opens, and the passenger's other requests for the same day and direction are withdrawn.
 
-> **Built on `main`:** the Requests tab, the request page with its numbers, **Accept**, **Decline**, **Accept anyway**. **Not built yet:** invites (you inviting a passenger whose posted request matches your trip, B32), and the stop list as a map band of "Maya K." chips (B14b).
+### Find passengers and invite them
+
+On your trip page, **Find passengers** (also **Find passengers now** right after publishing) shows members who posted a request that fits. You see each one's approximate area, never the exact point, and "Adds about N min". Choose one and tap **Invite** with their name. If the stop would break your promise, the app asks **Invite anyway?**. The passenger then accepts or declines.
+
+> **Built on `main`:** the Requests tab, the request page with its numbers, **Accept**, **Decline**, **Accept anyway**, **Find passengers** and invites.
 
 ## 3.4 Edit or cancel
 
-Open your trip from **Trips** (the **Driving** filter). The driver's page lists the passengers and seats left, a **requests waiting** row, **Edit trip** and **Cancel trip**.
+Open your trip from **Trips** (the **Driving** filter). The driver's page lists the passengers and seats left, a **requests waiting** row, **Find passengers**, **Edit trip** and **Cancel trip**.
 
-- **Edit trip:** change **Leave at**, **At <campus> by**, **Seats** and add a **Note for passengers**. The page says how many passengers "will be told and can cancel for free". Editing closes when the trip is no longer scheduled: with a passenger booked, that is 15 minutes before departure (the page then says _This trip can no longer be edited._).
+- **Edit trip:** change **Seats** (never below the seats booked) and the **Note for passengers**, then **Save changes**. **Leave at**, the arrival time and your start or end place are shown but cannot be changed in the app yet; to change them, cancel the trip and publish a new one. With passengers booked, the page says how many "will be told and can cancel for free".
 - **Cancel trip:** the sheet says how many passengers will be told, and whether the cancellation counts as late on your record. If it is late, you must choose a reason (car problem, emergency, illness, schedule change, other) and may add a few words that passengers see. Tap **Cancel trip** to confirm or **Keep my trip**. A cancellation less than 12 hours before departure with passengers booked counts as late.
 
-> **Built on `main`:** both screens. The cancel sheet says passengers "will be notified and fully refunded" today, even though no money moves while the wallet is off (it is an extra, in TEST MODE); read that line as the design's. It may need rewording before release.
+> **Built on `main`:** both screens. **Not built yet:** editing the departure time, the arrival promise or the pin (the server can work out a new time, but no screen sends it), and removing one passenger.
 
 ## 3.5 Navigate
 

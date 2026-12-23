@@ -346,3 +346,47 @@ export function parseTripChangeAcknowledged(answer: unknown): TripChangeAcknowle
     ? { bookingId: parsed.data.booking_id, editSeqSeen: parsed.data.edit_seq_seen }
     : null;
 }
+
+/** The weekly series a driver's trip belongs to (B29), as its owner reads it from the tables. */
+export interface TripSeries {
+  id: string;
+  /** ISO weekdays, 1 = Monday. */
+  weekdays: number[];
+  status: 'active' | 'paused' | 'ended';
+}
+
+const tripSeries = z.object({
+  series: z
+    .object({
+      id: z.uuid(),
+      weekdays: z.array(z.number().int().min(1).max(7)).min(1),
+      status: z.enum(['active', 'paused', 'ended']),
+    })
+    .nullable(),
+});
+
+/** The read's rows: one, whose `series` is null for a one-off trip. No row or another shape is null. */
+export function parseTripSeries(answer: unknown): { series: TripSeries | null } | null {
+  const parsed = z.tuple([tripSeries]).safeParse(answer);
+  return parsed.success ? parsed.data[0] : null;
+}
+
+const seriesEnded = z.object({
+  series_id: z.uuid(),
+  status: z.literal('ended'),
+  cancelled_trip_ids: z.array(z.uuid()),
+  late: z.boolean(),
+  refunded_bookings: count,
+});
+
+export function parseSeriesEnded(answer: unknown): (TripCancelled & { seriesId: string }) | null {
+  const parsed = seriesEnded.safeParse(answer);
+  if (!parsed.success) return null;
+  const d = parsed.data;
+  return {
+    seriesId: d.series_id,
+    tripIds: d.cancelled_trip_ids,
+    late: d.late,
+    refundedBookings: d.refunded_bookings,
+  };
+}
