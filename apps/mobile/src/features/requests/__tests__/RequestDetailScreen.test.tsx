@@ -4,7 +4,7 @@
 // (filled, a little wider); a late risk asks "Accept anyway?" first and sends ack_late_risk true. A pure
 // screen fed by typed props: no server call. Fictitious personas only.
 import { tokens } from '@cousj/design-tokens';
-import { fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
+import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Pressable } from 'react-native';
 import { resetConnection, setConnection } from '../../../lib/connection';
@@ -287,6 +287,17 @@ describe('offline (05 §4.1, S-OFF)', () => {
     expect(button('Accept')).toBeDisabled();
     expect(button('Decline')).toBeDisabled();
     expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
+  });
+
+  it('greys « Accept anyway » when the network goes with the sheet open', async () => {
+    const p = props(NOUR);
+    await renderWithI18n(<RequestDetailScreen {...p} />);
+    await fireEvent.press(button('Accept'));
+    await act(() => setConnection({ offline: true }));
+    expect(button('Accept anyway')).toBeDisabled();
+    expect(button('Cancel')).not.toBeDisabled();
+    await fireEvent.press(button('Accept anyway'));
+    expect(p.onAccept).not.toHaveBeenCalled();
   });
 
   it('says nothing and answers while online', async () => {

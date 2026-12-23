@@ -11,7 +11,14 @@ export function OfflineReason() {
   const { offline } = useConnection();
   if (!offline) return null;
   return (
-    <AppText role="secondary" style={{ alignSelf: 'center', color: theme.colors.onSurfaceVariant }}>
+    <AppText
+      role="secondary"
+      style={{
+        alignSelf: 'center',
+        paddingHorizontal: theme.space['3'],
+        color: theme.colors.onSurfaceVariant,
+      }}
+    >
       {t('offline.needsNetwork')}
     </AppText>
   );

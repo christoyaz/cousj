@@ -344,8 +344,10 @@ export function RequestDetailScreen({
           label: t('request.acceptLate.confirm'),
           icon: 'accept',
           busy: busy === 'accept',
+          disabled: offline,
           onPress: () => onAccept(true),
         }}
+        content={<OfflineReason />}
         cancelLabel={t('common.cancel')}
         onCancel={() => setConfirming(false)}
         testID="accept-anyway"
