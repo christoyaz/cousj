@@ -1,4 +1,4 @@
-# The WAF lane, local (design 01 §7.4; ADR 0025). Its own Compose project: the deployed stack
+# The WAF lane, local (design 01 §7.4; ADR 0026). Its own Compose project: the deployed stack
 # (infra/compose) neither includes nor reads it. Nothing starts without `--profile waf`:
 #   docker compose -f infra/waf/docker-compose.waf.yml --profile waf up -d --build --wait
 # Path: client -> waf (:8080) -> edge (the real Caddyfile, plain HTTP behind a WAF) -> api-gw (a stand-in).

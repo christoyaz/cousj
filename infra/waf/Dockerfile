@@ -1,4 +1,4 @@
-# The test WAF (design 01 §7.4; ADR 0025): a second build of our Caddy with coraza-caddy (OWASP Coraza) and the
+# The test WAF (design 01 §7.4; ADR 0026): a second build of our Caddy with coraza-caddy (OWASP Coraza) and the
 # OWASP Core Rule Set 4.25 LTS. A stand-in for USJ's WAF; never part of production. Every input is pinned: the
 # base images by digest, the module by version (checked against the Go checksum database), the rules by checksum.
 FROM caddy:2.11.9-builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399cad3de5c1c97eeeeb AS build
@@ -11,7 +11,6 @@ ADD --checksum=sha256:1cadbaa1fd9b916d0f55a7645a64912695bbfaa9468700c41e4dae01c9
 RUN mkdir -p /etc/coraza/crs && tar -xzf /tmp/crs.tgz -C /etc/coraza/crs --strip-components=1 && rm /tmp/crs.tgz
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
-COPY coraza.conf cousj-exclusions.conf /etc/coraza/
-# A matched request is logged with its whole URI, and a query can hold a sign-in code or a token (08 §19.1): every
-# line passes through awk, which drops query strings. Caddy stays process 1.
-CMD ["/bin/sh", "-c", "mkfifo /tmp/log && { awk '{ gsub(/\\?[^\"\\\\ ]*(\\\\u[0-9a-fA-F]{4}[^\"\\\\ ]*)*/, \"?redacted\"); print; fflush() }' < /tmp/log & exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile > /tmp/log 2>&1; }"]
+COPY coraza.conf cousj-exclusions.conf redact.awk /etc/coraza/
+# Every line passes through redact.awk before Docker keeps it. Caddy stays process 1.
+CMD ["/bin/sh", "-c", "mkfifo /tmp/log && { awk -f /etc/coraza/redact.awk < /tmp/log & exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile > /tmp/log 2>&1; }"]

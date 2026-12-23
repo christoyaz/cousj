@@ -27,9 +27,9 @@
 	reverse_proxy edge:80
 
 	# The block page the sheet asks of a real WAF (01 §7.4): a JSON answer with a support ID, which the app and
-	# the console read as edge_blocked.
-	handle_errors 403 413 {
+	# the console read as edge_blocked. The ID is the one Coraza logs the request under.
+	handle_errors 400 403 413 {
 		header Content-Type application/json
-		respond `{"code":"edge_blocked","support_id":"{http.request.uuid}"}` {err.status_code}
+		respond `{"code":"edge_blocked","support_id":"{http.transaction_id}"}` {err.status_code}
 	}
 }

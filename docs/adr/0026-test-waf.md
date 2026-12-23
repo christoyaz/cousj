@@ -13,8 +13,8 @@
    profile; the deployed stack does not include it and no host script names it. The design's `waf-*` staging
    hostnames, the weekly job and the runs of the app and console suites through the WAF are later parts.
 4. **Modes:** `DetectionOnly` by default, blocking paranoia 1 and detection paranoia 2; `On` blocks.
-5. **Logs:** matched requests only, without request headers or bodies, and with query strings removed, because a
-   query can hold a sign-in code. A matched rule still quotes the value it matched (08 §16.6).
+5. **Logs:** matched requests only, without request headers or bodies, with query strings removed (a query can
+   hold a sign-in code) and the client address masked. A matched rule still quotes the value it matched (08 §16.6).
 6. **Exclusions:** `infra/waf/cousj-exclusions.conf`, each by host, path, argument and rule ID.
 
 ## Licence and cost
