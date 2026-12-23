@@ -71,6 +71,8 @@ CoUSJ's local sign-in has **one issuer URL** that three parties must all see ide
 nslookup idp.127.0.0.1.sslip.io
 ```
 
+Where `nslookup` is not installed (some Linux machines), use `getent hosts idp.127.0.0.1.sslip.io`.
+
 The answer should contain `127.0.0.1`. If it says the name does not exist, or gives another address, there are two usual causes:
 
 - **No internet, or a blocked DNS service.** `sslip.io` is answered by the public internet; a machine that is offline, or whose network blocks it, cannot resolve it.

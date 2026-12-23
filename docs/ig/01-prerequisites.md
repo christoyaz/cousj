@@ -62,5 +62,12 @@ info  free memory              15.0 GB of 15.7 GB is free
 Read it like this on a Linux machine:
 
 - `repo at C:/dev/cousj` and `.wslconfig present` **always fail off Windows**. Ignore them. The doctor has no Linux mode yet (a gap for B107 to close or to record).
-- `gitleaks` appears twice: the first asks the `PATH` (`gitleaks version`), the second the shared tool folder. `pnpm setup:tools` fills the folder; put the folder's `gitleaks` on your `PATH` for the first line.
+- `gitleaks` appears twice: the first asks the `PATH` (`gitleaks version`), the second the shared tool folder. `pnpm setup:tools` fills the folder; put the folder's `gitleaks` on your `PATH` for the first line:
+
+  ```text
+  export PATH="$HOME/.cache/cousj-tools/gitleaks/8.30.1:$PATH"
+  ```
+
+  Add the line to your shell profile (`~/.bashrc`) to keep it. With `COUSJ_TOOLS_DIR` set, use that folder instead.
+
 - The doctor exits with 1 when any line fails, so on Linux its exit code is not a usable signal today; read the lines.

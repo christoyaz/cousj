@@ -21,7 +21,7 @@ How a developer or evaluator installs CoUSJ and runs it locally, from `git clone
 
 ## Open
 
-- A transcript of a fresh clone that follows chapters 01 to 08 has not been made: it needs a session on a PC (B107). Until then, no chapter's steps are proven by a run unless it says so.
+- Runs on a Linux cloud machine: [a transcript](transcript-linux-cloud-2026-12-23.md) and [a timed dry run](dry-run-2026-12-23.md), both Wed 23 Dec 2026. Chapter 06 (the app), Windows and macOS are not run, and the stranger test of B107 is still to do.
 - The rest of the console sign-in (chapter 07) is written up when it lands.
 
 ## Sign-off
