@@ -1,8 +1,8 @@
 // The Consents page's calls (05 §2: screens call hooks from here, never Supabase), through @cousj/api-client and
 // parsed by @cousj/schemas, each under the 10 s limit of 05 §4.4. M59 reads list_my_consents and withdraws with
 // record_consent (the client's withdrawConsent), at the version the grant named. M60 reads get_data_export,
-// asks the export-my-data function for the file (it waits for the build, so its limit is longer) and opens a
-// fresh signed link in the phone's browser once the link is on this build's own API origin.
+// asks the export-my-data function for the file (it waits for the build, so its limit is longer), and downloads it
+// from a fresh signed link, once that link is on this build's own API origin, for the share sheet.
 import {
   getDataExport,
   listMyConsents,
@@ -20,7 +20,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getApiUrl, getSupabase } from '../../lib/supabase';
 import { EXPORT_POLL_MS, EXPORT_REQUEST_TIMEOUT_MS } from './export-timing';
-import { shareExportFile } from './export-file';
+import { shareExportFile } from '../../lib/export-file';
 import { isOwnApiLink } from './export-link';
 
 export const PRIVACY_TIMEOUT_MS = 10_000;

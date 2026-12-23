@@ -6,7 +6,7 @@
 
 ### Changed
 
-- B43: "Save or share" downloads the data export and opens the share sheet; the app keeps no copy.
+- B43: "Save or share" downloads the data export and opens the share sheet; the copy on the phone is removed once it has been handed over (on Android at the latest at the next start or sign-out).
 
 ## AI-USAGE
 

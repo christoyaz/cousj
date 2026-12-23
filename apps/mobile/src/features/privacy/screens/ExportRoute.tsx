@@ -1,8 +1,8 @@
 // M60's route (05 §3.2 `(account)/privacy/export`; B43): reads get_data_export (queries.ts) and gives the pure
 // ExportScreen its state. Request my data asks the export-my-data function for the file and then reads the export
 // again, whatever came back: an answer that was lost (a 502, a lost connection, a timeout) is settled by that
-// read, so the member never asks twice for one file. Save or share makes a fresh link and opens it in the
-// phone's browser, only when the link is on this build's own API origin (queries.ts); no file and no link is kept.
+// read, so the member never asks twice for one file. Save or share makes a fresh link, downloads the file and opens
+// the share sheet, only when the link is on this build's own API origin (queries.ts); the link is never kept.
 // A refusal says why in a snackbar (05 §4.4's mapped line). A suspended or banned member reaches the page too
 // (05 §3.1).
 import type { DataExportRead, ReadError } from '@cousj/api-client';
@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar } from '../../../ui';
-import { removeExportCopy } from '../export-file';
+import { removeExportCopy } from '../../../lib/export-file';
 import { requestExport, saveExport, useDataExport, type DataExportQuery } from '../queries';
 import { ExportScreen, type ExportState } from './ExportScreen';
 import { usePrivacyBack } from './PrivacyCentreRoute';
@@ -54,12 +54,12 @@ export function ExportRoute() {
   const leaving = useRef(new AbortController());
   const [tick, setTick] = useState(0);
 
-  // A copy left by an app that was closed with the share sheet open (export-file.ts).
+  // A copy left by an app that was closed with the share sheet open (lib/export-file.ts).
   useEffect(removeExportCopy, []);
   useEffect(() => {
     const signal = new AbortController();
     leaving.current = signal;
-    // Back from the browser (or any time away), the export may have moved on (05 M60).
+    // Back from another app (or any time away), the export may have moved on (05 M60).
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void reload();
     });

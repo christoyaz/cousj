@@ -1,10 +1,10 @@
 // M60's route (05 §3.2 `(account)/privacy/export`; B43 part 4b): reads get_data_export (queries.ts), asks for the
-// file with the export-my-data function, and opens a fresh signed link in the phone's browser, only when the link
+// file with the export-my-data function, and downloads a fresh signed link's file for the share sheet, only when the link
 // is on this build's own API origin. A request that gets no answer (a 502, a lost connection, a timeout) is
 // followed by a read, never by a second request. While the export prepares, the page reads it again. The
 // link is never stored or shown. lib/supabase is a fake; the data is fictitious.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState, Linking, type AppStateStatus } from 'react-native';
+import { AppState, Linking, Platform, type AppStateStatus } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { ExportRoute } from '../screens/ExportRoute';
 
@@ -101,7 +101,13 @@ const mockShare = jest.fn<Promise<void>, [string, unknown]>();
 jest.mock('expo-sharing', () => ({
   shareAsync: (uri: string, options: unknown) => mockShare(uri, options),
 }));
-const FILE = 'file:///cache/export/cousj-data.zip';
+const FILE = expect.stringMatching(
+  /^file:\/\/\/cache\/export\/\d+\/cousj-data\.zip$/u,
+) as unknown as string;
+// A file of the cache that is not the export's.
+const OTHER = 'file:///cache/http-cache/a';
+const LEFT = 'file:///cache/export/1/cousj-data.zip';
+const os = Platform.OS;
 
 let open: jest.SpyInstance;
 beforeEach(() => {
@@ -113,14 +119,23 @@ beforeEach(() => {
   mockPush.mockClear();
   open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
   mockFiles.length = 0;
-  mockDownload.mockReset().mockImplementation(() => {
-    mockFiles.push(FILE);
-    return Promise.resolve({ uri: FILE });
+  mockFiles.push(OTHER);
+  mockDownload.mockReset().mockImplementation((_url, to) => {
+    const { uri } = to as { uri: string };
+    mockFiles.push(uri);
+    return Promise.resolve({ uri });
   });
-  mockShare.mockReset().mockResolvedValue(undefined);
+  // The share sheet can only open a file that is there.
+  mockShare
+    .mockReset()
+    .mockImplementation((uri) =>
+      mockFiles.includes(uri) ? Promise.resolve() : Promise.reject(new Error('no such file')),
+    );
+  Platform.OS = 'ios';
 });
 afterEach(() => {
   open.mockRestore();
+  Platform.OS = os;
 });
 
 describe('ExportRoute (M60 wired)', () => {
@@ -148,7 +163,7 @@ describe('ExportRoute (M60 wired)', () => {
       ),
     );
     expect(mockDownload.mock.calls[0]?.[0]).toBe(LINK);
-    await waitFor(() => expect(mockFiles).toEqual([]));
+    await waitFor(() => expect(mockFiles).toEqual([OTHER]));
     // The link itself never leaves the app: no browser, and no share of the link.
     expect(open).not.toHaveBeenCalled();
     expect(mockInvoke).toHaveBeenCalledWith(`export-my-data?export_id=${ID}`, expect.anything());
@@ -181,13 +196,27 @@ describe('ExportRoute (M60 wired)', () => {
     await renderWithI18n(<ExportRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
     expect(await screen.findByText("We couldn't open your file. Try again.")).toBeOnTheScreen();
-    expect(mockFiles).toEqual([]);
+    expect(mockFiles).toEqual([OTHER]);
+  });
+
+  it('on Android keeps the copy for the app that was chosen, until the next visit to the page', async () => {
+    Platform.OS = 'android';
+    mockReads = [readOf('ready')];
+    mockInvoke.mockResolvedValue(ready());
+    const view = await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
+    await waitFor(() => expect(mockShare).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mockFiles).toEqual([OTHER, FILE]);
+    await view.unmount();
+    await renderWithI18n(<ExportRoute />);
+    await waitFor(() => expect(mockFiles).toEqual([OTHER]));
   });
 
   it('removes a copy left by an app that was closed with the share sheet open', async () => {
-    mockFiles.push(FILE);
+    mockFiles.push(LEFT);
     await renderWithI18n(<ExportRoute />);
-    await waitFor(() => expect(mockFiles).toEqual([]));
+    await waitFor(() => expect(mockFiles).toEqual([OTHER]));
   });
 
   it('a refused request says why, in the words of a daily limit', async () => {
@@ -320,8 +349,8 @@ describe('ExportRoute (M60 wired)', () => {
       () =>
         new Promise((resolve) => {
           done = () => {
-            mockFiles.push(FILE);
-            resolve({ uri: FILE });
+            mockFiles.push(LEFT);
+            resolve({ uri: LEFT });
           };
         }),
     );
@@ -329,10 +358,13 @@ describe('ExportRoute (M60 wired)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
     await waitFor(() => expect(mockDownload).toHaveBeenCalled());
     await view.unmount();
+    // The download itself was given the signal that leaving aborts.
+    const options = mockDownload.mock.calls[0]?.[2] as { signal: AbortSignal };
+    expect(options.signal.aborted).toBe(true);
     done();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mockShare).not.toHaveBeenCalled();
-    expect(mockFiles).toEqual([]);
+    expect(mockFiles).toEqual([OTHER]);
   });
 
   it('never downloads once the member has left the page', async () => {
