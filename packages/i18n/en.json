@@ -1,6 +1,7 @@
 {
   "block.body": "You won't see each other's trips, requests or messages.",
   "block.confirm": "Block",
+  "block.done": "{{name}} is blocked.",
   "block.effects.error": "Couldn't check your shared trips.",
   "block.effects.intro": "Your shared upcoming trips will be cancelled with no penalty for either of you:",
   "block.effects.item": "{{when}} · {{label}}",

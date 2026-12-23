@@ -31,11 +31,15 @@ const refused = (code: string) =>
 beforeEach(() => mockRead.mockReset());
 
 describe('useBlockEffects', () => {
-  it('reads the member and gives the shared trips', async () => {
-    mockRead.mockResolvedValue(ok([trip]));
+  it('reads the member and gives the shared trips, loading until the answer comes', async () => {
+    let answer: (value: RpcResult<BlockEffect[]>) => void = () => undefined;
+    mockRead.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const { result } = await renderHook(() => useBlockEffects(MAYA));
     expect(result.current.query.status).toBe('loading');
-    await waitFor(() => expect(result.current.query.status).toBe('ready'));
+    await act(async () => {
+      answer(ok([trip]));
+      await Promise.resolve();
+    });
     expect(mockRead).toHaveBeenCalledWith('client', MAYA, expect.any(AbortSignal));
     expect(result.current.query).toEqual({ status: 'ready', effects: [trip] });
   });
@@ -82,7 +86,7 @@ describe('useBlockEffects', () => {
       signals.push(signal);
       return new Promise(() => undefined);
     });
-    const { rerender } = await renderHook(({ id }) => useBlockEffects(id), {
+    const { rerender } = await renderHook(({ id }: { id: string }) => useBlockEffects(id), {
       initialProps: { id: MAYA },
     });
     await rerender({ id: JAD });

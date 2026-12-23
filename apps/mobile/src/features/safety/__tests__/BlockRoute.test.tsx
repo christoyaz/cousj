@@ -114,7 +114,9 @@ describe('BlockRoute: M63 from the person card', () => {
     });
     await renderWithI18n(<BlockRoute />);
     expect(screen.getByRole('button', { name: 'Block' })).toBeDisabled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: /Couldn't check your shared trips.*Try again/u }),
+    );
     expect(mockRetryEffects).toHaveBeenCalledTimes(1);
   });
 
