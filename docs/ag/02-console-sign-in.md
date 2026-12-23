@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 02); 06 §4; the console page C01; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/router.tsx`, `main.tsx`, `auth/`, `components/Shell.tsx`, `supabase/config.toml`, migrations `b19_console_signin` and `b19_require_staff_sso`.
 
-**Draft status. Sign-in is not finished, and nobody has completed one.** The sign-in page (`/login`), the return page (`/auth/callback`) and the "No access" page (`/no-access`) are built. The second-factor page is not. The server side of the rules is built.
+**Draft status. Sign-in is not finished, and it has been run only on a local stack with a demo staff account.** The sign-in page (`/login`), the return page (`/auth/callback`), the "No access" page (`/no-access`) and the second-factor page (`/mfa`) are built. The server side of the rules is built.
 
 ## Not built yet
 

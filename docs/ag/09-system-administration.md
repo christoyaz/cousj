@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 09); 06 §5.7, §9.6, §9.11; RB-MFA-RESET; the configuration reference (CR); the deletion-requests runbook (08 §20); index OQ-EB-21; DG 05; 01 §8.4.1. Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `infra/scripts/bootstrap-admin.sh`, `deploy.sh`, `apps/console/src/pages/staff/`, `apps/mobile/src/features/privacy/`, migrations `b03c_audit_log`, `b09_identity_roles_hooks`, `audit_lows`, `b43_*`; `docs/runbooks/README.md`.
 
-**Draft status.** Written from the code. No step here has been run on a host for this chapter (UNVERIFIED). Console sign-in is not finished (chapter 02: no second-factor page), so the console steps cannot be used yet.
+**Draft status.** Written from the code. No step here has been run on a host for this chapter (UNVERIFIED). Console sign-in is not finished and has been run only on a local stack (chapter 02), so the console steps have not been used on a server.
 
 ## (a) The first admin, and break-glass
 
@@ -35,7 +35,7 @@ Both need a sign-in less than 10 minutes old (by default). You cannot change you
 
 ## (c) A lost authenticator
 
-There is no self-service reset, and the runbook **RB-MFA-RESET is not written yet**. The plan: STI deletes the person's factor with database access, records `mfa.reset` with the ticket number as the reason, and the person enrols again. Two gaps today: there is no enrolment page (chapter 02), and `mfa.reset` is not in the audit log's list of actions, so the normal audit function would refuse it.
+There is no self-service reset, and the runbook **RB-MFA-RESET is not written yet**. The plan: STI deletes the person's factor with database access, records `mfa.reset` with the ticket number as the reason, and the person enrols again. One gap today: `mfa.reset` is not in the audit log's list of actions, so the normal audit function would refuse it.
 
 ## (d) Settings and flags
 
