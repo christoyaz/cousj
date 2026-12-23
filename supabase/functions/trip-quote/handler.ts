@@ -538,6 +538,8 @@ export function tripQuoteHandler(
     );
     // The read answers only ids it was asked about, once each.
     if (ctx.trips.some((t) => !input.tripIds.includes(t.trip_id))) throw new Fault('refine ids');
+    // and only trips of the asked direction (the read filters on it; a mismatch is a fault, not an answer)
+    if (ctx.trips.some((t) => t.direction !== input.direction)) throw new Fault('refine direction');
     // 04 §2.3: over its budget the search keeps its own estimates, as if OSRM were down.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const over = new Promise<RefineResult>((resolve) => {

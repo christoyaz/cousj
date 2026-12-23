@@ -1579,6 +1579,7 @@ Deno.test(
       [refineBody({ trip_ids: [TRIP, TRIP.toUpperCase()] }), 'trip_ids', 'distinct'],
       [refineBody({ trip_ids: undefined }), 'trip_ids', 'one_to_ten'],
       [refineBody({ point: { lat: 91, lng: 35.5 } }), 'pin', 'lat_lng'],
+      [refineBody({ point: { lat: 33.9, lng: 181 } }), 'pin', 'lat_lng'],
       [refineBody({ point: { lat: 33.9, lng: 35.5, alt: 1 } }), 'pin', 'lat_lng'],
       [refineBody({ direction: 'sideways' }), 'direction', 'one_of'],
       [refineBody({ campus_id: 'x' }), 'campus_id', 'uuid'],
@@ -1734,8 +1735,17 @@ Deno.test('the real OSRM client, through the handler, with a fake /table answer'
 Deno.test(
   "refine asks both calls for the body's direction, and rounds to the setting's bucket",
   async () => {
-    const from = await runRefine(refineBody({ direction: 'from_campus' }));
+    const fromCtx = {
+      ...REFINE_CTX,
+      trips: [{ ...REFINE_CTX.trips[0]!, direction: 'from_campus' }],
+    };
+    const from = await runRefine(
+      refineBody({ direction: 'from_campus' }),
+      fakeApi({ refineCtx: Response.json(fromCtx) }),
+    );
     assert.equal(from.response.status, 200);
+    // a trip of the other direction than asked is a fault, never an answer
+    assert.equal((await runRefine(refineBody({ direction: 'from_campus' }))).response.status, 500);
     assert.equal(from.calls[0]!.body.p_direction, 'from_campus');
     assert.equal(from.calls[1]!.body.p_direction, 'from_campus');
     // the detour here is 300 s: a 600 s bucket makes it 600 s, 10 minutes
