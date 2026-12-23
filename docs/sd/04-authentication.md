@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (chapter 4); 08 §5. Written at: B51 (core), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 ## Identity provider
 
@@ -59,7 +59,7 @@ Tests: `supabase/tests/hooks/`, `tools/keycloak/hooks.int.test.ts`. The allow-li
 3. The callback is read for `code` or `error` only (`packages/schemas/src/auth-callback.ts`); a wrong verifier is refused.
 4. A refused account gets one generic message with no reason.
 
-Redirect addresses are exact values with a different scheme per build. Claimed HTTPS links on a USJ domain are a production step that is not built. The console uses the same PKCE flow (`apps/console/src/auth/AuthProvider.tsx`), but its sign-in, callback, second-factor and no-access **pages are not built** (step B19).
+Redirect addresses are exact values with a different scheme per build. Claimed HTTPS links on a USJ domain are a production step that is not built. The console uses the same PKCE flow (`apps/console/src/auth/AuthProvider.tsx`), with a `/login` page and an `/auth/callback` page that takes the code out of the address bar, exchanges it once and clears the verifiers whatever happens (tests beside the pages in `apps/console/src/pages/`). The second-factor and no-access **pages are not built** (step B19).
 
 ## Tokens on the device
 
@@ -90,7 +90,7 @@ These are proven by unit tests. No inspection of a real device is recorded.
 
 Sensitive staff actions (granting or removing roles, bans and lifting them, wallet and `auth.*` settings) need a sign-in of the current session that is at most 10 minutes old (`private.assert_recent_sso`). The check measures the time of the last identity-provider sign-in. Forcing the provider to ask for the password again is **not built** (step B19), and member step-up before account deletion or withdrawal waits for those features.
 
-Staff also need a second factor: the server requires an `aal2` session unless the database owner turns the setting off. The enrolment page is not built.
+Staff also need a second factor: the server requires an `aal2` session unless the database owner turns the setting off. No page to enrol or check it is built, so while the setting is on, staff cannot finish signing in through the console.
 
 ## Leavers
 
@@ -107,4 +107,4 @@ When USJ disables an account, the identity provider refuses the next sign-in; th
 | E-mail changed                       | Account keyed on tenant and object id                              |
 | New app registration in production   | Would lock members out: keep the client id, rotate only the secret |
 
-TODO(docs): console sign-in pages, MFA enrolment and timeouts, B19; a real Entra sign-in once STI registers the app.
+TODO(docs): console MFA enrolment, no-access page and timeouts, B19; a real Entra sign-in once STI registers the app.

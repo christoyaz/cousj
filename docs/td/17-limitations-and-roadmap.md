@@ -1,6 +1,6 @@
 # 17 · Known limitations and roadmap
 
-> Sources: APP-CONCEPT §5 (later versions) and §6 (constraints), `docs/sd/known-issues.md`. Written at: B105 (complete), with the extras not shipped taken from B98's feature-freeze record. Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Sources: APP-CONCEPT §5 (later versions) and §6 (constraints), `docs/sd/known-issues.md`. Written at: B105 (complete), with the extras not shipped taken from B98's feature-freeze record. Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 State of main on 23 Dec 2026. Step statuses in [steps.md](../steps.md) lag behind the code, so this list was checked against the code.
 
@@ -19,16 +19,16 @@ State of main on 23 Dec 2026. Step statuses in [steps.md](../steps.md) lag behin
 
 ## Not finished in version 1
 
-| Area               | State                                                                                                                                                                 |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| USJ sign-in        | Keycloak stands in; no Entra registration has been made or tested                                                                                                     |
-| Account deletion   | Not built yet (B43): data export and retention jobs exist, deletion does not; no replay after a restore                                                               |
-| Console            | sign-in pages not all landed (B19); no campuses, places, holidays, audit or jobs page                                                                                 |
-| Routing on staging | the route server is not in the staging compose (B15)                                                                                                                  |
-| Extras X1 to X7    | designed, behind flags, not enabled ([chapter 11](11-extras.md))                                                                                                      |
-| Testing            | Maestro flows not yet run on a device; no iOS result; no load test (B101); no penetration test (B99); no accessibility results table (B102); no usability test (B103) |
-| Operations         | no recorded backup or restore drill on the host; runbooks of B100 not written                                                                                         |
-| Documentation      | generated catalogues (settings, RPC, notifications, licences, RCM) not built; [rcm.yaml](../rcm.yaml) statuses lag                                                    |
+| Area               | State                                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| USJ sign-in        | Keycloak stands in; no Entra registration has been made or tested                                                                                                               |
+| Account deletion   | Not built yet (B43): data export and retention jobs exist, deletion does not; no replay after a restore. Behaviour decided 23 Dec ([note](../notes/student-decisions-23dec.md)) |
+| Console            | sign-in stops before MFA and no-access pages; no sign-out or timeouts (B19); no campuses, places, holidays, audit or jobs page                                                  |
+| Routing on staging | the route server is in the compose file but off; its graph is not sent to the host (B15)                                                                                        |
+| Extras X1 to X7    | designed, behind flags, not enabled ([chapter 11](11-extras.md))                                                                                                                |
+| Testing            | Maestro flows not yet run on a device; no iOS result; no load test (B101); no penetration test (B99); no accessibility results table (B102); no usability test (B103)           |
+| Operations         | no recorded backup or restore drill on the host; runbooks of B100 not written                                                                                                   |
+| Documentation      | generated catalogues (settings, RPC, notifications, licences, RCM) not built; [rcm.yaml](../rcm.yaml) statuses lag                                                              |
 
 ## Accepted risks and open issues
 

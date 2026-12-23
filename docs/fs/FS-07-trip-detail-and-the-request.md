@@ -30,7 +30,7 @@
 
 Main flow (M26, M27; `apps/mobile/src/features/trip/`):
 
-1. The trip page shows the driver, times, seats, note and the stops by area only.
+1. The trip page shows the driver, times, seats, note and the stops by area only. For a repeating trip the driver card also says which weekdays the driver makes it (FS-05).
 2. "Request a seat" sends the pickup (or drop-off) point, its label and an optional note (`create_ride_request`).
 3. The driver is notified (`request.created`). The passenger sees the request on the trip page and in Requests.
 

@@ -1,6 +1,6 @@
 # 02 · Architecture
 
-> Sources: design 01 §2–§4, design 08 §3. Written at: B22 (v1, at the G-F gate), B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Sources: design 01 §2–§4, design 08 §3. Written at: B22 (v1, at the G-F gate), B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 ## Components
 
@@ -50,7 +50,7 @@ Edge Functions on main:
 | `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                        |
 | `ops-health`                       | Health summary for the watchdog, behind a token                           |
 
-`supabase/functions/eta-live` holds planning code only, with no entry point (live ETAs: step B38b). OSRM is designed as a private container, but the compose files do not run it yet (step B15); `infra/compose/docker-compose.dev.yml` has a placeholder.
+`supabase/functions/eta-live` holds planning code only, with no entry point (live ETAs: step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which no host turns on yet (step B15; [chapter 09](09-matching-maps-routing.md)).
 
 ## Communication matrix
 

@@ -2,13 +2,13 @@
 
 > Sources: 08 §24 (chapter 0); 08 §2 (the brief → control matrix, ⚙ by `tools/docs/brief-trace.ts`, 09 §9.3). Written at: B51 (core), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 ## What this dossier covers
 
 CoUSJ is a closed carpool app for the USJ community, built for the USJ student competition. It has an Expo mobile app (`apps/mobile`), a staff web console (`apps/console`) and a self-hosted Supabase backend (`supabase/`, `infra/`). Every account and record in development, tests and demonstrations is fictitious.
 
-| Item       | State on main at 23cf21d                                                                                                              |
+| Item       | State on main at 4976485                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Release    | None. This is a draft against `main`, not against a tagged version                                                                    |
 | Local, CI  | Built: Supabase stack with Keycloak standing in for USJ's Microsoft sign-in                                                           |
@@ -29,7 +29,7 @@ The control behind each identifier is designed in [design 08 §2](../design/08-s
 | BR-01.3     | Re-check at every token              | Built     | `supabase/tests/hooks/06-hook-custom-access-token.test.sql`                                                                                                                                    |
 | BR-01.4     | System browser and PKCE              | Built     | `apps/mobile/src/features/auth/sign-in.ts`; the wrong-verifier test in `gotrue.int.test.ts`. Not checked on a device here                                                                      |
 | BR-01.5     | Identity keyed on tenant and object  | Built     | `private.identity_links`; hook tests                                                                                                                                                           |
-| BR-01.6     | Session rules                        | Partly    | 1 h tokens, rotation, 30-day limit. No "sign out everywhere"; suspension and ban do not end sessions; account deletion is not built                                                            |
+| BR-01.6     | Session rules                        | Partly    | 1 h tokens, rotation, 30-day limit. No "sign out everywhere"; suspension and ban do not end sessions; account deletion is not built (behaviour decided 23 Dec)                                 |
 | BR-02.1     | No anonymous access                  | Partly    | Grants and RLS tested (`supabase/tests/database/09-member-places.test.sql`). The design's "GraphQL disabled" is not applied ([chapter 5](05-authorization.md))                                 |
 | BR-02.2     | Rights by role                       | Built     | `user_roles`, `private.require_staff`                                                                                                                                                          |
 | BR-02.3–2.5 | Object, field and function checks    | Built     | `security/rls-matrix.yaml`, `security/rpc-matrix.yaml`, generated pgTAP                                                                                                                        |

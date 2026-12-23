@@ -32,7 +32,7 @@ Main flow (M11, M22, M23; `apps/mobile/src/features/find/`):
 
 1. On "Where to?" the passenger picks direction, campus, point (recent campuses and places are offered), day and time (arrive by, or leave at).
 2. `search_trips` returns ranked trips, each with the driver's full name and Verified mark, seats left, the route with booked passengers' areas cut out, and the series weekdays.
-3. Opening a result shows the trip page from the result's data (FS-07).
+3. Opening a result shows the trip page from the result's data (FS-07), with the weekdays of a repeating trip on the driver card. Any signed-in member who finds the trip can see them.
 
 Alternative flows:
 

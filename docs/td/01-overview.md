@@ -1,6 +1,6 @@
 # 01 · Overview
 
-> Sources: APP-CONCEPT §1, §3. Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Sources: APP-CONCEPT §1, §3. Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 ## Purpose
 
@@ -55,18 +55,18 @@ Member roles are not shown to other members.
 
 ## Not built, or not proven
 
-| Item                                                                             | State                                                                                                               |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Console sign-in and MFA pages                                                    | Not built yet (step B19). The database checks and an auth provider exist; the router has no login or callback route |
-| Routing server (OSRM)                                                            | Not deployed (step B15). Quotes fall back to a straight-line estimate                                               |
-| Weekly seat bookings ("every Monday")                                            | Not built yet (step B37)                                                                                            |
-| Stopping or pausing a repeating trip by its driver                               | No member RPC does it on main; only one date can be cancelled (B29, B37)                                            |
-| Account deletion                                                                 | Not built yet (step B43)                                                                                            |
-| Retention of chats, positions, history, notifications, moderation and audit rows | Not built yet (step B43). See [04](04-data-model.md#retention)                                                      |
-| Push on a real device                                                            | Credentials and phone check not done (step B13c)                                                                    |
-| Extras (ratings, vehicles and fuel pricing, traffic provider, wallet, Impact)    | Not built. See [11 · The extras](11-extras.md)                                                                      |
-| Microsoft Entra sign-in                                                          | No test directory exists; Keycloak stands in (decisions log, Thu 17 Dec 2026)                                       |
-| iOS and full device runs                                                         | The Maestro flows have been written but not run on a device (`docs/notes/maestro-flows-part-1.md` to `-3.md`)       |
-| Production at USJ, store publication                                             | Not built; the university's IT department would deploy it                                                           |
+| Item                                                                             | State                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Console sign-in and MFA                                                          | Partly (step B19): the `/login` and `/auth/callback` pages are on main; the MFA and no-access pages, sign-out and the timeouts are not. See [07](07-identity-and-access.md#console-sign-in) |
+| Routing server (OSRM)                                                            | Partly (step B15): compose service and graph build tool on main, not running on any host. Quotes there fall back to a straight-line estimate                                                |
+| Weekly seat bookings ("every Monday")                                            | Not built yet (step B37)                                                                                                                                                                    |
+| Stopping or pausing a repeating trip by its driver                               | No member RPC does it on main; only one date can be cancelled (B29, B37)                                                                                                                    |
+| Account deletion                                                                 | Not built yet (step B43). The behaviour was decided on 23 Dec ([note](../notes/student-decisions-23dec.md))                                                                                 |
+| Retention of chats, positions, history, notifications, moderation and audit rows | Not built yet (step B43). See [04](04-data-model.md#retention)                                                                                                                              |
+| Push on a real device                                                            | Credentials and phone check not done (step B13c)                                                                                                                                            |
+| Extras (ratings, vehicles and fuel pricing, traffic provider, wallet, Impact)    | Not built. See [11 · The extras](11-extras.md)                                                                                                                                              |
+| Microsoft Entra sign-in                                                          | No test directory exists; Keycloak stands in (decisions log, Thu 17 Dec 2026)                                                                                                               |
+| iOS and full device runs                                                         | The Maestro flows have been written but not run on a device (`docs/notes/maestro-flows-part-1.md` to `-3.md`)                                                                               |
+| Production at USJ, store publication                                             | Not built; the university's IT department would deploy it                                                                                                                                   |
 
 [17 · Known limitations and roadmap](17-limitations-and-roadmap.md) holds the roadmap.

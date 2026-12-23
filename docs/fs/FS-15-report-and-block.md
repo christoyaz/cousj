@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at 23cf21d.
+Drafted Wed 23 Dec 2026 from main at 4976485.
 
 - A signed-in member who is not being deleted can report; blocking needs an active account.
 - The other member must be someone the caller has met: a ride request or a conversation between the two. A banned or deleting member is out.

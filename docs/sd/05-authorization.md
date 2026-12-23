@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (chapter 5); 08 §6, §7; `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` (⚙ by `security/rls-gen.ts --docs`, 09 §9.3). Written at: B51 (core), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 ## Roles and states
 

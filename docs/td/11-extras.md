@@ -1,6 +1,6 @@
 # 11 · The extras
 
-> Sources: the extras' designs (X1–X7, listed in 09 §10.8). Written at: each extra's mini-gate, which checks its TD section (B60, B67, B73, B77, B80, B88, B97), B105 (complete). Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Sources: the extras' designs (X1–X7, listed in 09 §10.8). Written at: each extra's mini-gate, which checks its TD section (B60, B67, B73, B77, B80, B88, B97), B105 (complete). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 The brief is met by the core. The extras are planned after the core quality gate, one at a time, each behind its own `features.*` flag, which stays off until the extra's mini-gate passes (design 09 §10.8). **On main today no extra is shipped.** Each one below is _designed, behind a flag, not enabled_.
 

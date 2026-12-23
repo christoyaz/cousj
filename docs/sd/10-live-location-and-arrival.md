@@ -1,7 +1,7 @@
 # 10 · Live location and arrival
 
 > Sources: 08 §24 (chapter 10); 08 §8, §12.3, §20.12. Written at: B51 (core), B106 (complete).
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 While driving a trip, the driver's position is shown to the booked passengers. It is sent live and never stored. This is a condition of offering rides; a passenger never shares their own position. The design is [08 §8](../design/08-security-privacy.md).
 

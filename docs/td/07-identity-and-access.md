@@ -1,7 +1,7 @@
 # 07 · Identity and access
 
 > Sources: design 08 §5–§6, design 01 §8. Written at: B51 (core), B105 (complete).
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 ## Identity providers
 
@@ -55,8 +55,15 @@ Staff roles are `moderator` and `admin` (admin includes moderator), in `public.u
 
 ## Console sign-in
 
-The server side is built (`require_staff`, `admin_whoami`, `admin_session_start`), and the console has its sign-in provider (`apps/console/src/auth/AuthProvider.tsx`). **Not built yet (step B19):** the `/login`, callback, MFA and no-access pages, sign-out in the shell and the session timeouts. No page calls the provider's sign-in, so a person cannot sign in to the console from its screens. MFA enrolment is off in the local configuration (`supabase/config.toml`, `[auth.mfa.totp]`).
+The server side is built (`require_staff`, `admin_whoami`, `admin_session_start`), and so are the sign-in provider (`apps/console/src/auth/AuthProvider.tsx`) and two pages outside the shell:
 
-TODO(docs): the console sign-in and MFA enrolment as built, B19.
+| Page                                                          | What it does                                                                                                                                                                                   |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/login` (`pages/login/LoginPage.tsx`)                        | one "Sign in with your USJ account" button; the provider comes from `get_public_config()`; `?reason=` shows one of four fixed sentences                                                        |
+| `/auth/callback` (`pages/auth-callback/AuthCallbackPage.tsx`) | removes the code from the address bar, exchanges it once, clears the PKCE verifiers, then goes to the Overview, `/no-access` or `/mfa`; a caller without staff access is signed out of the tab |
 
-Account deletion is **not built yet** (step B43): the `deleting` state is enforced, but no member call requests it.
+**Not built yet (step B19):** the `/mfa` and `/no-access` pages, so both of those destinations show "Page not found"; a route guard; sign-out and the staff name in the shell; the session timeouts. A second factor is required by default and no page can enrol or check one, so a staff member cannot finish signing in through the console unless the database setting `app.staff_mfa_required` is `off`. MFA enrolment is also off in the local configuration (`supabase/config.toml`, `[auth.mfa.totp]`). The pages have component tests; no sign-in from a browser against a running stack is recorded.
+
+TODO(docs): the MFA enrolment, no-access page and timeouts as built, B19.
+
+Account deletion is **not built yet** (step B43): the `deleting` state is enforced, but no member call requests it. Decided by the project owner on Wed 23 Dec 2026, **not built** (B43): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions of 23 Dec](../notes/student-decisions-23dec.md)).

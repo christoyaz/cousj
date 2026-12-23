@@ -1,6 +1,6 @@
 # 04 · Data model
 
-> Sources: design 01 §3.2, design 02, generated (the ERD and the table catalogue, 09 §9.3). Written at: B16 (the roles and schemas, read from the vendored init scripts, 01 §3.2), B51 (core, with the PostgreSQL requirements), B105 (complete); a PR that changes the model updates it (09 §3.6). Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Sources: design 01 §3.2, design 02, generated (the ERD and the table catalogue, 09 §9.3). Written at: B16 (the roles and schemas, read from the vendored init scripts, 01 §3.2), B51 (core, with the PostgreSQL requirements), B105 (complete); a PR that changes the model updates it (09 §3.6). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 ## PostgreSQL requirements
 
@@ -92,6 +92,8 @@ The design's schedule is [02 §10.1](../design/02-data-model.md). On main, the n
 | SSO records of ended sessions | Deleted                                                                                                     |
 | Rate-limit counters           | 48 hours after their window                                                                                 |
 | Idempotency keys              | After 7 days                                                                                                |
+
+Records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows). Account deletion is also not built. Decided by the project owner on Wed 23 Dec 2026, **not built** (B43): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions of 23 Dec](../notes/student-decisions-23dec.md)).
 
 **Not built yet (step B43):** purging chats 30 days after a trip, clearing pins and route lines, deleting old requests, live sessions and arrival events, removing names from history after 12 months, and purging notifications, moderation, reliability and audit rows. Conversations already carry `purge_after`, but no job deletes them.
 

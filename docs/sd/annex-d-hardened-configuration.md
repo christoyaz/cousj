@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (annexes). Written at: B106 (every chapter and annex; `BUILD-STEPS.md` B106).
 >
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 The settings **as written in the repository**. They were not exported from a running server, so this is the intended configuration of the staging host, not a proof of its state. No production configuration exists. Secret values are never in the repository.
 

@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (chapter 3); 08 §4. Written at: B51 (core), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 ## Method
 
@@ -46,7 +46,7 @@ A curious member; a harasser or stalker who is a member; a member who automates 
 | --------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | AC-01                 | Working out where someone lives                          | Signed-in members only; stops shown as areas without names before acceptance; no past trips; blocks      | Coordinates are not coarsened after 30 days; the departure pin is shown exactly |
 | AC-02                 | Bulk collection by automated search                      | Scoped search, 20 results, 10-minute and daily limits                                                    | No daily volume flag for moderators                                             |
-| AC-03                 | Following one person's commute                           | Block, report, sanctions                                                                                 | A search row shows the weekdays a trip repeats                                  |
+| AC-03                 | Following one person's commute                           | Block, report, sanctions                                                                                 | A signed-in member who finds the trip in search sees the weekdays it repeats    |
 | AC-04                 | Unwanted contact through requests                        | Daily and pending caps, note length, block and report                                                    |                                                                                 |
 | AC-05                 | Spam invites or requests                                 | Caps and expiry jobs                                                                                     |                                                                                 |
 | AC-06                 | Chat harassment                                          | Chat only after acceptance; read-only later; block; report with a frozen copy; message limits; word list | The word list ships empty; old messages are hidden, not deleted                 |

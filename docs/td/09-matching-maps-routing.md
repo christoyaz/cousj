@@ -1,9 +1,9 @@
 # 09 · Matching, maps, routing, ETAs and Navigate
 
 > Sources: design 04. Written at: B51 (core), B105 (complete).
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
-The design is [design 04](../design/04-matching-maps-pricing.md). The largest difference today: **no routing engine runs anywhere.** `infra/compose/docker-compose.dev.yml` has a placeholder for OSRM, the production compose file has no OSRM service, and `infra/osrm/` holds only a README. So `trip-quote` takes its fallback and every route is a straight-line estimate (step B15).
+The design is [design 04](../design/04-matching-maps-pricing.md). The largest difference today: **no deployed host runs a routing engine.** The code, a graph build tool and a compose service are on main ([ADR 0024](../adr/0024-routing-engine-image.md)), but `OSRM_URL` is empty in `infra/compose/staging.plain.env`, so there `trip-quote` takes its fallback and every route is a straight-line estimate (step B15).
 
 ## Areas and campuses
 
@@ -20,7 +20,19 @@ A trip has one campus and one direction (`to_campus` or `from_campus`). Campuses
 | Quote storage    | `svc.store_route_quote`; a client never sends a route, price or time it computed                                                                                             |
 | Route cache      | `private.route_cache`, `svc.store_route`, `svc.read_route` exist; no function calls them yet                                                                                 |
 
-Not built yet (step B15): the OSRM graph build and service, golden routes, the `route-retry` job. Not built yet (step B38b): live ETAs and `eta-live`.
+The routing engine, as on main:
+
+| Part        | State                                                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Image       | `osrm-backend` v26.9.0-debian, pinned by digest (`infra/compose/images.lock`)                                                                                                      |
+| Graph build | `pnpm osrm:build` (`tools/osrm/build.ts`, tests in `build.test.ts`): Geofabrik's Lebanon extract, MD5 check, extract, partition and customise, a trial load, then `.osrm/current/` |
+| Service     | `osrm` in both compose files, behind the `routing` profile; no published port; warnings only in its log                                                                            |
+| Local use   | optional: `pnpm dev:routing` after the build, with `OSRM_URL=http://osrm:5000` in `supabase/functions/.env`                                                                        |
+| Callers     | `trip-quote`, and the liveness probe of `ops-health`                                                                                                                               |
+
+Not built yet (step B15): `deploy.sh` and the workflows neither build nor send the graph nor turn the profile on; no dated graph folders or monthly refresh; no golden routes; no `route-retry` job. The container has not run yet, nor has the real Lebanon build ([ADR 0024](../adr/0024-routing-engine-image.md), "What is not proven"). CI does not run OSRM.
+
+Not built yet (step B38b): live ETAs and `eta-live`.
 
 ## Search and ranking
 
@@ -59,4 +71,4 @@ CoUSJ builds no turn-by-turn navigation. `apps/mobile/src/features/trip/navigate
 
 Only coordinates (5 decimals) leave the phone, never a label or a name. The stops come from `get_navigation_stops`, for the driver only. The preferred app is remembered on the phone.
 
-TODO(docs): OSRM sizing, data refresh and golden route results, B15.
+TODO(docs): OSRM sizing, data refresh, golden route results and the first run on a host, B15.

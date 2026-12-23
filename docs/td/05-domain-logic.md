@@ -1,6 +1,6 @@
 # 05 · Domain logic
 
-> Sources: design 03. Written at: B51 (core), B105 (complete); a PR that changes a state updates its state-machine section (09 §3.6). Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Sources: design 03. Written at: B51 (core), B105 (complete); a PR that changes a state updates its state-machine section (09 §3.6). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 The rules live in PostgreSQL functions; the app only asks. The design is [03](../design/03-domain-logic.md). This chapter describes what the migrations do.
 

@@ -32,7 +32,7 @@ Main flow:
 1. On M16 the driver switches "repeat" on. The app sends one weekday (that of the chosen day), the departure time, the latest arrival time (to campus), the start date, no end date.
 2. `publish_trip` creates a series and at once creates the dates inside the horizon.
 3. The job `materialise-series` (hourly, at minute 5) creates each later date as it enters the horizon and tells the driver in the inbox (`trip.materialised`).
-4. The server sends the series' weekdays (`series_weekdays`) to a booked passenger, a requester and search results. The app does not show them yet.
+4. The server sends the series' weekdays (`series_weekdays`) to a booked passenger, a requester and search results. The driver card of the trip page shows them: "Drives this trip every Monday", or the days as "Mon · Wed · Fri" (`PassengerTrip.tsx`). The result cards and the person card opened from a name do not.
 
 Alternative flows:
 

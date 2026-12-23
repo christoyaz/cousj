@@ -1,7 +1,7 @@
 # 08 · Application security
 
 > Sources: 08 §24 (chapter 8); 08 §14, §15. Written at: B51 (core), B106 (complete).
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 Every state change goes through a database function that checks the caller and its arguments; clients have no direct write access to tables ([chapter 5](05-authorization.md)). The design is [08 §14–§15](../design/08-security-privacy.md).
 
@@ -37,7 +37,7 @@ TODO(docs): the SQL-injection test results (B99).
 - No Edge Function fetches an address supplied by a member.
 - The routing call goes through `safeFetch` (`packages/net/src/safe-fetch.ts`): an allow-list of origins, plain HTTP only for internal names, no redirects, a 5 s time-out, a 1 MiB cap and a content-type check (`safe-fetch.test.ts`).
 - The other outbound calls (Expo Push, the project's own API and Storage) use `fetch` with a time-out to addresses taken from server configuration, not through `safeFetch`. The design's Semgrep rule that would forbid a raw `fetch` (08 §15.5) is not written.
-- The routing engine (OSRM) is not yet part of the deployed stack.
+- The routing engine (OSRM) has a compose service behind an off profile, with no published port; it runs on no host yet and its container is untested ([ADR 0024](../adr/0024-routing-engine-image.md)).
 
 ## Errors
 

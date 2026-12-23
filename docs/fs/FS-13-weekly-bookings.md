@@ -29,7 +29,7 @@ TODO(docs): preconditions of a weekly booking, B37
 
 <!-- hand:flows -->
 
-Not built yet (step B37). A passenger books each date of a repeating trip on its own (FS-07). `create_ride_request` with scope `weekly` answers `invalid_input` (`not_available`), and the cancel RPCs refuse the scope `weekly` the same way. The server sends the weekdays of a series, and the app does not show them yet (FS-05).
+Not built yet (step B37). A passenger books each date of a repeating trip on its own (FS-07). `create_ride_request` with scope `weekly` answers `invalid_input` (`not_available`), and the cancel RPCs refuse the scope `weekly` the same way. The trip page shows the weekdays of a series (FS-05).
 
 TODO(docs): request, renewal, pause and end flows, B37
 

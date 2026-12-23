@@ -1,6 +1,6 @@
 # 12 · Settings and administration
 
-> Sources: design 03 §1.6, design 06 §11; generated (the settings reference, 09 §9.3). Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Sources: design 03 §1.6, design 06 §11; generated (the settings reference, 09 §9.3). Written at: B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 ## The settings registry
 
@@ -54,7 +54,7 @@ TODO(docs): link the generated settings reference once its generator exists (B10
 | Rules        | `/rules`    | admin edits, moderator reads | cancellation, no-show, late-arrival, contest, request, invitation and matching rules ([`groups.ts`](../../apps/console/src/pages/settings/groups.ts)) |
 | App settings | `/settings` | admin only                   | everything else                                                                                                                                       |
 
-Other administration pages built today: overview, reports, contests, members and their sanctions, staff roles ([`router.tsx`](../../apps/console/src/router.tsx)). The console's sign-in pages (step B19) are not all on main: see [chapter 10](10-mobile-app-and-console.md).
+Other administration pages built today: overview, reports, contests, members and their sanctions, staff roles ([`router.tsx`](../../apps/console/src/router.tsx)). The console's sign-in is only partly built (step B19): see [chapter 07](07-identity-and-access.md#console-sign-in).
 
 Not built yet in the console: campuses and places (their database functions exist, step C07), the holiday calendar (B44), an audit-log page and a jobs page.
 

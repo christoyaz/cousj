@@ -1,7 +1,7 @@
 # 06 · Personal data protection
 
 > Sources: 08 §24 (chapter 6); 08 §20, §20.14; `docs/data-inventory.yaml` (⚙ by `tools/docs/inventory.ts`, 09 §9.3). Written at: B51 (core), B106 (USJ's policies, the processors for the DPO, the WAF-log row, the Law 81/2018 re-check; complete).
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 This chapter is not legal advice. It gives USJ's legal service what it needs to decide. The design is [08 §20](../design/08-security-privacy.md); this chapter says what the code does today.
 
@@ -20,7 +20,7 @@ In the competition build no real personal data is processed, so no controller du
 | 90 retention                        | Partly built (see "Retention").                                                                                                                                                                                      |
 | 93 security                         | This dossier.                                                                                                                                                                                                        |
 | 94(7) consent                       | Versioned, append-only consent records (below). Whether this exempts from declaration is for USJ's counsel.                                                                                                          |
-| 95, 96 declaration                  | Pre-filled draft: [Annex C](annex-c-law-81-declaration.md).                                                                                                                                                          |
+| 95, 96 declaration                  | Not written yet: [Annex C](annex-c-law-81-declaration.md) is a placeholder.                                                                                                                                          |
 | 99, 100 access and copy             | Built: the data export, with the staff reads of the member's data.                                                                                                                                                   |
 | 101 correction and erasure          | Profile edit is built. Erasure is not built (B43), so the 10-day period is not met by the software.                                                                                                                  |
 
@@ -62,17 +62,17 @@ Date of birth, national ID, licence or insurance documents or numbers (attestati
 
 `private.job_privacy_retention` runs nightly at 00:15 UTC (migration `20261222230000_b43_privacy_retention.sql`).
 
-| Data                                                   | Period                                                                 | State                                                                      |
-| ------------------------------------------------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Data exports                                           | File 24 h (removed hourly by `export-sweep`); row 30 days after expiry | Built (`78-privacy-retention.test.sql`)                                    |
-| Rate-limit counters, idempotency keys                  | 48 h after the window; 7 days                                          | Built                                                                      |
-| Sign-in records of ended sessions                      | Deleted by the nightly job                                             | Built                                                                      |
-| Chat messages                                          | Read-only 7 days after the trip; deleted at 30 days                    | Read-only and hiding of purged threads built; **deletion not built** (B43) |
-| Exact coordinates of past trips and pins               | Removed 30 days after the trip                                         | Not built (B43)                                                            |
-| Closed ride requests; live sessions and arrival events | 30 days                                                                | Not built (B43)                                                            |
-| Trips and bookings                                     | Member ids replaced after 12 months                                    | Not built (B43)                                                            |
-| Notifications, reports, reliability events, audit log  | 90 days to 12 months                                                   | Not built (B43)                                                            |
-| Database backups                                       | 7 daily and 4 weekly snapshots                                         | Scripted; no run recorded                                                  |
+| Data                                                   | Period                                                                                                          | State                                                                                |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Data exports                                           | File 24 h (removed hourly by `export-sweep`); row 30 days after expiry; failed exports 30 days (decided 23 Dec) | Built (`78-privacy-retention.test.sql`), except failed rows, which are never deleted |
+| Rate-limit counters, idempotency keys                  | 48 h after the window; 7 days                                                                                   | Built                                                                                |
+| Sign-in records of ended sessions                      | Deleted by the nightly job                                                                                      | Built                                                                                |
+| Chat messages                                          | Read-only 7 days after the trip; deleted at 30 days                                                             | Read-only and hiding of purged threads built; **deletion not built** (B43)           |
+| Exact coordinates of past trips and pins               | Removed 30 days after the trip                                                                                  | Not built (B43)                                                                      |
+| Closed ride requests; live sessions and arrival events | 30 days                                                                                                         | Not built (B43)                                                                      |
+| Trips and bookings                                     | Member ids replaced after 12 months                                                                             | Not built (B43)                                                                      |
+| Notifications, reports, reliability events, audit log  | 90 days to 12 months                                                                                            | Not built (B43)                                                                      |
+| Database backups                                       | 7 daily and 4 weekly snapshots                                                                                  | Scripted; no run recorded                                                            |
 
 The in-app page "What CoUSJ keeps about you" states the chat and 12-month periods as if they applied. Until those jobs exist, that text describes the target.
 
@@ -89,7 +89,9 @@ Built (B43). The member asks on the "Download my data" page; `export-my-data` bu
 
 ## Account deletion
 
-**Not built (B43).** The Privacy centre shows a "Delete my account" row, but there is no deletion page or function yet. The design is 08 §20.11 (deletion can always be started; what is open is settled first; some records are kept pseudonymised). The web deletion page is not built either. [Annex F](annex-f-store-compliance.md) covers the store requirement.
+**Not built (B43).** The Privacy centre shows a "Delete my account" row, but there is no deletion page or function yet. The design is 08 §20.11 (deletion can always be started; what is open is settled first; some records are kept pseudonymised). The web deletion page is not built either. The store-compliance texts ([Annex F](annex-f-store-compliance.md)) are not written yet.
+
+Decided by the project owner on Wed 23 Dec 2026, **not built** (B43): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions of 23 Dec](../notes/student-decisions-23dec.md)). The record of failed exports: records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows). Where [design 03 §3.18](../design/03-domain-logic.md) differs (for example, a wallet balance blocks there), the newer decision applies and the design is still to be updated.
 
 TODO(docs): the deletion flow as built, with PT-PRIV-02 (B43).
 

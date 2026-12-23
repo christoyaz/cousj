@@ -1,6 +1,6 @@
 # 03 · Environments and configuration
 
-> Sources: design 01 §5–§7. Written at: B22 (v1, at the G-F gate), B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Sources: design 01 §5–§7. Written at: B22 (v1, at the G-F gate), B51 (core), B105 (complete). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 Every variable named in a committed `.env.example` is listed in the generated [configuration reference](../generated/config-reference.md). Values are never committed.
 
@@ -17,13 +17,13 @@ Staging has been deployed to: `docs/notes/b23-reference-rows.md` records row cou
 
 ## Local development
 
-| Item               | Value                                                                                |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| Toolchain          | Node 24, pnpm 11 (`package.json`), Supabase CLI pinned in `package.json`, Docker     |
-| Start, stop, check | `pnpm dev:up`, `pnpm dev:down`, `pnpm dev:doctor`                                    |
-| Database           | `pnpm db:reset`; demo data with `pnpm demo:reset --target local`                     |
-| Sidecar            | `infra/compose/docker-compose.dev.yml`: Keycloak on port 8080; OSRM is a placeholder |
-| App                | `pnpm mobile:dev`                                                                    |
+| Item               | Value                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Toolchain          | Node 24, pnpm 11 (`package.json`), Supabase CLI pinned in `package.json`, Docker                                          |
+| Start, stop, check | `pnpm dev:up`, `pnpm dev:down`, `pnpm dev:doctor`                                                                         |
+| Database           | `pnpm db:reset`; demo data with `pnpm demo:reset --target local`                                                          |
+| Sidecar            | `infra/compose/docker-compose.dev.yml`: Keycloak on port 8080; OSRM only with `pnpm dev:routing`, after `pnpm osrm:build` |
+| App                | `pnpm mobile:dev`                                                                                                         |
 
 The phone, the auth server and Keycloak must see one issuer URL. The default is `idp.127.0.0.1.sslip.io`, used with `adb reverse`. For a phone on Wi-Fi, set `COUSJ_LAN_IP` to the PC's private address; `tools/dev/lan-env.ts` derives the variables and refuses a public address. The design's local tile server (01 §5.2.2) is not in the dev compose file.
 

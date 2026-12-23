@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (chapter 16); 08 §25; `security/reports/<latest>/` (⚙ by `tools/docs/security-summary.ts`, 09 §9.3); [known-issues.md](known-issues.md). Written at: B51 (core), B99 (the pentest report), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 Design: [08 §7 and §25](../design/08-security-privacy.md). The plan for the tests is [Annex J](annex-j-security-test-plan.md); open issues are in [known-issues.md](known-issues.md).
 

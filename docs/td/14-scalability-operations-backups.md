@@ -1,6 +1,6 @@
 # 14 · Scalability, operations, observability and backups
 
-> Sources: design 01 §13–§15. Written at: B101 (the load-test report and the EXPLAIN plans, 09 §4.13), B105 (complete); the ADD-DOC-ARCH row also names B51 (BUILD-STEPS §10.2). Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Sources: design 01 §13–§15. Written at: B101 (the load-test report and the EXPLAIN plans, 09 §4.13), B105 (complete); the ADD-DOC-ARCH row also names B51 (BUILD-STEPS §10.2). Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 The figures for load and sizing are **design estimates, not measurements**. The load test (step B101) is not built.
 
@@ -24,7 +24,7 @@ Acceptance targets for the load test: search p95 under 300 ms, publish p95 under
 | Stateless services (PostgREST, GoTrue, Storage, Edge Functions) | one of each                                                                                                                                                                      | replicas behind the gateway                             |
 | Realtime                                                        | one instance; limits per environment in [`infra/realtime/tenant.json`](../../infra/realtime/tenant.json) (500 concurrent users on staging, 2,000 planned for a production pilot) | raise the limits; cluster                               |
 | Static files and map tiles                                      | served by Caddy from disk                                                                                                                                                        | a cache or CDN in front                                 |
-| Routing (OSRM)                                                  | in the local stack and CI; **not in the staging compose** (step B15 on the host)                                                                                                 | one instance per application VM                         |
+| Routing (OSRM)                                                  | in both compose files behind the `routing` profile; optional locally; **not running on staging**, not in CI (step B15)                                                           | one instance per application VM                         |
 
 Search uses a route corridor in PostGIS with spatial indexes ([chapter 09](09-matching-maps-routing.md)). No `EXPLAIN ANALYZE` record exists yet (B101). Production sizing is in the [deployment guide, chapter 01](../dg/01-target-architecture.md).
 

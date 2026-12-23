@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at 23cf21d.
+Drafted Wed 23 Dec 2026 from main at 4976485.
 
 - Help and the legal reader are public routes (`apps/mobile/src/app/(public)/`): no sign-in needed.
 - Settings and About are for signed-in members.

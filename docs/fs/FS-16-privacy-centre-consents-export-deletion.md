@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at 23cf21d.
+Drafted Wed 23 Dec 2026 from main at 4976485.
 
 - A signed-in member who is not being deleted. A suspended or banned member can still open the page.
 - Route: Profile → Privacy centre (`apps/mobile/src/app/(account)/privacy/`).
@@ -49,6 +49,8 @@ The export holds the member's own data and no other member's name or id (`docs/n
 
 Account deletion (B43): not built. There is no deletion RPC or function. The "Delete my account" row leads to the not-found page because no `/privacy/delete` route exists. The design is in design 03 §3.18.
 
+Decided by the project owner on Wed 23 Dec 2026, **not built** (B43): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions of 23 Dec](../notes/student-decisions-23dec.md)).
+
 TODO(docs): account deletion flow, B43.
 
 <!-- /hand:flows -->
@@ -64,7 +66,7 @@ TODO(docs): account deletion flow, B43.
 | Recent sign-in window (used by step-up actions; deletion will use it) | `wallet.step_up_max_age` | 10 min |
 
 - A ready file lasts 24 hours; each signed link lasts 15 minutes; the zip is at most 20 MB (12 MB of JSON before zipping).
-- An expired export row is deleted 30 days after expiry. The job never deletes failed export rows.
+- An expired export row is deleted 30 days after expiry. Records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows).
 - Consents are append-only; a withdrawal is a new row. A grant must name the current text version.
 - Every export request and consent change is audited.
 

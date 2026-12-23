@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (chapter 12); 08 §11. Written at: X3's mini-gate (B73), B106 (complete).
 >
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 **Fair pricing (X3) is not built.** `main` computes and shows no seat price: there is no fuel or electricity price table, no price fetcher and no price approval. `features.pricing` is off (`supabase/migrations/20261113100000_b11b_private_helpers.sql`).
 

@@ -2,7 +2,7 @@
 
 > Sources: 08 §24 (annexes); 08 §7, §16.6, §18, §25 (with PT-EDGE-01 and PT-WS-01). Written at: B50a (v1), B99 (final), B106 (in the dossier, with Annex I).
 >
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 The plan for STI's testers and for the project's own self-test. The case catalogue is [08 §25.4](../design/08-security-privacy.md) and §16.6 (WAF); it is not copied here. **The plan has not been executed** (B99).
 

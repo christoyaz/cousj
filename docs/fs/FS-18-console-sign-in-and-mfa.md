@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at 23cf21d.
+Drafted Wed 23 Dec 2026 from main at 4976485.
 
 - The person has signed in once with the university identity provider and holds `moderator` or `admin` in `user_roles`.
 - The first admin is made on the server with `infra/scripts/bootstrap-admin.sh` (audited as `role.bootstrap`).
@@ -35,16 +35,18 @@ What main holds:
 
 1. `AuthProvider` (`apps/console/src/auth/AuthProvider.tsx`) starts the PKCE sign-in, exchanges the callback code, calls `admin_whoami`, then `admin_session_start` (audited as `console.session_start`), and signs the tab out locally.
 2. The session stays in memory; only the PKCE verifier is in `sessionStorage` (`consoleAuthStorage.ts`).
-3. `admin_whoami` tells the console the roles, the assurance level and whether a factor is enrolled. A caller who may not enter is audited as `console.access_denied` (at most once per 10 minutes).
+3. `/login` (`pages/login/LoginPage.tsx`) has one button, "Sign in with your USJ account". `?reason=` (`idle`, `expired`, `signed_out`, `denied`) shows a fixed sentence.
+4. `/auth/callback` (`pages/auth-callback/AuthCallbackPage.tsx`) removes the code from the address bar, exchanges it once and goes to the Overview, `/no-access` or `/mfa`. A caller with no role or a restricted account is signed out of the tab. A failure shows a message with a link back to `/login`.
+5. `admin_whoami` tells the console the roles, the assurance level and whether a factor is enrolled. A caller who may not enter is audited as `console.access_denied` (at most once per 10 minutes).
 
 Not built yet (B19):
 
 - A complete menu: the shell links only Members and Staff and roles (`components/Shell.tsx`).
-- The routes `/login`, `/auth/callback`, `/mfa` and the no-access page (`apps/console/src/router.tsx` has none), so no one can sign in through the console UI.
+- The `/mfa` and no-access pages: the callback sends people there, and both show "Page not found". With the second factor required, no one can finish signing in through the console UI.
 - The route guard, the TOTP enrolment and challenge screens, the staff name and Sign out in the shell, the idle and absolute session limits in the browser.
 - The local stack has TOTP enrolment and verification off (`supabase/config.toml`, `[auth.mfa.totp]`); on the self-hosted stack the GoTrue MFA lines are optional settings (`infra/compose/.env.example`).
 
-TODO(docs): the sign-in and MFA steps as staff see them, B19.
+TODO(docs): the MFA and no-access steps as staff see them, B19.
 
 <!-- /hand:flows -->
 

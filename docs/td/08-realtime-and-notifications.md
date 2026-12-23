@@ -1,7 +1,7 @@
 # 08 · Realtime and notifications
 
 > Sources: design 01 §10, §12; design 03 §3.20; generated (the notification catalogue, 09 §9.3). Written at: B51 (core), B105 (complete).
-> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
+> Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
 ## Channels
 
