@@ -541,5 +541,125 @@ describe('EditTripRoute (M30)', () => {
       await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
       expect(names().filter((name) => name === 'trip-quote')).toHaveLength(2);
     });
+
+    /** trip-quote waits for `release`, the other calls answer at once. */
+    const slowQuote = (arrival: string) => {
+      const held: { release: (answer: Answer) => void } = { release: () => undefined };
+      mockRespond = (call) =>
+        call.name === 'trip-quote'
+          ? new Promise<Answer>((resolve) => {
+              held.release = resolve;
+            })
+          : byName({ get_trip: () => ok(driverPage), update_trip: () => saved })(call);
+      return { held, answer: editQuote(NEW_LEAVE, arrival) };
+    };
+
+    it('keeps the fields as they are while the quote runs: a change then is not lost into the update', async () => {
+      const { held, answer } = slowQuote('2026-12-16T06:05:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE); // 07:45
+      await fireEvent.press(save());
+      await waitFor(() => expect(names()).toContain('trip-quote'));
+      // A second pick and a seat change while the quote is out must not change what was quoted.
+      await pickLeave('2026-12-16T06:00:00.000Z'); // 08:00
+      await fireEvent.press(screen.getByRole('button', { name: 'One seat more' }));
+      expect(leaveAt()).toHaveAccessibilityValue({ text: '07:45' });
+      expect(seats()).toHaveAccessibilityValue({ now: 3 });
+      await act(async () => {
+        held.release(answer);
+      });
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockCalls.at(-1)?.args.p_patch).toEqual({ departure_at: NEW_LEAVE });
+    });
+
+    it('shows Save as busy while the quote runs', async () => {
+      const { held, answer } = slowQuote('2026-12-16T06:05:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      expect(save()).not.toBeBusy();
+      await fireEvent.press(save());
+      await waitFor(() => expect(save()).toBeBusy());
+      await act(async () => {
+        held.release(answer);
+      });
+      await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    });
+
+    it('opens the picker at the time shown, not the one the trip had', async () => {
+      withQuote('2026-12-16T06:05:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      expect(screen.getByTestId('trip.edit.leave-at-picker')).toHaveProp(
+        'value',
+        new Date(NEW_LEAVE),
+      );
+      await pickArrive('2026-12-16T06:25:00.000Z');
+      expect(screen.getByTestId('trip.edit.arrive-by-picker')).toHaveProp(
+        'value',
+        new Date('2026-12-16T06:25:00.000Z'),
+      );
+    });
+
+    it('a campus arrival exactly at the promise asks nothing', async () => {
+      withQuote('2026-12-16T06:10:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockCalls[2]?.args).toMatchObject({ p_ack_late_risk: false });
+    });
+
+    it('rounds the minutes late up: 9 min 1 s is told as 10 min', async () => {
+      withQuote('2026-12-16T06:19:01.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      expect(await screen.findByText(/10 min after your promise/)).toBeOnTheScreen();
+    });
+
+    it('"Save anyway" refused: the sheet closes and the refusal is shown', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        'trip-quote': () => editQuote(NEW_LEAVE, '2026-12-16T06:20:00.000Z'),
+        update_trip: () => raised('version_conflict', 409),
+      });
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await fireEvent.press(await screen.findByRole('button', { name: 'Save anyway' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('header', { name: 'Save anyway?' })).toBeNull(),
+      );
+      expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen();
+      expect(mockBack).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['route_changed', 'trip-quote', 409],
+      ['quote_expired', 'update_trip', 409],
+      ['invalid_state', 'update_trip', 409],
+    ])('%s reads the trip again (S-STALE)', async (code, source, status) => {
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        'trip-quote': () =>
+          source === 'trip-quote'
+            ? raised(code, status)
+            : editQuote(NEW_LEAVE, '2026-12-16T06:05:00.000Z'),
+        update_trip: () => raised(code, status),
+      });
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await act(async () => {
+        await fireEvent.press(save());
+      });
+      await waitFor(() => expect(names().filter((name) => name === 'get_trip')).toHaveLength(2));
+    });
   });
 });
