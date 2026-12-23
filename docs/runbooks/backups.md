@@ -111,6 +111,9 @@ database restore_<time>"` when done.
   `deploy.sh <sha of the current release>`. `data/storage` must be a plain folder (a mount point is refused before anything stops). Before it restores anything it asks restic for the size of the snapshot and refuses, changing nothing, when `data/` does not have that size (a tenth more, a block for each file, and 1 GiB for the database) and enough free inodes (the live database shares that disk); free space on the host, or an older snapshot, then. `latest` means the newest snapshot with storage files, and the script says which one it took. If the second move fails it puts the old folder back and says so; if that fails too it says `data/storage is MISSING` and names `storage.pre-restore-<time>`: `mv -T` it back to `data/storage` **before** running `deploy.sh`, which would otherwise start the services on an empty folder. A snapshot with a set-user-ID, set-group-ID or world-writable file in its storage is refused. Remove
   `storage.pre-restore-<time>` once the files are checked. A restore of the database and of the storage from one
   snapshot is two runs; do the database first.
+  The data export files (the `exports` bucket) are in no snapshot made from 23 Dec 2026 on: they live 24 hours. After a
+  restore a member whose export was ready cannot download it and asks for a new one. Older snapshots may still hold
+  export files until retention drops them (about 28 days).
 - **The roles** (`globals.sql`): `--storage` copies the snapshot's file to `/opt/cousj/backups/restored-globals-<time>.sql`
   (mode 0600, the password hashes are in it) and applies nothing. A rebuilt host has the roles from the database image
   and the passwords from `.env`; applying the old hashes over them could lock the services out. Read the file, apply a
