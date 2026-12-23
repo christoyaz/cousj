@@ -323,6 +323,7 @@ describe('TripDayRoute for a booked passenger', () => {
 
     it.each([
       ['ended', 'Sharing ended'],
+      ['endedLimit', 'Sharing ended (time limit)'],
       ['notShared', 'Live location not shared for this trip'],
     ] as const)('says "%s" in words, with no car', async (kind, text) => {
       underWay();
