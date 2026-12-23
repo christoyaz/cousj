@@ -440,6 +440,8 @@ Where provisioning should live (C3 in the hook, or a trigger on `auth.identities
 
 *Amended Thu 12 Nov 2026 (B09 review):* C4 records the step-up only for an IdP sign-in: `identity_links.last_sso_at` and `session_sso.sso_at` move only when `authentication_method` = `oauth` (what the pinned GoTrue sends for the app's PKCE sign-in, observed in the B09 record). The rule above read as a deny-list (anything but `token_refresh`), so a token minted by an MFA verify (`totp`, `mfa/phone`, `mfa/webauthn`) or an event without a method counted as a fresh SSO and passed §5.9's step-up without a sign-in at the IdP. Any other method mints a token and leaves both times unchanged (pgTAP `06-hook-custom-access-token`).
 
+*As built Wed 23 Dec 2026 (B40, rule B8):* both hooks look a hash up only while `private.banned_subjects` has a row, so a host with no ban needs no `ban_hash_key` (a ban cannot be written without the key). C3 applies B8 again before the first provisioning: the Before User Created hook decides whether an account exists before GoTrue creates it, so an account deleted between the two would otherwise get a new one unchecked. With a ban standing and the key missing, nobody new is provisioned. B8 does not sign out or block an account that still exists; a banned member's tokens carry `app_status = banned` (C7) and the RPCs refuse them. **Limit:** the hashes depend on the key. Changing `ban_hash_key` while a ban stands voids that ban without an error, and it cannot be re-hashed once the account is deleted (§17).
+
 **Hook tests (pgTAP, `supabase/tests/hooks/`):**
 | Test | Input fixture | Expected |
 |---|---|---|
@@ -1270,7 +1272,7 @@ The 7 Oct instruction asks the selected solution to show compatibility with USJ'
 | Entra client secret (production) | Auth (Azure provider) | Auth configuration only | lifetime 6–12 months (Microsoft caps at 24 and recommends < 12) [V, 07 A.2 #4] | STI (they create it) |
 | Entra client secret (our test directory) | staging Auth | staging Auth configuration | 6 months | student |
 | Keycloak admin password and client secret | Keycloak, staging Auth | staging host `.env`; Auth configuration | at each rebuild | student |
-| `ban_hash_key` | hook B8, moderation | Supabase Vault | on suspicion (re-hash active bans) | STI |
+| `ban_hash_key` | hook B8, moderation | Supabase Vault | on suspicion (re-hash active bans; a ban whose account is deleted cannot be re-hashed and is lost, §5.5) | STI |
 | MockWallet webhook HMAC secret(s) | `wallet-webhook`, the mock | Edge Function secrets; mock server `.env` | on suspicion; two may be active during rotation | student → STI |
 | Traffic-API key | the traffic adapter Edge Function | Edge Function secrets; key restricted to that API [I] | yearly | student → USJ |
 | Expo push access token ("enhanced push security") [V, 04 §6.1] | `notify-dispatch` | Edge Function secrets | yearly | USJ |
