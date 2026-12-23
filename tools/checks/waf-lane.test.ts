@@ -12,7 +12,7 @@ interface Compose {
   name?: string;
   services: Record<string, { profiles?: string[]; ports?: string[]; image?: string }>;
 }
-const compose = () => parse(read('infra/waf/docker-compose.waf.yml')) as Compose;
+const compose = () => parse(read('infra/waf/docker-compose.waf.yml'), { merge: true }) as Compose;
 
 describe('the WAF image', () => {
   it('builds only from images pinned by digest and listed in images.lock', () => {

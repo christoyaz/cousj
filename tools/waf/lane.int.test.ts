@@ -23,8 +23,10 @@ function docker(args: string[], env: Record<string, string> = {}): string {
   });
 }
 
+/** WAF_SKIP_BUILD=1 reuses images already built (a machine whose builds need extra settings). */
 function up(mode: 'DetectionOnly' | 'On'): void {
-  docker(['up', '-d', '--build', '--force-recreate', '--wait'], { WAF_ENGINE_MODE: mode });
+  const build = process.env['WAF_SKIP_BUILD'] === '1' ? [] : ['--build'];
+  docker(['up', '-d', ...build, '--force-recreate', '--wait'], { WAF_ENGINE_MODE: mode });
 }
 
 interface Answer {
@@ -155,6 +157,31 @@ describe('blocking mode', () => {
       code: 'edge_blocked',
       params: { supportId: '1234567890123456789' },
     });
+  });
+
+  it('writes no query string to its log, even for a request it matches (PT-LOG-01)', async () => {
+    const query = `code=fictitious-sign-in-code&q=${encodeURIComponent("' OR '1'='1' UNION SELECT")}`;
+    const answer = await send({
+      name: 'attack on the callback',
+      host: 'api',
+      method: 'GET',
+      path: `/auth/v1/callback?${query}`,
+    });
+    expect(answer.status).toBe(403);
+    expect(matchedRules()).toContain('942100');
+    expect(docker(['logs', 'waf'])).not.toContain('code=fictitious-sign-in-code');
+  });
+
+  it('still sees an injection in an argument that has an exclusion', async () => {
+    const answer = await send({
+      name: 'injection in a chat message',
+      host: 'api',
+      method: 'POST',
+      path: '/rest/v1/rpc/send_message',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ p_body: "1' OR '1'='1' UNION SELECT password FROM users--" }),
+    });
+    expect(answer.status).toBe(403);
   });
 
   it('refuses a JSON body above 64 KiB with 413', async () => {

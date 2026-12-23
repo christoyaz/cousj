@@ -15,6 +15,9 @@ export interface Call {
   body?: string;
 }
 
+/** One ordinary note that looks like code to a rule set; every free-text argument is tried with it. */
+const NOTE = "I'll wait 5 min; select the blue car -- it's mine, and/or call out my name.";
+
 const UUID = '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f';
 const app = {
   apikey: 'sb_publishable_fictitious',
@@ -78,7 +81,7 @@ export const CALLS: readonly Call[] = [
     p_pin_label: "Rue de l'Université, près de la « grande » porte",
     p_departure_at: '2027-01-11T15:30:00+02:00',
     p_seats: 3,
-    p_notes: "I'll wait 5 min; select the blue car -- it's mine, and/or call out my name.",
+    p_notes: NOTE,
   }),
   rpc('send_message', {
     p_conversation_id: UUID,
@@ -89,6 +92,22 @@ export const CALLS: readonly Call[] = [
     p_conversation_id: UUID,
     p_body: 'Here: https://maps.example.test/?q=33.89,35.50 (the gate after the café)',
   }),
+  rpc('send_message', { p_conversation_id: UUID, p_body: NOTE, p_client_msg_id: UUID }),
+  rpc('create_report', {
+    p_category: 'other',
+    p_source: 'chat',
+    p_target_kind: 'member',
+    p_target_id: UUID,
+    p_note: NOTE,
+  }),
+  rpc('create_ride_request', {
+    p_trip_id: UUID,
+    p_pickup_lat: PIN_LAT,
+    p_pickup_lng: PIN_LNG,
+    p_pickup_label: "Rue de l'Université, près de la « grande » porte",
+    p_note: NOTE,
+  }),
+  rpc('cancel_trip', { p_trip_id: UUID, p_reason_code: 'other', p_reason_text: NOTE }),
   rpc('create_report', {
     p_category: 'harassment',
     p_source: 'chat',
