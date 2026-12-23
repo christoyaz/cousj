@@ -6,13 +6,13 @@ The Maestro flows `day-01`, `day-02`, `day-04` and `arr-02` (design 05 §19.2).
 
 ### Added
 
-- B21: the Maestro flows `day-01` (Absent greyed, then marked, and the passenger's notice), `day-02` (the Navigate chooser), `day-04` (the geofence arrival) and `arr-02` (a passenger contests the Absent mark), with the sub-flow `common/start-trip.yaml` and `tripday/` in the workspace `config.yaml`. They are written from the screens on main and have not run on a device. Left out: `day-05` (with the demo profile the auto-close ends the trip before an arrival 8 min after the promise), the expected navigation URL (no e2e URL logger) and the mock flag.
+- B21: the Maestro flows `day-01` (Absent greyed, then marked, and the passenger's notice), `day-02` (the Navigate chooser), `day-04` (the geofence arrival) and `arr-02` (a passenger contests the Absent mark), with the sub-flows `common/start-trip.yaml` and `common/reset-browser.yaml` (the persona switch; clears Chrome's data, only with `CLEAR_CHROME=yes` on an emulator) and `tripday/` in the workspace `config.yaml`. They are written from the screens on main and have not run on a device. Left out: `day-05` (with the demo profile the auto-close ends the trip before an arrival 8 min after the promise), the expected navigation URL (no e2e URL logger) and the mock flag.
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                      |
-| --------------- | ---- | -------------------------------------------------------------------------------------------------- |
-| Wed 23 Dec 2026 | B21  | Cloud thread (Claude Sonnet): the Maestro phone flows day-01, day-02, day-04, arr-02 and sub-flow. |
+| Date            | Step | What was done                                                                                       |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B21  | Cloud thread (Claude Sonnet): the Maestro phone flows day-01, day-02, day-04, arr-02 and sub-flows. |
 
 ## decisions-log
 
