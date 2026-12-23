@@ -758,7 +758,7 @@ Section 02 §6.8.1 stores a mark as `kind` (`late_cancel`, `no_show`, `late_arri
 1. `get_deletion_blockers()` returns an empty list.
 2. The app forces a fresh sign-in (step-up, §4.10) and calls the Edge Function `delete-my-account`.
 3. The function calls `svc.delete_account(uid)`, one transaction: lock the member's remaining trips (level 3, ascending id), then take the member's advisory lock (level 4); re-check the blockers; set `profile_private.account_status = 'deleting'` (every RPC then refuses the member); run the automatic steps; **pseudonymise** what must stay: `bookings.passenger_id` and `trips.driver_id` → `null` (02: no pseudonym column; the null id is the pseudonymisation), `wallet_accounts.owner_id` → `null` (the ledger is untouched and still balances), ratings given by the member keep `rater_id = null` (other members' averages stay right), reports against the member stay under legal hold with the id set null, `audit_log` keeps the UUID only; delete `profiles`, `profile_private`, `attestations`, `reliability_events` about the member.
-4. After commit, the function deletes the Storage objects and calls `auth.admin.deleteUser(uid)`, then writes an `audit_log` row without personal data.
+4. After commit, the function deletes the Storage objects and calls `auth.admin.deleteUser(uid)`, then writes an `audit_log` row without personal data. *(Superseded Wed 23 Dec 2026, B43 part 5b: `svc.delete_account` deletes `auth.users` and any half-done sign-in flow itself, in the same transaction, driven by the day-10 job; no Edge Function or `auth.admin.deleteUser` is used. See the amendment above.)*
 5. A later SSO sign-in creates a new, empty account, unless `banned_subjects` holds the identity.
 
 ### 3.19 Wallet (X6, MockWallet in « MODE TEST »)

@@ -173,6 +173,7 @@ begin
   -- no gap in which a token could still sign the member in and make a fresh, empty profile under the same id. No file of the member
   -- is owned in Storage (the exports are written by the service), so the Storage API has nothing to remove first.
   delete from auth.users as u where u.id = p_user_id;
+  delete from auth.flow_state as f where f.user_id = p_user_id; -- a sign-in left half done: no foreign key, tokens of the provider
   return jsonb_build_object('user_id', p_user_id) || v_effects;
 end;
 $$;

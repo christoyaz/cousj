@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(40);
+select plan(41);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -109,6 +109,8 @@ select is(private.deletion_ready((select drv from facts),
 -- ================================================================================================================
 -- 3. A member with a pin: gone, and nothing of them left
 -- ================================================================================================================
+insert into auth.flow_state (id, user_id, provider_type, authentication_method)
+values (gen_random_uuid(), (select inv from facts), 'keycloak', 'oauth');
 insert into public.push_tokens (user_id, token, platform, app_version)
 values ((select inv from facts), 'ExponentPushToken[b43del]', 'android', '1.0.0');
 insert into private.rate_limit_counters (action, subject, window_start, hits)
@@ -118,6 +120,7 @@ grant select on done_inv to public;
 select is((select count(*) from public.profiles as p where p.id = (select inv from facts)), 0::bigint, 'the profile is gone');
 select is((select count(*) from public.profile_private as p where p.user_id = (select inv from facts)), 0::bigint, 'and its private part');
 select is((select count(*) from auth.users as u where u.id = (select inv from facts)), 0::bigint, 'and the sign-in account, in the same transaction');
+select is((select count(*) from auth.flow_state as f where f.user_id = (select inv from facts)), 0::bigint, 'and a sign-in flow left half done (it has no foreign key)');
 select is((select count(*) from public.passenger_requests as r where r.passenger_id = (select inv from facts)), 0::bigint, 'and the pin');
 select is((select count(*) from public.push_tokens as t where t.user_id = (select inv from facts)), 0::bigint, 'and the push tokens');
 select is((select count(*) from private.rate_limit_counters as c where c.subject = (select inv::text from facts)), 0::bigint, 'and the counters');
@@ -137,7 +140,7 @@ create temp table done_drv as select svc.delete_account((select drv from facts),
   (select pp.deletion_requested_at from public.profile_private as pp where pp.user_id = (select drv from facts)) + interval '10 days') as answer;
 grant select on done_drv to public;
 select is((select count(*) from public.profiles as p where p.id = (select drv from facts)), 0::bigint, 'the driver is gone on the tenth day');
-select is((select count(*) from auth.users as u where u.id = (select drv from facts)), 0::bigint, 'with their sign-in account and its sessions');
+select is((select count(*) from auth.users as u where u.id = (select drv from facts)), 0::bigint, 'with their sign-in account');
 select is((select t.driver_id from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), null::uuid,
   'their trip stays, with no driver (pseudonymised)');
 select is((select t.status::text from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), 'cancelled', 'cancelled by the request');
