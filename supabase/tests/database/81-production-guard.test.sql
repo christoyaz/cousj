@@ -42,7 +42,7 @@ rollback to s;
 
 insert into private.identity_links (user_id, provider, issuer, tid, oid, email)
   values ('5f230000-0000-4000-8000-000000000001', 'azure', 'https://issuer.test', '11111111-1111-4111-8111-111111111111',
-    'guard-oid', 'guard.one@usj.edu.test');
+    '5f230000-0000-4000-8000-00000000000a', 'guard.one@usj.edu.test');
 select is(pg_temp.rules(), 'demo_tenant:1', 'T-SEED-08: an identity of the demo tenant is refused');
 rollback to s;
 
