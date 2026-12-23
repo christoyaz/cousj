@@ -28,6 +28,9 @@ export function MfaPage() {
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
+  // Set once a code is accepted: the staff session start clears `staff` while it asks the server again (AuthProvider),
+  // and that moment is not a sign-out, so the page must neither redirect nor lose its failure message.
+  const [accepted, setAccepted] = useState(false);
   const started = useRef(false);
   const signedIn = staff !== null;
 
@@ -40,7 +43,7 @@ export function MfaPage() {
   }, [signedIn, beginMfa]);
 
   // A reload loses the in-memory session (06 §4.3): nobody is signed in, so start again.
-  if (!signedIn) return <Navigate to="/login" replace />;
+  if (!signedIn && !accepted) return <Navigate to="/login" replace />;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -56,6 +59,7 @@ export function MfaPage() {
     }
     // The code is accepted: the key and the QR code leave the page, and the factor is now one to answer.
     setBegun({ kind: 'challenge', factorId: begun.factorId });
+    setAccepted(true);
     const outcome = await startStaffSession();
     if (outcome === 'ready') {
       void navigate('/', { replace: true });

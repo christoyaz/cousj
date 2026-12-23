@@ -120,6 +120,44 @@ describe('the MFA page, when it goes wrong', () => {
     expect(auth.startStaffSession).not.toHaveBeenCalled();
   });
 
+  it('sends nothing when the form is submitted with a bad code', async () => {
+    const auth = renderMfa();
+    const input = await field();
+    fireEvent.change(input, { target: { value: '12ab' } });
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+    await Promise.resolve();
+    expect(auth.verifyMfa).not.toHaveBeenCalled();
+  });
+
+  it('sends one code while the answer is pending', async () => {
+    const auth = renderMfa({ verifyMfa: vi.fn(() => new Promise<'verified'>(() => undefined)) });
+    const input = await field();
+    fireEvent.change(input, { target: { value: '123456' } });
+    const form = input.closest('form') as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await Promise.resolve();
+    expect(auth.verifyMfa).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: t('console.mfa.verify') }).disabled,
+    ).toBe(true);
+  });
+
+  it('takes a second code after a rejected one', async () => {
+    const verifyMfa = vi
+      .fn<AuthContextValue['verifyMfa']>()
+      .mockResolvedValueOnce('rejected')
+      .mockResolvedValueOnce('verified');
+    renderMfa({ verifyMfa });
+    await submit('111111');
+    await screen.findByRole('alert');
+    await submit('222222');
+    await waitFor(() => {
+      expect(screen.getByTestId('where').textContent).toBe('/');
+    });
+    expect(verifyMfa).toHaveBeenNthCalledWith(2, 'factor-new', '222222');
+  });
+
   it('says it could not verify when the call fails', async () => {
     renderMfa({ verifyMfa: vi.fn(() => Promise.resolve('failed' as const)) });
     await submit('111111');
