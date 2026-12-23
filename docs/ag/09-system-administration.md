@@ -65,7 +65,7 @@ Look for: `role.grant`, `role.revoke` and `role.bootstrap` that nobody asked for
 ## (f) Privacy requests on a member's behalf
 
 - **Copy of their data:** the member does it themselves in the app (Privacy, data export), also while suspended. Staff have no function to do it for them.
-- **Account deletion:** **Not built yet.** There is no in-app deletion, no web deletion page and no admin function, and the deletion-requests runbook is not written. Until then, keep the request and pass it to the person responsible for USJ's data protection. Do not delete rows by hand.
+- **Account deletion:** **Not built yet.** A server function that records a member's own request exists (`request_account_deletion`), but no screen calls it, nothing completes the deletion, and there is no web deletion page or admin function; and the deletion-requests runbook is not written. Until then, keep the request and pass it to the person responsible for USJ's data protection. Do not delete rows by hand.
 - A nightly job removes expired exports and old counters. The other retention rules are **Not built yet**.
 
 ## (g) Moderation service levels
