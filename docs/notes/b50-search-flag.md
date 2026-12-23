@@ -6,6 +6,16 @@ are above it. It reads the daily rate-limit counters the two search functions al
 day and the hits), so no search text, place or coordinate is stored and no table or column is added. The console page
 that shows the list is a later part.
 
+## The call, for the console page
+
+`rpc('admin_list_search_flags', { p_day })`, with `p_day` a `YYYY-MM-DD` date or left out for today in Beirut. It is
+for a moderator or an admin with MFA (else `forbidden` or `mfa_required`). `p_day` may be today or up to 2 days back, as
+the counters are purged 48 hours after their day; a future day or an older one is `invalid_input` (`field: day`). It
+answers `{day, threshold, total, rows}`: `threshold` is `limits.search_flag_per_day`, `total` the number of flagged
+members (the caller left out), `rows` at most 50 of them, most searches first, each `{user_id, display_name, searches}`
+with `searches` an integer above the threshold. No row holds a search text, a place or a coordinate. Reading the list
+is not audited.
+
 ## CHANGELOG
 
 ### Added
