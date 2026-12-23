@@ -32,7 +32,8 @@ alter table public.trips drop constraint trips_driver_chk;
 alter table public.trips add constraint trips_driver_chk
   check (driver_id is not null or status in ('arrived', 'completed', 'cancelled', 'lapsed'));
 
--- A mark still open to contest (pending) that involves the member as the claimant of a seat or as the driver of an arrived trip:
+-- A mark still open to contest (pending) that involves the member as the claimant of a seat or as the driver of a trip (an arrived
+-- one, or a cancelled one whose seat was marked before it was interrupted; any kind of mark, for at most the contest window):
 -- the driver's contest and the passenger's counter-claim both need the other side's id, so such a member waits for the mark to be
 -- confirmed or voided (the contest window, 03 §3.10), and does not wait beyond it.
 create function private.deletion_marks_open(p_uid uuid) returns boolean
@@ -41,11 +42,11 @@ as $$
   select exists (select 1 from public.reliability_events as e join public.bookings as b on b.id = e.booking_id
       where e.status = 'pending' and b.passenger_id = p_uid and b.status in ('no_show', 'driver_no_show'))
     or exists (select 1 from public.reliability_events as e join public.trips as t on t.id = e.trip_id
-      where e.status = 'pending' and t.driver_id = p_uid and t.status = 'arrived')
+      where e.status = 'pending' and t.driver_id = p_uid)
 $$;
 revoke all on function private.deletion_marks_open(uuid) from public, anon, authenticated, service_role;
 comment on function private.deletion_marks_open(uuid) is
-  'B43, 03 §3.18: true while a mark still open to contest involves the member as the seat''s passenger (no-show either way) or the arrived trip''s driver.';
+  'B43, 03 §3.18: true while a mark still open to contest involves the member as the seat''s passenger (no-show either way) or the trip''s driver (any trip: an interrupted one keeps its marks too).';
 
 create function private.deletion_ready(p_uid uuid, p_now timestamptz) returns boolean
 language sql stable security definer set search_path = ''
@@ -101,7 +102,11 @@ begin
       union select q.trip_id from private.sanction_seats(p_user_id, 'infinity') as q
       union select a.id from public.trips as a where a.status = 'arrived' and a.driver_id = p_user_id
       union select b.trip_id from public.bookings as b join public.trips as a on a.id = b.trip_id
-        where a.status = 'arrived' and b.passenger_id = p_user_id and b.status in ('confirmed', 'boarded', 'no_show', 'driver_no_show', 'disputed'))
+        where a.status = 'arrived' and b.passenger_id = p_user_id and b.status in ('confirmed', 'boarded', 'no_show', 'driver_no_show', 'disputed')
+      union select c.id from public.trips as c where c.status = 'cancelled'
+        and (c.driver_id = p_user_id or exists (select 1 from public.bookings as b where b.trip_id = c.id and b.passenger_id = p_user_id))
+        and (exists (select 1 from public.disputes as d where d.trip_id = c.id and d.status = 'open')
+          or exists (select 1 from public.reliability_events as e where e.trip_id = c.id and e.status in ('pending', 'disputed'))))
     order by t.id for update;
   v_effects := private.deletion_effects(p_user_id, p_now);
   if exists (select 1 from private.running_trips(p_user_id)) then

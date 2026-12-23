@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(21);
+select plan(24);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -112,6 +112,19 @@ select is(pg_temp.del('U-DRV'), 'PT409:invalid_state:mark_pending', 'so does the
 update public.reliability_events set status = 'confirmed' where trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'pending';
 select is(pg_temp.del('U-ACC'), 'ok', 'once the mark is confirmed the passenger goes');
 rollback to savepoint s5;
+
+savepoint s6;
+-- 6. The same on a trip the driver interrupted (cancelled) after marking the seat a no-show: the passenger's counter-claim still needs the driver.
+select pg_temp.flip($q$ update public.trips set status = 'cancelled', cancelled_at = now() where id = 'a2800000-0000-4000-8000-000000000001' $q$);
+select pg_temp.flip($q$ update public.bookings set status = 'no_show', status_before_dispute = null where id = 'a3300000-0000-4000-8000-000000000001' $q$);
+update public.disputes set status = 'withdrawn' where id = 'a3800000-0000-4000-8000-0000000000d1';
+update public.reliability_events set status = 'pending', contest_until = now() + interval '1 day'
+where kind = 'no_show' and user_id = pg_temp.uid('U-ACC') and booking_id = 'a3300000-0000-4000-8000-000000000001';
+select is(pg_temp.del('U-DRV'), 'PT409:invalid_state:mark_pending', 'the driver of an interrupted trip with a mark still open waits');
+select is(pg_temp.del('U-ACC'), 'PT409:invalid_state:mark_pending', 'and so does the passenger marked a no-show');
+update public.reliability_events set status = 'voided' where trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'pending';
+select is(pg_temp.del('U-DRV'), 'ok', 'both go once the mark is decided');
+rollback to savepoint s6;
 
 -- The widened CHECK stays narrow: a trip in progress (or any state but arrived and the final ones) still has its driver.
 select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
