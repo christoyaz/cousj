@@ -1,0 +1,333 @@
+// C07 /campuses/:id, "Gates and pickup points" (design 06 §9.7, Places): the campus's gates from admin_list_places(),
+// closed ones too. Admins add and edit a gate (admin_upsert_place, with the `updated_at` read) and close or open it
+// (admin_set_place_active); each takes a reason, and a gate is never deleted, since trips name it. A moderator reads.
+// The server checks every rule, the 1,000 m limit from the campus point included. A button that opens a dialog is
+// never natively disabled (it would drop the focus the dialog hands back): it looks off, says why and does nothing.
+import {
+  adminListPlaces,
+  adminSetPlaceActive,
+  adminUpsertPlace,
+  type PlaceFields,
+  type PlaceRow,
+} from '@cousj/api-client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useConsoleClient } from '../../api/client-context';
+import { unwrap } from '../../api/read-failure';
+import { useStaff } from '../../auth/useStaff';
+import { ErrorMessage } from '../../components/ErrorMessage';
+import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Field';
+import { checkGate, DISTRICTS, emptyGate, gateChanges, gateOf, type GateDraft } from './gate-draft';
+
+const CALL_LIMIT_MS = 20_000;
+
+class SaveFailed extends Error {}
+
+/** What the dialog will do: save the form, or close or open one gate. */
+type Action = { kind: 'save'; fields: PlaceFields } | { kind: 'active'; gate: PlaceRow };
+/** The form: a new gate (null), or one being edited as it was when the edit began. */
+type Editing = { gate: PlaceRow | null; draft: GateDraft };
+
+export function GatesPanel({ campusId }: { campusId: string }) {
+  const { t } = useTranslation();
+  const client = useConsoleClient();
+  const queryClient = useQueryClient();
+  const staff = useStaff();
+  const admin = staff?.admin === true;
+  const ids = useId();
+  const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [action, setAction] = useState<Action | null>(null);
+  const [notice, setNotice] = useState<'saved' | 'conflict' | null>(null);
+  const inFlight = useRef(false);
+  const queryKey = ['places', campusId];
+  const query = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) =>
+      unwrap(await adminListPlaces(client, { campusId, kind: 'campus_gate' }, signal)),
+  });
+
+  const save = useMutation({
+    onMutate: ({ result }: { target: Action; result: ReasonResult }) =>
+      setReference(result.clientRequestId.slice(0, 8)),
+    mutationFn: async ({ target, result }: { target: Action; result: ReasonResult }) => {
+      const signal = AbortSignal.timeout(CALL_LIMIT_MS);
+      const answer =
+        target.kind === 'save'
+          ? await adminUpsertPlace(
+              client,
+              {
+                place: target.fields,
+                expectedUpdatedAt: editing?.gate?.updated_at ?? null,
+                reason: result.reason,
+              },
+              signal,
+            )
+          : await adminSetPlaceActive(
+              client,
+              { placeId: target.gate.id, active: !target.gate.active, reason: result.reason },
+              signal,
+            );
+      if (answer.error !== null) throw new SaveFailed(answer.error.code);
+    },
+    onSuccess: async (_, { target }) => {
+      setAction(null);
+      if (target.kind === 'save') setEditing(null);
+      setNotice('saved');
+      // The campus list counts its open gates.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey }),
+        queryClient.invalidateQueries({ queryKey: ['campuses'] }),
+      ]);
+    },
+    onError: async (error) => {
+      if (error.message !== 'version_conflict') return;
+      setAction(null);
+      setEditing(null);
+      setNotice('conflict');
+      await queryClient.invalidateQueries({ queryKey });
+    },
+  });
+
+  const open = (next: Action) => {
+    if (save.isPending) return;
+    save.reset();
+    setNotice(null);
+    setAction(next);
+  };
+  const edit = (next: Editing | null) => {
+    setNotice(null);
+    setEditing(next);
+  };
+  const confirm = (result: ReasonResult) => {
+    if (inFlight.current || action === null) return;
+    inFlight.current = true;
+    save.mutate(
+      { target: action, result },
+      {
+        onSettled: () => {
+          inFlight.current = false;
+        },
+      },
+    );
+  };
+
+  const errorCode =
+    query.error !== null && 'code' in query.error && typeof query.error.code === 'string'
+      ? query.error.code
+      : 'unknown';
+  const invalid = editing !== null && Object.keys(checkGate(editing.draft)).length > 0;
+  const changes =
+    editing === null || invalid ? {} : gateChanges(campusId, editing.gate, editing.draft);
+  const off = save.isPending
+    ? t('console.campuses.off.pending')
+    : invalid
+      ? t('console.campuses.off.invalid')
+      : Object.keys(changes).length === 0
+        ? t('console.campuses.off.nothing')
+        : null;
+  const title =
+    action?.kind === 'active'
+      ? action.gate.active
+        ? t('console.campuses.gates.closeAction')
+        : t('console.campuses.gates.openAction')
+      : t('console.campuses.gates.save');
+
+  return (
+    <div className="grid gap-4">
+      {notice === 'saved' ? <p role="status">{t('console.campuses.gates.saved')}</p> : null}
+      {notice === 'conflict' ? <p role="alert">{t('console.campuses.gates.conflict')}</p> : null}
+      {query.error !== null ? <ErrorMessage code={errorCode} reference={reference} /> : null}
+      {query.data === undefined ? (
+        query.isError ? null : (
+          <p role="status">{t('console.campuses.gates.loading')}</p>
+        )
+      ) : query.data.length === 0 ? (
+        <p>{t('console.campuses.gates.empty')}</p>
+      ) : (
+        <GateTable
+          gates={query.data}
+          admin={admin}
+          onEdit={(gate) => edit({ gate, draft: gateOf(gate) })}
+          onActive={(gate) => open({ kind: 'active', gate })}
+        />
+      )}
+      {!admin ? null : editing === null ? (
+        <Button
+          className="justify-self-start"
+          onClick={() => edit({ gate: null, draft: emptyGate() })}
+        >
+          {t('console.campuses.gates.add')}
+        </Button>
+      ) : (
+        <div className="grid max-w-2xl gap-4">
+          <GateFields
+            draft={editing.draft}
+            onChange={(draft) => setEditing({ ...editing, draft })}
+          />
+          <div className="flex flex-wrap gap-3">
+            <Button
+              className="aria-disabled:opacity-50"
+              aria-disabled={off !== null}
+              aria-describedby={off === null ? undefined : `${ids}-off`}
+              onClick={() => {
+                if (off === null) open({ kind: 'save', fields: changes });
+              }}
+            >
+              {t('console.campuses.gates.save')}
+            </Button>
+            <Button variant="outline" onClick={() => edit(null)}>
+              {t('console.campuses.gates.cancel')}
+            </Button>
+          </div>
+          {off === null ? null : (
+            <p id={`${ids}-off`} className="text-sm text-muted-foreground">
+              {off}
+            </p>
+          )}
+        </div>
+      )}
+      <ReasonDialog
+        open={action !== null}
+        onOpenChange={(next) => {
+          if (!next) setAction(null);
+        }}
+        title={title}
+        confirmLabel={title}
+        pending={save.isPending}
+        consequence={
+          <div className="grid gap-1">
+            {action?.kind === 'active' ? <p>{action.gate.name}</p> : null}
+            {save.error === null ? null : (
+              <ErrorMessage
+                code={save.error instanceof SaveFailed ? save.error.message : 'unknown'}
+                reference={reference}
+              />
+            )}
+          </div>
+        }
+        onConfirm={confirm}
+      />
+    </div>
+  );
+}
+
+const COLUMNS = ['name', 'locality', 'district', 'point', 'state'] as const;
+
+function GateTable({
+  gates,
+  admin,
+  onEdit,
+  onActive,
+}: {
+  gates: PlaceRow[];
+  admin: boolean;
+  onEdit: (gate: PlaceRow) => void;
+  onActive: (gate: PlaceRow) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full max-w-6xl border-collapse text-start">
+        <caption className="sr-only">{t('console.campuses.gates.caption')}</caption>
+        <thead>
+          <tr className="border-b border-border">
+            {COLUMNS.map((column) => (
+              <th key={column} scope="col" className="p-2 text-start">
+                {t(`console.campuses.gates.col.${column}`)}
+              </th>
+            ))}
+            {admin ? (
+              <th scope="col" className="p-2 text-start">
+                {t('console.campuses.gates.col.actions')}
+              </th>
+            ) : null}
+          </tr>
+        </thead>
+        <tbody>
+          {gates.map((gate) => (
+            <tr key={gate.id} className="border-b border-border align-top">
+              <th scope="row" className="p-2 text-start font-medium">
+                {gate.name}
+              </th>
+              <td className="p-2">{gate.locality}</td>
+              <td className="p-2">{gate.district}</td>
+              <td className="p-2">{[...gate.location.coordinates].reverse().join(', ')}</td>
+              <td className="p-2">
+                {gate.active ? t('console.campuses.open') : t('console.campuses.closed')}
+              </td>
+              {admin ? (
+                <td className="flex flex-wrap gap-2 p-2">
+                  <Button
+                    variant="outline"
+                    aria-label={t('console.campuses.gates.edit', { name: gate.name })}
+                    onClick={() => onEdit(gate)}
+                  >
+                    {t('console.campuses.gates.editShort')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    aria-label={
+                      gate.active
+                        ? t('console.campuses.gates.close', { name: gate.name })
+                        : t('console.campuses.gates.open', { name: gate.name })
+                    }
+                    onClick={() => onActive(gate)}
+                  >
+                    {gate.active
+                      ? t('console.campuses.gates.closeShort')
+                      : t('console.campuses.gates.openShort')}
+                  </Button>
+                </td>
+              ) : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function GateFields({
+  draft,
+  onChange,
+}: {
+  draft: GateDraft;
+  onChange: (draft: GateDraft) => void;
+}) {
+  const { t } = useTranslation();
+  const bad = checkGate(draft);
+  return (
+    <>
+      {(['name', 'locality', 'latitude', 'longitude'] as const).map((field) => (
+        <label key={field} className="grid gap-1 text-sm font-medium">
+          {t(`console.campuses.gates.field.${field}`)}
+          <Input
+            value={draft[field]}
+            autoComplete="off"
+            aria-invalid={bad[field] === true && draft[field] !== ''}
+            onChange={(event) => onChange({ ...draft, [field]: event.target.value })}
+          />
+        </label>
+      ))}
+      <label className="grid gap-1 text-sm font-medium">
+        {t('console.campuses.gates.field.district')}
+        <select
+          className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          value={draft.district}
+          onChange={(event) => onChange({ ...draft, district: event.target.value })}
+        >
+          <option value="">{t('console.campuses.gates.chooseDistrict')}</option>
+          {DISTRICTS.map((district) => (
+            <option key={district} value={district}>
+              {district}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+}

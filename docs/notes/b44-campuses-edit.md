@@ -3,7 +3,7 @@
 C07 part 4c, first half (design 06 §9.7): `/campuses/:id` edits one campus and `/campuses/new` creates one. A save
 sends only the changed keys with the `updated_at` read and a reason; a move of more than 500 m needs `MOVE`; "Use a
 circle" saves a null outline; a GeoJSON file can be uploaded; closing and opening are their own actions; a moderator
-reads only. The gates tab and the map preview are not built yet. Proven by `CampusDetailPage.test.tsx` and
+reads only. A second tab lists, adds, edits, closes and opens the campus's gates. The map preview is not built yet. Proven by `CampusDetailPage.test.tsx` and
 `draft.test.ts`.
 
 ## CHANGELOG

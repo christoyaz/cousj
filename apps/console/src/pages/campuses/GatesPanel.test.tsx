@@ -1,0 +1,201 @@
+// C07 Campuses, the "Gates and pickup points" tab (design 06 §9.7, Places): the campus's gates, closed ones too; an
+// admin adds, edits, closes and opens them, each with a reason; a gate is never deleted; a moderator reads only.
+// Queried by role and name (09 §4.10); the server is faked at the client.
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { asStaff, fakeClient, ok, renderPage, type Answer, type Call } from '../reports/testing';
+import { GatesPanel } from './GatesPanel';
+
+const AT = '2026-12-17T08:00:00+00:00';
+const CAMPUS = '00000000-0000-4000-8000-0000000000c1';
+const GATE = '00000000-0000-4000-8000-0000000000d1';
+const REASON = 'Checked on the ground today.';
+
+const gate = {
+  id: GATE,
+  name: 'Main gate',
+  kind: 'campus_gate',
+  locality: 'Mkalles',
+  district: 'Metn',
+  location: { type: 'Point', coordinates: [35.56, 33.86] },
+  campus_id: CAMPUS,
+  campus_code: 'CST',
+  active: true,
+  updated_at: AT,
+};
+
+const refusal = (message: string): Answer => ({
+  data: null,
+  error: { code: 'PT400', message, details: null, hint: `errors.${message}` },
+  status: 400,
+});
+
+function setup({
+  roles = ['admin'],
+  list = [gate],
+  write = () => ok(gate),
+}: { roles?: string[]; list?: unknown[]; write?: (call: Call) => Answer } = {}) {
+  const { client, calls } = fakeClient(
+    asStaff(roles, (call) => (call.name === 'admin_list_places' ? ok(list) : write(call))),
+  );
+  renderPage(client, [{ path: '/', element: <GatesPanel campusId={CAMPUS} /> }], '/');
+  const sent = (name: string) => calls.filter((call) => call.name === name);
+  return { sent };
+}
+
+afterEach(cleanup);
+
+const table = () => screen.findByRole('table', { name: 'Gates of this campus' });
+const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
+const type = async (name: string, value: string) =>
+  fireEvent.change(await screen.findByRole('textbox', { name }), { target: { value } });
+
+async function confirm(button: string) {
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByRole('textbox', { name: /Reason/ }), {
+    target: { value: REASON },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: button }));
+}
+
+async function fillNewGate() {
+  await press('Add gate');
+  await type('Gate name', 'Car park P2');
+  await type('Locality', 'Mkalles');
+  fireEvent.change(screen.getByRole('combobox', { name: 'District' }), {
+    target: { value: 'Metn' },
+  });
+  await type('Latitude', '33.861');
+  await type('Longitude', '35.561');
+}
+
+describe('GatesPanel', () => {
+  it('reads this campus’s gates and lists them', async () => {
+    const { sent } = setup({ list: [gate, { ...gate, id: 'x', name: 'Old gate' }] });
+    // A malformed id is a malformed answer: a fault, never a half-drawn table.
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(sent('admin_list_places')[0]?.args).toEqual({
+      p_campus_id: CAMPUS,
+      p_kind: 'campus_gate',
+    });
+  });
+
+  it('shows each gate with its place, point and state', async () => {
+    setup();
+    const row = within(await table()).getByRole('row', { name: /^Main gate / });
+    expect(
+      within(row)
+        .getAllByRole('cell')
+        .slice(0, 4)
+        .map((cell) => cell.textContent),
+    ).toEqual(['Mkalles', 'Metn', '33.86, 35.56', 'Open']);
+  });
+
+  it('says so when the campus has no gate', async () => {
+    setup({ list: [] });
+    expect(await screen.findByText('This campus has no gate yet.')).toBeTruthy();
+  });
+
+  it('adds a gate of this campus with a reason', async () => {
+    const { sent } = setup();
+    await fillNewGate();
+    await press('Save gate');
+    await confirm('Save gate');
+    await waitFor(() => expect(sent('admin_upsert_place')).toHaveLength(1));
+    expect(sent('admin_upsert_place')[0]?.args).toEqual({
+      p_place: {
+        kind: 'campus_gate',
+        campus_id: CAMPUS,
+        name: 'Car park P2',
+        locality: 'Mkalles',
+        district: 'Metn',
+        location: { type: 'Point', coordinates: [35.561, 33.861] },
+      },
+      p_expected_updated_at: null,
+      p_reason: REASON,
+    });
+    expect(await screen.findByText('The gate was saved.')).toBeTruthy();
+    await waitFor(() => expect(sent('admin_list_places')).toHaveLength(2));
+    expect(screen.queryByRole('textbox', { name: 'Gate name' })).toBeNull();
+  });
+
+  it('sends only the changed keys of an edited gate, with the version read', async () => {
+    const { sent } = setup();
+    await press('Edit Main gate');
+    await type('Gate name', 'North gate');
+    await press('Save gate');
+    await confirm('Save gate');
+    await waitFor(() => expect(sent('admin_upsert_place')).toHaveLength(1));
+    expect(sent('admin_upsert_place')[0]?.args).toMatchObject({
+      p_place: { id: GATE, name: 'North gate' },
+      p_expected_updated_at: AT,
+    });
+    expect(
+      Object.keys((sent('admin_upsert_place')[0]?.args as { p_place: object }).p_place),
+    ).toEqual(['id', 'name']);
+  });
+
+  it('keeps Save focusable and inert until the gate can be saved, and says why', async () => {
+    setup();
+    await press('Edit Main gate');
+    const save = await screen.findByRole('button', { name: 'Save gate' });
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(save.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'There is nothing to save yet.',
+    );
+    fireEvent.click(save);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await type('Latitude', '48');
+    expect(screen.getByText('Fix the marked fields first.')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Latitude' }).getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+  });
+
+  it('closes a gate with a reason, and never offers to delete it', async () => {
+    const { sent } = setup();
+    await press('Close Main gate');
+    await confirm('Close gate');
+    await waitFor(() => expect(sent('admin_set_place_active')).toHaveLength(1));
+    expect(sent('admin_set_place_active')[0]?.args).toEqual({
+      p_place_id: GATE,
+      p_active: false,
+      p_reason: REASON,
+    });
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
+  });
+
+  it('keeps the dialog and says why when a gate is too far', async () => {
+    setup({ write: () => refusal('gate_too_far') });
+    await fillNewGate();
+    await press('Save gate');
+    await confirm('Save gate');
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText('A gate must be within 1 km of its campus point.'),
+    ).toBeTruthy();
+  });
+
+  it('reads the gates again after someone else saved one first', async () => {
+    const { sent } = setup({ write: () => refusal('version_conflict') });
+    await press('Edit Main gate');
+    await type('Gate name', 'North gate');
+    await press('Save gate');
+    await confirm('Save gate');
+    expect(
+      await screen.findByText(
+        'Someone else saved this gate first, so your changes were not saved.',
+      ),
+    ).toBeTruthy();
+    await waitFor(() => expect(sent('admin_list_places')).toHaveLength(2));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('lets a moderator read but not change', async () => {
+    setup({ roles: ['moderator'] });
+    await table();
+    for (const name of ['Add gate', 'Edit Main gate', 'Close Main gate']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+  });
+});
