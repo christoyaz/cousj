@@ -52,6 +52,8 @@ interface Measure {
   roadS: number;
   /** The time stood since the last stop was passed: it stands in for that stop's dwell. */
   stoodMs: number;
+  /** Still since it stood at a stop: the wait goes on after that stop is marked done. */
+  parked: boolean;
 }
 
 const roadOf = (answer: EtaLegs): number =>
@@ -74,7 +76,7 @@ export function createLiveEta(ports: LiveEtaPorts): LiveEtaEstimator {
 
   function learn(legs: EtaLegs, at: number): void {
     if (measure === undefined) {
-      measure = { last: { at, legs }, driveMs: 0, roadS: 0, stoodMs: 0 };
+      measure = { last: { at, legs }, driveMs: 0, roadS: 0, stoodMs: 0, parked: false };
       return;
     }
     const { last } = measure;
@@ -85,9 +87,11 @@ export function createLiveEta(ports: LiveEtaPorts): LiveEtaEstimator {
       return next !== undefined && waitsAt(next.kind) && next.durationS <= AT_STOP_S;
     });
     const passed = waitsOf(last.legs) - waitsOf(legs);
-    if (atStop && Math.abs(covered) < STILL_S) {
+    measure.parked = Math.abs(covered) < STILL_S && (atStop || measure.parked);
+    if (measure.parked) {
       // a stop marked done while still: its wait is left out here, and counts for no later stop
-      measure.stoodMs = passed > 0 ? 0 : measure.stoodMs + (at - last.at);
+      if (passed > 0) measure.stoodMs = 0;
+      else if (atStop) measure.stoodMs += at - last.at;
       return;
     }
     measure.driveMs += at - last.at;
