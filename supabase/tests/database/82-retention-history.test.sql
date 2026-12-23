@@ -23,6 +23,7 @@ $$;
 -- T1 as it looks a year later: completed, its seats finished, no contest or report left open.
 alter table public.trips disable trigger trips_status;
 alter table public.bookings disable trigger bookings_status;
+alter table public.reports disable trigger user;
 update public.bookings set status = 'completed', completed_at = now()
 where trip_id = pg_temp.t1() and status in ('confirmed', 'boarded');
 update public.trips set status = 'completed', completed_at = now() where id = pg_temp.t1();
@@ -64,7 +65,7 @@ where id = 'a3900000-0000-4000-8000-000000000001';
 select is(private.job_pseudonymise_history((select due from before_) + interval '1 day'), 0, 'a report on a seat');
 rollback to savepoint h3;
 savepoint h4;
-update public.bookings set status = 'disputed' where trip_id = pg_temp.t1() and status = 'completed';
+update public.bookings set status = 'confirmed', completed_at = null where trip_id = pg_temp.t1() and status = 'completed';
 select is(private.job_pseudonymise_history((select due from before_) + interval '1 day'), 0, 'an unfinished seat');
 rollback to savepoint h4;
 savepoint h5;
