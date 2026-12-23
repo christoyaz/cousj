@@ -1,11 +1,12 @@
 -- B41 staff-alert gap (design 03 §1.7 as amended, 06 §12): private.emit skips a recipient who has blocked the
--- actor, but a staff event (staff.*) is never muted: an admin who blocked the member that filed a report, opened
--- a dispute or granted a role still gets the alert, in the inbox and as a push. Every other event keeps the
+-- actor, but a staff event (staff.*) is never muted: an admin who blocked the member that opened a dispute or
+-- granted a role still gets the alert, in the inbox and as a push (the report alerts already got through, since
+-- their callers clear the claims; they are covered here at the emit boundary all the same). Every other event keeps the
 -- rule, and nobody is told about their own action. Fictitious people only (08 §7.1); everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(9);
+select plan(10);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -57,6 +58,14 @@ select pg_temp.emit_by('U-DRV', 'staff.admin_granted', 'U-DRV', 'b41gap:self');
 select is(pg_temp.inbox('b41gap:self'), 0::bigint, 'a staff event is still never sent to the actor about their own action');
 select pg_temp.emit_by('U-BLK', 'staff.report_new', 'U-DRV', 'b41gap:report_new');
 select is(pg_temp.inbox('b41gap:report_new'), 1::bigint, 'the same alert again writes no second row');
+
+-- Every staff alert type of the catalogue is covered, not only the four above.
+select pg_temp.emit_by('U-BLK', t, 'U-DRV', 'b41gap:all:' || t)
+  from unnest(array['staff.report_new', 'staff.report_escalated', 'staff.contest_new', 'staff.admin_granted',
+    'staff.fuel_price_pending', 'staff.release_blocked', 'staff.wallet_invariants_red',
+    'staff.core_invariants_red']) as t;
+select is((select count(*) from public.notifications as n where n.dedupe_key like 'b41gap:all:staff.%'), 8::bigint,
+  'all eight staff alert types of the catalogue reach a recipient who blocked the actor');
 
 select * from finish();
 rollback;

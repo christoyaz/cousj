@@ -1,9 +1,10 @@
 -- B41 staff-alert gap (design 03 §1.7 as amended, 06 §12): private.emit skipped every recipient who had blocked the
--- actor, so a staff member's block of a member silenced the staff.* alerts that member caused (a report filed, a
--- dispute opened, a role granted). A staff alert is never muted, so the block rule now applies to every event but
--- staff.*. Nothing else changes: the body is B36 part 3c's (push key) apart from that one condition, and the
--- actor still never hears about their own action. The same signature, so create or replace keeps the owner-only
--- grants; they are stated again below.
+-- actor, so a staff member's block of a member silenced the staff alerts that member caused through a caller that
+-- runs with the member's own claims: staff.contest_new (a dispute opened) and staff.admin_granted (a role granted).
+-- The report alerts already got through, since their callers clear the claims and send them as the system's own
+-- notice. A staff alert is never muted, so the block rule now applies to every event but staff.*. Nothing else
+-- changes: the body is B36 part 3c's (push key) apart from that one condition, and the actor still never hears about
+-- their own action. The same signature, so create or replace keeps the owner-only grants; they are stated again below.
 
 create or replace function private.emit(
   p_event_type text, p_recipient_id uuid, p_ctx jsonb, p_dedupe_key text, p_not_before timestamptz default now(),

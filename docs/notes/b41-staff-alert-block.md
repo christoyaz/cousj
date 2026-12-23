@@ -6,7 +6,7 @@ B41 staff-alert gap: a staff alert reaches every admin, whatever they blocked.
 
 ### Fixed
 
-- B41: a staff alert (a report filed, a contest opened, a report escalated, an admin granted) now reaches a staff
+- B41: a staff alert (a contest opened, an admin granted; report alerts already got through) now reaches a staff
   member who had blocked the member that caused it. Before, `private.emit` skipped them, so a block could silence
   the alert.
 
