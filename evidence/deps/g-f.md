@@ -35,6 +35,9 @@ Also in this pass: the `xcode>uuid` override is removed (its own comment said it
 xcode 4.0.0 has no uuid dependency, so it matched nothing), and `@vitest/coverage-v8` moves with vitest because it
 peers on the exact vitest version.
 
+One package name is new in the lockfile: `napi-windows-process-start-time@0.1.0`, a win32-only optional
+dependency that vite 8.4.4 declares itself (a native addon; it can load on a Windows PC, never on the Linux CI).
+
 Held on purpose:
 
 - `@supabase/supabase-js` stays at 2.118.0 (2.120.1 is in range). The console's sign-in (PKCE exchange, the

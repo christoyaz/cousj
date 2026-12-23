@@ -60,7 +60,8 @@ hooks plugin carry its rules) and `eslint-plugin-react-native-a11y` (09 §2.6: r
    - `uuid` (GHSA-w5hq-g745-h8pq): `xcode>uuid: 11.1.1`; xcode 3 called only `uuid.v4()` without a buffer.
      Unused since Mon 16 Nov 2026 (`evidence/deps/osv-december.md`): Expo 57.0.32 moves to xcode 4.0.0,
      which has no uuid dependency, and pnpm installs with an override that matches nothing, without an
-     error. It goes in the next grouped pass, with a dated line here.
+     error. Removed in the G-F pass on Wed 23 Dec 2026 (`evidence/deps/g-f.md`): the override is gone from
+     `pnpm-workspace.yaml`, and no package in the lockfile asks for `xcode>uuid` any more.
    - `decode-uri-component` (GHSA-vcc3-ghjq-m6fr, in the app's bundle through expo-router's query-string):
      `query-string>decode-uri-component: 0.5.1` (0.5.0 until Nov 2026, when GHSA-qr28-fpjm-wq7f was fixed
      in 0.5.1) and a 2-line patch that gives it back the CommonJS
@@ -176,4 +177,4 @@ The first image taken by the monthly review's container line: PostgreSQL 17.12's
 (`stack-parity`), so the same `deps/supabase-cli-3` pull request takes the CLI's major version, 2.122.0 to
 3.4.0, with its ADR 0001 line. Both are past the 7-day release age: no `minimumReleaseAgeExclude` entry.
 
-- Corrected Wed 23 Dec 2026 (B22, G-F pass): rule 1 above no longer lists `expo-*`; the 17 names the check flagged are listed one by one in `pnpm-workspace.yaml`, so a new Expo package gets no exemption until a pass lists it. The earlier text stays as it was written until this line.
+- Corrected Wed 23 Dec 2026 (B22, G-F pass): rule 1 above no longer lists `expo-*` (rewritten in place by that pass); rule 2's `xcode>uuid` override is removed; the 17 names the check flagged are listed one by one in `pnpm-workspace.yaml`, so a new Expo package gets no exemption until a pass lists it.
