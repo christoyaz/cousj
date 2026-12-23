@@ -90,6 +90,14 @@ describe('RouteMap', () => {
     ]);
   });
 
+  it('has an image for every numbered stop a four-seat trip can draw (07 §5.3)', () => {
+    for (const n of [1, 2, 3, 4]) {
+      for (const mine of [false, true]) {
+        expect(MARKER_IMAGES).toHaveProperty([MARKER_IMAGE.stop(n, mine)]);
+      }
+    }
+  });
+
   it('draws a route cut in pieces as one line per piece (JD1)', async () => {
     const parts = [
       [KASLIK, ZOUK],
