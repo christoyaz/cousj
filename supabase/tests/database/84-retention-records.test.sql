@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(55);
+select plan(61);
 set local search_path = "$user", public, extensions;
 
 alter table public.reports disable trigger user;
@@ -328,6 +328,63 @@ select is((select count(*) from jsonb_array_elements(pg_temp.trail('{"action": "
 select is(pg_temp.trail_of('moderation.ban'), 'true true true', 'a ban that closed a deleted report is withheld');
 select is(pg_temp.trail_of('moderation.suspend'), 'true true true', 'and so is a decision whose own row is gone');
 rollback to savepoint audited;
+
+-- Another admin's read names a report or contest without saying which kind; a read that names none stays listed.
+create function pg_temp.reads(p_key text, p_value text) returns integer
+language sql volatile as $$
+  select count(*)::int from jsonb_array_elements(pg_temp.trail('{"action": "audit.view"}')) as e
+  where e #>> array['diff', 'filter', p_key] = p_value
+$$;
+savepoint other_reads;
+update public.reports set status = 'dismissed', closed_at = now(), conversation_id = null;
+update public.disputes set status = 'withdrawn', updated_at = now();
+insert into private.audit_log (actor_id, actor_kind, action, entity, entity_id, diff)
+select p.user_id, 'member', x.action, x.entity, x.entity_id, x.diff
+from tests.personas as p, (
+  select 'report.create' as action, 'report' as entity, r.id::text as entity_id, '{}'::jsonb as diff
+  from public.reports as r
+  union all
+  select 'dispute.view', 'dispute', d.id::text, '{}' from public.disputes as d
+  union all
+  select 'audit.view', 'audit_log', 'x', jsonb_build_object('filter', jsonb_build_object('action', 'no-kind', 'entity_id', r.id))
+  from public.reports as r
+  union all
+  select 'audit.view', 'audit_log', 'x',
+    jsonb_build_object('filter', jsonb_build_object('action', 'contest', 'entity', 'dispute', 'entity_id', d.id))
+  from public.disputes as d
+  union all
+  select 'audit.view', 'audit_log', 'x', jsonb_build_object('filter', jsonb_build_object('action', 'browse', 'entity', k))
+  from unnest(array['report', 'dispute']) as k
+) as x
+where p.code = 'MOD';
+select private.job_retention_reliability(now() + interval '13 months');
+select private.job_retention_moderation(now() + interval '13 months');
+select is(pg_temp.reads('action', 'no-kind'), 0, 'a read naming a deleted report without its kind is not listed');
+select is(pg_temp.reads('action', 'contest'), 0, 'nor a read of a deleted contest');
+select is(pg_temp.reads('action', 'browse'), 2, 'a read that names no case stays listed');
+rollback to savepoint other_reads;
+
+-- A ban, the role it took and its lift: withheld when the report is gone, and the role when the ban's row is gone too.
+savepoint lifted;
+update public.moderation_actions set moderator_id = (select user_id from tests.personas where code = 'MOD'),
+  starts_at = now(), report_ids = (select array_agg(id) from public.reports)
+where id = 'a4000000-0000-4000-8000-000000000002';
+insert into public.moderation_actions (id, target_user_id, moderator_id, action, starts_at, lifts_action_id, reason,
+  user_message)
+select 'a4000000-0000-4000-8000-000000000009', a.target_user_id, a.moderator_id, 'lift', now(), a.id,
+  'Fictitious appeal upheld.', 'Your account is open again.'
+from public.moderation_actions as a where a.id = 'a4000000-0000-4000-8000-000000000002';
+insert into private.audit_log (actor_id, actor_kind, action, entity, entity_id, reason)
+select a.moderator_id, 'member', x.action, 'user', a.target_user_id::text, 'A fictitious reason.'
+from public.moderation_actions as a, unnest(array['moderation.ban', 'role.revoke', 'moderation.lift']) as x (action)
+where a.id = 'a4000000-0000-4000-8000-000000000002';
+delete from public.reports;
+select is(pg_temp.trail_of('moderation.lift'), 'true true true', 'a lift follows the reports of what it lifted');
+select is(pg_temp.trail_of('role.revoke'), 'true true true', 'and so does the role a ban took');
+delete from public.moderation_actions where lifts_action_id is not null;
+delete from public.moderation_actions where id = 'a4000000-0000-4000-8000-000000000002';
+select is(pg_temp.trail_of('role.revoke'), 'true true true', 'also once the ban''s own row is gone');
+rollback to savepoint lifted;
 
 -- 6. The nightly job runs the three steps.
 update public.disputes set status = 'withdrawn';
