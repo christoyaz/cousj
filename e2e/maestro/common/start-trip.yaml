@@ -1,0 +1,49 @@
+# Sub-flow: from Home, signed in as the driver (karim.haddad), to the seed's TODAY trip day, started (Start trip,
+# the permission prompts, then Navigate). Home offers the day from T-60. Start trip exists only until the departure,
+# 220 s after `pnpm demo:reset`: with REQUIRE_START=yes the flow fails if it is no longer offered (a flow that needs the
+# live share, which only this tap starts). Without it a trip the job has already started goes straight to Navigate.
+# NOT RUN: never run on a device or an emulator. Android only (the permission dialogs).
+appId: app.cousj.dev
+---
+- extendedWaitUntil:
+    visible:
+      id: 'home.nextRide.openDay'
+    timeout: 60000
+- tapOn:
+    id: 'home.nextRide.openDay'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.sheet'
+    timeout: 30000
+- runFlow:
+    when:
+      true: ${typeof REQUIRE_START !== 'undefined' && REQUIRE_START == 'yes'}
+    commands:
+      - assertVisible: 'Start trip'
+- runFlow:
+    when:
+      visible: 'Start trip'
+    commands:
+      - tapOn: 'Start trip'
+      # The foreground location permission, then (Android 13 and up) notifications.
+      - extendedWaitUntil:
+          visible: 'While using the app'
+          timeout: 15000
+          optional: true
+      - runFlow:
+          when:
+            visible: 'While using the app'
+          commands:
+            - tapOn: 'While using the app'
+      - extendedWaitUntil:
+          visible: 'Allow'
+          timeout: 10000
+          optional: true
+      - runFlow:
+          when:
+            visible: 'Allow'
+          commands:
+            - tapOn: 'Allow'
+- extendedWaitUntil:
+    visible: 'Navigate'
+    timeout: 60000
