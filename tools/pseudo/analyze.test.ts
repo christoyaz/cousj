@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyze, sourceStrings } from './analyze.ts';
+import { analyze, screenName, sourceStrings } from './analyze.ts';
 
 const catalogue = {
   'trip.seats': '{{count}} seats left',
@@ -73,5 +73,43 @@ describe('pseudo check: what a rendered text says about the catalogue', () => {
       { key: 'trip.title', screen: 'mobile: features/trip/Trip', text: 'Your trip', longer: 14 },
       { key: 'trip.seats', screen: 'mobile: features/trip/Trip', text: '2 seats left', longer: 18 },
     ]);
+  });
+
+  it('reports a source text that a broad template of the catalogue also fits', () => {
+    const found = analyze(
+      [{ file: 'apps/mobile/src/a.test.tsx', texts: [{ text: 'Tap to retry' }] }],
+      { 'a.route': '{{campus}} to {{place}}' },
+      sourceStrings(new Map([['a.ts', "const a = 'Tap to retry';"]])),
+      '',
+    );
+    expect(found.hardCoded).toEqual([{ screen: 'mobile: a', text: 'Tap to retry' }]);
+  });
+
+  it('reads template strings, escaped quotes and JSX text over two lines', () => {
+    const code = [
+      'const a = `Read more`;',
+      "const b = 'Don\\'t leave';",
+      'const c = (',
+      '  <Text>',
+      '    Seats are',
+      '    all taken',
+      '  </Text>',
+      ');',
+    ].join('\n');
+    expect([...sourceStrings(new Map([['a.tsx', code]])).keys()]).toEqual([
+      'Read more',
+      "Don't leave",
+      'Seats are all taken',
+    ]);
+  });
+
+  it('finds a key shown inside a longer line', () => {
+    expect(run({ text: 'trip.gone · 07:45' }).missingKeys).toEqual([
+      { screen: 'mobile: features/trip/Trip', text: 'trip.gone' },
+    ]);
+  });
+
+  it('names a screen from a Windows path too', () => {
+    expect(screenName('C:\\r\\apps\\mobile\\src\\f\\__tests__\\T.test.tsx')).toBe('mobile: f/T');
   });
 });
