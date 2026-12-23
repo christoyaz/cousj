@@ -2,6 +2,9 @@
 
 A withdrawn pin-location consent stays withdrawn until the member gives it again (B43).
 
+Owed at the next phone session (not run on a device yet): withdraw "Location for pins" on the Consents page, open a pin
+map, press "Use my location": the question is asked again, and no position shows before "Agree".
+
 ## CHANGELOG
 
 ### Fixed
