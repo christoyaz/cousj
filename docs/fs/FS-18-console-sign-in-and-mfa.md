@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at c746a93.
+
+- The person has signed in once with the university identity provider and holds `moderator` or `admin` in `user_roles`.
+- The first admin is made on the server with `infra/scripts/bootstrap-admin.sh` (audited as `role.bootstrap`).
+- The console is a PKCE client; the provider is `auth.provider` from `get_public_config()`.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,23 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+What main holds:
+
+1. `AuthProvider` (`apps/console/src/auth/AuthProvider.tsx`) starts the PKCE sign-in, exchanges the callback code, calls `admin_whoami`, then `admin_session_start` (audited as `console.session_start`), and signs the tab out locally.
+2. The session stays in memory; only the PKCE verifier is in `sessionStorage` (`consoleAuthStorage.ts`).
+3. `/login` (`pages/login/LoginPage.tsx`) has one button, "Sign in with your USJ account". `?reason=` (`idle`, `expired`, `signed_out`, `denied`) shows a fixed sentence.
+4. `/auth/callback` (`pages/auth-callback/AuthCallbackPage.tsx`) removes the code from the address bar, exchanges it once and goes to the Overview, `/no-access` or `/mfa`. A caller with no role or a restricted account is signed out of the tab. A failure shows a message with a link back to `/login`.
+5. `/no-access` (`pages/no-access/NoAccessPage.tsx`) shows why access was refused (not staff, or a restricted account), with a Sign out button.
+6. `admin_whoami` tells the console the roles, the assurance level and whether a factor is enrolled. A caller who may not enter is audited as `console.access_denied` (at most once per 10 minutes).
+
+Not built yet (B19):
+
+- A complete menu in the shell (`components/Shell.tsx`).
+- The `/mfa` page: the callback sends people there, and it shows "Page not found". With the second factor required, no one can finish signing in through the console UI.
+- The route guard, the TOTP enrolment and challenge screens, the staff name and Sign out in the shell, the idle and absolute session limits in the browser.
+- The local stack has TOTP enrolment and verification off (`supabase/config.toml`, `[auth.mfa.totp]`); on the self-hosted stack the GoTrue MFA lines are optional settings (`infra/compose/.env.example`).
+
+TODO(docs): the MFA steps as staff see them, B19.
 
 <!-- /hand:flows -->
 
@@ -35,7 +55,12 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Where | Value |
+| --- | --- | --- |
+| Second factor required | database setting `app.staff_mfa_required` (not an `app_settings` key) | on; only `off` relaxes it |
+| Longest time since single sign-on for any admin call | fixed in `require_staff` | 8 h |
+| Fresh sign-in for a ban or lifting one | fixed | 10 min |
+| Fresh sign-in for role changes and `auth.*` or `wallet.*` settings | `wallet.step_up_max_age` | 10 min (1 to 60) |
 
 <!-- /hand:rules -->
 
@@ -43,7 +68,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+No state machine. The provider's outcomes after sign-in are `ready`, `not_staff`, `restricted`, `mfa_required` or `failed`.
 
 <!-- /hand:states -->
 
@@ -59,6 +84,12 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `forbidden` | Not staff, or not the role needed |
+| `mfa_required` | No second factor on the session |
+| `reauth_required` | The single sign-on is too old |
+
+No rate limit applies to sign-in calls in the database.
 
 <!-- /hand:errors -->
