@@ -30,6 +30,12 @@ describe('chipFeatures', () => {
 describe('the chip layers', () => {
   const time = timeChipLayer(tokens.color.map, 1);
 
+  it("moves a chip out past a request pin's wider badge", () => {
+    expect(time.layout['text-radial-offset']).toEqual(['case', ['has', 'badge'], 2.1, 1.4]);
+    const [feature] = chipFeatures([{ at: AT, text: 'by 07:55', badge: true }]).features;
+    expect(feature?.properties).toEqual({ text: 'by 07:55', badge: true });
+  });
+
   it('writes navy bold text on the stretched chip image, on whichever side has room', () => {
     expect(time.layout).toMatchObject({
       'text-field': ['get', 'text'],

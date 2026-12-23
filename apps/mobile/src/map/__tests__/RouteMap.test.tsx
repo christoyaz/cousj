@@ -358,6 +358,26 @@ describe('RouteMap', () => {
     expect(layers().at(-1)).toBe('cousj-driver-live');
   });
 
+  it('gives each request area its time chip, clear of the badge (07 §6.4, S0-104)', async () => {
+    await renderWithI18n(
+      <RouteMap
+        urls={URLS}
+        locationPorts={NEVER_ASKED}
+        route={[KASLIK, CST]}
+        campus={{ at: CST, code: 'CST' }}
+        requestAreas={[
+          { id: 'pin-a', centre: ZOUK, radiusM: 500, label: 'by 07:55', selected: false },
+        ]}
+      />,
+    );
+    expect(data('cousj-chips').features).toEqual([
+      expect.objectContaining({
+        properties: { text: 'by 07:55', badge: true },
+        geometry: { type: 'Point', coordinates: [ZOUK.lng, ZOUK.lat] },
+      }),
+    ]);
+  });
+
   it('mounts neither extra source when the screen gives no preview and no dot', async () => {
     await renderWithI18n(
       <RouteMap
@@ -398,6 +418,7 @@ describe('RouteMap', () => {
         'cousj-area-line',
         ...ROUTE_LAYER_IDS,
         'cousj-area-badge',
+        'cousj-chips',
       ]);
       expect(data('cousj-areas').features.map((f) => f.properties)).toEqual([
         { id: 'pin-a', selected: false },
@@ -446,7 +467,7 @@ describe('RouteMap', () => {
         return Promise.resolve();
       });
       expect(before.slice(0, 2)).toEqual(['cousj-area-fill', 'cousj-area-line']);
-      expect(layers()).toEqual([...before, 'cousj-area-badge']);
+      expect(layers()).toEqual([...before, 'cousj-area-badge', 'cousj-chips']);
     });
 
     it('gives the tapped area id from its badge or its disc, and ignores a tap on nothing of ours', async () => {

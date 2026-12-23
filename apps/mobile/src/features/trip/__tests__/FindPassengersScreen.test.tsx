@@ -130,6 +130,11 @@ describe('M28 with matches', () => {
     expect(screen.getByRole('button', { name: /^Elie Khoury\./ })).toBeOnTheScreen();
   });
 
+  it('writes "by" on a chip only for a time to arrive by (S0-104)', async () => {
+    await renderWithI18n(<FindPassengersScreen {...props(ready([MAYA, ELIE]))} />);
+    expect(lastAreas().map((a) => a.label)).toEqual(['by 07:55', '17:30']);
+  });
+
   it('shows Invited on a row whose invite is pending', async () => {
     await renderWithI18n(<FindPassengersScreen {...props(ready([MAYA, ELIE]))} />);
     expect(screen.getByText('Invited')).toBeOnTheScreen();
