@@ -352,6 +352,8 @@ Edits allowed per state are in §3.8. Nothing may change a trip in `arrived`, `c
 
 A new occurrence appears **as soon as its departure is within 7 days** (APP-CONCEPT "up to 7 days ahead"). The job runs hourly, so each occurrence appears at most one hour after it enters the horizon, which is how "repeating trips create next week's occurrences automatically".
 
+*(As built Wed 23 Dec 2026, B29: each series runs in its own block, and the run's `job_runs.error` names the first 20 failures as `<series>: <SQLSTATE>`, then `+N more`, so it always fits the column's 1000 characters.)*
+
 **Materialisation algorithm** (`private.job_materialise_series(p_now)`, hourly, plus inline at SE-1 and SE-3):
 ```sql
 for s in select * from public.trip_series
