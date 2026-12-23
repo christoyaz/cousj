@@ -157,6 +157,18 @@ export function AppBottomSheet({
     sheet.current?.snapToIndex(next);
     settle(next);
   };
+  // With a screen reader on the sheet opens at full: its list is the map's text form (05 §4.9).
+  useEffect(() => {
+    let live = true;
+    void AccessibilityInfo.isScreenReaderEnabled().then((on) => {
+      if (!live || !on) return;
+      said.current = 2; // it opens there: no change to announce
+      snapTo(2);
+    });
+    return () => {
+      live = false;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const step = () => snapTo(((index + 1) % 3) as SheetIndex);
   const actions = [
     ...(index < 2 ? [{ name: 'showMore', label: t('sheet.expand.a11y') }] : []),
