@@ -1,10 +1,10 @@
 # auth-03 (05 §19.2, M15; §6.1): Maya Khoury signs in, signs out from Profile, and Elie Karam signs in on the same
 # install: Profile shows Elie's name, and Maya's trips and chats are not there (the seed gives Elie none).
-# On the test login server Sign out also opens Keycloak's logout page (the build names it); it is confirmed if it
-# shows. Without it Keycloak keeps Maya's session, the sign-in form does not come and the flow fails.
-# State it needs: `pnpm demo:reset --target local`, and a clean Chrome (no persona signed in). It ends the same way:
-# Elie signs out at the end, from the app and Keycloak's logout page. A run that fails midway leaves a session behind
-# (clear Chrome's data before the next run).
+# EXPECTED TO FAIL on Keycloak outside the e2e build, until the app ends the provider session: Sign out ends the
+# session on the phone only (features/auth/sign-out-here.ts), Chrome keeps Maya's Keycloak session and Elie gets no
+# sign-in form. Chrome is deliberately not cleared between the two: that is what this flow tests.
+# State it needs: `pnpm demo:reset --target local`, and a clean Chrome (no persona signed in). Clear Chrome's data by
+# hand before another persona signs in (on an emulator).
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
 appId: app.cousj.dev
 tags:
@@ -43,15 +43,6 @@ tags:
 - tapOn:
     id: 'sign-out-sheet-confirm'
 - extendedWaitUntil:
-    visible: 'Do you want to log out\?'
-    timeout: 20000
-    optional: true
-- runFlow:
-    when:
-      visible: 'Do you want to log out\?'
-    commands:
-      - tapOn: 'Logout'
-- extendedWaitUntil:
     visible:
       id: 'welcome.signIn'
     timeout: 60000
@@ -77,7 +68,7 @@ tags:
       id: 'chats.empty'
     timeout: 30000
 - takeScreenshot: auth-03-chats
-# Elie signs out too, so that no session is left.
+# Elie signs out too: no session is left in the app.
 - tapOn: 'Profile.*'
 - scrollUntilVisible:
     element:
@@ -89,15 +80,6 @@ tags:
     timeout: 15000
 - tapOn:
     id: 'sign-out-sheet-confirm'
-- extendedWaitUntil:
-    visible: 'Do you want to log out\?'
-    timeout: 20000
-    optional: true
-- runFlow:
-    when:
-      visible: 'Do you want to log out\?'
-    commands:
-      - tapOn: 'Logout'
 - extendedWaitUntil:
     visible:
       id: 'welcome.signIn'
