@@ -56,7 +56,9 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
   const cancelTrip = useCancelTrip();
   const [removing, setRemoving] = useState<{ bookingId: string; name: string } | null>(null);
   const [removeRefusal, setRemoveRefusal] = useState<ErrorText | null>(null);
-  const removeTerms = useBookingCancelTerms(removing?.bookingId ?? '', removing !== null);
+  // The seat stays after the sheet closes, so the sheet keeps its wording while it slides out.
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const removeTerms = useBookingCancelTerms(removing?.bookingId ?? '', removeOpen);
   const removePassenger = useRemovePassenger();
 
   const onConfirm = (reason: {
@@ -96,7 +98,7 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
       .then((result) => {
         if (result === null) return;
         if (result.ok) {
-          setRemoving(null);
+          setRemoveOpen(false);
           onChanged();
           return;
         }
@@ -132,6 +134,7 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
           onRemovePassenger={(seat) => {
             setRemoveRefusal(null);
             setRemoving(seat);
+            setRemoveOpen(true);
           }}
         />
       </View>
@@ -145,13 +148,13 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
         onRetry={terms.refetch}
       />
       <DriverCancelSheet
-        visible={removing !== null}
+        visible={removeOpen}
         passenger={removing?.name}
         terms={removeTerms.query}
         submitting={removePassenger.submitting}
         error={removeRefusal === null ? undefined : t(removeRefusal.key, removeRefusal.params)}
         onConfirm={onRemoveConfirm}
-        onKeep={() => setRemoving(null)}
+        onKeep={() => setRemoveOpen(false)}
         onRetry={removeTerms.refetch}
       />
     </View>
