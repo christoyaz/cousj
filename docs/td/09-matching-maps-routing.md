@@ -34,7 +34,7 @@ The routing engine, as on main:
 
 Not built yet (step B15): no `route-retry` job. The repository records no run of the container on a host; [ADR 0024](../adr/0024-routing-engine-image.md), "What is not proven", lists what was not proven when it was written. CI does not run OSRM.
 
-Live ETAs (step B38b): the `eta-live` function returns the drive time and stop kind of each leg, the hour's traffic factor and the pickup dwell to the driver of an active live session (`supabase/functions/eta-live/handler.ts`, `handler.test.ts`). While sharing, the driver's app calls it every 60 s or 500 m and broadcasts the arrival times (`apps/mobile/src/features/live/live-eta.ts`, `live-eta.test.ts`); no passenger screen shows them yet. With no route server running it answers `route_unavailable` and no times are sent.
+Live ETAs (step B38b): the `eta-live` function returns the drive time and stop kind of each leg, the hour's traffic factor and the pickup dwell to the driver of an active live session (`supabase/functions/eta-live/handler.ts`, `handler.test.ts`). While sharing, the driver's app calls it every 60 s or 500 m and broadcasts the arrival times (`apps/mobile/src/features/live/live-eta.ts`, `live-eta.test.ts`); the passenger's trip-day screen shows them as a live pickup range and "Running late" (`PassengerDayScreen.tsx`); other screens keep planned times. With no route server running it answers `route_unavailable` and no times are sent.
 
 ## Search and ranking
 

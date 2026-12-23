@@ -34,7 +34,7 @@ The design lists USJ's data-protection-by-design policy (18 Oct 2022), its reten
 
 ## GDPR benchmark
 
-The article-by-article design is 08 §20.3. Built today: purpose per column in the inventory, export (Art. 15, 20), profile correction (Art. 16), consent withdrawal (Art. 7(3)), private-by-default choices such as no phone number and live positions never stored (Art. 25). Not built: erasure (Art. 17), most storage-limitation jobs (Art. 5(1)(e)), a breach runbook (Art. 33; see [chapter 15](15-logging-audit-and-incident-response.md)), a signed DPIA (Art. 35).
+The article-by-article design is 08 §20.3. Built today: purpose per column in the inventory, export (Art. 15, 20), profile correction (Art. 16), consent withdrawal (Art. 7(3)), private-by-default choices such as no phone number and live positions never stored (Art. 25). Not built: erasure (Art. 17), several storage-limitation jobs (Art. 5(1)(e)), a breach runbook (Art. 33; see [chapter 15](15-logging-audit-and-incident-response.md)), a signed DPIA (Art. 35).
 
 ## Data inventory
 
@@ -48,15 +48,15 @@ Date of birth, national ID, licence or insurance documents or numbers (attestati
 
 ## Third parties
 
-| Recipient                                         | What it gets                                                    | State on main                                                                                                                     |
-| ------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Expo Push, then FCM or APNs                       | Push token; a generic text with no name, place or message; ids  | Built (`supabase/functions/_shared/push-text.ts`). APNs not tried.                                                                |
-| Google Maps or Waze (« Naviguer »)                | Stop coordinates, from the driver's phone, when the driver taps | Built (`apps/mobile/src/features/trip/navigate.ts`)                                                                               |
-| Map tiles                                         | The phone's IP address and the area viewed                      | Self-hosted by default (`map.tiles_source = self`). An admin can switch to the public OpenFreeMap tiles, which then receive both. |
-| Traffic provider                                  | Rounded stop coordinates, no member id                          | Not built; the code always uses `none`                                                                                            |
-| Backup storage (Azure, the student's own account) | An encrypted copy of the database and stored files              | Scripts built (`infra/scripts/backup.sh`); no run on a host is recorded                                                           |
-| Staging host (cloud VM)                           | Fictitious data only                                            | ADR 0017                                                                                                                          |
-| E-money partner                                   | None                                                            | Not built (X6)                                                                                                                    |
+| Recipient                                         | What it gets                                                                      | State on main                                                                                                                     |
+| ------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Expo Push, then FCM or APNs                       | Push token; a generic text with no name, place or message; ids                    | Built (`supabase/functions/_shared/push-text.ts`). APNs not tried.                                                                |
+| Google Maps or Waze (« Naviguer »)                | Stop coordinates, from the driver's phone, when the driver taps                   | Built (`apps/mobile/src/features/trip/navigate.ts`)                                                                               |
+| Map tiles                                         | The phone's IP address and the area viewed                                        | Self-hosted by default (`map.tiles_source = self`). An admin can switch to the public OpenFreeMap tiles, which then receive both. |
+| Traffic provider                                  | Rounded stop coordinates, no member id                                            | Not built; the code always uses `none`                                                                                            |
+| Backup storage (Azure, the student's own account) | An encrypted copy of the database and stored files, without the data export files | Scripts built (`infra/scripts/backup.sh`); no run on a host is recorded                                                           |
+| Staging host (cloud VM)                           | Fictitious data only                                                              | ADR 0017                                                                                                                          |
+| E-money partner                                   | None                                                                              | Not built (X6)                                                                                                                    |
 
 ## Retention
 

@@ -7,13 +7,13 @@
 
 Expo SDK 57 with development builds, React Native and expo-router, English only with every string an i18n key (`packages/i18n/en.json`). No over-the-air updates. Android is the main target. iOS runs only on cloud simulators ([ADR 0003](../adr/0003-ios-simulator-lane.md)).
 
-| Folder (`apps/mobile/src/`) | Content                                                                                                                                                                                                    |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`                      | routes only; each file re-exports a screen                                                                                                                                                                 |
-| `features/<area>/`          | screens, components and data hooks: auth, boot, chat, find, help, home, legal, live, notifications, onboarding, pin, privacy, profile, publish, requests, restricted, safety, settings, shell, trip, trips |
-| `map/`                      | the map components and layers                                                                                                                                                                              |
-| `ui/`, `theme/`             | primitives; colours and type come from `packages/design-tokens`                                                                                                                                            |
-| `lib/`                      | the Supabase client, secure storage, push, links, time                                                                                                                                                     |
+| Folder (`apps/mobile/src/`) | Content                                                                                                                                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`                      | routes only; each file re-exports a screen                                                                                                                                                                             |
+| `features/<area>/`          | screens, components and data hooks: auth, boot, chat, connection, find, help, home, legal, live, notifications, onboarding, pin, privacy, profile, publish, requests, restricted, safety, settings, shell, trip, trips |
+| `map/`                      | the map components and layers                                                                                                                                                                                          |
+| `ui/`, `theme/`             | primitives; colours and type come from `packages/design-tokens`                                                                                                                                                        |
+| `lib/`                      | the Supabase client, secure storage, push, links, time                                                                                                                                                                 |
 
 Data goes through `@cousj/api-client` and is parsed with `@cousj/schemas`. Design 05 §7 plans TanStack Query; **the app does not use it**: each feature has its own hooks. (The console does.)
 
@@ -36,7 +36,7 @@ The boot state machine (`features/boot/boot-machine.ts`) chooses signed out, unr
 
 - A cold start offline with a session enters the app from a small cache of the account state (`account-cache.ts`).
 - There is no saved data cache: screens show what they loaded while open.
-- The app knows when the server cannot be reached: a request got no answer, and a health check 3 s later got none either (`lib/connection.ts`, `connection.test.ts`, `connection-session.test.ts`). No screen shows it yet: the offline banner (`ui/OfflineBanner.tsx`) is built and tested but not used.
+- The app knows when the server cannot be reached: a request got no answer, and a health check 3 s later got none either (`lib/connection.ts`, `connection.test.ts`, `connection-session.test.ts`). While it is offline, a strip (`features/connection/OfflineNotice.tsx`, `offline-screens.test.tsx`) shows on Home, Trips, Requests, Chats, a chat and Profile, with the time of the last answer from the server where the screen has loaded data. Not built yet: the strip on the trip screens and the inbox, reading a screen again when the network returns, and disabling server actions while offline (step B47).
 - A chat message that could not be sent waits and is retried with the same id while the screen is open. It is lost if the screen closes.
 - Publishing, requests, accepts, cancellations, reports and blocks are never queued.
 - The durable offline trip card and queue belong to extra X7 (not built).

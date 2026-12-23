@@ -27,7 +27,7 @@ The design's test that searches all logs for e-mails, tokens and coordinates aft
 - Append-only: update, delete and truncate are refused by triggers; no API role has any access to the table.
 - Each row carries a SHA-256 hash of the previous hash and its own content. `private.verify_audit_chain()` reports broken rows.
 - Only catalogued action codes; moderation and role actions require a reason; a check refuses changed fields or reasons shaped like a coordinate, e-mail, phone number or token.
-- Staff reads of a report, a dispute, a member page, a member search and the audit log are recorded.
+- Staff reads of a report, the conversation attached to it, a dispute, a member page, a member search and the audit log are recorded.
 - `admin_list_audit` (admin with MFA): newest first, at most 50 rows a page, filtered by date, actor, action and entity; each read writes `audit.view`. An admin who is a party to a report, contest, block or decision does not learn from it what the other console reads keep from them (`80-list-audit.test.sql`; `81-audit-catalogue.test.sql` keeps the action codes and their writers in step).
 
 Limits:

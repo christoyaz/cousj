@@ -51,7 +51,7 @@ Edge Functions on main:
 | `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                                                                                                                        |
 | `ops-health`                       | Health summary for the watchdog, behind a token                                                                                                                           |
 
-The driver's app calls `eta-live`, but no passenger screen shows the arrival times yet (step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which a host turns on only once a graph is installed on it; none is recorded as installed (step B15; [chapter 09](09-matching-maps-routing.md)).
+The driver's app calls `eta-live`, and the passenger's trip-day screen shows the live pickup range and "Running late"; the trip page, Home and search results keep planned times (step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which a host turns on only once a graph is installed on it; none is recorded as installed (step B15; [chapter 09](09-matching-maps-routing.md)).
 
 ## Communication matrix
 

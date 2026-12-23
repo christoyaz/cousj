@@ -59,7 +59,7 @@ The logging rules (what a log line may contain) are in design 01 §14.1 and §14
 
 | Item                    | As built                                                                                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| What                    | nightly `pg_dump` and roles file, plus storage files (`infra/scripts/backup.sh`)                                             |
+| What                    | nightly `pg_dump` and roles file, plus storage files except the data export files (`infra/scripts/backup.sh`)                |
 | Encryption and place    | restic, client-side encrypted, to Azure Blob storage set up by the project owner ([ADR 0021](../adr/0021-restic-backups.md)) |
 | Schedule                | systemd timer at 00:30 UTC; a restore drill on the 1st of each month (`infra/systemd/`)                                      |
 | Retention               | 7 daily and 4 weekly snapshots                                                                                               |
