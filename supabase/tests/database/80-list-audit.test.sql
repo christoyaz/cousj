@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(53);
+select plan(55);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -220,6 +220,14 @@ select ok(exists (select 1 from jsonb_array_elements(pg_temp.list('{"action": "a
                   where e #>> '{diff,filter,action}' = 'zz'
                     and e #>> '{diff,filter,entity_id}' = 'a3300000-0000-4000-8000-000000000001'),
   'the reader''s own read of it is still listed');
+
+-- After 12 months the pseudonymising job (B43) empties a booking of its members, so nobody can be checked against it.
+update public.bookings set status = 'cancelled_by_system', cancelled_at = now(), passenger_id = null, driver_id = null
+where id = 'a3300000-0000-4000-8000-000000000001';
+select is(pg_temp.entities(pg_temp.list('{"action": "block.system_cancel"}')), '{}'::text[],
+  'the blocked member still does not learn who blocked them');
+select is(pg_temp.entities(pg_temp.list('{"action": "block.system_cancel"}', p_code => 'MOD')), '{}'::text[],
+  'and no admin reads a cancellation whose booking names nobody');
 
 -- DP1, the fixtures' contest, with ADM as its contester.
 update public.disputes set opened_by = pg_temp.uid('ADM') where id = 'a3800000-0000-4000-8000-0000000000d1';

@@ -91,10 +91,12 @@ begin
     select d.id::text as id from public.disputes as d
     where private.is_dispute_party(v_actor, d.opened_by, d.against_user_id, d.trip_id)
   ),
-  -- Bookings a block cancelled for the reader: the actor of that row is the blocker.
+  -- Bookings a block cancelled for the reader: the actor of that row is the blocker. A booking pseudonymised after 12
+  -- months names nobody, so it can't be ruled out and is hidden from every admin.
   my_cancellations as (
     select c.entity_id as id from private.audit_log as c
-    join public.bookings as b on b.id::text = c.entity_id and v_actor in (b.passenger_id, b.driver_id)
+    join public.bookings as b on b.id::text = c.entity_id
+      and (v_actor in (b.passenger_id, b.driver_id) or (b.passenger_id is null and b.driver_id is null))
     where c.action = 'block.system_cancel' and c.actor_id is distinct from v_actor
   ),
   -- Decisions whose actor and reason the reader may not learn, as admin_get_user withholds them.
