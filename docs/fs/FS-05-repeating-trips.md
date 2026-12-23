@@ -42,7 +42,7 @@ Alternative flows:
 - Cancelling one date (FS-12) does not recreate it.
 - A suspension pauses the series; a ban ends it (moderation migrations).
 
-Not built: there is no RPC and no screen to pause, end or edit a series. A driver can only cancel single dates, or withdraw the live-location consent, which stops new dates. Editing with scope `series_future` answers `invalid_input` (`not_available`). Standing weekly seats are not built (FS-13).
+Not built: there is no RPC and no screen to pause, end or edit a single series (an account deletion request ends them all). A driver can only cancel single dates, or withdraw the live-location consent, which stops new dates. Editing with scope `series_future` answers `invalid_input` (`not_available`). Standing weekly seats are not built (FS-13).
 
 <!-- /hand:flows -->
 
@@ -78,8 +78,8 @@ stateDiagram-v2
   [*] --> active: publish with repeat
   active --> paused: driver suspended
   paused --> active: suspension over or lifted
-  active --> ended: end date passed or ban
-  paused --> ended: end date passed or ban
+  active --> ended: end date passed, ban or deletion request
+  paused --> ended: end date passed, ban or deletion request
 ```
 
 <!-- /hand:states -->

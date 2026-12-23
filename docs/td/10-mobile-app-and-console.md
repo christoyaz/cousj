@@ -79,8 +79,9 @@ A static single-page app (`apps/console/`): React, Vite, react-router, TanStack 
 | `/users`, `/users/:id`       | member search and history                           |
 | `/staff`                     | roles (admin)                                       |
 | `/settings`, `/rules`        | app settings and flags, with history                |
+| `/campuses`                  | Campus list with counts, read only                  |
 
-`/login` and `/auth/callback` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
+`/login`, `/auth/callback` and `/no-access` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
 
 Not built yet: the MFA page, sign-out and the test-mode banner in the shell (step B19); the editing part of the campuses page and the places page (step B44: `/campuses` only lists today, and the `admin_*` calls exist); an audit log page (step B20). See [chapter 07](07-identity-and-access.md).
 

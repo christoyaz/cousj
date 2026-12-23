@@ -48,7 +48,7 @@ A trip is completed only when the contest window has passed, no booking is still
 | Dispute                | open → decided or withdrawn                                                                                                                             |
 | Data export            | requested → building or failed; building → ready or failed; ready → expired                                                                             |
 
-A suspension pauses a series and a ban ends it; it also ends when its end date passes. No member function pauses or ends a series, and cancelling is per date only: the `weekly` and `series_future` scopes of `cancel_trip` answer `not_available` (weekly bookings: step B37).
+A suspension pauses a series and a ban ends it; it also ends when its end date passes. An account deletion request ends all of the member's series; no other member function pauses or ends one, and cancelling is per date only: the `weekly` and `series_future` scopes of `cancel_trip` answer `not_available` (weekly bookings: step B37).
 
 ## Jobs
 

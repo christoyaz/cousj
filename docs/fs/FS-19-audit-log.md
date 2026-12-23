@@ -32,7 +32,7 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 What is built:
 
-1. Catalogued actions write one row each to `private.audit_log`: role, moderation, contest, report, settings, campus, place, consent, export and console events, plus trip publish and edit, bookings and block cancellations.
+1. Catalogued actions write one row each to `private.audit_log`: role, moderation, contest, report, settings, campus, place, consent, export, account deletion request and console events, plus trip publish and edit, bookings and block cancellations.
 2. The report page shows an "Audit trail" block: the 20 newest rows for that report and the sanctions that closed it (`admin_entity_audit`, `apps/console/src/components/AuditTrail.tsx`). Only the entity `report` is supported.
 3. A setting's history is read with `admin_settings_history`.
 
