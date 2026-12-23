@@ -95,6 +95,13 @@ database restore_<time>"` when done.
   from the snapshot and tells you to deploy. Run `deploy.sh <sha of the current release>` to start everything, then
   replay the account deletions newer than the backup (01 §13.1; the domain routine is not built yet: list them from
   `audit_log` by hand). It refuses while a deploy runs (nothing is changed); wait for the deploy, or stop it first.
+- **Old data comes back with a restore.** A backup holds what was stored when it was taken, so rows that the
+  nightly job has deleted since are back. After `--live` and before `deploy.sh`, while only the database runs, run the
+  job by hand (`compose` as below):
+  `compose exec -T db psql -U supabase_admin -d postgres -c "select private.job_privacy_retention(now())"`, then
+  `compose exec -T db psql -U supabase_admin -d postgres -c "select error from private.job_runs where job = 'privacy-retention' order by id desc limit 1"`
+  must show an empty error. Run it once more after the deploy, which may bring newer steps. It removes only what has
+  passed its period: accounts deleted since the backup are replayed by hand, as above.
 - **A `--live` that failed:** the message says which state it left. If the database is "gone or only partly
   restored", everything but the database is stopped and the copy from before is
   `/opt/cousj/backups/pre-restore/<time>.dump`. In the compose project of the current release (`compose` below stands
@@ -117,6 +124,16 @@ database restore_<time>"` when done.
   single statement by hand only if a role is truly missing, and delete the copy afterwards.
 - **A rebuilt host:** follow `staging-host.md`, put the same four names in the new `.env`, deploy once, then restore
   `--live`.
+
+## The drill on the local stack
+
+`pnpm drill:restore -- --replace-local-database` (Linux, Docker and a running local stack; it **replaces the local
+database**) runs `backup.sh`, `restore-drill.sh` and `restore.sh --live` as they are, against the local database and
+a repository in a temporary folder, with fictitious settings. It then checks the replaced database: every migration
+and scheduled job is there, pg_net is closed to members, Realtime is private only, the audit chain holds, and a row
+past its period comes back with the restore and is removed by the retention job. It proves the scripts and the dump,
+not the host, Azure or the timers: the drill of step 7 is still needed there. A run is recorded in
+`evidence/steps/b17/restore-drill-local.md`.
 
 ## When it fails
 
