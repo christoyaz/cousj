@@ -387,7 +387,7 @@ describe('offline (05 §4.1, S-OFF)', () => {
 
   it('greys sending the report and says why', async () => {
     await renderWithI18n(<ReportSheet {...props()} />);
-    await openStep2(CATEGORIES[0]![0]);
+    await openStep2(CATEGORIES[0]?.[0] ?? '');
     expect(send()).toBeDisabled();
     expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
   });

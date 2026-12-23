@@ -153,7 +153,7 @@ describe('offline (05 §4.1, S-OFF)', () => {
 
   it('greys sending a contest and says why', async () => {
     await render();
-    await fireEvent.press(screen.getAllByRole('radio')[0]!);
+    await fireEvent.press(screen.getAllByRole('radio')[0] as ReturnType<typeof screen.getByRole>);
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
   });

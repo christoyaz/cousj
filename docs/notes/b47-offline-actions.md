@@ -1,13 +1,14 @@
 # b47-offline-actions
 
-B47, the offline half: actions that need the server are greyed without network, first on a request's answers
-and on asking for a seat.
+B47, the offline half: actions that need the server are greyed without network, on a request's answers, asking
+for a seat, posting a request, a driver's changes, a contest, reporting, blocking and unblocking.
 
 ## CHANGELOG
 
 ### Added
 
-- Without network, answering a request and asking for a seat are greyed, with the reason under them.
+- Without network, answering a request, asking for a seat, posting a request, answering a driver's change, contesting,
+  reporting, blocking and unblocking are greyed, with the reason beside them.
 
 ## AI-USAGE
 
