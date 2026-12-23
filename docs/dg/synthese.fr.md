@@ -1,6 +1,6 @@
 # Synthèse
 
-> Guide de déploiement et d'exploitation (DG) de CoUSJ, rédigé en anglais. Cette synthèse a été rédigée pour la première fois le vendredi 18 décembre 2026, d'après les chapitres 01 à 13 et 15, l'annexe, les scripts de `infra/scripts/` et les fichiers de `infra/compose/`. Elle sera finalisée à l'étape B108, quand le guide sera terminé, et vérifiée par rapport à lui lors de la validation (design 09 §9.4). Le chapitre 14 (derrière le pare-feu applicatif de l'USJ) est encore à écrire : il n'est pas résumé ici. Elle dit pour chaque point ce qui est construit, ce qui reste à construire (« NON CONSTRUIT ») et ce qu'aucune exécution n'a encore confirmé (« NON VÉRIFIÉ »).
+> Guide de déploiement et d'exploitation (DG) de CoUSJ, rédigé en anglais. Cette synthèse a été rédigée pour la première fois le vendredi 18 décembre 2026, d'après les chapitres 01 à 13 et 15, l'annexe, les scripts de `infra/scripts/` et les fichiers de `infra/compose/`. Elle sera finalisée à l'étape B108, quand le guide sera terminé, et vérifiée par rapport à lui lors de la validation (design 09 §9.4). Mise à jour le mercredi 23 décembre 2026. Le chapitre 14 (derrière le pare-feu applicatif de l'USJ) reflète la conception ; son banc d'essai n'est pas construit. Elle dit pour chaque point ce qui est construit, ce qui reste à construire (« NON CONSTRUIT ») et ce qu'aucune exécution n'a encore confirmé (« NON VÉRIFIÉ »).
 
 ## À qui s'adresse ce guide
 
@@ -25,6 +25,7 @@ CoUSJ s'exécute sur **un seul serveur** : un reverse proxy (Caddy) qui termine 
 | 11       | Mises à jour, correctifs et rotation des clés                                                                           |
 | 12       | Liste de mise en service (ce qui exige un « oui » de STI, du DPO ou du service juridique)                               |
 | 13       | Réponse aux incidents                                                                                                   |
+| 14       | Derrière le pare-feu applicatif et le reverse proxy de l'USJ : fiche d'intégration pour STI                             |
 | 15       | Exploitation courante : ce qui tourne seul, calendrier d'entretien, dates à inscrire                                    |
 
 ## Les principes d'exploitation
@@ -42,9 +43,9 @@ Le guide dit clairement ce qui manque ; STI doit le reprendre dans sa liste de m
 1. **Rotation des clés.** Les procédures (chapitre 11, RB-03 et suivantes) ne sont pas écrites. Il n'existe aucune procédure pour renouveler les clés de signature Supabase ni les mots de passe des rôles de la base ; le « re-hachage » des bannissements lors d'un changement de clé prévu par la conception n'existe pas. Le secret client Entra se renouvelle sans changer l'enregistrement (chapitre 05) ; les autres secrets sont décrits un par un, avec leur état.
 2. **Analyse des images.** L'analyse hebdomadaire des vulnérabilités des conteneurs (Trivy) et l'outil qui cherche les nouvelles empreintes ne sont pas construits ; la revue mensuelle se fait à la main.
 3. **Retour arrière de la base.** Il n'y a pas de script pour restaurer l'instantané d'avant déploiement (chapitre 06c : une recette manuelle, non vérifiée) ni pour passer à une version majeure de PostgreSQL.
-4. **Console.** La page de réglages (étape B45) n'existe pas : les réglages `app.min_version` et `app.maintenance` n'ont donc pas de route auditée. Il n'y a pas non plus de page pour retirer un rôle.
-5. **Certificats de STI.** La ligne `tls` de Caddy pour les certificats HARICA n'existe pas (chapitre 04) ; seul le mode ACME fonctionne avec les fichiers livrés.
-6. **Données personnelles.** L'outil de suppression de compte et la purge programmée des conversations (étape B43) ne sont pas construits ; la restauration d'une sauvegarde ne peut donc pas encore rejouer les suppressions.
+4. **Console.** Les pages de réglages, d'équipe et de sanctions existent, mais les écrans de connexion (étape B19) ne sont pas construits : aucune de ces pages, ni donc `app.min_version` ou `app.maintenance`, n'est utilisable depuis un navigateur. Les pages des campus et du calendrier n'existent pas.
+5. **Certificats de STI.** Le mode `files` (certificats fournis par STI) est écrit et contrôlé par `preflight.sh`, mais **NON VÉRIFIÉ** sur un serveur.
+6. **Données personnelles.** L'export des données d'un membre et une purge nocturne limitée (fiches d'export, compteurs) sont construits. La suppression de compte et la purge des conversations (étape B43) ne le sont pas ; la restauration d'une sauvegarde ne peut donc pas encore rejouer les suppressions.
 7. **Itinéraires.** Le service OSRM n'est pas dans la pile livrée : sans lui, chaque prix est une estimation en ligne droite (chapitre 01).
 8. **Autres écarts relevés** : le réglage des journaux de Postgres qui évite d'y écrire des paramètres de requêtes, le choix de la ligne du locataire Realtime pour tout le campus, le chemin public des pages (`www.` plutôt que le nom nu), et la destination des e-mails d'échec de la sonde (chapitres 01, 04 et 10).
 

@@ -64,4 +64,4 @@ A stack that is stopped and started again keeps the schema it had. After you pul
 
 ## 4.6 When it does not start
 
-The common causes are the machine's memory, a port already in use (54321 to 54324 or 8080) and the host name not resolving. Chapter 09 collects them with the fixes. Until it is written: `pnpm mem` for memory, `pnpm dev:doctor` for the toolchain, `docker ps` to see what runs, and `pnpm dev:down` before a second try.
+The common causes are the machine's memory, a port already in use (54321 to 54324 or 8080) and the host name not resolving. Chapter 09 collects them with the fixes. First: `pnpm mem` for memory, `pnpm dev:doctor` for the toolchain, `docker ps` to see what runs, and `pnpm dev:down` before a second try.

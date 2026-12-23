@@ -1,5 +1,38 @@
 # Synthèse · Guide d'administration et de modération
 
-> Sources : 09 §9.2 (Guide d'administration et de modération), §9.4 (une « Synthèse » de 1 à 2 pages après la page de titre de chaque PDF). Rédigé à : B109.
+> Sources : 09 §9.2 (Guide d'administration et de modération), §9.4 (une « Synthèse » de 1 à 2 pages après la page de titre de chaque PDF). Rédigé à : B109. Première version le mercredi 23 décembre 2026, d'après les chapitres 01 à 10 ; à revérifier au moment de la validation.
 
-TODO(docs): la synthèse en français (1 à 2 pages) du guide d'administration et de modération, pour les modérateurs et les administrateurs de l'USJ et pour le STI ; vérifiée contre le guide au moment de la validation.
+## À qui s'adresse ce guide
+
+Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Aucune capture d'écran n'est encore fournie.
+
+**Point essentiel : personne ne peut encore se connecter à la console.** Les pages de connexion, de second facteur (MFA) et de déconnexion sont NON CONSTRUITES. Les écrans décrits n'ont donc jamais été utilisés avec un vrai compte du personnel.
+
+**En cas de danger pour une personne**, la console n'est pas l'outil : elle n'envoie aucune alerte. Appelez les secours et suivez la procédure de l'USJ, dont le circuit reste à définir.
+
+## Les rôles
+
+Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut un modérateur). Le modérateur traite les signalements et les contestations, consulte les membres, avertit et suspend (7 ou 30 jours). L'administrateur, en plus, bannit et lève un bannissement, traite les signalements escaladés ou visant le personnel, rouvre un signalement, donne et retire les rôles et modifie les réglages. Personne n'agit sur soi-même ni sur un dossier où il est partie. Toute décision exige un motif écrit de 10 à 500 caractères et est inscrite au journal d'audit.
+
+## Ce qui existe dans la console
+
+- **Vue d'ensemble** : ce qui attend une action, et les campus de la semaine.
+- **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement. Lire toute une conversation est NON CONSTRUIT.
+- **Contestations** : file et décision. Une décision est définitive.
+- **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
+- **Personnel et rôles** : attribution et retrait ; le dernier administrateur actif ne peut pas être retiré.
+- **Règles** et **Réglages** : modification avec motif. La plupart des options supplémentaires sont désactivées et en lecture seule.
+
+Le menu ne contient que deux liens (membres, personnel). Les autres pages s'ouvrent depuis la vue d'ensemble ou par leur adresse.
+
+## Ce qui est NON CONSTRUIT
+
+Les pages des campus, des lieux et du calendrier (les fonctions serveur des campus et des lieux existent, pas celles du calendrier) ; la page du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
+
+## Administration du système
+
+- **Premier administrateur** : la personne se connecte une fois dans l'application, puis le propriétaire de la base exécute `bootstrap-admin.sh` avec l'identifiant du locataire et l'identifiant d'objet, jamais l'e-mail.
+- **Journal d'audit** : à relire chaque mois et après un incident, pour l'instant avec `psql` ; `private.verify_audit_chain()` vérifie son intégrité.
+- **Export des données** : le membre le fait lui-même dans l'application.
+- **Délais de modération** (par défaut, tant que le STI n'a pas nommé les modérateurs) : première action sous 48 heures, contestations sous 5 jours ouvrables. La console les marque en retard après 48 et 120 heures.
+- **Qui peut se connecter** : réglage du STI dans le locataire Entra de l'USJ (tout membre du locataire ; le serveur refuse les invités, les autres domaines et les bannis). Les rôles de modérateur et d'administrateur se donnent dans CoUSJ. Aucune connexion Entra réelle n'a encore été testée.

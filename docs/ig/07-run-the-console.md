@@ -1,16 +1,16 @@
 # 07 · Run the console
 
-> Sources: design 06 §3 (stack), §4 (sign-in, MFA), §6.2 (the Caddy headers), §7.1 to §7.3 (environments, build, CI) and §9 (pages); the root `package.json` scripts `console:dev`, `console:build` and `e2e:console`; `apps/console/package.json`, `vite.config.ts`, `.env.example`, `public/config.js`, `src/router.tsx`, `src/config.ts`, `src/boot/PublicConfigGate.tsx`; `infra/caddy/console-local.Caddyfile` and `sites/console.caddy`; `tools/e2e-console.ts`; `supabase/seed/demo.json`; `supabase/config.toml`, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete).
+> Sources: design 06 §3 (stack), §4 (sign-in, MFA), §6.2 (the Caddy headers), §7.1 to §7.3 (environments, build, CI) and §9 (pages); the root `package.json` scripts `console:dev`, `console:build` and `e2e:console`; `apps/console/package.json`, `vite.config.ts`, `.env.example`, `public/config.js`, `src/router.tsx`, `src/config.ts`, `src/boot/PublicConfigGate.tsx`; `infra/caddy/console-local.Caddyfile` and `sites/console.caddy`; `tools/e2e-console.ts`; `supabase/seed/demo.json`; `supabase/config.toml`, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete). Updated Wed 23 Dec 2026 against `main`.
 
 **Draft status.** Written from the code and the scripts. Neither the dev server nor `pnpm e2e:console` was run for this chapter, so no address, timing or screen below comes from a run unless it says so. Statements that depend on a run say UNVERIFIED; what the code does not do yet says NOT BUILT.
 
-**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser and see its shell, its environment badge and the pages that exist. You **cannot sign in to it yet**: the sign-in, callback, MFA and sign-out pages of design 06 §4 are not on `main` (NOT BUILT; they are the B19 steps still open). The pages behind the shell read staff-only data through `admin.*` calls, so without a sign-in they have nothing to show. Section 7.5 says what that means for you.
+**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser and see its shell, its environment badge and the pages that exist. You **cannot sign in to it yet**: the sign-in logic is in the code (`apps/console/src/auth/AuthProvider.tsx`), but no `/login`, callback, MFA or sign-out screen calls it (NOT BUILT; the rest of step B19). The pages behind the shell read staff-only data through `admin_*` calls, so without a sign-in they have nothing to show. Section 7.5 says what that means for you.
 
 ## 7.1 What the console is
 
-The CoUSJ staff console is a web application for moderators and administrators (design 06 §1.1): reports, contests, users, sanctions and staff. It is React 19 with Vite, in `apps/console`. It never writes to a table directly: it calls the server's `admin_*` functions only, and keeps no token or personal data in browser storage (design 06 §2). Members never use it; the app (chapter 06) is their side.
+The CoUSJ staff console is a web application for moderators and administrators (design 06 §1.1): reports, contests, users, sanctions, staff, rules and settings. It is React 19 with Vite, in `apps/console`. It never writes to a table directly: it calls the server's `admin_*` functions only, and keeps no token or personal data in browser storage (design 06 §2). Members never use it; the app (chapter 06) is their side.
 
-The pages that exist in the code today are the shell (top bar, environment badge, a "Menu" button under 1024 px wide), the Overview at `/`, Reports (`/reports`, `/reports/:id`), Contests (`/contests`, `/contests/:id`), Sanctions (`/sanctions`), Staff (`/staff`) and Users (`/users`, `/users/:id`), and a "Page not found" for everything else (`apps/console/src/router.tsx`). The sidebar has **no entries yet**: the shell's own header comment says the menu and the staff member's name arrive with the sign-in steps. The other pages of design 06 §9 (campuses, calendar, rules, settings, audit log, pricing, wallet and the rest) are not written (NOT BUILT).
+The pages that exist in the code today are the shell (top bar, environment badge, a "Menu" button under 1024 px wide), the Overview at `/`, Reports (`/reports`, `/reports/:id`), Contests (`/contests`, `/contests/:id`), Rules (`/rules`), App settings (`/settings`), Sanctions (`/sanctions`), Staff (`/staff`) and Users (`/users`, `/users/:id`), and a "Page not found" for everything else (`apps/console/src/router.tsx`). The sidebar has two entries so far, Members and Staff and roles; type the other addresses. The staff member's name and Sign out come with the sign-in screens. Campuses and places have their database calls (`admin_list_campuses`, `admin_upsert_campus`, `admin_list_places`, `admin_upsert_place`, `admin_set_place_active`) but no page; the calendar, audit log, pricing and wallet pages of design 06 §9 are not written either (NOT BUILT).
 
 ## 7.2 Before you start
 
@@ -65,7 +65,7 @@ pnpm e2e:console
 3. starts Caddy in a Docker container named `cousj-console-e2e` (the image pinned by digest in `infra/compose/images.lock`, host networking, `dist/` mounted read-only) with the site block that staging uses (`infra/caddy/sites/console.caddy`), on **port 8088**, with `CSP_UPGRADE` empty so the page may call the plain-HTTP local API;
 4. runs Playwright (`apps/console/e2e`) against `http://localhost:8088/`, and then removes the container, printing its log first when a test failed.
 
-Two spec files exist today (plus a shared helper, `fixtures.ts`): the response headers of design 06 §6.2 and the per-response nonce (`headers.spec.ts`), and the shell: it starts after `get_public_config()`, a deep link shows "Page not found", the menu opens under 1024 px, the "service unavailable" screen with Retry, nothing in browser storage and no cookie (`shell.spec.ts`). The helper (`fixtures.ts`) gives the specs an axe accessibility check and a listener for CSP violations on the pages they open. The pull-request runs use Chromium; `CONSOLE_E2E_BROWSERS` (a comma list of `chromium`, `firefox`, `webkit`) picks others, and the nightly run uses all three (design 09 §5.2).
+Three spec files exist today (plus the helpers `fixtures.ts` and `fake-staff-api.ts`): the response headers of design 06 §6.2 and the per-response nonce (`headers.spec.ts`); the shell (`shell.spec.ts`): it starts after `get_public_config()`, a deep link shows "Page not found", the menu opens under 1024 px, the "service unavailable" screen with Retry, nothing in browser storage and no cookie; and the report decisions of demo scene DS-08 against a fake staff API (`moderation.spec.ts`), since no real sign-in exists. The helper `fixtures.ts` gives the specs an axe accessibility check and a listener for CSP violations. The pull-request runs use Chromium; `CONSOLE_E2E_BROWSERS` (a comma list of `chromium`, `firefox`, `webkit`) picks others, and the nightly run uses all three (design 09 §5.2).
 
 Two things to know before you try it:
 
@@ -76,7 +76,7 @@ No script keeps the Caddy-served console running for you to browse: the test rem
 
 ## 7.5 Signing in: not possible yet, and what is ready for it
 
-Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin.whoami()` decides between the console, `/no-access` and `/mfa`. **None of those pages is in `router.tsx`** (NOT BUILT). The pieces that exist are the storage rule (`consoleAuthStorage`: the session lives in memory only; only the PKCE verifier uses `sessionStorage`) and the start-up configuration check. Without a sign-in, the staff pages cannot load their data and show whatever their error state is (UNVERIFIED: no one ran them signed out).
+Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin_whoami()` decides between the console, `/no-access` and `/mfa`. **None of those pages is in `router.tsx`** (NOT BUILT). What exists underneath is the `AuthProvider` (start the sign-in, finish the code exchange, `admin_whoami` and the audited staff-session start, sign this tab out), the storage rule (`consoleAuthStorage`: the session lives in memory only; only the PKCE verifier uses `sessionStorage`) and the start-up configuration check. Without a sign-in, the staff pages cannot load their data and show whatever their error state is (UNVERIFIED: no one ran them signed out).
 
 What is already prepared on the database side:
 
@@ -94,7 +94,7 @@ When the sign-in lands, this section is rewritten with the real steps; until the
 | `pnpm --filter @cousj/console test` | the unit and component tests (Vitest with coverage: the tests under `apps/console/src` and the build-script tests under `apps/console/scripts`); no stack needed |
 | `pnpm e2e:console`                  | the built console behind Caddy, against your running stack (section 7.4)                                                                                         |
 
-Chapter 08 lists all the test commands and what each needs (still being written as this chapter is drafted).
+Chapter 08 lists all the test commands and what each needs.
 
 ## 7.7 When it does not work
 

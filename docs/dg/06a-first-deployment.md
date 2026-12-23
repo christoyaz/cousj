@@ -1,6 +1,6 @@
 # 06a · First deployment
 
-> Sources: design 09 §9.2 (06a), §6.2; design 01 §5.4.5; design 06 §5.7; `infra/scripts/deploy.sh`, `preflight.sh`, `smoke.sh`, `host-audit.sh`, `bootstrap-admin.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 13 to 15 and Verification); `.github/workflows/deploy-staging.yml`; ADR 0017, 0020, 0023. The first admin is design 06 §5.7, through AG 09. Written at: B52 (core draft), B108 (final; the DG rehearsal follows it).
+> Sources: design 09 §9.2 (06a), §6.2; design 01 §5.4.5; design 06 §5.7; `infra/scripts/deploy.sh`, `preflight.sh`, `smoke.sh`, `host-audit.sh`, `bootstrap-admin.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 13 to 15 and Verification); `.github/workflows/deploy-staging.yml`; ADR 0017, 0020, 0023. The first admin is design 06 §5.7, through AG 09. Written at: B52 (core draft), B108 (final; the DG rehearsal follows it). Updated Wed 23 Dec 2026 against `main`.
 
 **Draft status.** The steps below follow the scripts as merged on `main`. The staging host's first deployment (B16c) and the DG rehearsal (B108) have not run yet, so a line marked UNVERIFIED has no run behind it.
 
@@ -40,9 +40,9 @@ In order. `deploy.sh` logs each step with a time stamp and never prints a value 
 9. **Runs `smoke.sh`** against the real stack, through Caddy and the real certificate. A failed check fails the deployment.
 10. **Switches.** Only after the smoke test passes: the release's host scripts and units are installed (chapter 02 and the staging runbook, step 14), the new console goes live (the old one is saved for `console-rollback`), the link `/opt/cousj/current` points to the release, and releases beyond the five newest are removed.
 
-**If a step fails** after the database was touched, the script puts the previous release back (its functions, its stack, its host scripts, its console) and fails the run. On a first deployment there is no previous release: it stops the stack and keeps the data. Chapter 06c (still a stub at this draft's date) covers what to do next.
+**If a step fails** after the database was touched, the script puts the previous release back (its functions, its stack, its host scripts, its console) and fails the run. On a first deployment there is no previous release: it stops the stack and keeps the data. Chapter 06c covers what to do next.
 
-**The scheduled jobs.** There is no separate step: the migrations register the `pg_cron` jobs that run the product (for example `trip-tick`, `auto-close`, `outbox-sweep`, `push-receipts`, `materialise-series`, `moderation-expiry` and the nightly `core-invariants` check). Each job takes the time as an argument and business time is Asia/Beirut (design 03 §6). The backup and restore-drill timers of chapter 09 are systemd timers on the host, installed by the first deployment of a commit that carries the units.
+**The scheduled jobs.** There is no separate step: the migrations register the `pg_cron` jobs that run the product (for example `trip-tick`, `auto-close`, `outbox-sweep`, `push-receipts`, `materialise-series`, `moderation-expiry`, the hourly `export-sweep`, and the nightly `privacy-retention` and `core-invariants`). Each job takes the time as an argument and business time is Asia/Beirut (design 03 §6). The backup and restore-drill timers of chapter 09 are systemd timers on the host, installed by the first deployment of a commit that carries the units.
 
 ## What the smoke test checks
 
@@ -51,6 +51,7 @@ In order. `deploy.sh` logs each step with a time stamp and never prints a value 
 - `/healthz` answers 200 without a key, is not cached, carries HSTS and has no `Server` header;
 - the API root, Studio's routes and the pg-meta and analytics routes are not public (404), and the REST API refuses a call without a key (401);
 - PostgREST answers `get_public_config()` with the publishable key, and the functions runtime serves our functions;
+- the database has at least one active campus (the campuses and the 2026-27 holidays arrive by migration, so there is nothing to seed by hand);
 - `ops-health` refuses a call without its token and, with it, reports this release and a database that answers;
 - Auth allows SSO only (no e-mail, phone or anonymous sign-up) and has a provider on;
 - Realtime accepts private channels only, and `pg_net` is closed to `anon` and `authenticated`;

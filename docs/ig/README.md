@@ -19,6 +19,11 @@ How a developer or evaluator installs CoUSJ and runs it locally, from `git clone
 - [10 · Clean up](10-clean-up.md)
 - Annex: the configuration reference (CR), generated into `docs/generated/config-reference.md` (design 09 §9.2–§9.3)
 
+## Open
+
+- A transcript of a fresh clone that follows chapters 01 to 08 has not been made: it needs a session on a PC (B107). Until then, no chapter's steps are proven by a run unless it says so.
+- The console sign-in (chapter 07) and a local routing engine (chapter 04) are written up when they land.
+
 ## Sign-off
 
 `Reviewed by <student> on <date> for v<version>`: TODO(docs): B105–B109 sign-off (this document: B107).
