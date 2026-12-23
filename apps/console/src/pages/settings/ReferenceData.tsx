@@ -290,6 +290,8 @@ function LegalTexts() {
   const [asking, setAsking] = useState(false);
   // A charter or privacy notice: every member accepts again, the admin too (02 §5.2).
   const reaccept = kind === 'charter' || kind === 'privacy_notice';
+  // A new live location notice stops trip publishing until each driver accepts it.
+  const drivers = kind === 'live_location_notice';
 
   const query = useQuery({
     queryKey: ['legal-versions'],
@@ -395,6 +397,7 @@ function LegalTexts() {
           <Textarea value={text.body} onChange={(event) => set({ body: event.target.value })} />
         </label>
         {reaccept ? <p className="text-sm">{t('console.reference.warning')}</p> : null}
+        {drivers ? <p className="text-sm">{t('console.reference.driversWarning')}</p> : null}
         <div>
           <Button type="submit" disabled={!ready}>
             {t('console.reference.publishOpen')}
@@ -410,7 +413,11 @@ function LegalTexts() {
         confirmLabel={t('console.reference.publish')}
         {...(reaccept
           ? { confirmWord: 'PUBLISH', consequence: <p>{t('console.reference.warning')}</p> }
-          : { consequence: <p>{t('console.reference.final')}</p> })}
+          : {
+              consequence: (
+                <p>{t(drivers ? 'console.reference.driversWarning' : 'console.reference.final')}</p>
+              ),
+            })}
         pending={publish.isPending}
         onConfirm={(result) => publish.mutate(result.reason)}
       />

@@ -180,3 +180,12 @@ describe('ReferenceData, review round 1', () => {
     expect((await screen.findByRole('status')).textContent).toBe('Faculty saved.');
   });
 });
+
+it('warns what a new live location notice does to drivers (B45)', async () => {
+  setup();
+  await screen.findByRole('cell', { name: 'Test faculty' });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Text' }), {
+    target: { value: 'live_location_notice' },
+  });
+  expect(screen.getByText(/Drivers must accept a new live location notice/)).toBeTruthy();
+});
