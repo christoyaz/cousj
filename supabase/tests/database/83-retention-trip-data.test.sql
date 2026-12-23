@@ -1,0 +1,154 @@
+-- B43 part 7d (design 02 §10.1; 08 §20.4, §20.7; T-RET-01): three steps of the nightly privacy-retention job.
+-- Locations: exact points go 30 days after the trip, saved route calculations after a day, unpinned cached routes
+-- unused for 30 days, passenger requests 7 days after they were needed, ended series after 30 days. Requests: ride
+-- requests that came to nothing go after 30 days. Trip events: live sessions and arrival events go 30 days after the
+-- trip unless an open report or contest names it. On the fixtures' T1. Fictitious people only.
+begin;
+\set cousj_fixtures true
+\ir ../fixtures/personas.sql
+select plan(30);
+set local search_path = "$user", public, extensions;
+
+create function pg_temp.t1() returns uuid
+language sql immutable as $$ select 'a2800000-0000-4000-8000-000000000001'::uuid $$;
+create function pg_temp.points() returns text
+language sql volatile as $$
+  select concat_ws(' ',
+    (select count(t.home_pin) + count(t.route_line) from public.trips as t where t.id = pg_temp.t1()),
+    (select count(s.point) from public.trip_stops as s where s.trip_id = pg_temp.t1()),
+    (select count(q.pickup_point) from public.ride_requests as q where q.trip_id = pg_temp.t1()))
+$$;
+create function pg_temp.events() returns text
+language sql volatile as $$
+  select concat_ws(' ',
+    (select count(*) from public.live_sessions as l where l.trip_id = pg_temp.t1()),
+    (select count(*) from public.arrival_events as a where a.trip_id = pg_temp.t1()))
+$$;
+
+alter table public.trips disable trigger user;
+alter table public.bookings disable trigger user;
+alter table public.ride_requests disable trigger user;
+alter table public.reports disable trigger user;
+alter table public.disputes disable trigger user;
+alter table public.passenger_requests disable trigger user;
+-- T1 completed now; its end is the clock every "30 days" below counts from.
+update public.bookings set status = 'completed', completed_at = now()
+where trip_id = pg_temp.t1() and status in ('confirmed', 'boarded');
+update public.trips set status = 'completed', completed_at = now() where id = pg_temp.t1();
+create temp table before_ as select pg_temp.points() as points, pg_temp.events() as events, now() as ended,
+  (select count(*) from public.trip_stops where trip_id <> pg_temp.t1() and point is not null) as other_points;
+select ok((select points from before_) !~ '(^| )0( |$)', 'T1 starts with a pin, stop points and request points');
+select ok((select events from before_) !~ '(^| )0( |$)', 'and with a live session and arrival events');
+
+-- 1. Exact points, 30 days after the trip.
+savepoint points;
+select private.job_retention_locations((select ended from before_) + interval '719 hours');
+select is(pg_temp.points(), (select points from before_), 'points stay for 30 days');
+select private.job_retention_locations((select ended from before_) + interval '721 hours');
+select is(pg_temp.points(), '0 0 0', 'then no exact point of T1 is left');
+select is((select t.home_label from public.trips as t where t.id = pg_temp.t1()), 'Kaslik', 'its label stays');
+select is((select count(*) from public.trip_stops where trip_id <> pg_temp.t1() and point is not null),
+  (select other_points from before_), 'a trip not yet ended keeps its points');
+select is(private.job_retention_locations((select ended from before_) + interval '721 hours'), 0, 'a second run');
+rollback to savepoint points;
+
+-- 2. Saved route calculations, a day.
+savepoint quotes;
+update private.route_quotes set created_at = created_at where false;
+create temp table q_ as select count(*)::int as n, max(created_at) as newest, min(created_at) as oldest
+  from private.route_quotes;
+select ok((select n from q_) > 0, 'the fixtures have saved calculations');
+select private.job_retention_locations((select oldest from q_) + interval '23 hours');
+select is((select count(*)::int from private.route_quotes), (select n from q_), 'kept for a day');
+select private.job_retention_locations((select newest from q_) + interval '25 hours');
+select is((select count(*)::int from private.route_quotes), 0, 'then deleted');
+rollback to savepoint quotes;
+
+-- 3. Cached routes: unpinned and unused for 30 days.
+savepoint cache;
+insert into private.route_cache (key, route_line, distance_m, duration_s, legs, source, pinned, last_used_at)
+select k.key, t.route_line, 1, 1, '[]', 'osrm', k.pinned, now() - k.age
+from public.trips as t,
+  (values ('old', false, interval '31 days'), ('pinned', true, interval '31 days'), ('used', false, interval '1 day'))
+    as k(key, pinned, age)
+where t.id = pg_temp.t1();
+select private.job_retention_locations(now());
+select is((select string_agg(key, ',' order by key) from private.route_cache where key in ('old', 'pinned', 'used')),
+  'pinned,used', 'only the unpinned, unused route goes');
+rollback to savepoint cache;
+
+-- 4. Passenger requests, 7 days after they were needed; one an open invite still hangs on waits.
+savepoint passengers;
+create temp table p_ as select id, needed_at from public.passenger_requests order by needed_at desc limit 1;
+update public.ride_requests set status = 'declined' where passenger_request_id = (select id from p_);
+select private.job_retention_locations((select needed_at from p_) + interval '167 hours');
+select ok(exists (select 1 from public.passenger_requests where id = (select id from p_)), 'kept for 7 days');
+select private.job_retention_locations((select needed_at from p_) + interval '169 hours');
+select ok(not exists (select 1 from public.passenger_requests where id = (select id from p_)), 'then deleted');
+rollback to savepoint passengers;
+savepoint invite;
+update public.ride_requests set status = 'pending' where passenger_request_id = (select id from p_);
+select lives_ok($$ select private.job_retention_locations((select needed_at from p_) + interval '169 hours') $$,
+  'a pending invite does not fail the step');
+select ok(exists (select 1 from public.passenger_requests where id = (select id from p_)), 'and keeps its request');
+rollback to savepoint invite;
+
+-- 5. An ended series, 30 days after it ended.
+savepoint series;
+insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
+  local_departure_time, local_latest_arrival_time, seats_total, starts_on, route_line, route_distance_m,
+  route_duration_s, status, ended_at)
+select 'a2900000-0000-4000-8000-000000000000', t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label, '{1}',
+  '07:30', '07:55', 3, '2026-11-30', t.route_line, t.route_distance_m, t.route_duration_s, 'ended', now()
+from public.trips as t where t.id = pg_temp.t1();
+select private.job_retention_locations(now() + interval '719 hours');
+select ok(exists (select 1 from public.trip_series where id = 'a2900000-0000-4000-8000-000000000000'), 'kept');
+select private.job_retention_locations(now() + interval '721 hours');
+select ok(not exists (select 1 from public.trip_series where id = 'a2900000-0000-4000-8000-000000000000'), 'gone');
+rollback to savepoint series;
+
+-- 6. Requests that came to nothing, 30 days after they were decided or expired.
+savepoint requests;
+update public.ride_requests set status = 'withdrawn', decided_at = now() where status = 'pending';
+create temp table r_ as select
+  count(*) filter (where status in ('declined', 'withdrawn', 'expired', 'cancelled'))::int as dead,
+  count(*) filter (where status not in ('declined', 'withdrawn', 'expired', 'cancelled'))::int as live,
+  max(coalesce(decided_at, expires_at)) as newest, min(coalesce(decided_at, expires_at)) as oldest
+  from public.ride_requests;
+select ok((select dead > 0 and live > 0 from r_), 'the fixtures have both kinds');
+select is(private.job_retention_requests((select oldest from r_) + interval '719 hours'), 0, 'kept for 30 days');
+select is(private.job_retention_requests((select newest from r_) + interval '721 hours'), (select dead from r_),
+  'then deleted');
+select is((select count(*)::int from public.ride_requests), (select live from r_), 'accepted ones stay');
+rollback to savepoint requests;
+
+-- 7. Trip events, 30 days after the trip, unless a case is open.
+savepoint events;
+update public.disputes set status = 'withdrawn' where trip_id = pg_temp.t1();
+update public.reports set status = 'dismissed', closed_at = now() where status in ('open', 'in_review', 'escalated');
+select private.job_retention_trip_events((select ended from before_) + interval '719 hours');
+select is(pg_temp.events(), (select events from before_), 'events stay for 30 days');
+savepoint held;
+update public.disputes set status = 'open' where trip_id = pg_temp.t1();
+select is(private.job_retention_trip_events((select ended from before_) + interval '721 hours'), 0,
+  'an open contest holds them');
+rollback to savepoint held;
+update public.reports set status = 'open', closed_at = null, trip_id = pg_temp.t1()
+where id = 'a3900000-0000-4000-8000-000000000001';
+select is(private.job_retention_trip_events((select ended from before_) + interval '721 hours'), 0,
+  'so does an open report');
+update public.reports set status = 'dismissed', closed_at = now() where id = 'a3900000-0000-4000-8000-000000000001';
+select private.job_retention_trip_events((select ended from before_) + interval '721 hours');
+select is(pg_temp.events(), '0 0', 'then they go');
+select throws_ok($$ delete from public.arrival_events $$, 'PT403', 'forbidden', 'the append-only guard is back on')
+where exists (select 1 from public.arrival_events);
+rollback to savepoint events;
+
+-- 8. The nightly job runs the three steps.
+select private.job_privacy_retention((select ended from before_) + interval '721 hours');
+select is(pg_temp.points(), '0 0 0', 'privacy-retention runs the location step');
+select is((select r.error from private.job_runs as r where r.job = 'privacy-retention' order by r.id desc limit 1),
+  null::text, 'with no error');
+
+select * from finish();
+rollback;
