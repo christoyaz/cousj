@@ -2,11 +2,11 @@
 
 > Sources: 09 §9.2 (AG, chapter 02); 06 §4; the console page C01; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/router.tsx`, `main.tsx`, `auth/`, `components/Shell.tsx`, `supabase/config.toml`, migrations `b19_console_signin` and `b19_require_staff_sso`.
 
-**Draft status. Sign-in is not finished, and nobody has completed one.** The sign-in page (`/login`) and the return page (`/auth/callback`) are built. The second-factor and "No access" pages are not. The server side of the rules is built.
+**Draft status. Sign-in is not finished, and nobody has completed one.** The sign-in page (`/login`), the return page (`/auth/callback`) and the "No access" page (`/no-access`) are built. The second-factor page is not. The server side of the rules is built.
 
 ## Not built yet
 
-- The second-factor (MFA) page and the "No access" page. The addresses `/mfa` and `/no-access` show "Page not found" (`router.tsx`). A member without staff access is sent to `/no-access` and signed out of the tab. With the second factor required (the default), a staff member is sent to `/mfa`, so **nobody can get into the console this way**.
+- The second-factor (MFA) page: the address `/mfa` shows "Page not found" (`router.tsx`). A member without staff access is sent to `/no-access`, which says why (not staff, or access paused while the account is restricted) and offers **Sign out**. With the second factor required (the default), a staff member is sent to `/mfa`, so **nobody can get into the console this way**.
 - A **Sign out** button, your name in the top bar, and the automatic sign-out after inactivity or after a working day.
 - A check that keeps a signed-out visitor off the pages. The pages open, but the server refuses their data.
 - Enrolling an authenticator app. On the local stack, authenticator codes are also switched off (`[auth.mfa.totp]` in `supabase/config.toml`), so the MFA rule below could not be met there yet.

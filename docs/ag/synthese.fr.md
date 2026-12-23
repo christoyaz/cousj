@@ -6,7 +6,7 @@
 
 Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Aucune capture d'écran n'est encore fournie.
 
-**Point essentiel : la connexion à la console n'est pas terminée.** La page de connexion et la page de retour existent ; les pages de second facteur (MFA) et « accès refusé », ainsi que la déconnexion, sont NON CONSTRUITES. Avec le second facteur exigé (réglage par défaut), personne ne peut donc entrer dans la console. Les écrans décrits n'ont jamais été utilisés avec un vrai compte du personnel.
+**Point essentiel : la connexion à la console n'est pas terminée.** La page de connexion, la page de retour et la page « accès refusé » existent ; la page de second facteur (MFA) et la déconnexion de la barre supérieure sont NON CONSTRUITES. Avec le second facteur exigé (réglage par défaut), personne ne peut donc entrer dans la console. Les écrans décrits n'ont jamais été utilisés avec un vrai compte du personnel.
 
 **En cas de danger pour une personne**, la console n'est pas l'outil : elle n'envoie aucune alerte. Appelez les secours et suivez la procédure de l'USJ, dont le circuit reste à définir.
 

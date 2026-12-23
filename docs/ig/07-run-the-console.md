@@ -4,7 +4,7 @@
 
 **Draft status.** Written from the code and the scripts. Neither the dev server nor `pnpm e2e:console` was run for this chapter, so no address, timing or screen below comes from a run unless it says so. Statements that depend on a run say UNVERIFIED; what the code does not do yet says NOT BUILT.
 
-**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser and see its shell, its environment badge and the pages that exist, including the sign-in page `/login`. You **cannot get signed in on the local stack** yet (section 7.5): the second-factor, "No access" and sign-out screens are NOT BUILT (the rest of step B19). The pages behind the shell read staff-only data through `admin_*` calls, so without a sign-in they have nothing to show.
+**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser and see its shell, its environment badge and the pages that exist, including the sign-in page `/login`. You **cannot get signed in on the local stack** yet (section 7.5): the second-factor screen and the top bar's Sign out are NOT BUILT (the rest of step B19). The pages behind the shell read staff-only data through `admin_*` calls, so without a sign-in they have nothing to show.
 
 ## 7.1 What the console is
 
@@ -76,7 +76,7 @@ No script keeps the Caddy-served console running for you to browse: the test rem
 
 ## 7.5 Signing in: not finished
 
-Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin_whoami()` decides between the console, `/no-access` and `/mfa`. `/login` and `/auth/callback` are built. **`/mfa` and `/no-access` are not** (NOT BUILT): both show "Page not found". The session lives in memory only (`consoleAuthStorage`); only the PKCE verifier uses `sessionStorage`. Without a sign-in, the staff pages cannot load their data and show whatever their error state is (UNVERIFIED: no one ran them signed out).
+Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin_whoami()` decides between the console, `/no-access` and `/mfa`. `/login`, `/auth/callback` and `/no-access` are built. **`/mfa` is not** (NOT BUILT): it shows "Page not found". The session lives in memory only (`consoleAuthStorage`); only the PKCE verifier uses `sessionStorage`. Without a sign-in, the staff pages cannot load their data and show whatever their error state is (UNVERIFIED: no one ran them signed out).
 
 What is already prepared on the database side:
 
