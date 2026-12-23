@@ -66,7 +66,7 @@ create temp table rv as select pg_temp.trip('U-REQ') -> 'ok' as v;
 select is((select v ->> 'relation' from rv), 'requester', 'U-REQ, with RQ1 pending, is a requester of T1');
 select is((select pg_temp.keys(v) from rv),
   'campus,departure_at,direction,driver,edit_seq,ends,est_pickup_eta_at,id,is_full,latest_arrival_at,my_request,notes,'
-  || 'relation,route,route_version,seats_left,status,stops',
+  || 'relation,route,route_version,seats_left,series_weekdays,status,stops',
   'the requester''s keys: the other stops as areas, no co-riders, no planned arrival, no pending count');
 select is((select v -> 'stops' from rv), '[]'::jsonb, 'another rider''s pickup with no point: no area');
 select is((select string_agg(e ->> 'kind', ',' order by o) from rv, jsonb_array_elements(v -> 'ends') with ordinality as x (e, o)),

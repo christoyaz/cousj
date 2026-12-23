@@ -839,6 +839,11 @@ rpcs:
       # ever has a seats list.
       the_drivers_seat_names_its_rider: person_fields_only
       a_block_or_a_barred_rider_on_a_seat: rider_null
+      # Weekly line, 78-trip-series-weekdays.test.sql: a passenger or requester page carries `series_weekdays`, the ISO
+      # weekdays of the trip's own active series and nothing else of it; null for a one-off, a detached, a paused or an
+      # ended one, and for a completed, cancelled or lapsed trip. The allow and deny sets do not change.
+      a_one_off_detached_or_inactive_series: series_weekdays_null
+      the_trips_own_active_series: series_weekdays_only
   # B30 part 1a (02 §7.1, §12.1; 03 §1.2, §4.4; 04 §2.2; 08 V-1, V-2, V-5, V-6, §14.2): the search and the "Where
   # to?" recent campuses. The call is a search to CST tomorrow by 08:00 from a pin near the Kaslik corner. The
   # rules rows and the persona-specific results (U-BLK never gets T1, the CST and CSM rows of 02 §12.1) are proven
@@ -950,6 +955,9 @@ rpcs:
       needed_time_past_or_past_the_horizon: horizon_exceeded # 04 E4
       limit_outside_1_to_20: invalid_input # 08 V-1
       the_61st_in_10_minutes_or_the_401st_in_a_beirut_day: rate_limited # limits.search_per_10min, search_per_day
+      # Weekly line, 78-trip-series-weekdays.test.sql: each row carries `series_weekdays` as get_trip does (own active
+      # series only, else null); the rows a member may see are unchanged.
+      a_row_of_an_active_series: series_weekdays_only
   get_my_recent_campuses: # 02 §7.1: the caller's own rows only (its trips as driver and, from B31, its requests; B29, B32, B37 add theirs)
     call: 'public.get_my_recent_campuses()'
     # An active member, as search_trips: suggested; waits for the student (doc item 19).
@@ -2067,6 +2075,8 @@ private:
     - private.complete_onboarding(uuid)
     # B26, 02 §5.5 (its "Family and grants" line): the Verified reader, owner only and no rls_* wrapper.
     - private.is_verified(uuid)
+    # B29, DS-03: the weekdays of a trip's own active series, read by get_trip and search_trips only.
+    - private.series_weekdays(uuid)
     # B28 part 1, 02 §9 (drafted by Claude from 02 §5.1's internal-helper family): the status trigger of trips
     # and trip_stops, which calls private.check_transition.
     - private.status_transition()
