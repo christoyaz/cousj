@@ -95,6 +95,8 @@ describe('the server it measures', () => {
     const args = serveArgs('/tmp/out');
     expect(args.slice(args.indexOf(image) + 1)).toEqual(command.map(String));
     expect(args[args.indexOf('--memory') + 1]).toBe(mem_limit);
+    // The host has no swap, so the check gets none either.
+    expect(args[args.indexOf('--memory-swap') + 1]).toBe(mem_limit);
     expect(args[args.indexOf('--publish') + 1]).toMatch(/^127\.0\.0\.1:/);
   });
 });

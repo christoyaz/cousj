@@ -79,11 +79,9 @@ describe('when and where it runs', () => {
 });
 
 describe('the live host', () => {
-  it('sends in the deploy queue, so no deploy meets the lock the upload holds', () => {
-    expect(job('send').concurrency).toEqual({
-      group: 'deploy-staging',
-      'cancel-in-progress': false,
-    });
+  // GitHub keeps one waiting run per queue, so a send in the deploy queue could drop a waiting deploy.
+  it("stays out of the deploy queue: a deploy that meets the upload's lock tries again instead", () => {
+    expect(job('send').concurrency).toBeUndefined();
   });
 });
 
@@ -275,8 +273,9 @@ describe('the fetch and send steps (run for real)', () => {
   });
 
   it.each([
-    ['a lost connection', 255, '', 3],
-    ['a deploy holding the lock', 1, 'error: another deploy is running', 3],
+    ['a lost connection', 255, '', 6],
+    ['a lost connection after the verdict', 255, 'error: graph did not work', 1],
+    ['a deploy holding the lock', 1, 'error: another deploy is running', 6],
     // Trying again would restart routing on the same bad graph.
     ['a graph the host refused', 1, 'error: graph did not work', 1],
   ])('after %s: exit %i, the host said "%s", %i sends', (_name, exit, says, sends) => {

@@ -7,8 +7,8 @@
 # - `build` runs repository code with no environment, no secret and a read-only token;
 # - `send` holds the `staging` environment (branch main only, the real control) and runs no repository code and no
 #   third-party action: it fetches the artifact with the run's own token, checks the digest, and sends it.
-# The host's lock is held from the first byte of the upload, so `send` waits in the deploy-staging queue. GitHub keeps
-# one waiting run per queue: a deploy that was already waiting behind another one is dropped for this send.
+# The host's lock is held from the first byte of the upload. A deploy that meets it tries again (deploy-staging.yml), and
+# `send` stays out of that queue: GitHub keeps one waiting run per queue, so it could drop a waiting deploy.
 # The host refuses other bytes under a date already installed: the pack step gives equal files equal bytes, but a new
 # build of the same extract that differs is refused (send the next extract).
 name: route-data
@@ -93,9 +93,6 @@ jobs:
       github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    concurrency:
-      group: deploy-staging
-      cancel-in-progress: false
     environment: staging
     permissions:
       actions: read # this run's artifact
@@ -144,7 +141,7 @@ jobs:
           printf '%s\n' "$STAGING_SSH_KEY" > "$dir/key"
           printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$dir/known_hosts"
           sent=no
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5 6; do
             status=0
             ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes -o ConnectTimeout=20 \
@@ -154,10 +151,13 @@ jobs:
               sent=yes
               break
             fi
-            echo "attempt $attempt of 3 failed (exit $status)"
-            # Again only when the host never judged the graph: a lost connection, or a deploy holding its lock.
-            ((status == 255)) || grep 'another deploy is running' "$dir/reply" >/dev/null || break
-            if ((attempt < 3)); then sleep 90; fi
+            echo "attempt $attempt of 6 failed (exit $status)"
+            # Again only when the host never judged the graph: a deploy holding its lock, or a connection lost with
+            # no verdict in the reply (a drop before the verdict arrived cannot be told from a drop before the install).
+            if ! grep 'another deploy is running' "$dir/reply" >/dev/null; then
+              if ((status != 255)) || grep 'error: ' "$dir/reply" >/dev/null; then break; fi
+            fi
+            if ((attempt < 6)); then sleep 90; fi
           done
           [[ "$sent" == yes ]] || { echo 'the graph was not installed'; exit 1; }
           echo "### Routing graph of $DATE installed on staging" >> "$GITHUB_STEP_SUMMARY"

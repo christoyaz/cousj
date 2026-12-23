@@ -78,6 +78,8 @@ export function serveArgs(out: string): string[] {
     CONTAINER,
     '--memory',
     '1536m',
+    '--memory-swap',
+    '1536m',
     '--publish',
     `127.0.0.1:${String(PORT)}:5000`,
     '--mount',
@@ -106,7 +108,6 @@ async function ready(base: string): Promise<void> {
       await sleep(1000);
     }
   }
-  console.log(docker(['logs', CONTAINER]));
   throw new Error('osrm-routed did not answer within 60 s');
 }
 
@@ -135,6 +136,10 @@ async function main(): Promise<void> {
     if (summary !== undefined)
       appendFileSync(summary, `### Routing graph\n\n\`\`\`\n${report}\n\`\`\`\n`);
     if (problems.length > 0) process.exitCode = 1;
+  } catch (error) {
+    // A server that never answered, or died under the checks (an out-of-memory kill): its log says why.
+    console.log(docker(['logs', CONTAINER]));
+    throw error;
   } finally {
     docker(['rm', '--force', CONTAINER]);
   }
