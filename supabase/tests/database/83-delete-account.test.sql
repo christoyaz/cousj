@@ -1,0 +1,157 @@
+-- B43 part 5b, the completion of an account deletion (design 03 §3.18 as decided 23 Dec 2026; 02 §6 "Account deletion"; 08 §20.11):
+-- svc.delete_account(p_user_id, p_now) deletes a member whose deletion was requested (request_account_deletion), once nothing keeps
+-- it (no trip running; before the tenth day also no open dispute), and private.deletion_ready says when that is. It ends what is
+-- left ahead, purges what has no foreign key (idempotency keys, rate-limit counters, route quotes, queued pushes), writes a
+-- withdraw row for each consent still granted, scrubs the member's name from the reports against them, deletes the profile (every
+-- cascade and every set null of 02 runs) and writes one audit row with counts only. The scan at the end looks for the member's
+-- id, e-mail and name in every row of every table. The Edge Function that removes the sign-in account comes in a later part.
+-- T1 and T2 are U-DRV's trips, B1 U-ACC's seat on T1, DP1 the open contest of U-ACC against U-DRV, R1 U-INV's pin.
+-- Fictitious people only; everything rolls back.
+begin;
+\set cousj_fixtures true
+\ir ../fixtures/personas.sql
+select plan(46);
+set local search_path = "$user", public, extensions;
+
+create function pg_temp.uid(p_code text) returns uuid
+language sql stable as $$ select p.user_id from tests.personas as p where p.code = p_code $$;
+create function pg_temp.result_as(p_code text, p_sql text) returns jsonb
+language plpgsql as $$
+declare
+  v jsonb;
+begin
+  perform tests.authenticate_as(p_code);
+  execute p_sql into v;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  return v;
+end;
+$$;
+create function pg_temp.request(p_code text) returns jsonb
+language sql as $$ select pg_temp.result_as(p_code, 'select public.request_account_deletion()') $$;
+-- '<SQLSTATE>:<message>:<reason or state>' of a failing call as the service, or 'ok'.
+create function pg_temp.refusal(p_sql text) returns text language plpgsql as $$
+declare
+  v_state text;
+  v_message text;
+  v_detail text;
+begin
+  begin
+    execute p_sql;
+    return 'ok';
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_message = message_text, v_detail = pg_exception_detail;
+  end;
+  return v_state || ':' || v_message || ':' || coalesce(((v_detail::jsonb) ->> 'reason'), '');
+end;
+$$;
+create function pg_temp.flip(p_sql text) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  execute p_sql;
+  set local session_replication_role = origin;
+end;
+$$;
+-- Where a text appears in a row, anywhere (the row as JSON text), as 'schema.table', with the allowed ones listed by the caller.
+create function pg_temp.found(p_text text) returns text[] language plpgsql as $$
+declare
+  r record;
+  v bigint;
+  v_out text[] := '{}';
+begin
+  for r in select n.nspname, c.relname from pg_class as c join pg_namespace as n on n.oid = c.relnamespace
+    where c.relkind in ('r', 'p') and n.nspname in ('public', 'private', 'svc') order by 1, 2 loop
+    execute format('select count(*) from %I.%I as t where to_jsonb(t)::text like %L', r.nspname, r.relname, '%' || p_text || '%') into v;
+    if v > 0 then v_out := v_out || (r.nspname || '.' || r.relname); end if;
+  end loop;
+  return v_out;
+end;
+$$;
+
+-- Facts of the fixture the checks rely on, read before anything changes.
+create temp table facts as
+select pg_temp.uid('U-DRV') as drv, pg_temp.uid('U-INV') as inv, pg_temp.uid('U-ACC') as acc;
+grant select on facts to public;
+
+-- ================================================================================================================
+-- 1. Who may call it, and what it refuses
+-- ================================================================================================================
+select is((select has_function_privilege('anon', 'svc.delete_account(uuid, timestamptz)', 'execute')), false, 'the anonymous role cannot run it');
+select is((select has_function_privilege('authenticated', 'svc.delete_account(uuid, timestamptz)', 'execute')), false, 'nor a signed-in member');
+select is((select has_function_privilege('service_role', 'svc.delete_account(uuid, timestamptz)', 'execute')), true, 'only the service');
+select is((select has_function_privilege('authenticated', 'private.deletion_ready(uuid, timestamptz)', 'execute')), false, 'the readiness check is internal');
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now())', gen_random_uuid())), 'PT404:not_found:', 'an unknown member is not found');
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now())', (select inv from facts))), 'PT409:invalid_state:deletion_not_requested',
+  'a member who did not ask is refused');
+select is(pg_temp.refusal('select svc.delete_account(null, now())'), 'PT400:invalid_input:', 'a null member is refused');
+select is(pg_temp.refusal(format('select svc.delete_account(%L, null)', (select inv from facts))), 'PT400:invalid_input:', 'and a null time');
+
+-- ================================================================================================================
+-- 2. Ready, or not
+-- ================================================================================================================
+insert into auth.sessions (id, user_id) select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-DRV');
+select pg_temp.request('U-INV');
+select pg_temp.request('U-DRV');
+select is(private.deletion_ready((select inv from facts), now()), true, 'a member with only a pin is ready at once');
+select is(private.deletion_ready((select drv from facts), now()), false, 'one with an open dispute is not ready before the tenth day');
+select is(private.deletion_ready((select drv from facts),
+    (select pp.deletion_requested_at from public.profile_private as pp where pp.user_id = (select drv from facts)) + interval '10 days'),
+  true, 'and is ready on the tenth day');
+select is(private.deletion_ready((select acc from facts), now()), false, 'a member who did not ask is not ready');
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now())', (select drv from facts))), 'PT409:invalid_state:blockers',
+  'the service refuses a member with an open dispute before the tenth day');
+select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
+select is(private.deletion_ready((select drv from facts), now() + interval '11 days'), false, 'a trip in progress keeps the member, even after the tenth day');
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now() + interval ''11 days'')', (select drv from facts))),
+  'PT409:invalid_state:trip_in_progress', 'and the service refuses it');
+select pg_temp.flip($q$ update public.trips set status = 'completed', ended_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
+
+-- ================================================================================================================
+-- 3. A member with a pin: gone, and nothing of them left
+-- ================================================================================================================
+insert into public.push_tokens (user_id, token, platform, app_version)
+values ((select inv from facts), 'ExponentPushToken[b43del]', 'android', '1.0.0');
+insert into private.rate_limit_counters (action, subject, window_start, hits)
+values ('b43.del@60', (select inv::text from facts), date_trunc('minute', now()), 1);
+create temp table done_inv as select svc.delete_account((select inv from facts), now()) as answer;
+grant select on done_inv to public;
+select is((select count(*) from public.profiles as p where p.id = (select inv from facts)), 0::bigint, 'the profile is gone');
+select is((select count(*) from public.profile_private as p where p.user_id = (select inv from facts)), 0::bigint, 'and its private part');
+select is((select count(*) from public.passenger_requests as r where r.passenger_id = (select inv from facts)), 0::bigint, 'and the pin');
+select is((select count(*) from public.push_tokens as t where t.user_id = (select inv from facts)), 0::bigint, 'and the push tokens');
+select is((select count(*) from private.rate_limit_counters as c where c.subject = (select inv::text from facts)), 0::bigint, 'and the counters');
+select is((select count(*) from private.idempotency_keys as k where k.user_id = (select inv from facts)), 0::bigint, 'and the idempotency keys');
+select is((select answer ->> 'user_id' from done_inv), (select inv::text from facts), 'the answer names the member by id only');
+select is((select a.diff from private.audit_log as a where a.action = 'account.deleted' and a.entity_id = (select inv::text from facts)),
+  '{"trips_cancelled": 0, "seats_cancelled": 0, "requests_cancelled": 0}'::jsonb, 'one audit row, with counts only');
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now())', (select inv from facts))), 'PT404:not_found:', 'a second call finds nobody');
+
+-- ================================================================================================================
+-- 4. A driver with an open dispute, on the tenth day
+-- ================================================================================================================
+create temp table done_drv as select svc.delete_account((select drv from facts),
+  (select pp.deletion_requested_at from public.profile_private as pp where pp.user_id = (select drv from facts)) + interval '10 days') as answer;
+grant select on done_drv to public;
+select is((select count(*) from public.profiles as p where p.id = (select drv from facts)), 0::bigint, 'the driver is gone on the tenth day');
+select is((select t.driver_id from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), null::uuid,
+  'their trip stays, with no driver (pseudonymised)');
+select is((select t.status::text from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), 'cancelled', 'cancelled by the request');
+select is((select d.against_user_id from public.disputes as d where d.id = 'a3800000-0000-4000-8000-0000000000d1'), null::uuid,
+  'the open dispute is kept without their id');
+select is((select d.status::text from public.disputes as d where d.id = 'a3800000-0000-4000-8000-0000000000d1'), 'open', 'and still open for staff');
+select is((select count(*) from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001' and r.target_user_id is null), 1::bigint,
+  'the report about them is kept, with no target id');
+select is((select r.evidence #>> '{target,display_name}' from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001'), null,
+  'and no name in its evidence snapshot');
+select is((select r.evidence #>> '{target,user_id}' from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001'), null,
+  'nor an id');
+select is((select count(*) from public.consents as c where c.user_id = (select drv from facts) and c.action = 'withdraw'),
+  (select count(distinct c.purpose) from public.consents as c where c.user_id = (select drv from facts) and c.action = 'grant'),
+  'each purpose they had granted has a withdraw row');
+select is((select count(*) from public.profiles as p where p.id = (select acc from facts)), 1::bigint, 'nobody else is touched');
+select is(pg_temp.found((select drv::text from facts)),
+  array['private.audit_log', 'public.arrival_events', 'public.consents', 'public.trip_changes']::text[],
+  'their id is left only in the tables that hold no foreign key by design (02 §6, the audit trail, the consent proof)');
+select is(pg_temp.found('Karim'), '{}'::text[], 'their name is nowhere');
+
+select * from finish();
+rollback;
