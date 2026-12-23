@@ -70,19 +70,19 @@ Tests: component tests with React Native Testing Library, and Maestro flows in `
 
 A static single-page app (`apps/console/`): React, Vite, react-router, TanStack Query, one lazy chunk per page. It reads and writes only through `admin_*` functions and public reads; it never writes a table. It is built on the host from the same commit and served by Caddy on its own origin with security headers ([ADR 0023](../adr/0023-console-build-on-host.md), `infra/caddy/`). No member coordinate is shown.
 
-| Route                        | Page                                                |
-| ---------------------------- | --------------------------------------------------- |
-| `/`                          | overview counts, refreshed while the tab is visible |
-| `/reports`, `/reports/:id`   | report queue and decision                           |
-| `/contests`, `/contests/:id` | contests of no-shows and late arrivals              |
-| `/sanctions`                 | warn, suspend, ban, lift                            |
-| `/users`, `/users/:id`       | member search and history                           |
-| `/staff`                     | roles (admin)                                       |
-| `/settings`, `/rules`        | app settings and flags, with history                |
-| `/campuses`                  | Campus list with counts, read only                  |
+| Route                                         | Page                                                                                                |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `/`                                           | overview counts, refreshed while the tab is visible                                                 |
+| `/reports`, `/reports/:id`                    | report queue and decision                                                                           |
+| `/contests`, `/contests/:id`                  | contests of no-shows and late arrivals                                                              |
+| `/sanctions`                                  | warn, suspend, ban, lift                                                                            |
+| `/users`, `/users/:id`                        | member search and history                                                                           |
+| `/staff`                                      | roles (admin)                                                                                       |
+| `/settings`, `/rules`                         | app settings and flags, with history                                                                |
+| `/campuses`, `/campuses/:id`, `/campuses/new` | Campus list with counts; an admin creates, edits, opens and closes a campus, a moderator only reads |
 
-`/login`, `/auth/callback` and `/no-access` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
+`/login`, `/auth/callback`, `/no-access` and `/mfa` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
 
-Not built yet: the MFA page, sign-out and the test-mode banner in the shell (step B19); the editing part of the campuses page and the places page (step B44: `/campuses` only lists today, and the `admin_*` calls exist); an audit log page (step B20). See [chapter 07](07-identity-and-access.md).
+Not built yet: sign-out and the test-mode banner in the shell (step B19); the gates tab and map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist); an audit log page (step B20). See [chapter 07](07-identity-and-access.md).
 
 Tests: Vitest component tests, and Playwright with axe against a fake staff API (`apps/console/e2e/`), run in CI.

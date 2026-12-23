@@ -39,21 +39,21 @@ TODO(docs): replace this list with the generated RPC catalogue, B105.
 
 All set `verify_jwt = false` in `supabase/config.toml`, so each checks its caller itself.
 
-| Function          | Caller and check                                                                | What it does                                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `trip-quote`      | member's token, checked by PostgREST in the `begin_*` call                      | route quotes: modes `publish`, `insert`, `invite`, `pin` (`supabase/functions/trip-quote/handler.ts`)            |
-| `eta-live`        | member's token, checked by PostgREST; the driver of an active live session only | returns the drive time of each leg; stores nothing; the app does not call it yet (step B38b)                     |
-| `export-my-data`  | member's token                                                                  | POST builds the data export zip in the private `exports` bucket and returns a 15-minute link; GET signs it again |
-| `notify-dispatch` | the database, signed `x-internal-auth` header                                   | claims due push rows, sends them, records the result                                                             |
-| `push-receipts`   | the database, signed header                                                     | reads Expo receipts, removes dead tokens                                                                         |
-| `export-sweep`    | the database, signed header                                                     | removes export files that no longer belong to a ready export                                                     |
-| `ops-health`      | a probe with `x-ops-token`                                                      | 200 or 503 with health checks; no member data                                                                    |
+| Function          | Caller and check                                                                | What it does                                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trip-quote`      | member's token, checked by PostgREST in the `begin_*` call                      | route quotes: modes `publish`, `insert`, `invite`, `pin`, `edit` (`supabase/functions/trip-quote/handler.ts`)                                              |
+| `eta-live`        | member's token, checked by PostgREST; the driver of an active live session only | returns the drive time and stop kind of each leg, the hour's traffic factor and the pickup dwell; stores nothing; the app does not call it yet (step B38b) |
+| `export-my-data`  | member's token                                                                  | POST builds the data export zip in the private `exports` bucket and returns a 15-minute link; GET signs it again                                           |
+| `notify-dispatch` | the database, signed `x-internal-auth` header                                   | claims due push rows, sends them, records the result                                                                                                       |
+| `push-receipts`   | the database, signed header                                                     | reads Expo receipts, removes dead tokens                                                                                                                   |
+| `export-sweep`    | the database, signed header                                                     | removes export files that no longer belong to a ready export                                                                                               |
+| `ops-health`      | a probe with `x-ops-token`                                                      | 200 or 503 with health checks; no member data                                                                                                              |
 
 `x-internal-auth` is `v1:<unix time>:<HMAC-SHA256>` over the function name and the time (`private.call_function`, `supabase/functions/_shared/internal-auth.ts`), so the shared secret is never sent.
 
 Not built yet:
 
-- `trip-quote` mode `edit`: the computation (`trip-quote/edit.ts`), its `svc` functions and tests exist, but the handler does not dispatch it (step B36).
+- An api-client call for `trip-quote` mode `edit`: the function serves it (`trip-quote/handler.ts`, `handler.test.ts`), but no app code calls it (step B36).
 - `trip-quote` mode `refine` and a `search-trips` function (steps B15, B30): the app calls `search_trips` directly.
 
 ## Errors

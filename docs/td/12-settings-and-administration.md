@@ -56,7 +56,7 @@ TODO(docs): link the generated settings reference once its generator exists (B10
 
 Other administration pages built today: overview, reports, contests, members and their sanctions, staff roles ([`router.tsx`](../../apps/console/src/router.tsx)). The console's sign-in is only partly built (step B19): see [chapter 07](07-identity-and-access.md#console-sign-in).
 
-Not built yet in the console: editing campuses, and places (`/campuses` only lists them; the database functions exist, step C07), the holiday calendar (B44), an audit-log page and a jobs page.
+Admins create, edit, open and close campuses at `/campuses` (`CampusDetailPage.test.tsx`). Not built yet in the console: a campus's gates tab and map preview, places (the database functions exist, step C07), the holiday calendar (B44), an audit-log page and a jobs page.
 
 ## Settings that are not in the registry
 
