@@ -16,6 +16,7 @@
 // update_trip; a series refused leaves the trip alone, and the version it answers is kept for a second Save.
 import type { DriverTrip, SeriesPatch, TripSeries } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
+import { tk } from '@cousj/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
@@ -304,7 +305,7 @@ export function EditTripRoute() {
     if (weekly === null) {
       // The series ended or could not be read again: never save this day alone in its place.
       setScope('occurrence');
-      setNotice({ key: 'trip.edit.scope.series.gone' });
+      setNotice({ key: tk('trip.edit.scope.series.gone') });
       return null;
     }
     if (Object.keys(seriesPatch).length === 0) return { wrote: false };
@@ -331,7 +332,7 @@ export function EditTripRoute() {
     if (STALE.has(result.error.code)) setSeriesAttempt((count) => count + 1);
     setNotice(
       result.error.code === 'version_conflict'
-        ? { key: 'trip.edit.scope.series.changed' }
+        ? { key: tk('trip.edit.scope.series.changed') }
         : errorText(result.error, REF),
     );
     return null;
