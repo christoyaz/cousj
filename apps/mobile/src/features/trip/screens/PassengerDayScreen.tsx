@@ -127,7 +127,7 @@ export function PassengerDayScreen({
   const liveCampusAt =
     liveTimes?.campusAt == null ? null : Math.round(liveTimes.campusAt / 60_000) * 60_000;
   const lateAt =
-    liveLine.kind === 'live' &&
+    (liveLine.kind === 'live' || liveLine.kind === 'stale') &&
     liveCampusAt !== null &&
     day.arrivesBy !== null &&
     liveCampusAt > day.arrivesBy.getTime()
@@ -245,7 +245,8 @@ export function PassengerDayScreen({
               ) : day.status === 'live' ? (
                 <View
                   accessible
-                  accessibilityLiveRegion="polite"
+                  // not while the line counts seconds up: a reader would say it again and again
+                  accessibilityLiveRegion={liveLine.kind === 'stale' ? 'none' : 'polite'}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -279,7 +280,7 @@ export function PassengerDayScreen({
                         ? t('tripday.live.endedTimeLimit')
                         : liveLine.kind === 'notShared'
                           ? t('tripday.live.notShared')
-                          : liveLine.kind === 'stale'
+                          : liveLine.kind === 'stale' && lateAt === null
                             ? liveLine.elapsedMs < 60_000
                               ? t('tripday.live.stale.seconds', {
                                   seconds: Math.floor(liveLine.elapsedMs / 1000),
