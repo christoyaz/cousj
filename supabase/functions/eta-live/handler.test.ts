@@ -275,15 +275,15 @@ Deno.test(
 );
 
 Deno.test(
-  'OSRM down or with no route is 503 unavailable: the device counts the last legs down itself',
+  'OSRM down or with no route is 503 route_unavailable: the device counts the last legs down itself',
   async () => {
     for (const kind of ['unavailable', 'no_route'] as const) {
       const { response, logs } = await run(post(body()), { osrm: fakeOsrm(new OsrmError(kind)) });
       assert.equal(response.status, 503);
       const err = await errorOf(response);
-      assert.equal(err.message, 'unavailable');
+      assert.equal(err.message, 'route_unavailable');
       assert.equal(err.code, 'PT503');
-      assert.deepEqual(logs, ['eta-live: unavailable 503']);
+      assert.deepEqual(logs, ['eta-live: route_unavailable 503']);
     }
   },
 );
