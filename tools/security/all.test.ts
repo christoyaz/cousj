@@ -144,7 +144,9 @@ describe('the list of checks', () => {
       'db-lint',
       'db-advisors',
     ]);
-    expect(all().map(line).join('\n')).not.toMatch(/--linked|--db-url|--project-ref|https?:\/\//);
+    // The one address of the list is the audit's public registry, asserted above.
+    const lines = all().map(line).join('\n').replace('https://registry.npmjs.org/', '');
+    expect(lines).not.toMatch(/--linked|--db-url|--project-ref|https?:\/\//);
   });
 
   it("lints the SQL with package.json's own db:lint arguments, plus --local", () => {
