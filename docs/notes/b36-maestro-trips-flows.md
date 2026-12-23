@@ -1,15 +1,21 @@
 # b36-maestro-trips-flows
 
-B36 (DS-09): the three phone flows of the trips area, written for the Android run. Not run on a device yet.
+B36 and the demo scenes DS-02, DS-05, DS-08, DS-09: seven phone flows for the Android run. None has run on a device yet.
 
 ## CHANGELOG
 
 ### Added
 
-- Phone test flows for editing a trip and cancelling a seat or a trip: trips-01 (the driver edits, the passenger reviews the change and cancels for free), trips-02 (a late cancellation shows the server's terms), trips-03 (a driver's late cancellation needs a reason and the passenger sees it).
+- Phone test flows: trips-01 (the driver edits, the passenger reviews the change and cancels for free), trips-02 (a late cancellation shows the server's terms), trips-03 (a driver's late cancellation needs a reason and the passenger sees it), pub-02 (a weekly trip and its return), chat-02 (a read-only chat), safe-01 (report with the chat attached, and block), notif-01 (the inbox opens the right screen and clears the badge).
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                           |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------------- |
-| Wed 23 Dec 2026 | B36  | Cloud thread (Claude Sonnet): wrote Maestro flows trips-01 to trips-03 and two sub-flows; none run yet. |
+| Date            | Step | What was done                                                                                          |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------ |
+| Wed 23 Dec 2026 | B36  | Cloud thread (Claude Sonnet): wrote seven Maestro flows and two sub-flows; none run, ids read in code. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                                            | Recorded in full           |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Wed 23 Dec 2026 | B36 | Decided by Claude: req-02 (auto-withdraw) is not written, because the seed has no sibling pair: christelle.saliba's two requests (U05 and U08) are on different days, and 03 RQ-4 makes siblings only the same passenger's pending requests with the same direction and the same local date. It needs a seed change (two requests of one passenger on the same day, e.g. U07 and U10, day 3), which waits for a go. | e2e/maestro/trips/ (flows) |
