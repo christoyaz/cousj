@@ -89,6 +89,16 @@ describe('UserDetailPage', () => {
     expect(screen.queryByRole('link', { name: 'Manage roles' })).toBeNull();
   });
 
+  it('offers no "Manage roles" while the caller\'s role cannot be read', async () => {
+    const { calls } = setup((call) =>
+      call.name === 'admin_whoami' ? refused('forbidden', 403) : ok(detail),
+    );
+    await block('Identity');
+    await waitFor(() => expect(calls.some((c) => c.name === 'admin_whoami')).toBe(true));
+    await act(async () => {});
+    expect(screen.queryByRole('link', { name: 'Manage roles' })).toBeNull();
+  });
+
   it('shows the identity: faculty, account state with the end of a suspension, since and last sign-in', async () => {
     setup();
     const identity = await block('Identity');
