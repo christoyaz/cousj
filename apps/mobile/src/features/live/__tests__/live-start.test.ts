@@ -88,8 +88,8 @@ function fake() {
       calls.push('resetAuth');
       return Promise.resolve();
     }),
-    watchAccount: jest.fn((onGone: () => void) => {
-      const w = { stop: jest.fn(), onGone };
+    watchAccount: jest.fn((onGone: () => void, userId: string) => {
+      const w = { stop: jest.fn(), onGone, userId };
       accounts.push(w);
       return w;
     }),
@@ -593,5 +593,13 @@ describe('sign-out and the signed-in account (08 L-2, §5.7)', () => {
     await expect(beginLiveSharing(TRIP, () => undefined, without)).resolves.toEqual({
       kind: 'sharing',
     });
+  });
+});
+
+describe('the account watch holds to the member who started sharing', () => {
+  it('is given the signed-in member id the begin read', async () => {
+    const f = fake();
+    await beginLiveSharing(TRIP, () => undefined, f.ports);
+    expect(f.ports.watchAccount).toHaveBeenCalledWith(expect.any(Function), UID);
   });
 });

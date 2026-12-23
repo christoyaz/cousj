@@ -217,7 +217,7 @@ const FLOW_ID = /^[A-Za-z0-9-]{1,64}$/;
  * stored, which only this removal ended (auth-js emits SIGNED_OUT when it removed it itself, 2.118
  * `_signOut`, even when it then answers an error); a store that cannot be read counts as one.
  */
-async function removeStoredSession(
+export async function removeStoredSession(
   store: Pick<SupportedStorage, 'getItem' | 'removeItem'>,
   key: string,
 ): Promise<boolean> {

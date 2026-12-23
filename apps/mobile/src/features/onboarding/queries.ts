@@ -16,8 +16,8 @@ import {
   type LegalDocumentClient,
 } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { signOutOnThisPhone } from '../auth/sign-out-here';
 import type { AppError } from '../../lib/errors';
-import { unregisterPush } from '../../lib/push-native';
 import { getSupabase } from '../../lib/supabase';
 import { DRIVER_WORDING_VERSION } from './driver-wording';
 import {
@@ -184,13 +184,9 @@ export function useAttestDriver(): {
 }
 
 /**
- * Ends the session on this phone only (05 §6.1 Sign-out, steps 1 and 3: the push token, then the session).
- * B08b's sign-out, which runs every step, takes its place when the sign-in branches merge.
+ * Ends the session on this phone only (05 §6.1 Sign-out): sharing ended, the push token, then the session and its
+ * stored copy, whatever the network says (features/auth/sign-out-here.ts). It settles even when a call fails.
  */
 export function useSignOut(): () => Promise<void> {
-  return useCallback(async () => {
-    // Step 1 first (B25): this phone's push token, best effort under 3 s, while the session still holds it.
-    await unregisterPush();
-    await getSupabase().auth.signOut({ scope: 'local' });
-  }, []);
+  return useCallback(() => signOutOnThisPhone(), []);
 }
