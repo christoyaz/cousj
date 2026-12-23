@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(52);
+select plan(54);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona (aal2 for ADM): its result as jsonb, or {message, detail} when it raises.
@@ -104,6 +104,11 @@ select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v95', 'Licences (draft)
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v95', 'T', E'Status: DRAFT, not approved.')),
   'invalid_input body_md draft', 'a DRAFT mark in the body');
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v95', 'T', 'DRAFT')), 'invalid_input body_md draft', 'the mark alone');
+-- The wording the repository's drafts carry.
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T',
+  E'# Notice\n\n> **Draft, not approved and not published.** Text.')), 'invalid_input body_md draft', 'a draft banner');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'This text is a draft: nobody has approved it.')),
+  'invalid_input body_md draft', 'a text that calls itself a draft');
 select is(pg_temp.pub('licences', 'licences@v96', 'T', 'You may draft a message; OVERDRAFT is no mark.') ->> 'version',
   'licences@v96', 'the word in a sentence is no mark');
 select is(pg_temp.pub('licences', 'licences@v91', 'T', E'line one\r\n\tline two') ->> 'version', 'licences@v91',
