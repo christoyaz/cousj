@@ -13,8 +13,11 @@ create function pg_temp.now_() returns timestamptz language sql immutable as $$ 
 insert into public.holidays (local_date, name, kind)
 select d::date, 'Fictitious day', (enum_range(null::public.holiday_kind))[1]
 from unnest(array['2025-01-10', '2025-01-11', '2027-01-11', '2028-01-01']) as d;
+-- A closure of one campus and a failed run age like any other.
+update public.holidays set campus_id = (select id from public.campuses order by id limit 1) where local_date = '2025-01-10';
 insert into private.job_runs (job, started_at)
 values ('old', pg_temp.now_() - interval '2160 hours'), ('young', pg_temp.now_() - interval '2159 hours');
+update private.job_runs set error = 'retention_history: P0001' where job = 'old';
 
 select is(private.job_retention_reference(pg_temp.now_()), 1, 'one holiday is older than 2 years');
 select is((select string_agg(local_date::text, ' ' order by local_date) from public.holidays),
