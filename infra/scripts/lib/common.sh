@@ -111,6 +111,13 @@ compose() {
   # a value in the environment file (preflight refuses a typed one): Caddy's template reads it, compose passes it.
   local scheme=''
   [[ "$(env_get EDGE_TLS_MODE)" == http ]] && scheme='http://'
-  EDGE_SITE_SCHEME="$scheme" COUSJ_RELEASE="${release##*/}" docker compose --project-name cousj \
-    --env-file "$ENV_FILE" -f "$release/infra/compose/docker-compose.yml" "$@"
+  (
+    # Routing runs once a graph is on the host (deploy.sh mapdata graph; B15): the profile and the functions'
+    # OSRM_URL are set here, never typed in the environment file.
+    if [[ -f "$(env_get COUSJ_DATA_DIR)/osrm/current/dataset.txt" ]]; then
+      export COMPOSE_PROFILES="$(env_get COMPOSE_PROFILES),routing" OSRM_URL='http://osrm:5000'
+    fi
+    EDGE_SITE_SCHEME="$scheme" COUSJ_RELEASE="${release##*/}" docker compose --project-name cousj \
+      --env-file "$ENV_FILE" -f "$release/infra/compose/docker-compose.yml" "$@"
+  )
 }
