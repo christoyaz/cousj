@@ -201,31 +201,31 @@ export function runSuite(input: {
   return outcome;
 }
 
-/* v8 ignore start -- @preserve: the process, adb and Maestro wiring, which only a run on an emulator proves */
-async function maestroBinary(): Promise<string> {
-  const given = process.env['MAESTRO_BIN'];
-  if (given !== undefined && given !== '') return given;
-  return installMaestro(join(homedir(), '.cache', 'cousj-tools', `maestro-${MAESTRO.version}`), {
-    exists: existsSync,
-    download: async (url) => {
-      const response = await fetch(url);
-      return { status: response.status, data: new Uint8Array(await response.arrayBuffer()) };
-    },
-    mkdir: (path) => {
-      mkdirSync(path, { recursive: true });
-    },
-    writeFile: (path, data) => {
-      writeFileSync(path, data);
-    },
-    unzip: (zip, dir) => spawnSync('unzip', ['-q', zip, '-d', dir], { stdio: 'inherit' }).status,
-  });
-}
-
+// The process, adb and Maestro wiring, which only a run on an emulator proves.
+/* v8 ignore next -- @preserve */
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const folder = join(repoRoot, 'e2e/maestro');
   const flows = readFlows(folder);
   const quarantine = parseQuarantine(readFileSync(join(folder, 'quarantine.yaml'), 'utf8'), flows);
+  async function maestroBinary(): Promise<string> {
+    const given = process.env['MAESTRO_BIN'];
+    if (given !== undefined && given !== '') return given;
+    return installMaestro(join(homedir(), '.cache', 'cousj-tools', `maestro-${MAESTRO.version}`), {
+      exists: existsSync,
+      download: async (url) => {
+        const response = await fetch(url);
+        return { status: response.status, data: new Uint8Array(await response.arrayBuffer()) };
+      },
+      mkdir: (path) => {
+        mkdirSync(path, { recursive: true });
+      },
+      writeFile: (path, data) => {
+        writeFileSync(path, data);
+      },
+      unzip: (zip, dir) => spawnSync('unzip', ['-q', zip, '-d', dir], { stdio: 'inherit' }).status,
+    });
+  }
   const maestro = await maestroBinary();
   const out = resolve(options.out);
   for (const name of ['junit', 'debug', 'video', 'screenshots'])
@@ -328,5 +328,5 @@ async function main(): Promise<void> {
   process.exitCode = outcome.exitCode;
 }
 
+/* v8 ignore next -- @preserve */
 if (import.meta.main) await main();
-/* v8 ignore stop -- @preserve */
