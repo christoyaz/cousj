@@ -1,5 +1,73 @@
 # 14 · Scalability, operations, observability and backups
 
-> Sources: design 01 §13–§15. Written at: B101 (the load-test report and the EXPLAIN plans, 09 §4.13), B105 (complete); the ADD-DOC-ARCH row also names B51 (BUILD-STEPS §10.2).
+> Sources: design 01 §13–§15. Written at: B101 (the load-test report and the EXPLAIN plans, 09 §4.13), B105 (complete); the ADD-DOC-ARCH row also names B51 (BUILD-STEPS §10.2). Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
 
-TODO(docs): scalability, operations, observability, backups.
+The figures for load and sizing are **design estimates, not measurements**. The load test (step B101) is not built.
+
+## Load model and targets (design 01 §15)
+
+| Quantity                     | Design assumption                                    |
+| ---------------------------- | ---------------------------------------------------- |
+| Accounts                     | 15,000                                               |
+| Daily active members         | 3,000                                                |
+| Peak API load                | about 10 requests a second on average, bursts of 100 |
+| Realtime connections at peak | about 2,000                                          |
+| Database growth              | under 5 GB a year                                    |
+
+Acceptance targets for the load test: search p95 under 300 ms, publish p95 under 500 ms, Realtime join under 1 s, no HTTP 5xx.
+
+## What scales how
+
+| Part                                                            | Today                                                                                                                                                                            | Next step (documented, not built)                       |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| PostgreSQL                                                      | one container beside the other services                                                                                                                                          | a second VM for the database; a read replica for search |
+| Stateless services (PostgREST, GoTrue, Storage, Edge Functions) | one of each                                                                                                                                                                      | replicas behind the gateway                             |
+| Realtime                                                        | one instance; limits per environment in [`infra/realtime/tenant.json`](../../infra/realtime/tenant.json) (500 concurrent users on staging, 2,000 planned for a production pilot) | raise the limits; cluster                               |
+| Static files and map tiles                                      | served by Caddy from disk                                                                                                                                                        | a cache or CDN in front                                 |
+| Routing (OSRM)                                                  | in the local stack and CI; **not in the staging compose** (step B15 on the host)                                                                                                 | one instance per application VM                         |
+
+Search uses a route corridor in PostGIS with spatial indexes ([chapter 09](09-matching-maps-routing.md)). No `EXPLAIN ANALYZE` record exists yet (B101). Production sizing is in the [deployment guide, chapter 01](../dg/01-target-architecture.md).
+
+## Deployment and operations
+
+- One host runs the compose stack: the vendored Supabase compose with `infra/compose/docker-compose.cousj.yml` over it, images pinned by digest in `infra/compose/images.lock`.
+- Staging is deployed automatically after each change on main (`deploy-staging`, on when the repository variable `STAGING_DEPLOY` is `on`), with a preflight, a smoke test and a rollback (`infra/scripts/deploy.sh`, `smoke.sh`). The repository records that staging was deployed ([b23-reference-rows](../notes/b23-reference-rows.md)).
+- Scheduled database jobs (`pg_cron`):
+
+| Job                                    | Schedule (cron, database time) |
+| -------------------------------------- | ------------------------------ |
+| `trip-tick`, `outbox-sweep`            | every minute                   |
+| `auto-close`, `moderation-expiry`      | every 5 minutes                |
+| `push-receipts`                        | every 15 minutes               |
+| `materialise-series`, `export-sweep`   | hourly                         |
+| `privacy-retention`, `core-invariants` | daily                          |
+
+## Observability
+
+No error-tracking server is run and no error-reporting SDK ships (decision of 15 Dec 2026). A crash on a phone is known only when somebody reports it.
+
+| Signal                                         | What it does                                                                                                                                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ops-health` (`supabase/functions/ops-health`) | token-protected; database, routing, push outbox, failed or stale jobs, backup age, disk use. It never returns member data                                                                                              |
+| `uptime-probe`                                 | a GitHub Actions workflow, every two hours, checks the public hosts and certificates; a failed run is the alert ([runbook](../runbooks/uptime-probe.md)). No record shows that it has been switched on and has alerted |
+| Logs                                           | Docker logs rotate at 10 MB × 5 files per service; Caddy's access log masks addresses, drops query strings and credentials, and is kept 14 days at most (`infra/caddy/Caddyfile.tmpl`)                                 |
+| Audit log                                      | a chained, append-only table; `private.verify_audit_chain()` checks it                                                                                                                                                 |
+
+The logging rules (what a log line may contain) are in design 01 §14.1 and §14.2. Full detail: [deployment guide, chapter 10](../dg/10-monitoring-and-alerting.md).
+
+## Backups
+
+| Item                    | As built                                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| What                    | nightly `pg_dump` and roles file, plus storage files (`infra/scripts/backup.sh`)                                             |
+| Encryption and place    | restic, client-side encrypted, to Azure Blob storage set up by the project owner ([ADR 0021](../adr/0021-restic-backups.md)) |
+| Schedule                | systemd timer at 00:30 UTC; a restore drill on the 1st of each month (`infra/systemd/`)                                      |
+| Retention               | 7 daily and 4 weekly snapshots                                                                                               |
+| Restore                 | into a scratch database by default; `--live` needs a typed phrase (`restore.sh`)                                             |
+| Recovery point, staging | 24 hours                                                                                                                     |
+
+- **No record in the repository shows a backup or a restore drill run on the staging host.** No restore time is known. The scripts are tested by `tools/checks/backup-scripts.test.ts`.
+- **Not built:** replaying account deletions after a restore; continuous WAL archiving for production (the design's recovery point of 5 minutes).
+- Procedure: [backups runbook](../runbooks/backups.md) and [deployment guide, chapter 09](../dg/09-backups-and-restore.md).
+
+TODO(docs): the load-test report, the EXPLAIN plans and the measured restore time (B101, B108).

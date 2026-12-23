@@ -1,5 +1,67 @@
 # 08 · Realtime and notifications
 
 > Sources: design 01 §10, §12; design 03 §3.20; generated (the notification catalogue, 09 §9.3). Written at: B51 (core), B105 (complete).
+> Drafted Wed 23 Dec 2026 from main at 23cf21d; re-verified at the B105/B106 sign-off.
 
-TODO(docs): channels, the outbox, the generated notification catalogue, reminders.
+## Channels
+
+All channels are private Realtime broadcast channels. One SELECT policy on `realtime.messages` checks each topic prefix (latest form: `supabase/migrations/20261217210000_b38a_live_topic.sql`). The tenant is set to `private_only` (`infra/realtime/tenant.json`).
+
+| Topic               | Who may join                                           | Events                                                    | Used by the app                                                                                              |
+| ------------------- | ------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `user:<uid>`        | that member                                            | `notification.created`, `account.changed`, `live.restart` | `notification.created` (bell and inbox), `live.restart` (driver). No handler for `account.changed` was found |
+| `trip:<id>`         | the driver and booked passengers                       | `trip.updated`, `roster.changed`                          | trip and trip-day screens (`features/trip/useTripTopic.ts`)                                                  |
+| `conversation:<id>` | the two members                                        | `message.created`                                         | the chat screen                                                                                              |
+| `live:<session>`    | the driver sends; confirmed or boarded passengers read | `pos` (from the driver's phone), `live.ended`             | trip day                                                                                                     |
+
+Database events go out through `private.broadcast`, which allows only the listed events per topic, checks each payload's keys and types, and refuses any coordinate key. A payload holds ids and states only; the app reads the data again through an RPC. A broadcast can be lost, so the app also re-reads when it rejoins or comes back into view.
+
+## The driver's position
+
+This is the one message a client sends (policy `realtime_insert`). The `pos` payload is version 2, checked by `packages/schemas/src/live-pos.ts` on both sides: coordinates at 4 decimals, none while the car is still in the start zone. A position is a broadcast only and is never written to a table. A session ends when the driver stops it, at arrival, cancel or interrupt, on a change of the passenger list (the app then starts a new session), when the kill switch `features.live_location` is turned off, or at its time cap (`trip-tick`).
+
+Not built yet (step B38b): live ETAs. The driver's app sends an empty stop list (`apps/mobile/src/features/live/live-task.ts`). The repository holds no record of live sharing seen on a device.
+
+## Notifications
+
+`private.emit` is the single entry point. In the event's own transaction it:
+
+1. skips the person who caused the event, and recipients who blocked them;
+2. writes one row in `public.notifications` (the in-app inbox, the source of truth), deduplicated by key;
+3. broadcasts `notification.created`;
+4. if the event pushes and the member has a token, writes one row in `private.notification_outbox`; low-priority pushes wait out the quiet hours (`notify.quiet_hours`, Beirut time).
+
+```mermaid
+sequenceDiagram
+  participant DB as PostgreSQL
+  participant F as notify-dispatch
+  participant E as Expo Push
+  DB->>DB: emit: inbox row and outbox row
+  DB->>F: pg_net wake after commit
+  F->>DB: svc.outbox_claim
+  F->>E: generic message per token
+  F->>DB: svc.outbox_mark
+```
+
+A push holds only a generic text, the event type, the notification id and an optional link. The job `outbox-sweep` (every minute) wakes the function again for retries and resets stuck rows; `push-receipts` (every 15 minutes) removes tokens that Expo reports as gone. The provider sits behind an interface (`packages/push`), with a fake Expo server for tests.
+
+The repository holds no record of a push received on a phone. The Android push credentials are described in [the runbook](../runbooks/push-credentials.md).
+
+## Notification catalogue
+
+`private.push_catalogue` holds 67 event types, 55 with a push (latest definition: `supabase/migrations/20261217090000_b47_core_invariants.sql`). The generated catalogue (`tools/docs/notifications.ts`) is **not built yet**.
+
+| Family                    | Events in use today                                                                                                                                                                                                                              | In the catalogue, not yet emitted                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Requests and invites      | `request.created/accepted/declined/cancelled/expired/withdrawn/auto_withdrawn`, `invite.created/accepted/declined/expired`                                                                                                                       | `request.needs_funds`                                                    |
+| Trips and series          | `trip.edited/route_changed/cancelled/started/materialised`, `series.holiday_skipped/conflict_skipped`                                                                                                                                            | `trip.holiday_prompt`, `trip.security_cancelled`, `series_booking.ended` |
+| Trip day                  | `reminder.t60/t15`, `driver.at_pickup`, `booking.cancelled_by_passenger/removed_by_driver/cancelled_by_system`, `arrival.recorded`, `noshow.marked`, `driver_no_show.reported`, `late_arrival.marked`, `contest.opened/resolved`, `live.started` | `booking.renewed`, `booking.renewal_needs_funds`                         |
+| Chat, account, moderation | `message.new`, `export.ready`, `moderation.warned/suspended/banned/lifted`, `report.received/closed`                                                                                                                                             | `content.removed`                                                        |
+| Staff                     | `staff.admin_granted`, `staff.report_escalated`, `staff.contest_new`, `staff.core_invariants_red`                                                                                                                                                | `staff.report_new`, other `staff.*`                                      |
+| Extras                    | none                                                                                                                                                                                                                                             | `rating.*`, `wallet.*`, `vehicle.review_decided`, `saved_search.match`   |
+
+TODO(docs): replace this table with the generated catalogue, B105.
+
+## Reminders and jobs
+
+`trip-tick` runs every minute. Its reminder step queues `reminder.t60` and `reminder.t15` for passengers with a confirmed seat (before pickup) and for drivers with at least one (before departure), with a 10-minute catch-up window and one row per person, trip and time (`private.job_enqueue_reminders`, `20261216235500_b34_reminders.sql`). The other jobs are in [chapter 05](05-domain-logic.md).
