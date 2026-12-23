@@ -588,6 +588,7 @@
   "console.users.block.sanctions": "Sanctions",
   "console.users.block.verified": "Verified",
   "console.users.blocks.system": "System cancellations caused by this member's blocks",
+  "console.users.decide.manageRoles": "Manage roles",
   "console.users.decide.title": "Decide",
   "console.users.detail.back": "Back to the member search",
   "console.users.detail.loading": "Loading the member",
