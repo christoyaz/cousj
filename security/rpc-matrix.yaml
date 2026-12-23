@@ -466,7 +466,7 @@ rpcs:
       unknown_scope_or_series_scope_without_a_series_or_long_message: invalid_input
       unknown_trip_or_report: not_found
       the_moderator_drives_the_trip: self_action_forbidden
-      the_moderator_rides_the_trip_or_is_a_party_to_a_named_report: involved_party
+      the_moderator_rides_or_asked_to_ride_reported_the_driver_or_trip_or_rode_with_the_driver_lately: involved_party
       a_moderator_on_a_staff_drivers_trip_or_an_escalated_report: forbidden
       trip_started_or_cancelled_or_report_not_taken: invalid_state
     audit: trip.security_cancel
