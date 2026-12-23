@@ -108,8 +108,7 @@ describe('parseCampus (the save answer: the same row, no counts)', () => {
   });
 
   it('is null when a field is missing or the answer is not an object', () => {
-    const { updated_at: _gone, ...without } = campus;
-    expect(parseCampus(without)).toBeNull();
+    expect(parseCampus({ ...campus, updated_at: undefined })).toBeNull();
     expect(parseCampus([campus])).toBeNull();
     expect(parseCampus(null)).toBeNull();
   });

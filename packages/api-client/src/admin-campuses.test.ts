@@ -66,7 +66,7 @@ const refusal =
   () =>
     Promise.resolve({
       data: null,
-      error: { code: 'PT' + status, message, details, hint: `errors.${message}` },
+      error: { code: `PT${String(status)}`, message, details, hint: `errors.${message}` },
       status,
     });
 
@@ -195,6 +195,21 @@ describe('adminUpsertPlace', () => {
     );
     expect(result.error?.code).toBe('gate_too_far');
     expect(result.error?.params).toEqual({ distance_m: 1200, max_m: 1000 });
+  });
+});
+
+describe('adminUpsertPlace, a malformed answer', () => {
+  it('settles as unknown', async () => {
+    const result = await adminUpsertPlace(
+      rpcClient(done({ id: PLACE })).client,
+      {
+        place: { id: PLACE, name: 'North gate' },
+        expectedUpdatedAt: AT,
+        reason: 'Renamed on site',
+      },
+      signal,
+    );
+    expect(result.error?.code).toBe('unknown');
   });
 });
 
