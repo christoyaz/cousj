@@ -290,6 +290,8 @@ Root Stack  (app/_layout.tsx: providers, boot gate, notification-response and li
 
 *Amended Tue 1 Dec 2026 (B25):* the tree named `ride-request/[id]`, `series/[id]` and `series-booking/[id]` beside `request/[requestId]`; §3.2's dated amendments retire them (M25, S0-99; M33 and M34, S0-111), so they are not routes and a link to them is unknown (§12.1's note). The same holds for two more entries of the tree: the first run is `(onboarding)/charter` then `about-you` (M05 `age` retired, S0-77; M07 `notifications` is a sheet with no route, S0-78), and `contest/new` is a sheet with no route (M41, S0-116).
 
+*Amended Wed 23 Dec 2026 (B06):* a signed-out visitor may also open `/settings/about` (version, build, commit and environment only), so the iOS lane can film the commit without signing in. Every other `(app)` route stays closed to them.
+
 `Stack.Protected` exists on SDK 57; its `redirectTo` prop is SDK 58+ only [V] https://docs.expo.dev/router/advanced/protected/ , so redirects happen by the guard falling through to the first allowed screen plus our own pending-link replay (§12.3). Protected routes are a UX guard only; **authorisation is always server-side** (RLS + RPC checks).
 
 ### 3.2 Route table
