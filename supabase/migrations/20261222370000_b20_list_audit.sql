@@ -87,6 +87,10 @@ begin
     select r.id::text as id from public.reports as r
     where private.is_report_party(v_actor, r.reporter_id, r.target_user_id, r.trip_id)
   ),
+  my_disputes as (
+    select d.id::text as id from public.disputes as d
+    where private.is_dispute_party(v_actor, d.opened_by, d.against_user_id, d.trip_id)
+  ),
   -- Decisions whose actor and reason the reader may not learn, as admin_get_user withholds them.
   closed as (
     select m.action::text as action, m.target_user_id, m.moderator_id, m.starts_at, m.id
@@ -98,11 +102,18 @@ begin
     select a.id, a.at, a.actor_id, a.action, a.entity, a.entity_id, a.reason, a.diff, w.withheld
     from private.audit_log as a
     cross join lateral (
-      select a.actor_id is distinct from v_actor and a.action like 'moderation.%' and (
-        (a.entity = 'user' and a.entity_id = v_actor::text)
-        or exists (select 1 from closed as c
-                   where c.target_user_id::text = a.entity_id and c.moderator_id = a.actor_id
-                     and c.starts_at = a.at and 'moderation.' || c.action = a.action)
+      select a.actor_id is distinct from v_actor and a.entity = 'user' and (
+        (a.action like 'moderation.%' and (
+          a.entity_id = v_actor::text
+          or exists (select 1 from closed as c
+                     where c.target_user_id::text = a.entity_id and c.moderator_id = a.actor_id
+                       and c.starts_at = a.at and 'moderation.' || c.action = a.action)))
+        -- A ban of a staff member also writes role.revoke, with the same actor, time and reason.
+        or (a.action = 'role.revoke' and exists (
+          select 1 from public.moderation_actions as m
+          where m.action = 'ban' and m.target_user_id::text = a.entity_id and m.moderator_id = a.actor_id
+            and m.starts_at = a.at
+            and (a.entity_id = v_actor::text or exists (select 1 from mine where mine.id = any (m.report_ids::text[])))))
       ) as withheld
     ) as w
     where a.at >= v_from::timestamp at time zone 'Asia/Beirut'
@@ -114,9 +125,10 @@ begin
       and (v_cur_id is null or (a.at, a.id) < (v_cur_at, v_cur_id))
       and not (a.entity = 'report' and a.entity_id in (select mine.id from mine))
       and not coalesce(a.diff ->> 'report_id' in (select mine.id from mine), false)
-      and not (a.entity = 'dispute' and exists (
-        select 1 from public.disputes as d
-        where d.id::text = a.entity_id and private.is_dispute_party(v_actor, d.opened_by, d.against_user_id, d.trip_id)))
+      and not (a.entity = 'dispute' and a.entity_id in (select my_disputes.id from my_disputes))
+      -- Another admin's read that asked for one of them names it too.
+      and not coalesce(a.action = 'audit.view' and a.diff #>> '{filter,entity_id}' in (
+        select mine.id from mine union all select my_disputes.id from my_disputes), false)
       and not (a.action = 'block.system_cancel' and a.actor_id is distinct from v_actor and exists (
         select 1 from public.bookings as b
         where b.id::text = a.entity_id and v_actor in (b.passenger_id, b.driver_id)))

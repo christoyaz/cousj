@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(41);
+select plan(50);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -43,7 +43,10 @@ language sql as $$
 $$;
 create function pg_temp.entities(p_dto jsonb) returns text[]
 language sql as $$
-  select coalesce(array_agg(e ->> 'entity_id' order by o), '{}') from jsonb_array_elements(p_dto -> 'rows') with ordinality as t (e, o)
+  -- A refused call has no rows: it must never read as an empty list.
+  select case when p_dto ? 'rows' then
+    (select coalesce(array_agg(e ->> 'entity_id' order by o), '{}') from jsonb_array_elements(p_dto -> 'rows') with ordinality as t (e, o))
+  else array['refused: ' || coalesce(p_dto ->> 'message', '?')] end
 $$;
 -- A row written at a chosen instant, as the owner (private.audit always stamps now()).
 create function pg_temp.row_at(p_at timestamptz, p_id text, p_action text default 'role.grant', p_actor text default 'ADM',
@@ -120,41 +123,95 @@ select is((select diff -> 'filter' from private.audit_log where action = 'audit.
   jsonb_build_object('entity', 'key', 'from', to_char((now() at time zone 'Asia/Beirut')::date - 6, 'YYYY-MM-DD'),
     'to', to_char((now() at time zone 'Asia/Beirut')::date, 'YYYY-MM-DD')), 'with the filter used');
 
--- 8. An admin who is a party (06 R-11): their own report and contest are not listed, and a decision about them
--- names nobody. RP1 is U-ACC's report on U-DRV; here the reader is made the target of a second report.
+-- 8. An admin who is a party (06 R-11). ADM is the party; MOD, made an admin here, is the control who is not.
+insert into public.user_roles (user_id, role, reason) values (pg_temp.uid('MOD'), 'admin', 'fictitious test role');
+
+-- A report about ADM (U-REQ files it) and one ADM filed (about U-UNR).
 insert into public.reports (id, reporter_id, target_kind, target_user_id, category, source, evidence, status)
-values ('a2000000-0000-4000-8000-000000000801', pg_temp.uid('U-REQ'), 'member', pg_temp.uid('ADM'), 'harassment', 'chat',
-  jsonb_build_object('schema', 1), 'open');
+select x.id::uuid, pg_temp.uid(x.reporter), 'member', pg_temp.uid(x.target), 'harassment', 'chat',
+  jsonb_build_object('schema', 1), 'open'
+from (values ('a2000000-0000-4000-8000-000000000801', 'U-REQ', 'ADM'),
+             ('a2000000-0000-4000-8000-000000000802', 'ADM', 'U-UNR')) as x (id, reporter, target);
 select private.audit(pg_temp.uid('U-REQ'), 'report.create', 'report', 'a2000000-0000-4000-8000-000000000801',
   jsonb_build_object('target_kind', 'member'));
 select is(pg_temp.entities(pg_temp.list('{"entity": "report", "entity_id": "a2000000-0000-4000-8000-000000000801"}')),
   '{}'::text[], 'a report about the reader is not listed, so its reporter stays unnamed');
-select is(pg_temp.entities(pg_temp.list('{"entity": "report", "entity_id": "a2000000-0000-4000-8000-000000000801"}',
-  p_code => 'ADM')), '{}'::text[], 'by entity id too');
-insert into public.moderation_actions (id, target_user_id, moderator_id, action, starts_at, reason, user_message)
-values ('a4000000-0000-4000-8000-000000000801', pg_temp.uid('ADM'), pg_temp.uid('MOD'), 'warn', now(),
-  'A fictitious warning about the reader.', 'Please read the charter again.');
-select private.audit(pg_temp.uid('MOD'), 'moderation.warn', 'user', pg_temp.uid('ADM')::text, '{"reports": 0}',
-  'A fictitious warning about the reader.');
-create temp table mine as
-  select pg_temp.list(jsonb_build_object('action', 'moderation.warn', 'entity_id', pg_temp.uid('ADM'))) as dto;
-select is((select dto #> '{rows,0,withheld}' from mine), 'true'::jsonb, 'a decision about the reader is withheld');
-select is((select jsonb_build_array(dto #> '{rows,0,actor}', dto #> '{rows,0,reason}', dto #> '{rows,0,diff}') from mine),
-  '[null, null, null]'::jsonb, 'with no actor, reason or diff');
-select is(pg_temp.entities(pg_temp.list(jsonb_build_object('actor_id', pg_temp.uid('MOD'), 'entity_id', pg_temp.uid('ADM')))),
-  '{}'::text[], 'and the actor filter does not reveal who decided');
--- A block's cancellation names the blocker: the other member of the booking, as an admin, does not see it.
+select is(pg_temp.entities(pg_temp.list('{"entity": "report", "entity_id": "a2000000-0000-4000-8000-000000000801"}', p_code => 'MOD')),
+  array['a2000000-0000-4000-8000-000000000801'], 'another admin reads it');
+-- That admin's read is itself a row naming the report: the reader who is a party does not get it either.
+select is(
+  (select count(*) from jsonb_array_elements(pg_temp.list(jsonb_build_object('action', 'audit.view', 'actor_id', pg_temp.uid('MOD'))) -> 'rows') as e
+   where e #>> '{diff,filter,entity_id}' = 'a2000000-0000-4000-8000-000000000801'), 0::bigint,
+  'nor the audit.view rows that name it');
+insert into private.audit_log (actor_id, actor_kind, action, entity, entity_id, diff)
+values (pg_temp.uid('MOD'), 'member', 'report.conversation_view', 'conversation', 'conv-801',
+  '{"report_id": "a2000000-0000-4000-8000-000000000801"}');
+select is(pg_temp.entities(pg_temp.list('{"entity": "conversation"}')), '{}'::text[], 'nor a row whose diff names it');
+select is(pg_temp.entities(pg_temp.list('{"entity": "conversation"}', p_code => 'MOD')), array['conv-801'], 'the control sees it');
+
+-- Decisions by MOD, as the console's sanction writers record them (action, its audit row, and a ban's role.revoke).
+create function pg_temp.sanction(p_n int, p_target text, p_action text, p_reason text, p_reports uuid[], p_lifts int default null)
+returns void language plpgsql as $$
+declare
+  v_id constant uuid := format('a4000000-0000-4000-8000-0000000008%s', lpad(p_n::text, 2, '0'));
+  v_lifts constant uuid := case when p_lifts is not null then format('a4000000-0000-4000-8000-0000000008%s', lpad(p_lifts::text, 2, '0'))::uuid end;
+begin
+  insert into public.moderation_actions (id, target_user_id, moderator_id, action, starts_at, reason, user_message, report_ids, lifts_action_id)
+  values (v_id, pg_temp.uid(p_target), pg_temp.uid('MOD'), p_action::public.moderation_action_kind, now(), p_reason,
+    'A fictitious message to the member.', p_reports, v_lifts);
+  perform private.audit(pg_temp.uid('MOD'), 'moderation.' || p_action, 'user', pg_temp.uid(p_target)::text,
+    case when v_lifts is null then '{}'::jsonb else jsonb_build_object('lifts_action_id', v_lifts) end, p_reason);
+  if p_action = 'ban' then
+    perform private.audit(pg_temp.uid('MOD'), 'role.revoke', 'user', pg_temp.uid(p_target)::text, '{"role": "moderator"}', p_reason);
+  end if;
+end;
+$$;
+-- One row of a member's trail as a reader gets it: {withheld, actor, reason, diff}.
+create function pg_temp.seen(p_target text, p_action text, p_code text default 'ADM') returns jsonb
+language sql as $$
+  select jsonb_build_array(e -> 'withheld', e #> '{actor,display_name}', e -> 'reason', e -> 'diff' = 'null'::jsonb)
+  from jsonb_array_elements(pg_temp.list(jsonb_build_object('action', p_action, 'entity_id', pg_temp.uid(p_target)), p_code => p_code) -> 'rows') as e
+  limit 1
+$$;
+
+select pg_temp.sanction(1, 'ADM', 'warn', 'A fictitious warning about the reader.', '{}');
+select is(pg_temp.seen('ADM', 'moderation.warn'), '[true, null, null, true]'::jsonb,
+  'a decision about the reader has no actor, reason or diff');
+select is(pg_temp.entities(pg_temp.list(jsonb_build_object('actor_id', pg_temp.uid('MOD'), 'entity_id', pg_temp.uid('ADM'),
+  'action', 'moderation.'))), '{}'::text[], 'and the actor filter does not reveal who decided');
+-- A ban that closed the report ADM filed: the ban and the role it took are both withheld.
+select pg_temp.sanction(2, 'U-UNR', 'ban', 'A fictitious ban closing the reader''s report.',
+  array['a2000000-0000-4000-8000-000000000802']::uuid[]);
+select is(pg_temp.seen('U-UNR', 'moderation.ban'), '[true, null, null, true]'::jsonb, 'a decision that closed the reader''s report');
+select is(pg_temp.seen('U-UNR', 'role.revoke'), '[true, null, null, true]'::jsonb, 'and the role the ban revoked');
+select is(pg_temp.entities(pg_temp.list(jsonb_build_object('actor_id', pg_temp.uid('MOD'), 'entity_id', pg_temp.uid('U-UNR')))),
+  '{}'::text[], 'neither matches the actor filter');
+select pg_temp.sanction(3, 'U-UNR', 'lift', 'A fictitious lift of that ban.', '{}', 2);
+select is(pg_temp.seen('U-UNR', 'moderation.lift'), '[true, null, null, true]'::jsonb, 'nor who lifted it');
+-- A ban and a plain revoke that have nothing to do with the reader stay readable.
+select pg_temp.sanction(4, 'U-SUS', 'warn', 'An unrelated fictitious warning.', '{}');
+select is(pg_temp.seen('U-SUS', 'moderation.warn'), '[false, "Lina Fares", "An unrelated fictitious warning.", false]'::jsonb,
+  'an unrelated decision is shown');
+select private.audit(pg_temp.uid('MOD'), 'role.revoke', 'user', pg_temp.uid('U-ACC')::text, '{"role": "moderator"}',
+  'an ordinary fictitious revoke');
+select is(pg_temp.seen('U-ACC', 'role.revoke') -> 0, 'false'::jsonb, 'an ordinary revoke is shown');
+
+-- A block's cancellation names the blocker: the other member of the booking does not see it.
+update public.bookings set passenger_id = pg_temp.uid('ADM') where id = 'a3300000-0000-4000-8000-000000000001';
 select private.audit(pg_temp.uid('U-DRV'), 'block.system_cancel', 'booking', 'a3300000-0000-4000-8000-000000000001',
   jsonb_build_object('booking_id', 'a3300000-0000-4000-8000-000000000001'));
-insert into public.user_roles (user_id, role, reason) values (pg_temp.uid('U-ACC'), 'admin', 'fictitious test role');
-select is(pg_temp.entities(pg_temp.list('{"action": "block.system_cancel"}', p_code => 'U-ACC')), '{}'::text[],
+select is(pg_temp.entities(pg_temp.list('{"action": "block.system_cancel"}')), '{}'::text[],
   'the blocked member does not learn who blocked them');
-select is(pg_temp.entities(pg_temp.list('{"action": "block.system_cancel"}')),
+select is(pg_temp.entities(pg_temp.list('{"action": "block.system_cancel"}', p_code => 'MOD')),
   array['a3300000-0000-4000-8000-000000000001'], 'another admin reads it');
--- DP1, the fixtures' contest, was opened by U-ACC.
+
+-- DP1, the fixtures' contest, with ADM as its contester.
+update public.disputes set opened_by = pg_temp.uid('ADM') where id = 'a3800000-0000-4000-8000-0000000000d1';
 select private.audit(pg_temp.uid('MOD'), 'dispute.view', 'dispute', 'a3800000-0000-4000-8000-0000000000d1',
   '{"subject": "passenger_no_show"}');
-select is(pg_temp.entities(pg_temp.list('{"entity": "dispute"}', p_code => 'U-ACC')), '{}'::text[], 'a contest of the reader is not listed');
+select is(pg_temp.entities(pg_temp.list('{"entity": "dispute"}')), '{}'::text[], 'a contest of the reader is not listed');
+select is(pg_temp.entities(pg_temp.list('{"entity": "dispute"}', p_code => 'MOD')),
+  array['a3800000-0000-4000-8000-0000000000d1'], 'another admin reads it');
 
 select * from finish();
 rollback;
