@@ -29,6 +29,12 @@ export function createRoutes(appEnv: AppEnv): RouteObject[] {
           }),
         },
         {
+          path: 'campuses/:id',
+          lazy: async () => ({
+            Component: (await import('./pages/campuses/CampusDetailPage')).CampusDetailPage,
+          }),
+        },
+        {
           path: 'reports/:id',
           lazy: async () => ({
             Component: (await import('./pages/reports/ReportDetailPage')).ReportDetailPage,
