@@ -243,6 +243,68 @@ describe('searchTrips through the search-trips function', () => {
     expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
   });
 
+  it.each([
+    ['an HTML 404 page', 404, '<html>404</html>'],
+    ['an HTML 403 page', 403, '<html>blocked</html>'],
+    ['a JSON edge_blocked 403', 403, JSON.stringify({ code: 'edge_blocked' })],
+    ['a known code on a 500', 500, JSON.stringify({ message: 'rate_limited' })],
+  ])('falls back on %s in front of the function', async (_name, status, text) => {
+    const { client, rpcCalls } = functionClient(
+      () =>
+        Promise.resolve({
+          data: null,
+          error: new Error('x'),
+          response: new Response(text, { status }),
+        }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
+  it('cancels the function call when the caller aborts, and leaves no timer behind', async () => {
+    vi.useFakeTimers();
+    try {
+      let seen: AbortSignal | undefined;
+      const { client } = functionClient(
+        (_name, { signal }) =>
+          new Promise((_resolve, reject) => {
+            seen = signal;
+            signal.addEventListener('abort', () => {
+              reject(new Error('aborted'));
+            });
+          }),
+        ok([row]),
+      );
+      const caller = new AbortController();
+      const pending = searchTrips(client, query, caller.signal);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(seen?.aborted).toBe(false);
+      caller.abort();
+      expect(seen?.aborted).toBe(true);
+      expect((await pending).data).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+      // Already aborted before the call: the function call starts aborted.
+      const early = new AbortController();
+      early.abort();
+      let startedAborted: boolean | undefined;
+      const second = functionClient(
+        (_name, { signal }) => {
+          startedAborted = signal.aborted;
+          return Promise.resolve({ data: null, error: new Error('aborted') });
+        },
+        ok([row]),
+      );
+      await searchTrips(second.client, query, early.signal);
+      expect(startedAborted).toBe(true);
+      expect(second.rpcCalls).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('falls back on a row of another direction', async () => {
     const { client, rpcCalls } = functionClient(
       () =>

@@ -8,6 +8,7 @@
 // direction than the one asked for (T-CAMP-1), never showing it in its place.
 import {
   parseRecentCampuses,
+  parseRpcError,
   parseSearchAnswer,
   parseSearchTrips,
   type LatLng,
@@ -134,13 +135,15 @@ async function viaFunction(
           final: false,
         };
       }
+      const body = await textOf(response);
       const result = settle(
-        { data: null, error: await textOf(response), status: response.status },
+        { data: null, error: body, status: response.status },
         own.signal,
         parse,
       );
+      // Ours only if the body itself is one of the design codes: a gateway's page or JSON (edge_blocked) is not.
       const ours =
-        response.status >= 400 && response.status < 500 && result.error?.code !== 'unknown';
+        response.status >= 400 && response.status < 500 && parseRpcError(body).code !== 'unknown';
       return { result, final: ours };
     }
     // functions-js hands a body that is not JSON over as text: at 2xx that is a filter's page (05 §4.4).
