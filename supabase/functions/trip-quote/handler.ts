@@ -12,7 +12,14 @@ import { round5 } from '../_shared/geo.ts';
 import { publishQuote, QuoteError, type Direction, type QuoteContext } from './quote.ts';
 import { insertQuote, readInsertContext } from './insert.ts';
 import { inviteQuote, readInviteContext } from './invite.ts';
-import { parseRefine, readRefineContext, refine, type ParsedRefine } from './refine.ts';
+import {
+  parseRefine,
+  readRefineContext,
+  refine,
+  toMemberView,
+  type ParsedRefine,
+  type RefineResult,
+} from './refine.ts';
 import { parsePin, pinCheck, type ParsedPin, type PinContext, type PinRouter } from './pin.ts';
 
 export interface TripQuoteConfig {
@@ -31,6 +38,8 @@ export interface TripQuoteOptions {
   pinRouter?: PinRouter;
   /** The refine mode's two `/table` calls; by default the config's client. */
   table?: OsrmTable;
+  /** The refine mode's OSRM budget (04 §2.3: 4 s); a test shortens it. */
+  refineBudgetMs?: number;
   now?: () => number;
   log?: (line: string) => void;
 }
@@ -400,9 +409,9 @@ export function tripQuoteHandler(
    * search_trips just showed. The member's own call is begin_trip_quote in its `pin` mode, whose checks are the
    * ones a search pin needs (an active member, the campus, the direction, E11's pin area, the shared limit); then
    * svc.refine_context with the service key and the caller it named, which leaves out every trip search_trips would
-   * not show that member; then two OSRM `/table` calls. Nothing is stored. OSRM down is an answer, not a fault:
-   * `estimates_only` with no result, and the search keeps its own order. The answer holds numbers per trip and
-   * never a stop's point, label or id.
+   * not show that member; then two OSRM `/table` calls. Nothing is stored. OSRM down or over its 4 s budget is an
+   * answer, not a fault: `estimates_only` with no result, and the search keeps its own order. The answer holds the
+   * bucketed detour per trip and never a stop's point, label or id, nor a number that would place one.
    */
   async function refineMode(input: ParsedRefine, auth: string): Promise<Response> {
     const lat = round5(input.lat);
@@ -437,8 +446,23 @@ export function tripQuoteHandler(
     );
     // The read answers only ids it was asked about, once each.
     if (ctx.trips.some((t) => !input.tripIds.includes(t.trip_id))) throw new Fault('refine ids');
-    const answer = await refine(ctx, [lng, lat], table);
-    return done(json(200, answer), answer.mode === 'refined' ? 'ok' : 'ok_estimates_only');
+    // 04 §2.3: over its budget the search keeps its own estimates, as if OSRM were down.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const over = new Promise<RefineResult>((resolve) => {
+      timer = setTimeout(
+        () => resolve({ mode: 'estimates_only', results: [] }),
+        options.refineBudgetMs ?? 4_000,
+      );
+    });
+    const answer = await Promise.race([refine(ctx, [lng, lat], table), over]).finally(() =>
+      clearTimeout(timer),
+    );
+    // What a member reads is bucketed (08 V-9): the exact numbers would place another rider's stop.
+    const results = toMemberView(answer.results, ctx.settings.detour_bucket_s);
+    return done(
+      json(200, { mode: answer.mode, results }),
+      answer.mode === 'refined' ? 'ok' : 'ok_estimates_only',
+    );
   }
 
   return async (request) => {
