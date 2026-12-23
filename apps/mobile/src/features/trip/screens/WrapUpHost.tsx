@@ -19,17 +19,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import type { ContestReasonCode } from '@cousj/schemas';
+import type { ContestReasonCode, TripContest } from '@cousj/schemas';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { MandatorySheet } from '../../../ui';
 import type { ContestOffer } from '../contest';
 import { wrapUpView, type WrapUpViewer } from '../trip-wrap-up';
 import { useNow } from '../useNow';
 import { useOpenContest } from '../useOpenContest';
+import { useTripContests, useWithdrawContest } from '../useWithdrawContest';
 import { useWrapUp } from '../useWrapUp';
 import { ContestSheet } from './ContestSheet';
 import { WrapUpSheet } from './WrapUpSheet';
 
+const NO_CONTESTS: readonly TripContest[] = [];
 const REF_CONTEST = 'M41';
 const TITLE_TO = tk('wrapup.title.noTime');
 const TITLE_FROM = tk('wrapup.title.from.noTime');
@@ -82,14 +84,82 @@ export function WrapUpHost({
   const mine = sent.tripId === tripId;
   const contested = useMemo(() => (mine ? sent.ids : []), [mine, sent.ids]);
   const lateContested = mine && sent.late;
-  const view = useMemo(
+  // Contests this phone took back (for the trip this host shows): the seat reads as closed at once, before the read.
+  const [ended, setEnded] = useState<{ tripId: string; list: readonly TripContest[] }>({
+    tripId,
+    list: [],
+  });
+  const endedHere = ended.tripId === tripId ? ended.list : NO_CONTESTS;
+  // The disputes table is read where it matters: a seat under review (its dispute id is what a withdrawal needs;
+  // get_trip_wrap_up names none) or a mark that offers a contest (a withdrawn contest closes that mark for good). It
+  // is read again after each read of the result. M41 "Withdraw the contest".
+  const rows = useMemo(
     () =>
       query.status === 'ready'
         ? wrapUpView(query.wrapUp, { viewer, campus, direction, now, contested, lateContested })
         : null,
     [query, viewer, campus, direction, now, contested, lateContested],
   );
+  const needsContests =
+    over &&
+    query.status === 'ready' &&
+    (query.wrapUp.bookings.some(
+      (seat) =>
+        seat.status === 'disputed' ||
+        (seat.late?.mark === true && seat.late.markStatus === 'disputed'),
+    ) ||
+      (rows?.seats.some((seat) => seat.contest !== null) ?? false));
+  const read = useTripContests(tripId, needsContests, query);
+  const contests = useMemo(() => [...endedHere, ...read], [endedHere, read]);
+  const view = useMemo(
+    () =>
+      query.status === 'ready'
+        ? wrapUpView(query.wrapUp, {
+            viewer,
+            campus,
+            direction,
+            now,
+            contested,
+            lateContested,
+            contests,
+          })
+        : null,
+    [query, viewer, campus, direction, now, contested, lateContested, contests],
+  );
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
+  const [withdrawRefusal, setWithdrawRefusal] = useState<ErrorText | null>(null);
+  const withdrawal = useWithdrawContest();
+  const onWithdraw = useCallback(
+    async (disputeId: string) => {
+      setWithdrawRefusal(null);
+      const taken = contests.find((c) => c.disputeId === disputeId);
+      const result = await withdrawal.withdraw(disputeId);
+      if (result === null) return;
+      if (!result.ok) {
+        setWithdrawRefusal(errorText(result.error, REF_CONTEST));
+      } else if (taken !== undefined) {
+        // The contest is over for good: forget that it was sent from this phone (the seat must read as the server
+        // has it, not "under review") and keep it as withdrawn (no new contest link, whatever the next read says).
+        setSent((was) =>
+          was.tripId !== tripId
+            ? was
+            : {
+                tripId,
+                ids: was.ids.filter((id) => id !== taken.bookingId),
+                late: taken.subject === 'late_arrival' ? false : was.late,
+              },
+        );
+        setEnded((was) => ({
+          tripId,
+          list: [...(was.tripId === tripId ? was.list : []), { ...taken, status: 'withdrawn' }],
+        }));
+        focusTitle();
+      }
+      // The seat reads as the server has it now: back to the mark, or no longer open to withdraw.
+      refetch();
+    },
+    [contests, withdrawal, refetch, tripId, focusTitle],
+  );
   const contest = useOpenContest();
   // The sheet is as tall as its content up to the screen, so the contest scrolls inside a bound: without one the
   // tail (Send, Close) is clipped on a small phone or at a large text size, and this sheet has no other way out.
@@ -162,6 +232,11 @@ export function WrapUpHost({
           onDone={onDone}
           viewer={viewer}
           onContest={onContest}
+          onWithdraw={(disputeId) => void onWithdraw(disputeId)}
+          withdrawing={withdrawal.withdrawing}
+          withdrawError={
+            withdrawRefusal === null ? undefined : t(withdrawRefusal.key, withdrawRefusal.params)
+          }
           titleRef={title}
         />
       ) : (
