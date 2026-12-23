@@ -296,7 +296,10 @@ describe('TripDayRoute', () => {
     const texts = mockMapChips.mock.lastCall?.[0] ?? [];
     expect(texts.length).toBeGreaterThanOrEqual(2);
     expect(texts.at(-1)).toMatch(/^CST by \d\d:\d\d$/);
-    for (const text of texts.slice(0, -1)) expect(text).toMatch(/^\d\d:\d\d$/);
+    // A rider's stop carries their short name (S0-34).
+    for (const text of texts.slice(0, -1))
+      expect(text).toMatch(/^[^·]+ \p{Lu}\. · \d\d:\d\d$|^\d\d:\d\d$/u);
+    expect(texts[0]).toMatch(/ · /);
   });
 
   it('a started trip offers Navigate, which opens M37, and Arrived from the departure time', async () => {
