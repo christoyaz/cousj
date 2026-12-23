@@ -41,7 +41,7 @@ begin
     if not exists (select 1 from public.profile_private as pp where pp.user_id = p_entity_id) then
       perform private.not_found('entity_id');
     end if;
-    -- The decisions, the role changes (an admin's to read) and a deletion request; never page visits. A decision the
+    -- The decisions; the role changes and a deletion request (an admin's to read); never page visits. A decision the
     -- reader may not learn about (one about them, or one that closed a report they are a party to, and the role
     -- revoked by such a ban: admin_list_audit's rule) is left out: the member's page still shows that it stands.
     return coalesce((
@@ -55,9 +55,9 @@ begin
         select a.id, a.at, a.action, a.actor_id, a.reason, a.diff
         from private.audit_log as a
         where a.entity = 'user' and a.entity_id = p_entity_id::text
-          and (a.action in ('moderation.warn', 'moderation.suspend', 'moderation.ban', 'moderation.lift',
-                 'account.deletion_requested')
-               or (a.action in ('role.grant', 'role.revoke', 'role.bootstrap') and private.has_role(v_actor, 'admin')))
+          and (a.action in ('moderation.warn', 'moderation.suspend', 'moderation.ban', 'moderation.lift')
+               or (a.action in ('role.grant', 'role.revoke', 'role.bootstrap', 'account.deletion_requested')
+                   and private.has_role(v_actor, 'admin')))
           and not (a.actor_id is distinct from v_actor and (
             (a.action like 'moderation.%' and (
               p_entity_id = v_actor

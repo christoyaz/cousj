@@ -85,6 +85,7 @@ export function DecideControls({
   // read (['sanction', 'member']) and the member page's (['user', 'detail']). A page that is not open reads it again on
   // the next visit, so it never shows or acts on the state from before the change.
   const refresh = async () => {
+    void queryClient.invalidateQueries({ queryKey: ['audit', 'user'] });
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['sanction'] }),
       queryClient.invalidateQueries({ queryKey: ['user', 'detail'] }),

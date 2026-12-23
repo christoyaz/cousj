@@ -2,8 +2,8 @@
 // first, each with what happened, who did it, when (Beirut time) and the reason. The system, and an account with no
 // profile any more, have their own words; a member is drawn as plain text (never a link here, the trail is a read of
 // the log). A reason is member-independent staff text drawn as plain text, never as markup (06 §2). An action this
-// build has no sentence for shows its code. The read is keyed under the entity's own key (['report', id, 'audit']), so
-// whatever the page re-reads for the report (Take, Dismiss, Warn) re-reads the trail too. A failed read shows the
+// build has no sentence for shows its code. The read has its own key (['audit', entity, id]), outside
+// the page's: a decision there re-reads the trail without waiting for it. A failed read shows the
 // console's sentence in this block only: the page around it stays.
 import { adminEntityAudit, type AuditEntry } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
@@ -21,16 +21,13 @@ export interface AuditTrailProps {
   now?: Date;
 }
 
-// The key each page re-reads its entity under, so a decision there re-reads the trail too.
-const KEY = { report: ['report'], dispute: ['contest'], user: ['user', 'detail'] } as const;
-
 export function AuditTrail({ entity, id, now }: AuditTrailProps) {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const headingId = useId();
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   const query = useQuery({
-    queryKey: [...KEY[entity], id, 'audit'],
+    queryKey: ['audit', entity, id],
     queryFn: async ({ signal }) => unwrap(await adminEntityAudit(client, entity, id, signal)),
   });
 

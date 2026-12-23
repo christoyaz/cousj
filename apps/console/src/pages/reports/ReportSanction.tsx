@@ -90,6 +90,7 @@ function Controls({
         // The report closed as actioned: read it and the queue again.
         void queryClient.invalidateQueries({ queryKey: ['report', reportId] });
         void queryClient.invalidateQueries({ queryKey: ['reports'] });
+        void queryClient.invalidateQueries({ queryKey: ['audit', 'report', reportId] });
       }}
     />
   );

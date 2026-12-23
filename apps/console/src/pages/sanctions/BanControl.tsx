@@ -68,6 +68,7 @@ export function BanControl({
     onSuccess: async (data) => {
       setOpen(false);
       onDone(data);
+      void queryClient.invalidateQueries({ queryKey: ['audit', 'user'] });
       // The member as either page read it, and the previews: a page that is not open reads it again on its next visit.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['sanction'] }),

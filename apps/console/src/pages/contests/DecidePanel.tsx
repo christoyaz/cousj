@@ -103,6 +103,8 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
     onSuccess: async () => {
       setDone(true);
       setOpen(false);
+      // Nothing waits for the trail: a slow one must not hold the panel.
+      void queryClient.invalidateQueries({ queryKey: ['audit', 'dispute', d.id] });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['contest', d.id] }),
         queryClient.invalidateQueries({ queryKey: ['contests'] }),
