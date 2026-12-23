@@ -19,13 +19,13 @@ export type BlockedMembersState =
 
 export interface BlockedMembersScreenProps {
   state: BlockedMembersState;
-  /** `unblock_user(id)`; the caller sets `unblockingId` while it runs. */
+  /** `unblock_user(id)`; the caller lists in `unblockingIds` each member whose call runs. */
   onUnblock: (id: string) => void;
   onRetry: () => void;
   /** Get help under the error: opens the help screen (M67). */
   onHelp: () => void;
-  /** The member being unblocked: that row's button is busy and disabled. */
-  unblockingId?: string;
+  /** The members being unblocked: each such row's button is busy and disabled. */
+  unblockingIds?: readonly string[];
 }
 
 export function BlockedMembersScreen({
@@ -33,7 +33,7 @@ export function BlockedMembersScreen({
   onUnblock,
   onRetry,
   onHelp,
-  unblockingId,
+  unblockingIds = [],
 }: BlockedMembersScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -100,7 +100,7 @@ export function BlockedMembersScreen({
                 variant="tertiary"
                 label={t('profile.blocked.unblock')}
                 accessibilityLabel={t('profile.blocked.unblock.a11y', { name: member.fullName })}
-                loading={unblockingId === member.id}
+                loading={unblockingIds.includes(member.id)}
                 onPress={() => {
                   onUnblock(member.id);
                 }}
