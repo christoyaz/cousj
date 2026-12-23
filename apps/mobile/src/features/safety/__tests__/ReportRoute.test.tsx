@@ -25,8 +25,16 @@ const mockRouter = {
   replace: jest.fn(),
   push: jest.fn(),
 };
+// Stack.Screen needs a navigator: a stand-in that keeps the options it was given.
+const mockScreenOptions = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  Stack: {
+    Screen: ({ options }: { options: unknown }) => {
+      mockScreenOptions(options);
+      return null;
+    },
+  },
   useLocalSearchParams: () => mockParams,
   useRouter: () => mockRouter,
 }));
@@ -86,6 +94,13 @@ describe('ReportRoute: M62 from the person card', () => {
     expect(screen.getByRole('button', { name: 'Unsafe driving' })).toBeOnTheScreen();
   });
 
+  it('floats over the page it came from: a see-through modal screen', async () => {
+    await renderWithI18n(<ReportRoute />);
+    expect(mockScreenOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ presentation: 'transparentModal' }),
+    );
+  });
+
   it('files the report as coming from the profile, not the chat', async () => {
     await renderWithI18n(<ReportRoute />);
     expect(mockUseReportMember).toHaveBeenCalledWith('profile');
@@ -114,7 +129,7 @@ describe('ReportRoute: M62 from the person card', () => {
     await fileReport();
     expect(screen.getByText('Report sent.')).toBeOnTheScreen();
     expect(mockRouter.back).not.toHaveBeenCalled();
-    await act(async () => {
+    await act(() => {
       jest.advanceTimersByTime(12_000);
     });
     expect(mockRouter.back).toHaveBeenCalledTimes(1);

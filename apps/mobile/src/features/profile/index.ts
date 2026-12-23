@@ -7,6 +7,7 @@ export {
   type EditProfileScreenProps,
   type FacultyChoice,
 } from './screens/EditProfileScreen';
+export { usePersonCard, type PersonCardQuery } from './profile-reads-queries';
 export { PersonCardRoute } from './screens/PersonCardRoute';
 export { PersonCardScreen, type PersonCardScreenProps } from './screens/PersonCardScreen';
 export {
