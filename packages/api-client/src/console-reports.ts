@@ -10,8 +10,10 @@ import {
   parseReportConversation,
   parseReportDetail,
   parseReportList,
+  parseSecurityCancel,
   type RemovedMessage,
   type ReportAction,
+  type SecurityCancel,
   type ReportCategory,
   type ReportConversation,
   type ReportDetail,
@@ -209,6 +211,55 @@ export async function adminRemoveMessage(
       .abortSignal(signal),
     signal,
     parseRemovedMessage,
+  );
+}
+
+/** The part of a client adminSecurityCancel uses; a SupabaseClient typed with the generated Database has it. */
+export interface SecurityCancelClient {
+  rpc(
+    name: 'admin_security_cancel',
+    args: {
+      p_trip_id: string;
+      p_scope: string;
+      p_reason: string;
+      p_user_message?: string;
+      p_report_ids: string[];
+      p_client_request_id: string;
+    },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+export interface SecurityCancelRequest {
+  tripId: string;
+  /** This trip, or it and every coming trip of its series (which ends). */
+  scope: 'occurrence' | 'series_future';
+  reason: string;
+  /** Shown to the passengers and the driver; null for the standard text alone. */
+  userMessage: string | null;
+  /** Reports this cancel answers; each stays open. */
+  reportIds: readonly string[];
+  clientRequestId: string;
+}
+
+/** Cancels a trip for safety (06 §9.3): moderator or admin with MFA; `involved_party` when the caller is one. */
+export async function adminSecurityCancel(
+  client: SecurityCancelClient,
+  { tripId, scope, reason, userMessage, reportIds, clientRequestId }: SecurityCancelRequest,
+  signal: AbortSignal,
+): Promise<RpcResult<SecurityCancel>> {
+  return settle(
+    await client
+      .rpc('admin_security_cancel', {
+        p_trip_id: tripId,
+        p_scope: scope,
+        p_reason: reason,
+        ...(userMessage === null ? {} : { p_user_message: userMessage }),
+        p_report_ids: [...reportIds],
+        p_client_request_id: clientRequestId,
+      })
+      .abortSignal(signal),
+    signal,
+    parseSecurityCancel,
   );
 }
 

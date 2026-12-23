@@ -4,7 +4,7 @@
 // and the Decide panel in the right-hand column (S0-136); both live in ReportActions.tsx. The attached conversation and
 // its message removal follow the evidence (ReportConversation.tsx). The Audit trail block (B20)
 // closes the left column. Warn and Suspend sit below
-// the Decide panel (ReportSanction.tsx). Everything a member
+// the Decide panel (ReportSanction.tsx), with "Cancel trip for safety" under them (ReportSafetyCancel.tsx). Everything a member
 // wrote (the note, a trip note, a message, a request note) is drawn as plain text, never as markup (06 §2), and no
 // coordinate is ever shown (R-8: the snapshot holds stop labels only). The router's guard and the server's
 // `require_staff` decide who may open it.
@@ -23,6 +23,7 @@ import { UserChip } from '../../components/UserChip';
 import { REPORT_STATUS_TONE } from './labels';
 import { DecidePanel, TakeRelease } from './ReportActions';
 import { ReportConversationPanel } from './ReportConversation';
+import { ReportSafetyCancel } from './ReportSafetyCancel';
 import { ReportSanction } from './ReportSanction';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -170,6 +171,7 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
         <div className="grid gap-4 lg:sticky lg:top-4">
           <DecidePanel d={d} />
           <ReportSanction d={d} />
+          <ReportSafetyCancel d={d} />
         </div>
       </div>
     </>
