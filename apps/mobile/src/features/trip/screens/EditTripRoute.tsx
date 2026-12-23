@@ -76,6 +76,9 @@ function patchOf(trip: DriverTrip, form: Form): EditPatch {
   };
 }
 
+/** The refusals that mean the trip is not as the driver saw it (05 S-STALE): read it again. */
+const STALE = new Set(['version_conflict', 'route_changed', 'quote_expired', 'invalid_state']);
+
 /** What the "Save anyway?" sheet is told: the campus arrival after the promise it would stand against. */
 interface LateRisk {
   quoteId: string;
@@ -227,8 +230,21 @@ export function EditTripRoute() {
       (stop) => stop.kind === (trip.direction === 'to_campus' ? 'origin' : 'destination'),
     ) ?? null;
 
+  const day = beirutDate(new Date(trip.departureAt));
+  const arriveStart =
+    shown.arriveBy === ''
+      ? new Date(trip.latestArrivalAt ?? trip.departureAt)
+      : beirutInstant(day, shown.arriveBy);
   const timeChanged = patch.departureAt !== undefined || patch.latestArrivalAt !== undefined;
   const busy = save.submitting || editQuote.quoting;
+  // What was quoted is what is sent: while a quote or an update is out, the fields do not take a change.
+  const edit = (next: Form) => {
+    if (!busy) setForm(next);
+  };
+  // A trip that changed under the driver (S-STALE, 05): read it again, whichever call found out.
+  const stale = (code: string) => {
+    if (STALE.has(code)) refetch();
+  };
 
   /** update_trip with what changed; a refusal is told, a stale trip is read again, an update goes back. */
   const send = (quoteId: string | undefined, ackLateRisk: boolean) =>
@@ -246,7 +262,7 @@ export function EditTripRoute() {
           back();
           return;
         }
-        if (result.error.code === 'version_conflict') refetch();
+        stale(result.error.code);
         setNotice(errorText(result.error, REF));
       });
 
@@ -266,6 +282,7 @@ export function EditTripRoute() {
       .then((answer) => {
         if (answer === null) return;
         if (!answer.ok) {
+          stale(answer.error.code);
           setNotice(errorText(answer.error, REF));
           return;
         }
@@ -289,16 +306,16 @@ export function EditTripRoute() {
         <TimeField
           label={t('trip.edit.leaveAt')}
           value={shown.leaveAt}
-          pickerStart={new Date(trip.departureAt)}
-          onChange={(leaveAt) => setForm({ ...shown, leaveAt })}
+          pickerStart={beirutInstant(day, shown.leaveAt)}
+          onChange={(leaveAt) => edit({ ...shown, leaveAt })}
           testID="trip.edit.leave-at"
         />
         {trip.direction === 'to_campus' && trip.latestArrivalAt !== null ? (
           <TimeField
             label={t('trip.edit.arriveBy', { campusCode: trip.campus.code })}
             value={shown.arriveBy}
-            pickerStart={new Date(trip.latestArrivalAt)}
-            onChange={(arriveBy) => setForm({ ...shown, arriveBy })}
+            pickerStart={arriveStart}
+            onChange={(arriveBy) => edit({ ...shown, arriveBy })}
             testID="trip.edit.arrive-by"
           />
         ) : null}
@@ -327,15 +344,15 @@ export function EditTripRoute() {
             label={seatsLabel}
             value={shown.seats}
             min={Math.max(SEATS_MIN, booked)}
-            onChange={(seats) => setForm({ ...shown, seats })}
+            onChange={(seats) => edit({ ...shown, seats })}
             testID="trip.edit.seats"
           />
         </View>
         <NoteField
           label={t('trip.edit.note')}
           value={shown.note}
-          onChangeText={(note) => setForm({ ...shown, note })}
-          readOnly={save.submitting}
+          onChangeText={(note) => edit({ ...shown, note })}
+          readOnly={busy}
           testID="trip.edit.note"
         />
         {booked > 0 ? (

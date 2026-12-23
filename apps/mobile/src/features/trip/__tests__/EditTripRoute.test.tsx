@@ -280,7 +280,8 @@ describe('EditTripRoute (M30)', () => {
       await fireEvent.press(save());
     });
     expect(mockBack).not.toHaveBeenCalled();
-    expect(mockCalls.map((c) => c.name)).toEqual(['get_trip', 'update_trip']);
+    // invalid_state means the trip is not as it was seen: it is read again (S-STALE).
+    expect(mockCalls.map((c) => c.name)).toEqual(['get_trip', 'update_trip', 'get_trip']);
     expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen();
   });
 
@@ -509,7 +510,8 @@ describe('EditTripRoute (M30)', () => {
       expect(
         await screen.findByText('This trip changed while you were looking. Refresh and try again.'),
       ).toBeOnTheScreen();
-      expect(names()).toEqual(['get_trip', 'trip-quote']);
+      // route_changed: the trip is read again (S-STALE), nothing is updated.
+      expect(names()).toEqual(['get_trip', 'trip-quote', 'get_trip']);
       expect(mockBack).not.toHaveBeenCalled();
       expect(leaveAt()).toHaveAccessibilityValue({ text: '07:45' });
     });
@@ -566,7 +568,7 @@ describe('EditTripRoute (M30)', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'One seat more' }));
       expect(leaveAt()).toHaveAccessibilityValue({ text: '07:45' });
       expect(seats()).toHaveAccessibilityValue({ now: 3 });
-      await act(async () => {
+      await act(() => {
         held.release(answer);
       });
       await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
@@ -581,7 +583,7 @@ describe('EditTripRoute (M30)', () => {
       expect(save()).not.toBeBusy();
       await fireEvent.press(save());
       await waitFor(() => expect(save()).toBeBusy());
-      await act(async () => {
+      await act(() => {
         held.release(answer);
       });
       await waitFor(() => expect(mockBack).toHaveBeenCalled());
@@ -593,13 +595,13 @@ describe('EditTripRoute (M30)', () => {
       await screen.findByRole('header', { name: 'Edit trip' });
       await pickLeave(NEW_LEAVE);
       expect(screen.getByTestId('trip.edit.leave-at-picker')).toHaveProp(
-        'value',
-        new Date(NEW_LEAVE),
+        'date',
+        Date.parse(NEW_LEAVE),
       );
       await pickArrive('2026-12-16T06:25:00.000Z');
       expect(screen.getByTestId('trip.edit.arrive-by-picker')).toHaveProp(
-        'value',
-        new Date('2026-12-16T06:25:00.000Z'),
+        'date',
+        Date.parse('2026-12-16T06:25:00.000Z'),
       );
     });
 
