@@ -16,7 +16,7 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 
 ## Ce qui existe dans la console
 
-- **Vue d'ensemble** : ce qui attend une action,, les campus de la semaine et la liste des campus (lecture seule).
+- **Vue d'ensemble** : ce qui attend une action et les campus de la semaine. Une page séparée, `/campuses`, liste les campus (lecture seule).
 - **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement. Lire toute une conversation est NON CONSTRUIT.
 - **Contestations** : file et décision. Une décision est définitive.
 - **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
