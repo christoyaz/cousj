@@ -6,7 +6,7 @@ The console's sidebar lists every page that has landed, with the two queue count
 
 ### Added
 
-- B46: console sidebar links to Overview, Reports, Contests, Members, Sanctions, Staff and roles, Rules and App settings, with the number waiting on Reports and Contests; Staff and roles and App settings are offered to admins only.
+- B46: console sidebar links to Overview, Reports, Contests, Members, Sanctions, Campuses, Staff and roles, Rules and App settings, with the number waiting on Reports and Contests; Staff and roles and App settings are offered to admins only.
 
 ## AI-USAGE
 

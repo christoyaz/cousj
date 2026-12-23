@@ -24,6 +24,7 @@ const SECTIONS = [
   { to: '/contests', label: tk('console.contests.title'), queue: 'contests' },
   { to: '/users', label: tk('console.shell.nav.users') },
   { to: '/sanctions', label: tk('console.sanctions.title') },
+  { to: '/campuses', label: tk('console.campuses.title') },
   { to: '/staff', label: tk('console.staff.title'), admin: true },
   { to: '/rules', label: tk('console.rules.title') },
   { to: '/settings', label: tk('console.settings.title'), admin: true },
