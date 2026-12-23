@@ -284,6 +284,15 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_upsert_campus_p_campus jsonb, p_expected_updated_at timestamp with time zone, p_reason text
     reason: creates or saves a campus (06 §9.7, §10); it begins with private.require_staff('admin') (a live admin, good standing, aal2 MFA, recent SSO) and takes a reason of 10 to 500 characters, so any other caller gets forbidden, mfa_required or reason_required; it validates the code, text, point and outline, refuses a stale updated_at, closing the last open campus and closing one that still has trips, series or pins, and writes one campus.create or campus.update audit row without a coordinate, proved by supabase/tests/database/78-admin-upsert-campus.test.sql (C07, B44)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_places_p_campus_id uuid, p_kind public.place_kind
+    reason: the console's places list (06 §9.7, §10); it begins with private.require_staff('moderator') (a live staff role, good standing, aal2 MFA), so any other caller gets forbidden or mfa_required, and it returns places' own fields only, never a member, a pin or a member's coordinate, proved by supabase/tests/database/79-admin-places.test.sql (C07, B44)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_upsert_place_p_place jsonb, p_expected_updated_at timestamp with time zone, p_reason text
+    reason: creates or saves a place (06 §9.7, §10); it begins with private.require_staff('admin') (a live admin, good standing, aal2 MFA, recent SSO) and takes a reason of 10 to 500 characters, so any other caller gets forbidden, mfa_required or reason_required; it validates the text, district, point and kind, refuses a stale updated_at and a gate more than 1000 m from its campus point, and writes one place.create or place.update audit row without a coordinate, proved by supabase/tests/database/79-admin-places.test.sql (C07, B44)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_set_place_active_p_place_id uuid, p_active boolean, p_reason text
+    reason: opens or closes a place and never deletes (06 §9.7, §10); it begins with private.require_staff('admin') (a live admin, good standing, aal2 MFA, recent SSO) and takes a reason of 10 to 500 characters, and writes one place.activate or place.deactivate audit row, proved by supabase/tests/database/79-admin-places.test.sql (C07, B44)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_preview_sanction_p_user_id uuid, p_action text
     reason: previews a sanction (06 §9.3); it begins with private.require_staff('moderator'), refuses the actor's own account, a banned or deleting member and a staff target for a moderator, and writes nothing, proved by supabase/tests/database/55-sanctions.test.sql (B40)
   - name: authenticated_security_definer_function_executable

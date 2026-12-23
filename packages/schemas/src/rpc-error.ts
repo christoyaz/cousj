@@ -21,6 +21,7 @@ export const RPC_ERROR_CODES = [
   'driver_attestation_required',
   'duplicate_request',
   'forbidden',
+  'gate_too_far',
   'horizon_exceeded',
   'idempotency_key_reused',
   'invalid_input',
