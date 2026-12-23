@@ -71,8 +71,10 @@ function send(call: Call, port = WAF_PORT): Promise<Answer> {
 
 /** The CRS rule ids the WAF's audit log names, the scoring rules (949, 959, 980) aside. */
 function matchedRules(): string[] {
-  const ids = [...docker(['logs', '--no-log-prefix', 'waf']).matchAll(/\[id \\?"(\d+)\\?"\]/g)];
-  return [...new Set(ids.map((m) => m[1] ?? ''))].filter((id) => !/^(949|959|980)/.test(id)).sort();
+  const ids = [...docker(['logs', '--no-log-prefix', 'waf']).matchAll(/"rules":\[([0-9,]*)\]/g)]
+    .flatMap((m) => (m[1] ?? '').split(','))
+    .filter((id) => id !== '' && !/^(949|959|980)/.test(id));
+  return [...new Set(ids)].sort();
 }
 
 function allLogs(): string {
@@ -247,8 +249,53 @@ describe('what the log of a matched request holds (PT-LOG-01)', () => {
     for (const secret of [FAKE_TOKEN, 'fictitious-sign-in-code', 'fictitious-body-secret']) {
       expect(log()).not.toContain(secret);
     }
-    expect(log()).toContain('"client_ip":"masked"');
-    expect(log()).not.toMatch(/\[client \\?"\d/);
+    expect(log()).not.toContain('172.31.57.');
+  });
+
+  // Whatever a member wrote can be in a request a rule matches: none of it may be kept.
+  it('keeps no message text, position, name or e-mail of a matched request', async () => {
+    const personal = [
+      'Zelda Fictitious',
+      'zelda@example.test',
+      String(PIN_LAT),
+      'behind the library',
+      'fictitiousword',
+    ];
+    const text = `1' OR '1'='1' UNION SELECT ${personal.join(' ')} [severity "x"] [data "y--`;
+    const inBody = await send({
+      name: 'attack with a member’s words',
+      host: 'api',
+      method: 'POST',
+      path: '/rest/v1/rpc/echo',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ p_body: text, fictitiousword: text }),
+    });
+    const inPath = await send({
+      name: 'attack with a name in the query and the path',
+      host: 'api',
+      method: 'GET',
+      path: `/rest/v1/audit_view/zelda@example.test?q=${encodeURIComponent(text)}`,
+    });
+    expect([inBody.status, inPath.status]).toEqual([403, 403]);
+    expect(matchedRules()).toContain('942100');
+    for (const word of personal) expect(log(), word).not.toContain(word);
+    expect(log()).toContain('ARGS:json.p_body');
+  });
+
+  it('keeps no token or query when the server behind it is down', async () => {
+    docker(['stop', 'edge']);
+    const answer = await send({
+      name: 'call with no edge',
+      host: 'api',
+      method: 'GET',
+      path: '/rest/v1/audit_view?name=eq.fictitious-name-in-query',
+      headers: { authorization: `Bearer ${FAKE_TOKEN}`, apikey: 'fictitious-apikey-value' },
+    });
+    docker(['up', '-d', '--wait', 'edge'], { WAF_ENGINE_MODE: 'On' });
+    expect(answer.status).toBe(502);
+    for (const secret of [FAKE_TOKEN, 'fictitious-apikey-value', 'fictitious-name-in-query']) {
+      expect(log()).not.toContain(secret);
+    }
   });
 
   it('comes up again after a restart', async () => {
