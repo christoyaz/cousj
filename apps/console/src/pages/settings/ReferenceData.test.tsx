@@ -137,3 +137,46 @@ describe('ReferenceData', () => {
     expect(await screen.findByText('That version is already published.')).toBeTruthy();
   });
 });
+
+describe('ReferenceData, review round 1', () => {
+  it('never adds over a faculty that exists', async () => {
+    setup();
+    await screen.findByRole('cell', { name: 'Test faculty' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a faculty' }));
+    type('Code', 'MXFAC');
+    type('Name', 'Other name');
+    expect(screen.getByRole('alert').textContent).toBe('That code is already in the list.');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save faculty' }).disabled).toBe(
+      true,
+    );
+  });
+
+  it('says why a list could not be read', async () => {
+    setup((call) =>
+      call.name === 'admin_list_faculties' ? refused('forbidden', 403) : reads(call),
+    );
+    expect((await screen.findByRole('alert')).textContent).not.toMatch(/went wrong/i);
+  });
+
+  it('trims a name, and says a faculty was saved', async () => {
+    const { calls } = setup((call) =>
+      call.name === 'admin_upsert_faculty' ? ok(faculty) : reads(call),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit MXFAC' }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit MXFAC' }).disabled).toBe(
+      true,
+    );
+    type('Name', 'New name ');
+    fireEvent.click(screen.getByRole('button', { name: 'Save faculty' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), {
+      target: { value: 'Renamed for this test' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save faculty' }));
+    await waitFor(() => expect(sent(calls, 'admin_upsert_faculty')).toHaveLength(1));
+    expect(sent(calls, 'admin_upsert_faculty')[0]?.args).toMatchObject({
+      p_faculty: { code: 'MXFAC', name: 'New name' },
+    });
+    expect((await screen.findByRole('status')).textContent).toBe('Faculty saved.');
+  });
+});
