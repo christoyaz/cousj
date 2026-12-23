@@ -1,4 +1,5 @@
-// Every component of the `ui` barrel in its states (07 §5, §11.6). The sample people and places are made up.
+// Every component of the `ui` barrel, with the states its props give (07 §5, §11.6; pressed and focused show only
+// under a finger or a keyboard). The sample people and places are made up.
 import { tokens } from '@cousj/design-tokens';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -146,6 +147,7 @@ export const catalogue: Record<string, ComponentType> = {
       <Stack>
         <ui.AttestationItem label={S.iAm18OrOlder} checked={on} onChange={setOn} />
         <ui.AttestationItem label={S.checkedAndDisabled} checked disabled onChange={noop} />
+        <ui.AttestationItem label={S.iAm18OrOlder} dense checked={false} onChange={noop} />
       </Stack>
     );
   },
@@ -199,18 +201,42 @@ export const catalogue: Record<string, ComponentType> = {
     return <ui.ChatComposer value={text} onChangeText={setText} onSend={noop} />;
   },
   ConfirmSheet: () => (
-    <Opens label={S.showTheConfirmSheet}>
-      {(close) => (
-        <ui.ConfirmSheet
-          visible
-          title={S.cancelThisTrip}
-          body={S.yourPassengersAreToldAtOnce}
-          confirm={{ label: S.cancelTrip, destructive: true, onPress: close }}
-          cancelLabel={S.keepIt}
-          onCancel={close}
-        />
-      )}
-    </Opens>
+    <Stack>
+      <Opens label={S.showTheConfirmSheet}>
+        {(close) => (
+          <ui.ConfirmSheet
+            visible
+            title={S.cancelThisTrip}
+            body={S.yourPassengersAreToldAtOnce}
+            confirm={{ label: S.cancelTrip, destructive: true, onPress: close }}
+            cancelLabel={S.keepIt}
+            onCancel={close}
+          />
+        )}
+      </Opens>
+      <Opens label={S.showTheBusySheet}>
+        {(close) => (
+          <ui.ConfirmSheet
+            visible
+            title={S.cancelThisTrip}
+            confirm={{ label: S.cancelTrip, busy: true, onPress: noop }}
+            cancelLabel={S.keepIt}
+            onCancel={close}
+          />
+        )}
+      </Opens>
+      <Opens label={S.showTheDisabledSheet}>
+        {(close) => (
+          <ui.ConfirmSheet
+            visible
+            title={S.cancelThisTrip}
+            confirm={{ label: S.cancelTrip, disabled: true, onPress: noop }}
+            cancelLabel={S.keepIt}
+            onCancel={close}
+          />
+        )}
+      </Opens>
+    </Stack>
   ),
   CountBadge: () => (
     <Stack>
@@ -248,6 +274,7 @@ export const catalogue: Record<string, ComponentType> = {
     <Stack>
       <ui.EnvRibbon appEnv="development" />
       <ui.EnvRibbon appEnv="staging" />
+      <ui.EnvRibbon appEnv="e2e" />
     </Stack>
   ),
   ErrorState: () => (
@@ -404,6 +431,7 @@ export const catalogue: Record<string, ComponentType> = {
         onPress={noop}
       />
       <ui.StatusStrip kind="error" text={S.notSaved} action="retry" busy onPress={noop} />
+      <ui.StatusStrip kind="neutral" line text={S.neutral2} />
     </Stack>
   ),
   StopList: () => (
@@ -421,6 +449,33 @@ export const catalogue: Record<string, ComponentType> = {
         },
         { kind: 'pickup', index: 2, at: at('07:35'), who: 'you', place: S.dbayeh },
         { kind: 'pickup', index: 3, who: 'prospect', area: S.jdeideh },
+        {
+          kind: 'pickup',
+          index: 4,
+          at: at('07:40'),
+          who: 'rider',
+          name: S.karimH,
+          place: S.antelias,
+          status: 'waiting',
+        },
+        {
+          kind: 'pickup',
+          index: 5,
+          at: at('07:42'),
+          who: 'rider',
+          name: S.karimH,
+          place: S.antelias,
+          status: 'no_show',
+        },
+        {
+          kind: 'dropoff',
+          index: 6,
+          at: at('07:50'),
+          who: 'rider',
+          name: S.karimH,
+          place: S.antelias,
+          status: 'dropped',
+        },
         { kind: 'campus', at: at('07:55'), campus: S.cstMarRoukoz },
       ]}
       promise={{ campus: S.cstMarRoukoz, at: at('07:55') }}
@@ -437,6 +492,7 @@ export const catalogue: Record<string, ComponentType> = {
           onChange={setOn}
         />
         <ui.SwitchRow label={S.disabled} checked disabled onChange={noop} />
+        <ui.SwitchRow label={S.disabled} checked={false} disabled onChange={noop} />
       </Stack>
     );
   },
@@ -466,6 +522,7 @@ export const catalogue: Record<string, ComponentType> = {
       <Stack>
         <ui.ToggleChip label={S.monday} checked={on} onChange={setOn} />
         <ui.ToggleChip label={S.disabled} checked disabled onChange={noop} />
+        <ui.ToggleChip kind="radio" label={S.monday} checked onChange={noop} />
       </Stack>
     );
   },
@@ -487,6 +544,14 @@ export const catalogue: Record<string, ComponentType> = {
         driver={{ name: S.karimHaddad, verified: false }}
         seatsLeft={null}
         departsAt={at('16:00')}
+        onDriverPress={noop}
+      />
+      <ui.TripCard
+        direction="from_campus"
+        campus={{ shortName: S.csmDamascusRoad, code: 'CSM' }}
+        driver={{ name: S.mayaKhoury, verified: true }}
+        seatsLeft={0}
+        departsAt={at('17:00')}
         onDriverPress={noop}
       />
     </Stack>

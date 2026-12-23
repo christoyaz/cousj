@@ -1,7 +1,8 @@
 // The developer-only gallery (07 §11.6, B05b): every component of the `ui` barrel is on it, and only a
 // development or e2e build can open it.
-import { screen, userEvent } from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
 import { Redirect } from 'expo-router';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { renderWithI18n } from '../../../test/render';
 import * as ui from '../../../ui';
 import { catalogue, NOT_SHOWN } from '../catalogue';
@@ -59,6 +60,22 @@ describe('what the gallery shows', () => {
   it.each(Object.entries(catalogue))('draws %s', async (_name, Section) => {
     await renderWithI18n(<Section />);
     expect(screen.toJSON()).not.toBeNull();
+  });
+
+  it('keeps clear of the status and navigation bars', async () => {
+    await render(
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 360, height: 800 },
+          insets: { top: 40, bottom: 30, left: 0, right: 0 },
+        }}
+      >
+        <GalleryScreen />
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByTestId('gallery').props['contentContainerStyle']).toEqual(
+      expect.arrayContaining([{ paddingTop: 56, paddingBottom: 46 }]),
+    );
   });
 
   it('switches between the colours, type and component pages', async () => {

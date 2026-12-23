@@ -4,6 +4,7 @@ import { tokens } from '@cousj/design-tokens';
 import { icons, type AppIconName } from '@cousj/design-tokens/icons';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIcon, AppText, ToggleChip, type TextRole } from '../../../ui';
 import { catalogue, Heading } from '../catalogue';
@@ -60,9 +61,15 @@ function TypeAndSpace() {
 
 export function GalleryScreen() {
   const [page, setPage] = useState<Page>('colours');
+  const insets = useSafeAreaInsets();
+  // The root stack draws no header, so the page keeps clear of the system bars itself.
+  const safe = {
+    paddingTop: tokens.space[4] + insets.top,
+    paddingBottom: tokens.space[4] + insets.bottom,
+  };
   return (
-    <ScrollView testID="gallery" contentContainerStyle={styles.page}>
-      <View style={styles.pages}>
+    <ScrollView testID="gallery" contentContainerStyle={[styles.page, safe]}>
+      <View style={styles.pages} accessibilityRole="radiogroup">
         {(Object.keys(PAGES) as Page[]).map((key) => (
           <ToggleChip
             key={key}
