@@ -896,6 +896,58 @@ describe('TripRoute (M26 wired)', () => {
       );
       expect(screen.getByRole('header', { name: 'Remove Léa Azar?' })).toBeOnTheScreen();
     });
+
+    it('sends no late acknowledgement for a removal that is not late, and shows another refusal as its sentence without reading the terms again', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(withSeat),
+        get_cancel_terms: () => ok(terms),
+        remove_passenger: () => raised('not_found', 404),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      await fireEvent.press(await screen.findByRole('button', { name: /^Remove passenger: / }));
+      expect(await screen.findByTestId('trip.cancel.refusal')).toBeOnTheScreen();
+      expect(mockCalls[2]).toMatchObject({
+        name: 'remove_passenger',
+        args: { p_ack_late: false },
+      });
+      expect(mockCalls[2]?.args).not.toHaveProperty('p_reason_code');
+      expect(mockCalls.map((c) => c.name)).toEqual([
+        'get_trip',
+        'get_cancel_terms',
+        'remove_passenger',
+      ]);
+    });
+
+    it('says what it is checking while the terms come', async () => {
+      mockRespond = (call) =>
+        call.name === 'get_cancel_terms'
+          ? new Promise<Answer>(() => undefined)
+          : byName({ get_trip: () => ok(withSeat) })(call);
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      expect(
+        await screen.findByText('Checking what removing this passenger means…'),
+      ).toBeOnTheScreen();
+    });
+
+    it('offers the removal while the trip is boarding too', async () => {
+      mockRespond = byName({
+        get_trip: () => ok({ ...withSeat, status: 'boarding' }),
+        get_cancel_terms: () => ok(terms),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      expect(await screen.findByRole('header', { name: 'Remove Léa Azar?' })).toBeOnTheScreen();
+    });
+
+    it('shows the passenger wording of the reason text while a removal asks for one', async () => {
+      mockRespond = byName({ get_trip: () => ok(withSeat), get_cancel_terms: () => ok(lateTerms) });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      expect(await screen.findByText('Shown to Léa Azar.')).toBeOnTheScreen();
+      expect(screen.queryByText('Shown to your passengers.')).toBeNull();
+    });
   });
 });
 
