@@ -159,7 +159,11 @@ export function DriverCancelSheet({
               </View>
               <AppTextField
                 label={t('trip.cancel.driver.reasonText')}
-                helper={t('trip.cancel.driver.reasonText.helper')}
+                helper={
+                  passenger === undefined
+                    ? t('trip.cancel.driver.reasonText.helper')
+                    : t('trip.cancel.passenger.reasonText.helper', { name: passenger })
+                }
                 value={reasonText}
                 onChangeText={setReasonText}
                 maxLength={REASON_TEXT_MAX}
