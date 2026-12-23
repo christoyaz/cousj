@@ -108,7 +108,7 @@ describe('isAllowed: the guards of 05 §3.1', () => {
     });
   });
 
-  it('signedOut stays only on M02', () => {
+  it('signedOut is sent away from the member and state pages', () => {
     expect(isAllowed(signedOut, '/welcome')).toBe(true);
     for (const path of ['/', '/trips', '/update-required', '/restricted', '/charter', '/driver']) {
       expect([path, isAllowed(signedOut, path)]).toEqual([path, false]);
