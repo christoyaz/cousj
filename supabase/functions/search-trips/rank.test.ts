@@ -136,3 +136,58 @@ Deno.test(
     assert.equal(rankRows([row(1)], refined([[1, 120]]), []).mode, 'estimates_only');
   },
 );
+
+Deno.test(
+  'equal in everything but the trip id: the smaller id first, whatever the input order',
+  () => {
+    const rows = [row(5), row(4)].map((r) => ({ ...r, departure_at: '2026-10-06T03:00:00+00:00' }));
+    const out = rankRows(
+      rows,
+      refined([
+        [4, 120],
+        [5, 120],
+      ]),
+      [id(5), id(4)],
+    );
+    assert.deepEqual(
+      out.results.map((r) => r.trip_id),
+      [id(4), id(5)],
+    );
+  },
+);
+
+Deno.test('ids are matched without regard to case, in the answer and in the asked list', () => {
+  const rows = [row(1), row(2)];
+  const answer = refined([
+    [2, 60],
+    [1, 300],
+  ]);
+  answer.results = answer.results.map((r) => ({ ...r, trip_id: r.trip_id.toUpperCase() }));
+  const out = rankRows(rows, answer, [id(1).toUpperCase(), id(2).toUpperCase()]);
+  assert.deepEqual(
+    out.results.map((r) => r.trip_id),
+    [id(2), id(1)],
+  );
+});
+
+Deno.test(
+  'an id the refine was not asked about is ignored, even if it names a row past the first ten',
+  () => {
+    const rows = [row(1), row(2), row(3)];
+    // Only rows 1 and 2 were asked; the answer also names row 3, which must stay a plain row after them.
+    const out = rankRows(
+      rows,
+      refined([
+        [2, 60],
+        [1, 300],
+        [3, 0],
+      ]),
+      [id(1), id(2)],
+    );
+    assert.deepEqual(
+      out.results.map((r) => r.trip_id),
+      [id(2), id(1), id(3)],
+    );
+    assert.ok(!('detour_s' in out.results[2]!));
+  },
+);
