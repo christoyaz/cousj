@@ -11,6 +11,7 @@ A suspension or a ban signs the member out (B40).
 ### Fixed
 
 - B40: a suspension no longer deadlocks with a driver cancelling a trip over the same passengers.
+- B40: a suspension no longer deadlocks with a driver cancelling a weekly trip.
 
 ## AI-USAGE
 
