@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(47);
+select plan(55);
 set local search_path = "$user", public, extensions;
 
 alter table public.reports disable trigger user;
@@ -272,6 +272,62 @@ select private.job_retention_moderation(now() + interval '13 months');
 select is(pg_temp.n('public.reports'), 0, 'the closed report goes and the ban stands');
 select is(pg_temp.ban_view(), 'true true', 'and its actor and reason are then withheld from everyone');
 rollback to savepoint outlived;
+
+-- The audit page (06 §9.11) tells who was a party the same way, so what names a deleted case is closed to every admin.
+create function pg_temp.trail(p_filter jsonb) returns jsonb
+language plpgsql volatile as $$
+declare
+  v jsonb;
+begin
+  perform tests.authenticate_as('ADM');
+  v := public.admin_list_audit(p_filter);
+  reset role;
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v -> 'rows';
+end;
+$$;
+create function pg_temp.trail_of(p_action text) returns text
+language sql volatile as $$
+  select string_agg((e ->> 'withheld') || ' ' || (e ->> 'actor' is null)::text || ' ' || (e ->> 'reason' is null)::text, ', ')
+  from jsonb_array_elements(pg_temp.trail(jsonb_build_object('action', p_action))) as e
+$$;
+savepoint audited;
+update public.reports set status = 'dismissed', closed_at = now(), conversation_id = null;
+update public.disputes set status = 'withdrawn', updated_at = now();
+update public.moderation_actions set moderator_id = (select user_id from tests.personas where code = 'MOD'),
+  starts_at = now(), report_ids = (select array_agg(id) from public.reports)
+where id in ('a4000000-0000-4000-8000-000000000001', 'a4000000-0000-4000-8000-000000000002');
+insert into private.audit_log (actor_id, actor_kind, action, entity, entity_id, reason, diff)
+select p.user_id, 'member', x.action, x.entity, x.entity_id, x.reason, x.diff
+from tests.personas as p, (
+  select 'report.create' as action, 'report' as entity, r.id::text as entity_id, null::text as reason, '{}'::jsonb as diff
+  from public.reports as r
+  union all
+  select 'report.conversation_view', 'conversation', 'a fictitious thread', null,
+    jsonb_build_object('report_id', r.id) from public.reports as r
+  union all
+  select 'dispute.view', 'dispute', d.id::text, null, '{}' from public.disputes as d
+  union all
+  select 'audit.view', 'audit_log', 'x', null, jsonb_build_object('filter',
+    jsonb_build_object('entity', 'report', 'entity_id', r.id)) from public.reports as r
+  union all
+  select 'moderation.' || a.action, 'user', a.target_user_id::text, 'A fictitious reason.', '{}'
+  from public.moderation_actions as a
+  where a.id in ('a4000000-0000-4000-8000-000000000001', 'a4000000-0000-4000-8000-000000000002')
+) as x
+where p.code = 'MOD';
+select is(pg_temp.trail_of('moderation.ban'), 'false false false', 'an admin who is not a party reads the ban');
+select is(pg_temp.trail_of('moderation.suspend'), 'false false false', 'and the suspension');
+select ok(pg_temp.trail_of('report.') is not null and pg_temp.trail_of('dispute.') is not null, 'and the case rows');
+select private.job_retention_reliability(now() + interval '13 months');
+select private.job_retention_moderation(now() + interval '13 months');
+select is(pg_temp.trail_of('report.'), null, 'rows naming a deleted report are not listed');
+select is(pg_temp.trail_of('dispute.'), null, 'nor rows of a deleted contest');
+select is((select count(*) from jsonb_array_elements(pg_temp.trail('{"action": "audit.view"}')) as e
+  where e #>> '{diff,filter,entity}' = 'report'), 0::bigint, 'nor another admin''s read of a deleted report');
+select is(pg_temp.trail_of('moderation.ban'), 'true true true', 'a ban that closed a deleted report is withheld');
+select is(pg_temp.trail_of('moderation.suspend'), 'true true true', 'and so is a decision whose own row is gone');
+rollback to savepoint audited;
 
 -- 6. The nightly job runs the three steps.
 update public.disputes set status = 'withdrawn';
