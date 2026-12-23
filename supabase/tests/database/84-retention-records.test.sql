@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(40);
+select plan(47);
 set local search_path = "$user", public, extensions;
 
 alter table public.reports disable trigger user;
@@ -221,6 +221,57 @@ update private.notification_outbox set status = 'failed', created_at = now();
 select private.job_retention_notifications(now() + interval '169 hours');
 select ok(pg_temp.n('private.notification_outbox') > 0, 'a failed one is still to be retried');
 rollback to savepoint outbox;
+
+-- A contest settled lately still names an old mark: the mark stays and the step does not fail.
+savepoint named;
+update public.disputes set status = 'withdrawn', updated_at = now() + interval '19 months',
+  reliability_event_id = (select id from public.reliability_events order by created_at limit 1);
+select lives_ok($$select private.job_retention_reliability(now() + interval '20 months')$$,
+  'a mark a kept contest names does not fail the step');
+select ok(pg_temp.n('public.reliability_events') > 0, 'and stays with it');
+rollback to savepoint named;
+-- Two settled contests on one trip do not keep each other.
+insert into public.disputes (subject, trip_id, booking_id, opened_by, opened_role, reason_code, window_ends_at,
+  status, updated_at)
+select 'interrupted_trip', d.trip_id, null, t.driver_id, 'driver', 'late_not_measured', now(), 'withdrawn', now()
+from public.disputes as d join public.trips as t on t.id = d.trip_id limit 1;
+update public.disputes set status = 'withdrawn', updated_at = now();
+select private.job_retention_reliability(now() + interval '20 months');
+select is(pg_temp.n('public.disputes'), 0, 'settled contests of one trip both go');
+rollback to savepoint named;
+-- A report naming only the trip waits for that trip's contest.
+update public.reports set status = 'dismissed', closed_at = now(), booking_id = null, conversation_id = null,
+  trip_id = (select trip_id from public.disputes limit 1);
+update public.disputes set status = 'open';
+select private.job_retention_moderation(now() + interval '20 months');
+select ok(pg_temp.n('public.reports') > 0, 'a report on a contested trip is kept');
+rollback to savepoint named;
+
+-- A sanction that outlives its report (06 R-11): with the report gone nobody can tell who was a party to it.
+create function pg_temp.ban_view() returns text
+language plpgsql volatile as $$
+declare
+  v jsonb;
+  v_target constant uuid := (select a.target_user_id from public.moderation_actions as a
+    where a.id = 'a4000000-0000-4000-8000-000000000002');
+begin
+  perform tests.authenticate_as('ADM');
+  v := public.admin_get_user(v_target);
+  reset role;
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return (v #>> '{sanctions,0,actor}' is null)::text || ' ' || (v #>> '{sanctions,0,reason}' is null)::text;
+end;
+$$;
+savepoint outlived;
+update public.moderation_actions set report_ids = (select array_agg(id) from public.reports)
+where id = 'a4000000-0000-4000-8000-000000000002';
+update public.reports set status = 'dismissed', closed_at = now(), conversation_id = null;
+update public.disputes set status = 'withdrawn';
+select is(pg_temp.ban_view(), 'false false', 'staff who are not a party read the actor and reason');
+select private.job_retention_moderation(now() + interval '13 months');
+select is(pg_temp.n('public.reports'), 0, 'the closed report goes and the ban stands');
+select is(pg_temp.ban_view(), 'true true', 'and its actor and reason are then withheld from everyone');
+rollback to savepoint outlived;
 
 -- 6. The nightly job runs the three steps.
 update public.disputes set status = 'withdrawn';
