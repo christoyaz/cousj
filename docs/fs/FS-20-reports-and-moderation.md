@@ -47,7 +47,7 @@ Effects: a suspension cancels the member's trips and seats up to its end and pau
 Not built yet (B40):
 
 - A ban does not end the member's existing sessions (no test). The sign-up and token hooks do refuse a banned identity's stored hash (`05-hook-before-user-created.test.sql`, `06-hook-custom-access-token.test.sql` in `supabase/tests/hooks/`).
-- Removing a single message or other content (`content.removed`) and staff cancellation of a single trip (`trip.security_cancelled`) have catalogue entries and no function that emits them. (no test)
+- Removing a single reported message has a server call, `admin_remove_message`, which emits `content.removed` (`81-report-conversation`, `admin_remove_message.test.sql`), and no console page yet. Staff cancellation of a single trip (`trip.security_cancelled`) has a catalogue entry and no function that emits it. (no test)
 
 <!-- /hand:flows -->
 

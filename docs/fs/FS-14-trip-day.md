@@ -61,11 +61,11 @@ Alternative flows:
 
 Not built yet:
 
-- Live ETAs on the passenger side (B38b): the driver's sharing task calls `eta-live` and sends estimates with its positions (`live-eta.test.ts`, `live-task.test.ts`), but no passenger screen shows them.
+- Live arrival times on the passenger side (B38b) are built: the driver's sharing task calls `eta-live` and sends estimates with its positions (`live-eta.test.ts`, `live-task.test.ts`); the passenger's screen moves the pickup range with them and shows "Running late" (`PassengerDayRoute.test.tsx`). Not seen on a device.
 - The "Arrived at campus?" local notification, a queue that survives an app restart, and the campus outline in the session (B38c, `apps/mobile/src/features/trip/`).
 - Dropping off some seats only: the server accepts a list of seats, no screen sends one. (`40-arrival`)
 - The arrival reminder: `trip.arrival_reminder_after` exists but no job reads it (B38). (no test)
-- A screen for the driver to end a running trip for a breakdown or an accident (`interrupt_trip` and its api-client call exist; no screen calls them), and to withdraw a contest (`withdraw_contest`). (`40-arrival`, `trip-incident.test.ts`)
+- A screen for the driver to end a running trip for a breakdown or an accident (`interrupt_trip` and its api-client call exist; no screen calls them). (`40-arrival`, `trip-incident.test.ts`)
 
 <!-- /hand:flows -->
 
