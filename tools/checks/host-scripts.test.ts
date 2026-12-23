@@ -2008,6 +2008,66 @@ describe('dns-update.sh (01 §5.6.3)', () => {
   });
 });
 
+// B23, 02 §14.6 (T-SEED): a production host refuses demo data. The database answers through private.production_guard().
+describe(
+  'the production guard in preflight.sh and smoke.sh (02 §14.6)',
+  { timeout: RUN_MS },
+  () => {
+    // `running` is what `compose ps` prints for db; `exists` and `rules` are psql's two answers.
+    const database = (running: string, exists: string, rules: string, status = 0): string => `
+case "$*" in
+  *" ps "*) printf '%s' '${running}' ;;
+  *to_regprocedure*) echo '${exists}' ;;
+  *production_guard*) echo '${rules}'; exit ${status} ;;
+  *) exit 1 ;;
+esac`;
+    const run = (script: string, appEnv: string, docker: string): string =>
+      host(stagingEnv({ APP_ENV: appEnv }), { curl: 'exit 1', docker }).run(script).out;
+    const refused = 'the production database holds demo data or a demo setting';
+
+    it('preflight refuses a seeded production database, naming the rules only', () => {
+      const out = run('preflight.sh', 'production', database('abc', 't', 'demo_profile:40'));
+      expect(out).toContain(`${refused} (demo_profile:40)`);
+    });
+
+    it('preflight accepts a clean one, one not started yet and one without the guard yet', () => {
+      for (const docker of [
+        database('abc', 't', 'none'),
+        database('', 't', 'demo_profile:40'),
+        database('abc', 'f', 'demo_profile:40'),
+      ]) {
+        expect(run('preflight.sh', 'production', docker)).not.toContain('production database');
+      }
+    });
+
+    it('preflight refuses when the running database cannot be asked', () => {
+      for (const docker of [database('abc', 't', '', 1), database('abc', '', 'none'), 'exit 1']) {
+        expect(run('preflight.sh', 'production', docker)).toContain(
+          'the production database could not be checked for demo data',
+        );
+      }
+    });
+
+    it('preflight does not ask on staging, which holds the demo data', () => {
+      const out = run('preflight.sh', 'staging', database('abc', 't', 'demo_profile:40'));
+      expect(out).toContain('preflight: OK');
+    });
+
+    it('smoke fails a production database with demo data, and any answer but none', () => {
+      for (const rules of ['demo_profile:40', '']) {
+        const out = run('smoke.sh', 'production', database('abc', 't', rules));
+        expect(out).toContain(`FAIL ${refused}`);
+      }
+      expect(run('smoke.sh', 'production', database('abc', 't', 'none'))).toContain(
+        'PASS no demo data or demo setting in the production database',
+      );
+      expect(run('smoke.sh', 'staging', database('abc', 't', 'demo_profile:40'))).not.toContain(
+        'demo data',
+      );
+    });
+  },
+);
+
 // Its tests run smoke.sh up to six times each; the same limit as the whole-run deploy tests (RUN_MS, above).
 describe('smoke.sh (01 §5.4.5)', { timeout: RUN_MS }, () => {
   // smoke.sh's release is the folder it runs from: here the repository itself.
