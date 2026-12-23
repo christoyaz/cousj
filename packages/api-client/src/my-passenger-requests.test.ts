@@ -81,11 +81,13 @@ describe('createPassengerRequest', () => {
   });
 
   it('leaves the note out when there is none or it is empty', async () => {
-    for (const note of [undefined, '']) {
+    const without: Partial<CreatePassengerRequestInput> = input();
+    delete without.note;
+    for (const body of [without as CreatePassengerRequestInput, input({ note: '' })]) {
       const { client, sent } = rpcClient(
         ok({ passenger_request_id: PIN, expires_at: '2026-12-28T05:55:00+00:00' }),
       );
-      await createPassengerRequest(client, input({ note }), new AbortController().signal);
+      await createPassengerRequest(client, body, new AbortController().signal);
       expect(Object.keys(sent[0]?.args as object)).not.toContain('p_note');
     }
   });
@@ -106,12 +108,10 @@ describe('createPassengerRequest', () => {
     );
     const result = await createPassengerRequest(client, input(), new AbortController().signal);
     expect(result.data).toBeNull();
-    expect(result.error).toEqual(
-      expect.objectContaining({
-        code: 'rate_limited',
-        params: expect.objectContaining({ limit: 'pin.max_open_per_passenger' }),
-      }),
-    );
+    expect(result.error).toMatchObject({
+      code: 'rate_limited',
+      params: { limit: 'pin.max_open_per_passenger' },
+    });
   });
 
   it('treats an answer that does not parse as malformed', async () => {
