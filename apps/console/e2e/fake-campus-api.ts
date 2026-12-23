@@ -48,7 +48,7 @@ const CAMPUSES = [
   campus(2, {
     code: 'CFDSS',
     name: 'Law and Social Sciences Campus',
-    short_name: 'Huvelin',
+    short_name: 'Abed Huvelin',
     active: false,
   }),
 ];

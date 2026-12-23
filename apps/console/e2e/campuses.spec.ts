@@ -10,6 +10,11 @@ test('a moderator reads every campus, the closed one too, with its counts', asyn
   await page.goto('/campuses');
   await expect(page.getByRole('heading', { level: 1, name: t('title') })).toBeVisible();
   const table = page.getByRole('table', { name: t('caption') });
+  await expect(table.getByRole('columnheader')).toHaveText(
+    ['code', 'campus', 'state', 'trips', 'series', 'pins', 'gates', 'area'].map((column) =>
+      t(`col.${column}`),
+    ),
+  );
   const rows = table.getByRole('row');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(1).getByRole('rowheader')).toHaveText('CST');
@@ -24,7 +29,7 @@ test('a moderator reads every campus, the closed one too, with its counts', asyn
   ]);
   await expect(rows.nth(2).getByRole('rowheader')).toHaveText('CFDSS');
   await expect(rows.nth(2).getByRole('cell')).toHaveText([
-    'HuvelinLaw and Social Sciences Campus',
+    'Abed HuvelinLaw and Social Sciences Campus',
     t('closed'),
     '0',
     '0',
@@ -32,7 +37,8 @@ test('a moderator reads every campus, the closed one too, with its counts', asyn
     '0',
     t('area.fallback'),
   ]);
-  await expect(page.locator('body')).not.toContainText(/35\.5\d|33\.8\d/);
+  // Not in the text, nor in an attribute.
+  expect(await page.locator('body').innerHTML()).not.toMatch(/35\.5\d|33\.8\d/);
   await expectAccessible(page);
 });
 
