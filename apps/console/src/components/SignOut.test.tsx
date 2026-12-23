@@ -1,0 +1,133 @@
+// The top bar's staff name and Sign out button (design 06 §4.4, §8.1): the button ends this tab's session, then the
+// browser goes to the IdP's end-session URL for the configured provider; with none configured it goes to /login with
+// `reason=signed_out`. A server that never answers must not hold the member in the console. Queried by role and name.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { I18nextProvider } from 'react-i18next';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PublicConfig } from '@cousj/api-client';
+import { STAFF_CALL_TIMEOUT_MS, AuthContext } from '../auth/AuthProvider';
+import { fakeAuth } from '../auth/test-auth';
+import { PublicConfigGate } from '../boot/PublicConfigGate';
+import { consoleI18n } from '../i18n';
+import { SignOut } from './SignOut';
+
+const t = consoleI18n.t.bind(consoleI18n);
+const CONFIG: PublicConfig = {
+  provider: 'keycloak',
+  minVersion: { android: '1.0.0', ios: '1.0.0' },
+  maintenance: false,
+  supportEmail: null,
+};
+const KEYCLOAK = 'https://idp.example.test/logout';
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <p data-testid="where">{pathname + search}</p>;
+}
+
+const assign = vi.fn();
+beforeEach(() => {
+  assign.mockClear();
+  vi.stubGlobal('location', { ...window.location, assign });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+async function mount(
+  urls: { keycloak?: string; azure?: string },
+  endLocal: () => Promise<void> = () => Promise.resolve(),
+  provider: PublicConfig['provider'] = 'keycloak',
+) {
+  const end = vi.fn(endLocal);
+  const router = createMemoryRouter(
+    [
+      { path: '/', element: <SignOut idpEndSessionUrls={urls} /> },
+      { path: '*', element: <Where /> },
+    ],
+    { initialEntries: ['/'] },
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nextProvider i18n={consoleI18n}>
+        <AuthContext.Provider
+          value={fakeAuth({
+            endLocal: end,
+            staff: { userId: 'u', displayName: 'Lina Fares', roles: ['moderator'] } as never,
+          })}
+        >
+          <PublicConfigGate load={() => Promise.resolve({ ...CONFIG, provider })}>
+            <RouterProvider router={router} />
+          </PublicConfigGate>
+        </AuthContext.Provider>
+      </I18nextProvider>
+    </QueryClientProvider>,
+  );
+  return { end, button: await screen.findByRole('button', { name: t('common.signOut') }) };
+}
+
+describe('Sign out in the top bar', () => {
+  it('shows the staff member by name next to the button', async () => {
+    await mount({});
+    expect(screen.getByText('Lina Fares')).toBeTruthy();
+  });
+
+  it('ends the session with the reason signed_out, then goes to the provider’s end-session URL', async () => {
+    const { end, button } = await mount({
+      keycloak: KEYCLOAK,
+      azure: 'https://other.example.test/x',
+    });
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(end).toHaveBeenCalledWith('signed_out');
+    expect(assign).toHaveBeenCalledWith(KEYCLOAK);
+  });
+
+  it('uses the URL of the provider the public config names', async () => {
+    const { button } = await mount(
+      { keycloak: KEYCLOAK, azure: 'https://azure.example.test/x' },
+      undefined,
+      'azure',
+    );
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(assign).toHaveBeenCalledWith('https://azure.example.test/x');
+  });
+
+  it('goes to /login with reason=signed_out when no URL is configured', async () => {
+    const { button } = await mount({});
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(screen.getByTestId('where').textContent).toBe('/login?reason=signed_out');
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('leaves even when the server never answers, once the limit has passed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { button } = await mount({ keycloak: KEYCLOAK }, () => new Promise(() => undefined));
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(assign).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STAFF_CALL_TIMEOUT_MS);
+    });
+    expect(assign).toHaveBeenCalledWith(KEYCLOAK);
+  });
+
+  it('ignores a second click while it is leaving', async () => {
+    const { end, button } = await mount({ keycloak: KEYCLOAK });
+    await act(async () => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+});
