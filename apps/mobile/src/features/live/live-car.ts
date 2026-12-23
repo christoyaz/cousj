@@ -23,6 +23,12 @@ export const NOT_SHARED_AFTER_MS = 30_000;
  * seconds later (its start call may take up to 15 s, and the next read is up to 10 s on), and that is no end.
  */
 export const ENDED_AFTER_MS = 30_000;
+/**
+ * A session that is gone counts as ended by the time limit when this phone first found it gone at or after the
+ * `expires_at` it last read, less this slack for a phone clock behind the server (the app keeps no server time offset).
+ * A passenger cannot read why a session ended (08 §8.2; `live.ended` is generic), so this is an inference.
+ */
+export const LIMIT_SLACK_MS = 60_000;
 /** While no session is seen the row is read again this often, for the first minute, then at the slow pace. */
 const POLL_FAST_MS = 10_000;
 const POLL_SLOW_MS = 30_000;
@@ -35,6 +41,8 @@ export interface LiveCarState {
   session: 'unknown' | 'none' | 'active';
   /** A session was seen on this trip at some point (an end after it reads "Sharing ended"). */
   sawSession: boolean;
+  /** The `expires_at` of the session last read, as a time of the server's clock; null when none was read. */
+  expiresAtMs: number | null;
   /** When the row was first found empty since it was last seen with a session (the clock of this phone). */
   noneSince: number | null;
   /** The last position with a coordinate, and the time it arrived; null before the first and after an end. */
@@ -46,6 +54,7 @@ export interface LiveCarState {
 export const INITIAL_LIVE_CAR: LiveCarState = {
   session: 'unknown',
   sawSession: false,
+  expiresAtMs: null,
   noneSince: null,
   car: null,
   lastPosAt: null,
@@ -64,13 +73,16 @@ export function withPos(state: LiveCarState, pos: LivePos, now: number): LiveCar
 /** What a read of the session row changes. An end clears the car: a ended session's last point is no position. */
 export function withSession(
   state: LiveCarState,
-  session: { status: 'none' } | { status: 'active' },
+  session: { status: 'none' } | { status: 'active'; expiresAt?: string },
   now: number,
 ): LiveCarState {
   if (session.status === 'active') {
-    // a read that finds the same session changes nothing (the screens read the state again only on a change)
-    if (state.session === 'active') return state;
-    return { ...state, session: 'active', sawSession: true, noneSince: null };
+    const parsed = session.expiresAt === undefined ? Number.NaN : Date.parse(session.expiresAt);
+    const expiresAtMs = Number.isNaN(parsed) ? null : parsed;
+    // a read that finds the same session changes nothing (the screens read the state again only on a change); a
+    // restarted session has its own expires_at, and only that one tells why it ends
+    if (state.session === 'active' && state.expiresAtMs === expiresAtMs) return state;
+    return { ...state, session: 'active', sawSession: true, expiresAtMs, noneSince: null };
   }
   if (state.session === 'none') return state;
   return { ...state, session: 'none', noneSince: now, car: null, lastPosAt: null };
@@ -81,6 +93,7 @@ export type LiveCarLine =
   | { kind: 'live' }
   | { kind: 'stale'; elapsedMs: number }
   | { kind: 'ended' }
+  | { kind: 'endedLimit' }
   | { kind: 'notShared' };
 
 export interface LiveCarView {
@@ -94,7 +107,12 @@ export function liveCarView(state: LiveCarState, now: number): LiveCarView {
     // no car is drawn while the session is gone: during the wait it may be the end of a session that is not coming back
     if (state.sawSession) {
       const gone = state.noneSince === null ? 0 : now - state.noneSince;
-      return { marker: null, line: gone >= ENDED_AFTER_MS ? { kind: 'ended' } : { kind: 'live' } };
+      if (gone < ENDED_AFTER_MS) return { marker: null, line: { kind: 'live' } };
+      const limit =
+        state.expiresAtMs !== null &&
+        state.noneSince !== null &&
+        state.noneSince >= state.expiresAtMs - LIMIT_SLACK_MS;
+      return { marker: null, line: { kind: limit ? 'endedLimit' : 'ended' } };
     }
     if (state.noneSince !== null && now - state.noneSince >= NOT_SHARED_AFTER_MS) {
       return { marker: null, line: { kind: 'notShared' } };

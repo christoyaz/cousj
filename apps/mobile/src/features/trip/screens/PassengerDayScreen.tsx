@@ -232,7 +232,9 @@ export function PassengerDayScreen({
                     minHeight: theme.size.touchMin,
                   }}
                 >
-                  {liveLine.kind === 'ended' || liveLine.kind === 'notShared' ? null : (
+                  {liveLine.kind === 'ended' ||
+                  liveLine.kind === 'endedLimit' ||
+                  liveLine.kind === 'notShared' ? null : (
                     <View
                       style={{
                         width: DOT,
@@ -247,17 +249,19 @@ export function PassengerDayScreen({
                   <AppText role="body">
                     {liveLine.kind === 'ended'
                       ? t('tripday.live.ended')
-                      : liveLine.kind === 'notShared'
-                        ? t('tripday.live.notShared')
-                        : liveLine.kind === 'stale'
-                          ? liveLine.elapsedMs < 60_000
-                            ? t('tripday.live.stale.seconds', {
-                                seconds: Math.floor(liveLine.elapsedMs / 1000),
-                              })
-                            : t('tripday.live.stale.minutes', {
-                                minutes: Math.floor(liveLine.elapsedMs / 60_000),
-                              })
-                          : t('tripday.live')}
+                      : liveLine.kind === 'endedLimit'
+                        ? t('tripday.live.endedTimeLimit')
+                        : liveLine.kind === 'notShared'
+                          ? t('tripday.live.notShared')
+                          : liveLine.kind === 'stale'
+                            ? liveLine.elapsedMs < 60_000
+                              ? t('tripday.live.stale.seconds', {
+                                  seconds: Math.floor(liveLine.elapsedMs / 1000),
+                                })
+                              : t('tripday.live.stale.minutes', {
+                                  minutes: Math.floor(liveLine.elapsedMs / 60_000),
+                                })
+                            : t('tripday.live')}
                   </AppText>
                 </View>
               ) : null}
