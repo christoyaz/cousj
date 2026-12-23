@@ -579,7 +579,7 @@ Where provisioning should live (C3 in the hook, or a trigger on `auth.identities
 | `passenger_requests` | public | owner | `search_passenger_requests(trip_id)` for the driver of a matching published future trip; the inviting driver sees the pin of an invite they sent | ≤ 20 results; not blocked either way |
 | `ride_requests` | public | the passenger and the trip's driver | — | kind `request` or `invite` |
 | `bookings`, `series_bookings` | public | the passenger and the driver | — | — |
-| `conversations`, `messages` | public | the two participants | moderators never read these tables; they read `reports.evidence` | read-only at trip + 24 h; purged at trip + 30 days unless held |
+| `conversations`, `messages` | public | the two participants | moderators have no row access to these tables: they read `reports.evidence`, and the thread attached to a report through `admin_get_report_conversation` (reason, audit, 20 an hour; B40, Wed 23 Dec 2026) | read-only at trip + 24 h; purged at trip + 30 days unless held |
 | `reports.evidence` (a column of `reports`, 02 §6.7.2) | public table, column not granted | none | `admin_get_report(report_id)` (06 §10) for any moderator, every read audited as `report.view` *(Amended Thu 17 Dec 2026, the student's decision; decisions log: any moderator, not only the assigned one; a party to the report never reads it, 06 R-11)* | frozen copy made when the report is filed |
 | `notifications` | public | recipient | — | — |
 | `notification_outbox` | private | none | the dispatcher (service) | — |

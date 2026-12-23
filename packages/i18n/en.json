@@ -93,6 +93,8 @@
   "console.audit.action.report.assign": "Report taken or released",
   "console.audit.action.report.create": "Report filed",
   "console.audit.action.report.dismiss": "Report dismissed",
+  "console.audit.action.report.conversation_view": "Conversation read",
+  "console.audit.action.moderation.remove_message": "Message removed",
   "console.audit.action.report.escalate": "Report escalated to an admin",
   "console.audit.action.report.reopen": "Report reopened",
   "console.audit.empty.report": "Nothing has been recorded on this report yet.",

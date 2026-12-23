@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(32);
+select plan(38);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -131,6 +131,21 @@ select is((select m -> 'body' from jsonb_array_elements(pg_temp.run_as('U-ACC',
 select is((select m ->> 'body' from jsonb_array_elements(pg_temp.view_('ADM', :'r1') -> 'messages') as m
   where (m ->> 'id')::bigint = :bad and (m ->> 'removed')::boolean), 'b40 rude words from the driver',
   'staff still read it, marked removed');
+
+-- The reporter's own export names the reads of their report (08 §20.10).
+select ok(exists (select 1 from jsonb_array_elements(private.export_data(pg_temp.uid('U-ACC')) -> 'staff_access') as x
+  where x ->> 'action' = 'report.conversation_view' and x ->> 'role' = 'moderator'), 'the export lists the conversation read');
+
+-- The other refusals of a removal, and an admin on an escalated report.
+select pg_temp.rep(9, 'in_review', :'c1', 'MOD') as rmine \gset
+select is(pg_temp.remove('MOD', :'rmine', :ok) ->> 'message', 'involved_party', 'never on a report one filed');
+select is(pg_temp.remove('MOD', :'r1', :ok, 'b4000000-0000-4000-8000-000000000001') ->> 'message', 'idempotency_key_reused',
+  'a request id is not reused for another message');
+insert into public.user_roles (user_id, role, granted_by, reason)
+values (pg_temp.uid('U-ACC'), 'moderator', pg_temp.uid('ADM'), 'a staff author for this test');
+select is(pg_temp.remove('MOD', :'r1', :ok) ->> 'message', 'forbidden', 'a staff member''s message is an admin''s');
+select is((select hidden_at from public.messages where id = :ok), null, 'and it stays');
+select is(pg_temp.remove('ADM', :'resc', :ok) ->> 'message_id', :'ok', 'an admin removes it, on an escalated report');
 
 -- 06 §6.5: 20 reads an hour.
 select pg_temp.view_('MOD', :'r1') from generate_series(1, 19);
