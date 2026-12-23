@@ -24,7 +24,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { tk } from '@cousj/i18n';
 import { useAppTheme } from '../theme/theme';
 import { hiddenFromAccessibility } from './state';
 
@@ -85,13 +84,6 @@ export function sheetSnapPoints({
   return [small, half, full];
 }
 
-/** What a screen reader hears as the sheet comes to rest at each height (07 §5.10). */
-const HEIGHT_WORDS = [
-  'sheet.height.peek.a11y',
-  'sheet.height.half.a11y',
-  'sheet.height.full.a11y',
-] as const;
-
 /** The sheet's surface, drawn only: the library's own is an accessible "Bottom Sheet" in English. */
 function Background({ pointerEvents, style }: BottomSheetBackgroundProps) {
   return <View pointerEvents={pointerEvents} style={style} {...hiddenFromAccessibility} />;
@@ -149,8 +141,14 @@ export function AppBottomSheet({
   useEffect(() => {
     if (said.current === index) return;
     said.current = index;
+    // What a screen reader hears as the sheet comes to rest (07 §5.10).
+    const named = { name: name ?? t('sheet.name.a11y') };
     AccessibilityInfo.announceForAccessibility(
-      t(tk(HEIGHT_WORDS[index]), { name: name ?? t('sheet.name.a11y') }),
+      index === 0
+        ? t('sheet.height.peek.a11y', named)
+        : index === 1
+          ? t('sheet.height.half.a11y', named)
+          : t('sheet.height.full.a11y', named),
     );
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
   const settle = (next: SheetIndex) => setIndex(next);
