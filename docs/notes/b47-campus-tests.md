@@ -10,6 +10,7 @@ The campus tests of design 03: T-CAMP-6, the two parts of T-CAMP-9 that are deci
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                                                                          | Recorded in full                                    |
-| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Wed 23 Dec 2026 | B47 | Decided by Claude (technical): T-CAMP-9's in-app half is tested as built (the campus by its code); whether it should read the short name is still the open question of Sat 28 Nov 2026. T-CAMP-4 is left to the holiday pull requests (B36, B44). | `evidence/perf/2026-12-23/search-plan.md`; 03 §3.20 |
+| Date            | Id  | Decision                                                                                                                                                                                                 | Recorded in full                          |
+| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Wed 23 Dec 2026 | B47 | Decided by the coordinator (design): the inbox names a campus by its code, as the S10-Inbox board draws it; 03 §3.20 and T-CAMP-9 amended. Closes the B25 question of Sat 28 Nov 2026 on the short name. | 03 §3.20, T-CAMP-9                        |
+| Wed 23 Dec 2026 | B47 | Decided by Claude (technical): T-CAMP-4 is left to the holiday pull requests (B36, B44).                                                                                                                 | `evidence/perf/2026-12-23/search-plan.md` |

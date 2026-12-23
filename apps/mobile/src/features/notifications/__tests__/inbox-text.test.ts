@@ -91,8 +91,8 @@ describe('inboxText: a sentence for every catalogue event (B34)', () => {
     expect(inboxText(t, 'moderation.warned', ctx, codes).description).toBeUndefined();
   });
 
-  // 03 §3.20 "In-app texts name the campus", T-CAMP-9, as built: the campus by its code (the S10-Inbox board; the
-  // short name waits for the student, decisions log, Sat 28 Nov 2026).
+  // 03 §3.20 "In-app texts name the campus", T-CAMP-9, the campus by its code, as the S10-Inbox
+  // board draws it.
   it.each(events.filter((event) => TRIP_EVENT.test(event)))(
     '%s names the campus and the direction (T-CAMP-9)',
     (event) => {
