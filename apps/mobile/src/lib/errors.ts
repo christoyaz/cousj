@@ -36,6 +36,7 @@ const KEYS = {
   booking_conflict: tk('errors.booking_conflict'),
   campus_in_use: tk('errors.campus_in_use'),
   confirm_early_required: tk('errors.confirm_early_required'),
+  conversation_not_attached: tk('errors.conversation_not_attached'),
   driver_attestation_required: tk('errors.driver_attestation_required'),
   duplicate_request: tk('errors.duplicate_request'),
   forbidden: tk('errors.forbidden'),
