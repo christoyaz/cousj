@@ -566,6 +566,23 @@ export {
   type SettingChange,
   type UpdateSettingsClient,
 } from './src/admin-settings.ts';
+// C07: the console's Campuses and places calls.
+export type { CampusRecord, CampusRow, GeoPoint, GeoPolygon, PlaceRow } from '@cousj/schemas';
+export {
+  adminListCampuses,
+  adminListPlaces,
+  adminSetPlaceActive,
+  adminUpsertCampus,
+  adminUpsertPlace,
+  type CampusClient,
+  type CampusFields,
+  type ListPlacesInput,
+  type PlaceFields,
+  type AdminPlaceKind,
+  type SetPlaceActiveInput,
+  type UpsertCampusInput,
+  type UpsertPlaceInput,
+} from './src/admin-campuses.ts';
 // B41: the console's Staff list.
 export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
 export {
