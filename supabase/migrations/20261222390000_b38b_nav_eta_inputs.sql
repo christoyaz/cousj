@@ -46,3 +46,5 @@ begin
       ) as x), '[]'));
 end;
 $$;
+comment on function public.get_navigation_stops(uuid) is
+  'B38, 03 §4.7: the trip''s driver reads the stops still to reach, in route order, with coordinates, for the Navigate hand-off, plus the hour''s traffic factor and the pickup dwell for the live arrival times (B38b); nothing is logged.';
