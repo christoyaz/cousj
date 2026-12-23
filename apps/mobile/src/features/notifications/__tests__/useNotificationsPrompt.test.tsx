@@ -1,6 +1,7 @@
 // The just-in-time notifications sheet's decision and answers (05 §10.2 step 2, M07 as moved by S0-78): once the
 // member has sent a first request or published a first trip, the sheet shows only while the phone has never been
-// asked (the permission is undetermined) and, after a "Not now", only once 7 days have passed. "Turn on
+// asked (iOS: undetermined; Android 13+ reads a fresh phone as denied but able to be asked, so the sheet keeps its own
+// note of having asked) and, after a "Not now", only once 7 days have passed. "Turn on
 // notifications" makes the registrar's `ask` call (channels, the phone's own prompt, then the registration);
 // "Not now" never calls it and is remembered on the phone. The phone, the store and the registrar are fakes.
 import { act, renderHook, waitFor } from '@testing-library/react-native';
@@ -64,13 +65,39 @@ describe('useNotificationsPrompt: when the sheet is due', () => {
     expect(f.getPermission).not.toHaveBeenCalled();
   });
 
-  it('stays closed when notifications are already on or were refused (M64 handles that)', async () => {
-    for (const status of ['granted', 'denied'] as const) {
-      const f = fixtures({ status, canAskAgain: false });
+  it('stays closed when notifications are already on, or the phone cannot be asked again (M64 handles that)', async () => {
+    for (const permission of [
+      { status: 'granted', canAskAgain: true },
+      { status: 'granted', canAskAgain: false },
+      { status: 'denied', canAskAgain: false },
+    ] as const) {
+      const f = fixtures(permission);
       const { result } = await mount(f);
       await waitFor(() => expect(f.getPermission).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(f.store.get).not.toHaveBeenCalled();
       expect(result.current.visible).toBe(false);
     }
+  });
+
+  it('opens on a fresh Android 13+ phone, which reads as denied but able to be asked', async () => {
+    const f = fixtures({ status: 'denied', canAskAgain: true });
+    const { result } = await mount(f);
+    await waitFor(() => expect(result.current.visible).toBe(true));
+  });
+
+  it('does not open again once Turn on asked the phone (a refusal reads like a fresh phone on Android)', async () => {
+    const f = fixtures({ status: 'denied', canAskAgain: true });
+    const first = await mount(f);
+    await waitFor(() => expect(first.result.current.visible).toBe(true));
+    await act(async () => {
+      await first.result.current.turnOn();
+    });
+    expect(f.saved.get('notif_prompt:asked')).toBe('1');
+    const second = await mount(f);
+    await waitFor(() => expect(f.getPermission).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(second.result.current.visible).toBe(false);
   });
 
   it('stays closed within 7 days of a Not now, and opens again after', async () => {
@@ -117,7 +144,8 @@ describe('useNotificationsPrompt: the answers', () => {
     expect(f.ask.mock.calls[0]?.[0]('push.channel.messages')).toBe('t:push.channel.messages');
     expect(result.current.visible).toBe(false);
     expect(result.current.busy).toBe(false);
-    expect(f.store.set).not.toHaveBeenCalled();
+    // Only the note that the phone was asked; a Not now would have stamped its own key.
+    expect([...f.saved.keys()]).toEqual(['notif_prompt:asked']);
   });
 
   it('shows the sheet as busy while the phone is being asked, and a second tap asks nothing', async () => {

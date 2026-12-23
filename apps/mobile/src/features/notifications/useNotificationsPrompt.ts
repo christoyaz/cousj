@@ -1,7 +1,10 @@
 // The just-in-time notifications question (05 §10.2 step 2; M07 as moved by S0-78, S0-95, S0-103; B25): the first
 // time a member has sent a ride request or published a trip, a sheet explains the phone's own prompt before it is
-// shown. It is due only while the phone has never been asked (the permission is undetermined; a refusal is M64's) and,
-// after a "Not now", only once NOT_NOW_DAYS have passed. "Turn on notifications" calls the registrar's `ask` (the
+// shown. It is due only while notifications are off, the phone can still be asked, and this sheet has not asked it
+// before (a refusal is M64's); after a "Not now", only once NOT_NOW_DAYS have passed. Not "undetermined" alone:
+// expo-notifications on Android 13+ reads a phone never asked as `denied` with `canAskAgain` true (its permission
+// module answers DENIED when notifications are not enabled, before UNDETERMINED), so the sheet's own note of having
+// asked (ASKED_KEY, set by Turn on) is what tells a fresh phone from one that refused once. "Turn on notifications" calls the registrar's `ask` (the
 // channels, the phone's prompt, then the registration); "Not now" never touches the phone and is remembered, as a
 // time, on the phone only (AsyncStorage). The decision is made once per mount, when `show` first turns true. A phone
 // that cannot say, or a storage that fails, keeps the sheet away rather than asking blindly: the inbox still fills.
@@ -15,6 +18,7 @@ import { appPushRegistrar, expoPushPort } from '../../lib/push-native';
 export const NOT_NOW_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOT_NOW_KEY = 'notif_prompt:not_now_at';
+const ASKED_KEY = 'notif_prompt:asked';
 
 export interface PromptStore {
   get: (key: string) => Promise<string | null>;
@@ -75,7 +79,8 @@ export function useNotificationsPrompt({
       try {
         const current = latest.current;
         const permission = await (current.port ?? expoPushPort()).getPermission();
-        if (permission.status !== 'undetermined') return;
+        if (permission.status === 'granted' || !permission.canAskAgain) return;
+        if ((await current.store.get(ASKED_KEY)) !== null) return;
         const stamp = Number(await current.store.get(NOT_NOW_KEY));
         const waited = Number.isFinite(stamp) && stamp > 0 ? current.now().getTime() - stamp : null;
         if (waited !== null && waited < NOT_NOW_DAYS * DAY_MS) return;
@@ -91,6 +96,8 @@ export function useNotificationsPrompt({
     working.current = true;
     setBusy(true);
     try {
+      // Noted before the phone is asked: a refusal on Android reads like a fresh phone, so this is the only memory.
+      await latest.current.store.set(ASKED_KEY, '1').catch(() => undefined);
       const current = latest.current.registrar ?? appPushRegistrar();
       await current.ask((key) => translate.current(key));
     } catch {
