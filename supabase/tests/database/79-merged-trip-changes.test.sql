@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(9);
+select plan(12);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -131,6 +131,21 @@ select is(pg_temp.read('U-ACC', $s$select pg_temp.seed(2, '{"home_pin_moved_m": 
     select pg_temp.seed(3, '{"home_pin_moved_m": 60}')$s$),
   '{"edit_seq": 3, "acknowledged": false, "fields": [{"name": "home_pin_moved_m", "old": null, "new": 100}]}'::jsonb,
   'a moved pin is the sum of its moves, as a distance only');
+
+-- 9. The ids are the last change's (what Keep my seat sends), the driver gets no pickup time, a block hides it all.
+select ok((select r -> 'ok' -> 'change_id' = r -> 'probe' and r -> 'probe' is not null from (
+    select pg_temp.call('U-ACC', $s$select public.get_last_trip_change('a3300000-0000-4000-8000-000000000001')$s$,
+      $p$select to_jsonb(max(c.id)) from public.trip_changes as c where c.trip_id = 'a2800000-0000-4000-8000-000000000001'$p$,
+      $s$select pg_temp.seed(2, '{"notes": [null, "Kaslik corner"]}'); select pg_temp.seed(3, '{"seats_total": [3, 4]}')$s$) as r) as x),
+  'the answer carries the last change''s id');
+select is(pg_temp.call('U-DRV', $s$select public.get_last_trip_change('a3300000-0000-4000-8000-000000000001')$s$,
+    'select null::jsonb', $s$select pg_temp.seed(2, '{"notes": [null, "Kaslik corner"]}')$s$) -> 'ok' -> 'new_pickup_eta_at',
+  'null'::jsonb, 'the driver reads no passenger pickup time');
+select is(pg_temp.call('U-ACC', $s$select public.get_last_trip_change('a3300000-0000-4000-8000-000000000001')$s$,
+    'select null::jsonb', format($s$select pg_temp.seed(2, '{"notes": [null, "Kaslik corner"]}');
+      insert into public.blocks (blocker_id, blocked_id) values (%L, %L)$s$,
+      pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC'))) ->> 'message', 'not_found',
+  'across a block the changes are not_found, for the passenger');
 
 select * from finish();
 rollback;
