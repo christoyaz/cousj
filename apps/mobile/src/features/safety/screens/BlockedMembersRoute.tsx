@@ -2,6 +2,7 @@
 // its own bar (ListPageFrame), BlockedMembersScreen fed by useBlockedMembers, Get help to M67, and a snackbar for how
 // an Unblock ended: "<name> is unblocked." (the row is gone) or "Couldn't unblock <name>. Try again." (the row stays).
 // Unblocking restores nothing, so nothing here promises it (03 `unblock_user`).
+import { tk } from '@cousj/i18n';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -68,8 +69,8 @@ export function BlockedMembersRoute() {
                 ? ''
                 : t(
                     ended.outcome === 'unblocked'
-                      ? 'profile.blocked.unblocked'
-                      : 'profile.blocked.unblock.error',
+                      ? tk('profile.blocked.unblocked')
+                      : tk('profile.blocked.unblock.error'),
                     { name: ended.name },
                   )
             }
