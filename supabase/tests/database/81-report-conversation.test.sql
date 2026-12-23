@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(38);
+select plan(40);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -151,6 +151,16 @@ select is(pg_temp.remove('ADM', :'resc', :ok) ->> 'message_id', :'ok', 'an admin
 select pg_temp.view_('MOD', :'r1') from generate_series(1, 19);
 select is(pg_temp.view_('MOD', :'r1') ->> 'message', 'rate_limited', 'the 21st read in an hour is refused');
 select ok(pg_temp.view_('ADM', :'r1') ? 'messages', 'another staff member has their own count');
+
+-- 06 §9.3: up to 500 messages, the newest, and the answer says when some are left out.
+insert into public.messages (conversation_id, sender_id, kind, body)
+select :'c1', pg_temp.uid('U-ACC'), 'text', 'b40 long thread ' || g from generate_series(1, 500) as g;
+create temp table long as select pg_temp.view_('ADM', :'r1') as v;
+select is((select jsonb_build_array(jsonb_array_length(v -> 'messages'), v -> 'truncated',
+  v -> 'messages' -> 499 ->> 'body') from long), '[500, true, "b40 long thread 500"]'::jsonb,
+  'a long thread gives its newest 500, oldest first');
+select ok(not exists (select 1 from long, jsonb_array_elements(v -> 'messages') as m where (m ->> 'id')::bigint = :bad),
+  'the older ones are left out');
 
 select * from finish();
 rollback;
