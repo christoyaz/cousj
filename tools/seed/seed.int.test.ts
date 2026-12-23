@@ -569,4 +569,39 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
       invariants: 0,
     });
   });
+
+  it('B46: the Overview shows the seed’s known report and contest counts, per campus too (06 §9.2)', () => {
+    const session = '5e550000-0000-4000-8000-000000000001';
+    // Lina, the seeded moderator, with a second factor and a sign-in made now (private.require_staff).
+    const out = seeded(`insert into private.session_sso (session_id, user_id, sso_at)
+select '${session}', user_id, now() from public.user_roles where role = 'moderator';
+select set_config('request.jwt.claims', json_build_object('sub', user_id, 'role', 'authenticated', 'aal', 'aal2',
+  'session_id', '${session}')::text, true) from public.user_roles where role = 'moderator';
+set local role authenticated;
+with every as (select public.admin_overview() as dto),
+one as (select c.code, public.admin_overview(c.id) as dto from public.campuses as c where c.active)
+select json_build_object(
+  'reports', (select (dto -> 'reports') - 'oldest_open_at' from every),
+  'contests', (select dto -> 'contests' from every),
+  'reports_by_campus', (select json_object_agg(code, dto -> 'reports' -> 'queue_total') from one
+                        where dto -> 'reports' ->> 'queue_total' <> '0'),
+  'contests_by_campus', (select json_object_agg(code, dto -> 'contests' -> 'open') from one
+                         where dto -> 'contests' ->> 'open' <> '0'),
+  'campuses', (select jsonb_array_length(dto -> 'campuses') from every),
+  'rows_differing', (select count(*) from one where not (select dto -> 'campuses' from every) @> (one.dto -> 'campuses')))`);
+    expect(out).toEqual({
+      reports: {
+        open_unassigned: 1,
+        assigned_to_me: 2,
+        escalated: 0,
+        queue_total: 3,
+        overdue: 0,
+      },
+      contests: { open: 1, overdue: 0 },
+      reports_by_campus: { CFDSS: 1, CIS: 1, CST: 1 },
+      contests_by_campus: { CFDSS: 1 },
+      campuses: 9,
+      rows_differing: 0,
+    });
+  });
 });
