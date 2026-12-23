@@ -268,12 +268,12 @@ describe('the api site (01 §7.2)', () => {
 describe('the console site (06 §6.2)', () => {
   const console = site(code(caddyfile), 'console');
 
-  it('imports the shared site body with the API origin as its one argument (B18b part 3)', () => {
+  it('imports the shared site body with the API and tiles origins as its arguments (B18b part 3; S0-138)', () => {
     // One body for staging, production and the local prod-like run, so their headers never drift.
     expect(console).toMatch(
-      /^\s*import sites\/console\.caddy https:\/\/api\.\{\$PUBLIC_BASE_DOMAIN\}$/m,
+      /^\s*import sites\/console\.caddy https:\/\/api\.\{\$PUBLIC_BASE_DOMAIN\} https:\/\/tiles\.\{\$PUBLIC_BASE_DOMAIN\}$/m,
     );
-    expect(code(read('infra/caddy/sites/console.caddy'))).not.toMatch(/\{args\[[1-9]/);
+    expect(code(read('infra/caddy/sites/console.caddy'))).not.toMatch(/\{args\[[2-9]/);
   });
 
   it('adds nothing of its own but the access log: no second header, root or file server', () => {
