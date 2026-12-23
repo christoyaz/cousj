@@ -19,7 +19,8 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- Active member.
+- An active campus and a point inside Lebanon, 1 to 100 km from it.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +28,18 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Main flow (M11, M22, M23; `apps/mobile/src/features/find/`):
+
+1. On "Where to?" the passenger picks direction, campus, point (recent campuses and places are offered), day and time (arrive by, or leave at).
+2. `search_trips` returns ranked trips, each with the driver's full name and Verified mark, seats left, the route with booked passengers' areas cut out, and the series weekdays.
+3. Opening a result shows the trip page from the result's data (FS-07), with the weekdays of a repeating trip on the driver card. Any signed-in member who finds the trip can see them.
+
+Alternative flows:
+
+- No result: the passenger can post a request for this need (FS-08).
+- The trip cannot be read later: "no longer available".
+
+Not built: the `search-trips` Edge Function and the second ranking pass with real detours. The detour shown is an estimate from the straight-line distance to the route.
 
 <!-- /hand:flows -->
 
@@ -35,7 +47,30 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+A trip matches when all hold (`public.search_trips`):
+
+- status `scheduled`, departure more than `request.expiry_before_departure` away;
+- same campus and direction;
+- latest arrival (to campus) or departure (from campus) within the time window;
+- a free seat, a route line passing within the corridor of the point;
+- not the caller's own trip, driver active and not blocked, no pending or accepted request by the caller.
+
+Order: estimated detour, then time difference, then departure.
+
+| `app_settings` key | Default |
+| --- | --- |
+| `match.time_window_min` | 30 min |
+| `match.corridor_radius_m` | 3000 m |
+| `match.max_results` | 20 |
+| `request.expiry_before_departure` | 15 min |
+| `trip.local_time_window` | 05:00 to 22:59 |
+| `trip.pin_distance_km` | 1 to 100 |
+| `visibility.stops_before_acceptance` | `area` |
+| `visibility.departure_pin_before_acceptance` | `exact` |
+| `limits.search_per_10min` | 60 |
+| `limits.search_per_day` | 400 |
+
+`match.max_detour_s` (1200), `match.detour_bucket_s` (120) and `match.refine_top_n` (10) exist but `search_trips` does not use the last two or apply the detour maximum. `limits.search_flag_per_day` (listed on this card) does not exist in the migrations.
 
 <!-- /hand:rules -->
 
@@ -43,7 +78,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+A search stores nothing and has no state of its own. A trip is searchable only while `scheduled` (FS-04).
 
 <!-- /hand:states -->
 
@@ -59,6 +94,15 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `invalid_input` | direction, point, time outside the window, limit outside 1 to 20 |
+| `pin_out_of_area` | point not allowed |
+| `horizon_exceeded` | a past time, or beyond the horizon |
+| `not_found` | unknown campus |
+| `rate_limited` | over the 10-minute or daily search limit |
+| `account_inactive` | caller not active |
+
+Sources: `supabase/migrations/20261128180000_b30_search_trips.sql` and later replacements; test `supabase/tests/database/21-search-trips.test.sql`.
 
 <!-- /hand:errors -->

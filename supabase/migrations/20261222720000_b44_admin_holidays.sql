@@ -64,6 +64,7 @@ as $$
     "place.update": {"fields": ["name", "locality", "district", "moved_m"], "reason": true},
     "place.activate": {"fields": ["active"], "reason": true},
     "place.deactivate": {"fields": ["active"], "reason": true},
+    "account.deletion_requested": {"fields": ["trips_cancelled", "seats_cancelled", "requests_cancelled"], "reason": false},
     "calendar.create": {"fields": ["local_date", "campus", "name", "kind", "confirmed", "source_url", "note"],
       "reason": true},
     "calendar.update": {"fields": ["name", "kind", "confirmed", "source_url", "note"], "reason": true},
@@ -312,7 +313,7 @@ begin
   if p_holiday ? 'source_url' then
     if jsonb_typeof(p_holiday -> 'source_url') = 'null' then
       v_row.source_url := null;
-    elsif jsonb_typeof(p_holiday -> 'source_url') <> 'string' or (p_holiday ->> 'source_url') !~ '^https?://[^[:space:]]+$'
+    elsif jsonb_typeof(p_holiday -> 'source_url') <> 'string' or (p_holiday ->> 'source_url') !~ '^https://[^[:space:]]+$'
        or not private.is_clean_text(p_holiday ->> 'source_url', 500) then
       perform private.invalid_input('source_url', 'https_url');
     else

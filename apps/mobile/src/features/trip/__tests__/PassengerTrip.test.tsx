@@ -21,6 +21,15 @@ jest.mock('../../../lib/supabase', () => ({
   }),
 }));
 
+// The notifications sheet is the push lane's (its own suites prove when it opens); here only when this page asks.
+const mockPrompt = jest.fn<undefined, [{ show: boolean; context: string; name?: string }]>();
+jest.mock('../../notifications/NotificationsPromptHost', () => ({
+  NotificationsPromptHost: (props: { show: boolean; context: string; name?: string }) => {
+    mockPrompt(props);
+    return null;
+  },
+}));
+
 const mockRequest = jest.fn<Promise<unknown>, [unknown]>();
 const mockWithdraw = jest.fn<Promise<unknown>, [string]>();
 jest.mock('../request-mutations', () => ({
@@ -184,6 +193,27 @@ describe('PassengerTrip (M26, a passenger)', () => {
       [{ tripId: TRIP, pickup: PLACE, note: 'By the pharmacy.' }],
     ]);
     expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sent request asks the notifications question, naming the driver; a refused one does not', async () => {
+    searched();
+    mockPrompt.mockClear();
+    mockRequest.mockResolvedValueOnce({ ok: false, error: { code: 'trip_full', params: {} } });
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(mockPrompt).toHaveBeenLastCalledWith(expect.objectContaining({ show: false }));
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    await screen.findByText('No seats left on this trip.');
+    expect(mockPrompt).toHaveBeenLastCalledWith(expect.objectContaining({ show: false }));
+    mockRequest.mockResolvedValueOnce({ ok: true, requestId: REQUEST });
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(mockPrompt).toHaveBeenLastCalledWith({
+      show: true,
+      context: 'request',
+      name: 'Maya Khoury',
+    });
   });
 
   it("a prospect: a refused request shows the server's sentence in the sheet and nothing is read again", async () => {

@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(61);
+select plan(62);
 set local search_path = "$user", public, extensions;
 -- The fixtures below are written by hand as the owner, past the triggers; the calls run with them on again.
 set local session_replication_role = replica;
@@ -94,6 +94,8 @@ select is(pg_temp.why(pg_temp.save(pg_temp.day(5, '{"kind": "strike"}'))), 'inva
 select is(pg_temp.why(pg_temp.save(pg_temp.day(5, '{"name": "ab"}'))), 'invalid_input:name:text_3_to_120', 'a name of 3 to 120');
 select is(pg_temp.why(pg_temp.save(pg_temp.day(5, '{"source_url": "javascript:alert(1)"}'))), 'invalid_input:source_url:https_url',
   'a source is a web address');
+select is(pg_temp.why(pg_temp.save(pg_temp.day(5, '{"source_url": "http://example.test/cal.pdf"}'))), 'invalid_input:source_url:https_url',
+  'a source is https only (06 R-6)');
 select is(pg_temp.save(pg_temp.day(5, jsonb_build_object('campus_id', gen_random_uuid()))) ->> 'message', 'not_found',
   'an unknown campus is not_found');
 select is(pg_temp.save(pg_temp.day(5), false, false, 'short') ->> 'message', 'reason_required', 'a save needs a reason');
