@@ -1,4 +1,4 @@
--- B50 (design 08 V-10 and §14.2; 06 §9.12): the search monitoring flag. A member whose searches in one Beirut day pass
+-- B50 (design 08 V-10, §14.2 and A09): the search monitoring flag. A member whose searches in one Beirut day pass
 -- limits.search_flag_per_day (default 150, under the hard cap of 400) is listed for a moderator to look at.
 -- Counts only. search_trips and search_passenger_requests already count their calls in the daily rate-limit counters
 -- (private.rate_limit_counters: the action, the member, the day and the hits, nothing about what was searched), so the
@@ -11,7 +11,7 @@
 -- Forward-only.
 
 insert into public.app_settings (key, value, value_schema, visibility, editable, setting_group, phase, description_key)
-values ('limits.search_flag_per_day', '150', '{"type":"integer","minimum":1}', 'staff', true, 'limits', 'Core',
+values ('limits.search_flag_per_day', '150', '{"type":"integer","minimum":1,"maximum":1000000}', 'staff', true, 'limits', 'Core',
   'settings.limits.search_flag_per_day.help');
 
 create function public.admin_list_search_flags(p_day date default null) returns jsonb

@@ -1,4 +1,4 @@
--- B50 (design 08 V-10, §14.2; 06 §9.12): public.admin_list_search_flags(p_day), the members whose searches in one Beirut day
+-- B50 (design 08 V-10, §14.2): public.admin_list_search_flags(p_day), the members whose searches in one Beirut day
 -- passed limits.search_flag_per_day (default 150). Counts only: the list reads the daily rate-limit counters, which hold no
 -- search text, place or coordinate. Who may execute it is the generated matrix (supabase/tests/rpc/admin_list_search_flags);
 -- this file proves what it returns. Fictitious personas; everything rolls back.
