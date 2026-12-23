@@ -2266,6 +2266,17 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
     expect(steps[run]).not.toHaveProperty('continue-on-error');
   });
 
+  // B46: the seeded sign-in spec (apps/console/e2e-stack).
+  it('loads the demo seed and runs the seeded spec after it, as a step that can fail the job', () => {
+    const seeded = at((step) => (step.run ?? '').includes('playwright.stack.config.ts'));
+    expect(seeded).toBeGreaterThan(run);
+    expect(steps[seeded]?.run).toBe(
+      'pnpm demo:reset --target local\npnpm e2e:console -- --config playwright.stack.config.ts\n',
+    );
+    expect(steps[seeded]).not.toHaveProperty('if');
+    expect(steps[seeded]).not.toHaveProperty('continue-on-error');
+  });
+
   it('runs Chromium on a pull request and a merge group, and all three browsers on the nightly', () => {
     expect(steps[run]?.env).toEqual({ CONSOLE_E2E_BROWSERS: BROWSERS });
     expect(steps[install]?.env).toEqual({ CONSOLE_E2E_BROWSERS: BROWSERS });
