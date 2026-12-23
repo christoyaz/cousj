@@ -8,14 +8,19 @@ interface Fake extends Machine {
 }
 
 /** A database that behaves as a restored one: the planted row comes back with the restore, the job removes it. */
-function fake(options: { fail?: string; answers?: Record<string, string> } = {}): Fake {
+function fake(
+  options: { fail?: string; status?: number; answers?: Record<string, string> } = {},
+): Fake {
   const log: string[] = [];
   let planted = 0;
   let atBackup = 0;
+  let audit = 0;
   const answer = (sql: string): string => {
     for (const [needle, value] of Object.entries(options.answers ?? {})) {
       if (sql.includes(needle)) return value;
     }
+    if (sql.includes('private.audit(')) audit += 2;
+    if (sql.includes('from private.audit_log')) return String(audit);
     if (sql.includes('insert into private.rate_limit_counters')) planted = 1;
     else if (sql.includes('delete from private.rate_limit_counters')) planted = 0;
     if (sql.includes('job_privacy_retention')) planted = 0;
@@ -35,7 +40,7 @@ function fake(options: { fail?: string; answers?: Record<string, string> } = {})
       log.push([name, ...args].join(' '));
       if (name === 'backup.sh') atBackup = planted;
       if (name === 'restore.sh') planted = atBackup;
-      return options.fail === name ? 1 : 0;
+      return options.fail === name ? (options.status ?? 1) : 0;
     },
     restart: () => {
       log.push('restart');
@@ -80,6 +85,20 @@ describe('the local restore drill', () => {
     expect(lines.some((line) => line.startsWith('FAIL') && line.includes(named))).toBe(true);
   });
 
+  it('does not count an empty audit log as a chain that holds', () => {
+    const machine = fake({ answers: { 'from private.audit_log': '0' } });
+    const { ok, lines } = drill(machine);
+    expect(ok).toBe(false);
+    expect(lines.some((line) => line.startsWith('FAIL') && line.includes('audit'))).toBe(true);
+  });
+
+  it.each(['backup.sh', 'restore-drill.sh', 'restore.sh'])('stops at an interrupted %s', (name) => {
+    const machine = fake({ fail: name, status: 130 });
+    expect(drill(machine).ok).toBe(false);
+    expect(machine.log.at(-1)).toBe('restart');
+    expect(machine.log.at(-2)?.startsWith(name)).toBe(true);
+  });
+
   it.each(['backup.sh', 'restore.sh'])(
     'stops at a failed %s and still starts the services again',
     (name) => {
@@ -99,12 +118,26 @@ describe('the local restore drill', () => {
 });
 
 describe('who may run it', () => {
-  it("needs the word that says the local database is replaced, a Linux machine and this machine's Docker", () => {
-    expect(refusal(['--replace-local-database'], {}, 'linux')).toBeNull();
-    expect(refusal([], {}, 'linux')).toContain('--replace-local-database');
-    expect(refusal(['--replace-local-database'], {}, 'win32')).toContain('Linux');
-    expect(refusal(['--replace-local-database'], { DOCKER_HOST: 'tcp://x:1' }, 'linux')).toContain(
-      'DOCKER_HOST',
-    );
+  const socket = 'unix:///var/run/docker.sock';
+  const ask = (
+    argv = ['--replace-local-database'],
+    env = {},
+    platform = 'linux',
+    uid = 0,
+    endpoint = socket,
+  ) => refusal({ argv, env, platform, uid, endpoint });
+
+  it('needs the word that says the local database is replaced, a Linux machine and root', () => {
+    expect(ask()).toBeNull();
+    expect(ask([])).toContain('--replace-local-database');
+    expect(ask(undefined, {}, 'win32')).toContain('Linux');
+    expect(ask(undefined, {}, 'linux', 1000)).toContain('root');
+  });
+
+  it('runs only against this machine’s Docker, however another one was chosen', () => {
+    expect(ask(undefined, { DOCKER_HOST: 'tcp://x:1' })).toContain('DOCKER_HOST');
+    expect(ask(undefined, {}, 'linux', 0, 'tcp://staging:2376')).toContain('tcp://staging:2376');
+    expect(ask(undefined, {}, 'linux', 0, 'ssh://root@staging')).toContain('ssh://');
+    expect(ask(undefined, {}, 'linux', 0, '')).toContain('local Docker socket');
   });
 });
