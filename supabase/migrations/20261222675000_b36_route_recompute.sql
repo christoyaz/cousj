@@ -17,7 +17,7 @@
 --     distance, duration, planned arrival, each pending stop's time and legs, route_status (ready, or estimated for a
 --     straight-line quote), the dataset version and route_version + 1; promised_at, edit_seq and the passengers'
 --     free-cancel dates stay as they were. It answers {applied, route_version} or {applied: false, reason}.
--- Its version sorts after every migration on main or queued (ledger: 20261222675000).
+-- Its version (ledger: 20261222675000) sorts after 670000 and before PR 693 at 740000.
 
 create function private.store_trip_quote(p_quote jsonb, p_mode text, p_states text[]) returns jsonb
 language plpgsql volatile security definer set search_path = ''
