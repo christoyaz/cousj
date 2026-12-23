@@ -11,7 +11,7 @@ import { STAFF_CALL_TIMEOUT_MS, AuthContext } from '../auth/AuthProvider';
 import { fakeAuth } from '../auth/test-auth';
 import { PublicConfigGate } from '../boot/PublicConfigGate';
 import { consoleI18n } from '../i18n';
-import { SignOut } from './SignOut';
+import { endSessionUrl, SignOut } from './SignOut';
 
 const t = consoleI18n.t.bind(consoleI18n);
 const CONFIG: PublicConfig = {
@@ -21,6 +21,7 @@ const CONFIG: PublicConfig = {
   supportEmail: null,
 };
 const KEYCLOAK = 'https://idp.example.test/logout';
+const KEYCLOAK_BACK = `${KEYCLOAK}?post_logout_redirect_uri=${encodeURIComponent(`${window.location.origin}/login`)}&client_id=cousj-supabase`;
 
 function Where() {
   const { pathname, search } = useLocation();
@@ -86,7 +87,7 @@ describe('Sign out in the top bar', () => {
       return Promise.resolve();
     });
     expect(end).toHaveBeenCalledWith('signed_out');
-    expect(assign).toHaveBeenCalledWith(KEYCLOAK);
+    expect(assign).toHaveBeenCalledWith(KEYCLOAK_BACK);
   });
 
   it('uses the URL of the provider the public config names', async () => {
@@ -99,7 +100,9 @@ describe('Sign out in the top bar', () => {
       fireEvent.click(button);
       return Promise.resolve();
     });
-    expect(assign).toHaveBeenCalledWith('https://azure.example.test/x');
+    expect(assign).toHaveBeenCalledWith(
+      `https://azure.example.test/x?post_logout_redirect_uri=${encodeURIComponent(`${window.location.origin}/login`)}`,
+    );
   });
 
   it('goes to /login with reason=signed_out when no URL is configured', async () => {
@@ -123,7 +126,7 @@ describe('Sign out in the top bar', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(STAFF_CALL_TIMEOUT_MS);
     });
-    expect(assign).toHaveBeenCalledWith(KEYCLOAK);
+    expect(assign).toHaveBeenCalledWith(KEYCLOAK_BACK);
   });
 
   it('ignores a second click while it is leaving', async () => {
@@ -134,5 +137,37 @@ describe('Sign out in the top bar', () => {
       return Promise.resolve();
     });
     expect(end).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the end-session address', () => {
+  it('asks Keycloak to come back to /login as the console client', () => {
+    expect(
+      endSessionUrl('https://idp.example.test/logout', 'keycloak', 'https://console.example.test'),
+    ).toBe(
+      'https://idp.example.test/logout?post_logout_redirect_uri=https%3A%2F%2Fconsole.example.test%2Flogin&client_id=cousj-supabase',
+    );
+  });
+
+  it('asks Azure to come back to /login, with no client', () => {
+    expect(
+      endSessionUrl('https://login.example.test/x/logout', 'azure', 'https://console.example.test'),
+    ).toBe(
+      'https://login.example.test/x/logout?post_logout_redirect_uri=https%3A%2F%2Fconsole.example.test%2Flogin',
+    );
+  });
+
+  it('keeps what the configured address already carries and sets its own two names once', () => {
+    const url = new URL(
+      endSessionUrl(
+        'https://idp.example.test/logout?post_logout_redirect_uri=https://evil.test&a=1',
+        'keycloak',
+        'https://console.example.test',
+      ),
+    );
+    expect(url.searchParams.getAll('post_logout_redirect_uri')).toEqual([
+      'https://console.example.test/login',
+    ]);
+    expect(url.searchParams.get('a')).toBe('1');
   });
 });

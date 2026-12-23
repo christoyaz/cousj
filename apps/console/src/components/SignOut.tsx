@@ -11,6 +11,25 @@ import { usePublicConfig } from '../boot/PublicConfigGate';
 import type { Config } from '../config';
 import { Button } from './ui/Button';
 
+/** The Keycloak client the console signs in through (GoTrue's: design 06 §4.4, infra/keycloak/realm-usj-dev.json). */
+const KEYCLOAK_CLIENT_ID = 'cousj-supabase';
+
+/**
+ * The IdP's end-session address with what it needs to send the browser back (06 §4.4): `post_logout_redirect_uri` is
+ * this console's /login, so the next person at a shared PC meets the sign-in page; Keycloak also wants the client.
+ * No `id_token_hint`: the console holds no IdP token (§4.3), so the IdP may ask for a confirmation first.
+ */
+export function endSessionUrl(
+  base: string,
+  provider: 'keycloak' | 'azure',
+  origin: string,
+): string {
+  const url = new URL(base);
+  url.searchParams.set('post_logout_redirect_uri', `${origin}/login`);
+  if (provider === 'keycloak') url.searchParams.set('client_id', KEYCLOAK_CLIENT_ID);
+  return url.toString();
+}
+
 export function SignOut({ idpEndSessionUrls }: { idpEndSessionUrls: Config['idpEndSessionUrls'] }) {
   const { t } = useTranslation();
   const { staff, endLocal } = useAuth();
@@ -31,7 +50,7 @@ export function SignOut({ idpEndSessionUrls }: { idpEndSessionUrls: Config['idpE
     if (url === undefined) {
       void navigate('/login?reason=signed_out', { replace: true });
     } else {
-      window.location.assign(url);
+      window.location.assign(endSessionUrl(url, provider, window.location.origin));
     }
   }
 

@@ -113,11 +113,17 @@ async function serveAuth(page: Page): Promise<void> {
     'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? '*',
     'access-control-allow-methods': 'POST, OPTIONS',
   });
+  // A page that sends the browser back at once: Playwright's WebKit cannot fulfil a 3xx status.
   await page.route('**/auth/v1/authorize**', async (route: Route) => {
     const back = new URL(route.request().url()).searchParams.get('redirect_to') ?? '/';
     const location = new URL(back);
     location.searchParams.set('code', 'stand-in-code');
-    await route.fulfill({ status: 302, headers: { location: location.toString() } });
+    const target = location.toString().replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: `<!doctype html><meta http-equiv="refresh" content="0;url=${target}">`,
+    });
   });
   await page.route('**/auth/v1/token**', async (route: Route) => {
     const request = route.request();

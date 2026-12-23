@@ -2,7 +2,9 @@
 // server (`startedAt`). A member with no session goes to /login, carrying the reason the last one ended (held by the
 // AuthProvider, so it survives whichever redirect wins when the timers end a session); one who still owes the second
 // factor goes to /mfa. While a session is running the guard mounts the one set of session timers, and ends the session
-// as expired when the server refuses any read or write with reauth_required (the sign-in is older than 8 hours).
+// as expired when the server refuses a read with reauth_required (require_staff: the SSO sign-in is older than 8 hours).
+// A write refused with the same code is the step-up refusal (a ban or a setting without a sign-in under ten minutes
+// old, 08 §5.9): that page keeps its dialog and says so, so writes are not watched.
 // The guard is only the page's door: the server decides every call (08 §5).
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
@@ -10,7 +12,7 @@ import { Navigate } from 'react-router';
 import { useAuth } from './AuthProvider';
 import { SessionTimers } from './SessionTimers';
 
-/** True for an error that carries the server's `reauth_required` code (a ReadFailure or any typed failure). */
+/** True for an error that carries the server's `reauth_required` code (a ReadFailure). */
 function isReauth(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -33,13 +35,7 @@ export function RequireStaff({ children }: { children: ReactNode }) {
     const stopQueries = queries.getQueryCache().subscribe((event) => {
       if (event.type === 'updated' && event.action.type === 'error') check(event.action.error);
     });
-    const stopMutations = queries.getMutationCache().subscribe((event) => {
-      if (event.type === 'updated' && event.action.type === 'error') check(event.action.error);
-    });
-    return () => {
-      stopQueries();
-      stopMutations();
-    };
+    return stopQueries;
   }, [running, queries, endLocal]);
 
   if (running) {

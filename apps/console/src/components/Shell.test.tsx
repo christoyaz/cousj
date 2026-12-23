@@ -269,7 +269,7 @@ describe('the console shell (design 06 §8.1)', () => {
     expect(await within(nav).findByRole('link', { name: 'Reports 3 waiting' })).toBeTruthy();
   });
 
-  it('has Sign out in the top bar and the one set of session timers behind the guard', async () => {
+  it('has the staff member’s Sign out button in the top bar', async () => {
     await renderAt('/wallet');
     const bar = screen.getByRole('banner');
     expect(within(bar).getByRole('button', { name: 'Sign out' })).toBeTruthy();

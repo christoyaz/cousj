@@ -93,7 +93,7 @@ describe('the route guard', () => {
     });
   });
 
-  it('ends the session as expired when a write is refused with reauth_required', async () => {
+  it('keeps the session when a write is refused with reauth_required (the step-up refusal)', async () => {
     const { auth, queries } = mount({ staff: STAFF, startedAt: STARTED });
     await act(async () => {
       await queries
@@ -102,9 +102,7 @@ describe('the route guard', () => {
         .execute(undefined)
         .catch(() => undefined);
     });
-    await waitFor(() => {
-      expect(auth.endLocal).toHaveBeenCalledWith('expired');
-    });
+    expect(auth.endLocal).not.toHaveBeenCalled();
   });
 
   it('does not end the session for any other refusal', async () => {

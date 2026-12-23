@@ -125,6 +125,8 @@ export function AuthProvider({
     const { data } = client.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         generation.current += 1;
+        // Another tab, or a refresh that failed: the cache holds the member's data too.
+        queryClient.clear();
         setStaff(null);
         setStartedAt(null);
       }
@@ -132,7 +134,7 @@ export function AuthProvider({
     return () => {
       data.subscription.unsubscribe();
     };
-  }, [client]);
+  }, [client, queryClient]);
 
   const signIn = useCallback(
     async (provider: SignInProvider) => {
