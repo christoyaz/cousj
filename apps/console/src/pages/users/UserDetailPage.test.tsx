@@ -389,3 +389,26 @@ describe('UserDetailPage', () => {
     });
   });
 });
+
+describe('UserDetailPage audit trail (B20)', () => {
+  it("shows the member's own trail", async () => {
+    const { calls } = setup((call) =>
+      call.name === 'admin_entity_audit'
+        ? ok([
+            {
+              action: 'role.grant',
+              at: '2026-12-18T08:00:00+00:00',
+              actor: { user_id: ID, display_name: 'Joseph Chahine' },
+              diff: {},
+              reason: 'Moderation duty for the demo.',
+            },
+          ])
+        : ok(detail),
+    );
+    const trail = await block('Audit trail');
+    expect(await within(trail).findByText('Staff role granted')).toBeTruthy();
+    expect(calls.filter((c) => c.name === 'admin_entity_audit')).toEqual([
+      { name: 'admin_entity_audit', args: { p_entity: 'user', p_entity_id: ID } },
+    ]);
+  });
+});
