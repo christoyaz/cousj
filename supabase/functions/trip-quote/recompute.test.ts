@@ -4,6 +4,8 @@
 // pickup earlier (DL-2). The stored shape is svc.store_recompute_quote's: the requester is the trip's driver.
 import assert from 'node:assert/strict';
 import type { Osrm } from '../_shared/osrm.ts';
+import { fallbackLeg } from '../_shared/geo.ts';
+import { editQuote } from './edit.ts';
 import { context, downOsrm, legOsrm, STOP, TRIP, ME } from './edit-fixtures.ts';
 import { readRecomputeContext, recomputeQuote, type RecomputeContext } from './recompute.ts';
 
@@ -151,5 +153,74 @@ Deno.test(
     assert.throws(bad({ route_status: 'ready_or_not' }));
     assert.throws(bad({ route_status: undefined }));
     assert.throws(bad({ stops: [] }));
+  },
+);
+
+// The stored legs of a stop that follows a removed one start at the removed stop (private.release_booking only marks the
+// stop removed, so the live seqs have a gap): they are not the leg of the live route, and neither is the old total.
+const GAP = (): RecomputeContext => {
+  const c = ctx();
+  return {
+    ...c,
+    stops: [
+      c.stops[0]!,
+      { ...c.stops[1]!, seq: 2, leg_distance_m: 8_000, leg_duration_s: 800 }, // the pickup left of a removed one
+      { ...c.stops[2]!, seq: 3, leg_distance_m: 2_000, leg_duration_s: 200 }, // the campus, 2 km after the removed pickup
+    ],
+  };
+};
+
+Deno.test(
+  'OSRM down after a stop was removed: a leg that follows the gap is the straight line (04 §3.7), not the stored one',
+  async () => {
+    const g = GAP();
+    const { stored } = await recomputeQuote(g, downOsrm);
+    const legs = (stored.stops as { leg_distance_m?: number; leg_duration_s?: number }[]).slice(1);
+    const first = fallbackLeg(g.stops[0]!.point, g.stops[1]!.point);
+    // seq 0 to 2 has a gap (the removed stop was 1): a straight line; 2 to 3 is contiguous: its stored leg.
+    assert.deepEqual(
+      [legs[0]!.leg_distance_m, legs[0]!.leg_duration_s],
+      [first.distanceM, first.durationS],
+    );
+    assert.deepEqual(
+      [legs[1]!.leg_distance_m, legs[1]!.leg_duration_s],
+      [2_000, 200],
+      'a contiguous leg keeps its stored value',
+    );
+    assert.equal(stored.distance_m, first.distanceM + 2_000);
+  },
+);
+
+Deno.test('OSRM down, the gap just before the campus: that leg is the straight line', async () => {
+  const g = ctx();
+  const gapped: RecomputeContext = {
+    ...g,
+    stops: [
+      g.stops[0]!,
+      g.stops[1]!,
+      { ...g.stops[2]!, seq: 3, leg_distance_m: 2_000, leg_duration_s: 200 },
+    ],
+  };
+  const { stored } = await recomputeQuote(gapped, downOsrm);
+  const last = fallbackLeg(gapped.stops[1]!.point, gapped.stops[2]!.point);
+  const legs = stored.stops as { leg_distance_m?: number; leg_duration_s?: number }[];
+  assert.deepEqual([legs[1]!.leg_distance_m, legs[1]!.leg_duration_s], [8_000, 800]);
+  assert.deepEqual(
+    [legs[2]!.leg_distance_m, legs[2]!.leg_duration_s],
+    [last.distanceM, last.durationS],
+  );
+  assert.equal(stored.distance_m, 8_000 + last.distanceM);
+  assert.equal(stored.duration_s, 800 + last.durationS);
+});
+
+Deno.test(
+  'with OSRM up the gap changes nothing, and a member edit keeps its stored legs as before',
+  async () => {
+    const gapped = GAP();
+    const up = await recomputeQuote(gapped, legOsrm);
+    assert.equal(up.stored.provider, 'osrm');
+    const edited = await editQuote(gapped, new Date('2026-10-06T04:00:00Z'), downOsrm, ME);
+    const legs = edited.stored.stops as { leg_distance_m?: number }[];
+    assert.equal(legs[2]!.leg_distance_m, 2_000, 'edit mode is unchanged');
   },
 );
