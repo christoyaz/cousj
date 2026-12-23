@@ -75,8 +75,9 @@ export async function editQuote(
     estimated = true;
     line = points;
     legs = stops.slice(1).map((x, k): Leg => {
-      // private.release_booking only marks a removed stop, so the live seqs may have a gap: the leg after it was
-      // measured from the removed stop, not from the live one before it, so it is the straight line (04 §3.7).
+      // private.release_booking only marks a removed stop, so the live seqs may have a gap: the leg after it may have
+      // been measured from the removed stop, not from the live one before it, so it is not trusted: the straight line
+      // (04 §3.7). A committed edit keeps the gap but rewrites the legs, so this can undo a good leg while OSRM is down.
       const measured = x.seq === stops[k]!.seq + 1;
       if (measured && x.leg_distance_m !== null && x.leg_duration_s !== null)
         return { distanceM: x.leg_distance_m, durationS: x.leg_duration_s };

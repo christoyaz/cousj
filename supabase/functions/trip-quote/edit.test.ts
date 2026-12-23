@@ -284,3 +284,15 @@ Deno.test('with OSRM up a gap changes nothing', async () => {
   assert.equal(withGap.stored.distance_m, without.stored.distance_m);
   assert.equal(withGap.stored.provider, 'osrm');
 });
+
+Deno.test(
+  'OSRM down, the gap right after the origin: that leg is the line, the next keeps its stored value',
+  async () => {
+    const fixture = context().stops;
+    const gap = fixture.map((s) => (s.seq === 0 ? s : { ...s, seq: s.seq + 1 }));
+    const { stored } = await quote({ stops: gap }, EARLIER, downOsrm);
+    const legs = stored.stops as { leg_distance_m?: number }[];
+    const line = fallbackLeg(fixture[0]!.point, fixture[1]!.point);
+    assert.deepEqual([legs[1]!.leg_distance_m, legs[2]!.leg_distance_m], [line.distanceM, 8_000]);
+  },
+);
