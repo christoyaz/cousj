@@ -17,6 +17,8 @@ test('an admin grants a role after typing GRANT, then revokes it', async ({ page
   await page.goto('/staff');
   const table = page.getByRole('table', { name: t('caption') });
   await expect(table.getByRole('row')).toHaveCount(3); // the header, Lina and Omar
+  const omar = table.getByRole('row').filter({ hasText: OMAR.display_name });
+  await expect(omar.getByRole('cell').last()).toHaveText(t('mfa.yes'));
   await expectAccessible(page);
 
   const grant = page.getByRole('region', { name: t('grant.title') });
@@ -73,7 +75,7 @@ test('a refused revoke keeps the dialog, its reason and the role', async ({ page
   const reason = dialog.getByRole('textbox', { name: en('console.reason.label') });
   await reason.fill(REASON);
   await dialog.getByRole('button', { name: t('revoke.confirm') }).click();
-  await expect(dialog.getByRole('alert')).toContainText(en('errors.self_action_forbidden'));
+  await expect(dialog.getByRole('alert')).toContainText(en('errors.last_admin'));
   await expect(reason).toHaveValue(REASON);
   expect(api.roles(LINA.user_id)).toEqual(['admin']);
   expect(api.roles(OMAR.user_id)).toEqual(['moderator']);

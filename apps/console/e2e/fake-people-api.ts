@@ -140,14 +140,19 @@ export async function fakePeopleApi(
         if (!admin) return refuse('forbidden', 403);
         const member = find(args['p_user_id']);
         const role = String(args['p_role']);
-        if (member === undefined) return refuse('not_found', 404);
-        if (member.user_id === LINA.user_id) return refuse('self_action_forbidden', 403);
         if (name === 'admin_grant_role') {
+          if (member === undefined) return refuse('not_found', 404);
+          if (member.user_id === LINA.user_id) return refuse('self_action_forbidden', 403);
           if (member.roles.includes(role)) return refuse('already_has_role', 409);
           member.roles.push(role);
           return ok({ user_id: member.user_id, role, granted_at: AT });
         }
-        if (!member.roles.includes(role)) return refuse('invalid_state', 409);
+        // The server's order for a revoke: the role is held, then the last admin, then oneself.
+        if (member === undefined || !member.roles.includes(role))
+          return refuse('invalid_state', 409);
+        if (role === 'admin' && members.filter((m) => m.roles.includes('admin')).length === 1)
+          return refuse('last_admin', 409);
+        if (member.user_id === LINA.user_id) return refuse('self_action_forbidden', 403);
         member.roles = member.roles.filter((held) => held !== role);
         return ok({ user_id: member.user_id, role });
       }

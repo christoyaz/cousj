@@ -39,7 +39,17 @@ test('a moderator finds a member by name and reads their page, without the e-mai
     `/reports/${MAYA_REPORT}`,
   );
   await expect(block('identity')).toContainText(title('notGiven'));
+  // No e-mail row at all, not only no address.
+  await expect(block('identity').getByText(title('row.email'), { exact: true })).toHaveCount(0);
   await expect(page.getByText(MAYA_EMAIL)).toHaveCount(0);
+  await expect(block('verified')).toContainText(
+    title('verified.since').replace('{{date}}', '9 Nov 2026'),
+  );
+  await expect(
+    block('reliability')
+      .locator('dl')
+      .filter({ hasText: title('reliability.noShows') }),
+  ).toHaveText(`${title('reliability.noShows')}1`);
   await expectAccessible(page);
 });
 
