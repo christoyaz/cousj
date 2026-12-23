@@ -3,7 +3,9 @@
 -- work, as notify-dispatch does:
 --  1. svc.recompute_candidates(p_limit): the trips to recompute, soonest first, at most 20: future scheduled or boarding
 --     trips whose route is stale or estimated, or built on another OSRM dataset than route.osrm_dataset_version (unset
---     counts as none). A read, no lock: two wakes may take the same trip, and svc.apply_route_recompute drops the
+--     counts as none), except a trip whose route as it stands was quoted for recompute in the last 30 minutes (the apply
+--     dropped that quote, and the same inputs would be dropped again: without this, trips the apply cannot fix would
+--     fill the 20 places for ever). A read, no lock: two wakes may take the same trip, and svc.apply_route_recompute drops the
 --     second (the route version moved: T-ST-6).
 --  2. svc.recompute_context(p_trip_id): the trip's context at its own departure, for a scheduled or boarding trip: the
 --     edit context (live stops with their promises and legs, the campus end, the settings, the holidays) plus the
@@ -92,10 +94,15 @@ as $$
       and (t.route_status in ('stale', 'estimated')
         or (private.setting('route.osrm_dataset_version') #>> '{}' <> 'unset'
           and t.osrm_dataset_version is distinct from private.setting('route.osrm_dataset_version') #>> '{}'))
+      -- A recompute quote stored for the route as it stands and not applied (an applied one moves the version) was
+      -- dropped by the apply (a promise it would break, an overlap): the same inputs give the same answer, so wait.
+      and not exists (select 1 from private.route_quotes as q
+        where q.trip_id = t.id and q.mode = 'recompute' and q.route_version = t.route_version
+          and q.created_at > now() - interval '30 minutes')
     order by t.departure_at, t.id
     limit least(greatest(coalesce(p_limit, 20), 1), 20)) as c
 $$;
 revoke all on function svc.recompute_candidates(integer) from public, anon, authenticated;
 grant execute on function svc.recompute_candidates(integer) to service_role;
 comment on function svc.recompute_candidates(integer) is
-  'B36, 04 §3.3.4: the ids of up to 20 future scheduled or boarding trips whose route needs a recompute, soonest first.';
+  'B36, 04 §3.3.4: the ids of up to 20 future scheduled or boarding trips whose route needs a recompute, soonest first, leaving out one whose route as it stands was quoted in the last 30 minutes.';
