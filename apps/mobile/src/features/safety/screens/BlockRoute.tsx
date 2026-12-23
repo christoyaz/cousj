@@ -1,8 +1,9 @@
 // M63's route (05 §3.2 `(app)/block/[userId]`, M63; B39): what the person card's Block opens. It reads the
 // member's name through usePersonCard and the shared upcoming trips the block would cancel (useBlockEffects),
 // draws BlockSheet in a modal sheet over a plain page, runs `block_user` on Block (useBlockMember), says
-// "<name> is blocked." in a snackbar and goes home when it goes: the card the member came from now belongs to a
-// member out of reach, so going back to it would only show M68. `not_found` from either read (the server's one
+// "<name> is blocked." in a snackbar and goes home when it goes (dismissTo, which drops the card and the pages
+// above Home from the stack; a replace would leave the card under Home): the card the member came from now belongs
+// to a member out of reach, and Back to it would show a stale card. `not_found` from either read (the server's one
 // answer for a member outside the caller's ride context, one the caller may not block and an unknown id) and a
 // missing or listed id are M68 and never say "blocked" (05 M68, 08 §6.4). The page is a plain pushed screen, not
 // a `transparentModal`, for the reason ReportRoute gives: ModalSheet draws in the root SheetHost's portal.
@@ -123,7 +124,7 @@ export function BlockRoute() {
         <AppSnackbar
           visible={done}
           message={done ? t('block.done', { name }) : ''}
-          onDismiss={() => router.replace('/')}
+          onDismiss={() => router.dismissTo('/')}
           testID="block-done"
         />
       </View>

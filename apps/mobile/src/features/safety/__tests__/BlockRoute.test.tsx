@@ -22,6 +22,7 @@ const mockRouter = {
   back: jest.fn(),
   canGoBack: jest.fn(() => true),
   replace: jest.fn(),
+  dismissTo: jest.fn(),
   push: jest.fn(),
 };
 jest.mock('expo-router', () => ({
@@ -126,11 +127,13 @@ describe('BlockRoute: M63 from the person card', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Block' }));
     expect(mockBlock).toHaveBeenCalledWith(MAYA_ID);
     expect(screen.getByText('Maya Khoury is blocked.')).toBeOnTheScreen();
-    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     await act(() => {
       jest.advanceTimersByTime(12_000);
     });
-    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+    // dismissTo, not replace: a replace would leave the blocked member's card in the stack under Home.
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+    expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
   it('keeps the sheet open, and says nothing was blocked, when the block fails', async () => {
@@ -147,6 +150,7 @@ describe('BlockRoute: M63 from the person card', () => {
     await renderWithI18n(<BlockRoute />);
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockResetBlock).toHaveBeenCalledTimes(1);
     await screen.unmount();
     mockRouter.canGoBack.mockReturnValue(false);
     await renderWithI18n(<BlockRoute />);

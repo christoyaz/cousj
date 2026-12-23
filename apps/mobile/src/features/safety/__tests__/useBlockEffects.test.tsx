@@ -72,25 +72,65 @@ describe('useBlockEffects', () => {
     mockRead.mockResolvedValueOnce(refused('timeout'));
     const { result } = await renderHook(() => useBlockEffects(MAYA));
     await waitFor(() => expect(result.current.query.status).toBe('error'));
-    mockRead.mockResolvedValueOnce(ok([trip]));
+    let answer: (value: RpcResult<BlockEffect[]>) => void = () => undefined;
+    mockRead.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     await act(() => {
       result.current.retry();
     });
-    await waitFor(() => expect(result.current.query.status).toBe('ready'));
+    expect(result.current.query).toMatchObject({ status: 'error', retrying: true });
+    await act(async () => {
+      answer(ok([trip]));
+      await Promise.resolve();
+    });
+    expect(result.current.query.status).toBe('ready');
     expect(mockRead).toHaveBeenCalledTimes(2);
   });
 
-  it("never shows one member's answer under another's id, and aborts the read left behind", async () => {
+  it("never shows one member's answer under another's id, and drops the answer of a read left behind", async () => {
     const signals: AbortSignal[] = [];
+    const answers: ((value: RpcResult<BlockEffect[]>) => void)[] = [];
     mockRead.mockImplementation((_client, _id, signal) => {
       signals.push(signal);
-      return new Promise(() => undefined);
+      return new Promise((resolve) => answers.push(resolve));
     });
-    const { rerender } = await renderHook(({ id }: { id: string }) => useBlockEffects(id), {
+    const { result, rerender } = await renderHook(({ id }: { id: string }) => useBlockEffects(id), {
       initialProps: { id: MAYA },
     });
+    await act(async () => {
+      answers[0]?.(ok([trip]));
+      await Promise.resolve();
+    });
+    expect(result.current.query.status).toBe('ready');
     await rerender({ id: JAD });
+    // Maya's answer is not Jad's: the screen waits for Jad's own read.
+    expect(result.current.query.status).toBe('loading');
     expect(signals[0]?.aborted).toBe(true);
     expect(signals[1]?.aborted).toBe(false);
+    await rerender({ id: MAYA });
+    await act(async () => {
+      // The read left behind (Jad's) answers late: nothing of it is shown.
+      answers[1]?.(refused('not_found'));
+      await Promise.resolve();
+    });
+    expect(result.current.query.status).not.toBe('notFound');
+  });
+
+  it('aborts a read that hears nothing for 10 s, and shows it as an error', async () => {
+    jest.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    mockRead.mockImplementation((_client, _id, s) => {
+      signal = s;
+      return new Promise((_resolve, reject) =>
+        s.addEventListener('abort', () => reject(new Error('aborted'))),
+      );
+    });
+    const { result } = await renderHook(() => useBlockEffects(MAYA));
+    await act(async () => {
+      jest.advanceTimersByTime(10_000);
+      await Promise.resolve();
+    });
+    expect(signal?.aborted).toBe(true);
+    expect(result.current.query.status).toBe('error');
+    jest.useRealTimers();
   });
 });

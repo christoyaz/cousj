@@ -71,6 +71,17 @@ describe('useBlockMember', () => {
     expect(new Set(keys).size).toBe(1);
   });
 
+  it('clears a failure on reset', async () => {
+    mockBlock.mockResolvedValueOnce(refused);
+    const { result } = await renderHook(() => useBlockMember());
+    await press(result);
+    expect(result.current.status).toBe('error');
+    await act(() => {
+      result.current.reset();
+    });
+    expect(result.current.status).toBe('idle');
+  });
+
   it('takes a new key after the block went through', async () => {
     mockBlock.mockResolvedValue(done);
     const { result } = await renderHook(() => useBlockMember());
