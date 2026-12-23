@@ -1415,7 +1415,7 @@ entries:
     tag: Core
   - table: private.rate_limit_counters
     column: action
-    purpose: the limited action and its window length, <action>@<seconds> (search_trips@600, send_message@60, filter_hit@60 for the word filter's refusals …), the format enforced by rate_limit_counters_action_chk
+    purpose: the limited action and its window length, <action>@<seconds> (search_trips@600, send_message@60, filter_hit@60 for the word filter's refusals, filter_seen@86400 for its resend marker …), the format enforced by rate_limit_counters_action_chk
     sensitivity: X
     source: system
     visible_to: [system]
@@ -1426,7 +1426,7 @@ entries:
     tag: Core
   - table: private.rate_limit_counters
     column: subject
-    purpose: the member id (or a hashed IP for a pre-auth path) the counter limits
+    purpose: the member id (or a hashed IP for a pre-auth path) the counter limits; for the word filter's resend marker, the member id and a hash of the request id and text
     sensitivity: X
     source: system
     visible_to: [system]

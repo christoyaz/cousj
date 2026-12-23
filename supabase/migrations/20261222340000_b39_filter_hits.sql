@@ -46,8 +46,9 @@ revoke all on function private.filter_cap(uuid) from public, anon, authenticated
 -- Counts one hit, files the automatic report at the third in 24 h (one a day, and none while one is open), and gives
 -- the refusal to return. The report names the member only: a refused text is stored nowhere, this included. Call it
 -- only after private.filter_cap (its lock). A resend (the same p_resend_id and text: the app resends a line whose
--- answer was lost) is the same hit; the marker is an idempotency row, purged with them. A member chooses the request
--- ids in that table, so only the filter's own marker skips the count: any other row under the key counts. Owner only.
+-- answer was lost) is the same hit. Its marker is a counter row of its own, which no client value can name: among
+-- the idempotency keys, where a member chooses them, another call could be made to deadlock with this one and roll
+-- the count back. Owner only.
 create function private.filter_refusal(p_uid uuid, p_source text, p_field text, p_resend_id uuid, p_text text)
 returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -58,13 +59,11 @@ declare
   v_seen boolean := false;
 begin
   if p_resend_id is not null then
-    insert into private.idempotency_keys (user_id, key, rpc, args_hash)
-    values (p_uid, md5('filter:' || p_resend_id::text || ':' || p_text)::uuid, 'filter_refusal', '')
-    on conflict (user_id, key) do nothing;
-    v_seen := not found and exists (
-      select 1 from private.idempotency_keys as k
-      where k.user_id = p_uid and k.key = md5('filter:' || p_resend_id::text || ':' || p_text)::uuid
-        and k.rpc = 'filter_refusal');
+    insert into private.rate_limit_counters (action, subject, window_start, hits)
+    values ('filter_seen@86400', p_uid::text || ':' || md5(p_resend_id::text || ':' || p_text),
+      date_trunc('day', now(), 'Asia/Beirut'), 1)
+    on conflict (action, subject, window_start) do nothing;
+    v_seen := not found;
   end if;
   if not v_seen then
     perform private.rl_hit('filter_hit', p_uid::text, 2147483647, interval '1 minute');

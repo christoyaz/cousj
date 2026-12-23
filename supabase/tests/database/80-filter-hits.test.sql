@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(31);
+select plan(32);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -159,6 +159,11 @@ select is(pg_temp.send('U-ACC', 'zzslur geo') ->> 'details', '{"field" : "accept
 select pg_catalog.set_config('request.headers', '{"accept": "Application/JSON; charset=utf-8, text/plain, */*"}', true);
 select is(pg_temp.send('U-DRV', 'an ordinary line') ->> 'message', null, 'the usual client headers are taken');
 select pg_catalog.set_config('request.headers', '', true);
+
+-- 9. The resend marker is not where a member's own request ids live: a call holding one there could be made to
+-- deadlock with the refusal and roll its count back (review of the note filter).
+select is((select count(*)::integer from private.idempotency_keys where rpc = 'filter_refusal'), 0,
+  'a refusal writes no idempotency row');
 
 select ok(not has_function_privilege('authenticated', 'private.filter_refusal(uuid, text, text, uuid, text)', 'execute'),
   'a member cannot call the counter');

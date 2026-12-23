@@ -263,6 +263,7 @@ Every state change calls, inside its own transaction:
   8. `wallet_accounts` (ascending `id`), then `wallet_holds`;
   9. `disputes`, `reliability_events`;
   10. `profiles`, only to record the Verified milestone (`private.mark_verified`, DL-19; S0-38): last in the transaction, ascending `id` (a job or a trip-level arrival collects the members it marks and marks them at the end).
+  *As built Wed 23 Dec 2026 (B39):* the word filter's per-member advisory lock, `private.lock_key('filter', uid)`, comes after every level a call holds (`send_message`: its conversation; the request and invite calls: the trip and the user lock), and its holder waits for none of those levels.
 - A function that discovers it needs a lock of an earlier level after a later one (for example a job that starts from bookings) first collects the ids without locking, then locks from level 1 down and re-checks every state it read.
 - Jobs use `FOR UPDATE SKIP LOCKED` on their work rows (Postgres: suitable "with multiple consumers accessing a queue-like table" [V]) and re-check the state after the lock.
 
