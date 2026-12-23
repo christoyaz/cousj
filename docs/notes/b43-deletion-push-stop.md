@@ -1,0 +1,18 @@
+# b43-deletion-push-stop
+
+B43 part 1b (design 03 §3.18, §3.20): a member who asked to delete their account is signed out, so their phone gets no push for the ten days.
+`request_account_deletion` deletes the member's push tokens and cancels their queued pushes when no trip of theirs is running (a
+later request clears them once it ends), and `private.emit` queues no push for a scheduled member unless a trip of theirs runs
+(the in-app notice is still stored). The goodbye is a screen, never a push. The completion part deletes the tokens for good.
+
+## CHANGELOG
+
+### Changed
+
+- B43: a member who asked to delete their account gets no more pushes (tokens removed, queued pushes cancelled), except while a trip of theirs runs.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                    |
+| --------------- | ---- | -------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B43  | Cloud thread (Claude Sonnet): stop pushes to a member with a deletion scheduled. |
