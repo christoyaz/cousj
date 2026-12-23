@@ -91,15 +91,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     privacyManifests: {
       NSPrivacyTracking: false,
       NSPrivacyTrackingDomains: [],
+      // Which columns of docs/data-inventory.yaml each type stands for: tools/checks/ios-data-types.ts, whose test
+      // fails when the two drift. All linked to the member, to make the app work; never tracking.
       NSPrivacyCollectedDataTypes: [
-        // The push token (B25): linked to the member, to send them their notifications; never tracking.
-        {
-          NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeDeviceID',
-          NSPrivacyCollectedDataTypeLinked: true,
-          NSPrivacyCollectedDataTypeTracking: false,
-          NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
-        },
-      ],
+        'Name',
+        'EmailAddress',
+        'UserID',
+        'DeviceID',
+        'PreciseLocation',
+        'EmailsOrTextMessages',
+        'OtherUserContent',
+        'OtherDataTypes',
+      ].map((type) => ({
+        NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+      })),
       NSPrivacyAccessedAPITypes: [
         {
           NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',

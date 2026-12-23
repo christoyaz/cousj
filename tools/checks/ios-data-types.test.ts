@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { IOS_DATA_TYPES, NOT_A_DATA_TYPE } from './ios-data-types.ts';
 
 const root = join(import.meta.dirname, '..', '..');
@@ -13,6 +13,7 @@ const column = (entry: { table?: string; column?: string }) =>
 const inventory = new Set(entries.map(column));
 const declared = [...Object.values(IOS_DATA_TYPES).flat(), ...Object.keys(NOT_A_DATA_TYPE)];
 
+// That the generated manifest declares exactly these types is native-guard.test.ts's assertion.
 describe('the iOS privacy manifest and the data inventory (ADR 0006)', () => {
   it('names only columns the inventory has, each once', () => {
     expect(declared.filter((name) => !inventory.has(name))).toEqual([]);
@@ -22,23 +23,5 @@ describe('the iOS privacy manifest and the data inventory (ADR 0006)', () => {
   it('places every column a member or the identity provider gives', () => {
     const given = entries.filter((e) => e.source === 'member' || e.source === 'idp').map(column);
     expect(given.filter((name) => !declared.includes(name))).toEqual([]);
-  });
-
-  it('declares in the manifest exactly the types of the list, linked, not tracking', async () => {
-    vi.stubEnv('APP_ENV', 'production');
-    const { default: config } = (await import('../../apps/mobile/app.config.ts')) as {
-      default: (context: { config: object }) => {
-        ios?: { privacyManifests?: { NSPrivacyCollectedDataTypes?: unknown[] } };
-      };
-    };
-    vi.unstubAllEnvs();
-    expect(config({ config: {} }).ios?.privacyManifests?.NSPrivacyCollectedDataTypes).toEqual(
-      Object.keys(IOS_DATA_TYPES).map((type) => ({
-        NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
-        NSPrivacyCollectedDataTypeLinked: true,
-        NSPrivacyCollectedDataTypeTracking: false,
-        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
-      })),
-    );
   });
 });
