@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(52);
+select plan(53);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -213,6 +213,13 @@ select is(pg_temp.entities(pg_temp.list('{"action": "audit.view"}')) is not null
 select ok(exists (select 1 from jsonb_array_elements(pg_temp.list('{"action": "audit.view"}', p_code => 'MOD') -> 'rows') as e
                   where e #>> '{diff,filter,entity_id}' = 'a3300000-0000-4000-8000-000000000001'),
   'which the other admin does see');
+
+-- The reader's own reads are always listed: one missing would tell them a block cancelled that booking.
+select pg_temp.list('{"entity_id": "a3300000-0000-4000-8000-000000000001", "action": "zz"}');
+select ok(exists (select 1 from jsonb_array_elements(pg_temp.list('{"action": "audit.view"}') -> 'rows') as e
+                  where e #>> '{diff,filter,action}' = 'zz'
+                    and e #>> '{diff,filter,entity_id}' = 'a3300000-0000-4000-8000-000000000001'),
+  'the reader''s own read of it is still listed');
 
 -- DP1, the fixtures' contest, with ADM as its contester.
 update public.disputes set opened_by = pg_temp.uid('ADM') where id = 'a3800000-0000-4000-8000-0000000000d1';

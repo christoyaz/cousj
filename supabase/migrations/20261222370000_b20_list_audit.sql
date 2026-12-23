@@ -133,7 +133,8 @@ begin
       and not coalesce(a.diff ->> 'report_id' in (select mine.id from mine), false)
       and not (a.entity = 'dispute' and a.entity_id in (select my_disputes.id from my_disputes))
       -- Another admin's read that asked for one of them names it too.
-      and not coalesce(a.action = 'audit.view' and a.diff #>> '{filter,entity_id}' in (
+      -- Never the reader's own reads: a missing one would itself tell them there is something to hide.
+      and not coalesce(a.action = 'audit.view' and a.actor_id is distinct from v_actor and a.diff #>> '{filter,entity_id}' in (
         select mine.id from mine union all select my_disputes.id from my_disputes
         union all select my_cancellations.id from my_cancellations), false)
       and not (a.action = 'block.system_cancel' and a.entity_id in (select my_cancellations.id from my_cancellations))
