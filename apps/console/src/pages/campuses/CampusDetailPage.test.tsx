@@ -445,7 +445,13 @@ describe('CampusDetailPage', () => {
       'Someone else saved this campus first, so your changes were not saved.',
     );
     for (const name of ['Save changes', 'Close campus']) {
-      expect((await screen.findByRole<HTMLButtonElement>('button', { name })).disabled).toBe(true);
+      const button = await screen.findByRole('button', { name });
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      // Still focusable, so the focus the dialog hands back to it is not lost.
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      fireEvent.click(button);
+      expect(screen.queryByRole('dialog')).toBeNull();
     }
   });
 });

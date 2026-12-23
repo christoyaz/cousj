@@ -190,6 +190,8 @@ function CampusEditor({
     campus !== null && base !== null && Date.parse(campus.updated_at) > Date.parse(base.updated_at);
   if (newer && !dirty && action === null && !save.isPending) startFrom(campus);
   const open = (next: Action) => {
+    // A save, or the read after its conflict, is still running: the buttons only look off, so they keep the focus.
+    if (save.isPending) return;
     save.reset();
     onNotice(null);
     setAction(next);
@@ -257,7 +259,8 @@ function CampusEditor({
       {canEdit ? (
         <div className="flex flex-wrap gap-3">
           <Button
-            disabled={save.isPending || Object.keys(changes).length === 0}
+            disabled={!save.isPending && Object.keys(changes).length === 0}
+            aria-disabled={save.isPending}
             onClick={() => open('save')}
           >
             {campus === null ? t('console.campuses.create') : t('console.campuses.save')}
@@ -265,7 +268,8 @@ function CampusEditor({
           {campus === null ? null : (
             <Button
               variant="outline"
-              disabled={save.isPending || dirty}
+              disabled={!save.isPending && dirty}
+              aria-disabled={save.isPending}
               onClick={() => open(campus.active ? 'close' : 'open')}
             >
               {campus.active ? t('console.campuses.closeAction') : t('console.campuses.openAction')}
