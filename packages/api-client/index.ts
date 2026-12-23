@@ -464,6 +464,7 @@ export { CONTEST_REASON_CODES, CONTEST_SUBJECTS, INTERRUPT_REASONS } from '@cous
 export {
   interruptTrip,
   openContest,
+  getTripContests,
   withdrawContest,
   type InterruptTripInput,
   type OpenContestInput,
