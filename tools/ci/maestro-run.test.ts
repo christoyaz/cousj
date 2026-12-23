@@ -55,7 +55,9 @@ describe('the arguments', () => {
       out: 'out',
       reset: false,
       minutes: 60,
+      fontScale: '1.0',
     });
+    expect(parseArgs(['--suite', 'core', '--font-scale', '2.0']).fontScale).toBe('2.0');
     expect(parseArgs(['--suite', 'core', '--reset', '--minutes', '45'])).toMatchObject({
       reset: true,
       minutes: 45,
@@ -67,6 +69,7 @@ describe('the arguments', () => {
       out: 'out',
       reset: false,
       minutes: 60,
+      fontScale: '1.0',
     });
   });
 
@@ -76,6 +79,7 @@ describe('the arguments', () => {
     [['--suite', 'core', '--retry', '2']],
     [['--suite', 'core', '--shard', '2']],
     [['--suite', 'core', '--minutes', '0']],
+    [['--suite', 'core', '--font-scale', 'big']],
   ])('refuses %j', (argv) => {
     expect(() => parseArgs(argv)).toThrow(/maestro-run/);
   });
