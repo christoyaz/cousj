@@ -12,12 +12,16 @@ type Answer = { data: unknown; error: unknown; status: number };
 const API = 'https://api.cousj-staging.duckdns.org';
 const ID = '0b7a3f7e-2d5c-4d1e-9a47-5a1d8c2f6e10';
 const LINK = `${API}/storage/v1/object/sign/exports/u/${ID}.zip?token=abc`;
+// Times follow the clock (a fixed date went past and failed the run): requested 1 h ago, ready 55 min ago, the file
+// kept 23 h from now, the signed link 15 min from now.
+const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
+const HOUR = 3_600_000;
 const exportRow = (status: string) => ({
   export_id: ID,
   status,
-  requested_at: '2026-12-22T09:00:00+02:00',
-  ready_at: status === 'ready' ? '2026-12-22T09:05:00+02:00' : null,
-  expires_at: status === 'ready' ? '2026-12-23T09:05:00+02:00' : null,
+  requested_at: iso(-HOUR),
+  ready_at: status === 'ready' ? iso(-55 * 60_000) : null,
+  expires_at: status === 'ready' ? iso(23 * HOUR) : null,
 });
 const readOf = (status: string | null, next: string | null = null) => ({
   data: { export: status === null ? null : exportRow(status), next_allowed_at: next },
@@ -29,8 +33,8 @@ const ready = (url = LINK) => ({
     status: 'ready',
     export_id: ID,
     url,
-    url_expires_at: '2026-12-22T09:20:00+02:00',
-    expires_at: '2026-12-23T09:05:00+02:00',
+    url_expires_at: iso(15 * 60_000),
+    expires_at: iso(23 * HOUR),
   },
   error: null,
 });
