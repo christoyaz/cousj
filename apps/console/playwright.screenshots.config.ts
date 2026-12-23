@@ -3,6 +3,9 @@
 // reset); it needs `pnpm dev:up` first and Playwright's Chromium.
 import { defineConfig, devices } from '@playwright/test';
 
+// A failed test otherwise saves a snapshot of its page in test-results, and the /mfa page shows the TOTP key.
+process.env['PLAYWRIGHT_NO_COPY_PROMPT'] = '1';
+
 export default defineConfig({
   testDir: './e2e-shots',
   forbidOnly: true,

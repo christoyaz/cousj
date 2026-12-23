@@ -20,7 +20,7 @@ It shows the reason given, the **Timeline** of the trip, short evidence labels (
 
 ![An open passenger no-show contest with its history, timeline and decision panel](img/04-contest-detail.png)
 
-_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator. The demo data shortens the contest window to 3 minutes; the default is 24 hours._
 
 ## Decide
 

@@ -112,4 +112,5 @@ test('the admin’s pages: staff and roles', async ({ page }) => {
     })
     .fill('GRANT');
   await shoot(page, '09-grant-dialog');
+  await page.keyboard.press('Escape');
 });
