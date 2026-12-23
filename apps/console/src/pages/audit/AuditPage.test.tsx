@@ -119,6 +119,8 @@ describe('the audit log page', () => {
   it.each([
     ['from', '2026-12-23', 'to', '2026-12-01', 'order'],
     ['from', '2025-01-01', 'to', '2026-01-02', 'tooLong'],
+    ['from', '2020-01-01', 'to', '', 'tooLong'],
+    ['from', '2999-01-01', 'to', '', 'order'],
     ['entityId', 'a@b.test', 'to', '', 'entityId'],
   ])('refuses %s %s before any call', async (first, a, second, b, problem) => {
     const { calls } = setup(() => answer([]));
@@ -139,6 +141,21 @@ describe('the audit log page', () => {
     fireEvent.click(screen.getByRole('button', { name: t('console.table.next') }));
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(calls[1]?.['p_cursor']).toEqual(next);
+  });
+
+  it('goes back without reading again, and reads anew on Apply', async () => {
+    const next = { at: AT, id: 2 };
+    const { calls } = setup((args) =>
+      args['p_cursor'] === null ? answer([row(2)], next) : answer([row(1)]),
+    );
+    await waitFor(() => expect(within(table()).getAllByRole('row')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: t('console.table.next') }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: t('console.table.previous') }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toHaveLength(2);
+    apply();
+    await waitFor(() => expect(calls).toHaveLength(3));
   });
 
   it('does not read again when the window gets the focus back', async () => {

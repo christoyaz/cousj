@@ -23,26 +23,37 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 
 const ACTIONS = [
+  'account',
   'audit',
+  'block',
+  'booking',
   'calendar',
   'campus',
+  'consent',
   'console',
   'dispute',
+  'export',
   'moderation',
   'place',
   'report',
   'role',
   'settings',
+  'trip',
   'user',
 ] as const;
 const ENTITIES = [
+  'audit_log',
   'booking',
   'campus',
+  'consent',
+  'data_export',
   'dispute',
   'place',
   'report',
+  'search',
   'setting',
   'trip',
+  'trip_series',
   'user',
 ] as const;
 
@@ -54,10 +65,14 @@ const EMPTY = { from: '', to: '', actor: '', action: '', entity: '', entityId: '
 type Fields = typeof EMPTY;
 type Problem = 'order' | 'tooLong' | 'entityId';
 
+const beirutToday = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Beirut' }).format(new Date());
+
 /** What the server would refuse, said before a call. */
 function problemOf({ from, to, entityId }: Fields): Problem | null {
-  if (from !== '' && to !== '') {
-    const days = (Date.parse(to) - Date.parse(from)) / DAY_MS;
+  if (from !== '') {
+    // Without a last date the server reads up to today in Beirut.
+    const days = (Date.parse(to === '' ? beirutToday() : to) - Date.parse(from)) / DAY_MS;
     if (days < 0) return 'order';
     if (days > 365) return 'tooLong';
   }
@@ -90,7 +105,11 @@ export function AuditPage() {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const [fields, setFields] = useState<Fields>(EMPTY);
-  const [filter, setFilter] = useState<AuditFilter>({});
+  // Each Apply is a new read, even with the same filters.
+  const [{ filter, applied }, setRead] = useState<{ filter: AuditFilter; applied: number }>({
+    filter: {},
+    applied: 0,
+  });
   const [problem, setProblem] = useState<Problem | null>(null);
   const [open, setOpen] = useState<AuditListRow | null>(null);
   // Only fills the staff filter: without it the page still reads the log.
@@ -108,7 +127,9 @@ export function AuditPage() {
     const next = { ...fields, entityId: fields.entityId.trim() };
     const found = problemOf(next);
     setProblem(found);
-    if (found === null) setFilter(filterOf(next));
+    if (found === null) {
+      setRead((read) => ({ filter: filterOf(next), applied: read.applied + 1 }));
+    }
   };
 
   const actionName = (action: string) =>
@@ -238,7 +259,7 @@ export function AuditPage() {
       {problem === null ? null : <p role="alert">{t(`console.auditLog.invalid.${problem}`)}</p>}
       <DataTable
         caption={t('console.auditLog.title')}
-        queryKey={['audit', 'list', filter]}
+        queryKey={['audit', 'list', filter, applied]}
         columns={columns}
         rowKey={(row) => String(row.id)}
         emptyText={t('console.auditLog.empty')}
