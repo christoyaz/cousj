@@ -113,7 +113,7 @@ describe('cancel a trip for safety', () => {
     fireEvent.click(await screen.findByRole('radio', { name: /series/i }));
     fireEvent.click(screen.getByRole('button', { name: BUTTON }));
     await confirm('Fictitious note.');
-    await screen.findByText(/Trips cancelled/);
+    await screen.findByText(/^Trips cancelled: /);
     expect(cancels(calls)[0]?.args).toMatchObject({
       p_scope: 'series_future',
       p_user_message: 'Fictitious note.',
@@ -126,7 +126,7 @@ describe('cancel a trip for safety', () => {
     await confirm();
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(within(dialog).getByRole('alert')).toBeTruthy());
-    expect(screen.queryByText(/Trips cancelled/)).toBeNull();
+    expect(screen.queryByText(/^Trips cancelled: /)).toBeNull();
   });
 
   it.each([
@@ -137,7 +137,7 @@ describe('cancel a trip for safety', () => {
   ] as const)('is not offered for %s', async (_name, options) => {
     setup(options as Setup);
     await screen.findByRole('heading', { level: 1 });
-    await screen.findByRole('region', { name: 'Decision' }).catch(() => undefined);
+    await screen.findByRole('region', { name: 'Decide' });
     expect(screen.queryByRole('button', { name: BUTTON })).toBeNull();
   });
 

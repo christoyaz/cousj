@@ -43,7 +43,7 @@ function actionsFor(status: ReportDetail['status'], admin: boolean): readonly Ac
 }
 
 /** Both controls refresh the report and the queue after a change, and the Decide panel after a refused state. */
-function useRefresh(reportId: string) {
+export function useRefresh(reportId: string) {
   const queryClient = useQueryClient();
   return async () => {
     // The Audit trail (['report', id, 'audit']) is re-read too, but nothing waits for it: a slow trail must not hold a button.
