@@ -7,6 +7,7 @@ import { StyleSheet, type ViewStyle } from 'react-native';
 import { useState } from 'react';
 import { renderWithI18n, visibleTexts } from '../test/render';
 import { expectTouchTarget, touchTarget } from '../test/touch-target';
+import { textStyle } from './AppText';
 import { CampusPicker, type CampusOption } from './CampusPicker';
 
 const campus = (
@@ -53,6 +54,15 @@ describe('CampusPicker: the list (07 §5.2, 05 M22)', () => {
     await renderWithI18n(<Picker />);
     expect(screen.getByRole('header', { name: 'All campuses' })).toBeOnTheScreen();
     expect(radios()).toEqual([NAMES.CXA, NAMES.CXB, NAMES.CXC, NAMES.CXD]);
+  });
+
+  it('writes the short name in the titleMedium role (§5.2)', async () => {
+    await renderWithI18n(<Picker />);
+    const { fontSize, fontWeight } = textStyle('cardTitle', 'ios');
+    expect(screen.getByText('CXA North Hill', { includeHiddenElements: true })).toHaveStyle({
+      fontSize,
+      fontWeight,
+    });
   });
 
   it('shows the short name over the address line on each row', async () => {
