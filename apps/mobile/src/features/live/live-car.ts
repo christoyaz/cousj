@@ -78,7 +78,7 @@ export function withSession(
   state: LiveCarState,
   session: { status: 'none' } | { status: 'active'; expiresAt?: string },
   now: number,
-  /** The time of the last read that found the session active (the store's own clock; it is not kept in the state, so a repeated read changes nothing). */
+  /** The time of the last read that found the session active (the store keeps it outside the state, so a repeated read changes nothing, and hands it over when the session is gone). */
   lastActiveAt?: number,
 ): LiveCarState {
   if (session.status === 'active') {

@@ -196,6 +196,10 @@ describe('the time-limit end (05 M36: "Sharing ended (time limit)", read from th
     expect(lineAfterWait(gone)).toEqual({ kind: 'ended' });
   });
 
+  it('notes when the session was last read active, from the read that found it', () => {
+    expect(withSession(INITIAL_LIVE_CAR, withLimit(EXPIRES), T0).activeSeenMs).toBe(T0);
+  });
+
   it('keeps the same object for a read of the same session', () => {
     const live = withSession(INITIAL_LIVE_CAR, withLimit(EXPIRES), T0);
     expect(withSession(live, withLimit(EXPIRES), T0 + 1000)).toBe(live);
