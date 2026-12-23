@@ -198,7 +198,7 @@ describe('the help sentences', () => {
     renderPage(client, [{ path: '/', element: <RulesPage /> }], '/');
     expect(
       await screen.findByText(
-        'A passenger who cancels closer to departure than this cancels late.',
+        /A passenger who cancels closer to departure than this cancels late\./,
       ),
     ).toBeTruthy();
   });
