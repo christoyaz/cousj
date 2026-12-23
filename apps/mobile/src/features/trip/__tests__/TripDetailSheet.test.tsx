@@ -3,7 +3,8 @@
 // role: a prospect has "Request a seat", a requester the strip "Request pending" (no time) and "Withdraw
 // request". Fictitious personas; every instant is given in UTC and read in Beirut time.
 import { tokens } from '@cousj/design-tokens';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { TripDetailSheet, type TripDetailSheetProps } from '../screens/TripDetailSheet';
@@ -68,6 +69,7 @@ describe('TripDetailSheet, a prospect (05 M26: Request a seat)', () => {
     const onDriverPress = jest.fn();
     await renderWithI18n(sheet({ viewer: { role: 'prospect', onRequest }, onDriverPress }));
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string)).toEqual([
+      'Show more', // the sheet's handle (S0-93)
       KARIM,
       'Request a seat',
     ]);
@@ -248,5 +250,70 @@ describe('TripDetailSheet, the stops of a viewer without a seat (05 P3, S0-95; D
   it('shows no list when none is given', async () => {
     await renderWithI18n(sheet());
     expect(screen.queryByTestId('trip.stops')).toBeNull();
+  });
+});
+
+describe('TripDetailSheet, the three heights (05 §4.9, S0-66; M26)', () => {
+  const stops = {
+    entries: [
+      { kind: 'origin' as const, at: at('2026-10-12T04:25:00Z'), place: 'Jounieh' },
+      { kind: 'pickup' as const, index: 1, who: 'prospect' as const, area: 'Dekwaneh' },
+      { kind: 'campus' as const, campus: 'CST Mar Roukoz' },
+    ],
+    promise: { campus: 'CST Mar Roukoz', at: at('2026-10-12T04:55:00Z') },
+  };
+
+  it('is the three-height sheet: its handle is the "Show more" button', async () => {
+    await renderWithI18n(sheet());
+    expect(screen.getByTestId('trip.sheet')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
+  });
+
+  it('keeps the title and the driver row at peek, and the stop list for the half height', async () => {
+    await renderWithI18n(sheet({ stops }));
+    const peek = within(screen.getByTestId('trip.sheet-peek'));
+    expect(peek.getByText('Mon 12 Oct · To CST Mar Roukoz')).toBeOnTheScreen();
+    expect(peek.getByRole('button', { name: KARIM })).toBeOnTheScreen();
+    expect(peek.queryByTestId('trip.stops')).toBeNull();
+    expect(
+      within(screen.getByTestId('trip.sheet-content')).getByTestId('trip.stops'),
+    ).toBeOnTheScreen();
+  });
+
+  it('keeps the strip of a state at peek, with the title', async () => {
+    await renderWithI18n(sheet({ viewer: { role: 'requested', onWithdraw: jest.fn() } }));
+    expect(
+      within(screen.getByTestId('trip.sheet-peek')).getByText('Request pending'),
+    ).toBeOnTheScreen();
+  });
+
+  it("pins the viewer's action in the bar, outside the sheet's own content", async () => {
+    await renderWithI18n(sheet());
+    const bar = within(screen.getByTestId('trip.sheet-bar'));
+    expect(bar.getByTestId('trip.action-primary')).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('trip.sheet-content')).queryByTestId('trip.action-primary'),
+    ).toBeNull();
+  });
+
+  it('still opens as a sheet for a viewer with no action, with nothing in the bar', async () => {
+    await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'boarded' } }));
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('trip.action-primary')).toBeNull();
+  });
+
+  it('puts a blank strip in the bar of such a viewer, so the sheet rests above the bottom inset', async () => {
+    await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'boarded' } }));
+    const strip = within(screen.getByTestId('trip.sheet-bar')).getByTestId('trip.sheet-bar-inset');
+    expect(
+      (StyleSheet.flatten(strip.props.style as object) as { height: number }).height,
+    ).toBeGreaterThan(0);
+  });
+
+  it('tells the page the height it rests at, so the map keeps its markers in the open part', async () => {
+    const onSheetHeight = jest.fn<void, [number]>();
+    await renderWithI18n(sheet({ onSheetHeight }));
+    expect(onSheetHeight).toHaveBeenCalledWith(expect.any(Number));
+    expect(onSheetHeight.mock.lastCall?.[0]).toBeGreaterThan(0);
   });
 });

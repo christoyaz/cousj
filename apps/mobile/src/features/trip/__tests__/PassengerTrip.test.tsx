@@ -6,10 +6,14 @@
 // "no longer available". The writes are faked; the find session is the real one.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import type { PassengerTrip as BookedTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { forgetFind, rememberResults, startSearch, currentSearch } from '../../find';
 import { PassengerTrip } from '../screens/PassengerTrip';
+
+const styleOf = (el: { props: { style?: unknown } }) =>
+  StyleSheet.flatten(el.props.style as object) as { bottom: number };
 
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
@@ -396,6 +400,32 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     expect(mockCancel).toHaveBeenCalledWith({ bookingId: REQUEST, ackLate: false });
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Seat cancelled. Karim Haddad was notified.')).toBeOnTheScreen();
+  });
+
+  it('keeps "Seat cancelled" just above the sheet while the page still holds the seat', async () => {
+    mockCancel.mockResolvedValue({ ok: true, late: false });
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    await fireEvent.press(lastButton('Cancel my seat'));
+    const slot = screen.getByTestId('trip.snackbar-slot');
+    // The window has no inset, so any height above 0 is the sheet's.
+    expect(styleOf(slot).bottom).toBeGreaterThan(0);
+  });
+
+  it('puts "Seat cancelled" at the bottom inset once the seat is gone and there is no sheet', async () => {
+    mockCancel.mockResolvedValue({ ok: true, late: false });
+    function Harness() {
+      const [page, set] = useState<BookedTrip | null>(booked);
+      return <PassengerTrip tripId={TRIP} page={page} onChanged={() => set(null)} now={NOW} />;
+    }
+    await renderWithI18n(<Harness />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(screen.getByTestId('trip.unavailable')).toBeOnTheScreen();
+    expect(screen.getByText('Seat cancelled. Karim Haddad was notified.')).toBeOnTheScreen();
+    expect(styleOf(screen.getByTestId('trip.snackbar-slot')).bottom).toBe(0);
   });
 
   it('a late cancel sends the acknowledgement of the notice shown', async () => {
