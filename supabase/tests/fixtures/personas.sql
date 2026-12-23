@@ -339,6 +339,12 @@ insert into public.trip_series_exceptions (series_id, local_date, kind, created_
 select 'a2900000-0000-4000-8000-000000000001', '2027-07-05', 'skip', p.user_id
 from tests.personas as p where p.code = 'U-DRV';
 
+-- B29 part 3 (02 §6.3.3): one wall-time row, on T1, so the matrix has a row nobody may read (the trips triggers
+-- write them for series occurrences only, and the fixture has none). Written as the owner.
+insert into private.series_trip_times (trip_id, local_departure, local_latest_arrival)
+select t.id, t.departure_at at time zone 'Asia/Beirut', t.latest_arrival_at at time zone 'Asia/Beirut'
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+
 -- B15 slice (02 §6.4.2): Q0, U-DRV's publish quote from the Kaslik corner to CST, 10 minutes valid. Written as
 -- the owner, as svc.store_route_quote would write it; nobody but the server reads it. It is for the departure
 -- the publish tests send, in three days at 07:30 Beirut time: publish_trip refuses a quote made for another
