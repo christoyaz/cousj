@@ -11,6 +11,7 @@
 # - EDGE_TLS_MODE is not acme, files or http, or the mode lacks what it needs: files, a certificate that covers
 #   the edge names, has not expired and matches an owner-only key; http, a named proxy and a bind address (01 §7.4);
 # - the AI assistant of Studio has a key (01 §5.4.3).
+# - in production, the running database holds demo data or a demo setting (02 §14.6).
 # The last-backup age check arrives with the backups (B17). No value is ever printed.
 set -uo pipefail
 
@@ -215,6 +216,29 @@ for name in EDGE_RATE_AUTH_PER_MIN EDGE_RATE_REALTIME_PER_MIN EDGE_RATE_API_PER_
   value="$(env_get "$name")"
   [[ -z "$value" || "$value" =~ ^[1-9][0-9]{0,5}$ ]] || refuse "$name must be a positive number"
 done
+
+# 02 §14.6: a production database that already runs holds no demo data. A first start has no database yet, and one
+# from before the guard has no function: smoke.sh checks both after the deploy. A question that fails refuses.
+if [[ "$app_env" == production ]]; then
+  release="$(cd "$SCRIPT_DIR/../.." && pwd)"
+  ask() { compose "$release" exec -T db psql -X -At -U supabase_admin -d postgres -c "$1" 2>/dev/null; }
+  unknown='the production database could not be checked for demo data'
+  if ! running="$(compose "$release" ps --status running -q db 2>/dev/null)"; then
+    refuse "$unknown"
+  elif [[ -n "$running" ]]; then
+    exists="$(ask "select to_regprocedure('private.production_guard()') is not null")"
+    if [[ "$exists" == t ]]; then
+      if demo="$(ask "select coalesce(string_agg(rule || ':' || found, ' '), 'none') from private.production_guard()")" &&
+        [[ -n "$demo" ]]; then
+        [[ "$demo" == none ]] || refuse "the production database holds demo data or a demo setting ($demo)"
+      else
+        refuse "$unknown"
+      fi
+    elif [[ "$exists" != f ]]; then
+      refuse "$unknown"
+    fi
+  fi
+fi
 
 if [[ "${#findings[@]}" -gt 0 ]]; then
   printf 'preflight: refused (design 01 §5.4.4)\n' >&2
