@@ -174,9 +174,10 @@ PY
 # `mapdata graph <yyyymmdd> <sha256>` reads ONE tar (tools/osrm/build.ts's current/ folder: the graph's files and
 # dataset.txt, which must hold that date) and installs it as $COUSJ_DATA_DIR/osrm/<date>, with `current` pointing at
 # it. lib/common.sh's compose() runs the routing profile whenever `current` exists. When a release is deployed, the
-# routing service is restarted on the new graph and must answer a route between two campus areas; otherwise the
-# previous graph is put back (or routing goes off again) and nothing is recorded. The current and the previous graph
-# stay on disk; a date already installed is never replaced by other bytes.
+# routing service is restarted on the new graph and must answer a route between two campus areas, and the functions
+# and the setting must take it. If any of that fails, the last graph recorded in mapdata.log is put back (routing goes
+# off again if there is none) and nothing is recorded; a recorded graph sent again stays. That graph and the one
+# recorded before it stay on disk; a date already installed is never replaced by other bytes.
 GRAPH_MAX_BYTES="${COUSJ_GRAPH_MAX_BYTES:-1610612736}"
 # Two public places (design/campuses.json): the answer only has to be a route.
 GRAPH_CHECK_ROUTE='35.508722,33.863111;35.611389,33.975278'
@@ -192,8 +193,27 @@ graph_link() {
   mv -T "$1/current.next" "$1/current"
 }
 
+# graph_start RELEASE DATE: routing on the linked graph, one route, the functions, then the setting.
+graph_start() {
+  # --force-recreate: the container holds the folder `current` named when it started.
+  compose "$1" up -d --wait --force-recreate --no-deps osrm || return 1
+  graph_route_ok "$1" || return 1
+  # Recreated only when its settings changed, which is the first graph (OSRM_URL).
+  compose "$1" up -d --wait --no-deps functions || return 1
+  # The quotes record which extract they came from (04 §2.3); the date is digits only, checked by the caller.
+  compose "$1" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -v date="$2" <<'SQL' || return 1
+update public.app_settings set value = to_jsonb(:'date'::text) where key = 'route.osrm_dataset_version';
+SQL
+}
+
+# graph_logged [OTHER]: the last date recorded for a graph; with a date, the last one that is not it.
+graph_logged() {
+  [[ -f "$COUSJ_ROOT/mapdata.log" ]] || return 0
+  awk -v d="${1:-}" '$2 == "graph" && $3 != d { p = $3 } END { print p }' "$COUSJ_ROOT/mapdata.log"
+}
+
 graph_main() {
-  local date="$1" want="$2" data_dir graphs size got previous='' release='' added=''
+  local date="$1" want="$2" data_dir graphs size got good other release=''
   [[ "$(date -u -d "${date:0:4}-${date:4:2}-${date:6:2}" +%Y%m%d 2>/dev/null)" == "$date" ]] ||
     die 'usage: deploy.sh mapdata graph <yyyymmdd of a real day> <sha256 of the tar>'
   exec 9>"$COUSJ_ROOT/deploy.lock"
@@ -267,38 +287,33 @@ PY
     die 'the archive was refused: nothing was changed'
 
   mkdir -p "$graphs"
-  [[ ! -L "$graphs/current" ]] || previous="$(readlink "$graphs/current")"
+  # `good` is what served last with success; `other` is the one before this date, which retention keeps.
+  good="$(graph_logged)"
+  other="$(graph_logged "$date")"
   if [[ -d "$graphs/$date" ]]; then
     diff -rq "$MAPDATA_WORK/set" "$graphs/$date" >/dev/null ||
       die "graph $date is already on disk with other bytes: send a new date (nothing was changed)"
   else
     mv -T "$MAPDATA_WORK/set" "$graphs/$date"
-    added=1
   fi
   graph_link "$graphs" "$date"
 
-  if [[ -n "$release" ]]; then
-    # --force-recreate: the container holds the folder `current` named when it started.
-    if ! { compose "$release" up -d --wait --force-recreate --no-deps osrm && graph_route_ok "$release"; }; then
-      if [[ -n "$previous" && "$previous" != "$date" ]]; then
-        graph_link "$graphs" "$previous"
-        compose "$release" up -d --wait --force-recreate --no-deps osrm || log 'the previous graph did not come back'
-      elif [[ -z "$previous" ]]; then
-        rm -f "$graphs/current"
-        compose "$release" --profile routing rm -sf osrm || log 'the routing service could not be removed'
-      fi
-      [[ -z "$added" ]] || rm -rf "${graphs:?}/$date"
-      die 'no route came from the new graph: the previous graph was put back (routing is off if there was none)'
+  if [[ -n "$release" ]] && ! graph_start "$release" "$date"; then
+    [[ "$good" != "$date" ]] || die "graph $date did not start cleanly: it was recorded before, so it stays"
+    if [[ -n "$good" && -d "$graphs/$good" ]]; then
+      graph_link "$graphs" "$good"
+      graph_start "$release" "$good" || log 'the previous graph did not come back cleanly'
+      rm -rf "${graphs:?}/$date"
+      die "graph $date did not work: the previous graph was put back"
     fi
-    # Recreated only when its settings changed, which is the first graph (OSRM_URL).
-    compose "$release" up -d --wait --no-deps functions
-    # The quotes record which extract they came from (04 §2.3); the date is digits only, checked above.
-    compose "$release" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -v date="$date" <<'SQL'
-update public.app_settings set value = to_jsonb(:'date'::text) where key = 'route.osrm_dataset_version';
-SQL
+    rm -f "$graphs/current"
+    compose "$release" --profile routing rm -sf osrm || log 'the routing service could not be removed'
+    compose "$release" up -d --wait --no-deps functions || log 'the functions did not come back cleanly'
+    rm -rf "${graphs:?}/$date"
+    die "graph $date did not work and there is none before it: routing is off"
   fi
   printf '%s graph %s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$date" "$want" "$size" >>"$COUSJ_ROOT/mapdata.log"
-  find "$graphs" -mindepth 1 -maxdepth 1 -type d -name '????????' ! -name "$date" ! -name "${previous:-none}" \
+  find "$graphs" -mindepth 1 -maxdepth 1 -type d -name '????????' ! -name "$date" ! -name "${other:-none}" \
     -exec rm -rf {} + || die 'installed and logged, but an old graph could not be removed'
   log "graph $date installed$([[ -n "$release" ]] || printf ' (no release is deployed: routing starts with the first deploy)')"
 }

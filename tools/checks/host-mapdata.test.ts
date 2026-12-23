@@ -638,7 +638,9 @@ const askGraph = (date: string, archive: Buffer): string =>
   `mapdata graph ${date} ${sha256(archive)}`;
 
 /** A host with a deployed release; docker succeeds, answers the route check, and logs the profile and stdin. */
-function routingHost(routeAnswer = '{"code":"Ok"}'): Host & { log: () => string } {
+function routingHost(
+  routeAnswer = '{"code":"Ok"}',
+): Host & { log: () => string; stub: (answer: string, failOn?: string) => void } {
   const h = host();
   const release = join(h.root, 'releases', 'abc');
   mkdirSync(join(release, 'infra/compose'), { recursive: true });
@@ -648,18 +650,22 @@ function routingHost(routeAnswer = '{"code":"Ok"}'): Host & { log: () => string 
     join(h.root, '.env'),
     `${readFileSync(join(h.root, '.env'), 'utf8')}COMPOSE_PROFILES=core,edge\n`,
   );
-  writeFileSync(
-    join(h.root, 'stubs', 'docker'),
-    `#!/usr/bin/env bash
+  const stub = (answer: string, failOn = 'nothing-fails'): void => {
+    writeFileSync(
+      join(h.root, 'stubs', 'docker'),
+      `#!/usr/bin/env bash
 echo "docker profiles=\${COMPOSE_PROFILES:-} url=\${OSRM_URL:-} $*" >> "${h.root}/docker.log"
 case "$*" in
-  *"exec -T osrm"*) echo '${routeAnswer}' ;;
+  *"${failOn}"*) exit 1 ;;
+  *"exec -T osrm"*) echo '${answer}' ;;
   *psql*) cat >> "${h.root}/docker.log" ;;
 esac
 `,
-    { mode: 0o755 },
-  );
-  return { ...h, log: () => readFileSync(join(h.root, 'docker.log'), 'utf8') };
+      { mode: 0o755 },
+    );
+  };
+  stub(routeAnswer);
+  return { ...h, stub, log: () => readFileSync(join(h.root, 'docker.log'), 'utf8') };
 }
 
 describe('deploy.sh mapdata graph', () => {
@@ -754,5 +760,66 @@ describe('deploy.sh mapdata graph', () => {
     expect(status).toBe(1);
     expect(out).toContain('no routing service');
     expect(existsSync(join(h.data, 'osrm'))).toBe(false);
+  });
+
+  it('keeps the older graph when the current date is sent again', () => {
+    const h = routingHost();
+    for (const date of ['20261122', '20261222', '20261222']) expect(send(h, date).status).toBe(0);
+    expect(readdirSync(join(h.data, 'osrm')).sort()).toEqual(['20261122', '20261222', 'current']);
+  });
+
+  it.each(['no-deps functions', 'psql'])(
+    'puts the previous graph back when the step "%s" fails',
+    (step) => {
+      const h = routingHost();
+      expect(send(h, '20261122').status).toBe(0);
+      h.stub('{"code":"Ok"}', step);
+      const { status, out } = send(h, '20261222');
+      expect(status).toBe(1);
+      expect(out).toContain('previous graph was put back');
+      expect(current(h)).toBe('20261122');
+      expect(existsSync(join(h.data, 'osrm/20261222'))).toBe(false);
+    },
+  );
+
+  it('goes back to the last recorded graph after a run that died with a new one linked', () => {
+    const h = routingHost();
+    expect(send(h, '20261122').status).toBe(0);
+    // What a run killed between the link and the route check leaves behind.
+    mkdirSync(join(h.data, 'osrm/20261222'));
+    for (const { name, body } of graph('20261222'))
+      writeFileSync(join(h.data, 'osrm/20261222', name), body ?? '');
+    rmSync(join(h.data, 'osrm/current'));
+    symlinkSync('20261222', join(h.data, 'osrm/current'));
+    h.stub('{"code":"NoRoute"}');
+    const { status, out } = send(h, '20261222');
+    expect(status).toBe(1);
+    expect(out).toContain('previous graph was put back');
+    expect(current(h)).toBe('20261122');
+    expect(existsSync(join(h.data, 'osrm/20261222'))).toBe(false);
+  });
+
+  it('leaves a recorded graph serving when sending it again fails', () => {
+    const h = routingHost();
+    expect(send(h, '20261222').status).toBe(0);
+    h.stub('{"code":"Ok"}', 'no-deps functions');
+    const { status, out } = send(h, '20261222');
+    expect(status).toBe(1);
+    expect(out).toContain('stays');
+    expect(current(h)).toBe('20261222');
+    expect(existsSync(join(h.data, 'osrm/20261222/dataset.txt'))).toBe(true);
+  });
+
+  it('refuses a wrong digest, too large a stream and a member twice', () => {
+    const h = routingHost();
+    const archive = tar(graph('20261222'));
+    const wrong = h.run(`mapdata graph 20261222 ${'a'.repeat(64)}`, archive);
+    expect(wrong.out).toContain('digest');
+    const large = h.run(askGraph('20261222', archive), archive, { COUSJ_GRAPH_MAX_BYTES: '100' });
+    expect(large.out).toContain('larger than');
+    const twice = send(h, '20261222', [...graph('20261222'), { name: 'dataset.txt', body: 'x' }]);
+    expect(twice.out).toContain('twice');
+    expect([wrong.status, large.status, twice.status]).toEqual([1, 1, 1]);
+    expect(existsSync(join(h.data, 'osrm/current'))).toBe(false);
   });
 });
