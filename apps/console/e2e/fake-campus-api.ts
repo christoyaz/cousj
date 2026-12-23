@@ -58,7 +58,7 @@ export async function fakeCampusApi(
   roles: ('moderator' | 'admin')[] | null,
 ): Promise<Call[]> {
   return serveRpc(page, (name) => {
-    const boot = bootAnswer(name, { ...STAFF, roles: roles ?? [] });
+    const boot = bootAnswer(name, { ...STAFF, roles: roles ?? ['moderator'] });
     if (boot !== undefined) return boot;
     if (name !== 'admin_list_campuses') return refuse('not_found', 404);
     return roles === null ? refuse('forbidden', 403) : ok(CAMPUSES);
