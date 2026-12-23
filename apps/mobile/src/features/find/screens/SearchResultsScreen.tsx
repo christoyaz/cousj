@@ -107,6 +107,7 @@ export function SearchResultsScreen({
           toCampus ? t('find.results.loading.to', shown) : t('find.results.loading.from', shown)
         }
         rows={3}
+        layout="tripCard"
         testID="results.loading"
       />
     );
