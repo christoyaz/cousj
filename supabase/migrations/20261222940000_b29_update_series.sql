@@ -11,7 +11,6 @@ declare
   v_now constant timestamptz := now();
   v_response jsonb;
   v_series public.trip_series;
-  v_key text;
   v_departure time;
   v_latest time;
   v_seats numeric;

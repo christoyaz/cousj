@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(23);
+select plan(26);
 set local search_path = "$user", public, extensions;
 set local timezone = 'Asia/Beirut';
 
@@ -137,6 +137,27 @@ select is(pg_temp.out(pg_temp.call('U-DRV', format('select jsonb_build_object(''
   pg_temp.edit('{"seats_total": 2}', 1, 'a8300000-0000-4000-8000-0000000000e2'),
   pg_temp.edit('{"seats_total": 1}', 1, 'a8300000-0000-4000-8000-0000000000e2')))), 'idempotency_key_reused',
   'the same key for another change');
+
+select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.edit('{"seats_total": 2}'), p_setup => format(
+  $q$insert into public.attestations (user_id, kind, text_version, valid_until)
+     values (%L, 'driver_licence_insurance', 'driver_licence_insurance@v1', now() + interval '1 year')$q$,
+  pg_temp.uid('U-ACC')))), 'not_found', 'another driver''s series');
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.edit('{"seats_total": 2}'), p_setup => format(
+  $q$insert into private.rate_limit_counters (action, subject, window_start, hits)
+     values ('update_trip@86400', %L, date_trunc('day', now(), 'Asia/Beirut'), 20)$q$, pg_temp.uid('U-DRV')::text))),
+  'rate_limited', 'trip edits share one daily limit');
+-- What the edit is for: the dates made next take the new time; the one already made keeps its own.
+create function pg_temp.made_times() returns jsonb
+language plpgsql as $$
+begin
+  perform private.materialise_series('a8300000-0000-4000-8000-000000000001', now());
+  return (select to_jsonb(array_agg(distinct x.at order by x.at)) from (
+    select to_char(departure_at at time zone 'Asia/Beirut', 'HH24:MI') as at from public.trips
+    where series_id = 'a8300000-0000-4000-8000-000000000001') as x);
+end;
+$$;
+select is(pg_temp.call('U-DRV', pg_temp.edit('{"departure_time": "17:15", "latest_arrival_time": "17:55"}'),
+  'select pg_temp.made_times()') -> 'probe', '["17:00", "17:15"]'::jsonb, 'new dates take the new time');
 
 select * from finish();
 rollback;
