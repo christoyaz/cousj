@@ -5,8 +5,8 @@
 // member's name and Sign out come with the steps that give them their data (B19 and later).
 import { adminOverview } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
-import { useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router';
 import { useConsoleClient } from '../api/client-context';
@@ -35,13 +35,28 @@ function Sections() {
   // The same read and key as the Overview page's all-campuses counts, so the two share one call.
   const overview = useQuery({
     queryKey: ['overview', null],
-    refetchInterval: POLL_MS,
-    refetchIntervalInBackground: false,
     queryFn: async ({ signal }) => unwrap(await adminOverview(client, null, signal)),
+    // A refused caller (signed out, not staff, step-up owed) is not asked again every minute.
+    refetchInterval: (query) => (query.state.status === 'error' ? false : POLL_MS),
+    refetchIntervalInBackground: false,
   });
+  // A decision changes what waits: read the counts again after any write, so no page has to know about the badges.
+  const queries = useQueryClient();
+  useEffect(
+    () =>
+      queries.getMutationCache().subscribe((event) => {
+        const status = event.type === 'updated' ? event.action.type : undefined;
+        if (status === 'success' || status === 'error') {
+          void queries.invalidateQueries({ queryKey: ['overview'] });
+        }
+      }),
+    [queries],
+  );
+  // A failed re-read keeps the old answer in the cache: a count the caller may no longer see is not shown.
+  const counts = overview.isError ? undefined : overview.data;
   const waiting = {
-    reports: overview.data?.reports.queue_total ?? 0,
-    contests: overview.data?.contests.open ?? 0,
+    reports: counts?.reports.queue_total ?? 0,
+    contests: counts?.contests.open ?? 0,
   };
   return (
     <ul className="grid gap-1 p-2">

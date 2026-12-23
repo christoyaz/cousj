@@ -6,7 +6,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { act } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConsoleClient } from '../api/client';
 import { ConsoleClientProvider } from '../api/client-context';
 import type { AppEnv } from '../config';
@@ -60,12 +60,11 @@ function client({
   } as unknown as ConsoleClient;
 }
 
-async function renderAt(path: string, env: AppEnv = 'local', api = client()): Promise<void> {
+async function renderAt(path: string, env: AppEnv = 'local', api = client()): Promise<QueryClient> {
   const router = createMemoryRouter(createRoutes(env), { initialEntries: [path] });
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={queries}>
       <I18nextProvider i18n={consoleI18n}>
         <ConsoleClientProvider client={api}>
           <RouterProvider router={router} />
@@ -76,11 +75,50 @@ async function renderAt(path: string, env: AppEnv = 'local', api = client()): Pr
   // The routes load lazily; under `pnpm verify`'s parallel load the first render took over the default
   // 1 s three times on Thu 12 Nov 2026 (B01b), so the wait is longer. The assertion is the same.
   await screen.findByRole('banner', {}, { timeout: 10_000 });
+  return queries;
 }
+
+/** The counts as admin_overview answers them now; `refused` makes every later read fail. */
+function changing() {
+  const state = { reports: 3, refused: false, reads: 0 };
+  const api = {
+    rpc: (name: string) => ({
+      abortSignal: () => {
+        if (name !== 'admin_overview')
+          return client()
+            .rpc(name as never)
+            .abortSignal(noSignal);
+        state.reads += 1;
+        if (state.refused) {
+          return Promise.resolve({
+            data: null,
+            error: { code: 'PT403', message: 'forbidden' },
+            status: 403,
+          });
+        }
+        return client({ reports: state.reports })
+          .rpc(name as never)
+          .abortSignal(noSignal);
+      },
+    }),
+  } as unknown as ConsoleClient;
+  return { state, api };
+}
+const noSignal = new AbortController().signal;
+
+/** What every decision page does: a mutation through the console's query client. */
+const decide = (queries: QueryClient) =>
+  act(() =>
+    queries
+      .getMutationCache()
+      .build(queries, { mutationFn: () => Promise.resolve(null) })
+      .execute(undefined),
+  );
 
 describe('the console shell (design 06 §8.1)', () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     localStorage.clear();
     sessionStorage.clear();
   });
@@ -174,6 +212,39 @@ describe('the console shell (design 06 §8.1)', () => {
     expect(within(nav).queryByRole('link', { name: 'Staff and roles' })).toBeNull();
     expect(within(nav).queryByRole('link', { name: 'App settings' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Rules' })).toBeTruthy();
+    expect(within(nav).getByRole('link', { name: 'Sanctions' })).toBeTruthy();
+  });
+
+  it('reads the counts again once a decision has been sent', async () => {
+    const { state, api } = changing();
+    const queries = await renderAt('/wallet', 'local', api);
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
+    state.reports = 2;
+    await decide(queries);
+    expect(await within(nav).findByRole('link', { name: 'Reports 2 waiting' })).toBeTruthy();
+  });
+
+  it('drops the counts and stops asking once the caller is refused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { state, api } = changing();
+    await renderAt('/wallet', 'local', api);
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
+    state.refused = true;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(await within(nav).findByRole('link', { name: 'Reports' })).toBeTruthy();
+    const reads = state.reads;
+    expect(reads).toBe(2); // the poll asked once more
+    await act(() => vi.advanceTimersByTimeAsync(180_000));
+    expect(state.reads).toBe(reads);
+  });
+
+  it('shares one counts read with the Overview page', async () => {
+    const { state, api } = changing();
+    await renderAt('/', 'local', api);
+    await screen.findByRole('heading', { name: 'Needs you' });
+    expect(state.reads).toBe(1);
   });
 
   it('counts what waits in each queue on its link (06 §8.1)', async () => {
