@@ -5,7 +5,7 @@
 -- (08 §5.6). The identities are as GoTrue stores them (auth.identities.identity_data). Fictitious data only.
 -- Rolled back.
 begin;
-select plan(65);
+select plan(66);
 
 -- Independent of the live stack: the idp suite signs the same fictitious personas in on this database, so
 -- their accounts are removed first, inside this rolled-back transaction (B09 review of the local loop).
@@ -234,6 +234,10 @@ select ok(pg_temp.refused(pg_temp.cat(14)), 'C1: an identity of a provider outsi
 select pg_temp.auth_user(15, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{custom_claims,oid}', '"0d000000-0000-4000-8000-000000000151"'));
 insert into auth.identities (user_id, provider_id, provider, identity_data) values (pg_temp.uid(15), 'entra-second', 'azure', pg_temp.entra_data());
 select ok(pg_temp.refused(pg_temp.cat(15)), 'T-HOOK-CAT-04: a user with two identities is refused (automatic linking, 08 §5.6)');
+-- C1 with no identity at all: the count of no rows is NULL, which is refused too.
+select pg_temp.auth_user(21, 'keycloak', pg_temp.keycloak_data());
+delete from auth.identities where user_id = pg_temp.uid(21);
+select ok(pg_temp.refused(pg_temp.cat(21)), 'C1: a user with no identity is refused');
 -- T-HOOK-CAT-05: the stored link must match the identity.
 select pg_temp.auth_user(16, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{custom_claims,oid}', '"0d000000-0000-4000-8000-000000000161"'));
 select pg_temp.cat(16);
