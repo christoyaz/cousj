@@ -3,9 +3,13 @@
 import { readConfig } from '../_shared/config.ts';
 import { internalHandler } from '../_shared/internal-handler.ts';
 import { dispatch } from './dispatch.ts';
+import { withRequestId } from '../_shared/request-id.ts';
 
 Deno.serve(
-  internalHandler('notify-dispatch', ({ svc, provider }) => dispatch(svc, provider), {
-    config: readConfig(),
-  }),
+  withRequestId(
+    'notify-dispatch',
+    internalHandler('notify-dispatch', ({ svc, provider }) => dispatch(svc, provider), {
+      config: readConfig(),
+    }),
+  ),
 );
