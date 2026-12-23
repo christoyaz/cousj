@@ -6,6 +6,7 @@ import {
   acknowledgeTripChange,
   cancelBooking,
   cancelTrip,
+  endTripSeries,
   getCancelTerms,
   getLastTripChange,
   listMyTrips,
@@ -309,5 +310,48 @@ describe('the last change and its acknowledgement', () => {
       (await acknowledgeTripChange(behind.client, { bookingId: BOOKING, editSeq: 3 }, signal()))
         .error?.code,
     ).toBe('unknown');
+  });
+});
+
+describe('endTripSeries', () => {
+  const SERIES = '5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8a9b';
+  const done = {
+    series_id: SERIES,
+    status: 'ended',
+    cancelled_trip_ids: [],
+    late: false,
+    refunded_bookings: 0,
+  };
+  const input = {
+    seriesId: SERIES,
+    reasonCode: null,
+    reasonText: '',
+    ackLate: false,
+    clientRequestId: IDEMPOTENCY,
+  };
+
+  it('ends the series and cancels its trips, even when none were left', async () => {
+    const { client, sent } = rpcClient(ok(done));
+    const result = await endTripSeries(client, input, signal());
+    expect(result.data).toEqual({
+      seriesId: SERIES,
+      tripIds: [],
+      late: false,
+      refundedBookings: 0,
+    });
+    expect(sent[0]).toMatchObject({
+      name: 'end_trip_series',
+      args: {
+        p_series_id: SERIES,
+        p_cancel_materialised: true,
+        p_ack_late: false,
+        p_client_request_id: IDEMPOTENCY,
+      },
+    });
+  });
+
+  it('refuses an answer about another series', async () => {
+    const { client } = rpcClient(ok({ ...done, series_id: OTHER }));
+    expect((await endTripSeries(client, input, signal())).error).not.toBeNull();
   });
 });
