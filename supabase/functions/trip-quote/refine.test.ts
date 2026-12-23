@@ -84,7 +84,7 @@ const SETTINGS = {
   detour_bucket_s: 120,
 };
 
-/** A stop as svc.refine_context sends it: its point, its promise; never a stored leg or a planned time. */
+/** A stop as svc.refine_context sends it: its point, never a stored leg, planned time or promise (a fixture may set one). */
 function stop(id: string, seq: number, kind: string, at: string, promised: string | null) {
   return {
     id,
@@ -99,7 +99,7 @@ function stop(id: string, seq: number, kind: string, at: string, promised: strin
   };
 }
 
-/** Tue 6 Oct 2026, 07:00 Beirut (04:00Z): O, B1 (promised 04:10), B2 (promised 04:40, the driver waits), CST. */
+/** Tue 6 Oct 2026, 07:00 Beirut (04:00Z): O, B1 (promised 04:10), B2 (its promise is in the fixture to show it is ignored), CST. */
 function toCampusTrip(id = T1, t = 0) {
   return {
     trip_id: id,
@@ -257,6 +257,53 @@ Deno.test(
     assert.deepEqual(results[0], results[4]);
     assert.deepEqual(results[1], results[3]);
     assert.deepEqual(results[1], results[5]);
+  },
+);
+
+Deno.test(
+  'a tie on the campus ETA goes to the smaller shift, with a factor that changes mid-trip',
+  async () => {
+    // The factor is 2 from 07:00 to 07:20 (04:00Z-04:20Z) on weekdays: two positions reach CST together, only one
+    // moves the existing stops less. Rows and columns: the pin, then O, B1, B2, C.
+    const grid = [
+      [0, 450, 600, 750, 900],
+      [600, 0, 150, 450, 450],
+      [1050, 1200, 0, 750, 450],
+      [750, 750, 1200, 0, 900],
+      [1200, 600, 1200, 450, 0],
+    ];
+    const order = ['P', 'O', 'B1', 'B2', 'C'];
+    const matrix: OsrmMatrix = {
+      matrix: (points) =>
+        Promise.resolve(
+          points.map((a) =>
+            points.map((b): OsrmCell => {
+              const s = grid[order.indexOf(name(a))]![order.indexOf(name(b))]!;
+              return { durationS: s, distanceM: s * 10 };
+            }),
+          ),
+        ),
+    };
+    const run = async (promise: string | null) => {
+      const trip = toCampusTrip();
+      trip.latest_arrival_at = null as never;
+      trip.stops[1]!.promised_at = promise;
+      trip.stops[2]!.promised_at = promise;
+      const settings = {
+        ...SETTINGS,
+        tod_factors: {
+          windows: [{ days: [1, 2, 3, 4, 5], start: '07:00', end: '07:20', factor: 2 }],
+          otherwise: 1,
+        },
+      };
+      const r = await refine(context({ settings, trips: [trip] }), PT.P!, matrix);
+      return r.results[0]!;
+    };
+    for (const promise of [null, '2026-10-06T04:30:00+00:00']) {
+      const t = await run(promise);
+      assert.equal(t.insert_after_seq, 2);
+      assert.equal(t.detour_s, 750);
+    }
   },
 );
 
