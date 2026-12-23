@@ -1,6 +1,6 @@
 // PT-PRIV-05 (08 §25.4; 03 §3.20 "Lock-screen text is always generic"): what a lock screen can show is a fixed
 // sentence from the catalogue. No text has a place for a name, a time, an amount or a message, and no push text
-// is outside the list the dispatcher reads. What else travels with it (ids only) is notify-dispatch's test.
+// is outside the list the dispatcher reads. What else travels with it (type, id and link) is notify-dispatch's test.
 // Seeing it on a real lock screen is a phone check.
 import assert from 'node:assert/strict';
 import en from '../../../packages/i18n/en.json' with { type: 'json' };

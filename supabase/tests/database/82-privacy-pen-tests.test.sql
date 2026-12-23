@@ -1,53 +1,64 @@
 -- B43: the privacy checks of 08 §25.4 by name, as far as the database holds them.
---   PT-PRIV-01  export completeness: every table that names a person is read by the export, or is listed here as left
---               out. The contents themselves are 52-export-account's.
+--   PT-PRIV-01  export completeness: every table of ours is read by the export, or is listed here as left out;
+--               and each member's attestations and pins are in theirs (the other sections are 52-export-account's
+--               and, for consents, PT-PRIV-04 below).
 --   PT-PRIV-03  a retention run: one nightly run of the job, over the sub-steps built today (exports, chat,
---               counters and keys). The other rows of 08 §20.7 have no job yet. Each boundary is 78's and 81's.
---   PT-PRIV-04  consent withdrawal: what the server does after each optional consent is withdrawn.
+--               counters and keys). The other rows of 08 §20.7 have no job yet. Each boundary is 78's and 81's, and
+--               the removal of expired export rows and of ended sessions' SSO rows is proven in 78 only.
+--   PT-PRIV-04  consent withdrawal: what the server does after each optional consent in use today is withdrawn
+--               (wallet_terms comes with X6).
 -- Fictitious people only (the personas of 08 §7.1); everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(15);
+select plan(17);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
 language sql stable as $$ select p.user_id from tests.personas as p where p.code = p_code $$;
 
--- PT-PRIV-01. A table names a person when a column references the account tables, or is called like one that does.
-create function pg_temp.person_tables() returns setof text
+-- PT-PRIV-01. Every table we own, so that no new one goes unnoticed whatever its columns are called.
+create function pg_temp.own_tables() returns setof text
 language sql stable as $$
-  select distinct n.nspname || '.' || c.relname
-  from pg_catalog.pg_class as c
+  select n.nspname || '.' || c.relname from pg_catalog.pg_class as c
   join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
-  join pg_catalog.pg_attribute as a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-  where n.nspname in ('public', 'private') and c.relkind in ('r', 'p')
-    and (a.attname ~ '(^|_)(user_id|by|by_id|actor_id|driver_id|passenger_id|recipient_id|sender_id|member_id|owner_id|reporter_id|target_id|subject_id|rater_id|blocker_id|blocked_id)$'
-      or exists (select 1 from pg_catalog.pg_constraint as k
-        where k.conrelid = c.oid and k.contype = 'f' and a.attnum = any (k.conkey)
-          and k.confrelid in ('public.profiles'::regclass, 'public.profile_private'::regclass, 'auth.users'::regclass)))
+  where n.nspname in ('public', 'private', 'wallet') and c.relkind in ('r', 'p')
 $$;
 -- What the export's own code reads.
 create function pg_temp.export_source() returns text
 language sql stable as $$
-  select string_agg(p.prosrc, ' ') from pg_catalog.pg_proc as p
+  select string_agg(regexp_replace(p.prosrc, '--[^\n]*', '', 'g'), ' ') from pg_catalog.pg_proc as p
   join pg_catalog.pg_namespace as n on n.oid = p.pronamespace
   where n.nspname = 'private' and p.proname in ('export_data', 'export_disputes', 'export_notification_ctx')
 $$;
 
-select ok((select count(*) from pg_temp.person_tables()) > 25, 'the catalogue query finds the tables (not an empty pass)');
--- Left out, none of them in 08 §20.10's list of contents:
+select ok((select count(*) from pg_temp.own_tables()) > 40, 'the catalogue query finds the tables (not an empty pass)');
+-- Left out, none of them in 08 §20.10's list of contents. About a person, or about what a person did:
 --   session_sso, idempotency_keys     sign-in and replay bookkeeping
 --   notification_outbox, push_tokens  the delivery copy of a notification, and device tokens
 --   route_quotes                      route calculations, with the points used
 --   data_exports                      the export requests themselves
+--   rate_limit_counters               how often a member did something, by member id
+--   pickup_codes                      a booking's boarding code
+--   banned_subjects                   the one-way fingerprint of a banned identity
 --   app_settings, holidays, legal_documents  who of the staff wrote a setting or a text
+-- Not about a person: canary, job_runs, route_cache, faculties, places.
 select set_eq(
-  $$ select t from pg_temp.person_tables() as t
+  $$ select t from pg_temp.own_tables() as t
      where pg_temp.export_source() !~ (replace(t, '.', '\.') || '\M') $$,
   array['private.session_sso', 'private.idempotency_keys', 'private.notification_outbox', 'private.route_quotes',
-    'public.push_tokens', 'public.data_exports', 'public.app_settings', 'public.holidays', 'public.legal_documents'],
-  'PT-PRIV-01: every other table that names a person is read by the export; a new one must be added to it or here');
+    'public.push_tokens', 'public.data_exports', 'private.rate_limit_counters', 'private.pickup_codes',
+    'private.banned_subjects', 'public.app_settings', 'public.holidays', 'public.legal_documents',
+    'private.canary', 'private.job_runs', 'private.route_cache', 'public.faculties', 'public.places'],
+  'PT-PRIV-01: every table of ours is read by the export or listed here; a new one must be added to one of the two');
+select ok((select count(*) from public.attestations) > 0 and (select count(*) from public.passenger_requests) > 0,
+  'set-up: the fixtures hold attestations and pins');
+select is((select count(*) from tests.personas as p where p.user_id is not null and (
+    jsonb_array_length(private.export_data(p.user_id) -> 'attestations')
+      <> (select count(*) from public.attestations as a where a.user_id = p.user_id)
+    or jsonb_array_length(private.export_data(p.user_id) -> 'pins')
+      <> (select count(*) from public.passenger_requests as q where q.passenger_id = p.user_id))),
+  0::bigint, 'PT-PRIV-01: every member''s attestations and pins are in their export');
 
 -- PT-PRIV-03. One run of the nightly job, 90 days on: something of each built sub-step is due.
 delete from private.rate_limit_counters; delete from private.idempotency_keys;
@@ -64,7 +75,8 @@ set local session_replication_role = origin;
 select ok((select count(*) from public.conversations) > 1, 'set-up: there are chats, one of them named by a report');
 select ok((select count(*) from public.data_exports where status = 'ready') > 0, 'set-up: there is a ready export');
 select lives_ok($$ select private.job_privacy_retention(now() + interval '90 days') $$, 'PT-PRIV-03: the run finishes');
-select is((select error from private.job_runs where job = 'privacy-retention' order by id desc limit 1), null,
+select is((select coalesce(error, 'none') from private.job_runs where job = 'privacy-retention' order by id desc limit 1),
+  'none',
   'PT-PRIV-03: no sub-step failed');
 select is((select count(*) from public.data_exports where status = 'ready'), 0::bigint,
   'PT-PRIV-03: no export stays downloadable past its time');
@@ -74,7 +86,8 @@ select results_eq('select id::text from public.conversations order by id',
 select is((select count(*) from private.rate_limit_counters) + (select count(*) from private.idempotency_keys),
   0::bigint, 'PT-PRIV-03: old counters and keys are gone');
 select is(private.job_privacy_retention(now() + interval '90 days'), 0, 'PT-PRIV-03: a second run changes nothing');
-select is((select count(*) from cron.job where jobname = 'privacy-retention' and active), 1::bigint,
+select is((select count(*) from cron.job where jobname = 'privacy-retention' and active
+  and command = 'select private.job_privacy_retention(now())'), 1::bigint,
   'PT-PRIV-03: and the run is scheduled');
 
 -- PT-PRIV-04. A persona's call, as that persona.
