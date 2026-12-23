@@ -4,6 +4,7 @@
 // What each action does is the caller's. The dates are Beirut dates; the data is fictitious.
 import type { DataExportRead } from '@cousj/api-client';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { ExportScreen, type ExportScreenProps } from '../screens/ExportScreen';
 
@@ -130,5 +131,41 @@ describe('ExportScreen (M60)', () => {
     expect(p.onRetry).toHaveBeenCalledTimes(1);
     expect(p.onHelp).toHaveBeenCalledTimes(1);
     expect(p.onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ExportScreen tells a screen reader where the file stands (WCAG 4.1.3)', () => {
+  let announce: jest.SpyInstance;
+  beforeEach(() => {
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+    announce.mockClear();
+    jest.replaceProperty(Platform, 'OS', 'ios');
+  });
+  afterEach(() => jest.restoreAllMocks());
+  const at = (status: 'preparing' | 'ready') => (
+    <ExportScreen {...props({ state: { status: 'ready', read: read(status) } })} />
+  );
+
+  it('on iOS says that the file is being prepared, then that it is ready', async () => {
+    const view = await renderWithI18n(at('preparing'));
+    await view.rerender(at('ready'));
+    expect(announce.mock.calls).toEqual([
+      ["Preparing your file. We'll notify you.", { queue: true }],
+      ['Your file is ready', { queue: true }],
+    ]);
+  });
+
+  it('on Android both sit in one polite live region that stays while the words change', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const view = await renderWithI18n(at('preparing'));
+    const region = screen.getByTestId('privacy-export-status');
+    expect(region).toHaveProp('accessibilityLiveRegion', 'polite');
+    await view.rerender(at('ready'));
+    expect(screen.getByTestId('privacy-export-status')).toBe(region);
+  });
+
+  it('"ready" is a sentence, not a section header', async () => {
+    await renderWithI18n(at('ready'));
+    expect(screen.queryByRole('header', { name: /ready/iu })).toBeNull();
   });
 });
