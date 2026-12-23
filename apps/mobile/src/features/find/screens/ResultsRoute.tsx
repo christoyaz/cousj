@@ -3,19 +3,24 @@
 // (05 §10). The rows stay in the server's order; each is kept in the find session, so the trip (M26) and its
 // driver's card (M35) open from the row by the trip id. The window shown is the server's time fit, the asked time
 // ± 30 min (03 §4.4). With no search (the app restarted on this page) it goes back to M22. The map behind the
-// three-height sheet is built (B14b, B27). Not built here, waiting: Post my request (M24, B32): the bar is not drawn until then.
+// three-height sheet is built (B14b, B27). Post my request (M24, B32) opens from the bar, also with no match: one
+// create_passenger_request, then the sheet closes and "Request posted" shows over this page; a refusal stays in the sheet.
 import type { SearchTrip } from '@cousj/api-client';
+import { tk } from '@cousj/i18n';
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { errorText } from '../../../lib/errors';
+import { errorText, type AppError } from '../../../lib/errors';
 import { searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
+import { AppSnackbar, ModalSheet } from '../../../ui';
 import { beirutInstant } from '../../publish';
 import { useSearchTrips } from '../search-queries';
+import { usePostRequest } from '../usePostRequest';
 import { currentSearch, rememberResults, type FindSearch } from '../session';
 import { FindTopBar } from '../components/FindTopBar';
+import { PostRequestSheet } from './PostRequestSheet';
 import {
   SearchResultsScreen,
   type SearchResult,
@@ -23,6 +28,7 @@ import {
 } from './SearchResultsScreen';
 
 const REF = 'M23';
+const REF_POST = 'M24';
 /** 03 §4.4: the time fit, ± 30 min around the asked time. */
 const FIT_MS = 30 * 60 * 1000;
 
@@ -39,6 +45,10 @@ function Results({ search }: { search: FindSearch }) {
   const { t } = useTranslation();
   const [sheetHeight, setSheetHeight] = useState(0);
   const { query, retry } = useSearchTrips(search.query);
+  const [posting, setPosting] = useState(false);
+  const [posted, setPosted] = useState(false);
+  const [postError, setPostError] = useState<string | null>(null);
+  const postRequest = usePostRequest(search);
 
   useEffect(() => {
     if (query.status === 'ready') rememberResults(search, query.trips);
@@ -71,6 +81,20 @@ function Results({ search }: { search: FindSearch }) {
     [trips, search],
   );
 
+  const onPost = ({ note }: { note: string }) => {
+    setPostError(null);
+    void postRequest.post(note).then((result) => {
+      if (result === null) return;
+      if (result.ok) {
+        setPosting(false);
+        setPosted(true);
+        return;
+      }
+      const shown = postErrorText(result.error);
+      setPostError(t(shown.key, shown.params));
+    });
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <FindTopBar onBack={() => router.back()} />
@@ -94,9 +118,60 @@ function Results({ search }: { search: FindSearch }) {
         onRetry={retry}
         onHelp={() => router.push('/help')}
         onSheetHeight={setSheetHeight}
+        onPostRequest={() => {
+          setPostError(null);
+          setPosting(true);
+        }}
       />
+      <ModalSheet
+        visible={posting}
+        busy={postRequest.submitting}
+        onDismiss={() => setPosting(false)}
+        testID="find.post.sheet"
+      >
+        <PostRequestSheet
+          place={search.place.label}
+          campus={search.campus}
+          direction={search.query.direction}
+          at={asked}
+          now={new Date()}
+          onSubmit={onPost}
+          submitting={postRequest.submitting}
+          error={postError ?? undefined}
+        />
+      </ModalSheet>
+      <View
+        pointerEvents="box-none"
+        testID="find.post.snackbar-slot"
+        style={{
+          position: 'absolute',
+          top: theme.space['0'],
+          start: theme.space['0'],
+          end: theme.space['0'],
+          bottom: sheetHeight,
+        }}
+      >
+        <AppSnackbar
+          visible={posted}
+          message={t('find.post.posted')}
+          onDismiss={() => setPosted(false)}
+          testID="find.post.posted"
+        />
+      </View>
     </View>
   );
+}
+
+/** M24's refusal as words: the two pin caps (03 §3.3) have their own texts, not "too many actions in a minute". The
+ * open-pin cap names its setting in `limit`; the daily cap comes from private.rl_hit, whose `limit` is the number
+ * (create_passenger_request has no other rate limit). */
+function postErrorText(error: AppError) {
+  if (error.code === 'rate_limited') {
+    return error.params?.['limit'] === 'pin.max_open_per_passenger'
+      ? { key: tk('find.post.error.tooManyOpen'), params: {} }
+      : { key: tk('find.post.error.tooManyToday'), params: {} };
+  }
+  return errorText(error, REF_POST);
 }
 
 /** A search row as the card shows it, in the asked direction; a to-campus row with no promise is dropped (03

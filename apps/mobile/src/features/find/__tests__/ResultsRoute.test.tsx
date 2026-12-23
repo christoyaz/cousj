@@ -39,6 +39,11 @@ jest.mock('../../../map', () => {
     },
   };
 });
+const mockPost = jest.fn<Promise<unknown>, [string]>();
+let mockSubmitting = false;
+jest.mock('../usePostRequest', () => ({
+  usePostRequest: () => ({ submitting: mockSubmitting, post: mockPost }),
+}));
 jest.mock('../search-queries', () => ({
   useSearchTrips: (query: unknown) => {
     mockAsked.push(query);
@@ -91,6 +96,8 @@ describe('ResultsRoute (M23 wired)', () => {
     mockRedirect = null;
     mockAsked.length = 0;
     mockQuery = { status: 'loading' };
+    mockPost.mockReset();
+    mockSubmitting = false;
     forgetFind();
   });
 
@@ -189,11 +196,66 @@ describe('ResultsRoute (M23 wired)', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/help');
   });
 
-  it('draws no Post my request until M24 exists (B32)', async () => {
+  it('draws Post my request in the bar, also with no match, and opens M24 over the results (B32)', async () => {
     startSearch(SEARCH);
     mockQuery = { status: 'ready', trips: [] };
     await renderWithI18n(<ResultsRoute />);
-    expect(screen.queryByRole('button', { name: 'Post my request' })).toBeNull();
     expect(screen.getByText(/No driver matches yet/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('find.post.submit')).toBeNull();
+    await fireEvent.press(screen.getByTestId('results.action-primary'));
+    expect(await screen.findByTestId('find.post.submit')).toBeOnTheScreen();
+    expect(screen.getByText('Zouk Mosbeh, main road to CXA North Hill')).toBeOnTheScreen();
+  });
+
+  it('posts the note, closes the sheet and says "Request posted" while the member stays on M23', async () => {
+    startSearch(SEARCH);
+    mockQuery = { status: 'ready', trips: [FIRST] };
+    mockPost.mockResolvedValue({ ok: true, id: 'p', expiresAt: '2026-12-16T05:45:00+00:00' });
+    await renderWithI18n(<ResultsRoute />);
+    await fireEvent.press(screen.getByTestId('results.action-primary'));
+    await fireEvent.changeText(
+      await screen.findByLabelText('Note to drivers (optional)'),
+      'By the pharmacy.',
+    );
+    await fireEvent.press(screen.getByTestId('find.post.submit'));
+    expect(mockPost).toHaveBeenCalledWith('By the pharmacy.');
+    expect(await screen.findByText('Request posted')).toBeOnTheScreen();
+    expect(screen.queryByTestId('find.post.submit')).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('keeps the sheet open and shows the refusal when the post fails', async () => {
+    startSearch(SEARCH);
+    mockQuery = { status: 'ready', trips: [FIRST] };
+    mockPost.mockResolvedValue({ ok: false, error: { code: 'too_late', params: {} } });
+    await renderWithI18n(<ResultsRoute />);
+    await fireEvent.press(screen.getByTestId('results.action-primary'));
+    await fireEvent.press(await screen.findByTestId('find.post.submit'));
+    expect(await screen.findByText('The time to do this has passed.')).toBeOnTheScreen();
+    expect(screen.getByTestId('find.post.submit')).toBeOnTheScreen();
+    expect(screen.queryByText('Request posted')).toBeNull();
+  });
+
+  it('names the two pin limits in words, not "too many actions in a minute"', async () => {
+    startSearch(SEARCH);
+    mockQuery = { status: 'ready', trips: [FIRST] };
+    mockPost.mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'rate_limited', params: { limit: 'pin.max_open_per_passenger', max: 3 } },
+    });
+    mockPost.mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'rate_limited', params: { limit: 10, retry_after_s: 3600 } },
+    });
+    await renderWithI18n(<ResultsRoute />);
+    await fireEvent.press(screen.getByTestId('results.action-primary'));
+    await fireEvent.press(await screen.findByTestId('find.post.submit'));
+    expect(
+      await screen.findByText('You have too many open requests. Remove one in Requests first.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('find.post.submit'));
+    expect(
+      await screen.findByText('You have posted too many requests today. Try again tomorrow.'),
+    ).toBeOnTheScreen();
   });
 });
