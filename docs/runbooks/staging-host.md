@@ -207,4 +207,4 @@ stopped and its data kept; do not delete it without the student's yes.
 A new image can carry new clock-change rules for Lebanon (design 03 §1.5). Straight after the upgrade, run
 `select private.job_dst_reanchor();` once, as the database owner: it moves weekly trips back to their Beirut time
 without waiting for the nightly run. Then read the newest `dst-reanchor` row of `private.job_runs`; a non-null `error`
-names the trips that need a look.
+names the trips that need a look. If the call itself fails (a deadlock with a member's action), run it again.

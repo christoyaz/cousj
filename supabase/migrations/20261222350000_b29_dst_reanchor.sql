@@ -75,6 +75,9 @@ declare
   v_left uuid[];
   v_left_errors text[];
   v_before integer;
+  v_done uuid[] := '{}';
+  v_edits jsonb := '[]';
+  v_edit jsonb;
   v_id uuid;
   v_trip public.trips;
   v_anchor private.series_trip_times;
@@ -199,15 +202,11 @@ begin
           perform private.emit('trip.edited', v_uid, v_ctx, 'trip.edited:' || v_id::text || ':' || v_seq::text || ':'
             || v_uid::text, p_push_key => 'dst-reanchor:' || v_run::text || ':' || v_uid::text);
         end loop;
-        perform private.audit(null, 'trip.edit', 'trip', v_id::text,
-          jsonb_build_object('edit_seq', v_seq, 'changed', v_changed));
-        -- The wall time is the promise, so the move is made even onto a seat the driver holds; the run names it.
-        if private.user_has_overlap(v_trip.driver_id, v_dep, v_window_end, v_id) then
-          v_errors := v_errors || (v_id::text || ': seat_overlap');
-        end if;
         perform private.broadcast('trip:' || v_id::text, 'trip.updated',
           jsonb_build_object('trip_id', v_id, 'edit_seq', v_seq, 'route_version', v_trip.route_version));
         v_moved := v_moved + 1;
+        v_done := v_done || v_id;
+        v_edits := v_edits || jsonb_build_object('id', v_id, 'edit_seq', v_seq, 'changed', v_changed);
       exception
         when exclusion_violation then
           v_left := v_left || v_id;
@@ -220,6 +219,18 @@ begin
       v_ids := v_left;
   end loop;
   v_errors := v_errors || v_left_errors;
+
+  -- The wall time is the promise, so a move is made even onto a seat the driver holds; the run names it. Read once
+  -- every move is made, or a trip still to move would look like an overlap.
+  select v_errors || coalesce(array_agg(t.id::text || ': seat_overlap' order by t.id), '{}') into v_errors
+  from public.trips as t
+  where t.id = any (v_done) and private.user_has_overlap(t.driver_id, t.departure_at, t.window_end_at, t.id);
+  -- The audit rows last (03 §3.8 step 1): the chain's one lock lasts to the end of the transaction, so taking it
+  -- while trips are still to be worked could cross a member's call that holds a request and waits to audit.
+  for v_edit in select e.x from jsonb_array_elements(v_edits) as e (x) loop
+    perform private.audit(null, 'trip.edit', 'trip', v_edit ->> 'id',
+      jsonb_build_object('edit_seq', (v_edit ->> 'edit_seq')::integer, 'changed', v_edit ->> 'changed'));
+  end loop;
 
   update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_moved,
     error = nullif(array_to_string(v_errors, '; '), '')
