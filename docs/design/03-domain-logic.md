@@ -494,6 +494,8 @@ end loop;
 | # | From → To | Trigger | Side effects |
 |---|---|---|---|
 | SB-1 | ∅ → `active` | RQ-2 with `scope = 'weekly'` on an occurrence of a series | `weekday = isodow(local date)`, the pickup pin and label, `pickup_offset_s` (pickup ETA − departure, from the accepted quote). Every other already-materialised future occurrence of the series on that weekday also gets a booking (same checks as below) |
+
+*As built Wed 23 Dec 2026 (B37 part 2; decisions log):* `accept_ride_request` writes SB-1 through `private.create_series_booking(booking, request)` in the booking's own transaction, after taking the series row `FOR NO KEY UPDATE` first (§1.8 level 1): the weekday is the occurrence's Beirut date's, the pickup pin and label the request's, `pickup_offset_s` the booking's (the accepted quote's), `created_from_request_id` the request; the seat's `series_booking_id` points to it. A weekly request whose series is no longer `active`, whose trip left it (`detached`) or whose weekday the series does not run is refused at the accept with `invalid_state` (`field` `series`), never as an occurrence-only seat; a second live standing seat of the passenger on that weekday is `booking_conflict`. The other already-materialised occurrences of the weekday and the renewal are part 3. `private.deletion_effects` ends the standing seats of the deleted member and those on a deleted driver's series (`ended_reason` `member_deleted` or `series_ended`, `ended_at` set, `series_booking.ended` in-app to the other side) before it ends the seats.
 | SB-2 | `active` → `paused` | series paused (SE-2) · suspension of either member | No renewals |
 | SB-3 | `paused` → `active` | series resumed · suspension lifted | Renewals resume at the next materialisation |
 | SB-4 | `active`/`paused` → `ended` | `end_series_booking` (passenger or driver, always free) · `cancel_booking(scope = 'weekly')` · `remove_passenger(scope = 'weekly')` · series ended · block · ban · deletion · 2 consecutive unfunded renewals | Future renewals stop. Already-materialised bookings are **not** touched (they follow the normal cancel rules if someone cancels them). `series_booking.ended` (push to the other side) |
@@ -1052,7 +1054,7 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
   2. the trip is visible to the caller (`scheduled`, not blocked; else `not_found`);
   3. `expires_at = least(departure_at − 15 min, now + 12 h) > now` (else `too_late`, DL-11);
   4. a free seat (`trip_full`);
-  5. `weekly` only on a series occurrence;
+  5. `weekly` only on a series occurrence; *as built Wed 23 Dec 2026 (B37 part 2; decisions log): an occurrence of an `active` series that is not `detached`, else `invalid_input` (`scope`, `not_available`); and a caller who already holds an `active` or `paused` standing seat of that series on that Beirut weekday gets `booking_conflict` (`detail.field` `scope`);*
   6. the pin is inside `trip.pin_distance_km` (1–100 km) of the trip's campus, the same rule as every other pin (`pin_out_of_area`, 04 §1.4);
   7. no pending or accepted request or invite for this pair (`duplicate_request`);
   8. no active booking of the caller with the same direction and local date, at any campus, and no overlapping trip the caller drives (`booking_conflict`; DL-18); *as built Tue 15 Dec 2026 (B33 part 3a; decisions log): also a live seat on a trip whose window meets this one's, as accept would refuse it; the detail names the seat's trip*;

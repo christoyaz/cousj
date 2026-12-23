@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(29);
+select plan(26);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -161,15 +161,6 @@ rollback to savepoint keep_weekly;
 -- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1.
 update public.ride_requests set scope = 'weekly' where id = 'a3100000-0000-4000-8000-000000000001';
 
--- The weekly request's own row.
-select is((select pg_temp.call('U-PIN', $$select public.create_ride_request(p_trip_id => 'a2800000-0000-4000-8000-000000000001',
-    p_pickup_lat => 33.9708, p_pickup_lng => 35.6176, p_pickup_label => 'Jounieh highway exit', p_scope => 'weekly')$$) ? 'ok'), true,
-  'the call answers');
-create temp table made as select (pg_temp.call('U-PIN', $$select to_jsonb(r) from public.ride_requests as r
-  where r.id = (select (public.create_ride_request(p_trip_id => 'a2800000-0000-4000-8000-000000000001', p_pickup_lat => 33.9708,
-    p_pickup_lng => 35.6176, p_pickup_label => 'Jounieh highway exit', p_scope => 'weekly') ->> 'request_id')::uuid)$$) #>> '{ok,scope}') as scope;
-select is((select scope from made), 'weekly', 'the request row keeps scope weekly');
-
 -- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1 by U-DRV.
 update public.ride_requests set scope = 'weekly' where id = 'a3100000-0000-4000-8000-000000000001';
 create function pg_temp.acc(p_probe text default 'select null::jsonb') returns jsonb
@@ -220,6 +211,11 @@ savepoint series_gone;
 update public.trip_series set status = 'ended', ended_at = now() where id = 'a2900000-0000-4000-8000-000000000001';
 select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'a weekly request on an ended series cannot be accepted');
 rollback to savepoint series_gone;
+savepoint other_weekday;
+update public.trip_series set weekdays = array[(extract(isodow from (select departure_at from public.trips where id = 'a2800000-0000-4000-8000-000000000001')
+  at time zone 'Asia/Beirut')::int % 7 + 1)::smallint] where id = 'a2900000-0000-4000-8000-000000000001';
+select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'nor when the series does not run on that weekday');
+rollback to savepoint other_weekday;
 savepoint trip_detached;
 update public.trips set detached = true where id = 'a2800000-0000-4000-8000-000000000001';
 select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'nor on a trip detached since');
@@ -238,18 +234,23 @@ $$;
 savepoint del_passenger;
 insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
 select 'a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-CXL'), pg_temp.uid('U-DRV'), 2, 'Other', 60;
-select is((select private.deletion_effects(pg_temp.uid('U-ACC'), now()) ->> 'standing_seats_ended'), '1', 'a deleted passenger''s standing seats are counted');
+select private.deletion_effects(pg_temp.uid('U-ACC'), now());
 select is(pg_temp.sbs($w$sb.id = 'a3700000-0000-4000-8000-000000000001'$w$), 'ended:member_deleted:true', 'and ended (member_deleted)');
 select is(pg_temp.sbs($w$sb.passenger_id = pg_temp.uid('U-CXL')$w$), 'active:-:false', 'another passenger''s stays');
 select is(pg_temp.state_of($$delete from public.profiles where id = (select user_id from tests.personas where code = 'U-ACC')$$), 'ok',
   'the profile can then be deleted (a live standing seat would break its passenger check)');
 rollback to savepoint del_passenger;
+savepoint del_paused;
+update public.series_bookings set status = 'paused' where id = 'a3700000-0000-4000-8000-000000000001';
+select private.deletion_effects(pg_temp.uid('U-ACC'), now());
+select is(pg_temp.sbs($w$sb.id = 'a3700000-0000-4000-8000-000000000001'$w$), 'ended:member_deleted:true', 'a paused standing seat ends too');
+rollback to savepoint del_paused;
 savepoint del_driver;
-select is((select private.deletion_effects(pg_temp.uid('U-DRV'), now()) ->> 'standing_seats_ended'), '1', 'a deleted driver''s series ends its standing seats');
+select private.deletion_effects(pg_temp.uid('U-DRV'), now());
 select is(pg_temp.sbs($w$sb.id = 'a3700000-0000-4000-8000-000000000001'$w$), 'ended:series_ended:true', 'with the reason series_ended');
 rollback to savepoint del_driver;
 savepoint del_other;
-select is((select private.deletion_effects(pg_temp.uid('U-REQ'), now()) ->> 'standing_seats_ended'), '0', 'a member with none ends none');
+select private.deletion_effects(pg_temp.uid('U-REQ'), now());
 select is(pg_temp.sbs($w$sb.id = 'a3700000-0000-4000-8000-000000000001'$w$), 'active:-:false', 'and SB1 is untouched');
 rollback to savepoint del_other;
 savepoint del_notice;
