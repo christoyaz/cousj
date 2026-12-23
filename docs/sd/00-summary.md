@@ -70,7 +70,7 @@ The brief's other security lines (chat, notifications, reports, profiles, open s
 
 ## How to re-run the checks
 
-The one command the design names, `pnpm security:all`, **is not built** (step B50). Today, with the local stack running (`pnpm dev:up`):
+The one command the design names, `pnpm security:all`, runs the local security tools and writes a dated report (`tools/security/all.ts`; B50 part 1). Trivy is not in it yet, and native-guard is left to CI. The checks can also be run one by one, with the local stack running (`pnpm dev:up`):
 
 | Command                            | Checks                                         |
 | ---------------------------------- | ---------------------------------------------- |
