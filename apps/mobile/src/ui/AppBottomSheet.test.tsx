@@ -240,6 +240,7 @@ describe('AppBottomSheet for a screen reader (07 §5.10; a11y annotations P7)', 
 
 describe('AppBottomSheet with a screen reader on (05 §4.9: the list is the map’s text form)', () => {
   const snap = jest.spyOn(BottomSheet.prototype, 'snapToIndex');
+  const draw = jest.spyOn(BottomSheet.prototype, 'render');
   afterEach(() => jest.restoreAllMocks());
 
   it('opens at full, without announcing it as a change', async () => {
@@ -251,10 +252,17 @@ describe('AppBottomSheet with a screen reader on (05 §4.9: the list is the map�
     await renderWithI18n(
       <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} onIndexChange={onIndexChange} />,
     );
-    expect(snap).toHaveBeenLastCalledWith(2);
+    // The index the sheet is given, not one snap: the library drops a snap made before its layout.
+    expect(lastSheet(draw).index).toBe(2);
     expect(onIndexChange).toHaveBeenLastCalledWith(2, expect.any(Number));
     expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
     expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('stays put when the question itself fails', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockRejectedValue(new Error('no'));
+    await renderWithI18n(<AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} />);
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
   });
 
   it('stays at the screen’s height without one', async () => {
