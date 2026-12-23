@@ -78,7 +78,7 @@ select is(pg_temp.actions('MOD', pg_temp.uid('U-UNR'), 'user'), 'moderation.warn
 -- A decision that closed a report the reader filed: not theirs to learn, as admin_get_user withholds it.
 insert into public.reports (id, reporter_id, target_kind, target_user_id, category, source, evidence, status)
 values ('a2000000-0000-4000-8000-000000000901', pg_temp.uid('ADM'), 'member', pg_temp.uid('U-REQ'), 'harassment', 'chat',
-  jsonb_build_object('schema', 1), 'actioned');
+  jsonb_build_object('schema', 1), 'open');
 insert into public.moderation_actions (target_user_id, moderator_id, action, reason, user_message, report_ids)
 values (pg_temp.uid('U-REQ'), pg_temp.uid('MOD'), 'warn', 'A fictitious reason for the test.', 'A warning.',
   array['a2000000-0000-4000-8000-000000000901']::uuid[]);
