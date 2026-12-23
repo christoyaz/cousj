@@ -41,7 +41,7 @@ It means a member has completed one ride, as a passenger or as a driver with som
 No. Phone numbers are not shown to anyone; use the chat (chapter 04).
 
 **Does CoUSJ follow me?**
-No. The app reads your location only while it is open, to place your pin (once, and only the pin you confirm is kept) and, for a driver, to share during a trip. A driver shares their position with the trip's booked passengers from **Start trip** until the trip ends, and it is not stored either (chapter 05). You can withdraw your location consents in **Profile**, **Privacy centre**, **Consents**.
+No. The app reads your location only while it is open, to place your pin (once, and only the pin you confirm is kept) and, for a driver, to share during a trip; Home also reads the phone's last known position, if you already allowed it, without storing or sending it. A driver shares their position with the trip's booked passengers from **Start trip** until the trip ends, and it is not stored either (chapter 05). You can withdraw your location consents in **Profile**, **Privacy centre**, **Consents**.
 
 **Does CoUSJ watch my trip? What if I am in danger?**
 CoUSJ does not monitor trips. In danger, call 112 (police), 140 (Red Cross) or 125 (Civil Defence). The Emergency screen is an extra that is not built yet (chapter 05).

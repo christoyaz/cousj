@@ -14,9 +14,13 @@ Use this for the first admin, or when every admin is locked out.
 4. On the server, as the database owner (STI in production):
 
 ```
-BOOTSTRAP_PSQL="docker compose exec -T db psql -U postgres -d postgres" \
-  infra/scripts/bootstrap-admin.sh --tid <tenant-id> --oid <object-id>
+rel=$(basename "$(readlink -f /opt/cousj/current)")
+sudo env COUSJ_RELEASE="$rel" \
+  BOOTSTRAP_PSQL='docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml exec -T db psql -U postgres -d postgres' \
+  /opt/cousj/current/infra/scripts/bootstrap-admin.sh --tid <tenant-id> --oid <object-id>
 ```
+
+This has not yet been run on a host (see [DG 06a](../dg/06a-first-deployment.md)).
 
 The script never takes an e-mail. It refuses an unknown person, an inactive account and someone who is already admin. It records `role.bootstrap` in the audit log.
 
@@ -72,6 +76,6 @@ STI has not named the moderators. Defaults until then (open question OQ-EB-21): 
 
 This is STI's setting on the CoUSJ application in USJ's tenant ([DG chapter 05](../dg/05-identity.md), design 01 §8.4.1). No real Entra sign-in has been run yet (UNVERIFIED).
 
-- **Users and groups:** "Assignment required?" **No**: every tenant member may sign in. The server refuses guests, other e-mail domains and banned members. Assigning groups instead needs Entra ID P1.
+- **Users and groups:** "Assignment required?" **No**: every tenant member may sign in. The server refuses guests and other e-mail domains. A banned member can still sign in; every member function then refuses them (refusing the sign-in itself is not built yet). Assigning groups instead needs Entra ID P1.
 - **App roles** `Student`, `Teacher`, `PSG` are optional and only feed statistics.
 - **Staff roles are not Entra roles.** Moderator and admin are given inside CoUSJ, as in (a) and (b).

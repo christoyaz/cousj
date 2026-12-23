@@ -10,14 +10,16 @@ This chapter says what CoUSJ does with your information, what you can control, a
 
 - **Your name.** Another member's full name shows in every ride context (search, requests, the trip page, chat). Only the map chips and the list of stops shorten it, for example "Maya K.".
 - **✓ Verified.** A small mark that means you completed one ride, as a passenger, or as a driver with someone on board, with the passenger boarded by the pickup code (chapter 04). It stays for good. A member without it shows nothing at all.
-- **Your faculty** is optional. You enter it on your own profile, and riders see it on your person card only, never on a trip card.
+- **Your faculty** is optional in your profile (the first-run **About you** page asks for it). You enter it on your own profile, and riders see it on your person card only, never on a trip card.
 - **USJ membership** is plain text on the person card ("Signed in with a USJ account"). It is never a badge, and CoUSJ shows no role (student, teacher or staff) anywhere.
-- **Your pickup point.** People searching for a ride see only an approximate area. The driver and the people in the car see the exact point. Choose a nearby corner or a landmark, not your front door.
+- **Your pickup point.** People searching for a ride see only an approximate area. The driver and the people in the car see the exact point. A driver's **departure** pin is different: people searching for the trip see that exact point. Choose a nearby corner or a landmark, not your front door.
 - **Phone numbers and e-mail addresses** are never shown to other members.
 
 ## 5.2 Your location
 
-CoUSJ uses your position in two places.
+CoUSJ uses your position in three places.
+
+- **Home.** If you have already allowed location, Home reads the phone's last known position to choose what to show, and the map draws your own dot. It is neither stored nor sent.
 
 1. **Placing a pin.** **Use my location** places your pin near you once. The app says so before it asks: "CoUSJ can use your location once to place the pin near you. We store only the pin you confirm, never your location history. You can also drop the pin by hand." If you say no, tap the map or pick a common spot instead. The first time you allow it, your consent is recorded.
 2. **Driving.** A driver shares their position with the trip's booked passengers from **Start trip** until the trip ends (chapter 04). Accepting this is a condition of offering rides. Passengers never share theirs. No history of positions is kept: only a trip's start, end and arrival are recorded.
@@ -59,6 +61,8 @@ Open **Profile**, then **Privacy centre**. The rows are:
    | Trips and bookings | Kept without your name after 12 months                                            |
    | Chats              | Read-only 7 days after the trip, deleted after 30 days unless a report holds them |
    | Live position      | Never stored; only a trip's start, end and arrival are recorded                   |
+
+_Not built yet:_ the two deletions in this table (chats after 30 days, trips losing your name after 12 months) do not run today. The app's Privacy centre states the rule; only old export files are removed automatically so far (23 Dec 2026).
 
 2. **Consents** (5.2).
 3. **Download my data** (below).
@@ -103,7 +107,7 @@ CoUSJ does not monitor trips and has no panic button that calls anyone. If you f
 
 ## 5.6 If your account is suspended or closed
 
-Instead of the app you see **Account suspended** with the end date and the reason ("Until 12 Dec · Reason: unsafe driving"), or **Account closed** with the reason. Upcoming trips and bookings were cancelled. Only the reason category is shown, never a moderator's own words. The page has **Download my data**, **Delete my account**, **Help & contact** and **Sign out**. **Download my data** works; **Delete my account** opens a "not found" page (5.3).
+Instead of the app you see **Account suspended** with the end date ("Until 12 Dec"), or **Account closed**. _Not built yet:_ the page does not show the reason. Upcoming trips and bookings were cancelled. The page has **Download my data**, **Delete my account**, **Help & contact** and **Sign out**. **Download my data** works; **Delete my account** opens a "not found" page (5.3).
 
 ## 5.7 Settings, help and contact
 

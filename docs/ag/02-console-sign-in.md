@@ -13,7 +13,7 @@
 
 ## What the server already requires
 
-Every staff function checks, in this order:
+Every staff function (except the sign-in check `admin_whoami`) checks, in this order:
 
 1. You hold a staff role and your account is in good standing.
 2. Your session passed a **second factor**. Only the database owner can switch this off (database setting `app.staff_mfa_required` set to `off`); it is on by default.
@@ -21,7 +21,7 @@ Every staff function checks, in this order:
 
 Some actions need a sign-in **less than 10 minutes old**: granting or revoking a role (the setting `wallet.step_up_max_age`, 10 by default, at most 60), banning or lifting a ban, and changing an `auth.` or `wallet.` setting.
 
-A member without a staff role is refused, and the refusal is recorded in the audit log (at most once every 10 minutes per person).
+A member without a staff role is refused, and the refusal is recorded in the audit log (at most once every 10 minutes per person) by the sign-in check `admin_whoami`, which answers any signed-in member before the second factor. A direct call to another staff function is refused without an audit entry, so the monthly review does not see it.
 
 ## When sign-in lands
 

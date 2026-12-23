@@ -51,7 +51,7 @@ In order. `deploy.sh` logs each step with a time stamp and never prints a value 
 - `/healthz` answers 200 without a key, is not cached, carries HSTS and has no `Server` header;
 - the API root, Studio's routes and the pg-meta and analytics routes are not public (404), and the REST API refuses a call without a key (401);
 - PostgREST answers `get_public_config()` with the publishable key, and the functions runtime serves our functions;
-- the database has at least one active campus (the campuses and the 2026-27 holidays arrive by migration, so there is nothing to seed by hand);
+- the database has at least one active campus (the campuses and the 2026-27 holidays arrive by migration, so none of those is seeded by hand). The faculty list is **empty** on a new host and nothing fills it yet; the first-run **About you** page needs a faculty, so add the faculties before members sign in (no tool for this exists yet);
 - `ops-health` refuses a call without its token and, with it, reports this release and a database that answers;
 - Auth allows SSO only (no e-mail, phone or anonymous sign-up) and has a provider on;
 - Realtime accepts private channels only, and `pg_net` is closed to `anon` and `authenticated`;

@@ -21,7 +21,7 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 - **Contestations** : file et décision. Une décision est définitive.
 - **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
 - **Personnel et rôles** : attribution et retrait ; le dernier administrateur actif ne peut pas être retiré.
-- **Règles** et **Réglages** : modification avec motif. La plupart des options supplémentaires sont désactivées et en lecture seule.
+- **Règles** et **Réglages** : modification avec motif. Toutes les options supplémentaires sont désactivées et en lecture seule.
 
 Le menu ne contient que deux liens (membres, personnel). Les autres pages s'ouvrent depuis la vue d'ensemble ou par leur adresse.
 
@@ -35,4 +35,4 @@ Les pages des campus, des lieux et du calendrier (les fonctions serveur des camp
 - **Journal d'audit** : à relire chaque mois et après un incident, pour l'instant avec `psql` ; `private.verify_audit_chain()` vérifie son intégrité.
 - **Export des données** : le membre le fait lui-même dans l'application.
 - **Délais de modération** (par défaut, tant que le STI n'a pas nommé les modérateurs) : première action sous 48 heures, contestations sous 5 jours ouvrables. La console les marque en retard après 48 et 120 heures.
-- **Qui peut se connecter** : réglage du STI dans le locataire Entra de l'USJ (tout membre du locataire ; le serveur refuse les invités, les autres domaines et les bannis). Les rôles de modérateur et d'administrateur se donnent dans CoUSJ. Aucune connexion Entra réelle n'a encore été testée.
+- **Qui peut se connecter** : réglage du STI dans le locataire Entra de l'USJ (tout membre du locataire ; le serveur refuse les invités et les autres domaines ; un membre banni peut encore se connecter, mais toutes les fonctions le refusent). Les rôles de modérateur et d'administrateur se donnent dans CoUSJ. Aucune connexion Entra réelle n'a encore été testée.

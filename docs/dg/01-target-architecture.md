@@ -26,7 +26,7 @@ Three of the design's principles (design 01 §1) shape the deployment: TLS on ev
 
 ## What runs on the host
 
-The stack is Docker Compose. `infra/compose/docker-compose.cousj.yml` puts our services around the vendored upstream Supabase self-hosting files (`infra/supabase-docker`, pinned by commit). Each container image is pinned by digest in `infra/compose/images.lock`; chapter 11, a stub at this draft's date, is where changing one will be covered. Services are grouped in **profiles**, and `COMPOSE_PROFILES` in the host's environment file chooses which run.
+The stack is Docker Compose. `infra/compose/docker-compose.cousj.yml` puts our services around the vendored upstream Supabase self-hosting files (`infra/supabase-docker`, pinned by commit). Each container image is pinned by digest in `infra/compose/images.lock`; chapter 11, drafted since, is where changing one will be covered. Services are grouped in **profiles**, and `COMPOSE_PROFILES` in the host's environment file chooses which run.
 
 | Profile   | Services                                                                               | Role                                                                                                                                |
 | --------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |

@@ -14,7 +14,7 @@ When a seat is accepted, a chat opens between the driver and the passenger. It l
 
 - Tap the box (**Message**) and type, up to 1,000 characters. A message shows **Sending**, **Sent** or **Read**; a failed one shows **Not sent** with **Retry**. **Show earlier messages** loads older ones.
 - From the first hour before departure, **quick replies** save typing. Passengers: _On my way_, _I'm at the pickup_, _5 min late_, _10 min late_, _I'm in the car_, _I can't find you_. Drivers: _I'm at the pickup point_, _On my way_, _I can't find you_, and the same two delay replies.
-- After the trip, and after a cancellation, the chat becomes **read-only** for a while and is then deleted, unless a report keeps it.
+- After the trip, and after a cancellation, the chat becomes **read-only** for a while and is meant to be deleted later, unless a report keeps it (_not built yet:_ nothing deletes chats today).
 - The top of the chat opens the trip (**Show the trip**).
 
 The **⋯** menu of a chat has **Report** for the other member; **Block** is on their person card (chapter 05).
@@ -26,7 +26,7 @@ Open the trip from **Trips** (or the notification). The screen shows the map and
 1. **Next stop** names the pickup and its time. About 15 minutes before it, **I'm here** opens: tap it when you reach the pickup so the passenger is told.
 2. **Pickup code.** The passenger has a four-digit code. Ask for it, type it in **Pickup code** and tap **Board by code**. Five wrong tries lock the code; **Picked up without code** boards the passenger anyway. Only a ride boarded by code earns the **✓ Verified** mark. If the passenger already tapped **I'm on board**, you can still enter the code, or choose **Not now**.
 3. If the passenger does not come, **Absent** opens five minutes after the pickup time. It asks "Mark … as absent?"; confirm with **Mark absent**. The passenger can contest it within 24 hours.
-4. **Start trip** opens once at least one passenger has a seat. Tap it when you set off; sharing your live location starts with it.
+4. **Start trip** (from 15 minutes before departure) opens once at least one passenger has a seat. Tap it when you set off; sharing your live location starts with it.
 5. **Navigate** opens your map app (chapter 03).
 6. At the campus the app marks your arrival from your position while you share it, or you tap **Arrived** (from the departure time). Then the wrap-up opens: one line for each passenger, and a late-arrival mark if you arrived after your promise by more than the allowed margin.
 
