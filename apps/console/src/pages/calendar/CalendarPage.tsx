@@ -379,12 +379,12 @@ function Month({
                 {row.note === null ? null : (
                   <p className="text-sm font-normal text-muted-foreground">{row.note}</p>
                 )}
-                {row.source_url === null || !/^https?:\/\//.test(row.source_url) ? null : (
+                {row.source_url === null || !/^https:\/\//.test(row.source_url) ? null : (
                   <a
                     className="block text-sm font-normal text-primary underline"
                     href={row.source_url}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                   >
                     {t('console.calendar.source')}
                   </a>

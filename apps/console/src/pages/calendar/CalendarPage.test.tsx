@@ -119,9 +119,23 @@ describe('CalendarPage', () => {
     expect(within(march).getByRole('link', { name: 'Source' }).getAttribute('href')).toBe(
       'https://www.usj.edu.lb/pdf/calendrier27.pdf',
     );
+    expect(within(march).getByRole('link', { name: 'Source' }).getAttribute('rel')).toBe(
+      'noopener noreferrer',
+    );
     const january = screen.getByRole('table', { name: 'January 2027' });
     expect(within(january).getByText('CST Mar Roukoz')).toBeTruthy();
     expect(within(january).getByText('Campus closure')).toBeTruthy();
+  });
+
+  it('links a source only over https (06 R-6)', async () => {
+    rows.push(row('a9', { local_date: '2027-04-01', source_url: 'http://example.test/cal.pdf' }));
+    try {
+      setup();
+      const april = await screen.findByRole('table', { name: 'April 2027' });
+      expect(within(april).queryByRole('link')).toBeNull();
+    } finally {
+      rows.pop();
+    }
   });
 
   it('asks the server again for one campus', async () => {
