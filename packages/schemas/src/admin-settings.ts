@@ -72,6 +72,14 @@ export function parseSettingsHistory(answer: unknown): SettingVersion[] | null {
   return parsed.success ? parsed.data : null;
 }
 
+// JSON with every object's keys in one order, so two values compare as jsonb does.
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  );
+
 /** The first rule a value breaks, with the bound when it is a number bound; null when the value fits. */
 export type SettingIssue =
   { rule: 'type' | 'integer' | 'enum' } | { rule: 'minimum' | 'maximum'; bound: number };
@@ -108,12 +116,16 @@ export function settingValueIssue(
     if (value === null || typeof value !== 'object' || Array.isArray(value))
       return { rule: 'type' };
   }
+  // As private.value_matches: a bound holds only for a number, whatever the type says.
+  if (
+    (bound(schema, 'minimum') ?? bound(schema, 'maximum')) !== null &&
+    typeof value !== 'number'
+  ) {
+    return { rule: 'type' };
+  }
   const allowed = schema['enum'];
   // jsonb equality, as the server compares: a list or object choice matches by content, not by reference.
-  if (
-    Array.isArray(allowed) &&
-    !allowed.some((option) => JSON.stringify(option) === JSON.stringify(value))
-  ) {
+  if (Array.isArray(allowed) && !allowed.some((option) => canonical(option) === canonical(value))) {
     return { rule: 'enum' };
   }
   return null;
