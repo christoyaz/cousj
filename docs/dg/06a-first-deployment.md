@@ -93,7 +93,7 @@ Nobody is an administrator until the host's owner makes one: there is no hidden 
 
    The script finds the one identity link with that tenant and object id, and refuses if there is none (the person has not signed in yet), if the account is not active, or if the person is already an administrator. It writes the `admin` role and a `role.bootstrap` row in the audit log, with no actor and the reason "deployment bootstrap".
 
-4. **The person signs in again** and sees the console. Granting later roles, the last-admin guard and a lost authenticator are in AG 09 (system administration).
+4. **The person signs in again** and sees the console (once the console's sign-in is finished; not the case on 23 Dec 2026). Granting later roles, the last-admin guard and a lost authenticator are in AG 09 (system administration).
 
 ## Verification
 

@@ -76,6 +76,6 @@ STI has not named the moderators. Defaults until then (open question OQ-EB-21): 
 
 This is STI's setting on the CoUSJ application in USJ's tenant ([DG chapter 05](../dg/05-identity.md), design 01 §8.4.1). No real Entra sign-in has been run yet (UNVERIFIED).
 
-- **Users and groups:** "Assignment required?" **No**: every tenant member may sign in. The server refuses guests and other e-mail domains. A banned member can still sign in; every member function then refuses them (refusing the sign-in itself is not built yet). Assigning groups instead needs Entra ID P1.
+- **Users and groups:** "Assignment required?" **No**: every tenant member may sign in. The server refuses guests and other e-mail domains. A banned member can still sign in; every ride function then refuses them; they can still download their data (refusing the sign-in itself is not built yet). Assigning groups instead needs Entra ID P1.
 - **App roles** `Student`, `Teacher`, `PSG` are optional and only feed statistics.
 - **Staff roles are not Entra roles.** Moderator and admin are given inside CoUSJ, as in (a) and (b).

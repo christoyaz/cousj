@@ -19,14 +19,13 @@ This chapter says what CoUSJ does with your information, what you can control, a
 
 CoUSJ uses your position in three places.
 
-- **Home.** If you have already allowed location, Home reads the phone's last known position to choose what to show, and the map draws your own dot. It is neither stored nor sent.
-
 1. **Placing a pin.** **Use my location** places your pin near you once. The app says so before it asks: "CoUSJ can use your location once to place the pin near you. We store only the pin you confirm, never your location history. You can also drop the pin by hand." If you say no, tap the map or pick a common spot instead. The first time you allow it, your consent is recorded.
 2. **Driving.** A driver shares their position with the trip's booked passengers from **Start trip** until the trip ends (chapter 04). Accepting this is a condition of offering rides. Passengers never share theirs. No history of positions is kept: only a trip's start, end and arrival are recorded.
+3. **Home.** If you have already allowed location, Home reads the phone's last known position to choose what to show, and the map draws your own dot. It is neither stored nor sent.
 
 CoUSJ asks for no background location permission. While a trip is being shared, sharing continues with a visible notification; otherwise nothing is read when you leave the app.
 
-> **Built on `main`:** both, and the consent records. Not seen on a phone.
+> **Built on `main`:** all three, and the consent records. Not seen on a phone.
 
 ### Consents: see them, withdraw them
 

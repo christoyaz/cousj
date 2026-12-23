@@ -133,17 +133,17 @@ Chapter 13 names the order. In short: treat the value as public, rotate **everyt
 
 ## What this chapter cannot yet promise
 
-| What the design asks for                                                       | State                                                                     |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| The five runbooks (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) | **NOT BUILT** (B100); each is to be walked once on staging                |
-| The weekly Trivy scan of the images                                            | **NOT BUILT**                                                             |
-| A tool that finds new image digests                                            | **NOT BUILT**                                                             |
-| A rotation procedure for the Supabase key set and the database passwords       | **NOT BUILT**; upstream's scripts exist and are not run by the project    |
-| Re-hashing the active bans on a `BAN_HASH_KEY` rotation                        | **NOT BUILT**                                                             |
-| A PostgreSQL major-upgrade script                                              | **NOT BUILT**                                                             |
-| `rpc-compat`; a usable route to change `app.min_version`                       | `rpc-compat` **NOT BUILT**; the page is built, the console sign-in is not |
-| Caddy's `tls` line for STI's certificates                                      | Built (`EDGE_TLS_MODE=files`, chapter 04); UNVERIFIED on a real host      |
-| Any of this on a production-like host                                          | UNVERIFIED                                                                |
+| What the design asks for                                                       | State                                                                              |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| The five runbooks (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) | **NOT BUILT** (B100); each is to be walked once on staging                         |
+| The weekly Trivy scan of the images                                            | **NOT BUILT**                                                                      |
+| A tool that finds new image digests                                            | **NOT BUILT**                                                                      |
+| A rotation procedure for the Supabase key set and the database passwords       | **NOT BUILT**; upstream's scripts exist and are not run by the project             |
+| Re-hashing the active bans on a `BAN_HASH_KEY` rotation                        | **NOT BUILT**                                                                      |
+| A PostgreSQL major-upgrade script                                              | **NOT BUILT**                                                                      |
+| `rpc-compat`; a usable route to change `app.min_version`                       | `rpc-compat` **NOT BUILT**; the page is built, the console sign-in is not finished |
+| Caddy's `tls` line for STI's certificates                                      | Built (`EDGE_TLS_MODE=files`, chapter 04); UNVERIFIED on a real host               |
+| Any of this on a production-like host                                          | UNVERIFIED                                                                         |
 
 ## Verification
 

@@ -39,7 +39,7 @@ Go through the sections in order. Write the date, the person's role (not a name)
 | 3.2 | The self-test of the solution against the attack list (design 08 §25) has a report, kept permanently as USJ's policy asks (§20.14).         | The report in `security/reports/<date>/` and the SD chapter 16 | Planned after the freeze (B99 to B102).                            |
 | 3.3 | The solution works behind USJ's WAF (chapter 14): the integration sheet is sent, STI's choice of TLS ending is recorded, a test run passes. | `waf-integration.md`; the WAF lane's evidence                  | Open: which WAF is unknown (OQ-EB-44). The lane (B50a) is planned. |
 | 3.4 | Open findings are in the known-issues list and accepted by STI.                                                                             | `docs/sd/known-issues.md`                                      | Open.                                                              |
-| 3.5 | The staff confidentiality commitment of USJ is signed by every moderator and administrator before a console role is granted.                | STI's records (not the repository)                             | Open. AG chapter 09 (b) is to carry it; that chapter is a stub.    |
+| 3.5 | The staff confidentiality commitment of USJ is signed by every moderator and administrator before a console role is granted.                | STI's records (not the repository)                             | Open. AG chapter 09 (b) is to carry it; that chapter covers it.    |
 
 ## 4. Personal data
 

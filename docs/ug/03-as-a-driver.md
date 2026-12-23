@@ -24,6 +24,8 @@ When the trip is published you can **Find passengers now** or **Add the return t
 
 ### Repeating trips
 
+Anyone who finds one of a repeating trip's dates sees which weekdays you make it.
+
 On the first page, switch on **Every week** to publish the same trip each week on the same weekday ("Every Monday · holidays are skipped"). New dates appear as they come within seven days. A holiday is skipped for you, and you are told. A passenger's request is for one date; weekly seats (B37) are **not built yet**.
 
 > **Built on `main`:** the **Every week** switch and its summary on the review and published pages. **Not built yet:** stopping a repeating trip from the app, or cancelling "every week from now on"; **Cancel trip** cancels the one date you opened.

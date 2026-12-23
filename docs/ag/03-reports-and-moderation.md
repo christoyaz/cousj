@@ -31,11 +31,11 @@ You cannot read the whole conversation from the console: only the messages in th
 
 The page suggests a next step; you may choose any step, with your reason. Before you confirm, it shows **What this step does** (trips and bookings cancelled, passengers affected, repeating trips paused, reports closed). You may add a message to the member; they never see your reason.
 
-| Step                                 | Who                  | Effect                                                                                                                                                     |
-| ------------------------------------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Warn this member**                 | moderator            | restricts nothing; the member is told                                                                                                                      |
-| **Suspend for 7 days** / **30 days** | moderator            | cancels their trips and seats that leave before the end date; ends by itself                                                                               |
-| **Ban this member** (type `BAN`)     | admin, fresh sign-in | no end; every member function refused (the member can still sign in and sees **Account closed**), future trips and bookings cancelled, staff roles removed |
+| Step                                 | Who                  | Effect                                                                                                                                                                            |
+| ------------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Warn this member**                 | moderator            | restricts nothing; the member is told                                                                                                                                             |
+| **Suspend for 7 days** / **30 days** | moderator            | cancels their trips and seats that leave before the end date; ends by itself                                                                                                      |
+| **Ban this member** (type `BAN`)     | admin, fresh sign-in | no end; every ride function refused (the member can still sign in, sees **Account closed** and can download their data), future trips and bookings cancelled, staff roles removed |
 
 **Lift this suspension** (moderator) or **Lift this ban** (admin) ends it. Cancelled trips and removed staff roles are not restored.
 

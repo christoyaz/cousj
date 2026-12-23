@@ -79,6 +79,6 @@ When the pages arrive, the rules are the ones for the rest of the repository: a 
 - [ ] `https://console.<domain>` answers the console's page over HTTPS with the headers above (`curl -sSI` shows `content-security-policy` and `strict-transport-security`); `https://console.<domain>/config.js` answers with the host's public values and no secret.
 - [ ] The deployment's log shows no console error, and `/opt/cousj/console-previous` exists after a later deployment.
 - [ ] `deploy.sh console-rollback` was run once on staging and run again to go forward (UNVERIFIED until the DG rehearsal does it).
-- [ ] The first administrator signs in and sees the pages their role allows (once the console's sign-in has landed); a signed-out visit sees only the sign-in page.
+- [ ] The first administrator signs in and sees the pages their role allows (once the console's sign-in has landed); a signed-out visit shows no data (the planned redirect to the sign-in page is not built).
 - [ ] `app.staff_mfa_required` is unset (on), or STI's written confirmation is recorded in the go-live checklist next to the `off` value.
 - [ ] `https://www.<domain>/` answers the public pages (after B43), including `delete-account`; the store listing and Microsoft's registration point to the final paths.
