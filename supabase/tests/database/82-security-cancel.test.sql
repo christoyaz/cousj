@@ -1,0 +1,116 @@
+-- B40 (06 §9.3; 03 TR-5): admin_security_cancel. Who may execute it is the generated matrix; this file proves what it
+-- does and whom it refuses. Fictitious people only; everything rolls back.
+begin;
+\set cousj_fixtures true
+\ir ../fixtures/personas.sql
+select plan(29);
+set local search_path = "$user", public, extensions;
+
+create function pg_temp.uid(p_code text) returns uuid
+language sql stable as $$ select p.user_id from tests.personas as p where p.code = p_code $$;
+
+create function pg_temp.run_as(p_code text, p_sql text) returns jsonb
+language plpgsql
+as $$
+declare
+  v jsonb;
+  v_state text;
+  v_message text;
+begin
+  begin
+    perform tests.authenticate_as(p_code);
+    execute p_sql into v;
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_message = message_text;
+    v := jsonb_build_object('state', v_state, 'message', v_message);
+  end;
+  reset role;
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v;
+end;
+$$;
+create function pg_temp.cancel(p_code text, p_trip uuid, p_scope text default 'occurrence',
+  p_reports uuid[] default '{}', p_key uuid default null, p_reason text default 'A credible safety threat.')
+returns jsonb language sql as $$
+  select pg_temp.run_as(p_code, format('select public.admin_security_cancel(%L, %L, %L, %L, %L, %L)', p_trip, p_scope,
+    p_reason, 'Please do not travel.', p_reports, p_key))
+$$;
+
+\set t1 'a2800000-0000-4000-8000-000000000001'
+\set t2 'a2800000-0000-4000-8000-000000000002'
+\set s1 'a2900000-0000-4000-8000-000000000001'
+\set rep 'a3900000-0000-4000-8000-000000000001'
+
+select is(pg_temp.cancel('MOD', :'t1', 'occurrence', '{}', null, 'short') ->> 'message', 'reason_required', 'a reason');
+select is(pg_temp.cancel('MOD', :'t1', 'weekly') ->> 'message', 'invalid_input', 'a known scope');
+select is(pg_temp.cancel('MOD', :'t1', 'series_future') ->> 'message', 'invalid_input', 'no series, no series scope');
+select is(pg_temp.cancel('MOD', gen_random_uuid()) ->> 'message', 'not_found', 'an unknown trip');
+select is(pg_temp.cancel('MOD', :'t2', 'occurrence', array[gen_random_uuid()]) ->> 'message', 'not_found',
+  'an unknown report');
+
+-- One's own trip, a trip one rides, a staff member's trip.
+savepoint parties;
+update public.trips set driver_id = pg_temp.uid('MOD') where id = :'t2';
+select is(pg_temp.cancel('MOD', :'t2') ->> 'message', 'self_action_forbidden', 'never one''s own trip');
+update public.bookings set passenger_id = pg_temp.uid('MOD') where trip_id = :'t1' and passenger_id = pg_temp.uid('U-ACC');
+select is(pg_temp.cancel('MOD', :'t1') ->> 'message', 'involved_party', 'never a trip one rides');
+rollback to savepoint parties;
+savepoint staff;
+insert into public.user_roles (user_id, role, granted_by, reason)
+values (pg_temp.uid('U-DRV'), 'moderator', pg_temp.uid('ADM'), 'a staff driver for this test');
+select is(pg_temp.cancel('MOD', :'t1') ->> 'message', 'forbidden', 'a staff member''s trip is an admin''s');
+select is(pg_temp.cancel('ADM', :'t1') ->> 'trips_cancelled', '1', 'an admin cancels it');
+rollback to savepoint staff;
+
+-- A report named with it must be taken, and about the driver or the trip.
+savepoint reports;
+update public.reports set status = 'open', assigned_to = null where id = :'rep';
+select is(pg_temp.cancel('MOD', :'t1', 'occurrence', array[:'rep'::uuid]) ->> 'message', 'invalid_state',
+  'an untaken report is not used');
+rollback to savepoint reports;
+select is((select status::text from public.trips where id = :'t1'), 'scheduled', 'no refusal cancelled anything');
+
+-- The cancellation.
+select pg_temp.uid('U-ACC') as acc, pg_temp.uid('U-REQ') as req, pg_temp.uid('U-DRV') as drv \gset
+create temp table marks as select count(*) as n from public.reliability_events;
+create temp table done as
+  select pg_temp.cancel('MOD', :'t1', 'occurrence', array[:'rep'::uuid], 'b4000000-0000-4000-8000-000000000002') as v;
+select is((select v - 'action_id' from done), '{"trips_cancelled": 1, "bookings_cancelled": 1, "requests_cancelled": 1}'::jsonb,
+  'the counts');
+select is((select jsonb_build_array(status, cancelled_by, cancel_reason_code, late_cancel) from public.trips
+  where id = :'t1'), '["cancelled", "system", "moderation", false]'::jsonb, 'the trip, by the system');
+select is((select jsonb_build_array(status, cancel_reason_code) from public.bookings where trip_id = :'t1'
+  and passenger_id = :'acc'), '["cancelled_by_system", "moderation"]'::jsonb, 'the seat');
+select is((select count(*) from public.ride_requests where trip_id = :'t1' and status = 'pending'), 0::bigint,
+  'the pending request');
+select is((select count(*) from public.reliability_events), (select n from marks), 'no reliability mark');
+select is((select jsonb_agg(n.user_id order by n.user_id) from public.notifications as n
+  where n.type = 'trip.security_cancelled' and n.ctx ->> 'trip_id' = :'t1'),
+  (select jsonb_agg(x order by x) from unnest(array[:'acc'::uuid, :'req'::uuid, :'drv'::uuid]) as x),
+  'the passenger, the requester and the driver are told');
+select is((select count(*) from public.notifications as n where n.type in ('booking.cancelled_by_system', 'request.cancelled')
+  and n.ctx ->> 'trip_id' = :'t1'), 0::bigint, 'and told once, by that notice');
+select is((select jsonb_build_array(m.action, m.target_user_id, m.trip_id, m.report_ids, m.user_message)
+  from public.moderation_actions as m where m.id = (select (v ->> 'action_id')::uuid from done)),
+  jsonb_build_array('security_cancel', null, :'t1', array[:'rep'::uuid], 'Please do not travel.'), 'one action');
+select is((select count(*) from private.audit_log as a where a.action = 'trip.security_cancel' and a.entity_id = :'t1'
+  and a.actor_id = pg_temp.uid('MOD')), 1::bigint, 'one audit row for the trip');
+select is((select status::text from public.reports where id = :'rep'), 'in_review', 'the report is decided apart');
+select is(pg_temp.cancel('MOD', :'t1', 'occurrence', array[:'rep'::uuid], 'b4000000-0000-4000-8000-000000000002'),
+  (select v from done), 'a retry answers the same');
+select is(pg_temp.cancel('MOD', :'t1') ->> 'message', 'invalid_state', 'a cancelled trip is not cancelled again');
+
+-- A series: its coming occurrences, and the series ends.
+update public.trips set series_id = :'s1' where id = :'t2';
+update public.trips set series_id = :'s1' where id = :'t1';
+select is(pg_temp.cancel('MOD', :'t2', 'series_future') ->> 'trips_cancelled', '1', 'the coming ones only');
+select is((select status::text from public.trips where id = :'t2'), 'cancelled', 'the occurrence is cancelled');
+select is((select jsonb_build_array(status, ended_at is not null) from public.trip_series where id = :'s1'),
+  '["ended", true]'::jsonb, 'the series ends');
+select is((select count(*) from private.audit_log as a where a.action = 'trip.security_cancel' and a.entity_id = :'t2'),
+  1::bigint, 'audited');
+select is((select count(*) from public.moderation_actions where action = 'security_cancel'), 2::bigint, 'two actions');
+select is(pg_temp.cancel('MOD', :'t2', 'series_future') ->> 'message', 'invalid_state', 'nothing left to cancel');
+
+select * from finish();
+rollback;
