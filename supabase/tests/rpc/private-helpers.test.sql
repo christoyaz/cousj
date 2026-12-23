@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(629);
+select plan(632);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -530,6 +530,9 @@ select ok(not has_function_privilege('service_role', 'private.can_report(uuid)',
 select ok(not has_function_privilege('anon', 'private.reports_evidence_frozen()', 'execute'), 'anon may not execute private.reports_evidence_frozen()');
 select ok(not has_function_privilege('authenticated', 'private.reports_evidence_frozen()', 'execute'), 'authenticated may not execute private.reports_evidence_frozen()');
 select ok(not has_function_privilege('service_role', 'private.reports_evidence_frozen()', 'execute'), 'service_role may not execute private.reports_evidence_frozen()');
+select ok(not has_function_privilege('anon', 'private.reports_tell_staff()', 'execute'), 'anon may not execute private.reports_tell_staff()');
+select ok(not has_function_privilege('authenticated', 'private.reports_tell_staff()', 'execute'), 'authenticated may not execute private.reports_tell_staff()');
+select ok(not has_function_privilege('service_role', 'private.reports_tell_staff()', 'execute'), 'service_role may not execute private.reports_tell_staff()');
 select ok(not has_function_privilege('anon', 'private.block_shared_bookings(uuid, uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.block_shared_bookings(uuid, uuid, timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.block_shared_bookings(uuid, uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.block_shared_bookings(uuid, uuid, timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.block_shared_bookings(uuid, uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.block_shared_bookings(uuid, uuid, timestamp with time zone)');
