@@ -1,0 +1,92 @@
+-- B50 (design 08 V-10, §14.2; 06 §9.12): public.admin_list_search_flags(p_day), the members whose searches in one Beirut day
+-- passed limits.search_flag_per_day (default 150). Counts only: the list reads the daily rate-limit counters, which hold no
+-- search text, place or coordinate. Who may execute it is the generated matrix (supabase/tests/rpc/admin_list_search_flags);
+-- this file proves what it returns. Fictitious personas; everything rolls back.
+begin;
+\set cousj_fixtures true
+\ir ../fixtures/personas.sql
+select plan(14);
+set local search_path = "$user", public, extensions;
+
+create function pg_temp.uid(p_code text) returns uuid
+language sql stable as $$
+  select p.user_id from tests.personas as p where p.code = p_code
+$$;
+create function pg_temp.run_as(p_code text, p_sql text) returns jsonb
+language plpgsql
+as $$
+declare
+  v jsonb;
+  v_state text;
+  v_message text;
+begin
+  begin
+    perform tests.authenticate_as(p_code, false, false);
+    execute p_sql into v;
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_message = message_text;
+    v := jsonb_build_object('state', v_state, 'message', v_message);
+  end;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v;
+end;
+$$;
+create function pg_temp.list(p_code text, p_day text default 'null') returns jsonb
+language sql as $$
+  select pg_temp.run_as(p_code, 'select public.admin_list_search_flags(' || p_day || ')')
+$$;
+-- One member's hits of one action on the Beirut day p_days from today (the counter rl_hit keeps).
+create function pg_temp.hits(p_code text, p_action text, p_days int, p_hits int) returns void
+language sql as $$
+  insert into private.rate_limit_counters (action, subject, window_start, hits)
+  values (p_action || '@86400', pg_temp.uid(p_code)::text,
+    ((now() at time zone 'Asia/Beirut')::date + p_days)::timestamp at time zone 'Asia/Beirut', p_hits)
+$$;
+
+select is((select value from public.app_settings where key = 'limits.search_flag_per_day'), '150'::jsonb,
+  'the setting limits.search_flag_per_day exists, default 150');
+select is((select visibility::text from public.app_settings where key = 'limits.search_flag_per_day'), 'staff',
+  'it is a staff setting');
+
+-- Today: ACC 151 (flagged), DRV 150 (not above), REQ 100 + 60 pin searches (flagged: both kinds count), MOD 200 (the caller
+-- is left out). Yesterday: INV 400.
+select pg_temp.hits('U-ACC', 'search_trips', 0, 151);
+select pg_temp.hits('U-DRV', 'search_trips', 0, 150);
+select pg_temp.hits('U-REQ', 'search_trips', 0, 100);
+select pg_temp.hits('U-REQ', 'search_passenger_requests', 0, 60);
+select pg_temp.hits('MOD', 'search_trips', 0, 200);
+select pg_temp.hits('U-INV', 'search_trips', -1, 400);
+select pg_temp.hits('U-PIN', 'request_create', 0, 999); -- another action: never counted
+select count(*) as audit_before from private.audit_log \gset
+
+create temp table mod_list as select pg_temp.list('MOD') as dto;
+select is((select dto -> 'threshold' from mod_list), '150'::jsonb, 'the answer names the threshold');
+select is((select dto ->> 'day' from mod_list), ((now() at time zone 'Asia/Beirut')::date)::text, 'the day defaults to today in Beirut');
+select is((select jsonb_agg(r ->> 'searches' order by o) from mod_list, jsonb_array_elements(dto -> 'rows') with ordinality as t (r, o)),
+  '["160","151"]'::jsonb, 'two members are above 150, most searches first: 160 (both kinds added) then 151, not 150 and not the caller');
+select is((select (dto -> 'rows' -> 0) - 'user_id' from mod_list),
+  '{"display_name": "Jad Tannous", "searches": 160}'::jsonb, 'a row is the id, the name and the count, nothing else');
+select is((select dto -> 'rows' -> 0 ->> 'user_id' from mod_list), pg_temp.uid('U-REQ')::text, 'the row names the member by id');
+select is((select jsonb_array_length(pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date - 1') -> 'rows')), 1,
+  'yesterday has one flagged member');
+select is((select pg_temp.list('ADM', '(now() at time zone ''Asia/Beirut'')::date - 1') -> 'rows' -> 0 ->> 'searches'), '400',
+  'an admin reads the same: 400 yesterday');
+
+update public.app_settings set value = '100' where key = 'limits.search_flag_per_day';
+select is((select jsonb_array_length(pg_temp.list('MOD') -> 'rows')), 3,
+  'a lower threshold (100) flags the member at 150 too, and the one at 151, and the one at 160');
+update public.app_settings set value = '150' where key = 'limits.search_flag_per_day';
+
+select is((select pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date + 1') ->> 'message'), 'invalid_input',
+  'a day in the future is invalid_input');
+select is((select pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date - 400') ->> 'message'), 'invalid_input',
+  'a day more than a year back is invalid_input');
+select is((select array_agg(c.column_name::text order by c.ordinal_position) from information_schema.columns as c
+  where c.table_schema = 'private' and c.table_name = 'rate_limit_counters'),
+  array['action', 'subject', 'window_start', 'hits'],
+  'the counter table that feeds the flag holds only the action, the member, the day and the count: no search text, place or coordinate');
+select is((select count(*) from private.audit_log), :audit_before::bigint, 'reading the flags writes no audit row of its own');
+
+select * from finish();
+rollback;
