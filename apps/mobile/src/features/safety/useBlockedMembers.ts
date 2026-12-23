@@ -2,7 +2,8 @@
 // blocked, read when the page opens under 05 §4.4's 10 s (a call that hears nothing for 10 s is an error) and shown
 // as the full name only; Unblock calls `unblock_user` for one member and drops that row once it went through (it
 // restores nothing, 03: the cancelled trips stay cancelled). A refusal or a thrown call keeps the row and says
-// `failed`; a tap on the member already being unblocked sends nothing (null). retry() reads again, the error
+// `failed`; a call hears nothing for 10 s is `failed` too; a tap on a member already being unblocked sends nothing
+// (null), while another member's Unblock stays usable. retry() reads again, the error
 // showing as `retrying` until the new answer comes (07 ErrorState). Nothing the server said is shown or logged.
 import { listBlockedUsers, unblockUser } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,18 +18,18 @@ export type UnblockOutcome = 'unblocked' | 'failed';
 
 export function useBlockedMembers(): {
   state: BlockedMembersState;
-  /** The member being unblocked, until the call ends. */
-  unblockingId: string | undefined;
+  /** The members being unblocked, each until its call ends. */
+  unblockingIds: readonly string[];
   unblock: (id: string) => Promise<UnblockOutcome | null>;
   retry: () => void;
 } {
   const [state, setState] = useState<BlockedMembersState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [unblockingId, setUnblockingId] = useState<string | undefined>(undefined);
-  // Which member is being unblocked, read at once by a second tap (state would still be the last render's).
-  const busy = useRef<string | null>(null);
+  const [unblockingIds, setUnblockingIds] = useState<readonly string[]>([]);
+  // Who is being unblocked, read at once by a second tap (state would still be the last render's).
+  const busy = useRef(new Set<string>());
   const mounted = useRef(true);
-  const controller = useRef<AbortController | null>(null);
+  const calls = useRef(new Set<AbortController>());
 
   useEffect(() => {
     const read = new AbortController();
@@ -60,9 +61,10 @@ export function useBlockedMembers(): {
 
   useEffect(() => {
     mounted.current = true;
+    const running = calls.current;
     return () => {
       mounted.current = false;
-      controller.current?.abort();
+      for (const call of running) call.abort();
     };
   }, []);
 
@@ -72,11 +74,12 @@ export function useBlockedMembers(): {
   }, []);
 
   const unblock = useCallback(async (id: string): Promise<UnblockOutcome | null> => {
-    if (busy.current !== null) return null;
-    busy.current = id;
-    setUnblockingId(id);
+    if (busy.current.has(id)) return null;
+    busy.current.add(id);
+    setUnblockingIds((last) => [...last, id]);
     const call = new AbortController();
-    controller.current = call;
+    calls.current.add(call);
+    const timer = setTimeout(() => call.abort(), READ_TIMEOUT_MS);
     let outcome: UnblockOutcome;
     try {
       const result = await unblockUser(getSupabase(), id, call.signal);
@@ -84,9 +87,11 @@ export function useBlockedMembers(): {
     } catch {
       outcome = 'failed';
     }
-    busy.current = null;
+    clearTimeout(timer);
+    calls.current.delete(call);
+    busy.current.delete(id);
     if (!mounted.current) return null;
-    setUnblockingId(undefined);
+    setUnblockingIds((last) => last.filter((other) => other !== id));
     if (outcome === 'unblocked') {
       setState((last) =>
         last.status === 'ready'
@@ -97,5 +102,5 @@ export function useBlockedMembers(): {
     return outcome;
   }, []);
 
-  return { state, unblockingId, unblock, retry };
+  return { state, unblockingIds, unblock, retry };
 }

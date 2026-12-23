@@ -6,7 +6,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar } from '../../../ui';
 import { ListPageFrame } from '../components/ListPageFrame';
@@ -23,7 +22,6 @@ export function BlockedMembersRoute() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { bottom } = useSafeAreaInsets();
   const blocked = useBlockedMembers();
   const [ended, setEnded] = useState<Ended | null>(null);
 
@@ -37,6 +35,8 @@ export function BlockedMembersRoute() {
         ? blocked.state.members.find((candidate) => candidate.id === id)
         : undefined;
     if (member === undefined) return;
+    // A new tap starts a new line: the last one goes, so the next result is announced and gets its time.
+    setEnded(null);
     void blocked.unblock(id).then((outcome) => {
       if (outcome !== null) setEnded({ outcome, name: member.fullName });
     });
@@ -46,7 +46,7 @@ export function BlockedMembersRoute() {
       <View style={{ flex: 1 }}>
         <BlockedMembersScreen
           state={blocked.state}
-          unblockingId={blocked.unblockingId}
+          unblockingIds={blocked.unblockingIds}
           onUnblock={onUnblock}
           onRetry={blocked.retry}
           onHelp={() => router.push('/help')}
@@ -58,7 +58,7 @@ export function BlockedMembersRoute() {
             top: theme.space['0'],
             start: theme.space['0'],
             end: theme.space['0'],
-            bottom: bottom + theme.space['4'],
+            bottom: theme.space['4'],
           }}
         >
           <AppSnackbar

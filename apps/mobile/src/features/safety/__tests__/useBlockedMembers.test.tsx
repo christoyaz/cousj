@@ -112,7 +112,7 @@ describe('useBlockedMembers', () => {
       status: 'ready',
       members: [{ id: JAD.userId, fullName: 'Jad Nassar' }],
     });
-    expect(result.current.unblockingId).toBeUndefined();
+    expect(result.current.unblockingIds).toEqual([]);
   });
 
   it('keeps the row and says failed when unblock is refused or throws', async () => {
@@ -146,11 +146,84 @@ describe('useBlockedMembers', () => {
       second = await result.current.unblock(MAYA.userId);
     });
     expect(second).toBeNull();
-    expect(result.current.unblockingId).toBe(MAYA.userId);
+    expect(result.current.unblockingIds).toEqual([MAYA.userId]);
     await act(async () => {
       finish(ok({ unblocked: true }));
       await first;
     });
     expect(mockUnblock).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets another member be unblocked while one runs', async () => {
+    mockList.mockResolvedValue(ok([MAYA, JAD]));
+    const finish: Record<string, (value: RpcResult<{ unblocked: boolean }>) => void> = {};
+    mockUnblock.mockImplementation(
+      (_client, id) => new Promise((resolve) => (finish[id] = resolve)),
+    );
+    const { result } = await renderHook(() => useBlockedMembers());
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    let maya: Promise<unknown> = Promise.resolve();
+    let jad: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      maya = result.current.unblock(MAYA.userId);
+      jad = result.current.unblock(JAD.userId);
+      await Promise.resolve();
+    });
+    expect(mockUnblock).toHaveBeenCalledTimes(2);
+    expect(result.current.unblockingIds).toEqual([MAYA.userId, JAD.userId]);
+    await act(async () => {
+      finish[MAYA.userId]?.(ok({ unblocked: true }));
+      finish[JAD.userId]?.(ok({ unblocked: true }));
+      await Promise.all([maya, jad]);
+    });
+    expect(result.current.state).toEqual({ status: 'ready', members: [] });
+    expect(result.current.unblockingIds).toEqual([]);
+  });
+
+  it('gives up on an Unblock that hears nothing for 10 s, so the row and the others are usable again', async () => {
+    mockList.mockResolvedValue(ok([MAYA]));
+    const { result } = await renderHook(() => useBlockedMembers());
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    jest.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    mockUnblock.mockImplementation(
+      (_client, _id, s) =>
+        new Promise((_resolve, reject) => {
+          signal = s;
+          s.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    let outcome: string | null = null;
+    await act(async () => {
+      const call = result.current.unblock(MAYA.userId).then((value) => (outcome = value));
+      jest.advanceTimersByTime(10_000);
+      await call;
+    });
+    expect(signal?.aborted).toBe(true);
+    expect(outcome).toBe('failed');
+    expect(result.current.unblockingIds).toEqual([]);
+    jest.useRealTimers();
+  });
+
+  it('aborts an Unblock still running when the page is left, and says nothing after', async () => {
+    mockList.mockResolvedValue(ok([MAYA]));
+    const { result, unmount } = await renderHook(() => useBlockedMembers());
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    let signal: AbortSignal | undefined;
+    mockUnblock.mockImplementation(
+      (_client, _id, s) =>
+        new Promise((_resolve, reject) => {
+          signal = s;
+          s.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    let call: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      call = result.current.unblock(MAYA.userId);
+      await Promise.resolve();
+    });
+    await unmount();
+    expect(signal?.aborted).toBe(true);
+    await expect(call).resolves.toBeNull();
   });
 });

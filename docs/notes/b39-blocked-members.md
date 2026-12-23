@@ -4,7 +4,7 @@ B39: Profile's "Blocked members" row no longer dead-ends. `(app)/profile/blocked
 
 Notes as built:
 
-- Unblock needs no key: `unblock_user` is idempotent. A second tap on the member being unblocked sends nothing; a success drops that row only; a refusal or a thrown call keeps the row and shows "Couldn't unblock <name>. Try again." Unblocking restores nothing, so the screen promises nothing more (03).
+- Unblock needs no key: `unblock_user` is idempotent. Members are unblocked independently (the screen's `unblockingId` became `unblockingIds`); a second tap on the one being unblocked sends nothing, and a call that hears nothing for 10 s is `failed`; a success drops that row only; a refusal or a thrown call keeps the row and shows "Couldn't unblock <name>. Try again." Unblocking restores nothing, so the screen promises nothing more (03).
 - Two new rows: `profile.blocked.unblocked` and `profile.blocked.unblock.error`. No database change.
 - Not checked on a device: Jest only.
 

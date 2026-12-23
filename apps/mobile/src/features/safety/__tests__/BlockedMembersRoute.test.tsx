@@ -20,10 +20,11 @@ jest.mock('expo-router', () => ({
 const mockRetry = jest.fn();
 const mockUnblock = jest.fn<Promise<'unblocked' | 'failed' | null>, [string]>();
 let mockState: BlockedMembersState = { status: 'loading' };
+let mockUnblocking: string[] = [];
 jest.mock('../useBlockedMembers', () => ({
   useBlockedMembers: () => ({
     state: mockState,
-    unblockingId: undefined,
+    unblockingIds: mockUnblocking,
     unblock: mockUnblock,
     retry: mockRetry,
   }),
@@ -36,6 +37,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockRouter.canGoBack.mockReturnValue(true);
   mockState = { status: 'ready', members: [MAYA] };
+  mockUnblocking = [];
 });
 afterEach(() => jest.useRealTimers());
 
@@ -94,5 +96,36 @@ describe('BlockedMembersRoute: M63b', () => {
     mockState = { status: 'loading' };
     await renderWithI18n(<BlockedMembersRoute />);
     expect(screen.getByTestId('blocked-members')).toBeOnTheScreen();
+  });
+
+  it('shows the member being unblocked as busy', async () => {
+    mockUnblocking = [MAYA.id];
+    await renderWithI18n(<BlockedMembersRoute />);
+    expect(screen.getByRole('button', { name: 'Unblock Maya Khoury' })).toBeBusy();
+  });
+
+  it('says nothing when the page was left before the answer (no outcome)', async () => {
+    mockUnblock.mockResolvedValue(null);
+    await renderWithI18n(<BlockedMembersRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Unblock Maya Khoury' }));
+    expect(screen.queryByText('Maya Khoury is unblocked.')).toBeNull();
+    expect(screen.queryByText(/Couldn't unblock/u)).toBeNull();
+  });
+
+  it('clears the last line when a new Unblock starts, so the next result is announced', async () => {
+    mockState = { status: 'ready', members: [MAYA, { id: 'u2', fullName: 'Jad Nassar' }] };
+    mockUnblock.mockResolvedValueOnce('unblocked');
+    await renderWithI18n(<BlockedMembersRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Unblock Maya Khoury' }));
+    expect(screen.getByText('Maya Khoury is unblocked.')).toBeOnTheScreen();
+    let finish: (value: 'unblocked') => void = () => undefined;
+    mockUnblock.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await fireEvent.press(screen.getByRole('button', { name: 'Unblock Jad Nassar' }));
+    expect(screen.queryByText('Maya Khoury is unblocked.')).toBeNull();
+    await act(async () => {
+      finish('unblocked');
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Jad Nassar is unblocked.')).toBeOnTheScreen();
   });
 });

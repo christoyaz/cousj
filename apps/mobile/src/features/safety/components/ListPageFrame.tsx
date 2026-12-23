@@ -1,6 +1,6 @@
 // The page chrome of Profile's two list pages, "Blocked members" (M63b) and "My reports" (M62b): a card with its
 // own bar, Back and the title (07 §5.12, as M44's page draws it), and the list underneath. Pure; the caller says
-// where Back goes.
+// where Back goes. The list sits above the system bar.
 import { type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +18,7 @@ export interface ListPageFrameProps {
 export function ListPageFrame({ title, onBack, testID, children }: ListPageFrameProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <View
@@ -48,7 +48,7 @@ export function ListPageFrame({ title, onBack, testID, children }: ListPageFrame
           {title}
         </AppText>
       </View>
-      {children}
+      <View style={{ flex: 1, paddingBottom: bottom }}>{children}</View>
     </View>
   );
 }
