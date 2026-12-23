@@ -54,6 +54,8 @@ Thumbs.db
 
 # The map files pnpm tiles:build writes (ADR 0016)
 /.tiles/
+# The routing graph pnpm osrm:build writes (ADR 0024)
+/.osrm/
 
 # Playwright's output (console-e2e, B18b)
 apps/console/test-results/
