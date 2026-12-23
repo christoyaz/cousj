@@ -1576,6 +1576,8 @@ rpcs:
     rules:
       not_paused: invalid_state
       cannot_drive: driver_attestation_required
+      no_live_location_consent: live_consent_required
+      past_its_end_date: invalid_state
       same_key_other_arguments: idempotency_key_reused
   end_trip_series:
     call: "public.end_trip_series('a2900000-0000-4000-8000-000000000001')"

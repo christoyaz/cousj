@@ -98,8 +98,9 @@ revoke all on function private.cancel_trip_core(uuid, uuid, public.cancel_reason
 
 -- SE-2 and SE-4 with p_cancel_materialised: TR-5 on each of the series' occurrences not yet departed (before
 -- p_before when the pause has an end date; a detached one is still the series' date). The caller holds the series
--- lock. All the trips (03 §1.8 level 3) and then all their passengers (level 4) are locked before the first cancel,
--- so two bulk calls take them in one order. A late occurrence without the ack or a reason rolls the whole call back.
+-- lock. Everything the cancels touch is locked before the first one, in 03 §1.8's order across all the trips: the
+-- trips (3), every passenger and requester (4), the pending requests (5), the live bookings (6). Locking trip by trip
+-- deadlocked with a requester's block_user. A late occurrence without the ack or a reason rolls the whole call back.
 create function private.cancel_series_trips(p_series uuid, p_driver uuid, p_before date,
   p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_now timestamptz) returns jsonb
 language plpgsql volatile set search_path = ''
@@ -119,12 +120,17 @@ begin
       and (p_before is null or t.occurrence_date < p_before)
     order by t.id for update) as l;
   for v_who in
-    select distinct b.passenger_id from public.bookings as b
+    select b.passenger_id from public.bookings as b
     where b.trip_id = any (v_ids) and b.status in ('confirmed', 'boarded') and b.passenger_id is not null
+    union
+    select r.passenger_id from public.ride_requests as r where r.trip_id = any (v_ids) and r.status = 'pending'
     order by 1
   loop
     perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_who));
   end loop;
+  perform 1 from public.ride_requests as r where r.trip_id = any (v_ids) and r.status = 'pending' order by r.id for update;
+  perform 1 from public.bookings as b where b.trip_id = any (v_ids) and b.status in ('confirmed', 'boarded')
+    order by b.id for update;
   foreach v_id in array v_ids loop
     v_one := private.cancel_trip_core(v_id, p_driver, p_reason_code, p_reason_text, p_ack_late, p_now, v_operation);
     v_late := v_late or (v_one ->> 'late')::boolean;
@@ -158,8 +164,8 @@ $$;
 revoke all on function private.lock_own_series(uuid, uuid, public.series_status[])
   from public, anon, authenticated, service_role;
 
--- SE-2. p_until is the Beirut date the series runs again from (null: until resumed). Pausing only takes away, so a
--- suspended driver may (as cancel_trip).
+-- SE-2. p_until is the Beirut date the series runs again from (null: until resumed). A suspension has already
+-- paused the driver's series, so a suspended driver finds nothing active to pause.
 create function public.pause_trip_series(p_series_id uuid, p_until date default null,
   p_cancel_materialised boolean default false, p_reason_code public.cancel_reason default null,
   p_reason_text text default null, p_ack_late boolean default false, p_client_request_id uuid default null)
@@ -181,7 +187,7 @@ begin
     return v_response;
   end if;
   perform private.lock_own_series(p_series_id, v_uid, array['active']::public.series_status[]);
-  if p_until <= (v_now at time zone 'Asia/Beirut')::date then
+  if not isfinite(p_until) or p_until <= (v_now at time zone 'Asia/Beirut')::date then
     perform private.invalid_input('until', 'future');
   end if;
   perform private.check_driver_reason(p_reason_code, p_reason_text, false);
@@ -200,13 +206,15 @@ grant execute on function public.pause_trip_series(uuid, date, boolean, public.c
 comment on function public.pause_trip_series(uuid, date, boolean, public.cancel_reason, text, boolean, uuid) is
   'B29, 03 §3.2 SE-2: the driver pauses a weekly series, optionally cancelling its trips not yet departed (late rules apply).';
 
--- SE-3 with the inline materialisation: it makes trips, so the caller must be able to drive (assert_driver).
+-- SE-3 with the inline materialisation: it makes trips, so the caller must be able to drive and hold the current
+-- live-location consent, as publish_trip asks; a series past its end date is left for the job to end.
 create function public.resume_trip_series(p_series_id uuid, p_client_request_id uuid default null) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_uid constant uuid := (select auth.uid());
   v_response jsonb;
+  v_series public.trip_series;
   v_made uuid[];
 begin
   perform private.assert_not_deleted(v_uid);
@@ -215,8 +223,16 @@ begin
   if v_response is not null then
     return v_response;
   end if;
-  perform private.lock_own_series(p_series_id, v_uid, array['paused']::public.series_status[]);
+  v_series := private.lock_own_series(p_series_id, v_uid, array['paused']::public.series_status[]);
   perform private.assert_driver(v_uid);
+  if v_series.ends_on < (now() at time zone 'Asia/Beirut')::date then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('state', 'ends_on_passed')::text, hint = 'errors.invalid_state';
+  end if;
+  if not private.has_consent(v_uid, 'live_location', private.consent_version('live_location')) then
+    raise exception using errcode = 'PT409', message = 'live_consent_required',
+      detail = json_build_object('purpose', 'live_location')::text, hint = 'errors.live_consent_required';
+  end if;
   update public.trip_series as s set status = 'active', paused_until = null where s.id = p_series_id;
   v_made := private.materialise_series(p_series_id, now());
   return private.idem_finish(v_uid, p_client_request_id,
