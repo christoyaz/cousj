@@ -1,7 +1,10 @@
 // The console's routes (design 06 §1.3): a page joins the table once its step has merged, as a lazy chunk.
 import { describe, expect, it } from 'vitest';
+import { AuthCallbackPage } from './pages/auth-callback/AuthCallbackPage';
 import { ContestDetailPage } from './pages/contests/ContestDetailPage';
 import { ContestsPage } from './pages/contests/ContestsPage';
+import { LoginPage } from './pages/login/LoginPage';
+import { NoAccessPage } from './pages/no-access/NoAccessPage';
 import { OverviewPage } from './pages/overview/OverviewPage';
 import { ReportDetailPage } from './pages/reports/ReportDetailPage';
 import { StaffPage } from './pages/staff/StaffPage';
@@ -60,5 +63,15 @@ describe('createRoutes', () => {
     const lazy = shell?.children?.find((route) => route.path === 'users/:id')?.lazy;
     if (typeof lazy !== 'function') throw new Error('the member route is not lazy');
     expect((await lazy()).Component).toBe(UserDetailPage);
+  });
+
+  it.each([
+    ['/login', LoginPage],
+    ['/auth/callback', AuthCallbackPage],
+    ['/no-access', NoAccessPage],
+  ])('has %s outside the shell, loaded lazily', async (path, page) => {
+    const route = createRoutes('local').find((candidate) => candidate.path === path);
+    if (typeof route?.lazy !== 'function') throw new Error(`${path} is not a lazy route`);
+    expect((await route.lazy()).Component).toBe(page);
   });
 });

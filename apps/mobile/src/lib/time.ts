@@ -110,3 +110,20 @@ export function formatWeekday(at: Date, width: 'short' | 'long'): string {
   });
   return weekdayFormats[width].format(at);
 }
+
+/**
+ * A series' weekdays (ISO 1 = Monday … 7 = Sunday, as the server sends them) as the person card says them: one day in
+ * full ("Monday"), several short and in week order ("Mon · Wed · Fri", 05 M35). Null for none, so a one-off trip draws
+ * no line.
+ */
+export function formatWeekdays(days: readonly number[] | null): string | null {
+  if (days === null || days.length === 0) return null;
+  const sorted = [...new Set(days)].sort((a, b) => a - b);
+  // 2026-12-21 is a Monday: noon UTC is the same Beirut day.
+  const name = (day: number, width: 'short' | 'long') =>
+    formatWeekday(new Date(Date.UTC(2026, 11, 20 + day, 12)), width);
+  const [only] = sorted;
+  return sorted.length === 1 && only !== undefined
+    ? name(only, 'long')
+    : sorted.map((day) => name(day, 'short')).join(' · ');
+}

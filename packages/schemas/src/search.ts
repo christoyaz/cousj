@@ -48,6 +48,18 @@ export interface SearchPointStop {
 
 export type SearchStop = SearchEndStop | SearchAreaStop | SearchPointStop;
 
+/**
+ * The weekdays (ISO, 1 = Monday) of the series a trip belongs to, as search_trips, get_trip's passenger page and
+ * its requester page send them since B29 (`series_weekdays`, S0-58): sorted, never empty, null for a one-off trip.
+ * Optional on the wire so a server that does not send it yet still reads (null).
+ */
+export const seriesWeekdays = z
+  .array(z.number().int().min(1).max(7))
+  .min(1)
+  .max(7)
+  .nullable()
+  .optional();
+
 /** One ranked row of search_trips. Times stay ISO 8601 strings with their offset. */
 export interface SearchTrip {
   tripId: string;
@@ -59,6 +71,8 @@ export interface SearchTrip {
   latestArrivalAt: string | null;
   seatsLeft: number;
   homeLabel: string;
+  /** The weekdays of this trip's own repeating series, for the person card; null for a one-off trip. */
+  seriesWeekdays: readonly number[] | null;
   /**
    * The route as encoded polylines, precision 5, in the trip's order: one part, the whole line (`route`, as
    * get_trip), or, once B33 part 2d cuts each rider's stop circle out (`route_parts`), one per piece. Each part
@@ -151,6 +165,7 @@ const row = z
     latest_arrival_at: timestamp.nullable(),
     seats_left: z.int().positive(),
     home_label: text,
+    series_weekdays: seriesWeekdays,
     route: text.optional(),
     route_parts: z.array(text).min(1).optional(),
     driver: z.object({ first_name: text, last_name: text, verified: z.boolean() }),
@@ -192,6 +207,7 @@ export function parseSearchTrips(answer: unknown): readonly SearchTrip[] | null 
       latestArrivalAt: r.latest_arrival_at,
       seatsLeft: r.seats_left,
       homeLabel: r.home_label,
+      seriesWeekdays: r.series_weekdays ?? null,
       routeParts: r.route_parts ?? [r.route as string],
       driver: {
         firstName: r.driver.first_name,
