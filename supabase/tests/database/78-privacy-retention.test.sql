@@ -172,7 +172,7 @@ select is(private.job_privacy_retention(now()), 1, 'with the exports step failin
 select is((select r.error from private.job_runs as r where r.job = 'privacy-retention'), 'retention_exports: P0001',
   'and the run names the exports step');
 drop trigger t_refuse_exports on public.data_exports;
--- The counters step gets the wrapper's p_now too: a key that is due only 11 days from now goes with p_now, not now().
+-- The counters step gets the wrapper's p_now too: a key made now is due only 7 days on, so the run at p_now 8 days on removes it and a run at now() would not.
 insert into private.idempotency_keys (user_id, key, rpc, args_hash, response)
 values (pg_temp.uid('U-ACC'), 'f5600000-0000-4000-8000-0000000000a5', 'r', repeat('0', 64), '{}');
 select private.job_privacy_retention(now() + interval '8 days');
@@ -216,6 +216,9 @@ delete from private.job_runs where job = 'export-sweep';
 select is(private.job_export_sweep(now()), 1, 'with a file 26 hours old that no ready export names the wake is still queued');
 select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), 'files_overdue',
   'and the run says files are overdue, with no name');
+select is(private.job_export_sweep(now() - interval '1 minute'), 1, 'a minute earlier the clock is p_now');
+select is((select count(*) from private.job_runs as r where r.job = 'export-sweep' and r.error is null), 1::bigint,
+  'and at that clock the same file is 1 minute short of overdue (26 h boundary honours p_now)');
 -- Not overdue, whatever their age: a file of another bucket, of an export that is ready and due only later, and of
 -- a ready export. Overdue: the file of an expired export, and that of a ready export that is due at p_now.
 update storage.objects set created_at = now() where bucket_id = 'exports' and name like '%/f5700000-%'; -- storage refuses a DELETE
@@ -240,9 +243,7 @@ delete from private.job_runs where job = 'export-sweep';
 select private.job_export_sweep(now() + interval '6 hours');
 select is((select r.error from private.job_runs as r where r.job = 'export-sweep'), 'files_overdue',
   'and so is the file of a ready export once it is due at p_now');
-select is(private.job_export_sweep(now() - interval '1 minute'), 1, 'a minute earlier the clock is p_now');
-select is((select count(*) from private.job_runs as r where r.job = 'export-sweep' and r.error is null), 1::bigint,
-  'and at that clock the same file is 1 minute short of overdue (26 h boundary honours p_now)');
+
 
 select * from finish();
 rollback;
