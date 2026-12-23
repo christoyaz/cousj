@@ -110,13 +110,19 @@ create policy series_bookings_select on public.series_bookings for select to aut
 grant select on public.series_bookings to authenticated;
 
 -- 02 §5.3: the series link, answered about the caller only: the driver, or a passenger with an active or paused
--- standing booking on it (the B29 version knew the driver alone). Same signature, so the policies keep it.
+-- standing booking on it (the B29 version knew the driver alone). The passenger's branch is a social branch, so it
+-- keeps DM-7 and DM-8 as rls_trip_participant does: the caller is an active member and no block separates them
+-- from the series' driver (review round 1: a blocked or suspended member kept reading the series and its pin).
+-- Same signature, so the policies keep it.
 create or replace function private.rls_series_member(p_series uuid) returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select exists (select 1 from public.trip_series as s where s.id = p_series and s.driver_id = (select auth.uid()))
-    or exists (select 1 from public.series_bookings as b
-      where b.series_id = p_series and b.passenger_id = (select auth.uid()) and b.status in ('active', 'paused'))
+    or (private.is_active_member((select auth.uid()))
+      and exists (select 1 from public.series_bookings as b
+        join public.trip_series as s on s.id = b.series_id
+        where b.series_id = p_series and b.passenger_id = (select auth.uid()) and b.status in ('active', 'paused')
+          and not private.is_blocked_between(s.driver_id, (select auth.uid()))))
 $$;
 revoke all on function private.rls_series_member(uuid) from public, anon, service_role;
 grant execute on function private.rls_series_member(uuid) to authenticated;

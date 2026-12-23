@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(30);
+select plan(42);
 set local search_path = "$user", public, extensions;
 
 -- name type [not null] [default …], in column order (09-member-places' helper).
@@ -137,6 +137,57 @@ select is(pg_temp.call('U-CXL', $$select count(*) from public.trip_series$$), '{
 select is(pg_temp.call('U-DRV', $$select count(*) from public.series_bookings$$), '{"ok": 1}'::jsonb, 'the driver reads SB1');
 select is(pg_temp.call('U-ACC', $$select count(*) from public.series_bookings$$), '{"ok": 1}'::jsonb, 'the passenger reads SB1');
 select is(pg_temp.call('U-CXL', $$select count(*) from public.series_bookings$$), '{"ok": 0}'::jsonb, 'nobody else reads it');
+
+-- 4b. Who counts (review round 1): a paused standing seat still reads, an ended one does not, only its own series,
+-- and neither a block (either way) nor a suspension keeps the series readable (DM-7, DM-8).
+savepoint paused_seat;
+update public.series_bookings set status = 'paused';
+select is(pg_temp.call('U-ACC', $$select count(*) from public.trip_series$$), '{"ok": 1}'::jsonb, 'a paused standing seat still reads S1');
+select is(pg_temp.state_of($$insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+  select s.series_id, s.passenger_id, s.driver_id, 1, 'Other', 60 from public.series_bookings as s$$), '23505',
+  'and it holds its weekday: a second live one is refused');
+rollback to savepoint paused_seat;
+savepoint ended_seat;
+update public.series_bookings set status = 'ended', ended_at = now();
+select is(pg_temp.call('U-ACC', $$select count(*) from public.trip_series$$), '{"ok": 0}'::jsonb, 'an ended one reads nothing');
+rollback to savepoint ended_seat;
+savepoint other_series;
+insert into public.trip_series (driver_id, campus_id, direction, home_pin, home_label, weekdays, local_departure_time,
+  local_latest_arrival_time, seats_total, starts_on)
+select driver_id, campus_id, direction, home_pin, 'Other', '{2}', '08:00', '08:30', 3, starts_on
+from public.trip_series where id = 'a2900000-0000-4000-8000-000000000001';
+select is(pg_temp.call('U-ACC', $$select count(*) from public.trip_series$$), '{"ok": 1}'::jsonb,
+  'a standing passenger reads their own series only, not another of the same driver');
+rollback to savepoint other_series;
+savepoint driver_blocks;
+insert into public.blocks (blocker_id, blocked_id) select d.user_id, a.user_id
+  from tests.personas as d, tests.personas as a where d.code = 'U-DRV' and a.code = 'U-ACC';
+select is(pg_temp.call('U-ACC', $$select count(*) from public.trip_series$$), '{"ok": 0}'::jsonb, 'a block by the driver closes the series');
+select is(pg_temp.call('U-ACC', $$select count(*) from public.trip_series_exceptions$$), '{"ok": 0}'::jsonb, 'and its skipped dates');
+rollback to savepoint driver_blocks;
+savepoint passenger_blocks;
+insert into public.blocks (blocker_id, blocked_id) select a.user_id, d.user_id
+  from tests.personas as d, tests.personas as a where d.code = 'U-DRV' and a.code = 'U-ACC';
+select is(pg_temp.call('U-ACC', $$select count(*) from public.trip_series$$), '{"ok": 0}'::jsonb, 'so does a block by the passenger');
+rollback to savepoint passenger_blocks;
+savepoint passenger_suspended;
+update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day'
+  where user_id = (select user_id from tests.personas where code = 'U-ACC');
+select is(pg_temp.call('U-ACC', $$select count(*) from public.trip_series$$), '{"ok": 0}'::jsonb, 'a suspended member reads nothing');
+rollback to savepoint passenger_suspended;
+
+-- 4c. The rest of 02 §6.4.4: the checks and the three plain indexes.
+select is(pg_temp.state_of($$insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+  select s.series_id, s.passenger_id, s.driver_id, 0, 'Other', 60 from public.series_bookings as s$$), '23514', 'weekday 0 is refused');
+select is(pg_temp.state_of($$insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+  select s.series_id, s.passenger_id, s.driver_id, 4, E'bad\x01', 60 from public.series_bookings as s$$), '23514',
+  'a label has no control character');
+select is(pg_temp.state_of($$insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s, ended_reason)
+  select s.series_id, s.passenger_id, s.driver_id, 4, 'Other', 60, '' from public.series_bookings as s$$), '23514',
+  'an ended reason is clean text or null');
+select is((select array_agg(i.indexname::text order by i.indexname::text) from pg_catalog.pg_indexes as i
+  where i.schemaname = 'public' and i.indexname in ('series_bookings_renewal_idx', 'series_bookings_passenger_idx', 'bookings_series_booking_idx')),
+  array['bookings_series_booking_idx', 'series_bookings_passenger_idx', 'series_bookings_renewal_idx'], 'the three plain indexes exist');
 
 -- 5. The bookings' link (02 §6.4.5).
 select is(pg_temp.fk_of('public.bookings', 'series_booking_id'), 'series_bookings n', 'bookings.series_booking_id → series_bookings, set null');
