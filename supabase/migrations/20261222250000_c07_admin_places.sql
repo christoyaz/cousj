@@ -7,7 +7,7 @@
 --     only, required for a campus_gate and refused for any other kind), name 3-120, locality 1-120, district (02 §6.2.2's
 --     list), location (a GeoJSON Point in the Lebanon box, 5 decimals). An update passes the updated_at it read
 --     (version_conflict). A campus_gate must lie within 1000 m of its campus point: gate_too_far (400, detail distance_m and
---     max_m), on create and when a gate moves. New places are active; active is changed only by admin_set_place_active,
+--     max_m), on create and when the gate's point changes (a point posted back unchanged is not checked again). New places are active; active is changed only by admin_set_place_active,
 --     which never deletes. place.create / place.update audit rows hold {field: [before, after]} for the changed fields; a
 --     value the audit diff refuses (private.diff_ok) is logged as "withheld", a move as moved_m (metres), the campus as
 --     its code, never a coordinate (08 §13.4).
@@ -171,7 +171,7 @@ begin
     if p_place ? 'kind' and p_place ->> 'kind' is distinct from v_old.kind::text then
       perform private.invalid_input('kind', 'immutable');
     end if;
-    if p_place ? 'campus_id' and p_place ->> 'campus_id' is distinct from v_old.campus_id::text then
+    if p_place ? 'campus_id' and lower(p_place ->> 'campus_id') is distinct from v_old.campus_id::text then
       perform private.invalid_input('campus_id', 'immutable');
     end if;
     v_kind := v_old.kind;
@@ -214,7 +214,8 @@ begin
   if p_place ? 'location' then
     v_loc := private.campus_point(p_place -> 'location');
   end if;
-  if v_kind = 'campus_gate' and (v_old.id is null or p_place ? 'location') then
+  if v_kind = 'campus_gate'
+     and (v_old.id is null or not extensions.st_equals(v_loc::extensions.geometry, v_old.location::extensions.geometry)) then
     v_dist := extensions.st_distance(v_loc, v_campus.location);
     if v_dist > 1000 then
       raise exception using errcode = 'PT400', message = 'gate_too_far',

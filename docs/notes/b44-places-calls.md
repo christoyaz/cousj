@@ -8,7 +8,7 @@ campus and must lie within 1000 m of the campus point (`gate_too_far`, 400, `det
 moves; a stale `updated_at` is `version_conflict`. `admin_set_place_active(p_place_id, p_active, p_reason)` (admin) opens or
 closes a place and never deletes. Audit rows `place.create`, `place.update`, `place.activate`, `place.deactivate`, with no
 coordinate (a move is `moved_m`, the campus its code, a value the diff refuses is `"withheld"`). Nothing references `places`,
-so deactivating a gate shows no count first. The page follows. Proven by `79-admin-places.test.sql` (51 checks) and the
+so deactivating a gate shows no count first. The page follows. Proven by `79-admin-places.test.sql` (54 checks) and the
 generated matrix tests.
 
 ## CHANGELOG

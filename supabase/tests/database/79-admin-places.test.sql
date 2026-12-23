@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(51);
+select plan(54);
 set local search_path = "$user", public, extensions;
 -- The fixtures below are written by hand as the owner, past the triggers; the calls run with them on again.
 set local session_replication_role = replica;
@@ -84,11 +84,13 @@ select ok((select not (a.diff::text ~ '3[0-9]\.[0-9]|35\.[0-9]') from private.au
   'the audit diff holds no coordinate');
 
 -- 2. Create refusals, each with its field and rule
-select is(pg_temp.why(pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.02))))), 'gate_too_far::',
-  'a gate 2 km from its campus point is gate_too_far');
-select is((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.02)))) ->> 'state'), 'PT400', 'gate_too_far is a 400');
-select ok((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.02)))) ->> 'detail')::jsonb ? 'distance_m',
-  'gate_too_far says how far it is');
+select is(pg_temp.why(pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0108))))), 'gate_too_far::',
+  'a gate 1.2 km from its campus point is gate_too_far');
+select is((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0108)))) ->> 'state'), 'PT400', 'gate_too_far is a 400');
+select is((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0108)))) ->> 'detail')::jsonb ->> 'max_m', '1000',
+  'gate_too_far names the 1000 m limit');
+select ok((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0108)))) ->> 'detail')::jsonb ->> 'distance_m' between '1100' and '1300',
+  'gate_too_far says how far it is (about 1.2 km)');
 select is((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.008)))) ->> 'kind'), 'campus_gate',
   'a gate about 890 m away is accepted');
 select is(pg_temp.why(pg_temp.save(pg_temp.new_gate() - 'campus_id')), 'invalid_input:campus_id:required_for_gate', 'a gate needs its campus');
@@ -121,7 +123,7 @@ select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', (select id from g), 
   'invalid_input:kind:immutable', 'the kind does not change');
 select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', (select id from g), 'campus_id', pg_temp.campus('CSM'), 'name', 'Other name'), pg_temp.stamp((select id from g)))),
   'invalid_input:campus_id:immutable', 'the campus does not change');
-select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', (select id from g), 'location', pg_temp.near('CST', 0, 0.02)), pg_temp.stamp((select id from g)))),
+select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', (select id from g), 'location', pg_temp.near('CST', 0, 0.0108)), pg_temp.stamp((select id from g)))),
   'gate_too_far::', 'moving a gate beyond 1000 m is gate_too_far');
 select is((pg_temp.save(jsonb_build_object('id', (select id from g), 'location', pg_temp.near('CST', 0.004, 0)), pg_temp.stamp((select id from g))) ->> 'name'),
   'Matrix renamed gate', 'moving a gate within 1000 m saves');
@@ -132,6 +134,16 @@ select is((pg_temp.save(jsonb_build_object('id', (select id from g), 'name', 'Ga
   'Gate 12345678 north', 'a name with a long digit run saves (the audit diff withholds it)');
 select is((select a.diff from private.audit_log as a where a.action = 'place.update' order by a.id desc limit 1),
   '{"name": ["Matrix renamed gate", "withheld"]}'::jsonb, 'a value the audit diff refuses is withheld');
+
+-- The distance is checked when the point changes, not when it is posted back unchanged (a campus point moved since)
+update public.campuses set location = extensions.st_setsrid(extensions.st_makepoint(35.65, 33.9), 4326)::extensions.geography where code = 'CST';
+select is((pg_temp.save(jsonb_build_object('id', (select id from g), 'name', 'Matrix gate again',
+    'location', (select extensions.st_asgeojson(p.location::extensions.geometry, 5)::jsonb from public.places as p where p.id = (select id from g))),
+    pg_temp.stamp((select id from g))) ->> 'name'), 'Matrix gate again',
+  'a rename that posts back the unchanged location is not checked against the distance again');
+select is((pg_temp.save(jsonb_build_object('id', (select id from g), 'campus_id', upper((select p.campus_id::text from public.places as p where p.id = (select id from g))),
+    'name', 'Matrix gate back'), pg_temp.stamp((select id from g))) ->> 'name'), 'Matrix gate back',
+  'the campus id may be posted back in upper case');
 
 -- 4. A landmark has no campus and no distance rule
 create temp table lm as select pg_temp.save(jsonb_build_object('kind', 'landmark', 'name', 'Matrix landmark', 'locality', 'Kaslik', 'district', 'Kesrouan',
