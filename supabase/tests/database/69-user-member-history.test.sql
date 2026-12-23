@@ -161,10 +161,19 @@ insert into public.moderation_actions (id, target_user_id, moderator_id, action,
 select 'a4000000-0000-4000-8000-0000000000c2', t.user_id, m.user_id, 'suspend', 7, now(), now() + interval '7 days',
   'Fictitious note with a category.', 'harassment'
 from tests.personas as t, tests.personas as m where t.code = 'MOD' and m.code = 'ADM';
-select is(pg_temp.detail('ADM', 'MOD') #>> '{sanctions,0,reason_code}', 'harassment', 'an admin reads the category');
-select is(pg_temp.detail('MOD', 'MOD') #> '{sanctions,0,reason_code}', 'null'::jsonb, 'masked on the caller''s own page');
-select is(pg_temp.detail('ADM', 'MOD') -> 'sanctions' -> 0 ? 'reason_code', true, 'the key is there');
-select is(pg_temp.detail('ADM', 'MOD') #> '{sanctions,1,reason_code}', 'null'::jsonb, 'a warning has none');
+create function pg_temp.sanction(caller text, target text, wanted uuid) returns jsonb language sql as $$
+  select e from jsonb_array_elements(pg_temp.detail(caller, target) -> 'sanctions') as e where e ->> 'id' = wanted::text
+$$;
+select is(pg_temp.sanction('ADM', 'MOD', 'a4000000-0000-4000-8000-0000000000c2') ->> 'reason_code', 'harassment',
+  'an admin reads the category');
+select is(pg_temp.sanction('MOD', 'MOD', 'a4000000-0000-4000-8000-0000000000c2') -> 'reason_code', 'null'::jsonb,
+  'masked on the caller''s own page');
+select is(pg_temp.sanction('ADM', 'MOD', 'a4000000-0000-4000-8000-0000000000c2') ? 'reason_code', true, 'the key is there');
+insert into public.moderation_actions (id, target_user_id, moderator_id, action, reason)
+select 'a4000000-0000-4000-8000-0000000000c3', t.user_id, m.user_id, 'warn', 'Fictitious warning.'
+from tests.personas as t, tests.personas as m where t.code = 'MOD' and m.code = 'ADM';
+select is(pg_temp.sanction('ADM', 'MOD', 'a4000000-0000-4000-8000-0000000000c3') -> 'reason_code', 'null'::jsonb,
+  'a warning has none');
 
 select * from finish();
 rollback;
