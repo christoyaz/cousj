@@ -11,17 +11,16 @@ CoUSJ is a closed carpool app for the USJ community. A driver who offers a ride 
 ## Foreground service type: location
 
 - **Why the user must see it running:** the position is shared while the app is not on screen (the driver uses a navigation app and the phone is in a holder). A foreground service with a visible notification is the only way that is honest to the driver: they always see that sharing is on.
-- **What starts it:** only the driver's tap on **Start trip**, after a consent screen ("Live location", `live_location@v2`) that says what is shared, with whom and for how long, and the Android permission prompt for precise location while the app is in use. It never starts by itself, never at launch and never in the background.
+- **What starts it:** only the driver's own tap: **Start trip**, or **Tap to share it** on the strip that comes back when the app was closed during a running trip. Before the first share, a consent screen ("Live location", `live_location@v2`) says what is shared, with whom and for how long; it comes back only if the member withdrew the consent or a new version exists. The Android permission prompt for precise location while the app is in use comes before the first share. It never starts by itself, never at launch and never in the background.
 - **What it does:** one position sent about every 5 to 30 seconds to the trip's booked passengers only, through a private channel that exists for that trip. The position is not stored on the server and not logged. The first 250 m of the trip are masked.
-- **How it ends (no Stop button, by design):** the driver does not stop it with a button, so a passenger is never left guessing why the car vanished. Sharing ends only by these rules: the driver arrives (the campus geofence, or the driver's **Arrived** tap), the driver **cancels** the trip, the driver **interrupts** the trip (Interrupt trip: breakdown, accident, emergency or other), the trip completes, or the 2 hour limit of one session is reached. The notification therefore has no Stop action either; the in-app actions that end the trip are Arrived, Cancel trip and Interrupt trip.
+- **How it ends (no Stop button, by design):** the driver does not stop it with a button, so a passenger is never left guessing why the car vanished. Sharing ends by these rules: the driver arrives (the campus geofence, or the driver's **Arrived** tap) or, on a trip from a campus, the last passenger is dropped off; the driver **interrupts** the trip (Interrupt trip: breakdown, accident, emergency or other); the trip is **cancelled** (a driver can cancel only before it runs; once it runs, only the system or the staff cancel it, and the driver interrupts it instead); the trip completes; the 2 hour limit of one session is reached; or the member signs out or closes the app, which stops the service. An administrator can also turn the feature off for everyone (`features.live_location`), which ends every session at once. The notification therefore has no Stop action either.
 - **Never in the background:** the app requests no `ACCESS_BACKGROUND_LOCATION` and uses no geofencing API; the service runs only while the driver's trip is running and the driver started it (CI guard `native-guard`, design 08 L-2).
-- **Privacy switch:** an administrator can turn the feature off for everyone (`features.live_location`), which ends every session at once.
 
 ## Video for the reviewer (the demo clip)
 
-1. The driver opens a published trip and taps **Start trip**; the consent screen and the permission prompt appear.
+1. The driver opens a published trip and taps **Start trip**; on a first use the consent screen and the permission prompt appear.
 2. The notification of the foreground service shows; the passenger's phone shows the car moving.
-3. The driver taps **Arrived** (or **Interrupt trip** / **Cancel trip**); the notification goes and the passenger sees "Sharing ended".
+3. The driver taps **Arrived** (or **Interrupt trip**); the notification goes and the passenger sees "Sharing ended".
 
 ## Data safety form (consistent with this text)
 

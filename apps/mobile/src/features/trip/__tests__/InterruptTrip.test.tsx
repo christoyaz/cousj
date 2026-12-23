@@ -97,19 +97,19 @@ describe('InterruptTripHost (M36, the driver ends a running trip)', () => {
     expect(confirm()).toBeEnabled();
   });
 
-  it('says what each reason does to the seats on board (TR-7)', async () => {
+  it('says what each reason does to the booked seats (TR-7)', async () => {
     await renderHost();
     await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
     expect(
       screen.getByText(
-        'The passengers on board are cancelled, and this counts as a late cancellation on your record.',
+        "Your passengers' seats are cancelled. If any seat is booked, this counts as a late cancellation on your record.",
       ),
     ).toBeOnTheScreen();
     for (const name of ['Breakdown', 'Accident', 'Emergency']) {
       await fireEvent.press(screen.getByRole('radio', { name }));
       expect(
         screen.getByText(
-          'The passengers on board are sent to a moderator, who decides. No mark is added by itself.',
+          "Your passengers' seats are sent to a moderator, who decides. No mark is added by itself.",
         ),
       ).toBeOnTheScreen();
       expect(screen.queryByText(/late cancellation/)).not.toBeOnTheScreen();
@@ -152,6 +152,9 @@ describe('InterruptTripHost (M36, the driver ends a running trip)', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Breakdown' }));
     await fireEvent.press(confirm());
     expect(await screen.findByTestId('tripday.interrupt.refusal')).toBeOnTheScreen();
+    expect(
+      screen.getByText("This can't be done any more. Refresh and try again."),
+    ).toBeOnTheScreen();
     expect(onDone).not.toHaveBeenCalled();
     await fireEvent.press(confirm());
     await waitFor(() => expect(sent()).toHaveLength(2));
@@ -196,9 +199,19 @@ describe('InterruptTripHost (M36, the driver ends a running trip)', () => {
       );
     }
     await renderWithI18n(<Host />);
+    mockRespond = () => Promise.resolve(raised('invalid_state', 409));
     await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    await fireEvent.changeText(screen.getByTestId('tripday.interrupt.note'), 'Flat tyre');
+    await fireEvent.press(confirm());
+    expect(await screen.findByTestId('tripday.interrupt.refusal')).toBeOnTheScreen();
     await act(() => control.show?.(false));
     await act(() => control.show?.(true));
     expect(confirm()).toBeDisabled();
+    expect(screen.queryByTestId('tripday.interrupt.refusal')).not.toBeOnTheScreen();
+    mockRespond = () => Promise.resolve(ok(interrupted('cancelled')));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Breakdown' }));
+    await fireEvent.press(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[1]?.args.p_note).toBeNull();
   });
 });
