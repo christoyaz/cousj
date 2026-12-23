@@ -32,7 +32,7 @@ export function renderInventory(doc: unknown): string {
       if (value === undefined || value === null)
         throw new Error(`${INVENTORY_FILE} ${table}.${String(entry['column'])}: ${key} is missing`);
       const text = Array.isArray(value) ? value.join(', ') : (value as string);
-      return key === 'column' ? `\`${text}\`` : cell(text);
+      return cell(key === 'column' ? `\`${text}\`` : text);
     });
     tables.set(table, [...(tables.get(table) ?? []), `| ${values.join(' | ')} |`]);
   }

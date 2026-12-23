@@ -3,6 +3,7 @@ export const cell = (value: string): string =>
   value === ''
     ? '—'
     : value
-        .replace(/\s*\n\s*/g, ' ')
+        .replace(/\s*[\r\n]\s*/g, ' ')
+        .replace(/\\/g, '\\\\')
         .replace(/\|/g, '\\|')
         .replace(/</g, '&lt;');

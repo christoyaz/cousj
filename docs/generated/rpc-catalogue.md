@@ -8,7 +8,7 @@ answers are in `supabase/migrations/` and design 03. `private` helpers are not p
 
 ## Member functions (`public`)
 
-80 functions.
+Functions: 80.
 
 | Function | Allowed | Refused | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ answers are in `supabase/migrations/` and design 03. `private` helpers are not p
 
 ## Console functions (`public.admin_*`)
 
-29 functions.
+Functions: 29.
 
 | Function | Allowed | Refused | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -131,7 +131,7 @@ answers are in `supabase/migrations/` and design 03. `private` helpers are not p
 
 ## Server functions (`svc`)
 
-19 functions.
+Functions: 19.
 
 | Function | Allowed | Refused | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
