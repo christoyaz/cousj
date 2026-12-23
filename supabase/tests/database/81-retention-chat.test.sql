@@ -1,0 +1,89 @@
+-- B43 part 7b (design 02 §10.1, §6.5.1; 08 §20.7, T-RET-01): private.job_retention_chat deletes a conversation and
+-- its messages at purge_after (trip end + 30 days); an open report or contest keeps it, and a held thread goes 30
+-- days after its last report closes. On the fixtures' C1 (an open report and contest), Ccx and Cblk (neither).
+-- Fictitious people only; everything rolls back.
+begin;
+\set cousj_fixtures true
+\ir ../fixtures/personas.sql
+select plan(17);
+set local search_path = "$user", public, extensions;
+
+create function pg_temp.c(p_n integer) returns uuid
+language sql immutable as $$ select ('a3500000-0000-4000-8000-00000000000' || p_n)::uuid $$;
+create function pg_temp.left_() returns text
+language sql stable as $$
+  select coalesce(string_agg(right(c.id::text, 1), ',' order by c.id), 'none') from public.conversations as c
+  where c.id in (pg_temp.c(1), pg_temp.c(2), pg_temp.c(3))
+$$;
+create function pg_temp.messages(p_n integer) returns integer
+language sql stable as $$ select count(*)::int from public.messages as m where m.conversation_id = pg_temp.c(p_n) $$;
+create function pg_temp.due(p_n integer) returns timestamptz
+language sql stable as $$ select c.purge_after from public.conversations as c where c.id = pg_temp.c(p_n) $$;
+-- R1, the fixture report on C1, closed at p_at.
+create function pg_temp.close_r1(p_at timestamptz) returns void
+language sql as $$
+  update public.reports set status = 'dismissed', closed_at = p_at where id = 'a3900000-0000-4000-8000-000000000001'
+$$;
+create function pg_temp.end_contest() returns void
+language sql as $$
+  update public.disputes set status = 'withdrawn' where id = 'a3800000-0000-4000-8000-0000000000d1'
+$$;
+
+-- 1. Not before purge_after; at it, to the instant.
+select is(private.job_retention_chat(now()), 0, 'nothing is due yet');
+select is(private.job_retention_chat(pg_temp.due(2) - interval '1 second'), 0, 'not a second early');
+savepoint due;
+select is(private.job_retention_chat(now() + interval '90 days'), 2, 'past purge_after, the two plain threads go');
+select is(pg_temp.left_(), '1', 'C1 is kept: an open report and contest name it');
+select is(pg_temp.messages(2) + pg_temp.messages(3), 0, 'their messages go with them');
+select is(pg_temp.messages(1), 3, 'C1 keeps its messages');
+select is(private.job_retention_chat(now() + interval '90 days'), 0, 'a second run changes nothing (T-RET)');
+rollback to savepoint due;
+
+-- 2. A contest alone keeps a thread, and so does a report alone.
+savepoint contest_only;
+select pg_temp.close_r1(now() - interval '1 day');
+select is(private.job_retention_chat(now() + interval '90 days'), 2, 'the open contest still keeps C1');
+rollback to savepoint contest_only;
+savepoint report_only;
+select pg_temp.end_contest();
+select is(private.job_retention_chat(now() + interval '90 days'), 2, 'the open report still keeps C1');
+rollback to savepoint report_only;
+
+-- 3. A held thread: 30 days after its last report closes.
+savepoint held;
+update public.conversations set legal_hold = true where id = pg_temp.c(1);
+select pg_temp.end_contest();
+select pg_temp.close_r1(now() + interval '60 days');
+select is(private.job_retention_chat(now() + interval '90 days' - interval '1 second') || ' ' || pg_temp.left_(),
+  '2 1', 'kept until 30 days after the close');
+select is(private.job_retention_chat(now() + interval '90 days'), 1, 'then it goes');
+select is((select r.evidence ->> 'schema' || ' ' || coalesce(r.conversation_id::text, 'unlinked') from public.reports as r
+  where r.id = 'a3900000-0000-4000-8000-000000000001'), '1 unlinked', 'the report and its evidence stay');
+rollback to savepoint held;
+savepoint held_unexplained;
+update public.conversations set legal_hold = true where id = pg_temp.c(2);
+select is(private.job_retention_chat(now() + interval '400 days') || ' ' || pg_temp.left_(), '1 1,2',
+  'a hold with no report to date it from is never lifted by the job');
+rollback to savepoint held_unexplained;
+
+-- 4. The nightly job runs the step, and names it when it fails.
+savepoint nightly;
+select private.job_privacy_retention(now() + interval '90 days');
+select is(pg_temp.left_(), '1', 'privacy-retention deletes the due threads');
+select is((select r.error from private.job_runs as r where r.job = 'privacy-retention' order by r.id desc limit 1),
+  null::text, 'with no error');
+rollback to savepoint nightly;
+create function tests.refuse_delete() returns trigger language plpgsql as $$
+begin
+  raise exception using errcode = 'P0001', message = 'planted';
+end;
+$$;
+create trigger refuse_delete before delete on public.conversations for each row execute function tests.refuse_delete();
+select private.job_privacy_retention(now() + interval '90 days');
+select is((select r.error from private.job_runs as r where r.job = 'privacy-retention' order by r.id desc limit 1),
+  'retention_chat: P0001', 'a failure names the step and the SQLSTATE');
+select is(pg_temp.left_(), '1,2,3', 'and deletes nothing');
+
+select * from finish();
+rollback;
