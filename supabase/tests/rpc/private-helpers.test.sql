@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(668);
+select plan(671);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -350,6 +350,9 @@ select ok(not has_function_privilege('service_role', 'private.cancel_series_trip
 select ok(not has_function_privilege('anon', 'private.lock_own_series(uuid, uuid, series_status[])', 'execute'), 'anon may not execute private.lock_own_series(uuid, uuid, series_status[])');
 select ok(not has_function_privilege('authenticated', 'private.lock_own_series(uuid, uuid, series_status[])', 'execute'), 'authenticated may not execute private.lock_own_series(uuid, uuid, series_status[])');
 select ok(not has_function_privilege('service_role', 'private.lock_own_series(uuid, uuid, series_status[])', 'execute'), 'service_role may not execute private.lock_own_series(uuid, uuid, series_status[])');
+select ok(not has_function_privilege('anon', 'private.check_series_date(trip_series, date, timestamp with time zone)', 'execute'), 'anon may not execute private.check_series_date(trip_series, date, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.check_series_date(trip_series, date, timestamp with time zone)', 'execute'), 'authenticated may not execute private.check_series_date(trip_series, date, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.check_series_date(trip_series, date, timestamp with time zone)', 'execute'), 'service_role may not execute private.check_series_date(trip_series, date, timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.check_driver_reason(cancel_reason, text, boolean)', 'execute'), 'anon may not execute private.check_driver_reason(cancel_reason, text, boolean)');
 select ok(not has_function_privilege('authenticated', 'private.check_driver_reason(cancel_reason, text, boolean)', 'execute'), 'authenticated may not execute private.check_driver_reason(cancel_reason, text, boolean)');
 select ok(not has_function_privilege('service_role', 'private.check_driver_reason(cancel_reason, text, boolean)', 'execute'), 'service_role may not execute private.check_driver_reason(cancel_reason, text, boolean)');
