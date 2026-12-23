@@ -261,6 +261,7 @@ function CampusEditor({
           <Button
             disabled={!save.isPending && Object.keys(changes).length === 0}
             aria-disabled={save.isPending}
+            className="aria-disabled:opacity-50"
             onClick={() => open('save')}
           >
             {campus === null ? t('console.campuses.create') : t('console.campuses.save')}
@@ -270,6 +271,7 @@ function CampusEditor({
               variant="outline"
               disabled={!save.isPending && dirty}
               aria-disabled={save.isPending}
+              className="aria-disabled:opacity-50"
               onClick={() => open(campus.active ? 'close' : 'open')}
             >
               {campus.active ? t('console.campuses.closeAction') : t('console.campuses.openAction')}
