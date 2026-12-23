@@ -157,6 +157,10 @@ describe('SearchResultsScreen (M23)', () => {
     expect(
       await screen.findByLabelText('Loading drivers to CXA North Hill', {}, { timeout: 1000 }),
     ).toBeOnTheScreen();
+    // Shaped like the trip cards to come (07 §5.11).
+    expect(
+      screen.getAllByTestId('results.loading-driver', { includeHiddenElements: true }),
+    ).toHaveLength(3);
     expect(cardNames()).toEqual([]);
     expect(screen.queryByText(/No driver matches yet/)).toBeNull();
   });
