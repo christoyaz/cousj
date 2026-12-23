@@ -73,6 +73,11 @@ describe('parseMyPassengerRequests', () => {
       card({ local_date: '28/12/2026' }),
       card({ local_time: '25:00' }),
       card({ pin_label: null }),
+      card({ needed_at: 'soon' }),
+      card({ created_at: 'yesterday' }),
+      card({ campus: { id: 'CST', code: 'CST', short_name: 'CST Mar Roukoz' } }),
+      card({ direction: 'to_campus', time_kind: 'depart_at' }),
+      card({ direction: 'from_campus', time_kind: 'arrive_by' }),
       card({ pin_label: '' }),
       card({ expires_at: 'tomorrow' }),
     ]) {

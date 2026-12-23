@@ -2,7 +2,7 @@
 // `list_my_passenger_requests` and `cancel_passenger_request` answer, as 20261217016000_b32_create_pin.sql and
 // 20261217017000_b32_pin_reads.sql build them. A card keeps only the keys the Sent card uses: the pin's own
 // coordinates, which the server also sends the owner, are dropped here, as is any unknown key. A list of more
-// one pin twice, or any row that breaks a rule makes the whole answer null, so a screen
+// A list with one pin twice, or any row that breaks a rule makes the whole answer null, so a screen
 // never draws half an answer. A malformed answer is null.
 import { z } from 'zod';
 
@@ -31,20 +31,23 @@ export interface MyPassengerRequest {
 const text = z.string().min(1);
 const instant = z.iso.datetime({ offset: true });
 
-const card = z.object({
-  id: z.uuid(),
-  status: z.literal('open'),
-  direction: z.enum(MY_PASSENGER_REQUEST_DIRECTIONS),
-  time_kind: z.enum(MY_PASSENGER_REQUEST_TIME_KINDS),
-  campus: z.object({ id: z.uuid(), code: text, short_name: text }),
-  pin_label: text,
-  local_date: z.iso.date(),
-  local_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  needed_at: instant,
-  note: z.string().nullable(),
-  expires_at: instant,
-  created_at: instant,
-});
+const card = z
+  .object({
+    id: z.uuid(),
+    status: z.literal('open'),
+    direction: z.enum(MY_PASSENGER_REQUEST_DIRECTIONS),
+    time_kind: z.enum(MY_PASSENGER_REQUEST_TIME_KINDS),
+    campus: z.object({ id: z.uuid(), code: text, short_name: text }),
+    pin_label: text,
+    local_date: z.iso.date(),
+    local_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    needed_at: instant,
+    note: z.string().nullable(),
+    expires_at: instant,
+    created_at: instant,
+  })
+  // The table's time_kind check: a ride to the campus has an arrival, a ride from it a departure.
+  .refine((c) => (c.direction === 'to_campus') === (c.time_kind === 'arrive_by'));
 
 // No cap here: `pin.max_open_per_passenger` is a staff setting with a minimum and no maximum (b11b), so a list
 // longer than any number picked now is still a good answer; the server bounds it.

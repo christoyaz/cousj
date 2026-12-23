@@ -172,6 +172,16 @@ describe('cancelPassengerRequest', () => {
     );
   });
 
+  it('is not ok when the answer names another pin', async () => {
+    const { client } = rpcClient(
+      ok({ passenger_request_id: '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e', status: 'cancelled' }),
+    );
+    expect(await cancelPassengerRequest(client, PIN, new AbortController().signal)).toEqual({
+      data: null,
+      error: { code: 'unknown', params: {}, hint: null },
+    });
+  });
+
   it('passes not_found and invalid_state on', async () => {
     for (const [code, status] of [
       ['not_found', 404],

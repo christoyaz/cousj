@@ -4,7 +4,9 @@
 // time, the note and the caller's key: no price and no expiry, which the server computes. The point is sent to
 // the server and never logged. Refusals are the server's: `horizon_exceeded`, `too_late`, `booking_conflict`,
 // `rate_limited` (`detail.limit` is `pin.max_open_per_passenger` or `pin.max_created_per_day`), `not_found` for a
-// closed campus or a pin that is not mine, and `invalid_state` when the pin is no longer open.
+// closed campus or a pin that is not mine, `invalid_state` when the pin is no longer open, and the shared ones: `invalid_input`,
+// `pin_out_of_area`, `idempotency_key_reused` (a retry must send the same arguments, note included) and
+// `account_inactive`.
 import {
   parseMyPassengerRequests,
   parsePassengerRequestCancelled,
@@ -96,6 +98,10 @@ export async function cancelPassengerRequest(
       .rpc('cancel_passenger_request', { p_passenger_request_id: passengerRequestId })
       .abortSignal(signal),
     signal,
-    parsePassengerRequestCancelled,
+    // The answer names the pin that was removed; an answer for another pin is a fault, never taken for this one.
+    (data) => {
+      const removed = parsePassengerRequestCancelled(data);
+      return removed?.id.toLowerCase() === passengerRequestId.toLowerCase() ? removed : null;
+    },
   );
 }
