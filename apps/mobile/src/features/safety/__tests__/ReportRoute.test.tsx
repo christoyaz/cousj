@@ -1,7 +1,7 @@
 // M62's route (05 §3.2 `(app)/report/new?subject=user&id=<id>`, M62; B39): what the person card's Report opens. It
 // reads the member's name through usePersonCard (`not_found`, the server's one answer for a member outside the
 // caller's ride context or a blocked one, is M68 and never says "blocked"), shows the two-step ReportSheet over a
-// see-through page, files the report as `profile` (useReportMember), says it in a snackbar, and goes back when the
+// plain page, files the report as `profile` (useReportMember), says it in a snackbar, and goes back when the
 // snackbar goes. A trip or a message to report is not built here: those subjects are M68 until their own part.
 // Fictitious personas only; the hooks are fakes, so no client is made.
 import type { PersonCard } from '@cousj/api-client';
@@ -86,7 +86,7 @@ describe('ReportRoute: M62 from the person card', () => {
     expect(screen.getByRole('button', { name: 'Unsafe driving' })).toBeOnTheScreen();
   });
 
-  it('keeps the sheet from being closed or re-sent while the report is being sent', async () => {
+  it('keeps Close from closing the sheet while the report is being sent (the scrim and Back are covered by the ModalSheet suite)', async () => {
     mockStatus = 'sending';
     await renderWithI18n(<ReportRoute />);
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));

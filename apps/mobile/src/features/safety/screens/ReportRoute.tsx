@@ -1,7 +1,7 @@
 // M62's route (05 §3.2 `(app)/report/new?subject=user&id=<id>`, M62 as amended by S0-127; B39): what the person
 // card's Report opens. It reads the member's name through usePersonCard (the person card's own read: `not_found`,
 // the server's one answer for a member outside the caller's ride context, a blocked one and an unknown id, is M68
-// and never says "blocked", 05 M68, 08 §6.4), draws ReportSheet in a modal sheet over a see-through page, files
+// and never says "blocked", 05 M68, 08 §6.4), draws ReportSheet in a modal sheet over a plain page, files
 // the report as coming from the profile (useReportMember), confirms in a snackbar and goes back when the snackbar
 // goes. A trip or a message to report (`subject=trip|message`) is not built here: until its own part those, a
 // missing subject and a missing or listed id are M68 too, with no call. After a report that also blocked, the page
