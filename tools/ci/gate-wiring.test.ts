@@ -80,9 +80,13 @@ const PINNED: [path: string, name: string, body: string][] = [
   [
     'package.json',
     'mobile:bundle',
-    'node tools/expo.ts staging export --platform android --output-dir ../../node_modules/.cache/mobile-export',
+    'node tools/expo.ts staging export --platform android --output-dir ../../node_modules/.cache/mobile-export && node tools/checks/bundle-budget.ts mobile',
   ],
-  ['package.json', 'console:build', 'pnpm --filter @cousj/console build'],
+  [
+    'package.json',
+    'console:build',
+    'pnpm --filter @cousj/console build && node tools/checks/bundle-budget.ts console',
+  ],
   // B18b part 3c: the db job runs `pnpm e2e:console` (Playwright and axe behind Caddy, 09 §5.2).
   ['package.json', 'e2e:console', 'node tools/e2e-console.ts'],
   ['package.json', 'db:reset', 'supabase db reset'],
@@ -1193,7 +1197,9 @@ describe('the B18 console build (design 06 §7.2, §7.3; 09 §5.2)', () => {
 
   it('has console:dev and console:build at the root (09 §2.2)', () => {
     expect(scripts['console:dev']).toBe('pnpm --filter @cousj/console dev');
-    expect(scripts['console:build']).toBe('pnpm --filter @cousj/console build');
+    expect(scripts['console:build']).toBe(
+      'pnpm --filter @cousj/console build && node tools/checks/bundle-budget.ts console',
+    );
   });
 
   it('runs the console unit tests with their coverage floor through pnpm test', () => {
