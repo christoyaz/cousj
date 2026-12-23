@@ -157,3 +157,5 @@ end;
 $$;
 revoke all on function public.get_trip_wrap_up(uuid) from public, anon, service_role;
 grant execute on function public.get_trip_wrap_up(uuid) to authenticated;
+comment on function public.get_trip_wrap_up(uuid) is
+  'The trip day''s end for its driver or a seated passenger: arrivals, late and no-show marks (03 §3.10).';

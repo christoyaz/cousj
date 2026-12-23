@@ -4,6 +4,7 @@ import {
   LATE_CONTEST_REASON_CODES,
   parseContestOpened,
   parseContestWithdrawn,
+  parseTripContests,
   parseTripInterrupted,
 } from './trip-incident.ts';
 
@@ -95,5 +96,77 @@ describe('contest subjects and reasons (03 §3.12, B38c part 2b-1)', () => {
       'police_check',
       'other',
     ]);
+  });
+});
+
+describe("parseTripContests (the viewer's own reads of open disputes)", () => {
+  const TRIP_ID = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
+  const row = (extra: Record<string, unknown> = {}) => ({
+    id: DISPUTE,
+    trip_id: TRIP_ID,
+    booking_id: BOOKING,
+    subject: 'passenger_no_show',
+    opened_role: 'passenger',
+    status: 'open',
+    ...extra,
+  });
+
+  it('keeps the contests a member opened, by booking or for the trip (a late arrival has no booking)', () => {
+    expect(
+      parseTripContests(
+        [
+          row(),
+          row({ id: OTHER, booking_id: null, subject: 'late_arrival', opened_role: 'driver' }),
+        ],
+        TRIP_ID,
+      ),
+    ).toEqual([
+      {
+        disputeId: DISPUTE,
+        bookingId: BOOKING,
+        subject: 'passenger_no_show',
+        openedRole: 'passenger',
+        status: 'open',
+      },
+      {
+        disputeId: OTHER,
+        bookingId: null,
+        subject: 'late_arrival',
+        openedRole: 'driver',
+        status: 'open',
+      },
+    ]);
+    expect(parseTripContests([], TRIP_ID)).toEqual([]);
+  });
+
+  it('keeps a withdrawn contest (it ends the right to contest that mark) and leaves out a decided one', () => {
+    const kept = parseTripContests([row({ status: 'withdrawn' })], TRIP_ID);
+    expect(kept?.map((c) => c.status)).toEqual(['withdrawn']);
+    expect(parseTripContests([row({ status: 'decided' })], TRIP_ID)).toEqual([]);
+  });
+
+  it("keeps what is not a member's contest (a system dispute, another subject) only while it is open, as 'other'", () => {
+    const kept = parseTripContests(
+      [
+        row({ opened_role: 'system', subject: 'conflicting_no_show' }),
+        row({ subject: 'payment' }),
+        row({ opened_role: 'system', subject: 'conflicting_no_show', status: 'withdrawn' }),
+        row({ opened_role: 'system', subject: 'conflicting_no_show', status: 'decided' }),
+        row(),
+      ],
+      TRIP_ID,
+    );
+    expect(kept?.map((c) => [c.subject, c.openedRole, c.status])).toEqual([
+      ['other', 'system', 'open'],
+      ['other', 'system', 'open'],
+      ['passenger_no_show', 'passenger', 'open'],
+    ]);
+  });
+
+  it('is null when malformed: not a list, a bad id, a missing field', () => {
+    expect(parseTripContests({}, TRIP_ID)).toBeNull();
+    expect(parseTripContests([row({ id: 'x' })], TRIP_ID)).toBeNull();
+    expect(parseTripContests([row({ trip_id: OTHER })], TRIP_ID)).toBeNull(); // another trip's row
+    expect(parseTripContests([{ id: DISPUTE }], TRIP_ID)).toBeNull();
   });
 });

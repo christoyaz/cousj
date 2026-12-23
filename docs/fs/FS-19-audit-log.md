@@ -19,7 +19,10 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at c746a93.
+
+- Audit rows are written by the database inside the same transaction as the action (`private.audit`, `20261018050000_b03c_audit_log.sql`).
+- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +30,17 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+What is built:
+
+1. Catalogued actions write one row each to `private.audit_log`: role, moderation, contest, report, settings, campus, place, consent, export, account deletion request and console events, plus trip publish and edit, bookings and block cancellations.
+2. The report page shows an "Audit trail" block: the 20 newest rows for that report and the sanctions that closed it (`admin_entity_audit`, `apps/console/src/components/AuditTrail.tsx`). Only the entity `report` is supported.
+3. A setting's history is read with `admin_settings_history`.
+
+Not built yet (B20): the Audit log page (C11), `admin_list_audit` (named in a comment, no such function), the audit export, and the retention job. `private.verify_audit_chain()` exists but no job calls it.
+
+The console has `/login` and `/auth/callback`, but no `/mfa` page and no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so with the second factor required nobody can finish signing in through the UI. These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
+
+TODO(docs): the C11 page flows, B20.
 
 <!-- /hand:flows -->
 
@@ -35,7 +48,11 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- The table is append-only: update, delete and truncate are refused by triggers.
+- Each row carries the SHA-256 of the previous row and itself (a hash chain).
+- Each action has a fixed list of allowed diff fields, and some require a reason (`private.audit_catalogue`). Diffs and reasons are refused if they hold personal data such as e-mails or coordinates.
+- No member or anonymous role can read the table.
+- Viewing a report in the trail block is left out of it (`report.view`), and a party to the report gets `not_found`.
 
 <!-- /hand:rules -->
 
@@ -43,7 +60,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+No state machine.
 
 <!-- /hand:states -->
 
@@ -59,6 +76,12 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `forbidden` | Not staff, or not the role needed |
+| `mfa_required` | No second factor on the session |
+| `reauth_required` | The single sign-on is too old |
+| `invalid_input` | An entity other than `report` |
+| `not_found` | Unknown report, or the caller is a party to it |
 
 <!-- /hand:errors -->
