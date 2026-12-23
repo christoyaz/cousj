@@ -19,7 +19,12 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at c746a93.
+
+- The caller is an active member: the trip's driver, or a passenger holding a seat (`confirmed` or `boarded`).
+- A trip has a published departure; Start trip opens `trip.boarding_lead` (15 min) before it.
+- Live sharing also needs `features.live_location` on (shipped on, `20261222100000_b38a_live_switch_on.sql`), the driver's current `live_location` consent and the driver's own Start trip tap.
+- Built and tested by unit, component and database tests (`supabase/tests/database/`, `apps/mobile/src/features/trip/__tests__/`, `apps/mobile/src/features/live/__tests__/`). No record shows a run of the trip day on a phone. The only Maestro file for this card is `e2e/maestro/arrival/arrived-wrap-up.yaml`; the `day-*` flows are not written.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +32,38 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Screens: the trip day (`apps/mobile/src/app/(app)/trip/[tripId]/day.tsx`), Navigate (`.../navigate.tsx`), the wrap-up and contest sheets (`apps/mobile/src/features/trip/screens/`).
+
+Main flow (driver):
+
+1. The minute job `trip-tick` moves a trip with a live seat to `boarding` at departure minus `trip.boarding_lead`, to `in_progress` at departure, or to `lapsed` if it has no live seat by then.
+2. The driver taps Start trip (`start_trip`). Passengers get `trip.started`.
+3. With consent and the switch on, the app opens a live session (`start_live_session`) and sends positions on a private Realtime topic `live:<session id>` (`apps/mobile/src/features/live/live-task.ts`). Positions are not stored (design 08 L-1). Booked passengers see the car.
+4. Navigate hands the remaining stops to Google Maps, Waze or another map app (`apps/mobile/src/features/trip/navigate.ts`). The app has no turn-by-turn navigation.
+5. At each pickup the driver taps "I'm here" (`signal_at_pickup`), then types the passenger's 4-digit pickup code (`submit_pickup_code`). The passenger can also mark "on board" (`mark_boarded`).
+6. The driver taps Arrived (`report_arrival`). The passenger can tap "I've arrived safely" (`confirm_arrival`).
+7. The wrap-up opens (`get_trip_wrap_up`). Seats become `completed`. The trip becomes `completed` once `contest.window` has passed with no open contest or pending mark.
+
+Alternative flows:
+
+| Case | Behaviour |
+| --- | --- |
+| Automatic arrival (to campus, sharing on) | The phone detects a 60 s dwell within a 300 m circle of the campus point (`arrival-detector.ts`) and reports `source = geofence`. The server flags the event; a too-early one needs the driver's confirmation. The campus outline is not used by the app yet. |
+| Nobody taps | Job `auto-close` (every 5 min) completes the live seats `trip.auto_close_after` after the planned arrival. |
+| Passenger absent | The driver marks Absent (`mark_absent`), from `noshow.absent_after_pickup` after the pickup time. |
+| Driver absent | The passenger reports it (`report_driver_no_show`), from `noshow.driver_report_after_pickup` after the pickup time. |
+| Two claims conflict | The seat becomes `disputed` and a contest is opened for staff ([FS-22](FS-22-contests.md)). |
+| Contest a mark | From the wrap-up, within `contest.window` (`open_contest`). |
+| Late arrival (to campus) | The server measures the trip's arrival against its latest arrival time (`private.evaluate_late`). A `half` or `full` result with a measured seat marks the driver and notifies both sides. If the driver's seat-by-seat drop-off is what ends the trip, its last call is measured; seats dropped earlier keep no late figure. No money moves: refunds belong to X6 ([FS-31](FS-31-x6-wallet-in-test-mode.md)), not enabled. |
+| Sharing ends | On arrival, trip end, a block, the kill switch, roster change, or the session cap (latest arrival plus 30 min, at most 2 h). Signing out also stops it. |
+
+Not built yet:
+
+- Live ETAs and the pickup range (B38b): the `eta-live` function is on the server, but the app does not call it and shows no estimate or range.
+- The "Arrived at campus?" local notification, a queue that survives an app restart, and the campus outline in the session (B38c, `apps/mobile/src/features/trip/`).
+- Dropping off some seats only: the server accepts a list of seats, no screen sends one.
+- The arrival reminder: `trip.arrival_reminder_after` exists but no job reads it (B38).
+- A screen for the driver to end a running trip for a breakdown or an accident (`interrupt_trip` and its api-client call exist; no screen calls them), and to withdraw a contest (`withdraw_contest`).
 
 <!-- /hand:flows -->
 
@@ -35,7 +71,25 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Setting | Default |
+| --- | --- | --- |
+| Start trip opens this long before departure | `trip.boarding_lead` | 15 min |
+| "I'm here", "on board" and the code open 15 min before the pickup time | none (fixed in SQL) | 15 min |
+| Passenger can be marked absent after the pickup time | `noshow.absent_after_pickup` | 5 min |
+| Driver can be reported absent after the pickup time | `noshow.driver_report_after_pickup` | 15 min |
+| Time to contest a mark; an uncontested mark is then confirmed | `contest.window` | 1440 min |
+| Lateness with no mark (never below 300 s) | `late.grace_s` | 300 s |
+| Above this lateness the result is `full`, else `half` | `late.full_refund_after_s` | 900 s |
+| A later, cleaner arrival report counts within this window | `late.reevaluate_window` | 15 min |
+| Seats auto-closed this long after planned arrival | `trip.auto_close_after` | 120 min |
+| Arrival before departure plus this margin needs confirmation | `arrival.too_early_floor_s`, `arrival.too_early_leg_factor` | 300 s, 0.5 of the leg |
+| Phone time older than this is ignored | `arrival.client_ts_trust_s` | 120 s |
+| Longest dwell taken from the phone | `arrival.dwell_max_s` | 120 s |
+| Kill switch for live sharing; turning it off ends every session | `features.live_location` | on |
+
+- A pickup code has 5 tries. After five wrong codes, or once a seat was boarded by the driver's tap without it, the code is locked.
+- Only a seat boarded with the matching code, then completed, counts for the "✓ Verified" mark.
+- `limits.contests_per_week` and `limits.live_starts_per_trip` are listed in the header above but no migration creates them and nothing enforces them.
 
 <!-- /hand:rules -->
 
@@ -43,7 +97,43 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Trip and seat states as main enforces them (`private.check_transition`; design 03 §3).
+
+```mermaid
+stateDiagram-v2
+  [*] --> scheduled
+  scheduled --> boarding
+  scheduled --> in_progress
+  scheduled --> lapsed
+  boarding --> in_progress
+  boarding --> lapsed
+  in_progress --> arrived
+  arrived --> completed
+  scheduled --> cancelled
+  boarding --> cancelled
+  in_progress --> cancelled
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> confirmed
+  confirmed --> boarded
+  confirmed --> completed
+  confirmed --> no_show
+  confirmed --> driver_no_show
+  boarded --> completed
+  confirmed --> disputed
+  boarded --> disputed
+  no_show --> disputed
+  driver_no_show --> disputed
+  completed --> disputed
+  disputed --> cancelled_by_system
+  disputed --> completed
+  disputed --> no_show
+  disputed --> driver_no_show
+```
+
+The cancellation states are in [FS-12](FS-12-my-trips-edits-and-cancellations.md).
 
 <!-- /hand:states -->
 
@@ -59,6 +149,18 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `not_found` | Not the caller's trip, seat or contest |
+| `forbidden` | A contest subject that belongs to the other side |
+| `account_inactive` | The account is not allowed to act |
+| `too_early` | Before the action opens (the answer carries `opens_at`) |
+| `too_late` | The contest window has closed |
+| `invalid_state` | The trip or seat is not in a state that allows it, or the pickup code is locked |
+| `confirm_early_required` | An arrival the server finds too early |
+| `live_consent_required` | No current live-location consent |
+| `invalid_input` | A bad field, or `not_available` (live sharing off, or a payment contest) |
+
+Taps are idempotent on a client event id (or client request id for contests). No rate limit applies to these calls.
 
 <!-- /hand:errors -->

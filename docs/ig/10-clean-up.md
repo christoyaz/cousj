@@ -12,7 +12,7 @@
 pnpm dev:down
 ```
 
-It stops the sidecar compose project (Keycloak and the placeholder routing container), then the Supabase stack (`docker compose … down` and `supabase stop`). This frees the memory (about 4 GB, chapter 01) and the ports of chapter 09, section 9.2. It **keeps the database**: the Supabase CLI keeps its data volumes after a plain stop, so `pnpm dev:up` brings back the same schema and the same rows (chapter 04, section 4.5). Keycloak keeps nothing: its data lives in memory and the realm is imported again at each start.
+It stops the sidecar compose project (Keycloak, and the routing server if you started it), then the Supabase stack (`docker compose … down` and `supabase stop`). This frees the memory (about 4 GB, chapter 01) and the ports of chapter 09, section 9.2. It **keeps the database**: the Supabase CLI keeps its data volumes after a plain stop, so `pnpm dev:up` brings back the same schema and the same rows (chapter 04, section 4.5). Keycloak keeps nothing: its data lives in memory and the realm is imported again at each start.
 
 Also stop what you started in other terminals, each by its own window: the console's dev server (`pnpm console:dev`) and Metro (`pnpm mobile:dev`) end with Ctrl+C. Stop only your own processes. `pnpm e2e:console` removes its Caddy container itself when the tests end; if it was killed half-way, `docker rm --force cousj-console-e2e` removes the leftover.
 

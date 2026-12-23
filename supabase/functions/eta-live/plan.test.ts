@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   EtaLiveError,
   legsAnswer,
+  readNavTiming,
   parseRequest,
   planRoute,
   readNavStops,
@@ -216,7 +217,32 @@ Deno.test(
   },
 );
 
-Deno.test('legsAnswer: one time per stop and nothing else', () => {
-  assert.deepEqual(legsAnswer([300, 400], [2, null]), { legs_s: [300, 400], seqs: [2, null] });
-  assert.throws(() => legsAnswer([300], [2, null]), /legs/);
+Deno.test('legsAnswer: each leg with its stop and kind, then the factor and the dwell', () => {
+  const stops = readNavStops(nav());
+  const plan = planRoute(stops, [2, 4]);
+  const timing = readNavTiming({ tod_factor: 1.3, dwell_s: 60 });
+  assert.deepEqual(legsAnswer([300, 400, 500], plan, timing), {
+    legs_s: [300, 400, 500],
+    seqs: [2, 4, null],
+    kinds: ['pickup', plan.kinds[1], 'campus'],
+    tod_factor: 1.3,
+    dwell_s: 60,
+  });
+  assert.throws(() => legsAnswer([300], plan, timing), /legs/);
+});
+
+Deno.test('readNavTiming refuses a factor or a dwell it cannot use', () => {
+  assert.deepEqual(readNavTiming({ tod_factor: 1, dwell_s: 0 }), { todFactor: 1, dwellS: 0 });
+  for (const bad of [
+    null,
+    { dwell_s: 60 },
+    { tod_factor: 0, dwell_s: 60 },
+    { tod_factor: '1.1', dwell_s: 60 },
+    { tod_factor: 11, dwell_s: 60 },
+    { tod_factor: 1.1 },
+    { tod_factor: 1.1, dwell_s: -1 },
+    { tod_factor: 1.1, dwell_s: 1.5 },
+  ]) {
+    assert.throws(() => readNavTiming(bad), /navigation timing/);
+  }
 });

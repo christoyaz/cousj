@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(48);
+select plan(59);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona (aal2 for ADM): its result as jsonb, or {message, detail} when it raises.
@@ -98,6 +98,30 @@ select is(pg_temp.rule(pg_temp.pub('terms', 'terms@v1')), 'invalid_input kind on
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v91', '')), 'invalid_input title text_1_to_120', 'a title');
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v91', 'T', E' \n ')), 'invalid_input body_md text_1_to_100000',
   'a body');
+-- A text still marked as a draft is not publishable: the mark in the title, or DRAFT in capitals in the body.
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v95', 'Licences (draft)')), 'invalid_input title draft',
+  'a draft mark in the title');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v95', 'T', E'Status: DRAFT, not approved.')),
+  'invalid_input body_md draft', 'a DRAFT mark in the body');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v95', 'T', 'DRAFT')), 'invalid_input body_md draft', 'the mark alone');
+-- The wording the repository's drafts carry.
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T',
+  E'# Notice\n\n> **Draft, not approved and not published.** Text.')), 'invalid_input body_md draft', 'a draft banner');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'This text is a draft: nobody has approved it.')),
+  'invalid_input body_md draft', 'a text that calls itself a draft');
+-- A blank still to fill in, a TODO and a status line are a draft too; a link and a heading about drafts are not.
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'The controller is [controller name and address].')),
+  'invalid_input body_md draft', 'a blank to fill in');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'TODO(docs): the text.')),
+  'invalid_input body_md draft', 'a TODO');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', '**Status:** draft')),
+  'invalid_input body_md draft', 'a status line');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', '[Draft] The text.')),
+  'invalid_input body_md draft', 'a bracketed mark');
+select is(pg_temp.pub('licences', 'licences@v98', 'T', E'## Draft messages\n\nSee [our site](https://cousj.test).')
+  ->> 'version', 'licences@v98', 'a link and an ordinary heading pass');
+select is(pg_temp.pub('licences', 'licences@v96', 'T', 'You may draft a message; OVERDRAFT is no mark.') ->> 'version',
+  'licences@v96', 'the word in a sentence is no mark');
 select is(pg_temp.pub('licences', 'licences@v91', 'T', E'line one\r\n\tline two') ->> 'version', 'licences@v91',
   'Windows line ends are taken');
 select is((select body_md from public.legal_documents where version = 'licences@v91'), E'line one\n    line two',

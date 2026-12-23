@@ -34,7 +34,7 @@ const VERSION_PREFIX: Record<LegalDocumentKind, string> = {
   licences: 'licences',
 };
 // What the server says about a refused field that the generic sentence would not.
-const RULES = ['duplicate', 'format', 'newer_published', 'no_change'] as const;
+const RULES = ['draft', 'duplicate', 'format', 'newer_published', 'no_change'] as const;
 
 class Refused extends Error {
   constructor(
