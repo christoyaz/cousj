@@ -136,6 +136,31 @@ describe('parseEditQuote', () => {
       { ...answer, shifts: [{ stop_id: '9b0c1c52-8a57-4d0e-9a52-0d5d3a1f7b99', shift_s: 5 }] },
     ],
     ['a missing estimated flag', { ...answer, estimated: undefined }],
+    [
+      'a stop time that is not a time',
+      { ...answer, stops: [STOPS[0], { ...STOPS[1], eta_at: 'soon' }, STOPS[2]] },
+    ],
+    ['a departure that is not a time', { ...answer, departure_at: 'x' }],
+    ['a campus time that is not a time', { ...answer, campus_eta_at: 'x' }],
+    ['a negative lateness', { ...answer, late_by_s: -1 }],
+    ['a lateness that is not whole seconds', { ...answer, late_by_s: 181.5 }],
+    ['a route that is not text', { ...answer, route: 5 }],
+    ['a promise flag that is not a boolean', { ...answer, breaks_promise: 'yes' }],
+    [
+      'more shifts than stops',
+      {
+        ...answer,
+        shifts: Array.from({ length: 7 }, () => ({ stop_id: at(1).stop_id, shift_s: 0 })),
+      },
+    ],
+    [
+      'an origin in the middle',
+      { ...answer, stops: [STOPS[0], { ...STOPS[1], kind: 'origin' }, STOPS[2]] },
+    ],
+    [
+      'a destination in the middle',
+      { ...answer, stops: [STOPS[0], { ...STOPS[1], kind: 'destination' }, STOPS[2]] },
+    ],
   ])('refuses %s', (_name, value) => {
     expect(parseEditQuote(value)).toBeNull();
   });
