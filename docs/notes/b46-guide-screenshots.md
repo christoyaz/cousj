@@ -7,7 +7,7 @@
 
 ### Added
 
-- B46: `pnpm docs:screenshots` resets the local demo data and takes the administrator guide's screenshots into `docs/ag/img/`.
+- B46: `pnpm docs:screenshots` resets the local demo data and takes the administrator guide's screenshots into `docs/ag/img/`. It drops the local database and needs `pnpm dev:up` first.
 
 ## AI-USAGE
 

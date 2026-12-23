@@ -31,12 +31,18 @@ test('the moderator’s pages: overview, reports, contests and members', async (
   ).toBeVisible();
   await shoot(page, '03-overview');
 
-  await section(page, 'console.reports.title').click();
+  // The unassigned queue, through the Overview: the unfiltered one also lists a teacher (students only, S0-18).
+  await page
+    .getByRole('list', { name: en('console.overview.needs.title') })
+    .getByRole('link', { name: /no one assigned/i })
+    .click();
+  await expect(page).toHaveURL('/reports?status=open&assigned=unassigned');
   const reports = page.getByRole('table', { name: en('console.reports.title') });
   const cash = reports
     .getByRole('row')
     .filter({ hasText: en('console.reports.category.asked_for_cash_or_fare') });
   await expect(cash).toHaveCount(1);
+  await expect(reports.getByRole('row')).toHaveCount(2); // the header and one student's report
   await shoot(page, '03-reports-queue');
 
   await cash.getByRole('link').first().click();
@@ -49,7 +55,7 @@ test('the moderator’s pages: overview, reports, contests and members', async (
       .getByRole('region', { name: en('console.audit.title') })
       .getByRole('listitem')
       .first(),
-  ).toBeVisible();
+  ).toContainText(en('console.audit.action.report.assign'));
   await shoot(page, '03-report-detail', { whole: true });
 
   await warn.click();

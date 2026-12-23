@@ -1,5 +1,6 @@
 // The administrator guide's screenshots (docs/ag/img, design 09 §9.3), taken from the demo seed with a real sign-in:
-// pnpm docs:screenshots. Apart from the test configs: it writes into docs/ and needs the local stack.
+// pnpm docs:screenshots. Apart from the test configs: it writes into docs/. It DROPS the local database (demo
+// reset); it needs `pnpm dev:up` first and Playwright's Chromium.
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
@@ -10,7 +11,7 @@ export default defineConfig({
   timeout: 90_000,
   reporter: 'list',
   use: {
-    baseURL: process.env['CONSOLE_E2E_URL'] ?? 'http://localhost:8088',
+    baseURL: 'http://localhost:8088',
     trace: 'off',
     ...devices['Desktop Chrome'],
     viewport: { width: 1280, height: 800 },
