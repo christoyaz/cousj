@@ -1483,7 +1483,7 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 ### 20.7 Retention jobs (`pg_cron`, nightly, times in UTC; each job takes `p_now`)
 | Job | Rule |
 |---|---|
-| `private.job_retention_chat` | conversations read-only at trip + 24 h (a week since S0-126, as built in B35) (a state, enforced by `send_message`); messages and conversations deleted at trip + 30 days unless `reports.evidence.legal_hold` covers them |
+| `private.job_retention_chat` | conversations read-only at trip + 24 h (a week since S0-126, as built in B35) (a state, enforced by `send_message`); messages and conversations deleted at trip + 30 days unless an open report or contest holds them; a held thread 30 days after its last report closes (02 §10.1; amended Wed 23 Dec 2026, B43 part 7b) |
 | `private.job_retention_locations` | trip + 30 days: null the exact coordinates of `trip_stops`, the departure pin of past `trips`, and past `passenger_requests` pins (keep the place, campus and km); delete `passenger_requests` 7 days after the time needed |
 | `private.job_retention_requests` | delete declined, expired and withdrawn `ride_requests` after 30 days |
 | `private.job_retention_trip_events` | delete `live_sessions` and `arrival_events` at trip + 30 days unless a dispute or report holds them |

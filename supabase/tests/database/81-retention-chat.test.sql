@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.c(p_n integer) returns uuid
@@ -66,6 +66,37 @@ update public.conversations set legal_hold = true where id = pg_temp.c(2);
 select is(private.job_retention_chat(now() + interval '400 days') || ' ' || pg_temp.left_(), '1 1,2',
   'a hold with no report to date it from is never lifted by the job');
 rollback to savepoint held_unexplained;
+
+-- The other open states of a report, a contest of the whole trip, the last of two closes and the setting itself.
+savepoint open_states;
+select pg_temp.end_contest();
+update public.reports set status = 'open' where id = 'a3900000-0000-4000-8000-000000000001';
+select is(private.job_retention_chat(now() + interval '90 days'), 2, 'an open report keeps C1');
+update public.reports set status = 'in_review' where id = 'a3900000-0000-4000-8000-000000000001';
+update public.reports set status = 'escalated' where id = 'a3900000-0000-4000-8000-000000000001';
+select is(private.job_retention_chat(now() + interval '90 days'), 0, 'so does an escalated one');
+rollback to savepoint open_states;
+savepoint trip_contest;
+insert into public.disputes (subject, trip_id, booking_id, opened_by, opened_role, reason_code, window_ends_at)
+select 'interrupted_trip', t.id, null, t.driver_id, 'driver', 'late_not_measured', now() + interval '1 day'
+from public.trips as t join public.conversations as c on c.trip_id = t.id where c.id = pg_temp.c(2);
+select is(private.job_retention_chat(now() + interval '90 days') || ' ' || pg_temp.left_(), '1 1,2',
+  'an open contest of the whole trip keeps its threads');
+rollback to savepoint trip_contest;
+savepoint two_reports;
+update public.conversations set legal_hold = true where id = pg_temp.c(1);
+select pg_temp.end_contest();
+select pg_temp.close_r1(now() + interval '20 days');
+insert into public.reports (reporter_id, target_kind, target_user_id, conversation_id, category, source, evidence,
+  status, closed_at)
+select r.reporter_id, r.target_kind, r.target_user_id, r.conversation_id, r.category, r.source, r.evidence,
+  'dismissed', now() + interval '65 days'
+from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001';
+select is(private.job_retention_chat(now() + interval '90 days') || ' ' || pg_temp.left_(), '2 1',
+  'the last close counts, not the first');
+update public.app_settings set value = '10' where key = 'chat.purge_after_trip';
+select is(private.job_retention_chat(now() + interval '90 days'), 1, 'and the days are the setting''s');
+rollback to savepoint two_reports;
 
 -- 4. The nightly job runs the step, and names it when it fails.
 savepoint nightly;
