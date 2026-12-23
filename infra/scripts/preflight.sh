@@ -220,15 +220,21 @@ done
 # 02 §14.6: a production database that already runs holds no demo data. A first start has no database yet, and one
 # from before the guard has no function: smoke.sh checks both after the deploy. A question that fails refuses.
 if [[ "$app_env" == production ]]; then
+  # The demo tenant and domains, as deploy.sh is about to write them.
+  [[ "$(env_get AUTH_ALLOWED_TIDS)" != *11111111-1111-4111-8111-111111111111* ]] ||
+    refuse 'production must not allow the demo tenant (AUTH_ALLOWED_TIDS)'
+  domains="$(env_get AUTH_ALLOWED_EMAIL_DOMAINS)"
+  [[ ",${domains,,}," != *[,.\ ]demo.usj.test[,\ ]* ]] ||
+    refuse 'production must not allow a demo domain (AUTH_ALLOWED_EMAIL_DOMAINS)'
   release="$(cd "$SCRIPT_DIR/../.." && pwd)"
   ask() { compose "$release" exec -T db psql -X -At -U supabase_admin -d postgres -c "$1" 2>/dev/null; }
   unknown='the production database could not be checked for demo data'
   if ! running="$(compose "$release" ps --status running -q db 2>/dev/null)"; then
     refuse "$unknown"
   elif [[ -n "$running" ]]; then
-    exists="$(ask "select to_regprocedure('private.production_guard()') is not null")"
+    exists="$(ask "select to_regprocedure('private.production_guard(boolean)') is not null")"
     if [[ "$exists" == t ]]; then
-      if demo="$(ask "select coalesce(string_agg(rule || ':' || found, ' '), 'none') from private.production_guard()")" &&
+      if demo="$(ask "select coalesce(string_agg(rule || ':' || found, ' '), 'none') from private.production_guard(false)")" &&
         [[ -n "$demo" ]]; then
         [[ "$demo" == none ]] || refuse "the production database holds demo data or a demo setting ($demo)"
       else
