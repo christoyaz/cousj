@@ -451,6 +451,25 @@ rpcs:
       a_ban_with_a_stale_sign_in: reauth_required
       a_report_no_code_waits_for: not_found
     audit: moderation.departed
+  admin_security_cancel: # 06 §9.3: a moderator cancels a trip, or a series' coming trips, for safety
+    call: "public.admin_security_cancel('a2800000-0000-4000-8000-000000000001', 'occurrence', 'matrix check of the safety cancel')"
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      unknown_scope_or_series_scope_without_a_series_or_long_message: invalid_input
+      unknown_trip_or_report: not_found
+      the_moderator_drives_the_trip: self_action_forbidden
+      the_moderator_rides_the_trip_or_is_a_party_to_a_named_report: involved_party
+      a_moderator_on_a_staff_drivers_trip_or_an_escalated_report: forbidden
+      trip_started_or_cancelled_or_report_not_taken: invalid_state
+    audit: trip.security_cancel
   admin_dismiss_report: # in_review (or escalated, admin) to dismissed; the reporter is told
     call: "public.admin_dismiss_report('a3900000-0000-4000-8000-000000000001', 'matrix check of the dismissal')"
     allow: [MOD, ADM]
