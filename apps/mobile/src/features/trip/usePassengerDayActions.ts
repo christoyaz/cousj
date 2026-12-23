@@ -16,7 +16,8 @@ import { useCallback, useState } from 'react';
 import { getSupabase } from '../../lib/supabase';
 import { useChats } from '../chat';
 import { appError, useWrite } from './request-mutations';
-import { noticeOf, type DayNotice } from './useTripDayActions';
+import { forgetRefusal, queueTap } from './tap-queue';
+import { noticeOf, unsent, useQueuedNotice, type DayNotice } from './useTripDayActions';
 
 export interface PassengerDayActions {
   busy: boolean;
@@ -37,6 +38,7 @@ export function usePassengerDayActions(
   const { submitting, run } = useWrite();
   const { query } = useChats();
   const [notice, setNotice] = useState<DayNotice | null>(null);
+  const waiting = useQueuedNotice(tripId, onChanged);
   const conversationId =
     query.status === 'ready'
       ? (query.conversations.find(
@@ -48,50 +50,74 @@ export function usePassengerDayActions(
     async (
       asked: string,
       call: (eventId: string, signal: AbortSignal) => Promise<RpcResult<unknown>>,
-      changes = true,
+      { changes = true, queued = false } = {},
     ) => {
       setNotice(null);
+      forgetRefusal(tripId);
       let answer: RpcResult<unknown> | null;
+      let eventId = '';
+      const keep = () =>
+        queueTap({
+          key: `${tripId}:${asked}`,
+          tripId,
+          send: (signal) => call(eventId, signal),
+        });
       try {
-        answer = await run(asked, call, (result) => result.error === null);
+        answer = await run(
+          asked,
+          (id, signal) => {
+            eventId = id;
+            return call(id, signal);
+          },
+          (result) => result.error === null,
+        );
       } catch {
-        setNotice(noticeOf({ code: 'network', params: {} }));
+        if (queued) keep();
+        else setNotice(noticeOf({ code: 'network', params: {} }));
         return;
       }
       if (answer === null) return;
-      if (answer.error !== null) setNotice(noticeOf(appError(answer.error)));
-      else if (changes) onChanged();
+      if (answer.error !== null) {
+        const error = appError(answer.error);
+        if (queued && unsent(error.code)) keep();
+        else setNotice(noticeOf(error));
+      } else if (changes) onChanged();
     },
-    [run, onChanged],
+    [run, onChanged, tripId],
   );
 
   return {
     busy: submitting,
-    notice,
+    notice: notice ?? waiting,
     conversationId,
     boarded: () =>
       void send('boarded', (clientEventId, signal) =>
         markBoarded(getSupabase(), { bookingId, clientEventId }, signal),
       ),
     driverNoShow: () =>
-      void send('driver_no_show', (clientEventId, signal) =>
-        reportDriverNoShow(getSupabase(), { bookingId, clientEventId }, signal),
+      void send(
+        `driver_no_show:${bookingId}`,
+        (clientEventId, signal) =>
+          reportDriverNoShow(getSupabase(), { bookingId, clientEventId }, signal),
+        { queued: true },
       ),
-    arrived: () =>
-      void send('arrived', (clientEventId, signal) =>
-        confirmArrival(
-          getSupabase(),
-          { bookingId, clientEventId, clientTs: new Date().toISOString() },
-          signal,
-        ),
-      ),
+    arrived: () => {
+      // the time of the tap, also for one sent later
+      const clientTs = new Date().toISOString();
+      void send(
+        `arrived:${bookingId}`,
+        (clientEventId, signal) =>
+          confirmArrival(getSupabase(), { bookingId, clientEventId, clientTs }, signal),
+        { queued: true },
+      );
+    },
     quickReply: (code) => {
       if (conversationId === null) return;
       void send(
         `quick:${code}`,
         (clientMsgId, signal) =>
           sendMessage(getSupabase(), conversationId, { quickReply: code }, clientMsgId, signal),
-        false,
+        { changes: false },
       );
     },
   };

@@ -29,6 +29,7 @@ import {
 } from '../live/live-start';
 import { useLiveSharing } from '../live/useLiveSharing';
 import { appError, useWrite } from './request-mutations';
+import { forgetRefusal, queueTap, useTapQueue } from './tap-queue';
 
 /** The longest the grant may take (05 §4.4: a call that hears nothing for 10 s is `timeout`). */
 const GRANT_LIMIT_MS = 10_000;
@@ -36,6 +37,7 @@ const UNKNOWN: AppError = { code: 'unknown', params: {} };
 
 const REF = 'M36';
 const TOO_EARLY = tk('tripday.tooEarly');
+const WILL_SEND = tk('tripday.willSend');
 const CODE_WRONG = tk('tripday.code.wrong');
 const CODE_LOCKED = tk('tripday.code.locked.driver');
 // What the driver reads when sharing did not start, or stopped by itself (04 §5.1, 08 L-5); the trip runs either way.
@@ -67,6 +69,21 @@ export function noticeOf(error: AppError): DayNotice {
   }
   const text = errorText(error, REF);
   return { kind: 'error', key: text.key, params: text.params };
+}
+
+/** Whether the server was never heard from: an arrival tap then waits for the network (05 §9.1). */
+export const unsent = (code: string): boolean => code === 'network' || code === 'timeout';
+
+/** What the taps waiting for the network show on a trip, and a fresh read once one got through. */
+export function useQueuedNotice(tripId: string, onChanged: () => void): DayNotice | null {
+  const taps = useTapQueue(tripId);
+  const seen = useRef(taps.delivered);
+  useEffect(() => {
+    if (taps.delivered > seen.current) onChanged();
+    seen.current = taps.delivered;
+  }, [taps.delivered, onChanged]);
+  if (taps.waiting) return { kind: 'error', key: WILL_SEND, params: {} };
+  return taps.refused === null ? null : noticeOf(taps.refused);
 }
 
 /** M38 over the day: open while the driver is asked, `recording` while the grant is on its way, `error` if it failed. */
@@ -113,6 +130,7 @@ export interface TripDayActions {
 export function useTripDayActions(tripId: string, onChanged: () => void): TripDayActions {
   const { submitting, run } = useWrite();
   const [notice, setNotice] = useState<DayNotice | null>(null);
+  const waiting = useQueuedNotice(tripId, onChanged);
   const [codeMisses, setCodeMisses] = useState(0);
   const [codeLocked, setCodeLocked] = useState<ReadonlySet<string>>(new Set());
   // Why sharing last stopped by itself, from live-start: it outlives this screen, so a driver who left and came
@@ -266,20 +284,39 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
       asked: string,
       call: (eventId: string, signal: AbortSignal) => Promise<RpcResult<unknown>>,
       afterOk?: () => Promise<void>,
+      queued = false,
     ) => {
       setNotice(null);
+      forgetRefusal(tripId);
       // the time limit's stop stays: it is what keeps the offer to share again away (04 §5.2)
       if (live.stopReason !== 'expired') clearLiveStop(tripId);
       let answer: RpcResult<unknown> | null;
+      let eventId = '';
+      const keep = () =>
+        queueTap({
+          key: `${tripId}:${asked}`,
+          tripId,
+          send: (signal) => call(eventId, signal),
+        });
       try {
-        answer = await run(asked, call, (result) => result.error === null);
+        answer = await run(
+          asked,
+          (id, signal) => {
+            eventId = id;
+            return call(id, signal);
+          },
+          (result) => result.error === null,
+        );
       } catch {
-        setNotice(noticeOf({ code: 'network', params: {} }));
+        if (queued) keep();
+        else setNotice(noticeOf({ code: 'network', params: {} }));
         return;
       }
       if (answer === null) return;
       if (answer.error !== null) {
-        setNotice(noticeOf(appError(answer.error)));
+        const error = appError(answer.error);
+        if (queued && unsent(error.code)) keep();
+        else setNotice(noticeOf(error));
         return;
       }
       onChanged();
@@ -341,7 +378,7 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
 
   return {
     busy: submitting,
-    notice: notice ?? (live.earlyArrival ? { kind: 'early' } : null) ?? stopped,
+    notice: notice ?? waiting ?? (live.earlyArrival ? { kind: 'early' } : null) ?? stopped,
     code: (bookingId, digits) => void sendCode(bookingId, digits),
     codeMisses,
     codeLocked,
@@ -366,22 +403,32 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
         signalAtPickup(getSupabase(), { bookingId, clientEventId }, signal),
       ),
     absent: (bookingId) =>
-      void send(`absent:${bookingId}`, (clientEventId, signal) =>
-        markAbsent(getSupabase(), { bookingId, clientEventId }, signal),
+      void send(
+        `absent:${bookingId}`,
+        (clientEventId, signal) => markAbsent(getSupabase(), { bookingId, clientEventId }, signal),
+        undefined,
+        true,
       ),
-    arrived: (confirmEarly = false) =>
-      void send(`arrived:${String(confirmEarly)}`, (clientEventId, signal) =>
-        reportArrival(
-          getSupabase(),
-          {
-            tripId,
-            bookingIds: null,
-            clientEventId,
-            clientTs: new Date().toISOString(),
-            ...(confirmEarly ? { confirmEarly: true } : {}),
-          },
-          signal,
-        ),
-      ),
+    arrived: (confirmEarly = false) => {
+      // the time of the tap, also for one sent later
+      const clientTs = new Date().toISOString();
+      void send(
+        `arrived:${String(confirmEarly)}`,
+        (clientEventId, signal) =>
+          reportArrival(
+            getSupabase(),
+            {
+              tripId,
+              bookingIds: null,
+              clientEventId,
+              clientTs,
+              ...(confirmEarly ? { confirmEarly: true } : {}),
+            },
+            signal,
+          ),
+        undefined,
+        true,
+      );
+    },
   };
 }

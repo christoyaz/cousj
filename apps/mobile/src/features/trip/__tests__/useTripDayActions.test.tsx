@@ -1,6 +1,8 @@
 // The driver's trip-day taps (05 M36; 03 §4.7): one call and one client event id per tap (kept after a failure, new
 // after a success), the trip read again, too_early with its opening time, and an early Arrived waiting for a yes.
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
+import { clearTapQueue } from '../tap-queue';
 import { useTripDayActions } from '../useTripDayActions';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -10,6 +12,7 @@ const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Answer;
 let mockKeys = 0;
 
+jest.mock('../../live/live-account', () => ({ watchSignedIn: () => ({ stop: () => undefined }) }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => {
     mockKeys += 1;
@@ -89,6 +92,8 @@ const setup = async () => {
 };
 
 beforeEach(() => {
+  clearTapQueue();
+  resetConnection();
   mockCalls.length = 0;
   mockKeys = 0;
   mockBegun = [];
@@ -751,5 +756,64 @@ describe('useTripDayActions', () => {
       const { result } = await setup();
       expect(result.current.notice).toBeNull();
     });
+  });
+});
+
+describe('arrival taps without network (05 §9.1)', () => {
+  const backOnline = () =>
+    act(async () => {
+      setConnection({ offline: true });
+      setConnection({ offline: false });
+      await Promise.resolve();
+    });
+  const willSend = { kind: 'error', key: 'tripday.willSend', params: {} };
+
+  it('keeps Absent and sends it when the network is back, with its id', async () => {
+    mockRespond = () => offline;
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.absent(BOOKING);
+    });
+    await waitFor(() => expect(result.current.notice).toEqual(willSend));
+    mockRespond = () => ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' });
+    await backOnline();
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(result.current.notice).toBeNull();
+    const sent = mockCalls.filter((call) => call.name === 'mark_absent');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.args).toEqual(sent[0]?.args);
+  });
+
+  it('keeps Arrived with the time of the tap, and an early one then asks for the yes', async () => {
+    mockRespond = () => offline;
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() => expect(result.current.notice).toEqual(willSend));
+    mockRespond = () => raised('confirm_early_required');
+    await backOnline();
+    await waitFor(() => expect(result.current.notice).toEqual({ kind: 'early' }));
+    const sent = mockCalls.filter((call) => call.name === 'report_arrival');
+    expect(sent[1]?.args).toEqual(sent[0]?.args);
+    mockRespond = () => arrival;
+    await act(() => {
+      result.current.arrived(true);
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(result.current.notice).toBeNull();
+  });
+
+  it("keeps nothing else: a lost « I'm here » only says so", async () => {
+    mockRespond = () => offline;
+    const { result } = await setup();
+    await act(() => {
+      result.current.here(BOOKING);
+    });
+    await waitFor(() =>
+      expect(result.current.notice).toEqual({ kind: 'error', key: 'errors.network', params: {} }),
+    );
+    await backOnline();
+    expect(mockCalls.filter((call) => call.name === 'signal_at_pickup')).toHaveLength(1);
   });
 });

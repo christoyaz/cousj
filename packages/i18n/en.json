@@ -1191,6 +1191,7 @@
   "trip.passengers.row.arriveBy": "{{area}} · by {{time}}",
   "trip.passengers.row.departAt": "{{area}} · from {{time}}",
   "tripday.tooEarly": "This opens at {{time}}.",
+  "tripday.willSend": "Will send when you're back online",
   "tripday.next": "Next stop · {{time}}",
   "tripday.next.a11y": "Next stop at {{time}}",
   "tripday.row": "Stop {{n}} · about {{time}}",

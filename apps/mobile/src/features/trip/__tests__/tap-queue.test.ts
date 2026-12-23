@@ -134,7 +134,10 @@ describe('the queue of arrival taps', () => {
     await act(() => tap('t1:arrived', send));
     await later();
     await act(() => mockGone());
-    await act(async () => answer(refused));
+    await act(() => {
+      answer(refused);
+      return Promise.resolve();
+    });
     expect(state.current).toEqual({ waiting: false, refused: null, delivered: 0 });
   });
 });
