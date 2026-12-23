@@ -22,7 +22,7 @@ create function pg_temp.own_tables() returns setof text
 language sql stable as $$
   select n.nspname || '.' || c.relname from pg_catalog.pg_class as c
   join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
-  where n.nspname in ('public', 'private', 'wallet') and c.relkind in ('r', 'p')
+  where n.nspname in ('public', 'private', 'svc', 'wallet') and c.relkind in ('r', 'p')
 $$;
 -- What the export's own code reads.
 create function pg_temp.export_source() returns text
@@ -42,7 +42,8 @@ select ok((select count(*) from pg_temp.own_tables()) > 40, 'the catalogue query
 --   pickup_codes                      a booking's boarding code
 --   banned_subjects                   the one-way fingerprint of a banned identity
 --   app_settings, holidays, legal_documents  who of the staff wrote a setting or a text
--- Not about a person: canary, job_runs, route_cache, faculties, places.
+-- Not about a person: canary, job_runs, faculties, places. route_cache holds routes between curated places, with no
+-- member id (04 §3.3.5).
 select set_eq(
   $$ select t from pg_temp.own_tables() as t
      where pg_temp.export_source() !~ (replace(t, '.', '\.') || '\M') $$,
@@ -55,9 +56,9 @@ select ok((select count(*) from public.attestations) > 0 and (select count(*) fr
   'set-up: the fixtures hold attestations and pins');
 select is((select count(*) from tests.personas as p where p.user_id is not null and (
     jsonb_array_length(private.export_data(p.user_id) -> 'attestations')
-      <> (select count(*) from public.attestations as a where a.user_id = p.user_id)
+      is distinct from (select count(*) from public.attestations as a where a.user_id = p.user_id)
     or jsonb_array_length(private.export_data(p.user_id) -> 'pins')
-      <> (select count(*) from public.passenger_requests as q where q.passenger_id = p.user_id))),
+      is distinct from (select count(*) from public.passenger_requests as q where q.passenger_id = p.user_id))),
   0::bigint, 'PT-PRIV-01: every member''s attestations and pins are in their export');
 
 -- PT-PRIV-03. One run of the nightly job, 90 days on: something of each built sub-step is due.
