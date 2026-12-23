@@ -1,0 +1,246 @@
+// C08 Calendar (design 06 §9.8): the academic year's holidays and closures grouped by month, a campus filter, and for
+// an admin the add, edit and delete flows: a dry run first, then the reason, with the typed word when booked trips are
+// cancelled too. Queried by role and name (09 §4.10). The server is faked at the client; the typed calls are tested in
+// @cousj/api-client. The clock is fixed, so no test depends on the day it runs.
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  asStaff,
+  fakeClient,
+  ok,
+  refused,
+  renderPage,
+  type Answer,
+  type Call,
+} from '../reports/testing';
+import { CalendarPage } from './CalendarPage';
+
+const CST = '00000000-0000-4000-8000-0000000000c1';
+const AT = '2026-12-01T08:00:00+00:00';
+const row = (id: string, over: Record<string, unknown>) => ({
+  id: `00000000-0000-4000-8000-0000000000${id}`,
+  local_date: '2027-01-06',
+  campus_id: null,
+  campus_code: null,
+  campus_short_name: null,
+  name: 'Armenian Christmas',
+  kind: 'public',
+  confirmed: true,
+  source_url: null,
+  note: null,
+  updated_at: AT,
+  ...over,
+});
+const rows = [
+  row('a0', { local_date: '2026-06-01', name: 'Last year' }),
+  row('a1', { local_date: '2026-11-22', name: 'Independence Day' }),
+  row('a2', { local_date: '2027-01-06' }),
+  row('a3', {
+    local_date: '2027-03-10',
+    name: 'Eid al-Fitr',
+    confirmed: false,
+    source_url: 'https://www.usj.edu.lb/pdf/calendrier27.pdf',
+  }),
+  row('a4', {
+    local_date: '2027-01-12',
+    name: 'Campus closed: security',
+    kind: 'closure',
+    campus_id: CST,
+    campus_code: 'CST',
+    campus_short_name: 'CST Mar Roukoz',
+  }),
+];
+const campus = {
+  id: CST,
+  code: 'CST',
+  name: 'Science and Technology Campus',
+  short_name: 'CST Mar Roukoz',
+  aliases: [],
+  address: 'Mar Roukoz',
+  location: { type: 'Point', coordinates: [35.55, 33.88] },
+  geofence: null,
+  geofence_kind: 'fallback',
+  active: true,
+  sort: 1,
+  updated_at: AT,
+  trips_next_7d: 0,
+  active_series: 0,
+  open_pins: 0,
+  active_gates: 0,
+};
+const counted = (over: Record<string, unknown>) => ({
+  ...row('b0', over),
+  existing_occurrences: 3,
+  booked_passengers: 2,
+});
+
+function answer(call: Call): Answer {
+  if (call.name === 'admin_list_holidays') return ok(rows);
+  if (call.name === 'admin_list_campuses') return ok([campus]);
+  if (call.name === 'admin_delete_holiday') return ok(null);
+  const sent = (call.args as { p_holiday?: { name?: string } }).p_holiday;
+  return ok(counted(sent?.name === undefined ? {} : { name: sent.name }));
+}
+
+function setup(roles = ['admin'], respond: (call: Call) => Answer = answer) {
+  const { client, calls } = fakeClient(asStaff(roles, respond));
+  renderPage(client, [{ path: '/calendar', element: <CalendarPage /> }], '/calendar');
+  return { calls };
+}
+
+const writes = (calls: Call[]) => calls.filter((call) => call.name === 'admin_upsert_holiday');
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const REASON = 'The ministry announced this day.';
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-23T08:00:00Z'));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('CalendarPage', () => {
+  it('lists the academic year by month, with the campus and what is to be confirmed', async () => {
+    setup();
+    expect(await screen.findByRole('heading', { name: 'November 2026' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'January 2027' })).toBeTruthy();
+    expect(screen.queryByText('Last year')).toBeNull();
+    const march = screen.getByRole('table', { name: 'March 2027' });
+    expect(within(march).getByText('To be confirmed')).toBeTruthy();
+    expect(within(march).getByText('All campuses')).toBeTruthy();
+    expect(within(march).getByRole('link', { name: 'Source' }).getAttribute('href')).toBe(
+      'https://www.usj.edu.lb/pdf/calendrier27.pdf',
+    );
+    const january = screen.getByRole('table', { name: 'January 2027' });
+    expect(within(january).getByText('CST Mar Roukoz')).toBeTruthy();
+    expect(within(january).getByText('Campus closure')).toBeTruthy();
+  });
+
+  it('asks the server again for one campus', async () => {
+    const { calls } = setup();
+    await screen.findByRole('option', { name: 'CST Mar Roukoz' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Campus' }), {
+      target: { value: CST },
+    });
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.name === 'admin_list_holidays').map((c) => c.args),
+      ).toContainEqual({
+        p_campus_id: CST,
+      }),
+    );
+  });
+
+  it('offers a moderator nothing to change, and no change to a past date to anyone', async () => {
+    setup(['moderator']);
+    await screen.findByRole('heading', { name: 'January 2027' });
+    expect(screen.queryByRole('button', { name: 'Add a date' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
+    cleanup();
+    setup(['admin']);
+    await screen.findByRole('button', { name: 'Edit Armenian Christmas' });
+    expect(screen.queryByRole('button', { name: 'Edit Independence Day' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete Independence Day' })).toBeNull();
+  });
+
+  it('adds a holiday: a dry run, the counts, then the reason', async () => {
+    const { calls } = setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
+    type('Date', '2027-02-09');
+    type('Name', 'Saint Maron');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(
+      await screen.findByText('Trips already on this date: 3. Booked passengers: 2.'),
+    ).toBeTruthy();
+    const box = screen.getByRole('checkbox', { name: 'Also cancel the booked trips' });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    type(/^Reason/, REASON);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(writes(calls)).toHaveLength(2));
+    const day = {
+      local_date: '2027-02-09',
+      campus_id: null,
+      name: 'Saint Maron',
+      kind: 'public',
+      confirmed: true,
+      source_url: null,
+      note: null,
+    };
+    expect(writes(calls).map((call) => call.args)).toEqual([
+      { p_holiday: day, p_cancel_booked: false, p_dry_run: true },
+      { p_holiday: day, p_cancel_booked: false, p_reason: REASON, p_dry_run: false },
+    ]);
+    expect(await screen.findByText('Saved Saint Maron.')).toBeTruthy();
+  });
+
+  it('ticks the box for a closure and then asks for CANCEL DAY', async () => {
+    const { calls } = setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
+    type('Date', '2027-02-09');
+    type('Name', 'Campus closed');
+    type('Kind', 'closure');
+    type('Applies to', CST);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const box = await screen.findByRole('checkbox', { name: 'Also cancel the booked trips' });
+    expect((box as HTMLInputElement).checked).toBe(true);
+    type(/^Reason/, REASON);
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    type('Type CANCEL DAY to confirm', 'CANCEL DAY');
+    fireEvent.click(save);
+    await waitFor(() => expect(writes(calls)).toHaveLength(2));
+    expect(writes(calls)[1]?.args).toMatchObject({
+      p_cancel_booked: true,
+      p_holiday: { campus_id: CST, kind: 'closure' },
+    });
+  });
+
+  it('edits only what changed, with the box unticked', async () => {
+    const { calls } = setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Campus closed: security' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Date').disabled).toBe(true);
+    type('Note (optional)', 'Gate works');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const box = await screen.findByRole('checkbox', { name: 'Also cancel the booked trips' });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    expect(writes(calls)[0]?.args).toMatchObject({
+      p_holiday: { id: rows[4]?.id, note: 'Gate works' },
+    });
+    expect(Object.keys((writes(calls)[0]?.args as { p_holiday: object }).p_holiday)).toEqual([
+      'id',
+      'note',
+    ]);
+  });
+
+  it('keeps the form and shows the refusal of the dry run', async () => {
+    setup(['admin'], (call) =>
+      call.name === 'admin_upsert_holiday' ? refused('duplicate_holiday', 409) : answer(call),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
+    type('Date', '2027-01-06');
+    type('Name', 'Twice');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'That day already has a calendar entry for this campus.',
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Twice');
+  });
+
+  it('deletes with a reason, after saying nothing is restored', async () => {
+    const { calls } = setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Armenian Christmas' }));
+    expect(screen.getByText(/Trips already cancelled are not restored/)).toBeTruthy();
+    type(/^Reason/, REASON);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.name === 'admin_delete_holiday')?.args).toEqual({
+        p_id: rows[2]?.id,
+        p_reason: REASON,
+      }),
+    );
+    expect(await screen.findByText('Deleted Armenian Christmas.')).toBeTruthy();
+  });
+});
