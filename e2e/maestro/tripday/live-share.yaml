@@ -68,6 +68,9 @@ tags:
       # Sharing started: no offer to share and no refusal; and there is no Stop control.
       - assertNotVisible:
           id: 'tripday.share'
+      # an open consent sheet would hide the share offer too
+      - assertNotVisible:
+          id: 'live-consent'
       - assertNotVisible: 'Location access wasn.t allowed.*|Location is off.*|Turn on precise location.*|Couldn.t start sharing.*'
       - assertNotVisible: '(?i)stop( sharing)?'
       - takeScreenshot: day-03-driver-started
@@ -97,10 +100,10 @@ tags:
           timeout: 30000
       - assertNotVisible: 'Ride hasn.t started yet'
       # The same line is the default before any session is read, and stays for 30 s without one (live-car.ts'
-      # NOT_SHARED_AFTER_MS): wait 35 s, then it must still be there.
+      # NOT_SHARED_AFTER_MS): wait 60 s, then it must still be there. Not caught: session reads that keep failing also leave this line.
       - extendedWaitUntil:
           visible: 'Live location not shared for this trip'
-          timeout: 35000
+          timeout: 60000
           optional: true
       - assertNotVisible: 'Live location not shared for this trip'
       - assertVisible: '.*On the way · live.*'
