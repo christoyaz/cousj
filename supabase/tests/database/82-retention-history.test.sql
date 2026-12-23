@@ -1,10 +1,11 @@
 -- B43 part 7c (design 02 §10.1; 08 §20.7, T-RET-01): private.job_pseudonymise_history takes the member ids off a
 -- trip, its bookings and requests 12 months after the trip ended, and deletes its stops and change history. An open
--- report or contest, or a booking not finished, keeps the whole trip. On the fixtures' T1. Fictitious people only.
+-- report or contest row (open or closed: the staff party guards read the trip's ids, 06 R-11), or a seat or request
+-- not finished, keeps the whole trip. On the fixtures' T1. Fictitious people only.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(30);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.t1() returns uuid
@@ -13,65 +14,148 @@ language sql immutable as $$ select 'a2800000-0000-4000-8000-000000000001'::uuid
 create function pg_temp.kept() returns text
 language sql volatile as $$
   select concat_ws(' ',
-    (select count(t.driver_id) from public.trips as t where t.id = pg_temp.t1()),
+    (select count(t.driver_id) + count(t.series_id) from public.trips as t where t.id = pg_temp.t1()),
     (select count(b.passenger_id) + count(b.driver_id) from public.bookings as b where b.trip_id = pg_temp.t1()),
     (select count(r.passenger_id) + count(r.driver_id) from public.ride_requests as r where r.trip_id = pg_temp.t1()),
     (select count(*) from public.trip_stops as s where s.trip_id = pg_temp.t1()),
     (select count(*) from public.trip_changes as c where c.trip_id = pg_temp.t1()))
 $$;
 
--- T1 as it looks a year later: completed, its seats finished, no contest or report left open.
+create function pg_temp.others() returns text
+language sql volatile as $$
+  select concat_ws(' ',
+    (select count(*) from public.bookings where trip_id <> pg_temp.t1() and passenger_id is not null),
+    (select count(*) from public.ride_requests where trip_id <> pg_temp.t1() and passenger_id is not null),
+    (select count(*) from public.trip_stops where trip_id <> pg_temp.t1()),
+    (select count(*) from public.trip_changes where trip_id <> pg_temp.t1()),
+    (select count(*) from public.trips where id <> pg_temp.t1() and driver_id is not null))
+$$;
+create function pg_temp.run(p_after interval default '1 day') returns integer
+language plpgsql volatile as $$
+begin
+  return private.job_pseudonymise_history((select due from before_) + p_after);
+end;
+$$;
+create function pg_temp.call(p_code text, p_sql text) returns text
+language plpgsql as $$
+declare
+  v text;
+begin
+  begin
+    perform tests.authenticate_as(p_code);
+    execute p_sql into v;
+    v := 'ok';
+  exception when others then
+    v := sqlstate;
+  end;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v;
+end;
+$$;
+
+-- T1 as it looks a year later: completed, its seats finished, no contest or report left, an occurrence of a series.
 alter table public.trips disable trigger trips_status;
 alter table public.bookings disable trigger bookings_status;
 alter table public.reports disable trigger user;
+alter table public.disputes disable trigger user;
+alter table public.ride_requests disable trigger user;
+insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
+  local_departure_time, local_latest_arrival_time, seats_total, starts_on, route_line, route_distance_m, route_duration_s)
+select 'a2900000-0000-4000-8000-000000000000', t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label, '{1}',
+  '07:30', '07:55', 3, '2026-11-30', t.route_line, t.route_distance_m, t.route_duration_s
+from public.trips as t where t.id = pg_temp.t1();
+insert into public.trip_series_exceptions (series_id, local_date, kind) values
+  ('a2900000-0000-4000-8000-000000000000', (now() at time zone 'Asia/Beirut')::date - 30, 'skip'),
+  ('a2900000-0000-4000-8000-000000000000', (now() at time zone 'Asia/Beirut')::date + 30, 'skip');
 update public.bookings set status = 'completed', completed_at = now()
 where trip_id = pg_temp.t1() and status in ('confirmed', 'boarded');
-update public.trips set status = 'completed', completed_at = now() where id = pg_temp.t1();
+update public.trips set status = 'completed', completed_at = now(),
+  series_id = 'a2900000-0000-4000-8000-000000000000' where id = pg_temp.t1();
 update public.ride_requests set status = 'expired' where trip_id = pg_temp.t1() and status = 'pending';
-update public.disputes set status = 'withdrawn' where trip_id = pg_temp.t1() and status = 'open';
-update public.reports set status = 'dismissed', closed_at = now() where status in ('open', 'in_review', 'escalated');
+create temp table report_ as select * from public.reports
+where trip_id = pg_temp.t1() or booking_id in (select id from public.bookings where trip_id = pg_temp.t1()) limit 1;
+create temp table contest_ as select * from public.disputes where trip_id = pg_temp.t1() limit 1;
+delete from public.reports
+where trip_id = pg_temp.t1() or booking_id in (select id from public.bookings where trip_id = pg_temp.t1());
+delete from public.disputes where trip_id = pg_temp.t1();
 insert into public.trip_changes (trip_id, edit_seq, changed_by, actor, fields, shifted_stops)
 select t.id, 99, t.driver_id, 'member', '{"seats": 1}', '[]' from public.trips as t where t.id = pg_temp.t1();
-create temp table before_ as select pg_temp.kept() as kept,
-  (select count(*) from public.trips where driver_id is not null) as named,
+create temp table before_ as select pg_temp.kept() as kept, pg_temp.others() as others,
   now() + interval '12 months' as due;
 
 select ok((select kept from before_) !~ '(^| )0( |$)', 'T1 starts with every kind of row');
-select is(private.job_pseudonymise_history((select due from before_) - interval '1 day'), 0, 'not before 12 months');
+select is(pg_temp.run('-1 day'), 0, 'not before 12 months');
+select is(pg_temp.call('U-UNR', format('select public.get_trip_wrap_up(%L)', pg_temp.t1())), 'PT404',
+  'an outsider cannot read the trip day');
 
 savepoint due;
-select is(private.job_pseudonymise_history((select due from before_) + interval '1 day'), 1, 'then T1 is due');
-select is(pg_temp.kept(), '0 0 0 0 0', 'no member id, stop or change is left');
-select is((select count(*) from public.trips where driver_id is not null), (select named - 1 from before_),
-  'other trips keep their driver');
+select is(pg_temp.run(), 1, 'then T1 is due');
+select is(pg_temp.kept(), '0 0 0 0 0', 'no member id, series link, stop or change is left');
+select is(pg_temp.others(), (select others from before_), 'other trips are untouched');
 select is((select t.status::text from public.trips as t where t.id = pg_temp.t1()), 'completed', 'the trip stays');
-select is(private.job_pseudonymise_history((select due from before_) + interval '1 day'), 0, 'a second run is empty');
+select is((select count(*)::int from public.trip_series_exceptions), 2, 'recent and coming skips stay');
+select is(pg_temp.run(), 0, 'a second run is empty');
 select throws_ok($$ delete from public.trip_changes $$, 'PT403', 'forbidden', 'the history guard is back on');
+select is(pg_temp.call('U-UNR', format('select public.get_trip_wrap_up(%L)', pg_temp.t1())), 'PT404',
+  'and an outsider still cannot read it once it names no driver');
 rollback to savepoint due;
 
 savepoint h1;
-update public.disputes set status = 'open' where trip_id = pg_temp.t1();
-select is(private.job_pseudonymise_history((select due from before_) + interval '1 day'), 0, 'an open contest holds');
+insert into public.disputes select * from contest_;
+update public.disputes set status = 'open';
+select is(pg_temp.run(), 0, 'an open contest holds');
+update public.disputes set status = 'withdrawn';
+select is(pg_temp.run(), 0, 'so does a closed one, while its row lasts');
 rollback to savepoint h1;
 savepoint h2;
-update public.reports set status = 'open', closed_at = null, trip_id = pg_temp.t1()
-where id = 'a3900000-0000-4000-8000-000000000001';
-select is(private.job_pseudonymise_history((select due from before_) + interval '1 day'), 0, 'a report on the trip');
+insert into public.reports select * from report_;
+update public.reports set status = 'dismissed', closed_at = now(), trip_id = pg_temp.t1(), booking_id = null
+where id = (select id from report_);
+select is(pg_temp.run(), 0, 'a closed report on the trip holds');
 rollback to savepoint h2;
 savepoint h3;
-update public.reports set status = 'escalated', closed_at = null, trip_id = null,
+insert into public.reports select * from report_;
+update public.reports set status = 'in_review', closed_at = null, trip_id = null,
   booking_id = (select b.id from public.bookings as b where b.trip_id = pg_temp.t1() limit 1)
-where id = 'a3900000-0000-4000-8000-000000000001';
-select is(private.job_pseudonymise_history((select due from before_) + interval '1 day'), 0, 'a report on a seat');
+where id = (select id from report_);
+select is(pg_temp.run(), 0, 'a report on a seat');
 rollback to savepoint h3;
 savepoint h4;
 update public.bookings set status = 'confirmed', completed_at = null where trip_id = pg_temp.t1() and status = 'completed';
-select is(private.job_pseudonymise_history((select due from before_) + interval '1 day'), 0, 'an unfinished seat');
+select is(pg_temp.run(), 0, 'an unfinished seat');
 rollback to savepoint h4;
 savepoint h5;
 update public.trips set status = 'arrived' where id = pg_temp.t1();
-select is(private.job_pseudonymise_history((select due from before_) + interval '1 day'), 0, 'an unfinished trip');
+select is(pg_temp.run(), 0, 'an unfinished trip');
 rollback to savepoint h5;
+savepoint h6;
+update public.ride_requests set status = 'pending'
+where id = (select id from public.ride_requests where trip_id = pg_temp.t1() and passenger_id is not null limit 1);
+select is(pg_temp.run(), 0, 'a request still pending');
+rollback to savepoint h6;
+savepoint later_end;
+update public.trips set completed_at = now() + interval '1 month' where id = pg_temp.t1();
+select is(pg_temp.run(), 0, 'the trip end is when it completed, not its planned window');
+rollback to savepoint later_end;
+savepoint other_ends;
+update public.trips set status = 'lapsed', completed_at = null where id = pg_temp.t1();
+select is(pg_temp.run(), 1, 'a lapsed trip is pseudonymised too');
+rollback to savepoint other_ends;
+savepoint cancelled;
+update public.trips set status = 'cancelled', completed_at = null, cancelled_at = now(),
+  cancel_reason_code = 'other' where id = pg_temp.t1();
+select is(pg_temp.run(), 1, 'and a cancelled one');
+rollback to savepoint cancelled;
+savepoint leftovers;
+update public.trips set driver_id = null where id = pg_temp.t1();
+select is(pg_temp.run(), 1, 'a deleted driver''s trip is still cleared');
+rollback to savepoint leftovers;
+savepoint old_skip;
+update public.trip_series_exceptions set local_date = local_date - 400 where local_date < now()::date;
+select pg_temp.run('-1 day');
+select is((select count(*)::int from public.trip_series_exceptions), 1, 'a year-old exception goes, a coming one stays');
+rollback to savepoint old_skip;
 
 savepoint nightly;
 select private.job_privacy_retention((select due from before_) + interval '1 day');
