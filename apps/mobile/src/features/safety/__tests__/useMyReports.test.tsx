@@ -16,7 +16,7 @@ jest.mock('@cousj/api-client', () => ({
 
 const REPORT: MyReport = {
   id: '5b000000-0000-4000-8000-0000000000a1',
-  targetKind: 'user',
+  targetKind: 'member',
   category: 'harassment',
   source: 'profile',
   status: 'in_review',
