@@ -274,4 +274,19 @@ describe('arrival taps without network (05 §9.1)', () => {
     await waitFor(() => expect(result.current.notice).not.toEqual(willSend));
     expect(result.current.notice).toEqual(expect.objectContaining({ kind: 'error' }));
   });
+
+  it("« I'm on board » withdraws a waiting « Driver didn't come »", async () => {
+    const { result } = await setup();
+    mockRespond = () => offline;
+    await act(() => {
+      result.current.driverNoShow();
+    });
+    await waitFor(() => expect(result.current.notice).toEqual(willSend));
+    mockRespond = () => boarded;
+    await act(() => {
+      result.current.boarded();
+    });
+    await backOnline();
+    expect(calls('report_driver_no_show')).toHaveLength(1);
+  });
 });

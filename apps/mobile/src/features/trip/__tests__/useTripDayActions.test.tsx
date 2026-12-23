@@ -817,3 +817,65 @@ describe('arrival taps without network (05 §9.1)', () => {
     expect(mockCalls.filter((call) => call.name === 'signal_at_pickup')).toHaveLength(1);
   });
 });
+
+describe('arrival taps keep their order (05 §9.1)', () => {
+  it('an Arrived tapped behind a waiting Absent goes after it', async () => {
+    mockRespond = () => offline;
+    const { result } = await setup();
+    await act(() => {
+      result.current.absent(BOOKING);
+    });
+    await waitFor(() => expect(result.current.notice).not.toBeNull());
+    mockRespond = (call) =>
+      call.name === 'mark_absent'
+        ? ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' })
+        : arrival;
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() => expect(mockCalls.some((c) => c.name === 'report_arrival')).toBe(true));
+    expect(mockCalls.map((call) => call.name)).toEqual([
+      'mark_absent',
+      'mark_absent',
+      'report_arrival',
+    ]);
+  });
+
+  it('a tap whose screen is left while it is on its way is still kept and sent', async () => {
+    mockRespond = () => offline;
+    const { result, unmount } = await setup();
+    await act(async () => {
+      result.current.arrived();
+      await unmount();
+    });
+    mockRespond = () => arrival;
+    await act(async () => {
+      setConnection({ offline: true });
+      setConnection({ offline: false });
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect(mockCalls.filter((call) => call.name === 'report_arrival')).toHaveLength(2),
+    );
+  });
+
+  it('boarding a passenger withdraws the waiting Absent', async () => {
+    mockRespond = () => offline;
+    const { result } = await setup();
+    await act(() => {
+      result.current.absent(BOOKING);
+    });
+    await waitFor(() => expect(result.current.notice).not.toBeNull());
+    mockRespond = () =>
+      ok({ booking_id: BOOKING, status: 'boarded', boarded_at: '2026-12-18T07:30:00+02:00' });
+    await act(() => {
+      result.current.boardWithoutCode(BOOKING);
+    });
+    await act(async () => {
+      setConnection({ offline: true });
+      setConnection({ offline: false });
+      await Promise.resolve();
+    });
+    expect(mockCalls.filter((call) => call.name === 'mark_absent')).toHaveLength(1);
+  });
+});
