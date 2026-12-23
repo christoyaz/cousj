@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(30);
+select plan(27);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.t1() returns uuid
@@ -81,11 +81,18 @@ where trip_id = pg_temp.t1() or booking_id in (select id from public.bookings wh
 delete from public.disputes where trip_id = pg_temp.t1();
 insert into public.trip_changes (trip_id, edit_seq, changed_by, actor, fields, shifted_stops)
 select t.id, 99, t.driver_id, 'member', '{"seats": 1}', '[]' from public.trips as t where t.id = pg_temp.t1();
+create function pg_temp.skips() returns text
+language sql volatile as $$
+  select string_agg((local_date - (now() at time zone 'Asia/Beirut')::date)::text, ',' order by local_date)
+  from public.trip_series_exceptions where series_id = 'a2900000-0000-4000-8000-000000000000'
+$$;
 create temp table before_ as select pg_temp.kept() as kept, pg_temp.others() as others,
   now() + interval '12 months' as due;
 
 select ok((select kept from before_) !~ '(^| )0( |$)', 'T1 starts with every kind of row');
+savepoint early;
 select is(pg_temp.run('-1 day'), 0, 'not before 12 months');
+rollback to savepoint early;
 select is(pg_temp.call('U-UNR', format('select public.get_trip_wrap_up(%L)', pg_temp.t1())), 'PT404',
   'an outsider cannot read the trip day');
 
@@ -94,7 +101,7 @@ select is(pg_temp.run(), 1, 'then T1 is due');
 select is(pg_temp.kept(), '0 0 0 0 0', 'no member id, series link, stop or change is left');
 select is(pg_temp.others(), (select others from before_), 'other trips are untouched');
 select is((select t.status::text from public.trips as t where t.id = pg_temp.t1()), 'completed', 'the trip stays');
-select is((select count(*)::int from public.trip_series_exceptions), 2, 'recent and coming skips stay');
+select is(pg_temp.skips(), '30', 'a skip dated over 12 months before the run goes, a coming one stays');
 select is(pg_temp.run(), 0, 'a second run is empty');
 select throws_ok($$ delete from public.trip_changes $$, 'PT403', 'forbidden', 'the history guard is back on');
 select is(pg_temp.call('U-UNR', format('select public.get_trip_wrap_up(%L)', pg_temp.t1())), 'PT404',
@@ -151,11 +158,10 @@ savepoint leftovers;
 update public.trips set driver_id = null where id = pg_temp.t1();
 select is(pg_temp.run(), 1, 'a deleted driver''s trip is still cleared');
 rollback to savepoint leftovers;
-savepoint old_skip;
-update public.trip_series_exceptions set local_date = local_date - 400 where local_date < now()::date;
-select pg_temp.run('-1 day');
-select is((select count(*)::int from public.trip_series_exceptions), 1, 'a year-old exception goes, a coming one stays');
-rollback to savepoint old_skip;
+savepoint young_skip;
+select private.job_pseudonymise_history(now() + interval '10 months');
+select is(pg_temp.skips(), '-30,30', 'a skip under 12 months old stays');
+rollback to savepoint young_skip;
 
 savepoint nightly;
 select private.job_privacy_retention((select due from before_) + interval '1 day');
