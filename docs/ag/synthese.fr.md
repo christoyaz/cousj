@@ -4,7 +4,7 @@
 
 ## À qui s'adresse ce guide
 
-Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Aucune capture d'écran n'est encore fournie.
+Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Les chapitres 03, 04, 05 et 09 contiennent des captures d'écran faites avec des données de démonstration simulées, et non avec une connexion ni un serveur réels.
 
 **Point essentiel : personne ne s'est encore connecté à la console.** Les pages de connexion, de retour, de second facteur (MFA) et « accès refusé » existent ; la déconnexion de la barre supérieure est NON CONSTRUITE. Les écrans décrits n'ont jamais été utilisés avec un vrai compte du personnel.
 

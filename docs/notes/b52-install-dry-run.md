@@ -1,13 +1,14 @@
 # b52-install-dry-run
 
-A rehearsal of the installation guide from a fresh clone, and the fixes it led to. It does not replace B107's stranger test.
+A rehearsal of the installation guide from a fresh clone of main, and the small fixes it led to. It does not replace
+B107's stranger test.
 
 ## CHANGELOG
 
 ### Changed
 
-- B52: the installation guide is corrected from a timed dry run on a Linux cloud machine (name check, gitleaks
-  path, test order, telemetry, seeded sign-in).
+- B52: a timed dry run of the installation guide (Linux cloud machine), with small fixes and the seeded sign-in
+  result.
 
 ## AI-USAGE
 
