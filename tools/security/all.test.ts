@@ -1,0 +1,291 @@
+// pnpm security:all (design 08 §25.7, 09 §4.14; B50 part 1). Nothing here starts a tool or a container:
+// every command goes through the injected `exec`.
+import { describe, expect, it } from 'vitest';
+import { exists, read } from '../checks/lib/repo.ts';
+import type { BoundedResult } from '../checks/lib/bounded.ts';
+import {
+  type Deps,
+  dockerEndpointProblem,
+  localDay,
+  pnpmCommand,
+  run,
+  type Step,
+  steps,
+  toolPath,
+} from './all.ts';
+
+const PNPM: [string, ...string[]] = ['pnpm'];
+const tool = (name: string): string => name;
+const all = (): Step[] => steps(PNPM, tool);
+const byName = (name: string): Step => {
+  const found = all().find((step) => step.name === name);
+  if (found === undefined) throw new Error(`no step ${name}`);
+  return found;
+};
+const line = (step: Step): string => step.command.join(' ');
+
+const ok = (stdout = ''): BoundedResult => ({ status: 0, stdout, stderr: '', timedOut: false });
+const bad = (stderr = 'boom'): BoundedResult => ({
+  status: 1,
+  stdout: '',
+  stderr,
+  timedOut: false,
+});
+
+interface World {
+  /** Answers by a part of the command line; the first match wins. */
+  answers?: [string, BoundedResult][];
+  env?: NodeJS.ProcessEnv;
+  files?: string[];
+}
+
+const HEALTHY: [string, BoundedResult][] = [
+  ['docker context inspect', ok('unix:///var/run/docker.sock\n')],
+  ['docker version', ok('29.0.0\n')],
+  ['docker ps', ok('abc123\n')],
+  ['rev-parse --is-shallow-repository', ok('false\n')],
+  ['rev-parse HEAD', ok('0123456789abcdef0123456789abcdef01234567\n')],
+  ['status --porcelain', ok('')],
+  ['ls-files', ok('package.json\n')],
+  ['gitleaks version', ok('8.30.1\n')],
+  ['actionlint -version', ok('1.7.12\n')],
+  ['zizmor --version', ok('zizmor 1.30.1\n')],
+];
+
+function world(setup: World = {}) {
+  const ran: string[] = [];
+  const written = new Map<string, string>();
+  const writes: [string, string][] = [];
+  const logs: string[] = [];
+  const deps: Deps = {
+    exec: (command) => {
+      const text = command.join(' ');
+      ran.push(text);
+      const answer = [...(setup.answers ?? []), ...HEALTHY].find(([part]) => text.includes(part));
+      return Promise.resolve(answer?.[1] ?? ok(`output of ${text}`));
+    },
+    write: (file, text) => {
+      written.set(file, text);
+      writes.push([file, text]);
+    },
+    exists: (path) => (setup.files ?? []).includes(path),
+    env: setup.env ?? {},
+    now: new Date('2026-12-23T12:00:00Z'),
+    log: (text) => logs.push(text),
+  };
+  const executed = (step: Step): boolean => ran.includes(line(step));
+  const summary = (): string => written.get('2026-12-23/README.md') ?? '';
+  return { deps, ran, written, writes, logs, executed, summary };
+}
+
+const go = (w: ReturnType<typeof world>): Promise<number> => run(w.deps, all());
+
+describe('the list of checks', () => {
+  it('holds every local tool of design 08 §25.7 and no tool that needs a deployed target', () => {
+    expect(all().map((step) => step.name)).toEqual([
+      'gitleaks',
+      'semgrep',
+      'osv-scanner',
+      'pnpm-audit',
+      'actionlint',
+      'zizmor',
+      'licences',
+      'sql-conventions',
+      'rpc-coverage',
+      'cleartext-guard',
+      'compose-guard',
+      'config-check',
+      'rls-matrix-generated',
+      'pgtap',
+      'config-check-db',
+      'matrix-coverage',
+      'inventory-check',
+      'db-lint',
+      'db-advisors',
+    ]);
+  });
+
+  it('runs every database check on the local stack only', () => {
+    expect(line(byName('pgtap'))).toContain('test db --local');
+    expect(line(byName('db-lint'))).toContain('db lint --local ');
+    const stack = all().filter((step) => step.needs === 'stack');
+    expect(stack.map((step) => step.name)).toEqual([
+      'pgtap',
+      'config-check-db',
+      'matrix-coverage',
+      'inventory-check',
+      'db-lint',
+      'db-advisors',
+    ]);
+    expect(all().map(line).join('\n')).not.toMatch(/--linked|--db-url|--project-ref|https?:\/\//);
+  });
+
+  it("lints the SQL with package.json's own db:lint arguments, plus --local", () => {
+    const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> })
+      .scripts;
+    const wanted = (scripts['db:lint'] ?? '').replace('supabase db lint', 'db lint --local');
+    expect(line(byName('db-lint'))).toContain(wanted);
+    expect(scripts['security:all']).toBe('node tools/security/all.ts');
+  });
+
+  it("scans the whole history with the nightly's own gitleaks arguments", () => {
+    const args = byName('gitleaks').command.slice(1).join(' ');
+    const nightly = read('.github/workflows/nightly.yml').replaceAll('"', '');
+    expect(nightly).toContain(`gitleaks ${args}`);
+  });
+
+  it('names only scripts that exist', () => {
+    const scripts = all().flatMap((step) =>
+      step.command.filter((part) => /^(tools|security)\/.*\.ts$/.test(part)),
+    );
+    expect(scripts.length).toBeGreaterThan(8);
+    expect(scripts.filter((path) => !exists(path))).toEqual([]);
+  });
+});
+
+describe('a run', () => {
+  it('passes only when every check ran and passed, and writes the reports pack', async () => {
+    const w = world();
+    expect(await go(w)).toBe(0);
+    for (const step of all()) expect(w.executed(step), step.name).toBe(true);
+    expect(w.written.size).toBe(all().length + 1);
+    expect(w.written.get('2026-12-23/01-gitleaks.txt')).toContain('exit 0');
+    expect(w.summary()).toContain('Result: PASSED');
+    expect(w.summary()).toContain('`pnpm security:all`');
+    expect(w.summary()).toContain('0123456789abcdef0123456789abcdef01234567');
+    expect(w.summary()).toContain('2026-12-23');
+    expect(w.summary()).toContain('## Not run by this command');
+    for (const missing of ['ZAP', 'testssl', 'MobSF', 'Trivy', 'demo-attacks.sh', 'native-guard']) {
+      expect(w.summary()).toContain(missing);
+    }
+  });
+
+  it('marks the pack unfinished before the first check, so a crash leaves no old pass', async () => {
+    const w = world();
+    await go(w);
+    expect(w.writes[0]?.[0]).toBe('2026-12-23/README.md');
+    expect(w.writes[0]?.[1]).toContain('Result: INCOMPLETE');
+  });
+
+  it('runs the other checks after a failure, fails, and keeps the output', async () => {
+    const w = world({ answers: [['tools/ci/osv.ts', bad('a known hole')]] });
+    expect(await go(w)).toBe(1);
+    expect(w.executed(byName('db-advisors'))).toBe(true);
+    expect(w.written.get('2026-12-23/03-osv-scanner.txt')).toContain('a known hole');
+    expect(w.summary()).toContain('Result: FAILED');
+    expect(w.summary()).toMatch(/\| osv-scanner \| FAILED \|/);
+    expect(w.summary()).toMatch(/\| pgtap \| passed \|/);
+  });
+
+  it('counts a check stopped at its time limit as failed', async () => {
+    const stopped = { status: null, stdout: '', stderr: '', timedOut: true };
+    const w = world({ answers: [['licences.ts', stopped]] });
+    expect(await go(w)).toBe(1);
+    expect(w.written.get('2026-12-23/07-licences.txt')).toContain('stopped at its time limit');
+  });
+
+  it('does not pass when the local stack is down: its checks are not run, and said so', async () => {
+    const w = world({ answers: [['docker ps', ok('')]] });
+    expect(await go(w)).toBe(1);
+    expect(w.executed(byName('pgtap'))).toBe(false);
+    expect(w.executed(byName('semgrep'))).toBe(true);
+    expect(w.summary()).toMatch(/\| pgtap \| NOT RUN \|/);
+    expect(w.written.get('2026-12-23/14-pgtap.txt')).toContain('pnpm dev:up');
+  });
+
+  it('does not run the container checks without Docker', async () => {
+    const w = world({ answers: [['docker version', bad('cannot connect')]] });
+    expect(await go(w)).toBe(1);
+    expect(w.executed(byName('semgrep'))).toBe(false);
+    expect(w.executed(byName('db-lint'))).toBe(false);
+    expect(w.executed(byName('osv-scanner'))).toBe(true);
+    expect(w.summary()).toMatch(/\| semgrep \| NOT RUN \|/);
+  });
+
+  it('refuses a Docker on another machine before anything runs', async () => {
+    for (const setup of [
+      { answers: [['docker context inspect', ok('ssh://deploy@staging.example.test\n')]] },
+      { env: { DOCKER_HOST: 'tcp://203.0.113.5:2376' } },
+    ] satisfies World[]) {
+      const w = world(setup);
+      expect(await go(w)).toBe(2);
+      expect(all().filter(w.executed)).toEqual([]);
+      expect(w.written.size).toBe(0);
+      expect(w.logs.join('\n')).toContain('local stack only');
+    }
+  });
+
+  it('does not run a tool that is not the pinned version', async () => {
+    const w = world({ answers: [['zizmor --version', ok('zizmor 1.0.0\n')]] });
+    expect(await go(w)).toBe(1);
+    expect(w.executed(byName('zizmor'))).toBe(false);
+    expect(w.written.get('2026-12-23/06-zizmor.txt')).toContain('zizmor 1.30.1 is needed');
+  });
+
+  it('does not call a shallow clone a scan of the whole history', async () => {
+    const w = world({ answers: [['--is-shallow-repository', ok('true\n')]] });
+    expect(await go(w)).toBe(1);
+    expect(w.executed(byName('gitleaks'))).toBe(false);
+    expect(w.written.get('2026-12-23/01-gitleaks.txt')).toContain('git fetch --unshallow');
+  });
+
+  it('refuses a .gitleaksignore, which would silence findings', async () => {
+    const w = world({ answers: [['ls-files', ok('a.ts\n.gitleaksignore\n')]] });
+    expect(await go(w)).toBe(1);
+    expect(w.executed(byName('gitleaks'))).toBe(false);
+    expect(w.summary()).toMatch(/\| gitleaks \| FAILED \|/);
+    const ignored = world({ files: ['.gitleaksignore'] });
+    expect(await go(ignored)).toBe(1);
+    expect(ignored.executed(byName('gitleaks'))).toBe(false);
+  });
+
+  it('says when the run was on uncommitted changes, so the commit is not the whole story', async () => {
+    const w = world({ answers: [['status --porcelain', ok(' M package.json\n')]] });
+    await go(w);
+    expect(w.summary()).toContain('with uncommitted changes');
+    const clean = world();
+    await go(clean);
+    expect(clean.summary()).not.toContain('with uncommitted changes');
+  });
+});
+
+describe('the helpers', () => {
+  it('accepts only a Docker on this machine', () => {
+    for (const local of [
+      'unix:///var/run/docker.sock',
+      'npipe:////./pipe/docker_engine',
+      'tcp://127.0.0.1:2375',
+      'tcp://localhost:2375',
+      'tcp://[::1]:2375',
+    ]) {
+      expect(dockerEndpointProblem(local), local).toBeUndefined();
+    }
+    for (const remote of [
+      'ssh://deploy@host.example.test',
+      'tcp://203.0.113.5:2376',
+      'tcp://localhost.example.test:2375',
+      'tcp://127.0.0.1.example.test:2375',
+    ]) {
+      expect(dockerEndpointProblem(remote), remote).toContain('local stack only');
+    }
+  });
+
+  it('dates the pack by the Beirut day', () => {
+    expect(localDay(new Date('2026-12-23T22:30:00Z'))).toBe('2026-12-24');
+    expect(localDay(new Date('2026-12-23T12:00:00Z'))).toBe('2026-12-23');
+  });
+
+  it('starts pnpm the way it was itself started', () => {
+    expect(pnpmCommand('/x/pnpm.cjs', '/usr/bin/node')).toEqual(['/usr/bin/node', '/x/pnpm.cjs']);
+    expect(pnpmCommand('C:\\x\\pnpm.exe', 'node')).toEqual(['C:\\x\\pnpm.exe']);
+    expect(pnpmCommand(undefined, 'node')).toEqual(['pnpm']);
+  });
+
+  it("takes fetch-tool's install of a pinned tool first, else the one on the PATH", () => {
+    const local = toolPath('zizmor', 'linux', {}, () => true);
+    expect(local).toMatch(/zizmor$/);
+    expect(local).not.toBe('zizmor');
+    expect(toolPath('zizmor', 'linux', {}, () => false)).toBe('zizmor');
+    expect(toolPath('zizmor', 'win32', {}, () => true)).toMatch(/zizmor\.exe$/);
+  });
+});
