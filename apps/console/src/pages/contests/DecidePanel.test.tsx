@@ -337,6 +337,19 @@ describe('the Decide panel', () => {
     expect(await within(dialog()).findByRole('alert')).toBeTruthy();
   });
 
+  it('reads the audit trail again after a refusal that says the contest changed', async () => {
+    const { calls } = setup(detail(), () => refused('invalid_state', 409));
+    await panel();
+    const trails = () => calls.filter((c) => c.name === 'admin_entity_audit').length;
+    await waitFor(() => expect(trails()).toBe(1));
+    fireEvent.click(radio(label('uphold')));
+    fireEvent.click(decideButton('uphold'));
+    fireEvent.change(reasonBox(), { target: { value: REASON } });
+    fireEvent.click(confirm());
+    await within(dialog()).findByRole('alert');
+    await waitFor(() => expect(trails()).toBe(2));
+  });
+
   it('does not read the contest again after a refusal that is not about its state', async () => {
     const { calls } = setup(detail(), () => refused('forbidden'));
     await panel();
