@@ -1,0 +1,58 @@
+# web-scan (design 08 §18.1; 09 §5.4 `zap`; B50): every Sunday, ZAP against a local stack on the runner, and testssl
+# with ZAP's listening scan against our staging host. No secret; the targets are constants of
+# tools/security/web-scan.ts; only counts and grades are printed and nothing is uploaded, since the repository is
+# public. On the schedule each job waits for its variable (WEB_SCAN, WEB_SCAN_STAGING), off by default, since a red
+# scheduled run on main stops the line.
+name: web-scan
+
+on:
+  schedule:
+    - cron: '0 5 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-scan
+  cancel-in-progress: false
+
+jobs:
+  local:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.WEB_SCAN == 'on' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KEYCLOAK_ISSUER_URL: http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev
+      GOTRUE_CALLBACK_URL: http://api.127.0.0.1.sslip.io:54321/auth/v1/callback
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-pnpm
+
+      - name: Supabase local stack (design 01 §5.2.2)
+        run: pnpm exec supabase start -x vector,logflare,studio
+
+      - name: ZAP on the local console and API
+        run: node tools/security/web-scan.ts local
+
+  staging:
+    if: >-
+      vars.WEB_SCAN_STAGING == 'on' &&
+      github.repository == 'christoyaz/cousj' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: testssl and ZAP's listening scan on our staging host
+        run: node tools/security/web-scan.ts staging

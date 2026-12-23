@@ -1,0 +1,289 @@
+// The weekly web scan (design 08 §18.1; 09 §5.4 `zap`; B50; web-scan.yml). `local`: ZAP's baseline on the built console
+// and ZAP's API scan (it sends attacks) on the local stack of this machine. `staging`: testssl on our staging host and
+// ZAP's baseline (it only listens) on its console. The targets are constants: no argument, variable or file can point a
+// scan elsewhere (design 08 §25). The repository is public, so only counts and grades are printed and nothing is kept:
+// to read a finding, run the scan by hand with the report folder open.
+// Usage: node tools/security/web-scan.ts local|staging   (local needs `supabase start` and Docker)
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { repoRoot } from '../checks/lib/repo.ts';
+import { caddyImage, caddyRunArgs, localStack } from '../e2e-console.ts';
+
+export const LOCAL_CONSOLE = 'http://localhost:8088/';
+export const STAGING_CONSOLE = 'https://console.cousj-staging.duckdns.org/';
+export const STAGING_TLS_HOSTS: readonly string[] = [
+  'console.cousj-staging.duckdns.org',
+  'api.cousj-staging.duckdns.org',
+  'idp.cousj-staging.duckdns.org',
+  'tiles.cousj-staging.duckdns.org',
+];
+/** The local gateway, where the API description and the attacks go. */
+const LOCAL_API = '127.0.0.1:54321';
+const CADDY = 'cousj-console-e2e';
+
+export type Target = 'local' | 'staging';
+export interface Counts {
+  high: number;
+  medium: number;
+  low: number;
+  info: number;
+}
+export interface Tls {
+  grade: string;
+  serious: number;
+}
+export interface Result {
+  scan: string;
+  counts?: Counts;
+  tls?: Tls;
+  error?: boolean;
+}
+
+const fail = (message: string): never => {
+  throw new Error(`web-scan: ${message}`);
+};
+
+export function parseTarget(argv: string[]): Target {
+  const [target, ...rest] = argv;
+  if (rest.length === 0 && (target === 'local' || target === 'staging')) return target;
+  return fail('say local or staging, and nothing else');
+}
+
+/** The line of images.lock for a scanner, pinned by digest. */
+export function scanImage(lock: string, name: string): string {
+  const line = lock
+    .split('\n')
+    .map((entry) => entry.trim())
+    .find((entry) => entry.startsWith(`${name}:`) && /@sha256:[0-9a-f]{64}$/.test(entry));
+  return line ?? fail(`images.lock does not pin ${name} by digest`);
+}
+
+export function zapBaselineArgs(options: { image: string; work: string; url: string }): string[] {
+  // The local console is on the runner's own network; staging is reached over the internet.
+  const network = options.url === LOCAL_CONSOLE ? ['--network', 'host'] : [];
+  return [
+    'run',
+    '--rm',
+    ...network,
+    '--volume',
+    `${options.work}:/zap/wrk:rw`,
+    options.image,
+    'zap-baseline.py',
+    '-t',
+    options.url,
+    '-J',
+    'report.json',
+    '-I',
+    '-m',
+    '1',
+  ];
+}
+
+export function zapApiArgs(options: {
+  image: string;
+  work: string;
+  publishableKey: string;
+}): string[] {
+  // ZAP reads `-z` as a list of options split on spaces.
+  if (!/^[\w.-]+$/.test(options.publishableKey)) fail('the local key has an unexpected shape');
+  const header = 'replacer.full_list(0)';
+  const config = [
+    `${header}.description=apikey`,
+    `${header}.enabled=true`,
+    `${header}.matchtype=REQ_HEADER`,
+    `${header}.matchstr=apikey`,
+    `${header}.replacement=${options.publishableKey}`,
+  ];
+  return [
+    'run',
+    '--rm',
+    '--network',
+    'host',
+    '--volume',
+    `${options.work}:/zap/wrk:rw`,
+    options.image,
+    'zap-api-scan.py',
+    '-t',
+    'openapi.json',
+    '-f',
+    'openapi',
+    '-J',
+    'report.json',
+    '-I',
+    '-z',
+    config.map((entry) => `-config ${entry}`).join(' '),
+  ];
+}
+
+export function testsslArgs(options: { image: string; work: string; host: string }): string[] {
+  return [
+    'run',
+    '--rm',
+    '--volume',
+    `${options.work}:/out:rw`,
+    options.image,
+    '--quiet',
+    '--color',
+    '0',
+    '--jsonfile',
+    '/out/report.json',
+    `${options.host}:443`,
+  ];
+}
+
+/** PostgREST's own description, pointed at the local gateway whatever host it names. */
+export function localSpec(text: string): string {
+  const spec = JSON.parse(text) as { paths?: Record<string, unknown> };
+  if (Object.keys(spec.paths ?? {}).length === 0) fail('the API description lists no path');
+  return JSON.stringify({ ...spec, host: LOCAL_API, basePath: '/rest/v1', schemes: ['http'] });
+}
+
+export function zapCounts(text: string, target: string): Counts {
+  const { site = [] } = JSON.parse(text) as {
+    site?: { '@name'?: string; alerts?: { riskcode?: string }[] }[];
+  };
+  const origin = new URL(target).origin;
+  const reached = site.filter((entry) => entry['@name']?.replace(/:(80|443)$/, '') === origin);
+  if (reached.length === 0) fail('the report does not cover the target');
+  const counts: Counts = { high: 0, medium: 0, low: 0, info: 0 };
+  const names = ['info', 'low', 'medium', 'high'] as const;
+  for (const alert of reached.flatMap((entry) => entry.alerts ?? [])) {
+    const name = names[Number(alert.riskcode)];
+    if (name !== undefined) counts[name] += 1;
+  }
+  return counts;
+}
+
+export function tlsResult(text: string): Tls {
+  const rows = JSON.parse(text) as { id?: string; severity?: string; finding?: string }[];
+  const grade = rows.find((row) => row.id === 'overall_grade')?.finding ?? '';
+  if (!/^[A-FMT][+-]?$/.test(grade)) fail('testssl gave no grade');
+  const serious = rows.filter((row) => ['HIGH', 'CRITICAL'].includes(row.severity ?? '')).length;
+  return { grade, serious };
+}
+
+export function summaryLines(results: Result[]): string[] {
+  return results.map(({ scan, counts, tls }) => {
+    if (counts !== undefined)
+      return `${scan}: ${String(counts.high)} high, ${String(counts.medium)} medium, ${String(counts.low)} low, ${String(counts.info)} info`;
+    if (tls !== undefined)
+      return `${scan}: grade ${tls.grade}, ${String(tls.serious)} serious findings`;
+    return `${scan}: DID NOT RUN`;
+  });
+}
+
+/** The scans that turn the run red: a high alert (08 §18.1), a grade under A, or no result at all. */
+export function failures(results: Result[]): string[] {
+  return results
+    .filter(({ counts, tls }) => {
+      if (counts !== undefined) return counts.high > 0;
+      if (tls !== undefined) return tls.grade !== 'A' && tls.grade !== 'A+';
+      return true;
+    })
+    .map(({ scan }) => scan);
+}
+
+/* v8 ignore next -- @preserve */
+async function main(argv: string[]): Promise<void> {
+  const target = parseTarget(argv);
+  const lock = readFileSync(join(repoRoot, 'infra/compose/images.lock'), 'utf8');
+  const zap = scanImage(lock, 'zaproxy/zap-stable');
+  const results: Result[] = [];
+  const folders: string[] = [];
+  // The scanners' containers run under their own users and write their reports here.
+  const folder = (): string => {
+    const made = mkdtempSync(join(tmpdir(), 'cousj-scan-'));
+    chmodSync(made, 0o777);
+    folders.push(made);
+    return made;
+  };
+  // Their output names addresses and findings, so none of it reaches the log. ZAP's exit codes 0 to 2 mean it ran.
+  const docker = (args: string[]): number =>
+    spawnSync('docker', args, { stdio: 'ignore', timeout: 20 * 60_000 }).status ?? 3;
+  const report = (work: string): string => readFileSync(join(work, 'report.json'), 'utf8');
+  const scan = async (name: string, run: () => Promise<Partial<Result>>): Promise<void> => {
+    try {
+      results.push({ scan: name, ...(await run()) });
+    } catch (error) {
+      console.error(`${name}: ${error instanceof Error ? error.name : 'error'}`);
+      results.push({ scan: name, error: true });
+    }
+  };
+  const baseline = (url: string): Promise<void> =>
+    scan('console baseline', () => {
+      const work = folder();
+      if (docker(zapBaselineArgs({ image: zap, work, url })) > 2) fail('ZAP stopped');
+      return Promise.resolve({ counts: zapCounts(report(work), url) });
+    });
+
+  try {
+    if (target === 'staging') {
+      const testssl = scanImage(lock, 'ghcr.io/testssl/testssl.sh');
+      for (const host of STAGING_TLS_HOSTS)
+        await scan(`tls ${host.split('.')[0] ?? ''}`, () => {
+          const work = folder();
+          docker(testsslArgs({ image: testssl, work, host }));
+          return Promise.resolve({ tls: tlsResult(report(work)) });
+        });
+      await baseline(STAGING_CONSOLE);
+    } else {
+      const status = spawnSync('pnpm', ['exec', 'supabase', 'status', '-o', 'env'], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      if (status.status !== 0) fail('start the local stack first (supabase start)');
+      const stack = localStack(status.stdout);
+      const secret = /^SECRET_KEY="?([\w.-]+)"?$/m.exec(status.stdout)?.[1] ?? '';
+      const built = spawnSync('pnpm', ['console:build'], {
+        cwd: repoRoot,
+        stdio: 'inherit',
+        env: {
+          ...process.env,
+          VITE_API_URL: stack.apiUrl,
+          VITE_SUPABASE_PUBLISHABLE_KEY: stack.publishableKey,
+          VITE_APP_ENV: 'local',
+          VITE_IDP_END_SESSION_URLS: '',
+        },
+      });
+      if (built.status !== 0) fail('the console did not build');
+      spawnSync('docker', ['rm', '--force', CADDY], { stdio: 'ignore' });
+      const served = docker(
+        caddyRunArgs({
+          image: caddyImage(lock),
+          dist: join(repoRoot, 'apps/console/dist'),
+          caddyDir: join(repoRoot, 'infra/caddy'),
+          apiOrigin: stack.apiUrl,
+        }),
+      );
+      if (served !== 0) fail('Caddy did not start');
+      await baseline(LOCAL_CONSOLE);
+      await scan('api scan', async () => {
+        // The description is read with the local secret key (08 §18.1); the attacks are sent as an anonymous caller.
+        const response = await fetch(`http://${LOCAL_API}/rest/v1/`, {
+          headers: { apikey: secret, authorization: `Bearer ${secret}` },
+        });
+        if (!response.ok) fail('no API description');
+        const work = folder();
+        writeFileSync(join(work, 'openapi.json'), localSpec(await response.text()));
+        const args = zapApiArgs({ image: zap, work, publishableKey: stack.publishableKey });
+        if (docker(args) > 2) fail('ZAP stopped');
+        return { counts: zapCounts(report(work), `http://${LOCAL_API}/`) };
+      });
+    }
+  } finally {
+    if (target === 'local') spawnSync('docker', ['rm', '--force', CADDY], { stdio: 'ignore' });
+    for (const made of folders) rmSync(made, { recursive: true, force: true });
+  }
+  for (const line of summaryLines(results)) console.log(line);
+  const red = failures(results);
+  if (red.length > 0) {
+    console.log(`web-scan: failed: ${red.join(', ')}`);
+    process.exitCode = 1;
+  }
+}
+
+/* v8 ignore next -- @preserve */
+if (import.meta.main) await main(process.argv.slice(2));
