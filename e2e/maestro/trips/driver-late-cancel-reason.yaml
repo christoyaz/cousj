@@ -7,6 +7,8 @@
 # shown to the passenger (the screens do not show it), the reason's free text and the refund line (X6). A second run needs
 # a reset. Time: TODAY leaves 220 s after the reset, and Cancel trip goes at departure, so start the driver's run at once.
 # UNVERIFIED: never run on a device; the ids were checked against the code on 23 Dec.
+# Persona: the driver's side is karim.haddad (the default, also under `--suite trips`); the passenger's side is
+# maya.khoury, run on its own with -e TRIPS_SIDE=passenger. Each side signs out at its end.
 appId: app.cousj.dev
 tags:
   - trips
@@ -58,13 +60,16 @@ tags:
       - tapOn:
           id: 'home.bell'
       - extendedWaitUntil:
-          visible: 'Trip cancelled'
+          visible: '.*Trip cancelled.*'
           timeout: 30000
       - takeScreenshot: trips-03-inbox
-      - tapOn: 'Trip cancelled'
+      - tapOn: '.*Trip cancelled.*'
       - extendedWaitUntil:
           visible:
             id: 'trip.unavailable'
           timeout: 30000
       - assertVisible: 'This trip is no longer available\.'
       - takeScreenshot: trips-03-passenger
+# Sign out through the app and Keycloak, so that the next persona gets a sign-in form (the build needs
+# EXPO_PUBLIC_IDP_END_SESSION_URL).
+- runFlow: ../common/sign-out.yaml

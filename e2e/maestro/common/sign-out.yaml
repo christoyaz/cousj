@@ -1,0 +1,41 @@
+# Sub-flow: from a signed-in app, on any screen, sign out from Profile and confirm on Keycloak's logout page, so that
+# the next persona gets a sign-in form. Clearing the app alone keeps Keycloak's session in Chrome, and a second persona
+# is refused ("You are already authenticated as different user"). The logout page opens only when the build names it
+# (EXPO_PUBLIC_IDP_END_SESSION_URL, test server only); without it this fails.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
+appId: app.cousj.dev
+---
+# Opened again, data kept: Home, whatever screen or sheet was on top.
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: 'DEVELOPMENT SERVERS|Home|Profile.*'
+    timeout: 60000
+- runFlow:
+    when:
+      visible: 'DEVELOPMENT SERVERS'
+    commands:
+      - openLink: 'cousj-dev://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
+- extendedWaitUntil:
+    visible: 'Profile.*'
+    timeout: 120000
+- tapOn: 'Profile.*'
+- scrollUntilVisible:
+    element:
+      id: 'profile-sign-out'
+- tapOn:
+    id: 'profile-sign-out'
+- extendedWaitUntil:
+    visible: 'Sign out of CoUSJ\?'
+    timeout: 15000
+- tapOn:
+    id: 'sign-out-sheet-confirm'
+- extendedWaitUntil:
+    visible: 'Do you want to log out\?'
+    timeout: 20000
+- tapOn: 'Logout'
+- extendedWaitUntil:
+    visible:
+      id: 'welcome.signIn'
+    timeout: 60000
