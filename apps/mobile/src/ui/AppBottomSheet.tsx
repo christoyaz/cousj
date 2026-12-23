@@ -14,6 +14,7 @@ import BottomSheet, {
 } from '@gorhom/bottom-sheet';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  AccessibilityInfo,
   Pressable,
   StyleSheet,
   type FlatListProps,
@@ -23,6 +24,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { tk } from '@cousj/i18n';
 import { useAppTheme } from '../theme/theme';
 import { hiddenFromAccessibility } from './state';
 
@@ -77,10 +79,18 @@ export function sheetSnapPoints({
   peek,
 }: SnapInput): [number, number, number] {
   const peekHeight = Math.round(HANDLE_ROW + peek + bar);
-  const full = Math.max(Math.round(screen - insetTop - 96), peekHeight + 2);
-  const half = Math.min(Math.max(Math.round(screen / 2), peekHeight + 1), full - 1);
-  return [peekHeight, half, Math.min(full, screen)];
+  const full = Math.min(Math.max(Math.round(screen - insetTop - 96), peekHeight + 2), screen);
+  const small = Math.min(peekHeight, full - 2);
+  const half = Math.min(Math.max(Math.round(screen / 2), small + 1), full - 1);
+  return [small, half, full];
 }
+
+/** What a screen reader hears as the sheet comes to rest at each height (07 §5.10). */
+const HEIGHT_WORDS = [
+  'sheet.height.peek.a11y',
+  'sheet.height.half.a11y',
+  'sheet.height.full.a11y',
+] as const;
 
 /** The sheet's surface, drawn only: the library's own is an accessible "Bottom Sheet" in English. */
 function Background({ pointerEvents, style }: BottomSheetBackgroundProps) {
@@ -88,6 +98,8 @@ function Background({ pointerEvents, style }: BottomSheetBackgroundProps) {
 }
 
 export interface AppBottomSheetProps {
+  /** What the sheet holds, already translated, said with each new height ("Trip details"). */
+  name?: string;
   /** The peek's content, fitted: the screen's one-line summary (M17: the place and the drive time). */
   peek: ReactNode;
   /** The screen's ActionBar, pinned under the sheet at every height. */
@@ -104,6 +116,7 @@ export interface AppBottomSheetProps {
 }
 
 export function AppBottomSheet({
+  name,
   peek,
   bar,
   children,
@@ -132,12 +145,24 @@ export function AppBottomSheet({
   useEffect(() => {
     onIndexChange?.(index, height);
   }, [index, height]); // eslint-disable-line react-hooks/exhaustive-deps
+  const said = useRef(initialIndex);
+  useEffect(() => {
+    if (said.current === index) return;
+    said.current = index;
+    AccessibilityInfo.announceForAccessibility(
+      t(tk(HEIGHT_WORDS[index]), { name: name ?? t('sheet.name.a11y') }),
+    );
+  }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
   const settle = (next: SheetIndex) => setIndex(next);
-  const step = () => {
-    const next = ((index + 1) % 3) as SheetIndex;
+  const snapTo = (next: SheetIndex) => {
     sheet.current?.snapToIndex(next);
     settle(next);
   };
+  const step = () => snapTo(((index + 1) % 3) as SheetIndex);
+  const actions = [
+    ...(index < 2 ? [{ name: 'expand', label: t('sheet.expand.a11y') }] : []),
+    ...(index > 0 ? [{ name: 'collapse', label: t('sheet.collapse.a11y') }] : []),
+  ];
   const measure = (set: (height: number) => void) => (event: LayoutChangeEvent) => {
     const height = Math.ceil(event.nativeEvent.layout.height);
     if (height > 0) set(height);
@@ -167,6 +192,14 @@ export function AppBottomSheet({
             testID={`${testID}-handle`}
             accessibilityRole="button"
             accessibilityLabel={index === 2 ? t('sheet.collapse.a11y') : t('sheet.expand.a11y')}
+            accessibilityState={{ expanded: index > 0 }}
+            accessibilityActions={actions}
+            onAccessibilityAction={({ nativeEvent }) => {
+              if (nativeEvent.actionName === 'expand' && index < 2)
+                snapTo((index + 1) as SheetIndex);
+              if (nativeEvent.actionName === 'collapse' && index > 0)
+                snapTo((index - 1) as SheetIndex);
+            }}
             onPress={step}
             style={{
               height: HANDLE_ROW,
