@@ -12,6 +12,7 @@ export default defineConfig({
       'push/**/*.int.test.ts',
       'seed/**/*.int.test.ts',
       'races/**/*.int.test.ts',
+      'pentest/**/*.int.test.ts',
     ],
     // The sign-in allow-lists (tools/keycloak/auth-gucs.ts) and the Realtime tenant settings
     // (tools/realtime/tenant.ts), which a `supabase db reset` or a restart puts back to upstream's defaults.

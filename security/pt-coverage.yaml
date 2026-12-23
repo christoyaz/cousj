@@ -1,0 +1,257 @@
+# The register of the penetration-test catalogue (design 08 §25.4): one row per PT id, naming the test that proves it
+# on the local stack, or why none can run there. Rows are kept in family blocks, in the catalogue's order; a thread
+# adds only the rows of its own families.
+#   status: proven    a test in this repository runs it (proof lists the files, each must exist)
+#           partial   a test proves part; `note` says which part is not proven and why
+#           not_local it needs the edge (Caddy, a WAF), a device, an APK or the staging host; `note` says what and when
+#           not_built the thing it tests does not exist yet; `note` says so (a gap to build, not a pass)
+# Fictitious data only; the tests run against the local stack and never against staging or production.
+version: 1
+rows:
+  # ---- PT-AUTH: sign-in (08 §5.12) -------------------------------------------------------------------------
+  - id: PT-AUTH-01
+    area: Sign-in
+    status: proven
+    proof:
+      - tools/keycloak/gotrue.int.test.ts
+    note: An e-mail sign-up is refused; keycloak is the only provider.
+  - id: PT-AUTH-02
+    area: Sign-in
+    status: proven
+    proof:
+      - tools/keycloak/gotrue.int.test.ts
+    note: An anonymous sign-in is refused.
+  - id: PT-AUTH-03
+    area: Sign-in
+    status: proven
+    proof:
+      - supabase/tests/hooks/05-hook-before-user-created.test.sql
+      - tools/keycloak/hooks.int.test.ts
+    note: Foreign tenant, guest and the other edge identities get no account. A real personal Microsoft account needs a test account on Entra.
+  - id: PT-AUTH-04
+    area: Sign-in
+    status: proven
+    proof:
+      - tools/keycloak/gotrue.int.test.ts
+    note: A code exchange with the wrong verifier gives no token.
+  # ---- PT-SESS: sessions -----------------------------------------------------------------------------------
+  - id: PT-SESS-01
+    area: Sessions
+    status: proven
+    proof:
+      - tools/pentest/sess/pt-sess.int.test.ts
+    note: A refresh token after sign-out is refused.
+  - id: PT-SESS-02
+    area: Sessions
+    status: proven
+    proof:
+      - tools/pentest/sess/pt-sess.int.test.ts
+    note: An expired access token is HTTP 401; the same token unexpired is accepted. Realtime with an expired token is not exercised.
+  - id: PT-SESS-03
+    area: Sessions
+    status: proven
+    proof:
+      - tools/pentest/sess/pt-sess.int.test.ts
+      - supabase/tests/database/80-account-deletion-request.test.sql
+    note: Sign-out everywhere ends the member's other sessions and nobody else's. An access token already issued lives to its expiry.
+  - id: PT-SESS-04
+    area: Sessions
+    status: proven
+    proof:
+      - supabase/tests/hooks/06-hook-custom-access-token.test.sql
+    note: A sign-in older than 30 days asks for SSO again.
+  - id: PT-SESS-05
+    area: Sessions
+    status: proven
+    proof:
+      - supabase/tests/database/04-identity-roles.test.sql
+      - supabase/tests/database/60-sanction-ban.test.sql
+      - supabase/tests/database/70-admin-settings.test.sql
+    note: A stale step-up is refused.
+  # ---- PT-BOLA: other people's objects ---------------------------------------------------------------------
+  - id: PT-BOLA-01
+    area: Objects
+    status: proven
+    proof:
+      - supabase/tests/rls/public.trips.test.sql
+      - supabase/tests/database/20-trip-read.test.sql
+      - supabase/tests/rpc/update_trip.test.sql
+      - supabase/tests/rpc/cancel_trip.test.sql
+    note: Trips.
+  - id: PT-BOLA-02
+    area: Objects
+    status: proven
+    proof:
+      - supabase/tests/rls/public.trip_stops.test.sql
+      - supabase/tests/database/64-trip-participant.test.sql
+      - supabase/tests/rpc/get_navigation_stops.test.sql
+    note: Stops.
+  - id: PT-BOLA-03
+    area: Objects
+    status: proven
+    proof:
+      - supabase/tests/rls/public.passenger_requests.test.sql
+      - supabase/tests/rpc/cancel_passenger_request.test.sql
+    note: Pins.
+  - id: PT-BOLA-04
+    area: Objects
+    status: proven
+    proof:
+      - supabase/tests/rls/public.ride_requests.test.sql
+      - supabase/tests/rls/public.bookings.test.sql
+      - supabase/tests/database/36-cancel.test.sql
+    note: Requests and bookings.
+  - id: PT-BOLA-05
+    area: Objects
+    status: proven
+    proof:
+      - supabase/tests/rls/public.conversations.test.sql
+      - supabase/tests/database/37-chat-reads.test.sql
+    note: Conversations.
+  - id: PT-BOLA-06
+    area: Objects
+    status: proven
+    proof:
+      - supabase/tests/rls/public.messages.test.sql
+      - supabase/tests/database/36-send-message.test.sql
+    note: Messages.
+  - id: PT-BOLA-07
+    area: Objects
+    status: proven
+    proof:
+      - supabase/tests/rls/public.reports.test.sql
+      - supabase/tests/database/39-reports.test.sql
+    note: Reports.
+  - id: PT-BOLA-08
+    area: Objects
+    status: partial
+    proof:
+      - supabase/tests/rls/public.disputes.test.sql
+      - supabase/tests/database/39-no-shows.test.sql
+    note: Disputes are proven. Wallet rows do not exist until X6.
+  # ---- PT-BOPLA: properties --------------------------------------------------------------------------------
+  - id: PT-BOPLA-01
+    area: Properties
+    status: proven
+    proof:
+      - supabase/tests/rls/public.trips.test.sql
+      - supabase/tests/rls/public.bookings.test.sql
+    note: No client write of a status.
+  - id: PT-BOPLA-02
+    area: Properties
+    status: proven
+    proof:
+      - supabase/tests/rls/public.trips.test.sql
+      - supabase/tests/database/38-trip-edits.test.sql
+    note: No client write of driver, seats or campus.
+  - id: PT-BOPLA-03
+    area: Properties
+    status: partial
+    proof:
+      - tools/pentest/bopla/pt-bopla.int.test.ts
+      - supabase/tests/rls/public.profiles.test.sql
+    note: Every member function that returns other people's data is swept for identifiers, phone, role and the Verified date. accept_ride_request and create_invite need a route quote and are not swept; direct table reads rest on the RLS tests.
+  - id: PT-BOPLA-04
+    area: Properties
+    status: not_built
+    note: The plate and vehicles arrive with extra X1.
+  - id: PT-BOPLA-05
+    area: Properties
+    status: partial
+    proof:
+      - supabase/tests/rls/public.profiles.test.sql
+      - supabase/tests/database/32-profile.test.sql
+      - supabase/tests/database/51-user-reads.test.sql
+    note: Member role and Verified timestamp are proven. Amounts do not exist until X3 and X6.
+  # ---- PT-BFLA: functions ----------------------------------------------------------------------------------
+  - id: PT-BFLA-01
+    area: Functions
+    status: proven
+    proof:
+      - supabase/tests/database/04-identity-roles.test.sql
+    note: A member cannot grant itself a role.
+  - id: PT-BFLA-02
+    area: Functions
+    status: proven
+    proof:
+      - supabase/tests/rpc/admin_grant_role.test.sql
+      - supabase/tests/rpc/admin_apply_sanction.test.sql
+      - security/rpc-matrix.yaml
+    note: Every admin function has a generated test refusing each non-staff persona.
+  - id: PT-BFLA-03
+    area: Functions
+    status: proven
+    proof:
+      - supabase/tests/database/60-sanction-ban.test.sql
+    note: A moderator cannot ban or lift a ban.
+  # ---- PT-RT: Realtime -------------------------------------------------------------------------------------
+  - id: PT-RT-01
+    area: Realtime
+    status: proven
+    proof:
+      - tools/realtime/user-topic.int.test.ts
+    note: Another member's user, trip and conversation topics refuse the join.
+  - id: PT-RT-02
+    area: Realtime
+    status: proven
+    proof:
+      - tools/realtime/user-topic.int.test.ts
+      - supabase/tests/database/35-conversation-topic.test.sql
+    note: After a block, a new join is refused and an open channel gets nothing once its token is refreshed. Before the refresh an open channel may still carry ids (08 §6.8).
+  - id: PT-RT-03
+    area: Realtime
+    status: proven
+    proof:
+      - tools/realtime/user-topic.int.test.ts
+      - supabase/tests/database/64-trip-participant.test.sql
+    note: After a cancelled seat, an open trip channel gets nothing once its token is refreshed. The conversation stays readable by design.
+  # ---- PT-VIS: open visibility -----------------------------------------------------------------------------
+  - id: PT-VIS-01
+    area: Visibility
+    status: proven
+    proof:
+      - supabase/tests/rls/public.trips.test.sql
+      - supabase/tests/rls/public.trip_stops.test.sql
+      - supabase/tests/rls/public.passenger_requests.test.sql
+    note: No table read by a non-participant.
+  - id: PT-VIS-02
+    area: Visibility
+    status: proven
+    proof:
+      - supabase/tests/database/23-stop-view.test.sql
+      - supabase/tests/database/25-request-reads.test.sql
+    note: No stop name before acceptance.
+  - id: PT-VIS-03
+    area: Visibility
+    status: proven
+    proof:
+      - supabase/tests/database/21-search-trips.test.sql
+      - supabase/tests/database/53-pin-search.test.sql
+    note: Search caps.
+  - id: PT-VIS-04
+    area: Visibility
+    status: proven
+    proof:
+      - supabase/tests/database/21-search-trips.test.sql
+      - supabase/tests/database/53-pin-search.test.sql
+    note: Blocked members are not in results.
+  - id: PT-VIS-05
+    area: Visibility
+    status: proven
+    proof:
+      - supabase/tests/security/pt-vis-05.test.sql
+    note: Past trips are in no search, table read or get_trip of a non-participant.
+  - id: PT-VIS-06
+    area: Visibility
+    status: proven
+    proof:
+      - supabase/tests/database/21-search-trips.test.sql
+      - supabase/tests/database/53-pin-search.test.sql
+    note: Suspended and banned members' trips are not in results.
+  - id: PT-VIS-07
+    area: Visibility
+    status: proven
+    proof:
+      - supabase/tests/database/23-stop-view.test.sql
+      - supabase/tests/database/21-search-trips.test.sql
+    note: The snapped switch, one campus never returning another's trips, and a closed campus.
