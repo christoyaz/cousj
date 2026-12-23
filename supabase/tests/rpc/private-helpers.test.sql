@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(662);
+select plan(668);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -602,6 +602,12 @@ select ok(not has_function_privilege('service_role', 'private.campus_point(jsonb
 select ok(not has_function_privilege('anon', 'private.campus_outline(jsonb)', 'execute'), 'anon may not execute private.campus_outline(jsonb)');
 select ok(not has_function_privilege('authenticated', 'private.campus_outline(jsonb)', 'execute'), 'authenticated may not execute private.campus_outline(jsonb)');
 select ok(not has_function_privilege('service_role', 'private.campus_outline(jsonb)', 'execute'), 'service_role may not execute private.campus_outline(jsonb)');
+select ok(not has_function_privilege('anon', 'private.home_point_json(uuid)', 'execute'), 'anon may not execute private.home_point_json(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.home_point_json(uuid)', 'execute'), 'authenticated may not execute private.home_point_json(uuid)');
+select ok(not has_function_privilege('service_role', 'private.home_point_json(uuid)', 'execute'), 'service_role may not execute private.home_point_json(uuid)');
+select ok(not has_function_privilege('anon', 'private.drop_home_point()', 'execute'), 'anon may not execute private.drop_home_point()');
+select ok(not has_function_privilege('authenticated', 'private.drop_home_point()', 'execute'), 'authenticated may not execute private.drop_home_point()');
+select ok(not has_function_privilege('service_role', 'private.drop_home_point()', 'execute'), 'service_role may not execute private.drop_home_point()');
 select ok(has_function_privilege('authenticated', 'private.rls_in_ride_context(uuid)', 'execute'), 'authenticated may execute private.rls_in_ride_context(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_in_ride_context(uuid)', 'execute'), 'anon may not execute private.rls_in_ride_context(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_in_ride_context(uuid)', 'execute'), 'service_role may not execute private.rls_in_ride_context(uuid)');

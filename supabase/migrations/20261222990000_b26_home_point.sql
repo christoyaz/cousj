@@ -82,7 +82,7 @@ create trigger profile_private_drop_home_point after update of deletion_requeste
   for each row when (new.deletion_requested_at is not null)
   execute function private.drop_home_point();
 
--- 08 §20.10: the export holds it. private.export_data is 20261222120000's, with the one key added.
+-- 08 §20.10: the export holds it. private.export_data is 20261222630000's, with the one key added.
 create or replace function private.export_data(p_uid uuid) returns jsonb
 language sql stable set search_path = ''
 as $$
@@ -380,7 +380,7 @@ as $$
           and x.entity_id in (select d.id::text from private.export_disputes(p_uid) as d)
         union all
         select x.* from private.audit_log as x
-        where x.entity = 'report' and x.action = 'report.view'
+        where x.entity = 'report' and x.action in ('report.view', 'report.conversation_view')
           and x.entity_id in (select r.id::text from public.reports as r where r.reporter_id = p_uid)
       ) as a
       where a.actor_kind in ('moderator', 'admin'))

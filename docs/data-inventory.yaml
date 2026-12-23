@@ -5190,7 +5190,10 @@ entries:
     purpose: 'the message id, in send order (02 §6.5.2)'
     sensitivity: P
     source: system
-    visible_to: [the two members of the conversation; moderators only through a report's evidence]
+    visible_to:
+      [
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
+      ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
@@ -5201,7 +5204,10 @@ entries:
     purpose: 'the thread the message is in'
     sensitivity: P
     source: system
-    visible_to: [the two members of the conversation; moderators only through a report's evidence]
+    visible_to:
+      [
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
+      ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
@@ -5212,7 +5218,10 @@ entries:
     purpose: 'the member who sent it; null for a system line'
     sensitivity: P
     source: system
-    visible_to: [the two members of the conversation; moderators only through a report's evidence]
+    visible_to:
+      [
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
+      ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
@@ -5223,7 +5232,10 @@ entries:
     purpose: 'text, quick_reply or system'
     sensitivity: P
     source: system
-    visible_to: [the two members of the conversation; moderators only through a report's evidence]
+    visible_to:
+      [
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
+      ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
@@ -5234,7 +5246,10 @@ entries:
     purpose: "the message text (a quick reply's is its code)"
     sensitivity: P
     source: member
-    visible_to: [the two members of the conversation; moderators only through a report's evidence]
+    visible_to:
+      [
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
+      ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
@@ -5245,7 +5260,10 @@ entries:
     purpose: 'the quick reply chosen, from the fixed list of 02 §6.5.2'
     sensitivity: P
     source: member
-    visible_to: [the two members of the conversation; moderators only through a report's evidence]
+    visible_to:
+      [
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
+      ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
@@ -5256,7 +5274,10 @@ entries:
     purpose: "the sender's idempotency key for an offline retry"
     sensitivity: P
     source: member
-    visible_to: [the two members of the conversation; moderators only through a report's evidence]
+    visible_to:
+      [
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
+      ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
@@ -5264,10 +5285,13 @@ entries:
     tag: Core
   - table: public.messages
     column: hidden_at
-    purpose: 'when a moderator removed it (B42 overwrites the body)'
+    purpose: 'when a moderator removed it (the body stays for staff and is hidden from the members)'
     sensitivity: P
     source: system
-    visible_to: [the two members of the conversation; moderators only through a report's evidence]
+    visible_to:
+      [
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
+      ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
@@ -5278,7 +5302,10 @@ entries:
     purpose: 'when it was sent'
     sensitivity: P
     source: system
-    visible_to: [the two members of the conversation; moderators only through a report's evidence]
+    visible_to:
+      [
+        the two members of the conversation; 'moderators only through a report (its evidence or its attached conversation)',
+      ]
     legal_basis: membership
     retention: 'read-only with its conversation at trip end + 24 h; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
