@@ -588,7 +588,9 @@ select json_build_object(
   'contests_by_campus', (select json_object_agg(code, dto -> 'contests' -> 'open') from one
                          where dto -> 'contests' ->> 'open' <> '0'),
   'campuses', (select jsonb_array_length(dto -> 'campuses') from every),
-  'rows_differing', (select count(*) from one where not (select dto -> 'campuses' from every) @> (one.dto -> 'campuses')))`);
+  'rows_differing', (select count(*) from one
+                     where jsonb_array_length(one.dto -> 'campuses') <> 1 or one.dto -> 'campuses' -> 0 ->> 'code' <> one.code
+                       or not (select dto -> 'campuses' from every) @> (one.dto -> 'campuses')))`);
     expect(out).toEqual({
       reports: {
         open_unassigned: 1,
