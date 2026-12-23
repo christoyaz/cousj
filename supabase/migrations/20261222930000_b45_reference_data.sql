@@ -210,9 +210,6 @@ grant execute on function public.admin_list_legal_documents() to authenticated;
 comment on function public.admin_list_legal_documents() is
   'B45, 06 §10: every legal text version without its body, newest first, drafts last; admin with MFA; not audited.';
 
--- The publish itself, for the admin call below and for a forward migration that brings in an approved text (p_actor
--- null): a new installation's first charter and privacy notice can only arrive that way, since no admin is onboarded
--- before both exist. A migration calls it once per text, the charter first.
 -- What the audit row of a publish records: never the text, and the version's "@" as a space.
 create function private.legal_publish_diff(p_row public.legal_documents) returns jsonb
 language sql immutable set search_path = ''
@@ -222,6 +219,9 @@ as $$
 $$;
 revoke all on function private.legal_publish_diff(public.legal_documents) from public, anon, authenticated, service_role;
 
+-- The publish itself, for the admin call below and for a forward migration that brings in an approved text (p_actor
+-- null): a new installation's first charter and privacy notice can only arrive that way, since no admin is onboarded
+-- before both exist. A migration calls it once per text, the charter first.
 create function private.publish_legal_document(p_actor uuid, p_kind text, p_version text, p_title text,
   p_body_md text, p_reason text)
 returns jsonb
@@ -252,11 +252,12 @@ begin
     perform private.invalid_input('body_md', 'text_1_to_100000');
   end if;
 
-  -- Only an approved text is published: the word "draft" in the title, or DRAFT in capitals in the body, refuses it.
+  -- Only an approved text is published. Refused: "draft" in the title; in the body, DRAFT in capitals, a line that
+  -- opens with the word, or "is a draft" and "draft, not approved".
   if p_title ~* '\ydraft\y' then
     perform private.invalid_input('title', 'draft');
   end if;
-  if v_body ~ '\yDRAFT\y' then
+  if v_body ~ '\yDRAFT\y' or v_body ~* '(^|\n)[>#*_ ]*draft\y' or v_body ~* '\y(is +a +draft|draft, +not +approved)\y' then
     perform private.invalid_input('body_md', 'draft');
   end if;
 
