@@ -114,6 +114,10 @@ export function createRoutes(appEnv: AppEnv): RouteObject[] {
       }),
     },
     {
+      path: '/mfa',
+      lazy: async () => ({ Component: (await import('./pages/mfa/MfaPage')).MfaPage }),
+    },
+    {
       path: '/auth/callback',
       lazy: async () => ({
         Component: (await import('./pages/auth-callback/AuthCallbackPage')).AuthCallbackPage,
