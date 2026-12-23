@@ -37,6 +37,7 @@ describe('useAnnounce', () => {
   it('says nothing for no words', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     await render(<Probe text={null} />);
+    await render(<Probe text="" />);
     expect(announce).not.toHaveBeenCalled();
   });
 

@@ -172,6 +172,14 @@ describe('ExportScreen tells a screen reader where the file stands (WCAG 4.1.3)'
     expect(screen.getByTestId('privacy-export-status')).toBe(region);
   });
 
+  it.each([
+    ['failed', "We couldn't prepare your file. You can ask again."],
+    ['expired', 'Your last file has expired. You can ask for a new one.'],
+  ] as const)('on iOS says that the file %s', async (status, words) => {
+    await renderWithI18n(at(status as 'ready'));
+    expect(announce.mock.calls).toEqual([[words, { queue: true }]]);
+  });
+
   it('"ready" is a sentence, not a section header', async () => {
     await renderWithI18n(at('ready'));
     expect(screen.queryByRole('header', { name: /ready/iu })).toBeNull();

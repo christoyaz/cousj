@@ -213,17 +213,18 @@ describe('AppBottomSheet for a screen reader (07 §5.10; a11y annotations P7)', 
     expect(handle()).toBeExpanded();
   });
 
+  // Not "expand" and "collapse": Android takes those for its own, and keeps the state they set.
   it('offers the steps as actions, only the ones that can move it', async () => {
     await open();
     const names = () =>
       (handle().props.accessibilityActions as { name: string }[]).map((action) => action.name);
-    expect(names()).toEqual(['expand']);
-    await act_('expand');
+    expect(names()).toEqual(['showMore']);
+    await act_('showMore');
     expect(snap).toHaveBeenLastCalledWith(1);
-    expect(names()).toEqual(['expand', 'collapse']);
-    await act_('expand');
-    expect(names()).toEqual(['collapse']);
-    await act_('collapse');
+    expect(names()).toEqual(['showMore', 'showLess']);
+    await act_('showMore');
+    expect(names()).toEqual(['showLess']);
+    await act_('showLess');
     expect(snap).toHaveBeenLastCalledWith(1);
   });
 });

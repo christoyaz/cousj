@@ -53,4 +53,9 @@ describe('NextRide announcements', () => {
     expect(view).toBeDefined();
     expect(announce.mock.calls.filter(([words]) => words === 'On the way · live')).toEqual([]);
   });
+
+  it('says nothing for a ride it draws no card for', async () => {
+    await draw({ ...riding, driver: null });
+    expect(announce.mock.calls.filter(([words]) => words === 'On the way · live')).toEqual([]);
+  });
 });
