@@ -128,6 +128,7 @@ Caddyfile template variables, the EAS build profiles and the `features.*` defaul
 | `REALTIME_TENANT_MAX_CONCURRENT_USERS` | Realtime (design 01 §12) mapped to Realtime's TENANT_MAX_* limits |
 | `EXPO_ACCESS_TOKEN` | Services secret; Expo enhanced push security |
 | `EXPO_PUSH_URL` | Expo's push API base; empty sends nothing (B13b) |
+| `OSRM_URL` | the routing engine as the functions reach it, http://osrm:5000 with the routing profile; empty sends nothing (B15) |
 | `INTERNAL_FUNCTIONS_SECRET` | secret; 32+ random bytes, also stored in Vault for pg_net callers |
 | `BAN_HASH_KEY` | secret; 32+ random bytes, the Vault's ban_hash_key (08 §13.3), written there by deploy.sh |
 | `OPS_HEALTH_TOKEN` | secret; the watchdog probe sends it to ops-health |

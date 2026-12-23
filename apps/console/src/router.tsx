@@ -96,5 +96,16 @@ export function createRoutes(appEnv: AppEnv): RouteObject[] {
         },
       ],
     },
+    // The sign-in pages sit outside the Shell: no top bar before anyone is signed in (06 §4.2).
+    {
+      path: '/login',
+      lazy: async () => ({ Component: (await import('./pages/login/LoginPage')).LoginPage }),
+    },
+    {
+      path: '/auth/callback',
+      lazy: async () => ({
+        Component: (await import('./pages/auth-callback/AuthCallbackPage')).AuthCallbackPage,
+      }),
+    },
   ];
 }
