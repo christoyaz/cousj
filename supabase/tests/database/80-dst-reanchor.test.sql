@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(40);
+select plan(42);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.at(p_local text) returns timestamptz
@@ -218,6 +218,35 @@ select is(pg_temp.last_run(), '1 ' || pg_temp.trip('2027-07-02') || ': seat_over
 select is((select count(*)::int from private.audit_log as l where l.action = 'trip.edit'
   and l.entity_id = pg_temp.trip('2027-07-02')::text and l.actor_id is null and l.actor_kind = 'system'), 1, 'audited with no member as actor');
 rollback to savepoint seat;
+
+-- The overlap is read once every move is made: a seat the driver holds on a trip that moves later in the same run is
+-- no overlap.
+savepoint late_seat;
+insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
+  local_departure_time, local_latest_arrival_time, seats_total, starts_on)
+select 'a2900000-0000-4000-8000-000000000007', pg_temp.uid('U-ACC'), s.campus_id, s.direction, s.home_pin, s.home_label,
+  '{5}', '08:30', '09:00', 2, s.starts_on from public.trip_series as s where s.id = pg_temp.s1();
+insert into public.trips (id, series_id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label,
+  departure_at, latest_arrival_at, planned_arrival_at, window_end_at, seats_total)
+select 'a2900000-0000-4000-8000-0000000000f7', s.id, '2027-07-02', s.driver_id, s.campus_id, s.direction, s.home_pin,
+  s.home_label, pg_temp.at('2027-07-02 08:30'), pg_temp.at('2027-07-02 09:00'), pg_temp.at('2027-07-02 08:52'),
+  pg_temp.at('2027-07-02 09:30'), 2
+from public.trip_series as s where s.id = 'a2900000-0000-4000-8000-000000000007';
+alter table public.trips disable trigger trips_anchor_update;
+update public.trips set departure_at = departure_at - interval '1 hour',
+  latest_arrival_at = latest_arrival_at - interval '1 hour', planned_arrival_at = planned_arrival_at - interval '1 hour',
+  window_end_at = window_end_at - interval '1 hour'
+where id = 'a2900000-0000-4000-8000-0000000000f7';
+alter table public.trips enable trigger trips_anchor_update;
+select pg_temp.drift('2027-07-02', interval '-1 hour');
+insert into public.bookings (id, trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at,
+  confirmed_at, edit_seq_seen)
+select 'a2900000-0000-4000-8000-0000000000b7', t.id, pg_temp.uid('U-DRV'), t.driver_id, 'confirmed', 'Kaslik',
+  t.departure_at, t.window_end_at, pg_temp.at('2027-06-27 12:00'), t.edit_seq
+from public.trips as t where t.id = 'a2900000-0000-4000-8000-0000000000f7';
+select is(private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')), 2, 'both move');
+select is(pg_temp.last_run(), '2 ok', 'and no overlap is named, since none is left');
+rollback to savepoint late_seat;
 
 -- 7. Nothing depends on the session's time zone.
 savepoint zone;
