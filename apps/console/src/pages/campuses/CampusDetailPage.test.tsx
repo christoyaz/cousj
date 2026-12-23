@@ -202,7 +202,7 @@ describe('CampusDetailPage', () => {
     await confirm('Save campus');
     expect(
       await screen.findByText(
-        'Someone else saved this campus first. Check the latest values and try again.',
+        'Someone else saved this campus first, so your changes were not saved.',
       ),
     ).toBeTruthy();
     await waitFor(() =>
@@ -347,5 +347,73 @@ describe('CampusDetailPage', () => {
     expect(await screen.findByText('The campus was saved.')).toBeTruthy();
     await act(() => router.navigate('/campuses/new'));
     expect(screen.queryByText('The campus was saved.')).toBeNull();
+  });
+
+  /** The list answers once, then every later read fails. */
+  function failingReread(save: Answer) {
+    let reads = 0;
+    const { client } = fakeClient(
+      asStaff(['admin'], (call) => {
+        if (call.name !== 'admin_list_campuses') return save;
+        reads += 1;
+        return reads === 1 ? ok([row]) : serverRefusal('unavailable', null);
+      }),
+    );
+    renderPage(
+      client,
+      [{ path: '/campuses/:id', element: <CampusDetailPage /> }],
+      `/campuses/${ID}`,
+    );
+  }
+
+  it('shows the saved values when the read after a save fails', async () => {
+    failingReread(
+      ok({ ...record, name: 'Sciences campus', updated_at: '2026-12-18T08:00:00+00:00' }),
+    );
+    await type('Name', 'Sciences campus');
+    await press('Save changes');
+    await confirm('Save campus');
+    expect(await screen.findByText('The campus was saved.')).toBeTruthy();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(((await field('Name')) as HTMLInputElement).value).toBe('Sciences campus');
+  });
+
+  it('offers to open a campus just closed, even when the read after it fails', async () => {
+    failingReread(ok({ ...record, active: false, updated_at: '2026-12-18T08:00:00+00:00' }));
+    await press('Close campus');
+    await confirm('Close campus');
+    expect(await screen.findByRole('button', { name: 'Open campus' })).toBeTruthy();
+  });
+
+  it('keeps the edits when the read after a conflict fails', async () => {
+    failingReread(serverRefusal('version_conflict', { updated_at: AT }));
+    await type('Name', 'My edit');
+    await press('Save changes');
+    await confirm('Save campus');
+    expect(await screen.findAllByRole('alert')).toHaveLength(2);
+    expect(((await field('Name')) as HTMLInputElement).value).toBe('My edit');
+  });
+
+  it('still says a newer version exists after a refused save was dismissed', async () => {
+    let list: unknown[] = [row];
+    const { client } = fakeClient(
+      asStaff(['admin'], (call) =>
+        call.name === 'admin_list_campuses' ? ok(list) : serverRefusal('invalid_input', null),
+      ),
+    );
+    renderPage(
+      client,
+      [{ path: '/campuses/:id', element: <CampusDetailPage /> }],
+      `/campuses/${ID}`,
+    );
+    await type('Name', 'My edit');
+    await press('Save changes');
+    await confirm('Save campus');
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByRole('alert');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    list = [{ ...row, updated_at: '2026-12-18T08:00:00+00:00' }];
+    refocus();
+    expect(await screen.findByText(STALE)).toBeTruthy();
   });
 });

@@ -1,9 +1,10 @@
 // C07 /campuses/:id (design 06 §9.7): one campus from admin_list_campuses() (it carries every field the form needs),
 // or an empty form for `new`. Saving, opening and closing all go through admin_upsert_campus with the `updated_at`
 // read and a reason; a move of more than 500 m also needs the typed word MOVE. A new campus is created closed, so its
-// point and outline are checked before a second save opens it. Admins write; a moderator reads. After a save, or a
-// `version_conflict`, the campus is read again and the form starts from what was stored. A newer version read in the
-// background replaces an untouched form only: edits are kept, with a notice, and their save is refused by the server.
+// point and outline are checked before a second save opens it. Admins write; a moderator reads. A save's
+// answer becomes the version the form starts from; after a `version_conflict` the campus is read again (the edits are
+// kept when that read fails). A newer version read in the background replaces an untouched form only: edits are kept,
+// with a notice, and their save is refused by the server.
 import {
   adminListCampuses,
   adminUpsertCampus,
@@ -48,8 +49,6 @@ export function CampusDetailPage() {
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   // A notice belongs to the campus it was said about, not to the next one this page shows.
   const [said, setSaid] = useState<{ id: string; kind: 'saved' | 'conflict' } | null>(null);
-  // Counts the reads we asked for (after a save or a conflict): each starts the form again.
-  const [generation, setGeneration] = useState(0);
   const notice = said?.id === id ? said.kind : null;
   const create = id === 'new';
   const query = useQuery({
@@ -77,11 +76,10 @@ export function CampusDetailPage() {
   } else {
     body = (
       <CampusEditor
-        key={`${id}:${String(generation)}`}
+        key={id}
         campus={campus}
         canEdit={staff?.admin === true}
         onNotice={(kind, about = id) => setSaid(kind === null ? null : { id: about, kind })}
-        onReload={() => setGeneration((count) => count + 1)}
       />
     );
   }
@@ -94,6 +92,16 @@ export function CampusDetailPage() {
       </h1>
       {notice === 'saved' ? <p role="status">{t('console.campuses.saved')}</p> : null}
       {notice === 'conflict' ? <p role="alert">{t('console.campuses.conflict')}</p> : null}
+      {query.data !== undefined && query.error !== null ? (
+        <ErrorMessage
+          code={
+            'code' in query.error && typeof query.error.code === 'string'
+              ? query.error.code
+              : 'unknown'
+          }
+          reference={reference}
+        />
+      ) : null}
       {body}
     </div>
   );
@@ -103,12 +111,10 @@ function CampusEditor({
   campus,
   canEdit,
   onNotice,
-  onReload,
 }: {
   campus: CampusRow | null;
   canEdit: boolean;
   onNotice: (kind: 'saved' | 'conflict' | null, about?: string) => void;
-  onReload: () => void;
 }) {
   const { t } = useTranslation();
   const client = useConsoleClient();
@@ -120,6 +126,11 @@ function CampusEditor({
   const [action, setAction] = useState<Action | null>(null);
   const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
   const inFlight = useRef(false);
+
+  const startFrom = (row: CampusRow) => {
+    setBase(row);
+    setDraft(draftOf(row));
+  };
 
   const save = useMutation({
     onMutate: ({ result }: { fields: CampusFields; result: ReasonResult }) =>
@@ -140,22 +151,33 @@ function CampusEditor({
     onSuccess: async (saved: CampusRecord) => {
       setAction(null);
       onNotice('saved', saved.id);
-      if (base === null) {
-        // The new page reads the list, so it must hold the new row before we go there.
-        await queryClient.invalidateQueries({ queryKey: ['campuses'], refetchType: 'all' });
-        await navigate(`/campuses/${saved.id}`);
-        return;
-      }
-      await queryClient.invalidateQueries({ queryKey: ['campuses'] });
-      onReload();
+      // The answer is the stored campus: it stands even if the read that follows fails.
+      const counts = base ?? { trips_next_7d: 0, active_series: 0, open_pins: 0, active_gates: 0 };
+      const row: CampusRow = { ...counts, ...saved };
+      await queryClient.cancelQueries({ queryKey: ['campuses'] });
+      queryClient.setQueryData<CampusRow[]>(['campuses'], (rows = []) =>
+        rows.some((other) => other.id === row.id)
+          ? rows.map((other) => (other.id === row.id ? row : other))
+          : [...rows, row],
+      );
+      // Not awaited: the form is ready, and typing must not be undone when the read lands.
+      void queryClient.invalidateQueries({ queryKey: ['campuses'] });
+      if (base === null) await navigate(`/campuses/${row.id}`);
+      else startFrom(row);
     },
     onError: async (error) => {
-      if (error instanceof SaveFailed && error.code === 'version_conflict') {
-        setAction(null);
-        onNotice('conflict');
-        await queryClient.invalidateQueries({ queryKey: ['campuses'] });
-        onReload();
+      if (!(error instanceof SaveFailed) || error.code !== 'version_conflict') return;
+      setAction(null);
+      onNotice('conflict');
+      try {
+        await queryClient.refetchQueries({ queryKey: ['campuses'] }, { throwOnError: true });
+      } catch {
+        return; // the page shows the read's error, and the edits stay
       }
+      const latest = queryClient
+        .getQueryData<CampusRow[]>(['campuses'])
+        ?.find((row) => row.id === base?.id);
+      if (latest !== undefined) startFrom(latest);
     },
   });
 
@@ -163,11 +185,10 @@ function CampusEditor({
   const changes = invalid ? {} : campusChanges(base, draft);
   const moved = base !== null && movedMetres(base, draft) > MOVE_LIMIT_M;
   const dirty = base !== null && (invalid || Object.keys(changes).length > 0);
-  const newer = campus !== null && base !== null && campus.updated_at !== base.updated_at;
-  if (newer && !dirty && action === null) {
-    setBase(campus);
-    setDraft(draftOf(campus));
-  }
+  // Later only: for a moment after our own save the page still holds the older row.
+  const newer =
+    campus !== null && base !== null && Date.parse(campus.updated_at) > Date.parse(base.updated_at);
+  if (newer && !dirty && action === null && !save.isPending) startFrom(campus);
   const open = (next: Action) => {
     save.reset();
     onNotice(null);
@@ -219,15 +240,20 @@ function CampusEditor({
       {campus === null ? null : (
         <p>{campus.active ? t('console.campuses.open') : t('console.campuses.closed')}</p>
       )}
-      {newer && dirty && save.isIdle ? (
+      {newer && dirty && !save.isPending ? (
         <div role="alert" className="flex flex-wrap items-center gap-3">
           <span>{t('console.campuses.stale')}</span>
-          <Button variant="outline" onClick={onReload}>
+          <Button variant="outline" onClick={() => startFrom(campus)}>
             {t('console.campuses.loadLatest')}
           </Button>
         </div>
       ) : null}
-      <CampusForm campus={campus} draft={draft} onChange={setDraft} canEdit={canEdit} />
+      <CampusForm
+        campus={campus}
+        draft={draft}
+        onChange={setDraft}
+        canEdit={canEdit && !save.isPending}
+      />
       {canEdit ? (
         <div className="flex flex-wrap gap-3">
           <Button disabled={Object.keys(changes).length === 0} onClick={() => open('save')}>

@@ -128,7 +128,7 @@
   "console.campuses.col.series": "Active series",
   "console.campuses.col.state": "State",
   "console.campuses.col.trips": "Trips in the next 7 days",
-  "console.campuses.conflict": "Someone else saved this campus first. Check the latest values and try again.",
+  "console.campuses.conflict": "Someone else saved this campus first, so your changes were not saved.",
   "console.campuses.create": "Create campus",
   "console.campuses.createWarning": "The campus is created closed. Check its point and outline, then open it.",
   "console.campuses.empty": "There is no campus.",
