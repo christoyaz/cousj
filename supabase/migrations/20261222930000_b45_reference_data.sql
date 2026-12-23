@@ -252,12 +252,16 @@ begin
     perform private.invalid_input('body_md', 'text_1_to_100000');
   end if;
 
-  -- Only an approved text is published. Refused: "draft" in the title; in the body, DRAFT in capitals, a line that
-  -- opens with the word, or "is a draft" and "draft, not approved".
+  -- Only an approved, complete text is published. Refused: "draft" in the title; in the body, DRAFT or TODO in
+  -- capitals, a draft mark or status line, "is a draft", "draft, not approved", and a [blank] that is not a link.
   if p_title ~* '\ydraft\y' then
     perform private.invalid_input('title', 'draft');
   end if;
-  if v_body ~ '\yDRAFT\y' or v_body ~* '(^|\n)[>#*_ ]*draft\y' or v_body ~* '\y(is +a +draft|draft, +not +approved)\y' then
+  if v_body ~ '\y(DRAFT|TODO)\y'
+     or v_body ~* '(^|\n)[>#*_\[ ]*draft([]:,.*]|[[:blank:]]*(\n|$))'
+     or v_body ~* '\ystatus[^[:alnum:]\n]+draft\y'
+     or v_body ~* '\y(is +a +draft|draft, +not +approved)\y'
+     or v_body ~ '\[[^]\n]*\]([^(]|$)' then
     perform private.invalid_input('body_md', 'draft');
   end if;
 
