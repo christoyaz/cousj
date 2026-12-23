@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(34);
+select plan(38);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -61,7 +61,7 @@ declare
 begin
   for r in select n.nspname, c.relname from pg_class as c join pg_namespace as n on n.oid = c.relnamespace
     where c.relkind in ('r', 'p') and n.nspname in ('public', 'private', 'svc') order by 1, 2 loop
-    execute format('select count(*) from %I.%I as t where to_jsonb(t)::text like %L', r.nspname, r.relname, '%' || p_text || '%') into v;
+    execute format('select count(*) from %I.%I as t where to_jsonb(t)::text ilike %L', r.nspname, r.relname, '%' || p_text || '%') into v;
     if v > 0 then v_out := v_out || (r.nspname || '.' || r.relname); end if;
   end loop;
   return v_out;
@@ -148,10 +148,16 @@ select is((select count(*) from public.consents as c where c.user_id = (select d
   (select count(distinct c.purpose) from public.consents as c where c.user_id = (select drv from facts) and c.action = 'grant'),
   'each purpose they had granted has a withdraw row');
 select is((select count(*) from public.profiles as p where p.id = (select acc from facts)), 1::bigint, 'nobody else is touched');
+select is((select answer - 'user_id' from done_drv), '{"trips_cancelled": 1, "seats_cancelled": 0, "requests_cancelled": 0}'::jsonb,
+  'the driver''s answer counts the trip the request left ahead');
 select is(pg_temp.found((select drv::text from facts)),
   array['private.audit_log', 'public.arrival_events', 'public.consents', 'public.reports', 'public.trip_changes']::text[],
   'their id is left only where 02 §6 keeps it: the audit trail, the consent proof, the arrival and change trails, a report''s frozen evidence');
 select is(pg_temp.found('Karim'), array['public.reports']::text[], 'their name is left only in a report''s frozen evidence snapshot (06 §9.3)');
+select is(pg_temp.found('Haddad'), array['public.reports']::text[], 'nor is their family name anywhere else');
+select is(pg_temp.found('karim.haddad'), '{}'::text[], 'or their e-mail address');
+select is(pg_temp.found('Nassar') || pg_temp.found('rana.nassar') || pg_temp.found((select inv::text from facts)),
+  array['private.audit_log', 'public.consents']::text[], 'and the pin''s owner leaves only the audit trail''s and the consent proof''s id: no name, no e-mail');
 
 select * from finish();
 rollback;

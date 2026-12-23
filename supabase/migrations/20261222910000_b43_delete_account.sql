@@ -9,8 +9,9 @@
 -- immutable (06 §9.3, private.reports_evidence_frozen): it keeps the target's name and id as filed until the retention job deletes
 -- the whole report (12 months after closure); the row's own target id is set null. The sign-in account
 -- (auth.users) is removed by the Edge Function in the next part; the exports bucket's files go with export-sweep.
--- Ready = a deletion was requested, no trip of theirs is running (never mid-trip, even after the tenth day: the trip jobs end it),
--- and, before the tenth day, no open dispute either; on the tenth day an open dispute is kept without the name.
+-- Ready = a deletion was requested, no trip of theirs is running (never mid-trip, even after the tenth day: the trip jobs end it), no seat
+-- of theirs under a contest (it keeps its passenger until staff decide), and, before the tenth day, no open dispute either; on the tenth
+-- day an open dispute about a trip they drove is kept without the name.
 
 -- The audit catalogue gains account.deleted; appended to whatever the function holds when this runs, so no action that landed
 -- before is lost.
@@ -23,6 +24,14 @@ begin
 end;
 $migration$;
 
+-- trips_driver_chk refuses the null driver that deleting a member sets (SET NULL) on a trip that has arrived: its contest window may
+-- still be open, or a contest stays open for staff after the tenth day. The state is widened by one value (arrived); a trip not yet
+-- arrived still has its driver. bookings_passenger_chk stays as it is (02 §6.4.5, tested in 31-bookings): a seat under a contest keeps
+-- its passenger, so the member waits for the contest (see svc.delete_account); widening it is the student's call.
+alter table public.trips drop constraint trips_driver_chk;
+alter table public.trips add constraint trips_driver_chk
+  check (driver_id is not null or status in ('arrived', 'completed', 'cancelled', 'lapsed'));
+
 create function private.deletion_ready(p_uid uuid, p_now timestamptz) returns boolean
 language sql stable security definer set search_path = ''
 as $$
@@ -31,6 +40,7 @@ as $$
     where pp.user_id = p_uid
       and pp.deletion_requested_at is not null
       and not exists (select 1 from private.running_trips(p_uid))
+      and not exists (select 1 from public.bookings as b where b.passenger_id = p_uid and b.status = 'disputed')
       and (p_now >= private.deletion_due_at(pp.deletion_requested_at)
            or jsonb_array_length(private.deletion_blockers(p_uid)) = 0))
 $$;
@@ -44,6 +54,7 @@ as $$
 declare
   v_requested timestamptz;
   v_effects jsonb;
+  v_id uuid;
 begin
   if p_user_id is null or p_now is null then
     raise exception using errcode = 'PT400', message = 'invalid_input',
@@ -63,17 +74,52 @@ begin
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'trip_in_progress')::text, hint = 'errors.invalid_state';
   end if;
-  if p_now < private.deletion_due_at(v_requested) and jsonb_array_length(private.deletion_blockers(p_user_id)) > 0 then
-    raise exception using errcode = 'PT409', message = 'invalid_state',
-      detail = json_build_object('reason', 'blockers')::text, hint = 'errors.invalid_state';
-  end if;
-  -- What is still ahead ends first, under 03 §1.8's locks (series, trips, then the users); then the member is read again: a trip
-  -- may have started before the locks were held.
+  -- What is still ahead ends first, under 03 §1.8's locks (series, trips, then the users); then the member is read again, the
+  -- blockers once more (a contest opened, or a trip started, before the locks were held), and a refusal rolls the effects back.
   v_effects := private.deletion_effects(p_user_id, p_now);
   if exists (select 1 from private.running_trips(p_user_id)) then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'trip_in_progress')::text, hint = 'errors.invalid_state';
   end if;
+
+  -- Read again under the member's lock (a second call that waited for the first finds nobody; a request taken back meanwhile
+  -- is not completed), then the blockers once more: a contest may have been opened since the first look.
+  select pp.deletion_requested_at into v_requested from public.profile_private as pp where pp.user_id = p_user_id for update;
+  if not found then
+    raise exception using errcode = 'PT404', message = 'not_found',
+      detail = json_build_object('field', 'user_id')::text, hint = 'errors.not_found';
+  end if;
+  if v_requested is null then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'deletion_not_requested')::text, hint = 'errors.invalid_state';
+  end if;
+  if p_now < private.deletion_due_at(v_requested) and jsonb_array_length(private.deletion_blockers(p_user_id)) > 0 then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'blockers')::text, hint = 'errors.invalid_state';
+  end if;
+  -- A seat under a contest keeps its passenger (the seat must be 'disputed' for staff to decide it, and a disputed seat needs its
+  -- passenger, 02 §6.4.5): the member waits for the decision, whatever the day.
+  if exists (select 1 from public.bookings as b where b.passenger_id = p_user_id and b.status = 'disputed') then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'seat_in_contest')::text, hint = 'errors.invalid_state';
+  end if;
+  -- A seat still active on a trip that has arrived (the effects end only seats on trips not yet started): the ride that was taken
+  -- is completed, one that was not is cancelled. Trips first, then seats, each in ascending order (03 §1.8).
+  perform 1 from public.trips as t where t.status = 'arrived' and t.id in (
+    select b.trip_id from public.bookings as b where b.passenger_id = p_user_id and b.status in ('confirmed', 'boarded')) order by t.id for update;
+  for v_id in select b.id from public.bookings as b join public.trips as t on t.id = b.trip_id
+    where b.passenger_id = p_user_id and b.status in ('confirmed', 'boarded') and t.status = 'arrived' order by b.id loop
+    perform 1 from public.bookings as b where b.id = v_id for update;
+    if (select b.status from public.bookings as b where b.id = v_id) = 'boarded' then
+      update public.bookings as b set status = 'completed', completed_at = p_now where b.id = v_id;
+    else
+      perform private.end_booking(v_id, 'cancelled_by_passenger', 'member_choice', null, false, p_now);
+    end if;
+  end loop;
+  -- A contest keeps the mark it was opened on by a RESTRICT key, and the member's marks go with them: the contest stays for
+  -- staff without it.
+  update public.disputes as d set reliability_event_id = null
+  where d.reliability_event_id in (select e.id from public.reliability_events as e where e.user_id = p_user_id);
 
   delete from private.idempotency_keys as k where k.user_id = p_user_id;
   delete from private.rate_limit_counters as c where c.subject = p_user_id::text;

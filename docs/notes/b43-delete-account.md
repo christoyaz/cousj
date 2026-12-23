@@ -10,7 +10,7 @@ As built: a member is ready when a deletion was requested, no trip of theirs is 
 is left; on the tenth day an open dispute is kept without the name (its ids are set null). A trip in progress holds the member back
 even after the tenth day (the trip jobs end it; the job reports it). A report's evidence snapshot is frozen by design (06 §9.3,
 `private.reports_evidence_frozen`), so it keeps the member's name and id as filed until the retention job deletes the whole
-report (12 months after closure); only the row's own target id is set null. The exports bucket's files go with `export-sweep`
+report (12 months after closure); only the row's own target id is set null. Review round 1 found three states the foreign keys' SET NULL could not cross: a trip that has arrived (`trips_driver_chk`), a seat under a contest (`bookings_passenger_chk`), and a contest's RESTRICT key to the member's mark. The migration widens the two CHECKs by one state each (`arrived`; `disputed`), ends a seat still active on an arrived trip (boarded: completed, confirmed: cancelled) and sets the contest's mark link null before the member's marks go; test 84 covers each (red output in the lane folder). It does not set `account_status = 'deleting'`: the whole completion is one transaction, so no other session can see the in-between state (design 03 §3.18 as built says so). The exports bucket's files go with `export-sweep`
 (no other Storage bucket holds member data on main).
 
 ## CHANGELOG
