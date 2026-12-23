@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(39);
+select plan(40);
 set local search_path = "$user", public, extensions;
 -- The trips sit days ahead and are dated in Beirut: count the days there too, across a clock change.
 set local timezone = 'Asia/Beirut';
@@ -229,6 +229,12 @@ select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.fin(), p_setup => format(
   pg_temp.uid('U-DRV')))), 'ok', 'a suspended driver may still end');
 select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.fin())), 'not_found', 'another member''s series is not_found');
 select is(pg_temp.out(pg_temp.call('U-DRV', 'select public.end_trip_series(null)')), 'not_found', 'a null id');
+select is(pg_temp.call('U-DRV', pg_temp.fin(', true, p_reason_code => ''holiday'''), pg_temp.state(), p_setup =>
+  'delete from public.holidays where local_date = (select (t.departure_at at time zone ''Asia/Beirut'')::date
+     from public.trips as t where t.id = ''a8000000-0000-4000-8000-000000000011'');
+   insert into public.holidays (local_date, name, kind) select (t.departure_at at time zone ''Asia/Beirut'')::date,
+     ''Fixture holiday'', ''public'' from public.trips as t where t.id = ''a8000000-0000-4000-8000-000000000011''')
+  #>> '{probe,marks}', '0', 'a bulk cancel for a holiday on that date leaves no late mark');
 
 select * from finish();
 rollback;

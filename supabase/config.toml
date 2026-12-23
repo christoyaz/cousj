@@ -449,6 +449,11 @@ verify_jwt = false
 [functions.export-my-data]
 verify_jwt = false
 
+# eta-live reads as the driver with the member's own token, never with a service key: PostgREST is the one check of
+# it, on the first read, before the function looks at the token's claims (04 §5.6; B38b).
+[functions.eta-live]
+verify_jwt = false
+
 [functions.ops-health]
 verify_jwt = false
 

@@ -45,7 +45,8 @@ begin
   where b.trip_id = v_trip.id and b.status in ('confirmed', 'boarded');
 
   v_late := v_live > 0 and private.driver_cancel_is_late(v_trip.departure_at,
-    (private.setting('cancel.driver_late_before') #>> '{}')::integer, v_now);
+      (private.setting('cancel.driver_late_before') #>> '{}')::integer, v_now)
+    and not private.holiday_exempt(p_reason_code, v_trip.departure_at, v_trip.campus_id);
   perform private.check_driver_reason(p_reason_code, p_reason_text, false);
   if v_late and not coalesce(p_ack_late, false) then
     perform private.late_not_acknowledged();
