@@ -47,6 +47,7 @@ describe('the marker set', () => {
       'mk-stop-you-3',
       'mk-stop-you-4',
       'mk-chip',
+      'mk-other',
     ]);
     expect([...SCALES]).toEqual([1, 2, 3]);
     expect(markerFiles().map((f) => f.path)).toEqual(
@@ -82,6 +83,7 @@ describe('the marker set', () => {
 
   it('draws the chip the map stretches round a text: a white pill with the shadow margin', () => {
     expect(file('mk-chip.png')).toMatchObject({ width: 112, height: 36 });
+    expect(file('mk-other.png')).toMatchObject({ width: 32, height: 32 });
     expect(hex(at(file('mk-chip.png'), 56, 18))).toBe(tokenColour('color.map.chip'));
   });
 
@@ -142,6 +144,7 @@ describe('the marker set', () => {
         'color.map.pinDriver',
         'color.map.pinMine',
         'color.map.pinCampus',
+        'color.map.routeAlt', // another driver's ring and car (07 §5.3)
         'color.sys.light.onPrimaryContainer',
       ].map(tokenColour),
     );
