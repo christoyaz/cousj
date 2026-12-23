@@ -5746,7 +5746,7 @@ entries:
     source: admin
     visible_to:
       [
-        the target (without the internal reason and the moderator),
+        'the target (the restricted page and their data export, without the internal reason and the moderator)',
         staff through audited RPCs (from the part that adds it to the member history; none returns it yet),
       ]
     legal_basis: membership
