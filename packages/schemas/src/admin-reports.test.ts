@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseRemovedMessage,
+  parseSecurityCancel,
   parseReportAction,
   parseReportConversation,
   parseReportDetail,
@@ -290,5 +291,19 @@ describe('the report conversation', () => {
       messageId: '41',
     });
     expect(parseRemovedMessage({ action_id: ID })).toBeNull();
+  });
+});
+
+describe('a safety cancel', () => {
+  it('reads what was cancelled', () => {
+    expect(
+      parseSecurityCancel({
+        action_id: ID,
+        trips_cancelled: 2,
+        bookings_cancelled: 3,
+        requests_cancelled: 1,
+      }),
+    ).toEqual({ actionId: ID, tripsCancelled: 2, bookingsCancelled: 3, requestsCancelled: 1 });
+    expect(parseSecurityCancel({ action_id: ID })).toBeNull();
   });
 });
