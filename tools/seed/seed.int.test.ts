@@ -362,15 +362,24 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     expect(
       seeded(`select json_build_object(
         'trip', (select json_build_object('one_start', t.driver_started_at = t.started_at, 'late', t.late_status,
-                   'late_by_s', t.late_by_s) from public.trips as t where t.id = '${T0}'),
+                   'late_by_s', t.late_by_s, 'boarded_first', t.boarding_at < t.driver_started_at,
+                   'completed_after', t.completed_at > t.arrived_at) from public.trips as t where t.id = '${T0}'),
         'events', (select json_build_object('rows', count(*), 'events', count(distinct client_event_id),
-                     'dwell', bool_and(evidence ? 'dwell_s'), 'late_by_s', max(late_by_s))
+                     'dwell', bool_and(evidence ? 'dwell_s'),
+                     'trip_late_by_s', max(late_by_s) filter (where booking_id is null),
+                     'seat_late_by_s', count(late_by_s) filter (where booking_id is not null))
                    from public.arrival_events where trip_id = '${T0}'),
         'expiry', (select s.expires_at = least(t.latest_arrival_at + interval '30 minutes', s.started_at + interval '2 hours')
                    from public.live_sessions as s join public.trips as t on t.id = s.trip_id where t.id = '${T0}'))`),
     ).toEqual({
-      trip: { one_start: true, late: 'on_time', late_by_s: 0 },
-      events: { rows: 3, events: 1, dwell: true, late_by_s: 0 },
+      trip: {
+        one_start: true,
+        late: 'on_time',
+        late_by_s: 0,
+        boarded_first: true,
+        completed_after: true,
+      },
+      events: { rows: 3, events: 1, dwell: true, trip_late_by_s: 0, seat_late_by_s: 0 },
       expiry: true,
     });
   });

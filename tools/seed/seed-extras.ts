@@ -215,8 +215,13 @@ join public.passenger_requests as p on p.id = v.pin::uuid;
   const arrived = lit(t0.plannedArrivalAt);
   const arrivalId = lit('d3800000-0000-4000-8000-000000000001');
   out.push(`-- ${extras.tripDay}'s trip day (B23 part 2). No position is stored, here or anywhere.
+-- Started before departure, so it went through boarding; completed by the job once the contest window had passed.
 update public.trips set driver_started_at = ${started}::timestamptz, started_at = ${started}::timestamptz,
-  arrived_at = ${arrived}::timestamptz, completed_at = ${arrived}::timestamptz, arrival_source = 'geofence'
+  boarding_at = departure_at - make_interval(mins => (private.setting('trip.boarding_lead') #>> '{}')::integer),
+  arrived_at = ${arrived}::timestamptz,
+  completed_at = ${arrived}::timestamptz
+    + make_interval(mins => (private.setting('contest.window') #>> '{}')::integer),
+  arrival_source = 'geofence'
 where id = ${lit(t0.id)};
 update public.bookings set arrival_source = 'geofence' where trip_id = ${lit(t0.id)} and status = 'completed';
 insert into public.live_sessions (id, trip_id, driver_id, consent_version, started_at, expires_at, ended_at, end_reason)
@@ -227,7 +232,8 @@ select 'd3700000-0000-4000-8000-000000000001', t.id, t.driver_id, private.consen
 from public.trips as t where t.id = ${lit(t0.id)} and private.consent_version('live_location') is not null;
 insert into public.arrival_events (trip_id, booking_id, kind, source, actor_id, client_event_id, evidence, late_by_s,
   received_at)
-select t.id, s.booking_id, 'arrived', 'geofence', t.driver_id, ${arrivalId}::uuid, '{"dwell_s": 60}', 0,
+select t.id, s.booking_id, 'arrived', 'geofence', t.driver_id, ${arrivalId}::uuid, '{"dwell_s": 60}',
+  case when s.booking_id is null then 0 end,
   ${arrived}::timestamptz
 from public.trips as t
 cross join lateral (
