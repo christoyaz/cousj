@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at 23cf21d.
+
+- Members have filed reports ([FS-15](FS-15-report-and-block.md)).
+- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
+- Pages: `apps/console/src/pages/reports/` and `sanctions/`. The console has no sign-in route yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so these pages have been exercised only by component tests and, for reports, by Playwright against a fake staff API (`apps/console/e2e/moderation.spec.ts`).
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,20 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+1. Queue (`admin_list_reports`): open, in review and escalated by default; escalated first, then oldest first.
+2. Open a report (`admin_get_report`, audited): frozen evidence, note, related open reports, the target's 12-month history.
+3. Take it (`admin_assign_report`), which moves it to in review.
+4. Decide: dismiss, escalate (admins are told: `staff.report_escalated`), or warn, suspend 7 or 30 days, or ban.
+5. Before a sanction, `admin_preview_sanction` shows what it would cancel and the ladder's suggestion.
+6. `admin_apply_sanction` closes the chosen reports, tells the member and the reporters (`report.closed`).
+7. An admin can reopen a closed report. A suspension or a ban can be lifted (`admin_lift_sanction`).
+
+Effects: a suspension cancels the member's trips and seats up to its end and pauses their series; a ban ends the series, removes staff roles and keeps a keyed hash of the identity so it cannot sign in again. Job `moderation-expiry` (every 5 min) ends suspensions.
+
+Not built yet (B40):
+
+- `staff.report_new` is never emitted, so staff are not told of a new report.
+- Removing a single message or other content (`content.removed`) and staff cancellation of a single trip (`trip.security_cancelled`) have catalogue entries and no function that emits them.
 
 <!-- /hand:flows -->
 
@@ -35,7 +52,18 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Setting | Default |
+| --- | --- | --- |
+| Suspension lengths (not editable; the function accepts 7 and 30) | `moderation.suspend_days` | `[7, 30]` |
+| A ban needs an admin (not editable) | `moderation.ban_requires_admin` | true |
+| Staff who reported the member recently cannot sanction them | `moderation.involved_report_days` | 90 days |
+| Staff who shared a ride with the member recently cannot sanction them | `moderation.involved_ride_days` | 30 days |
+| Target age for a first action (Overview "overdue") | `moderation.first_action_target_h` | 48 h, a fallback in SQL: no migration creates the setting |
+
+- Ladder suggestion, from the newest sanction of the last 12 months that was not lifted: none → warn, warn → 7 days, 7 days → 30 days, otherwise ban. It is a suggestion only.
+- A reason of 10 to 500 characters is required; the message to the member is at most 300.
+- A party to a report never sees or decides it. Nobody sanctions themselves; only an admin sanctions staff or handles an escalated report.
+- At most 20 reports per sanction, all against that member and in review or escalated.
 
 <!-- /hand:rules -->
 
@@ -43,7 +71,22 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+```mermaid
+stateDiagram-v2
+  [*] --> open
+  open --> in_review
+  open --> dismissed
+  in_review --> open
+  in_review --> escalated
+  in_review --> actioned
+  in_review --> dismissed
+  escalated --> actioned
+  escalated --> dismissed
+  actioned --> in_review
+  dismissed --> in_review
+```
+
+A sanction is one row in `moderation_actions`; a lift is a second row that points to it.
 
 <!-- /hand:states -->
 
@@ -59,6 +102,17 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `forbidden` | Not staff, or not the role needed |
+| `mfa_required` | No second factor on the session |
+| `reauth_required` | The single sign-on is too old |
+| `involved_party` | The staff member reported or rode with the member recently |
+| `self_action_forbidden` | A sanction on oneself |
+| `invalid_state` | The report or account is not in a state that allows the action |
+| `invalid_input` | Bad filter, reason, message or report list |
+| `not_found` | Unknown report, or the caller is a party to it |
+
+No rate limit applies. Sanctions are idempotent on a client request id.
 
 <!-- /hand:errors -->

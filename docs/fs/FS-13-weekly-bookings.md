@@ -19,7 +19,9 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Not built yet (step B37). The database has repeating trips (FS-05) but no standing weekly seat: there is no `series_bookings` table.
+
+TODO(docs): preconditions of a weekly booking, B37
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +29,9 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Not built yet (step B37). A passenger books each date of a repeating trip on its own (FS-07). `create_ride_request` with scope `weekly` answers `invalid_input` (`not_available`), and the cancel RPCs refuse the scope `weekly` the same way. The server sends the weekdays of a series, and the app does not show them yet (FS-05).
+
+TODO(docs): request, renewal, pause and end flows, B37
 
 <!-- /hand:flows -->
 
@@ -35,7 +39,16 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+The settings below exist in the migrations but no code uses them for a weekly seat.
+
+| `app_settings` key | Default | Planned use |
+| --- | --- | --- |
+| `series.max_unfunded_renewals` | 2 | wallet extra (step B37 with X6) |
+| `series.renewal_funds_deadline` | 12 h | wallet extra |
+
+The design is in [design 03 §3.6](../design/03-domain-logic.md); it is a plan, not the behaviour of `main`.
+
+TODO(docs): renewal rules as built, B37
 
 <!-- /hand:rules -->
 
@@ -43,7 +56,9 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Not built yet (step B37): no weekly-seat states exist.
+
+TODO(docs): state diagram, B37
 
 <!-- /hand:states -->
 
@@ -59,6 +74,8 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Today only `invalid_input` with rule `not_available` for scope `weekly`.
+
+TODO(docs): codes and limits of the weekly flow, B37
 
 <!-- /hand:errors -->

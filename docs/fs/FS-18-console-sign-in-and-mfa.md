@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at 23cf21d.
+
+- The person has signed in once with the university identity provider and holds `moderator` or `admin` in `user_roles`.
+- The first admin is made on the server with `infra/scripts/bootstrap-admin.sh` (audited as `role.bootstrap`).
+- The console is a PKCE client; the provider is `auth.provider` from `get_public_config()`.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,20 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+What main holds:
+
+1. `AuthProvider` (`apps/console/src/auth/AuthProvider.tsx`) starts the PKCE sign-in, exchanges the callback code, calls `admin_whoami`, then `admin_session_start` (audited as `console.session_start`), and signs the tab out locally.
+2. The session stays in memory; only the PKCE verifier is in `sessionStorage` (`consoleAuthStorage.ts`).
+3. `admin_whoami` tells the console the roles, the assurance level and whether a factor is enrolled. A caller who may not enter is audited as `console.access_denied` (at most once per 10 minutes).
+
+Not built yet (B19):
+
+- A complete menu: the shell links only Members and Staff and roles (`components/Shell.tsx`).
+- The routes `/login`, `/auth/callback`, `/mfa` and the no-access page (`apps/console/src/router.tsx` has none), so no one can sign in through the console UI.
+- The route guard, the TOTP enrolment and challenge screens, the staff name and Sign out in the shell, the idle and absolute session limits in the browser.
+- The local stack has TOTP enrolment and verification off (`supabase/config.toml`, `[auth.mfa.totp]`); on the self-hosted stack the GoTrue MFA lines are optional settings (`infra/compose/.env.example`).
+
+TODO(docs): the sign-in and MFA steps as staff see them, B19.
 
 <!-- /hand:flows -->
 
@@ -35,7 +52,12 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Where | Value |
+| --- | --- | --- |
+| Second factor required | database setting `app.staff_mfa_required` (not an `app_settings` key) | on; only `off` relaxes it |
+| Longest time since single sign-on for any admin call | fixed in `require_staff` | 8 h |
+| Fresh sign-in for a ban or lifting one | fixed | 10 min |
+| Fresh sign-in for role changes and `auth.*` or `wallet.*` settings | `wallet.step_up_max_age` | 10 min (1 to 60) |
 
 <!-- /hand:rules -->
 
@@ -43,7 +65,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+No state machine. The provider's outcomes after sign-in are `ready`, `not_staff`, `restricted`, `mfa_required` or `failed`.
 
 <!-- /hand:states -->
 
@@ -59,6 +81,12 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `forbidden` | Not staff, or not the role needed |
+| `mfa_required` | No second factor on the session |
+| `reauth_required` | The single sign-on is too old |
+
+No rate limit applies to sign-in calls in the database.
 
 <!-- /hand:errors -->

@@ -19,7 +19,9 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- Active member with a valid driver attestation (FS-02).
+- The member has granted the current live-location notice (asked at the first publish, sheet M38).
+- An active campus, and a pin inside Lebanon at the allowed distance from that campus.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +29,21 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Main flow (M16, M19, M20, M21; `apps/mobile/src/features/publish/`):
+
+1. Choose direction, campus, pin (M17), day and times, seats (1 to 4) and an optional note.
+2. The app asks for a route quote (Edge Function `trip-quote`, mode `publish`).
+3. Publish calls `publish_trip` with the quote and one idempotency key kept across retries.
+4. The server writes one trip with its origin and destination stops, then shows the published page.
+
+Alternative flows:
+
+- `live_consent_required`: the consent sheet opens; agreeing records it and publishes again. Declining publishes nothing.
+- `driver_attestation_required`: M08 opens, then the member publishes again.
+- `quote_expired`: the app asks a new quote and retries once.
+- The routing server is unreachable: the quote is a straight-line estimate and the trip's route status is `estimated`.
+
+Not built: prices, cars and instant booking. The RPC refuses those arguments with `not_available`. The "Find passengers now" path and any phone run of this flow are not claimed here.
 
 <!-- /hand:flows -->
 
@@ -35,7 +51,20 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | `app_settings` key and default |
+| --- | --- |
+| Departure at least 30 minutes ahead | `trip.publish_min_lead` = 30 min |
+| Departure at most 7 × 24 hours ahead | `trip.publish_horizon` = 7 days |
+| Departure and latest arrival inside the local window, same Beirut day | `trip.local_time_window` = 05:00 to 22:59 |
+| To campus: latest arrival required, at least departure + drive time, at most 3 h after departure | `trip.max_promise_span` = 3 h (capped at 3 h in code) |
+| From campus: no latest arrival | |
+| Pin between 1 and 100 km from the campus, inside Lebanon | `trip.pin_distance_km` |
+| No overlap with the driver's trips or booked seats, with a 30-minute margin | |
+| New trips per member per day | `limits.trips_per_day` = 10 |
+| Route quotes per member per minute | `limits.quotes_per_min` = 30 |
+| Snap distance, minimum route length | `route.max_snap_m` = 500, `route.min_distance_m` = 1000 |
+
+Pin label at most 80 characters, note at most 300. Coordinates are rounded to 5 decimals. `trip.min_lead` (15 min) applies to later edits (FS-12), not to publishing.
 
 <!-- /hand:rules -->
 
@@ -43,7 +72,21 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+```mermaid
+stateDiagram-v2
+  [*] --> scheduled: publish_trip
+  scheduled --> boarding: departure - 15 min, a seat booked
+  scheduled --> in_progress: departure time passed, a seat booked
+  scheduled --> lapsed: departure passed, no booking
+  scheduled --> cancelled: cancel_trip
+  boarding --> in_progress: start or departure time
+  boarding --> cancelled: cancel_trip
+  in_progress --> arrived: arrival or auto close
+  in_progress --> cancelled: interrupt_trip
+  arrived --> completed: contest window closed
+```
+
+Trip states are those of [design 03 §3.1](../design/03-domain-logic.md); the boarding lead is `trip.boarding_lead` (15 min).
 
 <!-- /hand:states -->
 
@@ -59,6 +102,21 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `invalid_input` | a field fails validation, or the quote does not match (`quote_unknown`, `quote_mismatch`) |
+| `pin_out_of_area` | outside Lebanon, too close or too far |
+| `pin_off_road`, `route_too_short` | from `trip-quote` |
+| `horizon_exceeded` | too soon or too far ahead |
+| `promise_impossible` | latest arrival earlier than the drive allows |
+| `booking_conflict` | overlaps another trip or seat |
+| `driver_attestation_required`, `live_consent_required` | missing statement or consent |
+| `quote_expired` | the quote is too old |
+| `not_found` | unknown or inactive campus |
+| `rate_limited` | over a daily or per-minute limit |
+| `idempotency_key_reused` | same key with different arguments |
+| `account_inactive` | caller not active |
+
+Sources: `supabase/migrations/20261128150000_b28_publish_trip.sql` and later replacements; `supabase/functions/trip-quote/`; test `supabase/tests/database/19-publish-trip.test.sql`.
 
 <!-- /hand:errors -->

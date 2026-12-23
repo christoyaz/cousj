@@ -19,7 +19,8 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- Lists: active member.
+- Edit or cancel a trip: the caller is its driver. Cancel a seat: the caller is its passenger.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +28,15 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+My trips (`list_my_trips`, `get_home`): driving and riding entries, with pending requests and a "changed" marker. The Home card shows the next one.
+
+Edit a trip (M30, `EditTripRoute`): seats and note while `scheduled` or `boarding` (in `boarding` seats can only go up); times and pin only while `scheduled`, with a new route quote. Booked passengers may then cancel free until departure; they see the change and choose "Keep my seat" (`acknowledge_trip_change`) or cancel.
+
+Cancel a trip (M31): the preview says whether it is late (`get_cancel_terms`); `cancel_trip` cancels the seats and pending requests and tells those people.
+
+Cancel a seat: the passenger calls `cancel_booking`; the driver is told and the seat is freed.
+
+Not in the app: the RPCs `remove_passenger` (driver removes a passenger) and `interrupt_trip` (driver ends a running trip) exist and `interrupt_trip` has a client call, but no screen uses either. Weekly and whole-series scopes are refused.
 
 <!-- /hand:flows -->
 
@@ -35,7 +44,16 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | `app_settings` key and default |
+| --- | --- |
+| Driver cancel is late inside 12 h of departure with a booked seat; reason required | `cancel.driver_late_before` = 12 h, `cancel.driver_reason_max_chars` = 140 |
+| Passenger cancel is late inside 2 h of departure, unless the trip was edited or a grace period applies | `cancel.passenger_late_before` = 2 h, `cancel.grace_after_accept_min` = 0 |
+| A late cancel must be confirmed, and is recorded as a reliability event | |
+| Edited departure at least 15 min ahead | `trip.min_lead` = 15 min |
+| Edits per driver per day | `limits.trip_edits_per_day` = 20 |
+| Edits refused if another device saved first | `p_expected_edit_seq` |
+
+Window, horizon, promise and pin rules of FS-04 also apply to edits. A late cancel moves no money (no wallet). The list covers at most 31 days, goes back 30 days, and keeps a cancelled future entry for 24 hours. `cancel.passenger_late_fee_pct` (50) is for the wallet extra and has no effect.
 
 <!-- /hand:rules -->
 
@@ -43,7 +61,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Trip states are in FS-04 and booking states in FS-09. Cancelling ends them as `cancelled` (trip), `cancelled_by_driver` or `cancelled_by_passenger` (booking).
 
 <!-- /hand:states -->
 
@@ -59,6 +77,17 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `invalid_input` | bad patch, scope, range (over 31 days), reason or note |
+| `invalid_state` | the trip or booking no longer allows it |
+| `version_conflict` | the trip was edited elsewhere |
+| `late_fee_not_acknowledged` | a late cancel without confirmation |
+| `late_risk_not_acknowledged`, `promise_impossible`, `horizon_exceeded`, `pin_out_of_area`, `booking_conflict` | an edit breaks a rule |
+| `quote_expired`, `route_changed` | take a new quote |
+| `rate_limited` | edit or quote limit |
+| `not_found`, `account_inactive`, `driver_attestation_required`, `idempotency_key_reused` | as elsewhere |
+
+Sources: `supabase/migrations/20261216001000_b36_cancel.sql` to `20261216005000_b36_trip_edit_quotes.sql`, `20261222130000_b36_edit_quote.sql`; tests `supabase/tests/database/36-cancel.test.sql`, `37-my-trips.test.sql`, `38-trip-edits.test.sql`.
 
 <!-- /hand:errors -->

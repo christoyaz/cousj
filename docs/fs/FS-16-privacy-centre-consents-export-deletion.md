@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at 23cf21d.
+
+- A signed-in member who is not being deleted. A suspended or banned member can still open the page.
+- Route: Profile → Privacy centre (`apps/mobile/src/app/(account)/privacy/`).
+- Built: the index, "What CoUSJ keeps about you", Consents, Download my data. Not built: account deletion.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,25 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Index: what we keep, consents, download my data, privacy notice, contact (mail to `support.contact_email`, hidden if unset), delete my account.
+
+Consents:
+
+1. `list_my_consents` shows each purpose; notification and location rows open the phone's settings.
+2. The member can withdraw `location_pin` and `live_location` (`record_consent`). Withdrawing `live_location` blocks future publishing; a trip already sharing goes on to its end (design 03, `record_consent`).
+
+Data export:
+
+1. Request my data: the `export-my-data` function calls `request_data_export`, builds a zip (`cousj-export.json`, `summary.html`, `README.txt`), stores it in the private `exports` bucket and returns a link (`supabase/functions/export-my-data/`).
+2. The member gets `export.ready` and can save or share the file.
+3. A build that fails or passes 15 minutes shows as failed and does not use the daily allowance.
+4. The nightly `privacy-retention` job expires the file; the hourly `export-sweep` removes files with no ready export.
+
+The export holds the member's own data and no other member's name or id (`docs/notes/b43-export-account.md`).
+
+Account deletion (B43): not built. There is no deletion RPC or function. The "Delete my account" row leads to the not-found page because no `/privacy/delete` route exists. The design is in design 03 §3.18.
+
+TODO(docs): account deletion flow, B43.
 
 <!-- /hand:flows -->
 
@@ -35,7 +57,16 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Setting | Default |
+| --- | --- | --- |
+| Exports per member in 24 hours (failed ones not counted) | `limits.exports_per_day` | 1 |
+| Grants of consent per member per day | `limits.consents_per_day` | 20 |
+| Recent sign-in window (used by step-up actions; deletion will use it) | `wallet.step_up_max_age` | 10 min |
+
+- A ready file lasts 24 hours; each signed link lasts 15 minutes; the zip is at most 20 MB (12 MB of JSON before zipping).
+- An expired export row is deleted 30 days after expiry. The job never deletes failed export rows.
+- Consents are append-only; a withdrawal is a new row. A grant must name the current text version.
+- Every export request and consent change is audited.
 
 <!-- /hand:rules -->
 
@@ -43,7 +74,19 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Export (`data_exports.status`):
+
+```mermaid
+stateDiagram-v2
+  [*] --> requested
+  requested --> building
+  requested --> failed
+  building --> ready
+  building --> failed
+  ready --> expired
+```
+
+Deletion states: not built (B43).
 
 <!-- /hand:states -->
 
@@ -59,6 +102,13 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `rate_limited` | A second export inside 24 h (with `retry_after_s`), or too many consent grants |
+| `not_found` | Another member's export id |
+| `invalid_input` | Unknown purpose or action, or an old consent text version |
+| `account_inactive` | The account is being deleted |
+
+The export function answers `upstream_error` (502) when the server side fails unexpectedly.
 
 <!-- /hand:errors -->
