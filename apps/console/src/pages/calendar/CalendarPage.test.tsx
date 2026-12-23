@@ -78,8 +78,13 @@ function answer(call: Call): Answer {
   if (call.name === 'admin_list_holidays') return ok(rows);
   if (call.name === 'admin_list_campuses') return ok([campus]);
   if (call.name === 'admin_delete_holiday') return ok(null);
-  const sent = (call.args as { p_holiday?: { name?: string } }).p_holiday;
-  return ok(counted(sent?.name === undefined ? {} : { name: sent.name }));
+  const sent = (call.args as { p_holiday?: { name?: string; campus_id?: string } }).p_holiday;
+  return ok(
+    counted({
+      ...(sent?.name === undefined ? {} : { name: sent.name }),
+      ...(sent?.campus_id === CST ? { campus_short_name: campus.short_name, campus_id: CST } : {}),
+    }),
+  );
 }
 
 function setup(roles = ['admin'], respond: (call: Call) => Answer = answer) {
@@ -325,5 +330,42 @@ describe('CalendarPage', () => {
     fireEvent.click(box);
     type('Type CANCEL DAY to confirm', 'CANCEL DAY');
     expect(screen.getByRole('button', { name: 'Save' }).matches(':disabled')).toBe(false);
+  });
+
+  it('names the campus the server answers, also when the campus list cannot be read', async () => {
+    setup(['admin'], (call) => {
+      if (call.name === 'admin_list_campuses') return refused('forbidden', 403);
+      if (call.name === 'admin_upsert_holiday') {
+        return ok(
+          counted({ campus_id: CST, campus_code: 'CST', campus_short_name: 'CST Mar Roukoz' }),
+        );
+      }
+      return answer(call);
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Campus closed: security' }));
+    type('Note (optional)', 'Gate works');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(await screen.findByText('Tue 12 Jan 2027, CST Mar Roukoz')).toBeTruthy();
+  });
+
+  it('holds the box while the save is out', async () => {
+    const { client } = fakeClient(asStaff(['admin'], answer));
+    const slow = {
+      rpc: (name: string, args?: unknown) => ({
+        abortSignal: (signal: AbortSignal) =>
+          name === 'admin_upsert_holiday' && (args as { p_dry_run: boolean }).p_dry_run === false
+            ? new Promise(() => undefined)
+            : client.rpc(name as never, args as never).abortSignal(signal),
+      }),
+    } as unknown as typeof client;
+    renderPage(slow, [{ path: '/calendar', element: <CalendarPage /> }], '/calendar');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
+    type('Date', '2027-02-09');
+    type('Name', 'Saint Maron');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const box = await screen.findByRole('checkbox', { name: 'Also cancel the booked trips' });
+    type(/^Reason/, REASON);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(box.matches(':disabled')).toBe(true));
   });
 });

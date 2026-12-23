@@ -179,8 +179,8 @@ export function CalendarPage() {
     review === null
       ? ''
       : `${formatDay(review.draft.localDate, i18n.language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${
-          campuses.find((campus) => campus.id === review.draft.campusId)?.shortName ??
-          t('console.campus.all')
+          // The dry run's own answer: the campus list may be missing, and a campus must never read as every campus.
+          review.counts.campus_short_name ?? t('console.campus.all')
         }`;
 
   const year = academicYearStart(today);
@@ -284,6 +284,7 @@ export function CalendarPage() {
                 <input
                   type="checkbox"
                   checked={review.cancelBooked}
+                  disabled={save.isPending}
                   onChange={(event) => setReview({ ...review, cancelBooked: event.target.checked })}
                 />
                 {t('console.calendar.confirm.box')}
