@@ -1,12 +1,12 @@
 -- B30 part 1a, svc.refine_context (design 04 §2.3, E1-E9; 03 §4.4): the service read behind trip-quote's `refine`
 -- mode. It answers the campus end, the settings and the holidays once and, for the trips among at most ten ids that
 -- the caller's own search_trips could show, the live stops in order with their stored legs. Every other id is
--- left out in silence. No address leaves it (a stop's label is its kind). Who may execute it is the generated
+-- left out in silence. A rider's stop is given as its V-9 area centre and no stored leg leaves it (a stop's label is its kind). Who may execute it is the generated
 -- matrix (supabase/tests/rpc/); this file proves the rules. Fictitious rows only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(52);
+select plan(57);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -127,11 +127,72 @@ select is((select string_agg(concat_ws(':', s ->> 'seq', s ->> 'kind', s ->> 'la
 select is((select (r #> '{ok,trips}')::text !~ 'Kaslik|Zouk|Mar Roukoz|Fixture' from a), true,
   'no address, place name or label of a stop is in the trips');
 select is((select s -> 'point' from a, jsonb_array_elements(r #> '{ok,trips,0,stops}') as s where s ->> 'seq' = '0'),
-  '[35.6267, 33.9817]'::jsonb, 'a stop''s point as [lng, lat]');
-select is((select bool_and(s.id::text = e ->> 'id' and (e ->> 'planned_eta_at')::timestamptz = s.planned_eta_at
-    and (e -> 'leg_duration_s') = coalesce(to_jsonb(s.leg_duration_s), 'null'::jsonb))
+  '[35.6267, 33.9817]'::jsonb, 'the trip''s start stays exact, as [lng, lat] (S0-100)');
+select is((select s -> 'point' from a, jsonb_array_elements(r #> '{ok,trips,0,stops}') as s where s ->> 'kind' = 'pickup'),
+  (select jsonb_build_array((c -> 'centre' ->> 'lng')::numeric, (c -> 'centre' ->> 'lat')::numeric)
+    from jsonb_array_elements(private.stop_view('a2800000-0000-4000-8000-000000000001', 'area')) as c where c ->> 'kind' = 'pickup'),
+  'a rider''s pickup is the centre of the area search shows, not its own point (08 V-9)');
+-- The centre helper equals stop_view's for every kind of cell: busy and quiet, each of the four edge rules.
+create function pg_temp.parity() returns text
+language plpgsql as $$
+declare
+  v_lat numeric;
+  v_lng numeric;
+  v_i integer;
+  v_bad integer := 0;
+  v_busy integer := 0;
+  v_stop uuid;
+  v_view jsonb;
+begin
+  select s.id into v_stop from public.trip_stops as s
+  where s.trip_id = 'a2800000-0000-4000-8000-000000000001' and s.kind = 'pickup';
+  for v_i in 0..199 loop
+    -- a spread over Lebanon: the busy boxes (Beirut, Tripoli, Saida, Jounieh) and the quiet rest
+    -- Beirut, Saida, Tripoli and Jounieh boxes (busy), and the rest of the country (quiet)
+    case v_i % 5
+      when 0 then
+        v_lat := round((33.82 + (v_i * 7 % 100) * 0.0018)::numeric, 5);
+        v_lng := round((35.48 + (v_i * 13 % 100) * 0.0016)::numeric, 5);
+      when 1 then
+        v_lat := round((33.53 + (v_i * 7 % 100) * 0.0006)::numeric, 5);
+        v_lng := round((35.35 + (v_i * 13 % 100) * 0.0006)::numeric, 5);
+      when 2 then
+        v_lat := round((34.38 + (v_i * 7 % 100) * 0.0009)::numeric, 5);
+        v_lng := round((35.78 + (v_i * 13 % 100) * 0.0009)::numeric, 5);
+      when 3 then
+        v_lat := round((33.82 + (v_i * 7 % 100) * 0.0005)::numeric, 5);
+        v_lng := round((35.87 + (v_i * 13 % 100) * 0.0007)::numeric, 5);
+      else
+        v_lat := round((33.2 + (v_i * 7 % 100) * 0.0125)::numeric, 5);
+        v_lng := round((35.1 + (v_i * 13 % 100) * 0.0095)::numeric, 5);
+    end case;
+    update public.trip_stops set point = extensions.st_setsrid(extensions.st_makepoint(v_lng::double precision,
+      v_lat::double precision), 4326)::extensions.geography where id = v_stop;
+    v_view := private.stop_view('a2800000-0000-4000-8000-000000000001', 'area');
+    if private.stop_area_centre(v_lat, v_lng) is distinct from jsonb_build_array(
+        (v_view -> 0 -> 'centre' ->> 'lng')::numeric, (v_view -> 0 -> 'centre' ->> 'lat')::numeric) then
+      v_bad := v_bad + 1;
+    end if;
+    if (v_view -> 0 ->> 'radius_m')::integer = 500 then v_busy := v_busy + 1; end if;
+  end loop;
+  return v_bad || ' differ; ' || v_busy || ' busy';
+end;
+$$;
+create temp table par as select pg_temp.parity() as r;
+select is((select split_part(r, ';', 1) from par), '0 differ', 'the area centre equals stop_view''s for 200 points');
+select is((select (regexp_match(r, '(\d+) busy'))[1]::int between 100 and 190 from par), true,
+  'and the 200 points cover both busy and quiet cells');
+update public.trip_stops set point = 'SRID=4326;POINT(35.6106 33.9532)'
+  where trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup';
+select is(private.stop_area_centre(33.9532, 35.6106), private.stop_area_centre(33.9540, 35.6110),
+  'two points of one cell have one centre');
+select is((select bool_and(s.id::text = e ->> 'id' and e -> 'planned_eta_at' = 'null'::jsonb
+    and e -> 'leg_duration_s' = 'null'::jsonb and e -> 'leg_distance_m' = 'null'::jsonb
+    and (e ->> 'promised_at')::timestamptz is not distinct from s.promised_at)
   from a, jsonb_array_elements(r #> '{ok,trips,0,stops}') as e join public.trip_stops as s on s.id = (e ->> 'id')::uuid),
-  true, 'each with its id, its planned time and its stored leg');
+  true, 'each stop with its id and its promise, and no stored leg or planned time (they are measured at the exact point)');
+select is((select r #> '{ok,trips,0}' ->> 'route_duration_s' is null and r #> '{ok,trips,0}' ->> 'route_distance_m' is null
+  from a), true, 'nor the route''s stored totals');
 
 -- 3. The order asked, and each id once.
 update public.trips set campus_id = pg_temp.cid('CST') where id = 'a2800000-0000-4000-8000-000000000002';
@@ -162,7 +223,7 @@ select is(pg_temp.ids((select pg_temp.after_set('update public.trip_stops set st
 select is(pg_temp.ids((select pg_temp.after_set('update public.profile_private set account_status = ''banned'' ' ||
     'where user_id = pg_temp.uid(''U-DRV'')') )), '', 'a trip whose driver is not active (E8)');
 
--- 4b. More of search's filters, each shown to matter (a case that cannot fail proves nothing).
+-- 4b. More of search's filters (E6's null route is also caught by the corridor test on a null line: a redundant guard).
 select is(pg_temp.ids(pg_temp.after_set('update public.trips set departure_at = now() + interval ''5 minutes'', '
     || 'latest_arrival_at = now() + interval ''30 minutes'', planned_arrival_at = now() + interval ''20 minutes'', '
     || 'window_end_at = now() + interval ''60 minutes'' where id = ''a2800000-0000-4000-8000-000000000001''')), '',
@@ -181,19 +242,22 @@ select is(pg_temp.out(pg_temp.after_set('update public.campuses set active = fal
   'not_found campus_id', 'a closed campus is not_found');
 select is(pg_temp.ids(pg_temp.after_set('update public.trip_stops set point = null where trip_id = '
     || '''a2800000-0000-4000-8000-000000000001'' and kind = ''pickup''')), '', 'a pickup with no point (fail closed)');
--- The holidays around the trips' days: a day off two days after the trip is inside the window (a day before to two
--- days after), one four days after is not.
+-- The holidays around the trips' days (a day before to two days after): days off planted at -1 and +2 show, one at
+-- +3 and a closure of one campus at 0 do not.
 create temp table h as select pg_temp.after_set('insert into public.holidays (local_date, campus_id, name, kind) '
-  || 'select d.day, null, ''Fixture window day'', ''public'' from public.trips as t cross join lateral (select '
-  || '(t.departure_at at time zone ''Asia/Beirut'')::date + g.n as day from generate_series(2, 4, 2) as g (n)) as d '
-  || 'where t.id = ''a2800000-0000-4000-8000-000000000001'' '
-  || 'on conflict (local_date, campus_id) do update set kind = ''public''') as r;
-select is((select (r #> '{ok,holidays}') @> to_jsonb(to_char((t.departure_at at time zone 'Asia/Beirut')::date + 2, 'YYYY-MM-DD'))
-    from h, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), true,
-  'a day off two days after the trip is in the holidays');
-select is((select (r #> '{ok,holidays}') @> to_jsonb(to_char((t.departure_at at time zone 'Asia/Beirut')::date + 4, 'YYYY-MM-DD'))
-    from h, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), false,
-  'and one four days after is not');
+  || 'select (t.departure_at at time zone ''Asia/Beirut'')::date + g.n, null, ''Fixture window day'', ''public'' '
+  || 'from public.trips as t cross join generate_series(-1, 3, 1) as g (n) where g.n in (-1, 2, 3) '
+  || 'and t.id = ''a2800000-0000-4000-8000-000000000001'' '
+  || 'on conflict (local_date, campus_id) do update set kind = ''public''; '
+  || 'update public.holidays set kind = ''closure'' where local_date = (select (t.departure_at at time zone '
+  || '''Asia/Beirut'')::date + 3 from public.trips as t where t.id = ''a2800000-0000-4000-8000-000000000001'')') as r;
+select is((select r #> '{ok,holidays}' @> to_jsonb(to_char((t.departure_at at time zone 'Asia/Beirut')::date + 2, 'YYYY-MM-DD'))
+    and r #> '{ok,holidays}' @> to_jsonb(to_char((t.departure_at at time zone 'Asia/Beirut')::date - 1, 'YYYY-MM-DD'))
+  from h, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), true,
+  'a day off the day before and one two days after the trip are in the holidays');
+select is((select r #> '{ok,holidays}' @> to_jsonb(to_char((t.departure_at at time zone 'Asia/Beirut')::date + 3, 'YYYY-MM-DD'))
+  from h, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), false,
+  'a day three days after, or a closure, is not');
 -- E7 on the cut line (search's own case, 21-search-trips): with a corridor narrower than the stop circle, a pin
 -- on T1's hidden pickup finds nothing, while a pin on the visible line, at the start, still finds the trip.
 select pg_temp.set('visibility.stops_before_acceptance', '"area"');

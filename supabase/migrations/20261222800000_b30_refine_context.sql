@@ -4,15 +4,48 @@
 --  the direction, the pin and the limit with the member's own call (`requested_by` is p_caller). It answers the
 --  campus end, the settings and the holidays once, then, for each of at most ten trips, the live stops in order with
 --  their stored legs and promises: only what the best-insertion computation needs.
---  A trip is in the answer only if the caller's own search_trips could show it (04 E1, E2, E5, E6, E7, E8, E9 and the
---  no-removed-stop rule; the time window and the 20-row cap are not repeated: the ids come from a search at another
---  time too). Any other id is left out without a word, so the call cannot be used to probe a trip the member cannot
---  see. The corridor is tested on the cut line as well, as search does, but that does NOT hide a stop: a pin inside a
---  circle can still pass a wide corridor, and this read hands the service the exact stops. What a member may read of
---  the result is the caller's duty: trip-quote's refine mode returns only a bucketed detour (04 §2.5, 08 V-9).
---  No label of a stop leaves the database (its label is its kind, a placeholder the shared reader needs); the points
---  and stop ids do, to the service only, and never go further.
+--  A trip is in the answer only if the caller's own search_trips could show it (04 E1, E2, E5, E6, E7 on the whole
+--  line and on the cut line, E8, E9 and the no-removed-stop rule; the time window and the 20-row cap are not repeated:
+--  the ids come from a search at another time too). Any other id is left out without a word, so the call cannot be
+--  used to probe a trip the member cannot see.
+--  What the function may know of a stop, it never lets the answer's NUMBERS depend on more than a searcher can see
+--  (08 V-9, round 2 of the review: a pin moved along the road, with detours measured at a rider's exact stop, locates
+--  it to a few metres, bucketed or not). So a passenger stop (pickup, drop-off) is given by its AREA CENTRE, the
+--  centre private.stop_view(.., 'area') shows for the cell the stop lies in (private.stop_area_centre, with a pgTAP
+--  parity test against stop_view); the trip's two ends are public points (S0-100) and stay exact. No stored leg, route
+--  total or planned time is sent: they are measured at the exact points, so the function recomputes every leg from
+--  the public points. Only the promises (times, never places) go as they are stored. A stop's label is its kind.
 -- Its version sorts after every migration on main or queued (ledger: ops/migration-versions.md).
+
+-- The centre of the V-9 area (08 V-9, 04 §2.4) a passenger stop lies in, as [lng, lat]: the same grid, edge rule and
+-- rounding as private.stop_view(.., 'area'), which a pgTAP case keeps equal to it for every kind of cell.
+create function private.stop_area_centre(p_lat numeric, p_lng numeric) returns jsonb
+language sql immutable set search_path = ''
+as $$
+  with lv as (
+    select p_lat as lat, p_lng as lng, exists (
+        select 1 from (values (33.80, 34.02, 35.46, 35.66), (34.38, 34.47, 35.78, 35.87),
+          (33.53, 33.59, 35.35, 35.41), (33.82, 33.87, 35.87, 35.94)) as b (lat0, lat1, lng0, lng1)
+        where (floor(p_lat / 0.0074) + 0.5) * 0.0074 between b.lat0 and b.lat1
+          and (floor(p_lng / 0.0090) + 0.5) * 0.0090 between b.lng0 and b.lng1) as busy),
+  sz as (
+    select lv.*, case when lv.busy then 0.0037 else 0.0074 end as dp, case when lv.busy then 0.0045 else 0.0090 end as dl
+    from lv),
+  cells as (select sz.*, floor(sz.lat / sz.dp)::bigint as ci, floor(sz.lng / sz.dl)::bigint as cj from sz),
+  edges as (
+    select cells.*, get_byte(decode(md5(format('%s:%s:%s', case when cells.busy then 'b' else 'q' end, cells.ci,
+      cells.cj)), 'hex'), 0) % 4 as e
+    from cells)
+  select jsonb_build_array(
+      round(case edges.e when 2 then (edges.cj + 1) * edges.dl + 0.000285 when 3 then edges.cj * edges.dl - 0.000285
+        else (edges.cj + 0.5) * edges.dl end, 6),
+      round(case edges.e when 0 then (edges.ci + 1) * edges.dp + 0.000235 when 1 then edges.ci * edges.dp - 0.000235
+        else (edges.ci + 0.5) * edges.dp end, 6))
+  from edges
+$$;
+revoke all on function private.stop_area_centre(numeric, numeric) from public, anon, authenticated, service_role;
+comment on function private.stop_area_centre(numeric, numeric) is
+  'B30, 08 V-9: the area centre of the cell a passenger stop lies in, as [lng, lat]; equal to stop_view(.., ''area'')''s centre.';
 
 create function svc.refine_context(
   p_caller uuid,
@@ -126,15 +159,19 @@ begin
         'direction', t.direction,
         'departure_at', t.departure_at,
         'latest_arrival_at', t.latest_arrival_at,
-        'route_distance_m', t.route_distance_m,
-        'route_duration_s', t.route_duration_s,
+        -- never the stored route or legs: they are measured at the exact stops (see the header)
+        'route_distance_m', null,
+        'route_duration_s', null,
         'stops', (
           select coalesce(jsonb_agg(jsonb_build_object(
               'id', s.id, 'seq', s.seq, 'kind', s.kind,
-              'point', jsonb_build_array(extensions.st_x(s.point::extensions.geometry),
-                extensions.st_y(s.point::extensions.geometry)),
-              'label', s.kind::text, 'planned_eta_at', s.planned_eta_at, 'promised_at', s.promised_at,
-              'leg_distance_m', s.leg_distance_m, 'leg_duration_s', s.leg_duration_s) order by s.seq), '[]'::jsonb)
+              'point', case when s.kind in ('pickup', 'dropoff')
+                then private.stop_area_centre(extensions.st_y(s.point::extensions.geometry)::numeric,
+                  extensions.st_x(s.point::extensions.geometry)::numeric)
+                else jsonb_build_array(extensions.st_x(s.point::extensions.geometry),
+                  extensions.st_y(s.point::extensions.geometry)) end,
+              'label', s.kind::text, 'planned_eta_at', null, 'promised_at', s.promised_at,
+              'leg_distance_m', null, 'leg_duration_s', null) order by s.seq), '[]'::jsonb)
           from public.trip_stops as s where s.trip_id = t.id and s.status <> 'removed')
       ) order by array_position(v_ids, t.id))
       from public.trips as t where t.id = any (v_ids)), '[]'::jsonb));
@@ -145,4 +182,4 @@ revoke all on function svc.refine_context(uuid, uuid, text, double precision, do
 grant execute on function svc.refine_context(uuid, uuid, text, double precision, double precision, uuid[])
   to service_role;
 comment on function svc.refine_context(uuid, uuid, text, double precision, double precision, uuid[]) is
-  'B30, 04 §2.3: trip-quote''s refine read: the campus, settings and holidays, and the stops and legs of the visible trips among at most ten.';
+  'B30, 04 §2.3: trip-quote''s refine read: the campus, settings and holidays, and the stops (area centres for riders'' stops) of the visible trips among at most ten.';

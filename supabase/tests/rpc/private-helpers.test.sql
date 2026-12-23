@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(659);
+select plan(662);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -287,6 +287,9 @@ select ok(not has_function_privilege('service_role', 'private.check_pin_area(geo
 select ok(not has_function_privilege('anon', 'private.stop_view(uuid, text)', 'execute'), 'anon may not execute private.stop_view(uuid, text)');
 select ok(not has_function_privilege('authenticated', 'private.stop_view(uuid, text)', 'execute'), 'authenticated may not execute private.stop_view(uuid, text)');
 select ok(not has_function_privilege('service_role', 'private.stop_view(uuid, text)', 'execute'), 'service_role may not execute private.stop_view(uuid, text)');
+select ok(not has_function_privilege('anon', 'private.stop_area_centre(numeric, numeric)', 'execute'), 'anon may not execute private.stop_area_centre(numeric, numeric)');
+select ok(not has_function_privilege('authenticated', 'private.stop_area_centre(numeric, numeric)', 'execute'), 'authenticated may not execute private.stop_area_centre(numeric, numeric)');
+select ok(not has_function_privilege('service_role', 'private.stop_area_centre(numeric, numeric)', 'execute'), 'service_role may not execute private.stop_area_centre(numeric, numeric)');
 select ok(not has_function_privilege('anon', 'private.conversation_member(uuid, uuid)', 'execute'), 'anon may not execute private.conversation_member(uuid, uuid)');
 select ok(not has_function_privilege('authenticated', 'private.conversation_member(uuid, uuid)', 'execute'), 'authenticated may not execute private.conversation_member(uuid, uuid)');
 select ok(not has_function_privilege('service_role', 'private.conversation_member(uuid, uuid)', 'execute'), 'service_role may not execute private.conversation_member(uuid, uuid)');
