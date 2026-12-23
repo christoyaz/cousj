@@ -4,12 +4,21 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { glyphOf } from '../../../test/glyph';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
-import { WhatWeKeepScreen } from '../screens/WhatWeKeepScreen';
+import { WhatWeKeepScreen, type WhatWeKeepState } from '../screens/WhatWeKeepScreen';
+
+const ready: WhatWeKeepState = {
+  status: 'ready',
+  summary: { tripsMonths: 12, chatsReadOnlyHours: 168, chatsDeleteDays: 30 },
+};
+
+function screenOf(state: WhatWeKeepState, onBack = jest.fn(), onRetry = jest.fn()) {
+  return <WhatWeKeepScreen state={state} onBack={onBack} onRetry={onRetry} onHelp={jest.fn()} />;
+}
 
 describe('WhatWeKeepScreen (M58, the list)', () => {
   it('lists each kind of data with how long it is kept, and nothing to press but Back', async () => {
     const back = await glyphOf('back');
-    await renderWithI18n(<WhatWeKeepScreen onBack={jest.fn()} />);
+    await renderWithI18n(screenOf(ready));
     expect(screen.getByRole('header', { name: 'What CoUSJ keeps about you' })).toBeOnTheScreen();
     expect(visibleTexts()).toEqual([
       back,
@@ -29,7 +38,7 @@ describe('WhatWeKeepScreen (M58, the list)', () => {
   });
 
   it('reads each kind and its time as one item', async () => {
-    await renderWithI18n(<WhatWeKeepScreen onBack={jest.fn()} />);
+    await renderWithI18n(screenOf(ready));
     expect(
       screen.getByLabelText(
         "Live position, Never stored; only a trip's start, end and arrival are recorded",
@@ -37,9 +46,34 @@ describe('WhatWeKeepScreen (M58, the list)', () => {
     ).toBeOnTheScreen();
   });
 
+  it('says the times the server sends, hours when they do not make whole days', async () => {
+    await renderWithI18n(
+      screenOf({
+        status: 'ready',
+        summary: { tripsMonths: 1, chatsReadOnlyHours: 36, chatsDeleteDays: 1 },
+      }),
+    );
+    expect(screen.getByText('Kept without your name after 1 month')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'Read-only 36 hours after the trip, deleted after 1 day unless a report holds them',
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows no time until the server has sent them, and offers to try again when it cannot', async () => {
+    const { rerender } = await renderWithI18n(screenOf({ status: 'loading' }));
+    expect(screen.queryByText('Your profile')).not.toBeOnTheScreen();
+    const onRetry = jest.fn();
+    await rerender(screenOf({ status: 'error', text: 'No connection.' }, jest.fn(), onRetry));
+    expect(screen.getByText('No connection.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it('Back goes back', async () => {
     const onBack = jest.fn();
-    await renderWithI18n(<WhatWeKeepScreen onBack={onBack} />);
+    await renderWithI18n(screenOf(ready, onBack));
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });

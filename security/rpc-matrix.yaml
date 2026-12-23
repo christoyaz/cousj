@@ -658,6 +658,13 @@ rpcs:
   # B43 part a (05 M59; 08 §20.8, §20.9): drafted by Claude from those rows. The caller's own consents, open to a
   # suspended or banned member as the rest of the privacy centre is (05 §3.1; 08 §20.2 Art. 85), closed to one
   # being deleted (assert_not_deleted, 03 §1.2). The behaviour: supabase/tests/database/50-privacy-consents.test.sql.
+  get_privacy_summary: # 05 M58: the retention times, open and closed as list_my_consents is
+    call: 'public.get_privacy_summary()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
   list_my_consents: # 05 M59: each purpose with the latest row's state and version, and the current version
     call: 'public.list_my_consents()'
     allow: [members] # U-NEW, U-SUS and U-BAN included
