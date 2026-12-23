@@ -1,5 +1,66 @@
 # 14 · Supply chain and SDLC
 
 > Sources: 08 §24 (chapter 14); 08 §18. Written at: B51 (core), B106 (complete).
+>
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-TODO(docs): the workflow, tools, gates, remediation times, SBOM.
+Design: [08 §18](../design/08-security-privacy.md) and [09](../design/09-engineering-workflow.md).
+
+## Workflow
+
+- One student, with an AI pair. Work lands through squash-merged pull requests; `main` is not pushed to directly.
+- Tests are written first. A change gets a review by its risk (small, normal, critical); critical paths are labelled by `.github/labeler.yml` and get two rounds and a security review. The pull request records findings and proofs ([`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md)).
+- The reviews are done by AI models and the author, not by an independent human reviewer. This is a limit of the project.
+- Local hooks (`.githooks/`): gitleaks and format check on commit, commit-message check, and checks before push. Hooks are a convenience; CI is the gate.
+
+## The merge gate (`.github/workflows/pr-checks.yml`)
+
+`ci-ok` is the required check. It fails unless each job it needs succeeded, and runs again in the merge queue.
+
+| Area               | What runs                                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Static             | lint, format, types, docs checks, environment and profile guards, i18n, cleartext-guard, native-guard (generated Android and iOS files, location permissions), compose-guard, stack-parity |
+| SQL and migrations | SQL conventions, merged migrations unchanged, migration order, `db` lint, Splinter                                                                                                         |
+| Secrets            | gitleaks with custom rules for secrets, phone numbers, USJ addresses and real-format plates (`security/gitleaks.toml`)                                                                     |
+| SAST               | Semgrep CE (`p/typescript`, `p/react`, `p/secrets`, `p/owasp-top-ten`, and `security/semgrep/rules/`)                                                                                      |
+| Dependencies       | osv-scanner on `pnpm-lock.yaml`, `pnpm audit --audit-level high`, licence allow-list                                                                                                       |
+| Workflows          | actionlint, zizmor                                                                                                                                                                         |
+| Tests              | unit and component tests with coverage floors, app bundle, console build                                                                                                                   |
+| Database           | migrations from scratch, pgTAP including the generated RLS matrix, matrix coverage, data-inventory check, no test objects in a deployed-style database, a canary that must fail            |
+| Services           | Edge Function tests, integration tests (Realtime topics), identity-provider tests, console end-to-end with Playwright and axe                                                              |
+
+Nightly (`nightly.yml`): gitleaks over the whole history, osv-scanner, zizmor, and the pull-request suite when `main` moved. Weekly (`weekly.yml`): docs PDFs and an iOS simulator run.
+
+No Android end-to-end run is part of CI; the Maestro flows in `e2e/maestro/` run by hand.
+
+## Pipeline and supply-chain hardening
+
+- Actions are pinned to full commit SHAs; workflows start from read-only permissions; checkouts keep no credential.
+- CI tools are fetched by version and checked by SHA-256 (`tools/ci/versions.json`); container images are pinned by digest (`infra/compose/images.lock`).
+- pnpm: frozen lockfile, 7-day minimum release age (with named exclusions), dependency build scripts blocked (`allowBuilds: {}`), `trustPolicy: no-downgrade`, exotic sub-dependencies blocked (`pnpm-workspace.yaml`).
+- The staging deploy runs after a change lands, holds one forced-command SSH key, and the host builds from a commit of `main`. It takes a database dump first and rolls back on a failed smoke test (`infra/scripts/deploy.sh`).
+- Dependabot opens no routine update pull request; security updates still do. Routine updates are a grouped pass per milestone. Dependabot raises no alert for SHA-pinned Actions or image digests, so those rely on the review.
+
+## Remediation times
+
+| Severity | Fix within                                                           | If not             |
+| -------- | -------------------------------------------------------------------- | ------------------ |
+| Critical | before the next merge if a fix exists, else 7 days with a mitigation | feature work stops |
+| High     | 30 days                                                              | a dated exception  |
+| Medium   | 90 days                                                              | a dated exception  |
+| Low      | next dependency cycle                                                |                    |
+
+Exceptions are recorded in `osv-scanner.toml` with an expiry of at most 30 days, after which the scan blocks again. At this draft it holds none. Licence exceptions are in `security/licence-exceptions.yaml` and Splinter warnings accepted with a reason in `security/splinter-allow.yaml`.
+
+## Not built yet
+
+| Item (08 §18.1)                       | State                                                                                                                                                       |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SBOM                                  | Tool chosen (`pnpm sbom`, [ADR 0004](../adr/0004-sbom-tool.md)); no release workflow generates it. A lockfile SBOM does not list the app's native libraries |
+| Trivy, ZAP, testssl, MobSF            | Not built (B50)                                                                                                                                             |
+| WAF test lane                         | Not built (B50a); see [Annex I](annex-i-waf-integration-summary.md)                                                                                         |
+| k6 load test                          | Not built (B101)                                                                                                                                            |
+| OpenSSF Scorecard                     | Not built                                                                                                                                                   |
+| Release workflow with manual approval | Not built                                                                                                                                                   |
+
+TODO(docs): SBOM, scanner results and the release workflow (B50, B106).
