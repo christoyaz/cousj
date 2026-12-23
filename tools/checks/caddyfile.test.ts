@@ -165,6 +165,7 @@ describe('the access log keeps no personal data (01 §7.2, AR-7)', () => {
     'request>headers>Apikey delete',
     'request>headers>Cookie delete',
     'request>headers>X-Ops-Token delete',
+    'request>headers>X-Request-Id delete',
     'resp_headers>Set-Cookie delete',
   ])('%s', (rule) => {
     expect(log).toContain(rule);
@@ -253,6 +254,8 @@ describe('the api site (01 §7.2)', () => {
     for (const proxy of proxies)
       expect(proxy).toContain('header_up X-Request-Id {http.request.uuid}');
     for (const proxy of proxies) expect(proxy).not.toMatch(/header_up \+X-Request-Id/);
+    // The upstream's own answer header is dropped, so the answer holds the one id of the site's header.
+    for (const proxy of proxies) expect(proxy).toContain('header_down -X-Request-Id');
     // On every answer of the site (the limiter's 429 and the 404 too), whatever the upstream wrote; a browser
     // (the console) may read it.
     expect(api).toMatch(/\n\theader \{[^}]*X-Request-Id \{http\.request\.uuid\}[^}]*\}/);
