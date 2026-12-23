@@ -271,12 +271,14 @@ export function PassengerTrip({
   const changed = booked !== null && booked.myBooking.changed && shown?.seat === 'confirmed';
   const tripChange = useTripChange(bookingId ?? '', booked?.editSeq ?? 0, changed);
   const keepSeat = useKeepSeat();
-  // A trip no longer changed (kept on another device, or the answer of a keep that timed out) closes M32, so a later
-  // edit does not open it unasked or show an old refusal.
+  // The page was opened from a notice (`openChanges`): M32 opens once, when the page first shows, and only for a seat
+  // that is still changed. A remount of this page (a failed read, then Try again) asks again.
   if (openChanges && !askedChanges) {
     setAskedChanges(true);
     if (changed) setReviewing(true);
   }
+  // A trip no longer changed (kept on another device, or the answer of a keep that timed out) closes M32, so a later
+  // edit does not open it unasked or show an old refusal.
   if (!changed && (reviewing || keepError !== null)) {
     setReviewing(false);
     setKeepError(null);

@@ -184,7 +184,7 @@ export function notificationRoute(type: unknown, ids: unknown): LinkResult {
 
 /**
  * What the app navigates to for a notification's answer. M32 is a sheet over the trip (S0-111): its marker becomes the
- * trip screen's `sheet` parameter, which the trip page reads once (a link never carries it, parseLink). M40's sheet
+ * trip screen's `sheet` parameter, which the trip page reads once (parseLink never yields it; the link listeners come with their step and must drop it too). M40's sheet
  * waits for B39, so it opens the trip alone.
  */
 export function openRoute(destination: { route: LinkRoute; sheet?: LinkSheet }): LinkRoute {
