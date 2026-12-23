@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(13);
+select plan(21);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -16,14 +16,15 @@ create function pg_temp.refusal(p_sql text) returns text language plpgsql as $$
 declare
   v_state text;
   v_message text;
+  v_detail text;
 begin
   begin
     execute p_sql;
     return 'ok';
   exception when others then
-    get stacked diagnostics v_state = returned_sqlstate, v_message = message_text;
+    get stacked diagnostics v_state = returned_sqlstate, v_message = message_text, v_detail = pg_exception_detail;
   end;
-  return v_state || ':' || v_message;
+  return v_state || ':' || v_message || ':' || case when v_detail like '{%' then coalesce(((v_detail::jsonb) ->> 'reason'), '') else '' end;
 end;
 $$;
 create function pg_temp.flip(p_sql text) returns void language plpgsql as $$
@@ -55,7 +56,7 @@ select is(pg_temp.del('U-DRV'), 'ok', 'a driver whose trip has arrived is delete
 select is((select t.status::text || ':' || coalesce(t.driver_id::text, 'null') from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'),
   'arrived:null', 'their trip stays arrived with no driver');
 -- 2. The rider whose seat is under the open contest waits for staff, whatever the day.
-select is(pg_temp.del('U-ACC'), 'PT409:invalid_state', 'a passenger whose seat is disputed is refused, not left to a constraint error');
+select is(pg_temp.del('U-ACC'), 'PT409:invalid_state:seat_in_contest', 'a passenger whose seat is disputed is refused, not left to a constraint error');
 select is((select b.status::text || ':' || (b.passenger_id is not null)::text from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000001'),
   'disputed:true', 'their seat is untouched');
 select is(private.deletion_ready(pg_temp.uid('U-ACC'), now() + interval '11 days'), false, 'and they are not ready');
@@ -71,15 +72,22 @@ select is((select b.status::text || ':' || coalesce(b.passenger_id::text, 'null'
 -- The withdrawn contest pointed at a mark of theirs by a RESTRICT key: it stays, without the mark.
 select is((select d.status::text || ':' || coalesce(d.reliability_event_id::text, 'null') from public.disputes as d where d.id = 'a3800000-0000-4000-8000-0000000000d1'),
   'withdrawn:null', 'the withdrawn contest stays, without the mark of the deleted member');
+select is((select a.diff ->> 'seats_cancelled' from private.audit_log as a where a.action = 'account.deleted' and a.entity_id = pg_temp.uid('U-ACC')::text),
+  '1', 'and the audit row counts the seat the completion cancelled');
 select is((select count(*) from public.reliability_events as e where e.id = 9000001), 0::bigint, 'and the mark itself is gone');
 rollback to savepoint s2;
 
 savepoint s3;
 select pg_temp.flip($q$ update public.bookings set status = 'boarded', boarded_at = now(), status_before_dispute = null where id = 'a3300000-0000-4000-8000-000000000001' $q$);
+select pg_temp.flip($q$ update public.trips set seats_booked = 1 where id = 'a2800000-0000-4000-8000-000000000001' $q$);
 update public.disputes set status = 'withdrawn' where id = 'a3800000-0000-4000-8000-0000000000d1';
 select is(pg_temp.del('U-ACC'), 'ok', 'a passenger who is on board of an arrived trip is deleted');
 select is((select b.status::text || ':' || coalesce(b.passenger_id::text, 'null') from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000001'),
   'completed:null', 'the ride is completed, with no passenger');
+select is((select (b.completed_at is not null)::text || ':' || coalesce(b.arrival_source::text, '-') from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000001'),
+  'true:cron', 'at the time of the completion, by the system');
+select is((select t.seats_booked::integer from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'),
+  0, 'and the trip no longer counts the seat');
 rollback to savepoint s3;
 
 savepoint s4;
@@ -90,6 +98,25 @@ select is(pg_temp.del('U-DRV'), 'ok', 'a driver with a withdrawn consent is dele
 select is((select count(*) from public.consents as c where c.user_id = pg_temp.uid('U-DRV') and c.purpose = 'live_location' and c.action = 'withdraw'),
   1::bigint, 'and the purpose already withdrawn is not withdrawn again');
 rollback to savepoint s4;
+
+savepoint s5;
+-- 5. A mark still open to contest: the passenger of a seat with a pending mark waits (the driver's later contest needs them),
+-- and so does the driver of the trip (the passenger's counter-claim needs them), for the contest window only.
+select pg_temp.flip($q$ update public.bookings set status = 'driver_no_show', status_before_dispute = null where id = 'a3300000-0000-4000-8000-000000000001' $q$);
+update public.disputes set status = 'withdrawn' where id = 'a3800000-0000-4000-8000-0000000000d1';
+insert into public.reliability_events (user_id, role, kind, trip_id, booking_id, status, contest_until)
+values (pg_temp.uid('U-DRV'), 'driver', 'no_show', 'a2800000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000001', 'pending', now() + interval '1 day');
+select is(pg_temp.del('U-ACC'), 'PT409:invalid_state:mark_pending', 'a passenger whose seat carries a mark still open to contest waits');
+select is(private.deletion_ready(pg_temp.uid('U-ACC'), now() + interval '11 days'), false, 'and is not ready');
+select is(pg_temp.del('U-DRV'), 'PT409:invalid_state:mark_pending', 'so does the driver of the trip');
+update public.reliability_events set status = 'confirmed' where trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'pending';
+select is(pg_temp.del('U-ACC'), 'ok', 'once the mark is confirmed the passenger goes');
+rollback to savepoint s5;
+
+-- The widened CHECK stays narrow: a trip in progress (or any state but arrived and the final ones) still has its driver.
+select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
+select is(pg_temp.refusal($q$ update public.trips set driver_id = null where id = 'a2800000-0000-4000-8000-000000000002' $q$),
+  '23514:new row for relation "trips" violates check constraint "trips_driver_chk":', 'a trip in progress still needs its driver');
 
 select * from finish();
 rollback;

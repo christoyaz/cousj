@@ -32,6 +32,21 @@ alter table public.trips drop constraint trips_driver_chk;
 alter table public.trips add constraint trips_driver_chk
   check (driver_id is not null or status in ('arrived', 'completed', 'cancelled', 'lapsed'));
 
+-- A mark still open to contest (pending) that involves the member as the claimant of a seat or as the driver of an arrived trip:
+-- the driver's contest and the passenger's counter-claim both need the other side's id, so such a member waits for the mark to be
+-- confirmed or voided (the contest window, 03 §3.10), and does not wait beyond it.
+create function private.deletion_marks_open(p_uid uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.reliability_events as e join public.bookings as b on b.id = e.booking_id
+      where e.status = 'pending' and b.passenger_id = p_uid and b.status in ('no_show', 'driver_no_show'))
+    or exists (select 1 from public.reliability_events as e join public.trips as t on t.id = e.trip_id
+      where e.status = 'pending' and t.driver_id = p_uid and t.status = 'arrived')
+$$;
+revoke all on function private.deletion_marks_open(uuid) from public, anon, authenticated, service_role;
+comment on function private.deletion_marks_open(uuid) is
+  'B43, 03 §3.18: true while a mark still open to contest involves the member as the seat''s passenger (no-show either way) or the arrived trip''s driver.';
+
 create function private.deletion_ready(p_uid uuid, p_now timestamptz) returns boolean
 language sql stable security definer set search_path = ''
 as $$
@@ -41,12 +56,13 @@ as $$
       and pp.deletion_requested_at is not null
       and not exists (select 1 from private.running_trips(p_uid))
       and not exists (select 1 from public.bookings as b where b.passenger_id = p_uid and b.status = 'disputed')
+      and not private.deletion_marks_open(p_uid)
       and (p_now >= private.deletion_due_at(pp.deletion_requested_at)
            or jsonb_array_length(private.deletion_blockers(p_uid)) = 0))
 $$;
 revoke all on function private.deletion_ready(uuid, timestamptz) from public, anon, authenticated, service_role;
 comment on function private.deletion_ready(uuid, timestamptz) is
-  'B43, 03 §3.18: a member who asked to delete can go when no trip of theirs runs and, before the tenth day after the request, no open dispute is left.';
+  'B43, 03 §3.18: a member who asked to delete can go when no trip of theirs runs, no seat of theirs is under a contest, no mark involving them is still open to contest and, before the tenth day after the request, no open dispute is left.';
 
 create function svc.delete_account(p_user_id uuid, p_now timestamptz) returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -55,6 +71,7 @@ declare
   v_requested timestamptz;
   v_effects jsonb;
   v_id uuid;
+  v_seats integer := 0;
 begin
   if p_user_id is null or p_now is null then
     raise exception using errcode = 'PT400', message = 'invalid_input',
@@ -76,6 +93,16 @@ begin
   end if;
   -- What is still ahead ends first, under 03 §1.8's locks (series, trips, then the users); then the member is read again, the
   -- blockers once more (a contest opened, or a trip started, before the locks were held), and a refusal rolls the effects back.
+  -- 03 §1.8: the series, then every trip of theirs that is not over (those the effects end, and the arrived ones the SET NULL of the
+  -- delete will touch), in ascending order, before the member's own rows are locked; the effects take the same locks again.
+  perform 1 from public.trip_series as s where s.driver_id = p_user_id and s.status in ('active', 'paused') order by s.id for no key update;
+  perform 1 from public.trips as t where t.id in (
+      select x from private.sanction_trips(p_user_id, 'infinity') as x
+      union select q.trip_id from private.sanction_seats(p_user_id, 'infinity') as q
+      union select a.id from public.trips as a where a.status = 'arrived' and a.driver_id = p_user_id
+      union select b.trip_id from public.bookings as b join public.trips as a on a.id = b.trip_id
+        where a.status = 'arrived' and b.passenger_id = p_user_id and b.status in ('confirmed', 'boarded', 'no_show', 'driver_no_show', 'disputed'))
+    order by t.id for update;
   v_effects := private.deletion_effects(p_user_id, p_now);
   if exists (select 1 from private.running_trips(p_user_id)) then
     raise exception using errcode = 'PT409', message = 'invalid_state',
@@ -103,23 +130,28 @@ begin
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'seat_in_contest')::text, hint = 'errors.invalid_state';
   end if;
+  if private.deletion_marks_open(p_user_id) then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'mark_pending')::text, hint = 'errors.invalid_state';
+  end if;
   -- A seat still active on a trip that has arrived (the effects end only seats on trips not yet started): the ride that was taken
   -- is completed, one that was not is cancelled. Trips first, then seats, each in ascending order (03 §1.8).
-  perform 1 from public.trips as t where t.status = 'arrived' and t.id in (
-    select b.trip_id from public.bookings as b where b.passenger_id = p_user_id and b.status in ('confirmed', 'boarded')) order by t.id for update;
   for v_id in select b.id from public.bookings as b join public.trips as t on t.id = b.trip_id
     where b.passenger_id = p_user_id and b.status in ('confirmed', 'boarded') and t.status = 'arrived' order by b.id loop
     perform 1 from public.bookings as b where b.id = v_id for update;
     if (select b.status from public.bookings as b where b.id = v_id) = 'boarded' then
-      update public.bookings as b set status = 'completed', completed_at = p_now where b.id = v_id;
+      perform private.complete_booking(v_id, 'cron', p_now);
     else
       perform private.end_booking(v_id, 'cancelled_by_passenger', 'member_choice', null, false, p_now);
+      v_seats := v_seats + 1;
     end if;
   end loop;
   -- A contest keeps the mark it was opened on by a RESTRICT key, and the member's marks go with them: the contest stays for
   -- staff without it.
   update public.disputes as d set reliability_event_id = null
   where d.reliability_event_id in (select e.id from public.reliability_events as e where e.user_id = p_user_id);
+
+  v_effects := jsonb_set(v_effects, '{seats_cancelled}', to_jsonb((v_effects ->> 'seats_cancelled')::integer + v_seats));
 
   delete from private.idempotency_keys as k where k.user_id = p_user_id;
   delete from private.rate_limit_counters as c where c.subject = p_user_id::text;
