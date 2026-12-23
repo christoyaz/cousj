@@ -32,7 +32,10 @@ function row(id: number, extra: Record<string, unknown> = {}) {
   };
 }
 
-function setup(page: (args: Record<string, unknown>) => unknown) {
+function setup(
+  page: (args: Record<string, unknown>) => unknown,
+  queries = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const calls: Record<string, unknown>[] = [];
   const client = {
     rpc: (name: string, args: Record<string, unknown> = {}) => ({
@@ -60,7 +63,6 @@ function setup(page: (args: Record<string, unknown>) => unknown) {
   const router = createMemoryRouter([{ path: '/audit', element: <AuditPage /> }], {
     initialEntries: ['/audit'],
   });
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queries}>
       <I18nextProvider i18n={consoleI18n}>
@@ -156,6 +158,20 @@ describe('the audit log page', () => {
     expect(calls).toHaveLength(2);
     apply();
     await waitFor(() => expect(calls).toHaveLength(3));
+  });
+
+  it('reads anew on Apply after leaving the page and coming back', async () => {
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const visit = async () => {
+      const { calls } = setup(() => answer([]), queries);
+      await waitFor(() => expect(calls).toHaveLength(1));
+      fireEvent.change(field('action'), { target: { value: 'role.' } });
+      apply();
+      await waitFor(() => expect(calls).toHaveLength(2));
+    };
+    await visit();
+    cleanup();
+    await visit();
   });
 
   it('does not read again when the window gets the focus back', async () => {

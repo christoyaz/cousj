@@ -65,6 +65,9 @@ const EMPTY = { from: '', to: '', actor: '', action: '', entity: '', entityId: '
 type Fields = typeof EMPTY;
 type Problem = 'order' | 'tooLong' | 'entityId';
 
+let reads = 0;
+const nextRead = () => ++reads;
+
 const beirutToday = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Beirut' }).format(new Date());
 
@@ -105,11 +108,12 @@ export function AuditPage() {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const [fields, setFields] = useState<Fields>(EMPTY);
-  // Each Apply is a new read, even with the same filters.
-  const [{ filter, applied }, setRead] = useState<{ filter: AuditFilter; applied: number }>({
+  // Each Apply is a new read, even with the same filters; the number is never used again, since the cache outlives
+  // the page.
+  const [{ filter, applied }, setRead] = useState<{ filter: AuditFilter; applied: number }>(() => ({
     filter: {},
-    applied: 0,
-  });
+    applied: nextRead(),
+  }));
   const [problem, setProblem] = useState<Problem | null>(null);
   const [open, setOpen] = useState<AuditListRow | null>(null);
   // Only fills the staff filter: without it the page still reads the log.
@@ -128,7 +132,7 @@ export function AuditPage() {
     const found = problemOf(next);
     setProblem(found);
     if (found === null) {
-      setRead((read) => ({ filter: filterOf(next), applied: read.applied + 1 }));
+      setRead({ filter: filterOf(next), applied: nextRead() });
     }
   };
 
