@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(15);
+select plan(17);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -74,6 +74,10 @@ select pg_temp.log('MOD', 'moderation.warn', 'user', pg_temp.uid('U-UNR')) \g /d
 select pg_temp.log('ADM', 'role.grant', 'user', pg_temp.uid('U-UNR')) \g /dev/null
 select is(pg_temp.actions('ADM', pg_temp.uid('U-UNR'), 'user'), 'role.grant moderation.warn', 'an admin reads decisions and roles');
 select is(pg_temp.actions('MOD', pg_temp.uid('U-UNR'), 'user'), 'moderation.warn', 'role changes are an admin''s to read');
+select pg_temp.log('U-UNR', 'account.deletion_requested', 'user', pg_temp.uid('U-UNR')) \g /dev/null
+select is(pg_temp.actions('ADM', pg_temp.uid('U-UNR'), 'user'), 'account.deletion_requested role.grant moderation.warn',
+  'an admin reads a deletion request');
+select is(pg_temp.actions('MOD', pg_temp.uid('U-UNR'), 'user'), 'moderation.warn', 'a moderator does not');
 
 -- A decision that closed a report the reader filed: not theirs to learn, as admin_get_user withholds it.
 insert into public.reports (id, reporter_id, target_kind, target_user_id, category, source, evidence, status)

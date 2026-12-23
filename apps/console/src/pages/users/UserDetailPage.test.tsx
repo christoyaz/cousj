@@ -261,6 +261,7 @@ describe('UserDetailPage', () => {
       (call: Call): Answer => {
         const table: Record<string, (call: Call) => Answer> = {
           admin_get_user: () => ok(active),
+          admin_entity_audit: () => ok([]),
           admin_preview_sanction: () => ok(preview),
           ...over,
         };
@@ -316,6 +317,7 @@ describe('UserDetailPage', () => {
       });
       await screen.findByRole('heading', { level: 1, name: 'Maya 2' });
       expect(named(calls, 'admin_get_user')).toHaveLength(2);
+      await waitFor(() => expect(named(calls, 'admin_entity_audit')).toHaveLength(2));
     });
 
     it('lifts the standing suspension with the action id this read carries', async () => {

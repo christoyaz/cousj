@@ -88,8 +88,10 @@ function setup(
   read: Record<string, unknown>,
   resolve: (call: Call, n: number) => Answer | Promise<Answer> = () => refused('forbidden'),
   failRereads = false,
+  trail: (n: number) => Promise<Answer> = () => Promise.resolve(ok([])),
 ) {
   let reads = 0;
+  let trails = 0;
   const calls: Call[] = [];
   let current = read;
   let resolves = 0;
@@ -98,7 +100,7 @@ function setup(
       abortSignal: () => {
         calls.push({ name, args });
         // The page's audit trail (B20) is not this file's subject.
-        if (name === 'admin_entity_audit') return Promise.resolve(ok([]));
+        if (name === 'admin_entity_audit') return trail(trails++);
         if (name === 'admin_get_dispute')
           return Promise.resolve(
             failRereads && reads++ > 0 ? refused('internal_error', 500) : ok(current),
@@ -318,6 +320,21 @@ describe('the Decide panel', () => {
     );
     await new Promise((r) => setTimeout(r, 50));
     expect(reasonBox()).toHaveProperty('value', REASON);
+  });
+
+  it('says why a decision was refused while the audit trail is still being read again', async () => {
+    setup(
+      detail(),
+      () => refused('invalid_state', 409),
+      false,
+      (n) => (n === 0 ? Promise.resolve(ok([])) : new Promise<Answer>(() => {})),
+    );
+    await panel();
+    fireEvent.click(radio(label('uphold')));
+    fireEvent.click(decideButton('uphold'));
+    fireEvent.change(reasonBox(), { target: { value: REASON } });
+    fireEvent.click(confirm());
+    expect(await within(dialog()).findByRole('alert')).toBeTruthy();
   });
 
   it('does not read the contest again after a refusal that is not about its state', async () => {
