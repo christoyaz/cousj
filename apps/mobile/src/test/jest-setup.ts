@@ -35,3 +35,10 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     LocationManager: { requestPermissions: jest.fn() },
   };
 });
+
+// No font file loads in Jest: the brand headlines stay in the phone's font, as before the file has loaded
+// (theme/brand-font.ts). Its own test sets the other answers.
+jest.mock('expo-font', () => ({
+  ...jest.requireActual<typeof import('expo-font')>('expo-font'),
+  useFonts: jest.fn(() => [false, null]),
+}));
