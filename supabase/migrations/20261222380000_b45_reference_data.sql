@@ -278,6 +278,14 @@ begin
     perform private.invalid_input('body_md', 'text_1_to_100000');
   end if;
 
+  -- Only an approved text is published: the word "draft" in the title, or DRAFT in capitals in the body, refuses it.
+  if p_title ~* '\ydraft\y' then
+    perform private.invalid_input('title', 'draft');
+  end if;
+  if v_body ~ '\yDRAFT\y' then
+    perform private.invalid_input('body_md', 'draft');
+  end if;
+
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('legal_publish', 0));
   -- A text published after this call began (a scheduled one is later than the clock and does not count). The
   -- charter and the privacy notice count for each other: each decides whether the other clears anyone.
