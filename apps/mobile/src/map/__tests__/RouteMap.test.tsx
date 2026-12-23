@@ -2,7 +2,7 @@
 // route line on its white casing, the trip's campus and the markers, as symbol layers in 07 §6.4's order.
 import { tokens } from '@cousj/design-tokens';
 import { useState } from 'react';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../test/render';
 import type { MapLocationPorts } from '../map-location';
 import type { MapUrls } from '../map-style';
@@ -28,6 +28,22 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     GeoJSONSource: named('source:'),
     Layer: named('layer:'),
     LocationManager: { requestPermissions: jest.fn() },
+  };
+});
+jest.mock('../chip-render', () => {
+  const actual = jest.requireActual<typeof import('../chip-render')>('../chip-render');
+  return {
+    ...actual,
+    NATIVE_CHIPS: {
+      render: (spec: { runs: { text: string }[] }) =>
+        Promise.resolve({
+          uri: `file://chips/${spec.runs[0]?.text}.png`,
+          width: 34,
+          height: 34,
+          pixelRatio: 2,
+        }),
+      remove: () => Promise.resolve(),
+    },
   };
 });
 jest.mock('../../lib/supabase', () => ({
@@ -88,6 +104,28 @@ describe('RouteMap', () => {
       'stop',
       'mine',
     ]);
+  });
+
+  it('numbers the stops with images drawn on the phone, once they have arrived (07 §6.4)', async () => {
+    await renderWithI18n(
+      <RouteMap
+        urls={URLS}
+        locationPorts={NEVER_ASKED}
+        route={[KASLIK, CST]}
+        stops={[
+          { at: ZOUK, n: 1, mine: true },
+          { at: JDEIDEH, n: 2 },
+        ]}
+        campus={{ at: CST, code: 'CST' }}
+      />,
+    );
+    const icons = () => data('cousj-markers').features.map((f) => String(f.properties.icon));
+    await waitFor(() => expect(icons()[0]).toMatch(/^mk-stop-you-1@[\d.]+x[\d.]+$/));
+    expect(icons()[1]).toMatch(/^mk-stop-2@/);
+    const registered = screen
+      .getAllByTestId('maplibre-images', HIDDEN)
+      .flatMap((node) => Object.keys(node.props.images as object));
+    expect(registered).toEqual(expect.arrayContaining(icons()));
   });
 
   it('draws a route cut in pieces as one line per piece (JD1)', async () => {
