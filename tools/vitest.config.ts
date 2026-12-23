@@ -9,6 +9,7 @@ const ci = process.env['GITHUB_ACTIONS'] === 'true';
 
 export default defineConfig({
   test: {
+    setupFiles: ['./vitest.git-env.setup.ts'],
     exclude: [...configDefaults.exclude, '**/*.int.test.ts'],
     reporters: ci ? ['default', 'github-actions', 'junit'] : ['default'],
     outputFile: { junit: '../junit/tools.xml' },
