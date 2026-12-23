@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(61);
+select plan(63);
 set local search_path = "$user", public, extensions;
 
 alter table public.reports disable trigger user;
@@ -385,6 +385,48 @@ delete from public.moderation_actions where lifts_action_id is not null;
 delete from public.moderation_actions where id = 'a4000000-0000-4000-8000-000000000002';
 select is(pg_temp.trail_of('role.revoke'), 'true true true', 'also once the ban''s own row is gone');
 rollback to savepoint lifted;
+
+-- Which of another admin's searches by id stay listed: one for something that exists, never one for nothing.
+create function pg_temp.search(p_action text, p_filter jsonb, p_code text default 'MOD') returns void
+language sql volatile as $$
+  insert into private.audit_log (actor_id, actor_kind, action, entity, entity_id, diff)
+  select user_id, 'member', 'audit.view', 'audit_log', 'x',
+    jsonb_build_object('filter', p_filter || jsonb_build_object('action', p_action))
+  from tests.personas where code = p_code
+$$;
+savepoint searches;
+select pg_temp.search('by-user', jsonb_build_object('entity_id', (select user_id from tests.personas where code = 'U-DRV')));
+select pg_temp.search('by-booking', jsonb_build_object('entity_id', (select id from public.bookings limit 1)));
+select pg_temp.search('by-trip', jsonb_build_object('entity_id', (select id from public.trips limit 1)));
+insert into private.audit_log (actor_kind, action, entity, entity_id)
+values ('system', 'role.grant', 'other', '0f000000-0000-4000-8000-000000000001');
+select pg_temp.search('by-trail', '{"entity_id": "0f000000-0000-4000-8000-000000000001"}');
+select pg_temp.search('live-report', jsonb_build_object('entity', 'report', 'entity_id', id)) from public.reports limit 1;
+select pg_temp.search('live-report-bare', jsonb_build_object('entity_id', id)) from public.reports limit 1;
+select pg_temp.search('live-contest', jsonb_build_object('entity', 'dispute', 'entity_id', id)) from public.disputes limit 1;
+select pg_temp.search('live-contest-bare', jsonb_build_object('entity_id', id)) from public.disputes limit 1;
+select pg_temp.search('gone-report', '{"entity": "report", "entity_id": "0f000000-0000-4000-8000-000000000002"}');
+select pg_temp.search('gone-contest', '{"entity": "dispute", "entity_id": "0f000000-0000-4000-8000-000000000003"}');
+select pg_temp.search('nothing', '{"entity_id": "0f000000-0000-4000-8000-000000000004"}');
+-- A contest nobody opened leaves no trail of its own.
+select pg_temp.search('unseen-contest', jsonb_build_object('entity_id', id)) from public.disputes limit 1;
+select pg_temp.search('own-nothing', '{"entity_id": "0f000000-0000-4000-8000-000000000004"}', 'ADM');
+create function pg_temp.listed() returns text
+language sql volatile as $$
+  select string_agg(e #>> '{diff,filter,action}', ' ' order by e #>> '{diff,filter,action}')
+  from jsonb_array_elements(pg_temp.trail('{"action": "audit.view"}')) as e
+  where e #>> '{diff,filter,action}' ~ '^(by|live|gone|nothing|unseen|own)'
+$$;
+select is(pg_temp.listed(),
+  'by-booking by-trail by-trip by-user live-contest live-contest-bare live-report live-report-bare own-nothing unseen-contest',
+  'searches for what exists, and the reader''s own, are listed; those for nothing are not');
+update public.disputes set status = 'withdrawn', updated_at = now();
+update public.reports set status = 'dismissed', closed_at = now(), conversation_id = null;
+select private.job_retention_reliability(now() + interval '13 months');
+select private.job_retention_moderation(now() + interval '13 months');
+select is(pg_temp.listed(), 'by-booking by-trail by-trip by-user own-nothing',
+  'and once deleted, a search for the report or contest is gone too, seen or not');
+rollback to savepoint searches;
 
 -- 6. The nightly job runs the three steps.
 update public.disputes set status = 'withdrawn';
