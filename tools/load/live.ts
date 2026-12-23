@@ -7,8 +7,9 @@
 // Local only: it speaks to the database container of the local stack and to nothing else. Fictitious members only.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { read } from '../checks/lib/repo.ts';
+import { assertOutsideRepository, writePrivate } from './paths.ts';
 
 export const LOCAL_CONTAINER = 'supabase_db_cousj';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -103,10 +104,22 @@ values ('${uuidOf(ids.session)}', '${ids.trip}', '${driver}', 'live_location@v2'
 `;
 }
 
+/** The flag's old value, put back exactly as it was: only `true` or `false`, never a guess. */
+export function restoredFlag(saved: string): 'true' | 'false' {
+  if (saved === 'true' || saved === 'false') return saved;
+  throw new Error(
+    'undo: the saved flag value is not true or false; fix the file or set the flag by hand',
+  );
+}
+
 export function undoSql(planted: readonly { trip: string; session: string }[]): string {
+  if (planted.length === 0) throw new Error('undo: nothing to remove');
   const sessions = planted.map((p) => `'${uuidOf(p.session)}'`).join(', ');
   const trips = planted.map((p) => `'${uuidOf(p.trip)}'`).join(', ');
-  const topics = planted.map((p) => `'live:${uuidOf(p.session)}'`).join(', ');
+  const topics = planted
+    .flatMap((p) => [`live:${uuidOf(p.session)}`, `trip:${uuidOf(p.trip)}`])
+    .map((t) => `'${t}'`)
+    .join(', ');
   return `delete from realtime.messages where topic in (${topics});
 delete from public.live_sessions where id in (${sessions});
 delete from public.bookings where trip_id in (${trips});
@@ -146,6 +159,7 @@ interface LiveFile {
 }
 
 function plant(args: LiveArgs): void {
+  const liveFile = assertOutsideRepository(args.live, 'the sessions file');
   const rows = JSON.parse(readFileSync(args.tokens, 'utf8')) as { user: string; token: string }[];
   const demo = JSON.parse(read('supabase/seed/demo.json')) as { drivers: string[] };
   const members = rows.map((r) => ({
@@ -173,8 +187,9 @@ function plant(args: LiveArgs): void {
       riders: s.riders.map((r) => r.user),
     });
   }
+  // The ids are written first: a session planted without its file could not be undone.
+  writePrivate(liveFile, JSON.stringify(file));
   psql(`begin;\n${sql}commit;\n`);
-  writeFileSync(args.live, JSON.stringify(file), { mode: 0o600 });
   process.stdout.write(
     `live: ${String(sessions.length)} fictitious live sessions planted on the local database\n`,
   );
@@ -182,7 +197,7 @@ function plant(args: LiveArgs): void {
 
 function undo(args: LiveArgs): void {
   const file = JSON.parse(readFileSync(args.live, 'utf8')) as LiveFile;
-  const restore = file.flag === 'true' || file.flag === 'false' ? file.flag : 'true';
+  const restore = restoredFlag(file.flag);
   psql(
     `begin;\n${undoSql(file.sessions)}update public.app_settings set value = '${restore}'::jsonb where key = 'features.live_location';\ncommit;\n`,
   );

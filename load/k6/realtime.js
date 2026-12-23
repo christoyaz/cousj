@@ -1,7 +1,8 @@
 /* global __ENV, __VU, open -- the k6 runtime provides them */
 // The Realtime connections (design 01 §15.1, §15.2; 09 §4.13): signed-in fictitious members each hold a WebSocket to
 // the local stack's Realtime and join their own private `user:<uid>` topic, the one the app joins at start-up. It
-// measures the time to a joined topic (target: under 1 s) and counts a refused or lost join. Run it with
+// measures the time from the socket's open to the join's answer (target: under 1 s; the connect itself is `ws_connecting`)
+// and counts a refused, unanswered or lost join and a socket the server closes before the hold ends. Run it with
 // `node tools/load/run.ts --scenario realtime --tokens <file>` (ADR 0025), never by hand. LOCAL STACK ONLY: the
 // runner refuses every other target and this script refuses it again by itself.
 //   PROFILE=smoke  CONNECTIONS (default 50) sockets, 20 s.   PROFILE=peak  CONNECTIONS (default 500) sockets, ramp
@@ -45,6 +46,7 @@ const END_MS = (RAMP_S + HOLD_S) * 1000;
 const joinMs = new Trend('join_ms', true);
 const joined = new Counter('joined');
 const joinFailed = new Counter('join_failed');
+const closedEarly = new Counter('closed_early');
 const received = new Counter('frames_received');
 
 export const options = {
@@ -64,6 +66,7 @@ export const options = {
     // 01 §15.2: Realtime join under 1 s. A refused or lost join fails the run.
     join_ms: ['p(95)<1000'],
     join_failed: ['count==0'],
+    closed_early: ['count==0'],
   },
 };
 
@@ -87,6 +90,7 @@ export default function () {
   let sentAt = 0;
   let ref = 1;
   let settled = false;
+  let closing = false;
 
   socket.addEventListener('open', () => {
     sentAt = Date.now();
@@ -133,6 +137,16 @@ export default function () {
     }
   });
 
+  // A socket the server closes before the hold ends is a lost connection, and its unanswered join a failed one.
+  socket.addEventListener('close', () => {
+    if (closing) return;
+    closedEarly.add(1);
+    if (!settled) {
+      settled = true;
+      joinFailed.add(1);
+    }
+  });
+
   // The heartbeat the protocol asks of an idle socket (every 25 s).
   const beat = setInterval(() => {
     socket.send(
@@ -144,6 +158,11 @@ export default function () {
   setTimeout(() => {
     clearInterval(beat);
     check(settled, { 'the join was answered before the socket closed': (answered) => answered });
+    if (!settled) {
+      settled = true;
+      joinFailed.add(1);
+    }
+    closing = true;
     socket.close();
   }, remainingMs);
 }

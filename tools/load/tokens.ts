@@ -7,10 +7,10 @@
 // the PKCE code exchange (the same steps as tools/push/push-token.int.test.ts).
 import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { read, repoRoot } from '../checks/lib/repo.ts';
 import { PERSONA_PASSWORD } from '../keycloak/realm.ts';
+import { assertOutsideRepository, writePrivate } from './paths.ts';
 
 /** The environment the Supabase CLI runs with here: its anonymous telemetry stays off (CLAUDE.md: no vendor reports). */
 export function cliEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -109,7 +109,21 @@ export function viaLoopback(url: string): { url: string; host: string | null } {
   };
 }
 
+/** Every hop of the sign-in goes to the local machine: a persona's password is never posted anywhere else. */
+export function loopbackOnly(url: string): void {
+  let host: string;
+  try {
+    host = new URL(viaLoopback(url).url).hostname;
+  } catch {
+    throw new Error('the sign-in followed a link that is not a URL: it stays on the local stack');
+  }
+  if (host !== '127.0.0.1' && host !== 'localhost' && host !== '[::1]') {
+    throw new Error('the sign-in was sent to a host that is not local: refused');
+  }
+}
+
 async function hop(url: string, init: RequestInit = {}): Promise<Response> {
+  loopbackOnly(url);
   const target = viaLoopback(url);
   const headers = new Headers(init.headers);
   if (target.host !== null) headers.set('host', target.host);
@@ -154,17 +168,13 @@ async function signIn(api: string, key: string, username: string): Promise<strin
 
 async function main(): Promise<void> {
   const args = parseTokenArgs(process.argv.slice(2));
-  const out = resolve(args.out);
-  const rel = relative(repoRoot, out);
-  if (!rel.startsWith('..') && !isAbsolute(rel)) {
-    throw new Error('the token file must be outside the repository');
-  }
+  const out = assertOutsideRepository(args.out, 'the token file');
   const key = publishableKey();
   const rows: { user: string; token: string }[] = [];
   for (const user of personaNames(args.count)) {
     rows.push({ user, token: await signIn(args.api, key, user) });
   }
-  writeFileSync(out, tokenFileText(rows), { mode: 0o600 });
+  writePrivate(out, tokenFileText(rows));
   process.stdout.write(
     `tokens: ${String(rows.length)} fictitious members signed in on the local stack\n`,
   );

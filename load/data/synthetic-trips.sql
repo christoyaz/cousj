@@ -1,5 +1,5 @@
 -- B101 part 2: fictitious bulk data for query-plan checks on the LOCAL database only (design 01 §15.1: about 1,200
--- car trips a day). Run through tools/load/synthetic.ts, which feeds it to the local database container only.
+-- car trips a day). Run it by hand against the local database container only (docs/runbooks/load-test.md).
 -- psql variables: drivers (how many fictitious drivers), days (how many days ahead each drives one trip).
 -- Members are `Load Driver N` with `load-N@load.test` addresses and no sign-in; trips copy the geometry, stops and
 -- campus of the 11 scheduled trips the demo seed makes, moved to the morning peak (06:30 to 07:45, Beirut).

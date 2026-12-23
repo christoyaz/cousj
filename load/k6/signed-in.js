@@ -9,7 +9,7 @@
 // is the first thing a signed-in member does (one of the 10 to-campus corridors of the demo data) and the member
 // is the token the request number lands on, so the 60 searches in 10 minutes each member may make (08 §14.2) are
 // spread. An answer that is the server's rate limit is counted as `rate_limited` and is neither a failure nor a
-// timing: the run says how many there were, so a run that mostly hit the limit shows it.
+// timing (search_ms and rpc_ms leave them out): the run says how many there were, so a run that mostly hit the limit shows it.
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { SharedArray } from 'k6/data';
@@ -77,6 +77,8 @@ const PEAK = {
 const rateLimited = new Counter('rate_limited');
 const searchMs = new Trend('search_ms', true);
 const searchRows = new Trend('search_rows');
+// The other calls' time, kept apart from the searches and from the rate-limited answers (which are quick).
+const rpcMs = new Trend('rpc_ms', true);
 
 export const options = {
   scenarios: { signed_in: PROFILE === 'peak' ? PEAK : SMOKE },
@@ -85,7 +87,7 @@ export const options = {
     http_req_failed: ['rate<0.005'],
     checks: ['rate>0.995'],
     search_ms: ['p(95)<300'],
-    'http_req_duration{kind:rpc}': ['p(95)<500'],
+    rpc_ms: ['p(95)<500'],
   },
 };
 
@@ -136,7 +138,7 @@ export default function (data) {
         p_local_time: c.time,
       },
       member.token,
-      'rpc',
+      'search',
     );
     if (response.status === 200) {
       searchMs.add(response.timings.duration);
@@ -156,5 +158,6 @@ export default function (data) {
     rateLimited.add(1);
     return;
   }
+  if (name !== 'search_trips' && response.status === 200) rpcMs.add(response.timings.duration);
   check(response, { [`${name} answers 200`]: (r) => r.status === 200 });
 }

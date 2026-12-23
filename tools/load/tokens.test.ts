@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LOCAL_API,
   cliEnv,
+  loopbackOnly,
   parseTokenArgs,
   personaNames,
   tokenFileText,
@@ -78,5 +79,28 @@ describe('cliEnv', () => {
       DO_NOT_TRACK: '1',
       SUPABASE_TELEMETRY_DISABLED: '1',
     });
+  });
+});
+
+describe('loopbackOnly (review L3)', () => {
+  it('lets a loopback URL through and refuses any other host, so a persona password goes nowhere else', () => {
+    expect(() => {
+      loopbackOnly('http://127.0.0.1:8080/realms/x');
+    }).not.toThrow();
+    expect(() => {
+      loopbackOnly('http://localhost:54321/auth/v1/token');
+    }).not.toThrow();
+    for (const url of [
+      'https://idp.example.com/login',
+      'http://127.0.0.1.evil.example/login',
+      'http://evil.example/127.0.0.1',
+      'https://cousj-staging.duckdns.org/x',
+      'not a url',
+      '',
+    ]) {
+      expect(() => {
+        loopbackOnly(url);
+      }).toThrow(/local/);
+    }
   });
 });

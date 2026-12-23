@@ -375,3 +375,58 @@ describe('the live-location scenario (B101 part 2)', () => {
     expect(args.slice(-3)).toEqual(['run', '--no-usage-report', '/scripts/live.js']);
   });
 });
+
+describe('numbers are read as typed, not as converted (review L7)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  it.each(['1e3', '0x10', ' 5', '+5', '05x', '1_0'])('refuses --connections %j', (bad) => {
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'http://127.0.0.1:54321',
+          '--scenario',
+          'realtime',
+          '--tokens',
+          '/tmp/t.json',
+          '--connections',
+          bad,
+        ]),
+        env,
+      ),
+    ).toThrow(/connections/);
+  });
+  it.each(['1e3', '0x10', ' 5', '+5', '05x'])('refuses --rate %j', (bad) => {
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'http://127.0.0.1:54321',
+          '--scenario',
+          'live',
+          '--tokens',
+          '/tmp/t.json',
+          '--live',
+          '/tmp/l.json',
+          '--rate',
+          bad,
+        ]),
+        env,
+      ),
+    ).toThrow(/rate/);
+  });
+  it('keeps a file inside the repository whose name starts with two dots out as well (review L1)', () => {
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'http://127.0.0.1:54321',
+          '--scenario',
+          'signed-in',
+          '--tokens',
+          `${repoRoot}..t.json`,
+        ]),
+        env,
+      ),
+    ).toThrow(/outside the repository/);
+  });
+});

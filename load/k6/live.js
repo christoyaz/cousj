@@ -11,7 +11,7 @@
 // sending more often than the app does, which loads Realtime by messages, not by topics (the evidence says so).
 import { WebSocket } from 'k6/websockets';
 import { SharedArray } from 'k6/data';
-import { Counter, Trend } from 'k6/metrics';
+import { Counter, Rate, Trend } from 'k6/metrics';
 import exec from 'k6/execution';
 import { sleep } from 'k6';
 
@@ -46,11 +46,16 @@ for (const s of planted) {
 const DURATION_S = PROFILE === 'peak' ? 120 : 20;
 const SETTLE_MS = 4000; // everyone joins before the first position goes out
 const SEND_EVERY_MS = Math.max(1, Math.round((1000 * planted.length) / POS_RATE));
+const EXPECTED_PER_RIDER = Math.floor((0.9 * (DURATION_S * 1000 - SETTLE_MS)) / SEND_EVERY_MS);
 
 const sent = new Counter('pos_sent');
 const received = new Counter('pos_received');
 const missed = new Counter('pos_missed');
 const joinFailed = new Counter('join_failed');
+const joinedOk = new Counter('joined_ok');
+// One value per rider: did it receive at least 90 % of the positions its driver should have sent? A rider whose
+// deliveries stopped, or that never joined, counts as no (a gap-counter alone cannot see a lost tail).
+const riderComplete = new Rate('rider_complete');
 const deliveryMs = new Trend('delivery_ms', true);
 const refused = new Counter('realtime_refusals');
 
@@ -64,8 +69,11 @@ export const options = {
     },
   },
   thresholds: {
-    // Every join answered, no position missing in a rider's numbering, delivery under a second (01 §15.2).
+    // Every member joined, every rider received its share, none missing in a rider's numbering, delivery under a
+    // second (01 §15.2).
     join_failed: ['count==0'],
+    joined_ok: [`count==${members.length}`],
+    rider_complete: ['rate==1'],
     pos_missed: ['count==0'],
     delivery_ms: ['p(95)<1000'],
   },
@@ -82,6 +90,8 @@ export default function () {
   let seq = 0;
   let last = -1;
   let timer = null;
+  let got = 0;
+  let closing = false;
   let unusual = 0;
 
   socket.addEventListener('open', () => {
@@ -160,16 +170,22 @@ export default function () {
       if (message.ref === '1') joinFailed.add(1);
       return;
     }
+    if (message.event === 'phx_reply' && message.topic === topic && message.ref === '1')
+      joinedOk.add(1);
     if (message.topic !== topic || message.event !== 'broadcast' || me.driver) return;
     const body = message.payload;
     if (!body || body.event !== 'pos') return;
     received.add(1);
+    got += 1;
     deliveryMs.add(Date.now() - body.payload.ts);
     if (last >= 0 && body.payload.seq > last + 1) missed.add(body.payload.seq - last - 1);
     last = body.payload.seq;
   });
 
   socket.addEventListener('error', () => joinFailed.add(1));
+  socket.addEventListener('close', () => {
+    if (!closing) joinFailed.add(1); // closed by the server before the end of the run
+  });
 
   const heartbeat = setInterval(() => {
     socket.send(
@@ -181,6 +197,8 @@ export default function () {
   setTimeout(() => {
     if (timer !== null) clearInterval(timer);
     clearInterval(heartbeat);
+    if (!me.driver) riderComplete.add(got >= EXPECTED_PER_RIDER);
+    closing = true;
     socket.close();
   }, DURATION_S * 1000);
   sleep(0); // the socket's own timers keep the iteration open until it closes

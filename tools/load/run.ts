@@ -8,8 +8,8 @@
 //   peak   design 01 §15.1: about 10 requests a second, a burst of 100; on the local stack only with --full, and
 //          against staging only with --staging --full (and Christo knowing of the run first).
 import { execFileSync } from 'node:child_process';
-import { isAbsolute, relative, resolve } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
+import { assertOutsideRepository } from './paths.ts';
 import { checkTarget } from './target-guard.ts';
 
 /** k6 2.4.0 by the digest of its multi-architecture index (ADR 0025). */
@@ -128,11 +128,7 @@ export function beirutTomorrow(now: Date): string {
 }
 
 function outsideRepository(path: string, what: string): string {
-  const absolute = resolve(path);
-  const rel = relative(repoRoot, absolute);
-  if (!rel.startsWith('..') && !isAbsolute(rel))
-    throw new Error(`${what} must be outside the repository`);
-  return absolute;
+  return assertOutsideRepository(path, what);
 }
 
 /** Every refusal, before Docker starts. */
@@ -167,11 +163,9 @@ export function plan(options: Options, env: Record<string, string | undefined>):
   }
   let connections: number | null = null;
   if (options.scenario === 'realtime') {
-    connections =
-      options.connections === null
-        ? DEFAULT_CONNECTIONS[options.profile]
-        : Number(options.connections);
-    if (!/^\d+$/.test(String(connections)) || connections < 1 || connections > MAX_CONNECTIONS) {
+    const typed = options.connections ?? String(DEFAULT_CONNECTIONS[options.profile]);
+    connections = /^[1-9]\d{0,5}$/.test(typed) ? Number(typed) : 0;
+    if (connections < 1 || connections > MAX_CONNECTIONS) {
       throw new Error(`--connections is a whole number from 1 to ${String(MAX_CONNECTIONS)}`);
     }
   } else if (options.connections !== null) {
@@ -183,8 +177,9 @@ export function plan(options: Options, env: Record<string, string | undefined>):
     if (options.live === null)
       throw new Error('--live <file> is required for the live scenario (node tools/load/live.ts)');
     live = outsideRepository(options.live, 'the sessions file');
-    rate = options.rate === null ? DEFAULT_RATE[options.profile] : Number(options.rate);
-    if (!/^\d+$/.test(String(rate)) || rate < 1 || rate > MAX_RATE) {
+    const typed = options.rate ?? String(DEFAULT_RATE[options.profile]);
+    rate = /^[1-9]\d{0,5}$/.test(typed) ? Number(typed) : 0;
+    if (rate < 1 || rate > MAX_RATE) {
       throw new Error(`--rate is a whole number from 1 to ${String(MAX_RATE)}`);
     }
   } else if (options.live !== null) {

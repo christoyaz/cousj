@@ -1,4 +1,4 @@
--- B101 part 2: the write path of a booked ride, as pgbench runs it on the LOCAL database (see tools/load/write-path.ts):
+-- B101 part 2: the write path of a booked ride, as pgbench runs it on the LOCAL database (docs/runbooks/load-test.md):
 -- the driver accepts a pending request, then the two members swap three chat messages and each reads the thread and
 -- the conversation list. Each member calls as the `authenticated` role with their own claims, as PostgREST does.
 select w.request_id as req, w.quote_id as q, w.driver_id as drv, w.passenger_id as pax, w.trip_id as trip

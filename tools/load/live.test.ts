@@ -8,6 +8,7 @@ import {
   LOCAL_CONTAINER,
   allocate,
   parseLiveArgs,
+  restoredFlag,
   plantSql,
   undoSql,
   uuidOf,
@@ -82,7 +83,18 @@ describe('the SQL', () => {
     const sql = undoSql([{ trip: U(900), session: U(901) }]);
     expect(sql).toContain(`delete from public.live_sessions where id in ('${U(901)}')`);
     expect(sql).toContain(`delete from public.trips where id in ('${U(900)}')`);
-    expect(sql).toContain(`topic in ('live:${U(901)}')`);
+    expect(sql).toContain(`topic in ('live:${U(901)}', 'trip:${U(900)}')`);
+  });
+  it('also removes the roster rows the seats leave on the trip topics, and refuses nothing to remove', () => {
+    const sql = undoSql([{ trip: U(900), session: U(901) }]);
+    expect(sql).toContain(`'trip:${U(900)}'`);
+    expect(() => undoSql([])).toThrow(/nothing/);
+  });
+  it('restores only a flag value it knows, and refuses any other', () => {
+    expect(restoredFlag('true')).toBe('true');
+    expect(restoredFlag('false')).toBe('false');
+    for (const odd of ['', 'null', "true'; --", 'TRUE'])
+      expect(() => restoredFlag(odd)).toThrow(/flag/);
   });
   it('accepts a uuid and nothing else into SQL', () => {
     expect(uuidOf(U(5))).toBe(U(5));
