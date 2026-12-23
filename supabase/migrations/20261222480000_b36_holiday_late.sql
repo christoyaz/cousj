@@ -1,7 +1,8 @@
 -- B36 follow-up (design 03 §4.2 cancel_trip "Validation", remove_passenger "the late rule of cancel_trip", §3.2;
 -- T-CAMP-4): a driver's cancel with the reason `holiday` on a holiday of the trip's campus is never late, so it needs
 -- no ack and writes no mark. B36 left this for private.is_holiday (B23b), which exists now. The two functions below
--- are 20261216001000's, with that one condition added; their privileges and comments stay.
+-- are 20261216001000's, with that one condition added; their privileges and comments stay. remove_passenger on a
+-- trip in progress keeps the late rule.
 
 -- True only for the reason `holiday` on the Beirut date of a departure that is a holiday for that campus (the
 -- campus's own row or an all-campus one). A null reason is false, never null.
@@ -149,7 +150,9 @@ begin
   end if;
 
   v_late := private.driver_cancel_is_late(v_trip.departure_at, private.booking_rule(v, 'cancel.driver_late_before'), v_now)
-    and not private.holiday_exempt(p_reason_code, v_trip.departure_at, v_trip.campus_id);
+    -- A driver already on the way gets no exemption: only a trip not yet started, as cancel_trip.
+    and not (v_trip.status <> 'in_progress'
+      and private.holiday_exempt(p_reason_code, v_trip.departure_at, v_trip.campus_id));
   perform private.check_driver_reason(p_reason_code, p_reason_text, false);
   if v_late and not coalesce(p_ack_late, false) then
     perform private.late_not_acknowledged();
