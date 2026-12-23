@@ -2,8 +2,8 @@
 // asked (the find session) once, through useSearchTrips: one search_trips call, read again only by Try again
 // (05 §10). The rows stay in the server's order; each is kept in the find session, so the trip (M26) and its
 // driver's card (M35) open from the row by the trip id. The window shown is the server's time fit, the asked time
-// ± 30 min (03 §4.4). With no search (the app restarted on this page) it goes back to M22. Not built here, waiting:
-// the map and its three-height sheet (B14b, B27), and Post my request (M24, B32): the bar is not drawn until then.
+// ± 30 min (03 §4.4). With no search (the app restarted on this page) it goes back to M22. The map behind the
+// three-height sheet is built (B14b, B27). Not built here, waiting: Post my request (M24, B32): the bar is not drawn until then.
 import type { SearchTrip } from '@cousj/api-client';
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -37,6 +37,7 @@ function Results({ search }: { search: FindSearch }) {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const [sheetHeight, setSheetHeight] = useState(0);
   const { query, retry } = useSearchTrips(search.query);
 
   useEffect(() => {
@@ -75,26 +76,25 @@ function Results({ search }: { search: FindSearch }) {
       <FindTopBar onBack={() => router.back()} />
       {map === null ? null : (
         <View style={{ flex: 1 }}>
-          <TripRouteMap data={map} />
+          <TripRouteMap data={map} sheetHeight={sheetHeight} />
         </View>
       )}
-      <View style={{ flex: 1 }}>
-        <SearchResultsScreen
-          campus={search.campus}
-          direction={search.query.direction}
-          timeWindow={{
-            from: new Date(asked.getTime() - FIT_MS),
-            to: new Date(asked.getTime() + FIT_MS),
-          }}
-          state={state}
-          onOpenTrip={(tripId) => router.push({ pathname: '/trip/[tripId]', params: { tripId } })}
-          onOpenDriver={(tripId) =>
-            router.push({ pathname: '/trip/[tripId]', params: { tripId, show: 'driver' } })
-          }
-          onRetry={retry}
-          onHelp={() => router.push('/help')}
-        />
-      </View>
+      <SearchResultsScreen
+        campus={search.campus}
+        direction={search.query.direction}
+        timeWindow={{
+          from: new Date(asked.getTime() - FIT_MS),
+          to: new Date(asked.getTime() + FIT_MS),
+        }}
+        state={state}
+        onOpenTrip={(tripId) => router.push({ pathname: '/trip/[tripId]', params: { tripId } })}
+        onOpenDriver={(tripId) =>
+          router.push({ pathname: '/trip/[tripId]', params: { tripId, show: 'driver' } })
+        }
+        onRetry={retry}
+        onHelp={() => router.push('/help')}
+        onSheetHeight={setSheetHeight}
+      />
     </View>
   );
 }
