@@ -52,7 +52,7 @@ select is((select array_agg(k order by k) from p1, jsonb_object_keys(v) as k),
   array['arrived_at', 'boarding_at', 'campus', 'co_riders', 'departure_at', 'direction', 'driver', 'driver_started_at',
     'edit_seq', 'id',
     'is_full', 'latest_arrival_at', 'my_booking', 'notes', 'relation', 'route', 'route_version', 'seats_left',
-    'started_at', 'status', 'stops'],
+    'series_weekdays', 'started_at', 'status', 'stops'],
   'the passenger''s keys and nothing more: the trip-day clock marks (B38) and driver_started_at (B38a), no request, ends, request count, route status, badge, e-mail or faculty');
 select is((select row(v ->> 'id', v ->> 'status', v ->> 'direction', v #>> '{campus,short_name}', v ->> 'seats_left',
     v ->> 'edit_seq', v ->> 'route_version', v ->> 'is_full')::text from p1),
