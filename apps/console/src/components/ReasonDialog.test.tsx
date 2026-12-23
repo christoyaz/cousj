@@ -51,6 +51,16 @@ describe('ReasonDialog', () => {
     expect(screen.getByRole('dialog', { name: TITLE })).toBeTruthy();
   });
 
+  it('says what the reason must leave out, as the reason box description (08 §13.4)', () => {
+    open();
+    const described = (reasonBox().getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+    expect(described).toContain(
+      'Leave out e-mails, phone numbers and coordinates. Write dates as 2026-12-23.',
+    );
+  });
+
   it('keeps Confirm disabled until the trimmed reason has 10 characters', () => {
     open();
     fireEvent.change(reasonBox(), { target: { value: '   123456789   ' } });

@@ -91,6 +91,7 @@ describe('parseAdminCampuses', () => {
     ['an alias that is not text', { ...campus, ...counts, aliases: [1] }],
     ['a code that is not text', { ...campus, ...counts, code: 3 }],
     ['a sort that is not a whole number', { ...campus, ...counts, sort: 'first' }],
+    ['a sort with a fraction', { ...campus, ...counts, sort: 1.5 }],
     ['an active_gates count that is text', { ...campus, ...counts, active_gates: '2' }],
     ['a geofence that is missing', { ...campus, ...counts, geofence: undefined }],
   ])('is null for %s', (_name, row) => {
