@@ -65,7 +65,8 @@
     "db:ready": "node tools/db/ready-to-land.ts",
     "realm:gen": "node tools/keycloak/realm.ts",
     "idp:test": "pnpm --filter @cousj/tools exec vitest run --config vitest.idp.config.ts",
-    "int:test": "pnpm --filter @cousj/tools exec vitest run --config vitest.int.config.ts"
+    "int:test": "pnpm --filter @cousj/tools exec vitest run --config vitest.int.config.ts",
+    "waf:test": "pnpm --filter @cousj/tools exec vitest run --config vitest.waf.config.ts"
   },
   "devDependencies": {
     "@cousj/config": "workspace:*",

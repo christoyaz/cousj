@@ -1,0 +1,216 @@
+// The WAF lane, local (design 08 §25.4; B50a part 1): infra/waf's test WAF (Caddy with Coraza and the OWASP Core
+// Rule Set) in front of the real edge configuration (infra/caddy/Caddyfile.tmpl), with a stand-in for the API
+// behind it that answers every call and echoes the client address it was given. Run with `pnpm waf:test`
+// (Docker). The hostnames are fictitious and travel in the Host header; only loopback ports are published.
+import { execFileSync } from 'node:child_process';
+import { request } from 'node:http';
+import { createClient, getMyAccountState } from '@cousj/api-client';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ATTACK, CALLS, EXPORT_TOKEN, FAKE_TOKEN, PIN_LAT, PIN_LNG, type Call } from './corpus.ts';
+
+const COMPOSE = ['compose', '-f', 'infra/waf/docker-compose.waf.yml', '--profile', 'waf'];
+const ROOT = new URL('../..', import.meta.url).pathname;
+const WAF_PORT = 18080;
+const BLOCK_PAGE_PORT = 18081;
+
+function docker(args: string[], env: Record<string, string> = {}): string {
+  return execFileSync('docker', [...COMPOSE, ...args], {
+    cwd: ROOT,
+    env: { ...process.env, ...env },
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 64 * 1024 * 1024,
+  });
+}
+
+function up(mode: 'DetectionOnly' | 'On'): void {
+  docker(['up', '-d', '--build', '--force-recreate', '--wait'], { WAF_ENGINE_MODE: mode });
+}
+
+interface Answer {
+  status: number;
+  type: string;
+  body: string;
+}
+
+function send(call: Call, port = WAF_PORT): Promise<Answer> {
+  return new Promise((resolve, reject) => {
+    const headers: Record<string, string> = {
+      host: `${call.host}.waf.test`,
+      'user-agent': 'okhttp/4.12.0',
+      accept: 'application/json',
+      ...call.headers,
+    };
+    if (call.body !== undefined) headers['content-length'] = String(Buffer.byteLength(call.body));
+    const req = request(
+      { host: '127.0.0.1', port, method: call.method, path: call.path, headers },
+      (res) => {
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => (body += chunk));
+        res.on('end', () => {
+          resolve({ status: res.statusCode ?? 0, type: res.headers['content-type'] ?? '', body });
+        });
+      },
+    );
+    req.on('error', reject);
+    req.end(call.body);
+  });
+}
+
+/** The CRS rule ids the WAF's audit log names, the scoring rules (949, 959, 980) aside. */
+function matchedRules(): string[] {
+  const ids = [...docker(['logs', '--no-log-prefix', 'waf']).matchAll(/\[id \\?"(\d+)\\?"\]/g)];
+  return [...new Set(ids.map((m) => m[1] ?? ''))].filter((id) => !/^(949|959|980)/.test(id)).sort();
+}
+
+function allLogs(): string {
+  const access = docker(['exec', '-T', 'edge', 'sh', '-c', 'cat /data/logs/access.log']);
+  return `${docker(['logs', 'waf', 'edge'])}\n${access}`;
+}
+
+/** The app's own client, its requests sent to `port` with the API's host name. */
+function appClient(port: number, path?: string) {
+  return createClient('http://api.waf.test', 'sb_publishable_fictitious', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        const answer = await send(
+          {
+            name: 'client',
+            host: 'api',
+            method: init?.method ?? 'GET',
+            path: path ?? `${url.pathname}${url.search}`,
+            headers: Object.fromEntries(new Headers(init?.headers)),
+            ...(typeof init?.body === 'string' ? { body: init.body } : {}),
+          },
+          port,
+        );
+        return new Response(answer.body, {
+          status: answer.status,
+          headers: { 'content-type': answer.type },
+        });
+      },
+    },
+  });
+}
+
+afterAll(() => {
+  docker(['down', '--volumes', '--remove-orphans']);
+});
+
+describe('detection mode (the lane’s default)', () => {
+  beforeAll(() => {
+    up('DetectionOnly');
+  });
+
+  it('passes every normal call, and no rule matches one', async () => {
+    for (const call of CALLS) {
+      expect((await send(call)).status, call.name).toBeLessThan(300);
+    }
+    expect(matchedRules()).toEqual([]);
+  });
+
+  it('keeps tokens and coordinates out of every log (PT-LOG-01)', () => {
+    const logs = allLogs();
+    for (const secret of [FAKE_TOKEN, EXPORT_TOKEN, String(PIN_LAT), String(PIN_LNG)]) {
+      expect(logs).not.toContain(secret);
+    }
+  });
+
+  it('logs an injection it lets through', async () => {
+    expect((await send(ATTACK)).status).toBe(200);
+    expect(matchedRules()).toContain('942100');
+  });
+});
+
+describe('blocking mode', () => {
+  beforeAll(() => {
+    up('On');
+  });
+
+  it('still passes every normal call (PT-WAF-02, the shapes)', async () => {
+    for (const call of CALLS) {
+      expect((await send(call)).status, call.name).toBeLessThan(300);
+    }
+  });
+
+  it('blocks an injection with a JSON 403 and a support ID, which the client reads (PT-WAF-06)', async () => {
+    const answer = await send(ATTACK);
+    expect(answer.status).toBe(403);
+    expect(answer.type).toContain('application/json');
+    const block = JSON.parse(answer.body) as { code: string; support_id: string };
+    expect(block.code).toBe('edge_blocked');
+    expect(block.support_id).toMatch(/^[A-Za-z0-9-]{1,64}$/);
+
+    const client = appClient(WAF_PORT, ATTACK.path);
+    const read = await getMyAccountState(client, AbortSignal.timeout(10_000));
+    expect(read.error?.code).toBe('edge_blocked');
+  });
+
+  it('is read as edge_blocked from an F5-style page sent at 200 (PT-WAF-06)', async () => {
+    const read = await getMyAccountState(appClient(BLOCK_PAGE_PORT), AbortSignal.timeout(10_000));
+    expect(read.error).toMatchObject({
+      code: 'edge_blocked',
+      params: { supportId: '1234567890123456789' },
+    });
+  });
+
+  it('refuses a JSON body above 64 KiB with 413', async () => {
+    const big = await send({
+      name: 'oversized',
+      host: 'api',
+      method: 'POST',
+      path: '/rest/v1/rpc/send_message',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ p_body: 'a'.repeat(66_000) }),
+    });
+    expect(big.status).toBe(413);
+  });
+});
+
+describe('the client address through the WAF (PT-WAF-03)', () => {
+  beforeAll(() => {
+    up('On');
+  });
+
+  // busybox wget from one of the two client containers: the status line, then the body.
+  function from(client: 'client-a' | 'client-b', path: string, forged?: string): string {
+    const headers = ['--header', 'Host: api.waf.test'];
+    if (forged !== undefined) {
+      headers.push('--header', `X-Forwarded-For: ${forged}`);
+      headers.push('--header', `Sb-Forwarded-For: ${forged}`);
+    }
+    return docker([
+      'exec',
+      '-T',
+      client,
+      'sh',
+      '-c',
+      'wget -S -q -O - "$@" 2>&1 || true',
+      'wget',
+      ...headers,
+      `http://waf:8080${path}`,
+    ]);
+  }
+
+  const address = (client: string) => docker(['exec', '-T', client, 'hostname', '-i']).trim();
+
+  it('gives the API the client’s own address, whatever the client claims', () => {
+    for (const client of ['client-a', 'client-b'] as const) {
+      const answer = from(client, '/rest/v1/rpc/echo', '203.0.113.9');
+      expect(answer).toContain(`"sb_forwarded_for":"${address(client)}"`);
+      expect(answer).not.toContain('203.0.113.9');
+    }
+  });
+
+  it('counts each client apart, and a forged address buys no new count', () => {
+    let last = '';
+    for (let i = 0; i < 25; i += 1) {
+      last = from('client-a', '/auth/v1/settings', `198.51.100.${String(i + 1)}`);
+    }
+    expect(last).toContain('429');
+    expect(from('client-b', '/auth/v1/settings')).toContain('200 OK');
+  });
+});
