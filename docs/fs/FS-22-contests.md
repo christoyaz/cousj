@@ -99,7 +99,8 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 | `not_found` | Unknown contest, or the caller is a party to it (read) |
 | `self_action_forbidden` | Deciding a contest one is a party to |
 | `invalid_state` | Already decided or withdrawn |
-| `invalid_input` | Decision, booking state or marks that do not fit the subject; missing reason |
+| `invalid_input` | Decision, booking state or marks that do not fit the subject |
+| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text |
 
 No rate limit applies. Decisions are idempotent on a client request id.
 

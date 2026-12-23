@@ -91,5 +91,6 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 | `last_active_campus`, `campus_in_use` | Closing is not allowed (with counts) |
 | `gate_too_far` | A gate more than 1000 m away |
 | `not_found` | Unknown campus or place |
+| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text |
 
 <!-- /hand:errors -->

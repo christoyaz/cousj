@@ -83,5 +83,6 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 | `version_conflict` | Someone else saved first |
 | `invalid_input` | A value outside its schema or rule, or `no_change` |
 | `not_found` | Unknown key |
+| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text |
 
 <!-- /hand:errors -->

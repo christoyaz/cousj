@@ -111,8 +111,9 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 | `involved_party` | The staff member reported or rode with the member recently |
 | `self_action_forbidden` | A sanction on oneself |
 | `invalid_state` | The report or account is not in a state that allows the action |
-| `invalid_input` | Bad filter, reason, message or report list |
+| `invalid_input` | Bad filter, message or report list |
 | `not_found` | Unknown report, or the caller is a party to it |
+| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text |
 
 No rate limit applies. Sanctions are idempotent on a client request id.
 

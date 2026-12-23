@@ -56,18 +56,18 @@ Edge Functions on main:
 
 As main configures it. The design's full matrix is [01 §4](../design/01-architecture.md).
 
-| From → to                                      | Transport            | Authentication                       | Data                                     |
-| ---------------------------------------------- | -------------------- | ------------------------------------ | ---------------------------------------- |
-| App (system browser) → identity provider       | HTTPS                | The member's credentials             | Sign-in only (PKCE code flow)            |
-| Auth → identity provider                       | HTTPS                | Client ID and secret                 | Code for tokens                          |
-| App, console → `api.*` (Caddy → gateway)       | HTTPS, WSS           | Publishable key and the user's token | All app data                             |
-| App → `tiles.*`                                | HTTPS                | None                                 | Public map files                         |
-| Database → Edge Functions (`pg_net`)           | HTTP inside the host | HMAC-signed `x-internal-auth` header | Wake-up calls                            |
-| Edge Functions → REST (`svc` schema)           | HTTP inside the host | Server secret key                    | Outbox, quotes, health                   |
-| `notify-dispatch`, `push-receipts` → Expo push | HTTPS                | Expo access token                    | Push token, notification text and target |
-| App → Waze or Google Maps                      | On-device link       | None                                 | The trip's stops, on the user's tap      |
-| GitHub Actions → staging host                  | SSH                  | A key that can run only `deploy.sh`  | A commit id; map files                   |
-| `uptime-probe` → public hosts                  | HTTPS                | Token for `ops-health`               | Status only                              |
+| From → to                                      | Transport            | Authentication                       | Data                                                                           |
+| ---------------------------------------------- | -------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
+| App (system browser) → identity provider       | HTTPS                | The member's credentials             | Sign-in only (PKCE code flow)                                                  |
+| Auth → identity provider                       | HTTPS                | Client ID and secret                 | Code for tokens                                                                |
+| App, console → `api.*` (Caddy → gateway)       | HTTPS, WSS           | Publishable key and the user's token | All app data                                                                   |
+| App → `tiles.*`                                | HTTPS                | None                                 | Public map files                                                               |
+| Database → Edge Functions (`pg_net`)           | HTTP inside the host | HMAC-signed `x-internal-auth` header | Wake-up calls                                                                  |
+| Edge Functions → REST (`svc` schema)           | HTTP inside the host | Server secret key                    | Outbox, quotes, health                                                         |
+| `notify-dispatch`, `push-receipts` → Expo push | HTTPS                | Expo access token                    | Push token, notification text and target; for `push-receipts`, ticket ids only |
+| App → Waze or Google Maps                      | On-device link       | None                                 | The trip's stops, on the user's tap                                            |
+| GitHub Actions → staging host                  | SSH                  | A key that can run only `deploy.sh`  | A commit id; map files                                                         |
+| `uptime-probe` → public hosts                  | HTTPS                | Token for `ops-health`               | Status only                                                                    |
 
 Local development uses plain HTTP on the developer's machine and network. Only the development build allows it, and `tools/checks/cleartext-guard.ts` checks the staging and production configurations.
 
