@@ -54,7 +54,6 @@ rollback to savepoint points;
 
 -- 2. Saved route calculations, a day.
 savepoint quotes;
-update private.route_quotes set created_at = created_at where false;
 create temp table q_ as select count(*)::int as n, max(created_at) as newest, min(created_at) as oldest
   from private.route_quotes;
 select ok((select n from q_) > 0, 'the fixtures have saved calculations');
@@ -67,27 +66,28 @@ rollback to savepoint quotes;
 -- 3. Cached routes: unpinned and unused for 30 days.
 savepoint cache;
 insert into private.route_cache (key, route_line, distance_m, duration_s, legs, source, pinned, last_used_at)
-select k.key, t.route_line, 1, 1, '[]', 'osrm', k.pinned, now() - k.age
+select repeat(k.key, 64), t.route_line, 1, 1, '[]', 'osrm', k.pinned, now() - k.age
 from public.trips as t,
-  (values ('old', false, interval '31 days'), ('pinned', true, interval '31 days'), ('used', false, interval '1 day'))
+  (values ('a', false, interval '31 days'), ('b', true, interval '31 days'), ('c', false, interval '1 day'))
     as k(key, pinned, age)
 where t.id = pg_temp.t1();
 select private.job_retention_locations(now());
-select is((select string_agg(key, ',' order by key) from private.route_cache where key in ('old', 'pinned', 'used')),
-  'pinned,used', 'only the unpinned, unused route goes');
+select is((select string_agg(left(key, 1), ',' order by key) from private.route_cache
+  where key in (repeat('a', 64), repeat('b', 64), repeat('c', 64))), 'b,c', 'only the unpinned, unused route goes');
 rollback to savepoint cache;
 
 -- 4. Passenger requests, 7 days after they were needed; one an open invite still hangs on waits.
+create temp table p_ as select p.id, p.needed_at from public.passenger_requests as p
+order by p.needed_at desc limit 1;
 savepoint passengers;
-create temp table p_ as select id, needed_at from public.passenger_requests order by needed_at desc limit 1;
-update public.ride_requests set status = 'declined' where passenger_request_id = (select id from p_);
 select private.job_retention_locations((select needed_at from p_) + interval '167 hours');
 select ok(exists (select 1 from public.passenger_requests where id = (select id from p_)), 'kept for 7 days');
 select private.job_retention_locations((select needed_at from p_) + interval '169 hours');
 select ok(not exists (select 1 from public.passenger_requests where id = (select id from p_)), 'then deleted');
 rollback to savepoint passengers;
 savepoint invite;
-update public.ride_requests set status = 'pending' where passenger_request_id = (select id from p_);
+update public.ride_requests set kind = 'invite', status = 'pending', passenger_request_id = (select id from p_)
+where id = (select id from public.ride_requests where booking_id is null order by id limit 1);
 select lives_ok($$ select private.job_retention_locations((select needed_at from p_) + interval '169 hours') $$,
   'a pending invite does not fail the step');
 select ok(exists (select 1 from public.passenger_requests where id = (select id from p_)), 'and keeps its request');
@@ -108,18 +108,28 @@ select ok(not exists (select 1 from public.trip_series where id = 'a2900000-0000
 rollback to savepoint series;
 
 -- 6. Requests that came to nothing, 30 days after they were decided or expired.
+create function pg_temp.left_requests(p_status public.ride_request_status, p_after interval) returns integer
+language plpgsql volatile as $$
+begin
+  update public.ride_requests set status = p_status, decided_at = now(), booking_id =
+    case when p_status = 'accepted' then 'a3300000-0000-4000-8000-000000000001'::uuid end;
+  perform private.job_retention_requests(now() + p_after);
+  return (select count(*)::int from public.ride_requests);
+end;
+$$;
+create temp table r_ as select count(*)::int as n from public.ride_requests;
+select ok((select n > 0 from r_), 'the fixtures have requests');
 savepoint requests;
-update public.ride_requests set status = 'withdrawn', decided_at = now() where status = 'pending';
-create temp table r_ as select
-  count(*) filter (where status in ('declined', 'withdrawn', 'expired', 'cancelled'))::int as dead,
-  count(*) filter (where status not in ('declined', 'withdrawn', 'expired', 'cancelled'))::int as live,
-  max(coalesce(decided_at, expires_at)) as newest, min(coalesce(decided_at, expires_at)) as oldest
-  from public.ride_requests;
-select ok((select dead > 0 and live > 0 from r_), 'the fixtures have both kinds');
-select is(private.job_retention_requests((select oldest from r_) + interval '719 hours'), 0, 'kept for 30 days');
-select is(private.job_retention_requests((select newest from r_) + interval '721 hours'), (select dead from r_),
-  'then deleted');
-select is((select count(*)::int from public.ride_requests), (select live from r_), 'accepted ones stay');
+select is(pg_temp.left_requests('declined', '719 hours'), (select n from r_), 'kept for 30 days');
+select is(pg_temp.left_requests('declined', '721 hours'), 0, 'then a declined one goes');
+rollback to savepoint requests;
+select is(pg_temp.left_requests('withdrawn', '721 hours'), 0, 'a withdrawn one');
+rollback to savepoint requests;
+select is(pg_temp.left_requests('expired', '721 hours'), 0, 'an expired one');
+rollback to savepoint requests;
+select is(pg_temp.left_requests('cancelled', '721 hours'), 0, 'a cancelled one');
+rollback to savepoint requests;
+select is(pg_temp.left_requests('accepted', '721 hours'), (select n from r_), 'an accepted one stays');
 rollback to savepoint requests;
 
 -- 7. Trip events, 30 days after the trip, unless a case is open.

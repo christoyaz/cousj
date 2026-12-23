@@ -178,7 +178,11 @@ create trigger refuse_delete before delete on public.trip_stops for each row exe
 select private.job_privacy_retention((select due from before_) + interval '1 day');
 select is((select r.error from private.job_runs as r where r.job = 'privacy-retention' order by r.id desc limit 1),
   'retention_history: P0001', 'a failure names the step');
-select is(pg_temp.kept(), (select kept from before_), 'and changes nothing');
+-- The other steps still run, and some delete requests, so only this step's own columns are compared.
+select is((select count(driver_id) + count(series_id) from public.trips where id = pg_temp.t1())::int
+  + (select count(*) from public.trip_stops where trip_id = pg_temp.t1())::int,
+  (split_part((select kept from before_), ' ', 1)::int + split_part((select kept from before_), ' ', 4)::int),
+  'and the failed step changes nothing');
 
 select * from finish();
 rollback;
