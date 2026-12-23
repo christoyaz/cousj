@@ -4,12 +4,12 @@
 // (cancelled, session ended, the offline reason). An IdP or Auth error is the error state (S-ERR) whose Try
 // again starts the sign-in again. Membership is plain text, never a badge. A pure screen: the caller runs
 // the sign-in and gives the state. The links at the bottom wait for M66 and M67.
-import { tokens } from '@cousj/design-tokens';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import logo from '../../../../assets/brand/splash-usj.png';
 import { errorText, type AppError, type ErrorText } from '../../../lib/errors';
+import { useBrandStyle } from '../../../theme/brand-font';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, ErrorState, StatusStrip } from '../../../ui';
 
@@ -45,6 +45,7 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
+  const brand = useBrandStyle('headline');
   const page = { flex: 1, backgroundColor: theme.colors.surface };
   if (state.kind === 'error') {
     return (
@@ -88,7 +89,7 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
       />
       <Text
         accessibilityRole="header"
-        style={{ ...tokens.font.brand.headline, color: theme.colors.primary, textAlign: 'center' }}
+        style={{ ...brand, color: theme.colors.primary, textAlign: 'center' }}
       >
         {t('auth.welcome.headline')}
       </Text>
