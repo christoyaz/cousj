@@ -27,6 +27,7 @@ export const MARKER_IDS = [
   ...STOP_NUMBERS.map((i) => `mk-stop-you-${String(i) as `${typeof i}`}` as const),
   'mk-chip',
   'mk-other',
+  'mk-cluster',
 ] as const;
 export type MarkerId = (typeof MARKER_IDS)[number];
 export const SCALES = [1, 2, 3] as const;
@@ -168,6 +169,9 @@ export function markerSvg(id: MarkerId): string {
       return teardrop(tokenColour('color.map.pinMine'), MDI.account, 16);
     case 'mk-campus':
       return teardrop(tokenColour('color.map.pinCampus'), MDI.school, 17);
+    case 'mk-cluster':
+      // The campus teardrop with no glyph: the map writes the count in its head.
+      return teardrop(tokenColour('color.map.pinCampus'), '', 0);
     case 'mk-campus-block':
       return svg(width, height, `<rect width="${n(width)}" height="${n(height)}" fill="none"/>`);
     case 'mk-chip':
