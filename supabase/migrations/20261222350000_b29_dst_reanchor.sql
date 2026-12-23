@@ -233,7 +233,8 @@ begin
   end loop;
 
   update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_moved,
-    error = nullif(array_to_string(v_errors, '; '), '')
+    -- Cut to the column's 1000 characters: a long list must not undo the run.
+    error = nullif(left(array_to_string(v_errors, '; '), 1000), '')
   where r.id = v_run;
   return v_moved;
 end;
