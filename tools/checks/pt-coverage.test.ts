@@ -36,6 +36,16 @@ describe('security/pt-coverage.yaml', () => {
     }
   });
 
+  it('cites test files only, and a test written for the list names its id', () => {
+    for (const row of register.rows) {
+      for (const path of row.proof ?? []) {
+        expect(path, row.id).toMatch(/\.test\.(sql|ts)$/);
+        if (path.startsWith('tools/pentest/') || path.startsWith('supabase/tests/security/'))
+          expect(read(path), `${row.id}: ${path}`).toContain(row.id.replace(/-\d+$/, ''));
+      }
+    }
+  });
+
   it('says why wherever the proof is not complete', () => {
     for (const row of register.rows) {
       if (row.status !== 'proven') expect(row.note, row.id).toBeTruthy();

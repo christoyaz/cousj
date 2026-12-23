@@ -75,6 +75,7 @@ rows:
     proof:
       - supabase/tests/rls/public.trips.test.sql
       - supabase/tests/database/20-trip-read.test.sql
+      - supabase/tests/database/38-trip-edits.test.sql
       - supabase/tests/rpc/update_trip.test.sql
       - supabase/tests/rpc/cancel_trip.test.sql
     note: Trips.
@@ -150,7 +151,7 @@ rows:
     proof:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/rls/public.profiles.test.sql
-    note: Every member function that returns other people's data is swept for identifiers, phone, role and the Verified date. accept_ride_request and create_invite need a route quote and are not swept; direct table reads rest on the RLS tests.
+    note: 'RPC responses that carry data about others are swept for identifiers, phone, role and the Verified date. Not swept: accept_ride_request and create_invite (they need a route quote), some trip-day and dispute writes and begin_invite_quote_for_request (by their source they return ids, states, times or a swept answer), and Edge Function responses (trip-quote, eta-live, export-my-data). Direct table reads rest on the RLS tests.'
   - id: PT-BOPLA-04
     area: Properties
     status: not_built
@@ -176,8 +177,7 @@ rows:
     proof:
       - supabase/tests/rpc/admin_grant_role.test.sql
       - supabase/tests/rpc/admin_apply_sanction.test.sql
-      - security/rpc-matrix.yaml
-    note: Every admin function has a generated test refusing each non-staff persona.
+    note: Every admin function but admin_whoami has a generated test refusing each non-staff persona. admin_whoami answers anyone with the caller's own identity and roles, by design.
   - id: PT-BFLA-03
     area: Functions
     status: proven
