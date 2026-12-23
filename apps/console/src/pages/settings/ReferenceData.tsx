@@ -1,0 +1,390 @@
+// The reference data group of C10 (design 06 §9.9, §10): the faculties members may pick and the versions of the
+// legal texts, for admins only. A faculty save sends only what changed. Publishing is final and a new version is the
+// only correction, so it asks for a reason, and for a charter or privacy notice, which makes every member (the admin
+// too) accept again, a typed word. The server checks every rule again.
+import {
+  adminListFaculties,
+  adminListLegalVersions,
+  adminPublishLegal,
+  adminUpsertFaculty,
+  type AdminFaculty,
+  type FacultyFields,
+  type FacultyKind,
+} from '@cousj/api-client';
+import { FACULTY_KINDS, LEGAL_DOCUMENT_KINDS, type LegalDocumentKind } from '@cousj/schemas';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useConsoleClient } from '../../api/client-context';
+import { unwrap } from '../../api/read-failure';
+import { useStaff } from '../../auth/useStaff';
+import { DateTime } from '../../components/DateTime';
+import { ErrorMessage } from '../../components/ErrorMessage';
+import { ReasonDialog } from '../../components/ReasonDialog';
+import { Button } from '../../components/ui/Button';
+import { Input, Textarea } from '../../components/ui/Field';
+
+const CALL_LIMIT_MS = 15_000;
+// What the server says about a refused field that the generic sentence would not.
+const RULES = ['duplicate', 'format', 'newer_published', 'no_change'] as const;
+
+class Refused extends Error {
+  constructor(
+    readonly code: string,
+    readonly params: Record<string, unknown>,
+  ) {
+    super(code);
+  }
+}
+
+interface Draft {
+  code: string;
+  name: string;
+  kind: FacultyKind;
+  active: boolean;
+  sort: string;
+}
+
+const NEW_FACULTY: Draft = { code: '', name: '', kind: 'faculty', active: true, sort: '0' };
+
+/** The keys a save must carry: all of a new faculty, else only those that differ. */
+function changes(draft: Draft, old: AdminFaculty | null): FacultyFields {
+  const next = { ...draft, sort: Number(draft.sort) };
+  const fields: FacultyFields = { code: next.code };
+  if (old === null || next.name !== old.name) fields.name = next.name;
+  if (old === null || next.kind !== old.kind) fields.kind = next.kind;
+  if (old === null || next.active !== old.active) fields.active = next.active;
+  if (old === null || next.sort !== old.sort) fields.sort = next.sort;
+  return fields;
+}
+
+export function ReferenceData() {
+  const staff = useStaff();
+  return staff?.admin === true ? <ReferenceDataForAdmin /> : null;
+}
+
+function ReferenceDataForAdmin() {
+  const { t } = useTranslation();
+  return (
+    <section className="grid gap-6" aria-labelledby="reference-data">
+      <h2 id="reference-data" className="text-xl font-semibold">
+        {t('console.reference.title')}
+      </h2>
+      <Faculties />
+      <LegalTexts />
+    </section>
+  );
+}
+
+function Refusal({ error }: { error: unknown }) {
+  const { t } = useTranslation();
+  const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
+  const rule = error instanceof Refused ? error.params['rule'] : undefined;
+  const known = RULES.find((r) => r === rule);
+  return known === undefined ? (
+    <ErrorMessage code={error instanceof Refused ? error.code : 'unknown'} reference={reference} />
+  ) : (
+    <p role="alert">{t(`console.reference.rule.${known}`)}</p>
+  );
+}
+
+function Faculties() {
+  const { t } = useTranslation();
+  const client = useConsoleClient();
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState<{ old: AdminFaculty | null; draft: Draft } | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  const query = useQuery({
+    queryKey: ['faculties'],
+    queryFn: async ({ signal }) => unwrap(await adminListFaculties(client, signal)),
+  });
+  const save = useMutation({
+    mutationFn: async (input: { faculty: FacultyFields; reason: string }) => {
+      const answer = await adminUpsertFaculty(client, input, AbortSignal.timeout(CALL_LIMIT_MS));
+      if (answer.error !== null) throw new Refused(answer.error.code, answer.error.params);
+      return answer.data;
+    },
+    onSuccess: async () => {
+      setEditing(null);
+      await queryClient.invalidateQueries({ queryKey: ['faculties'] });
+    },
+    onSettled: () => setAsking(false),
+  });
+
+  const open = (old: AdminFaculty | null) => {
+    save.reset();
+    setEditing({
+      old,
+      draft: old === null ? NEW_FACULTY : { ...old, sort: String(old.sort) },
+    });
+  };
+  const set = (patch: Partial<Draft>) =>
+    setEditing((now) => (now === null ? null : { ...now, draft: { ...now.draft, ...patch } }));
+  const fields = editing === null ? null : changes(editing.draft, editing.old);
+  const ready =
+    editing !== null &&
+    editing.draft.code !== '' &&
+    editing.draft.name.trim() !== '' &&
+    /^\d{1,4}$/.test(editing.draft.sort) &&
+    Object.keys(fields ?? {}).length > 1;
+
+  return (
+    <div className="grid gap-3">
+      <h3 className="font-semibold">{t('console.reference.faculties')}</h3>
+      {query.isError ? (
+        <Refusal error={query.error} />
+      ) : query.data === undefined ? (
+        <p role="status">{t('console.settings.loading')}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-start text-sm">
+            <caption className="sr-only">{t('console.reference.faculties')}</caption>
+            <thead>
+              <tr>
+                {(['code', 'name', 'kind', 'offered', 'sort', 'actions'] as const).map((column) => (
+                  <th key={column} scope="col" className="p-2 text-start">
+                    {t(`console.reference.column.${column}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {query.data.map((row) => (
+                <tr key={row.code} className="border-t border-border">
+                  <td className="p-2">{row.code}</td>
+                  <td className="p-2">{row.name}</td>
+                  <td className="p-2">{t(`console.reference.kind.${row.kind}`)}</td>
+                  <td className="p-2">
+                    {row.active ? t('console.reference.yes') : t('console.reference.no')}
+                  </td>
+                  <td className="p-2">{row.sort}</td>
+                  <td className="p-2">
+                    <Button variant="outline" onClick={() => open(row)}>
+                      {t('console.reference.edit', { code: row.code })}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {editing === null ? (
+        <div>
+          <Button variant="outline" onClick={() => open(null)}>
+            {t('console.reference.add')}
+          </Button>
+        </div>
+      ) : (
+        <form
+          className="grid gap-3 md:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (ready) setAsking(true);
+          }}
+        >
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.reference.column.code')}
+            <Input
+              value={editing.draft.code}
+              readOnly={editing.old !== null}
+              onChange={(event) => set({ code: event.target.value })}
+            />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.reference.column.name')}
+            <Input
+              value={editing.draft.name}
+              onChange={(event) => set({ name: event.target.value })}
+            />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.reference.column.kind')}
+            <select
+              className="min-h-12 rounded-md border border-input bg-card px-3"
+              value={editing.draft.kind}
+              onChange={(event) => set({ kind: event.target.value as FacultyKind })}
+            >
+              {FACULTY_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {t(`console.reference.kind.${kind}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.reference.column.sort')}
+            <Input
+              inputMode="numeric"
+              value={editing.draft.sort}
+              onChange={(event) => set({ sort: event.target.value })}
+            />
+          </label>
+          <label className="flex min-h-12 items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={editing.draft.active}
+              onChange={(event) => set({ active: event.target.checked })}
+            />
+            {t('console.reference.column.offered')}
+          </label>
+          <div className="flex gap-2 md:col-span-2">
+            <Button type="submit" disabled={!ready}>
+              {t('console.reference.saveFaculty')}
+            </Button>
+            <Button variant="outline" onClick={() => setEditing(null)}>
+              {t('console.reason.cancel')}
+            </Button>
+          </div>
+        </form>
+      )}
+      {save.isError ? <Refusal error={save.error} /> : null}
+      <ReasonDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={t('console.reference.saveFaculty')}
+        confirmLabel={t('console.reference.saveFaculty')}
+        pending={save.isPending}
+        onConfirm={(result) => {
+          if (fields !== null) save.mutate({ faculty: fields, reason: result.reason });
+        }}
+      />
+    </div>
+  );
+}
+
+const EMPTY = { version: '', title: '', body: '' };
+
+function LegalTexts() {
+  const { t } = useTranslation();
+  const client = useConsoleClient();
+  const queryClient = useQueryClient();
+  const [kind, setKind] = useState<LegalDocumentKind>('charter');
+  const [text, setText] = useState(EMPTY);
+  const [asking, setAsking] = useState(false);
+  // A charter or privacy notice: every member accepts again, the admin too (02 §5.2).
+  const reaccept = kind === 'charter' || kind === 'privacy_notice';
+
+  const query = useQuery({
+    queryKey: ['legal-versions'],
+    queryFn: async ({ signal }) => unwrap(await adminListLegalVersions(client, signal)),
+  });
+  const publish = useMutation({
+    mutationFn: async (reason: string) => {
+      const answer = await adminPublishLegal(
+        client,
+        { kind, ...text, reason },
+        AbortSignal.timeout(CALL_LIMIT_MS),
+      );
+      if (answer.error !== null) throw new Refused(answer.error.code, answer.error.params);
+      return answer.data;
+    },
+    onSuccess: async () => {
+      setText(EMPTY);
+      await queryClient.invalidateQueries({ queryKey: ['legal-versions'] });
+    },
+    onSettled: () => setAsking(false),
+  });
+  const ready = text.version !== '' && text.title.trim() !== '' && text.body.trim() !== '';
+  const set = (patch: Partial<typeof EMPTY>) => setText((now) => ({ ...now, ...patch }));
+
+  return (
+    <div className="grid gap-3">
+      <h3 className="font-semibold">{t('console.reference.legal')}</h3>
+      {query.isError ? (
+        <Refusal error={query.error} />
+      ) : query.data === undefined ? (
+        <p role="status">{t('console.settings.loading')}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-start text-sm">
+            <caption className="sr-only">{t('console.reference.legal')}</caption>
+            <thead>
+              <tr>
+                {(['text', 'version', 'title', 'published'] as const).map((column) => (
+                  <th key={column} scope="col" className="p-2 text-start">
+                    {t(`console.reference.column.${column}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {query.data.map((row) => (
+                <tr key={`${row.kind} ${row.version}`} className="border-t border-border">
+                  <td className="p-2">{t(`console.reference.document.${row.kind}`)}</td>
+                  <td className="p-2">{row.version}</td>
+                  <td className="p-2">{row.title}</td>
+                  <td className="p-2">
+                    {row.published_at === null ? (
+                      t('console.reference.draft')
+                    ) : (
+                      <DateTime at={row.published_at} />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <form
+        className="grid gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (ready) {
+            publish.reset();
+            setAsking(true);
+          }
+        }}
+      >
+        <label className="grid gap-1 text-sm font-medium">
+          {t('console.reference.column.text')}
+          <select
+            className="min-h-12 rounded-md border border-input bg-card px-3"
+            value={kind}
+            onChange={(event) => setKind(event.target.value as LegalDocumentKind)}
+          >
+            {LEGAL_DOCUMENT_KINDS.map((option) => (
+              <option key={option} value={option}>
+                {t(`console.reference.document.${option}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          {t('console.reference.column.version')}
+          <Input value={text.version} onChange={(event) => set({ version: event.target.value })} />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          {t('console.reference.column.title')}
+          <Input value={text.title} onChange={(event) => set({ title: event.target.value })} />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          {t('console.reference.body')}
+          <Textarea value={text.body} onChange={(event) => set({ body: event.target.value })} />
+        </label>
+        {reaccept ? <p className="text-sm">{t('console.reference.warning')}</p> : null}
+        <div>
+          <Button type="submit" disabled={!ready}>
+            {t('console.reference.publishOpen')}
+          </Button>
+        </div>
+      </form>
+      {publish.isSuccess ? <p role="status">{t('console.reference.published')}</p> : null}
+      {publish.isError ? <Refusal error={publish.error} /> : null}
+      <ReasonDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={t('console.reference.publishTitle')}
+        confirmLabel={t('console.reference.publish')}
+        {...(reaccept
+          ? { confirmWord: 'PUBLISH', consequence: <p>{t('console.reference.warning')}</p> }
+          : { consequence: <p>{t('console.reference.final')}</p> })}
+        pending={publish.isPending}
+        onConfirm={(result) => publish.mutate(result.reason)}
+      />
+    </div>
+  );
+}
