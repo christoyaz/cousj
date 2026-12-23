@@ -116,12 +116,17 @@ describe('what a flow is given', () => {
     expect(flowEnv('chat/quick-reply.yaml', now)).toEqual({ PERSONA_USERNAME: 'maya.khoury' });
     expect(flowEnv('find/search-request.yaml', now)).toEqual({
       PERSONA_USERNAME: 'maya.khoury',
-      SEARCH_DAY: 'Sat 26 Dec',
+      SEARCH_DAY: 'Sat,? 26 Dec',
     });
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
     // The app names the first two days "Today" and "Tomorrow", and writes September as "Sept".
     expect(flowEnv('find/search-request.yaml', new Date('2026-08-31T09:00:00Z'))).toMatchObject({
-      SEARCH_DAY: 'Wed 2 Sept',
+      SEARCH_DAY: 'Wed,? 2 Sept',
+    });
+    // Android 14 writes "Sat, 26 Dec" and Node "Sat 26 Dec": Maestro matches the text as a regex.
+    // Just after midnight in Beirut before the clocks go back, 48 hours is only one day on.
+    expect(flowEnv('find/search-request.yaml', new Date('2026-10-23T21:30:00Z'))).toMatchObject({
+      SEARCH_DAY: 'Mon,? 26 Oct',
     });
   });
 });

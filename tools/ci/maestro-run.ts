@@ -30,14 +30,15 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   const passenger = { PERSONA_USERNAME: 'maya.khoury' };
   if (file === 'chat/quick-reply.yaml') return passenger;
   if (file !== 'find/search-request.yaml') return {};
-  // Two days on, as the app writes a chip (lib/time formatDate); the first two chips say "Today" and "Tomorrow".
-  const day = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Beirut',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(new Date(now.getTime() + 48 * 3_600_000));
-  return { ...passenger, SEARCH_DAY: day.replace(',', '') };
+  // Two calendar days on in Beirut: the first two chips say "Today" and "Tomorrow". The rest are written as lib/time's
+  // formatDate does, with the device's own punctuation, so the comma is optional (Maestro reads a regex).
+  const format = (at: Date, options: Intl.DateTimeFormatOptions): string =>
+    new Intl.DateTimeFormat('en-GB', options).format(at);
+  const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
+  const then = new Date(`${today}T12:00:00Z`);
+  then.setUTCDate(then.getUTCDate() + 2);
+  const day = format(then, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+  return { ...passenger, SEARCH_DAY: day.replace(/^(\w+),? /, '$1,? ') };
 }
 
 /** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
@@ -252,7 +253,10 @@ async function main(): Promise<void> {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
     }
-    if (!adb(CLEAR_BROWSER)) return false;
+    if (!adb(CLEAR_BROWSER)) {
+      console.error(`maestro-run: the browser could not be cleared before ${name}`);
+      return false;
+    }
     // a11y/font-scale-2 leaves the scale to its caller (its header): without this it passes at 1.0.
     const large = file === 'a11y/font-scale-2.yaml';
     if (large && !fontScale('2.0')) return false;
