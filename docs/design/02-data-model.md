@@ -69,7 +69,7 @@
 |---|---|---|
 | `anon` | no session | `EXECUTE` on `get_public_config()` only (DM-2) |
 | `authenticated` | members, moderators and admins (the console uses the same auth, section 06) | `SELECT` on the column lists of §6 under RLS; `EXECUTE` on client RPCs and `admin_*` RPCs in `public` (each `admin_*` starts with `private.require_staff(min_role)`, which also checks MFA, section 06); `usage` on `private` and `EXECUTE` on the `private.rls_*` helpers only (§5.1) |
-| `service_role` | Edge Functions (`notify-dispatch`, `push-receipts`, `trip-quote`, `search-trips`, `eta-live`, `fuel-price-fetch`, `media-upload`, `get-media-url`, `wallet-topup`, `wallet-withdraw`, `wallet-webhook`, `wallet-reconcile`, `export-my-data`, `export-sweep`, `delete-my-account`, `ops-health`; the integration pass replaced `route-compute`, `match-trips` and `match-passengers` with sections 03/04's `trip-quote` and `search-trips`) | `usage` on `svc`, `EXECUTE` on `svc.*`; **no table privileges** (it bypasses RLS, so the function list is its boundary) |
+| `service_role` | Edge Functions (`notify-dispatch`, `push-receipts`, `trip-quote`, `search-trips`, `eta-live`, `fuel-price-fetch`, `media-upload`, `get-media-url`, `wallet-topup`, `wallet-withdraw`, `wallet-webhook`, `wallet-reconcile`, `export-my-data`, `export-sweep`, `delete-my-account`, `ops-health` (*as built Wed 23 Dec 2026, B38b: `eta-live` holds no server key; it reads with the driver's own token*); the integration pass replaced `route-compute`, `match-trips` and `match-passengers` with sections 03/04's `trip-quote` and `search-trips`) | `usage` on `svc`, `EXECUTE` on `svc.*`; **no table privileges** (it bypasses RLS, so the function list is its boundary) |
 | `postgres` (owner) | migrations, `pg_cron` jobs, SECURITY DEFINER functions | owns everything; RLS is not forced on the owner, so definer functions work [I] |
 
 Column grants apply to every `authenticated` user, staff included; staff-only fields are never granted and are read through audited `admin_*` RPCs (DM-9).
@@ -316,6 +316,8 @@ language sql stable security definer set search_path = '' as $$
                  where a.user_id = p_uid and a.kind = 'driver_licence_insurance'
                    and a.withdrawn_at is null and (a.valid_until is null or a.valid_until > now()));
 $$;
+
+-- *As built Wed 23 Dec 2026 (B43 part 5a):* `private.is_active_member` is also false for a member with `profile_private.deletion_requested_at` set, unless `private.running_trips(uid)` lists a trip they keep (in progress, or boarding with someone on board); `private.has_role` is false for a scheduled member whatever the trip; `private.assert_active_member` refuses them with reason `deletion_scheduled` on the same terms. A trigger on trips, trip_series, bookings, ride_requests and passenger_requests refuses any new row for such a member.
 ```
 - Roles are read **live** from `user_roles` (instant revocation, ASVS 8.3.2), never from the JWT claims or `user_metadata` (advisor lint 0015 [V]); the `app_priv` claim of section 08 §5.5 is for the UI only.
 - `onboarded_at` is cleared for everyone in one `UPDATE` when a charter or privacy-notice version with `requires_reacceptance` is published, and set again when the member accepts, so the RLS check stays one indexed lookup [I].
