@@ -1,8 +1,9 @@
 -- B23 part 3 (design 02 §14.6): the production guard. One row for each thing a production database must not hold,
 -- with how many of it there are; no row means the database passes. It only reads, and only the owner runs it (the
 -- deploy checks on the host). The rule about a mock wallet account is not here: the wallet tables come with X6,
--- which adds it. Forward-only.
-create function private.production_guard()
+-- which adds it. p_settings false leaves out what deploy.sh writes (app.env, the allowed tenants): preflight.sh asks
+-- before they are written, and a stale value must not stop the deploy that corrects it. Forward-only.
+create function private.production_guard(p_settings boolean default true)
 returns table (rule text, found bigint)
 language sql
 stable
@@ -12,7 +13,8 @@ as $$
   select c.rule, c.found
   from (
     select 'app_env' as rule,
-      (lower(btrim(coalesce(pg_catalog.current_setting('app.env', true), ''))) <> 'production')::int::bigint as found
+      (p_settings and lower(btrim(coalesce(pg_catalog.current_setting('app.env', true), ''))) <> 'production')::int::bigint
+        as found
     union all
     select 'timing_profile', count(*) from public.app_settings as s where s.key = 'profile' and s.value #>> '{}' = 'demo'
     union all
@@ -23,13 +25,19 @@ as $$
     union all
     -- The demo tenant: an identity of it, or a deployment that still lets it sign in.
     select 'demo_tenant',
-      (select count(*) from private.identity_links as l, demo as d where lower(l.tid::text) = d.tid)
+      (select count(*) from (
+        select l.user_id from private.identity_links as l, demo as d where lower(l.tid::text) = d.tid
+        union
+        select i.user_id from auth.identities as i, demo as d
+        where lower(i.identity_data #>> '{custom_claims,tid}') = d.tid
+      ) as u)
       + (select count(*) from demo as d
-          where position(d.tid in lower(coalesce(pg_catalog.current_setting('app.auth_allowed_tids', true), ''))) > 0)
+          where p_settings
+            and position(d.tid in lower(coalesce(pg_catalog.current_setting('app.auth_allowed_tids', true), ''))) > 0)
     union all
     select 'keycloak_identity', count(*) from auth.identities as i where i.provider = 'keycloak'
   ) as c
   where c.found > 0
   order by c.rule
 $$;
-revoke all on function private.production_guard() from public, anon, authenticated;
+revoke all on function private.production_guard(boolean) from public, anon, authenticated;
