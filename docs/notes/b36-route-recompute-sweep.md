@@ -21,6 +21,6 @@ pickup kept at its promise, stores the quote and has `svc.apply_route_recompute`
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                      | Recorded in full |
-| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Wed 23 Dec 2026 | B36 | Decided by Claude (technical): an estimate computed over a route already `estimated` is not stored (it only bumps the version while OSRM is down); a wake works 40 s at most. | 03 §4.3          |
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                  | Recorded in full |
+| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Wed 23 Dec 2026 | B36 | Decided by Claude (technical): an estimate is stored only over a `stale` route (over an `estimated` one it only bumps the version, over a `ready` one it would be a downgrade); the legs after a removed stop are the straight line while OSRM is down; no new trip starts after 40 s of a wake; an estimate replaces only a stale route. | 03 §4.3          |

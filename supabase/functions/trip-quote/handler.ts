@@ -669,6 +669,7 @@ export function tripQuoteHandler(
       throw new Fault('candidates');
     const ids = (listed as string[]).slice(0, SWEEP_LIMIT).map((id) => id.toLowerCase());
     const counts = { candidates: ids.length, applied: 0, dropped: 0, skipped: 0, failed: 0 };
+    let osrmDown = false;
     for (const tripId of ids) {
       if (now() - started >= SWEEP_BUDGET_MS) break;
       try {
@@ -676,12 +677,20 @@ export function tripQuoteHandler(
           await svc<unknown>('recompute_context', { p_trip_id: tripId }),
         );
         if (ctx.trip_id.toLowerCase() !== tripId) throw new Fault('context');
-        const quote = await recomputeQuote(ctx, osrm);
-        // An estimate over an estimate changes nothing but the route version: wait for OSRM.
-        if (quote.view.estimated && ctx.route_status === 'estimated') {
+        // OSRM was found down in this wake: only a stale route can use an estimate, so the others do not ask again.
+        if (osrmDown && ctx.route_status !== 'stale') {
           counts.skipped += 1;
           continue;
         }
+        const quote = await recomputeQuote(ctx, osrm);
+        // An estimate only replaces a stale route (which has no better one): over an estimated route it changes
+        // nothing but the version, and over a ready one (a dataset refresh) it would be a downgrade. Wait for OSRM.
+        if (quote.view.estimated && ctx.route_status !== 'stale') {
+          counts.skipped += 1;
+          osrmDown = true;
+          continue;
+        }
+        if (quote.view.estimated) osrmDown = true;
         const stored = await svc<{ quote_id?: unknown }>('store_recompute_quote', {
           p_quote: quote.stored,
         });
@@ -695,10 +704,13 @@ export function tripQuoteHandler(
         else counts.dropped += 1;
       } catch (error) {
         // The trip moved on in between (the function's own PT404 or PT409): nothing to do, not a fault.
+        const moved = error instanceof SvcRefusal && error.rule();
         const gone =
           error instanceof SvcRefusal &&
-          (error.status === 404 || error.status === 409) &&
-          error.body.code === `PT${String(error.status)}`;
+          (((error.status === 404 || error.status === 409) &&
+            error.body.code === `PT${String(error.status)}`) ||
+            // Another wake took the trip first: its route version moved under this quote (T-ST-6).
+            (moved && moved.field === 'route_version' && moved.rule === 'stale'));
         if (gone) counts.skipped += 1;
         else counts.failed += 1;
       }
