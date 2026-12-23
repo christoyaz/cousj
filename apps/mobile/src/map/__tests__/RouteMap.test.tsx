@@ -9,6 +9,7 @@ import type { MapLocationPorts } from '../map-location';
 import type { MapUrls } from '../map-style';
 import { CHIP_IMAGE } from '../chip-layers';
 import { MARKER_IMAGES } from '../marker-images';
+import { CLUSTER_IMAGE } from '../cluster-layers';
 import { OTHER_IMAGE } from '../other-layers';
 import { MARKER_IMAGE, ROUTE_LAYER_IDS, routeLayerStyles } from '../route-layers';
 import { RouteMap } from '../RouteMap';
@@ -156,6 +157,7 @@ describe('RouteMap', () => {
         MARKER_IMAGE.campusBlock,
         CHIP_IMAGE,
         OTHER_IMAGE,
+        CLUSTER_IMAGE,
         ...[1, 2, 3, 4].flatMap((n) => [MARKER_IMAGE.stop(n, false), MARKER_IMAGE.stop(n, true)]),
       ].sort(),
     );
