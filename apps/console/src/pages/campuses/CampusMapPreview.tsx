@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
-import type { Preview } from './maplibre';
+import type { Preview, PreviewLabels } from './maplibre';
 import { campusShapes, previewUrls, type Position } from './preview';
 
 export function CampusMapPreview({
@@ -31,7 +31,12 @@ export function CampusMapPreview({
   const shapes = point === null ? null : campusShapes(point, outline);
   const latest = useRef(shapes);
   const drawn = JSON.stringify(shapes?.data);
-  const attribution = t('console.campuses.map.attribution');
+  const labels = JSON.stringify({
+    attribution: t('console.campuses.map.attribution'),
+    title: t('console.campuses.map.title'),
+    zoomIn: t('console.campuses.map.zoomIn'),
+    zoomOut: t('console.campuses.map.zoomOut'),
+  });
   const ready = shapes !== null && urls !== null && !failed;
   const address = urls === null ? '' : JSON.stringify(urls);
 
@@ -49,7 +54,7 @@ export function CampusMapPreview({
           container.current,
           JSON.parse(address) as NonNullable<typeof urls>,
           latest.current,
-          attribution,
+          JSON.parse(labels) as PreviewLabels,
         );
       })
       .catch(() => setFailed(true));
@@ -58,10 +63,15 @@ export function CampusMapPreview({
       preview.current?.close();
       preview.current = null;
     };
-  }, [ready, address, attribution]);
+  }, [ready, address, labels]);
 
   useEffect(() => {
-    if (latest.current !== null) preview.current?.show(latest.current);
+    if (latest.current === null) return;
+    try {
+      preview.current?.show(latest.current);
+    } catch {
+      // A drawing fault leaves the last view: it must never take the form and its edits with it.
+    }
   }, [drawn]);
 
   let note: string | null = null;
