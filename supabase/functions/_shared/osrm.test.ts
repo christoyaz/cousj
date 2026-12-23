@@ -357,106 +357,118 @@ Deno.test('legs: a wrong shape is unavailable, NoRoute is no_route at once', asy
   });
 });
 
-// table (B30 part 1b; 04 §2.3): one `/table` call from the first point to every other, or from every other to the
-// first, with the cell of an unreachable point left null (that candidate drops out, never a fault).
-Deno.test(
-  'table reads the first point to every other, or every other to it, null where unreachable',
-  async () => {
-    const points: [number, number][] = [
-      [35.6195, 33.979],
-      [35.59512, 33.92353],
-      [35.5635, 33.8654],
-      [35.58, 33.9],
-    ];
-    await withOsrm(
-      [
-        {
-          status: 200,
-          body: {
-            code: 'Ok',
-            durations: [[0, 120.2, 600.9, null]],
-            distances: [[0, 1500.4, 8100.5, null]],
-          },
+// matrix (B30 part 1b; 04 §2.3): one `/table` over all the points, row i to column j, null where unreachable.
+Deno.test('matrix reads every point to every other, null where unreachable', async () => {
+  const points: [number, number][] = [
+    [35.6195, 33.979],
+    [35.59512, 33.92353],
+    [35.5635, 33.8654],
+  ];
+  await withOsrm(
+    [
+      {
+        status: 200,
+        body: {
+          code: 'Ok',
+          durations: [
+            [0, 120.2, 600.9],
+            [100.1, 0, null],
+            [650, 70, 0],
+          ],
+          distances: [
+            [0, 1500.4, 8100.5],
+            [1400, 0, null],
+            [8200.2, 700, 0],
+          ],
         },
-        {
-          status: 200,
-          body: {
-            code: 'Ok',
-            durations: [[0], [100.1], [650], [null]],
-            distances: [[0], [1400], [8200.2], [null]],
-          },
-        },
-      ],
-      async (url, paths) => {
-        const osrm = osrmClient({ url });
-        assert.deepEqual(await osrm.table(points, 'from_first'), [
+      },
+    ],
+    async (url, paths) => {
+      assert.deepEqual(await osrmClient({ url }).matrix(points), [
+        [
+          { durationS: 0, distanceM: 0 },
           { durationS: 121, distanceM: 1500 },
           { durationS: 601, distanceM: 8101 },
-          null,
-        ]);
-        assert.deepEqual(await osrm.table(points, 'to_first'), [
-          { durationS: 101, distanceM: 1400 },
+        ],
+        [{ durationS: 101, distanceM: 1400 }, { durationS: 0, distanceM: 0 }, null],
+        [
           { durationS: 650, distanceM: 8200 },
-          null,
-        ]);
-        assert.equal(paths.length, 2);
-        assert.match(paths[0]!, /^\/table\/v1\/driving\/35\.619500,33\.979000;/);
-        assert.match(paths[0]!, /[?&]sources=0(&|$)/);
-        assert.match(paths[0]!, /annotations=duration,distance/);
-        assert.match(paths[1]!, /[?&]destinations=0(&|$)/);
-      },
-    );
-  },
-);
+          { durationS: 70, distanceM: 700 },
+          { durationS: 0, distanceM: 0 },
+        ],
+      ]);
+      assert.equal(paths.length, 1);
+      assert.match(
+        paths[0]!,
+        /^\/table\/v1\/driving\/35\.619500,33\.979000;35\.595120,33\.923530;35\.563500,33\.865400\?/,
+      );
+      assert.match(paths[0]!, /annotations=duration,distance/);
+      assert.doesNotMatch(paths[0]!, /sources|destinations/);
+    },
+  );
+});
 
 Deno.test(
-  'table: a wrong shape is unavailable, a single point is a fault of the caller',
+  'matrix: a wrong shape is unavailable, a pin it cannot snap is no_route, a single point is a fault',
   async () => {
     const points: [number, number][] = [
       [35.6195, 33.979],
       [35.59512, 33.92353],
     ];
+    const ok = [
+      [0, 1],
+      [1, 0],
+    ];
     for (const body of [
-      { code: 'Ok', durations: [[0]], distances: [[0, 1]] },
-      { code: 'Ok', durations: [[0, 'x']], distances: [[0, 1]] },
-      { code: 'Ok', durations: [[0, -5]], distances: [[0, 1]] },
+      { code: 'Ok', durations: [[0, 1]], distances: ok },
+      {
+        code: 'Ok',
+        durations: ok,
+        distances: [
+          [0, 1, 2],
+          [1, 0, 2],
+        ],
+      },
+      {
+        code: 'Ok',
+        durations: [
+          [0, 'x'],
+          [1, 0],
+        ],
+        distances: ok,
+      },
+      {
+        code: 'Ok',
+        durations: [
+          [0, -5],
+          [1, 0],
+        ],
+        distances: ok,
+      },
+      { code: 'Ok', durations: ok, distances: [[0, 1], [1]] },
       { code: 'Ok' },
     ]) {
       await withOsrm([{ status: 200, body }], async (url, paths) => {
         await assert.rejects(
-          osrmClient({ url }).table(points, 'from_first'),
+          osrmClient({ url }).matrix(points),
           (e: unknown) => e instanceof OsrmError && e.kind === 'unavailable',
         );
         assert.equal(paths.length, 1);
       });
     }
-    // the other direction wants one cell per row
-    for (const body of [
-      { code: 'Ok', durations: [[0], [1, 2]], distances: [[0], [1]] },
-      { code: 'Ok', durations: [[0, 1]], distances: [[0, 1]] },
-      { code: 'Ok', durations: [[0], [1], [2]], distances: [[0], [1], [2]] },
-    ]) {
-      await withOsrm([{ status: 200, body }], async (url) => {
-        await assert.rejects(
-          osrmClient({ url }).table(points, 'to_first'),
-          (e: unknown) => e instanceof OsrmError && e.kind === 'unavailable',
-        );
-      });
-    }
-    // a pin OSRM cannot snap is its own answer, not a shape fault
     await withOsrm([{ status: 200, body: { code: 'NoSegment' } }], async (url) => {
       await assert.rejects(
-        osrmClient({ url }).table(points, 'from_first'),
+        osrmClient({ url }).matrix(points),
         (e: unknown) => e instanceof OsrmError && e.kind === 'no_route',
       );
     });
     await withOsrm([], async (url, paths) => {
-      await assert.rejects(osrmClient({ url }).table([[35.5, 33.9]], 'from_first'), OsrmError);
+      await assert.rejects(osrmClient({ url }).matrix([[35.5, 33.9]]), OsrmError);
       assert.equal(paths.length, 0);
     });
     // no OSRM deployed: every call is unavailable (the search then keeps its estimates)
     await assert.rejects(
-      osrmClient({ url: undefined }).table(points, 'to_first'),
+      osrmClient({ url: undefined }).matrix(points),
       (e: unknown) => e instanceof OsrmError && e.kind === 'unavailable',
     );
   },

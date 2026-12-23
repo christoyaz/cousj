@@ -44,13 +44,13 @@ export interface OsrmLegs {
 }
 
 /**
- * trip-quote's refine call (B30 part 1b; 04 §2.3): one `/table` from the first point to every other (`from_first`) or
- * from every other to the first (`to_first`), as the drive time and length of each of the others, null where OSRM has
- * no route (that cell's candidate drops out). Any other fault is `unavailable`.
+ * trip-quote's refine call (B30 part 1b; 04 §2.3): one `/table` over all the points, as the drive time and length from
+ * each point to each other (row i, column j: i to j), null where OSRM has no route (that leg's position drops out).
+ * Any other fault is `unavailable`. One call serves the pin's both directions and every leg between the trips' stops.
  */
 export type OsrmCell = { durationS: number; distanceM: number } | null;
-export interface OsrmTable {
-  table(points: LngLat[], direction: 'from_first' | 'to_first'): Promise<OsrmCell[]>;
+export interface OsrmMatrix {
+  matrix(points: LngLat[]): Promise<OsrmCell[][]>;
 }
 
 export interface OsrmOptions {
@@ -76,7 +76,7 @@ function isLngLat(v: unknown): v is LngLat {
   );
 }
 
-export function osrmClient(options: OsrmOptions): Osrm & OsrmPin & OsrmLegs & OsrmTable {
+export function osrmClient(options: OsrmOptions): Osrm & OsrmPin & OsrmLegs & OsrmMatrix {
   let origin: string | undefined;
   try {
     origin = options.url ? new URL(options.url).origin : undefined;
@@ -158,36 +158,31 @@ export function osrmClient(options: OsrmOptions): Osrm & OsrmPin & OsrmLegs & Os
         durationS: Math.ceil(leg.duration as number),
       }));
     },
-    async table(points, direction) {
+    async matrix(points) {
       if (points.length < 2) throw new OsrmError('unavailable');
-      const side = direction === 'from_first' ? 'sources=0' : 'destinations=0';
-      const body = await get(
-        `/table/v1/driving/${coords(points)}?${side}&annotations=duration,distance`,
-      );
-      const durations = body.durations;
-      const distances = body.distances;
-      // from_first: one row of n cells; to_first: n rows of one cell (the first point is its own 0)
-      const cells = (matrix: unknown): (number | null)[] | null => {
-        if (!Array.isArray(matrix)) return null;
-        const flat: unknown[] =
-          direction === 'from_first'
-            ? matrix.length === 1 && Array.isArray(matrix[0])
-              ? (matrix[0] as unknown[])
-              : []
-            : matrix.map((row) => (Array.isArray(row) && row.length === 1 ? row[0] : undefined));
-        if (flat.length !== points.length) return null;
-        if (!flat.every((v) => v === null || finite(v))) return null;
-        return flat.slice(1) as (number | null)[];
+      const body = await get(`/table/v1/driving/${coords(points)}?annotations=duration,distance`);
+      // n rows of n cells; a cell is a finite number >= 0 or null
+      const grid = (m: unknown): (number | null)[][] | null => {
+        if (!Array.isArray(m) || m.length !== points.length) return null;
+        const rows: (number | null)[][] = [];
+        for (const row of m) {
+          if (!Array.isArray(row) || row.length !== points.length) return null;
+          if (!row.every((v) => v === null || finite(v))) return null;
+          rows.push(row as (number | null)[]);
+        }
+        return rows;
       };
-      const d = cells(durations);
-      const m = cells(distances);
+      const d = grid(body.durations);
+      const m = grid(body.distances);
       if (d === null || m === null) throw new OsrmError('unavailable');
-      return d.map((seconds, i) => {
-        const metres = m[i];
-        return seconds === null || metres === null || metres === undefined
-          ? null
-          : { durationS: Math.ceil(seconds), distanceM: Math.round(metres) };
-      });
+      return d.map((row, i) =>
+        row.map((seconds, j) => {
+          const metres = m[i]![j];
+          return seconds === null || metres === null || metres === undefined
+            ? null
+            : { durationS: Math.ceil(seconds), distanceM: Math.round(metres) };
+        }),
+      );
     },
     async route(points) {
       const body = await get(
