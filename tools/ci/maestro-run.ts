@@ -1,9 +1,11 @@
 // The Android lane's flow runner (design 09 §4.11, §5.6; B21). It runs the flows of e2e/maestro tagged with a suite,
 // one `maestro test` each, on the running emulator: a failed flow is run once more when --retry 1 (a pass then is
-// flaky), --record films every attempt with adb, and a flow listed in e2e/maestro/quarantine.yaml is run and
+// flaky), --record films every attempt with adb (in three-minute parts, up to twelve minutes), --reset reloads the
+// local demo data before every attempt (a flow that wrote cannot run twice on the same data), --minutes stops starting
+// flows after that long, and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
-// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--out <folder>]
+// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -15,14 +17,33 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { parse, parseAllDocuments } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 
 const MAX_QUARANTINED = 2;
-/** adb's screen recorder stops itself after three minutes. */
-const VIDEO_LIMIT_S = '180';
+/** The flows that need another persona than the driver, or a value only the run knows (their headers). */
+export function flowEnv(file: string, now: Date): Record<string, string> {
+  const passenger = { PERSONA_USERNAME: 'maya.khoury' };
+  if (file === 'chat/quick-reply.yaml') return passenger;
+  if (file !== 'find/search-request.yaml') return {};
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Beirut',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).formatToParts(new Date(now.getTime() + 24 * 3_600_000));
+  const part = (type: string): string => parts.find((p) => p.type === type)?.value ?? '';
+  return { ...passenger, SEARCH_DAY: `${part('weekday')} ${part('day')} ${part('month')}` };
+}
+
+/** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
+export function recordScript(folder: string): string {
+  return (
+    `mkdir -p ${folder}; for part in 1 2 3 4; do [ -e ${folder}/stop ] && break; ` +
+    `screenrecord --time-limit 180 ${folder}/part-$part.mp4; done`
+  );
+}
 
 export interface Flow {
   /** The path below e2e/maestro, with forward slashes. */
@@ -35,6 +56,8 @@ export interface Options {
   retry: 0 | 1;
   record: boolean;
   out: string;
+  reset: boolean;
+  minutes: number;
 }
 
 export interface Quarantined {
@@ -50,6 +73,8 @@ export interface Outcome {
   flaky: string[];
   /** Quarantined flows that failed. */
   quarantined: string[];
+  /** Selected flows the deadline left unrun. */
+  notRun: string[];
 }
 
 const fail = (message: string): never => {
@@ -57,11 +82,22 @@ const fail = (message: string): never => {
 };
 
 export function parseArgs(argv: string[]): Options {
-  const options: Options = { suite: '', retry: 0, record: false, out: 'out' };
+  const options: Options = {
+    suite: '',
+    retry: 0,
+    record: false,
+    out: 'out',
+    reset: false,
+    minutes: 60,
+  };
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i];
     if (name === '--record') {
       options.record = true;
+      continue;
+    }
+    if (name === '--reset') {
+      options.reset = true;
       continue;
     }
     const value = argv[++i] ?? '';
@@ -69,6 +105,8 @@ export function parseArgs(argv: string[]): Options {
     else if (name === '--retry' && (value === '0' || value === '1'))
       options.retry = value === '1' ? 1 : 0;
     else if (name === '--out' && value !== '') options.out = value;
+    else if (name === '--minutes' && /^[1-9][0-9]{0,2}$/.test(value))
+      options.minutes = Number(value);
     else fail(`unknown argument or value: ${String(name)} ${value}`);
   }
   if (options.suite === '') fail('name the suite: --suite <tag>');
@@ -81,16 +119,19 @@ export function readFlows(folder: string): Flow[] {
     .map((file) => file.replaceAll('\\', '/'))
     .filter(
       (file) =>
-        file.endsWith('.yaml') &&
+        /\.ya?ml$/.test(file) &&
         !file.startsWith('common/') &&
         file !== 'config.yaml' &&
         file !== 'quarantine.yaml',
     )
     .sort()
     .map((file) => {
+      if (file.endsWith('.yml')) fail(`${file}: a flow is named .yaml`);
       const [header] = parseAllDocuments(readFileSync(join(folder, file), 'utf8'));
-      const tags = (header?.toJS() as { tags?: unknown } | undefined)?.tags;
-      return { file, tags: Array.isArray(tags) ? tags.map(String) : [] };
+      if (header === undefined || header.errors.length > 0) fail(`${file}: unreadable header`);
+      const tags = (header?.toJS() as { tags?: unknown } | undefined)?.tags ?? [];
+      if (!Array.isArray(tags)) fail(`${file}: tags must be a list`);
+      return { file, tags: (tags as unknown[]).map(String) };
     });
 }
 
@@ -123,11 +164,26 @@ export function runSuite(input: {
   quarantine: readonly Quarantined[];
   /** One run of a flow; true when it passed. */
   attempt: (file: string, number: number) => boolean;
+  timeIsUp?: () => boolean;
+  /** Called after each flow with what is known so far, so a cancelled job still leaves a report. */
+  report?: (outcome: Outcome) => void;
 }): Outcome {
   const selected = input.flows.filter((f) => f.tags.includes(input.suite));
   if (selected.length === 0) fail(`no flow is tagged ${input.suite}`);
-  const outcome: Outcome = { exitCode: 0, passed: [], failed: [], flaky: [], quarantined: [] };
+  const outcome: Outcome = {
+    exitCode: 0,
+    passed: [],
+    failed: [],
+    flaky: [],
+    quarantined: [],
+    notRun: [],
+  };
   for (const { file } of selected) {
+    if (input.timeIsUp?.() === true) {
+      outcome.notRun.push(file);
+      outcome.exitCode = 1;
+      continue;
+    }
     let passed = input.attempt(file, 1);
     if (!passed && input.retry === 1) {
       passed = input.attempt(file, 2);
@@ -135,9 +191,13 @@ export function runSuite(input: {
     }
     if (passed) outcome.passed.push(file);
     else if (input.quarantine.some((q) => q.flow === file)) outcome.quarantined.push(file);
-    else outcome.failed.push(file);
+    else {
+      outcome.failed.push(file);
+      outcome.exitCode = 1;
+    }
+    input.report?.(outcome);
   }
-  outcome.exitCode = outcome.failed.length === 0 ? 0 : 1;
+  input.report?.(outcome);
   return outcome;
 }
 
@@ -168,61 +228,103 @@ async function main(): Promise<void> {
   const quarantine = parseQuarantine(readFileSync(join(folder, 'quarantine.yaml'), 'utf8'), flows);
   const maestro = await maestroBinary();
   const out = resolve(options.out);
-  for (const name of ['junit', 'debug', 'video']) mkdirSync(join(out, name), { recursive: true });
+  for (const name of ['junit', 'debug', 'video', 'screenshots'])
+    mkdirSync(join(out, name), { recursive: true });
+  const adb = (args: string[]): boolean =>
+    spawnSync('adb', args, { stdio: 'inherit', timeout: 120_000 }).status === 0;
+  const fontScale = (value: string): boolean =>
+    adb(['shell', 'settings', 'put', 'system', 'font_scale', value]);
 
-  const recordings: { name: string; remote: string }[] = [];
   const attempt = (file: string, number: number): boolean => {
     const name = `${file.replace(/\.yaml$/, '').replaceAll('/', '-')}-${String(number)}`;
-    const remote = `/sdcard/${name}.mp4`;
-    const recorder = options.record
-      ? spawn('adb', ['shell', 'screenrecord', '--time-limit', VIDEO_LIMIT_S, remote], {
-          stdio: 'ignore',
-        })
-      : undefined;
+    // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
+    if (
+      options.reset &&
+      spawnSync(
+        process.execPath,
+        ['tools/dev/lan-env.ts', process.execPath, 'tools/seed/demo-reset.ts', '--target', 'local'],
+        { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 },
+      ).status !== 0
+    ) {
+      console.error(`maestro-run: the demo reset before ${name} failed`);
+      return false;
+    }
+    // a11y/font-scale-2 leaves the scale to its caller (its header): without this it passes at 1.0.
+    const large = file === 'a11y/font-scale-2.yaml';
+    if (large && !fontScale('2.0')) return false;
+    const remote = `/sdcard/rec/${name}`;
+    if (options.record)
+      spawn('adb', ['shell', recordScript(remote)], { stdio: 'ignore', detached: true }).unref();
+    const given = Object.entries(flowEnv(file, new Date())).flatMap(([k, v]) => [
+      '-e',
+      `${k}=${v}`,
+    ]);
     const result = spawnSync(
       maestro,
       [
         'test',
+        ...given,
         '--format',
         'junit',
         '--output',
         join(out, 'junit', `${name}.xml`),
         '--debug-output',
         join(out, 'debug', name),
+        // Without this Maestro writes under a hidden .maestro folder, which the artifact upload drops.
+        '--flatten-debug-output',
         join(folder, file),
       ],
-      { env: maestroEnv(process.env), stdio: 'inherit', timeout: 600_000 },
+      // takeScreenshot writes relative to the working folder.
+      {
+        cwd: join(out, 'screenshots'),
+        env: maestroEnv(process.env),
+        stdio: 'inherit',
+        timeout: 600_000,
+      },
     );
-    if (recorder !== undefined) {
-      // SIGINT lets the recorder close its file; it is pulled after the whole suite.
-      spawnSync('adb', ['shell', 'pkill', '-INT', 'screenrecord']);
-      recordings.push({ name, remote });
+    if (large) fontScale('1.0');
+    if (options.record) {
+      // The stop mark ends the loop; SIGINT lets the running part close its file, then it is pulled.
+      adb([
+        'shell',
+        `touch ${remote}/stop; pkill -INT screenrecord; while pgrep screenrecord >/dev/null; do sleep 1; done`,
+      ]);
+      if (!adb(['pull', remote, join(out, 'video', name)]))
+        console.error(`maestro-run: no video of ${name}`);
     }
     return result.status === 0;
   };
 
+  const summary = (outcome: Outcome): string =>
+    [
+      `Suite ${options.suite}: ${String(outcome.passed.length)} passed, ${String(outcome.failed.length)} failed`,
+      ...outcome.failed.map((f) => `FAILED ${f}`),
+      ...outcome.notRun.map((f) => `NOT RUN ${f} (out of time)`),
+      ...outcome.flaky.map((f) => `FLAKY ${f} (passed on the second run)`),
+      ...outcome.quarantined.map((f) => `QUARANTINED ${f} (failed)`),
+    ].join('\n');
+  console.log(
+    `maestro-run: ${flows
+      .filter((f) => f.tags.includes(options.suite))
+      .map((f) => f.file)
+      .join(', ')}`,
+  );
+  const deadline = Date.now() + options.minutes * 60_000;
   const outcome = runSuite({
     flows,
     suite: options.suite,
     retry: options.retry,
     quarantine,
     attempt,
+    timeIsUp: () => Date.now() >= deadline,
+    report: (so) => {
+      writeFileSync(join(out, 'flaky.json'), `${JSON.stringify(so, null, 2)}\n`);
+    },
   });
-  if (recordings.length > 0) await sleep(3000);
-  for (const { name, remote } of recordings)
-    spawnSync('adb', ['pull', remote, join(out, 'video', `${name}.mp4`)], { stdio: 'inherit' });
-
-  writeFileSync(join(out, 'flaky.json'), `${JSON.stringify(outcome, null, 2)}\n`);
-  const report = [
-    `Suite ${options.suite}: ${String(outcome.passed.length)} passed, ${String(outcome.failed.length)} failed`,
-    ...outcome.failed.map((f) => `FAILED ${f}`),
-    ...outcome.flaky.map((f) => `FLAKY ${f} (passed on the second run)`),
-    ...outcome.quarantined.map((f) => `QUARANTINED ${f} (failed)`),
-  ].join('\n');
-  console.log(report);
-  const summary = process.env['GITHUB_STEP_SUMMARY'];
-  if (summary !== undefined)
-    appendFileSync(summary, `### Android flows\n\n\`\`\`\n${report}\n\`\`\`\n`);
+  console.log(summary(outcome));
+  const page = process.env['GITHUB_STEP_SUMMARY'];
+  if (page !== undefined)
+    appendFileSync(page, `### Android flows\n\n\`\`\`\n${summary(outcome)}\n\`\`\`\n`);
   process.exitCode = outcome.exitCode;
 }
 

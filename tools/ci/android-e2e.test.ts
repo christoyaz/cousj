@@ -29,7 +29,7 @@ describe('when it runs', () => {
     expect(Object.keys(workflow.on).sort()).toEqual(['workflow_call', 'workflow_dispatch']);
     for (const trigger of Object.values(workflow.on))
       expect(trigger?.inputs?.['suite']?.default).toBe('core');
-    expect(job?.['timeout-minutes']).toBeLessThanOrEqual(90);
+    expect(job?.['timeout-minutes']).toBeLessThanOrEqual(120);
   });
 });
 
@@ -62,10 +62,16 @@ describe('the run', () => {
       'pnpm demo:reset --target local',
       'pnpm mobile:dev',
       'adb install',
-      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --out out',
+      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 60 --out out',
     ].map((part) => scripts.indexOf(part));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('names the AVD folder, gives up on a dead emulator, and warms the bundle before the flows', () => {
+    expect(scripts).toContain('ANDROID_AVD_HOME=');
+    expect(scripts).toContain('kill -0 "$emulator_pid"');
+    expect(scripts).toContain('launchAsset.url');
   });
 
   it('keeps the reports and videos whatever the flows did', () => {

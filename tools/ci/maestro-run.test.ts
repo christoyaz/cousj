@@ -1,14 +1,17 @@
 // The Android lane's flow runner (design 09 §4.11, §5.6; B21): picks the flows of a suite, retries a failed one once,
 // records each attempt, reports flaky flows, and lets a quarantined flow fail without failing the run.
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
+  flowEnv,
   parseArgs,
   parseQuarantine,
   readFlows,
+  recordScript,
   runSuite,
   type Flow,
   type Outcome,
@@ -49,12 +52,20 @@ describe('the arguments', () => {
       retry: 1,
       record: true,
       out: 'out',
+      reset: false,
+      minutes: 60,
+    });
+    expect(parseArgs(['--suite', 'core', '--reset', '--minutes', '45'])).toMatchObject({
+      reset: true,
+      minutes: 45,
     });
     expect(parseArgs(['--suite', 'smoke'])).toEqual({
       suite: 'smoke',
       retry: 0,
       record: false,
       out: 'out',
+      reset: false,
+      minutes: 60,
     });
   });
 
@@ -63,6 +74,7 @@ describe('the arguments', () => {
     [['--suite', 'core; id']],
     [['--suite', 'core', '--retry', '2']],
     [['--suite', 'core', '--shard', '2']],
+    [['--suite', 'core', '--minutes', '0']],
   ])('refuses %j', (argv) => {
     expect(() => parseArgs(argv)).toThrow(/maestro-run/);
   });
@@ -76,6 +88,45 @@ describe('the flows of e2e/maestro', () => {
     expect(files.filter((f) => f.startsWith('common/') || f === 'config.yaml')).toEqual([]);
     expect(flows.find((f) => f.file === 'launch.yaml')?.tags).toEqual(['launch', 'smoke']);
     expect(flows.filter((f) => f.tags.includes('core')).length).toBeGreaterThanOrEqual(9);
+  });
+});
+
+describe('a flow header that cannot be read', () => {
+  const folder = (name: string, text: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'cousj-flows-'));
+    writeFileSync(join(dir, name), text);
+    return dir;
+  };
+
+  it.each([
+    ['bad.yaml', 'appId: a: b\n---\n- back\n'],
+    ['tags.yaml', 'appId: a\ntags: core\n---\n- back\n'],
+    ['other.yml', 'appId: a\ntags: [core]\n---\n- back\n'],
+  ])('fails the run, so %s never drops out of a suite unnoticed', (name, text) => {
+    expect(() => readFlows(folder(name, text))).toThrow(/maestro-run/);
+  });
+});
+
+describe('what a flow is given', () => {
+  // 21:30 UTC on Wed 23 Dec is already Thursday in Beirut.
+  const now = new Date('2026-12-23T22:30:00Z');
+
+  it('signs the passenger flows in as the passenger, with a search day in Beirut', () => {
+    expect(flowEnv('chat/quick-reply.yaml', now)).toEqual({ PERSONA_USERNAME: 'maya.khoury' });
+    expect(flowEnv('find/search-request.yaml', now)).toEqual({
+      PERSONA_USERNAME: 'maya.khoury',
+      SEARCH_DAY: 'Fri 25 Dec',
+    });
+    expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
+  });
+});
+
+describe('recording', () => {
+  it('films in consecutive three-minute parts until it is told to stop', () => {
+    const script = recordScript('/sdcard/rec/a-1');
+    expect(script).toContain('for part in 1 2 3 4');
+    expect(script).toContain('[ -e /sdcard/rec/a-1/stop ] && break');
+    expect(script).toContain('screenrecord --time-limit 180 /sdcard/rec/a-1/part-$part.mp4');
   });
 });
 
@@ -139,6 +190,22 @@ describe('a run', () => {
       failed: [],
       quarantined: ['a/one.yaml'],
     });
+  });
+
+  it('stops at its deadline and fails, naming what did not run', () => {
+    let left = 1;
+    const seen: string[] = [];
+    const outcome = runSuite({
+      flows: SUITE,
+      suite: 'core',
+      retry: 0,
+      quarantine: [],
+      attempt: () => true,
+      timeIsUp: () => left-- === 0,
+      report: (o) => seen.push(o.passed.join()),
+    });
+    expect(outcome).toMatchObject({ exitCode: 1, passed: ['a/one.yaml'], notRun: ['b/two.yaml'] });
+    expect(seen[0]).toBe('a/one.yaml');
   });
 
   it('fails when no flow carries the suite tag, so an empty run is never green', () => {
