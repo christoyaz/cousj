@@ -108,8 +108,8 @@ rows:
     note: 'PostgREST filter, order, limit and select syntax in table reads, and no private table through select=*.'
   - id: PT-INJ-04
     area: Injection
-    status: partial
-    note: 'The log-line check shares its run with PT-LOG-01 and follows the deploy of the Auth log setting (see PT-LOG-01).'
+    status: not_built
+    note: 'Not built yet.'
   # ---- PT-XSS: markup in names, notes, messages and reports (08 §14.4) -------------------------------------------
   - id: PT-XSS-01
     area: XSS
@@ -190,10 +190,8 @@ rows:
   # ---- PT-LOG: logs (08 §19) -------------------------------------------------------------------------------------
   - id: PT-LOG-01
     area: Logs
-    status: partial
-    proof:
-      - tools/pentest/lib/session.ts
-    note: "The grep of every container log after a golden-path run follows the deploy of the Auth log setting (its own PR); the WAF and Caddy logs are the edge's (compose-smoke, staging)."
+    status: not_built
+    note: 'Not built yet.'
   # ---- PT-DL: deep links (08 §5) ---------------------------------------------------------------------------------
   - id: PT-DL-01
     area: Deep links
