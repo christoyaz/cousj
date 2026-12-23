@@ -83,7 +83,7 @@ describe('useNotificationsPrompt: when the sheet is due', () => {
     await waitFor(() => expect(second.result.current.visible).toBe(true));
   });
 
-  it('shows the sheet when the phone cannot say, never failing the page', async () => {
+  it('stays closed when the phone cannot say, never failing the page', async () => {
     const f = fixtures(UNDETERMINED);
     f.getPermission.mockRejectedValue(new Error('no module'));
     const { result } = await mount(f);
