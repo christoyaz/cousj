@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(25);
+select plan(28);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -78,6 +78,24 @@ $$;
 -- T1 (U-DRV's, tomorrow) is stale after a removal; the fixtures' other trips are ready.
 update public.trips set route_status = 'stale' where id = 'a2800000-0000-4000-8000-000000000001';
 
+-- T1's live stops as a stored recompute quote that keeps every time as it stands (as 80-route-recompute's base()).
+create function pg_temp.base() returns jsonb
+language sql stable as $$
+  select jsonb_build_object('mode', 'recompute', 'trip_id', t.id, 'route_version', t.route_version,
+    'requested_by', t.driver_id, 'inputs_hash', repeat('c', 64),
+    'stops', (select jsonb_agg(jsonb_build_object('seq', s.seq, 'kind', s.kind, 'stop_id', s.id,
+        'point', jsonb_build_array(round(st_x(s.point::geometry)::numeric, 5), round(st_y(s.point::geometry)::numeric, 5)),
+        'label', s.label, 'eta_at', t.departure_at + case s.seq when 0 then interval '0' when 1 then interval '11 minutes' else interval '21 minutes' end)
+        || case when s.seq > 0 then jsonb_build_object('leg_distance_m', 10000, 'leg_duration_s', 600) else '{}' end
+        order by s.seq)
+      from public.trip_stops as s where s.trip_id = t.id and s.status <> 'removed'),
+    'route_line', jsonb_build_object('type', 'LineString', 'coordinates',
+      jsonb_build_array(jsonb_build_array(35.6267, 33.9817), jsonb_build_array(35.5, 33.88))),
+    'distance_m', 20300, 'duration_s', 1260, 'detour_m', 0, 'detour_s', 0, 'provider', 'osrm',
+    'osrm_dataset_version', 'test-ds', 'campus_eta_at', t.departure_at + interval '21 minutes')
+  from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'
+$$;
+
 -- 1. recompute_context.
 select is(jsonb_array_length(pg_temp.call('svc', pg_temp.ctx()) -> 'ok' -> 'stops'), 3, 'the context lists the live stops');
 select is(pg_temp.call('svc', pg_temp.ctx()) -> 'ok' -> 'stops' -> 0 ->> 'kind', 'origin', 'in order, the origin first');
@@ -134,6 +152,16 @@ select is(jsonb_array_length(pg_temp.cand($$update public.trips set route_status
   'at most the limit');
 select is(jsonb_array_length(pg_temp.cand($$update public.trips set route_status = 'stale' where id in ('a2800000-0000-4000-8000-000000000001', 'a2800000-0000-4000-8000-000000000002')$$, 0)::jsonb), 1,
   'a limit below one is one');
+
+-- The back-off: a recompute quote already stored for the trip's current route version (and not applied: an applied one
+-- moves the version) is no reason to ask again for half an hour; a moved version, or an edit quote, is not that.
+select is(pg_temp.cand($$select svc.store_recompute_quote(pg_temp.base())$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), false,
+  'a trip with a recompute quote of its current route version waits');
+select is(pg_temp.cand($$select svc.store_recompute_quote(pg_temp.base());
+  update public.trips set route_version = route_version + 1 where id = 'a2800000-0000-4000-8000-000000000001'$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
+  'a quote of an older route version does not hold it back');
+select is(pg_temp.cand($$select svc.store_edit_quote(pg_temp.base() || '{"mode": "edit"}'::jsonb)$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
+  'nor does an edit quote');
 
 select * from finish();
 rollback;
