@@ -88,12 +88,24 @@ describe('connection (05 §4.1 S-OFF)', () => {
     expect(probe).not.toHaveBeenCalled();
   });
 
-  it('does not count a call the caller gave up on (its time limit)', async () => {
+  // A weak network hangs instead of failing (Android sets no socket timeout), so the only end is the
+  // caller's own time limit: the probe decides.
+  it('confirms a call the caller gave up on with the probe: offline if that gets no answer', async () => {
     const controller = new AbortController();
     controller.abort();
     await expect(send(fails(), undefined, { signal: controller.signal })).rejects.toThrow();
     await jest.advanceTimersByTimeAsync(CONFIRM_AFTER_MS);
-    expect(probe).not.toHaveBeenCalled();
+    expect(getConnection().offline).toBe(true);
+  });
+
+  it('stays online when a call was given up on but the probe gets through', async () => {
+    probe.mockResolvedValue(true);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(send(fails(), undefined, { signal: controller.signal })).rejects.toThrow();
+    await jest.advanceTimersByTimeAsync(CONFIRM_AFTER_MS);
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(getConnection().offline).toBe(false);
   });
 
   it('keeps the time of the last data the server sent', async () => {

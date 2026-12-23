@@ -9,6 +9,7 @@ import { ScrollView } from 'react-native';
 import { EmptyState, type StateAction, type TabIcon } from '../../ui';
 import { useAppTheme } from '../../theme/theme';
 import { OfflineNotice } from '../connection';
+import { useConnection } from '../../lib/connection';
 
 export interface TabShellProps {
   /** The screen's name in 05 §4.8's test IDs: `trips`, `trips.empty`. */
@@ -22,6 +23,8 @@ export interface TabShellProps {
 
 export function TabShell({ screen, title, page, empty }: TabShellProps) {
   const theme = useAppTheme();
+  // Offline, the strip takes the place of the gap under the title (S0-70: at the top of the content).
+  const { offline } = useConnection();
   return (
     <>
       <Stack.Screen options={{ title }} />
@@ -31,7 +34,7 @@ export function TabShell({ screen, title, page, empty }: TabShellProps) {
         style={{ backgroundColor: theme.colors[page] }}
         contentContainerStyle={{
           flexGrow: 1,
-          paddingTop: theme.space['9'] + theme.space['3'],
+          paddingTop: offline ? 0 : theme.space['9'] + theme.space['3'],
           paddingHorizontal: theme.space['4'],
           paddingBottom: theme.space['4'],
         }}

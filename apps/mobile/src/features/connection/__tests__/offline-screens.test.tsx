@@ -100,3 +100,31 @@ describe.each(Object.entries(SCREENS))('S-OFF on %s', (_name, element) => {
     expect(screen.getByText(SENTENCE)).toBeOnTheScreen();
   });
 });
+
+describe('S-OFF on a tab with a gap under its title', () => {
+  it('puts the strip right under the title, with no gap above it', async () => {
+    setConnection({ offline: true });
+    await renderWithI18n(<TabShell screen="trips" title={TITLE} page="background" />);
+    expect(screen.getByTestId('trips').props.contentContainerStyle).toMatchObject({
+      paddingTop: 0,
+    });
+  });
+});
+
+describe('S-OFF on an empty Requests tab', () => {
+  it('keeps the strip at the top, with only the empty line centred under it', async () => {
+    setConnection({ offline: true });
+    await renderWithI18n(
+      <RequestsScreen
+        state={{ status: 'ready', toAnswer: [], sent: [], history: [] }}
+        onOpen={noop}
+        onWithdraw={noop}
+        onRemoveRideRequest={noop}
+        onRetry={noop}
+        onHelp={noop}
+      />,
+    );
+    expect(screen.getByTestId('requests')).not.toHaveStyle({ justifyContent: 'center' });
+    expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+  });
+});

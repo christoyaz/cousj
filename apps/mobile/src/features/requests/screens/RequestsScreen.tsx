@@ -89,18 +89,20 @@ export function RequestsScreen(props: RequestsScreenProps) {
   const { toAnswer, sent, history } = state;
   if (toAnswer.length === 0 && sent.length === 0 && history.length === 0) {
     return (
-      <View testID="requests" style={[page, { justifyContent: 'center' }]}>
+      <View testID="requests" style={page}>
         <OfflineNotice />
-        {findRide === undefined ? (
-          <EmptyState icon="tab.requests" text={t('requests.empty')} testID="requests.empty" />
-        ) : (
-          <EmptyState
-            icon="tab.requests"
-            text={t('requests.empty')}
-            primary={findRide}
-            testID="requests.empty"
-          />
-        )}
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          {findRide === undefined ? (
+            <EmptyState icon="tab.requests" text={t('requests.empty')} testID="requests.empty" />
+          ) : (
+            <EmptyState
+              icon="tab.requests"
+              text={t('requests.empty')}
+              primary={findRide}
+              testID="requests.empty"
+            />
+          )}
+        </View>
       </View>
     );
   }

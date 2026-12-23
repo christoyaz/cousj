@@ -13,12 +13,15 @@ import { TabShell } from '../../shell';
 import { useMyTrips } from '../useMyTrips';
 import { TripsList, type TripsFilter } from './TripsList';
 import { OfflineNotice } from '../../connection';
+import { useConnection } from '../../../lib/connection';
 
 const REF = 'M12';
 
 export function TripsScreen() {
   const { t } = useTranslation();
   const theme = useAppTheme();
+  // Offline, the strip takes the place of the gap under the title (S0-70: at the top of the content).
+  const { offline } = useConnection();
   const router = useRouter();
   const [filter, setFilter] = useState<TripsFilter>('all');
   const { query, refetch } = useMyTrips(filter);
@@ -52,7 +55,7 @@ export function TripsScreen() {
         style={{
           flex: 1,
           backgroundColor: theme.colors.background,
-          paddingTop: theme.space['9'] + theme.space['3'],
+          paddingTop: offline ? 0 : theme.space['9'] + theme.space['3'],
         }}
       >
         <OfflineNotice />

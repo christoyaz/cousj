@@ -91,10 +91,9 @@ export function watchFetch(base: typeof fetch): typeof fetch {
     try {
       response = await base(input, init);
     } catch (error) {
-      // A call the caller ended (its time limit, or the screen went) says nothing about the network.
-      if (init?.signal?.aborted !== true && !connection.offline && timer === null) {
-        probeIn(CONFIRM_AFTER_MS);
-      }
+      // A call the caller ended counts too: a weak network hangs until the caller's time limit. The
+      // probe decides, so a call ended for another reason costs one health request and no banner.
+      if (!connection.offline && timer === null) probeIn(CONFIRM_AFTER_MS);
       throw error;
     }
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
