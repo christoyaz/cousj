@@ -6,7 +6,9 @@
 //
 // It parks the car at the pickup and waits for Enter (Start trip, then board Maya), drives for --seconds, then
 // creeps round the campus until the app's detector has seen enough (04 §6.1: 3 fixes over 30 s, the car moving).
-// A drive this short is faster than 55 m/s, so the arrival carries the `teleport` flag: it still arrives the trip.
+// A drive this short is faster than 55 m/s, so the detected arrival carries the `teleport` flag. Until about 12
+// minutes after the departure the server finds an arrival early: the app asks the driver to confirm, and the tap is
+// what is recorded. Press Enter only after the departure: an earlier arrival is refused and not sent again.
 import { execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { read } from '../checks/lib/repo.ts';
