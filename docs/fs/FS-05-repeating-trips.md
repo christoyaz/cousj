@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- The same as FS-04: active member, driver attestation, live-location consent.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +27,22 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Main flow:
+
+1. On M16 the driver switches "repeat" on. The app sends one weekday (that of the chosen day), the departure time, the latest arrival time (to campus), the start date, no end date.
+2. `publish_trip` creates a series and at once creates the dates inside the horizon.
+3. The job `materialise-series` (hourly, at minute 5) creates each later date as it enters the horizon and tells the driver in the inbox (`trip.materialised`).
+4. The server sends the series' weekdays (`series_weekdays`) to a booked passenger, a requester and search results. The driver card of the trip page shows them: "Drives this trip every Monday", or the days as "Mon · Wed · Fri" (`PassengerTrip.tsx`). The result cards and the person card opened from a name do not.
+
+Alternative flows:
+
+- Holiday at the campus: the date is skipped and the driver is told (`series.holiday_skipped`).
+- The driver already has something at that time: skipped (`series.conflict_skipped`).
+- The driver is not active, has no valid attestation, has withdrawn the live-location consent, or the campus is closed: nothing is created.
+- Cancelling one date (FS-12) does not recreate it.
+- A suspension pauses the series; a ban ends it (moderation migrations).
+
+Not built: there is no RPC and no screen to pause, end or edit a single series (an account deletion request ends them all). A driver can only cancel single dates, or withdraw the live-location consent, which stops new dates. Editing with scope `series_future` answers `invalid_input` (`not_available`). Standing weekly seats are not built (FS-13).
 
 <!-- /hand:flows -->
 
@@ -35,7 +50,22 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Value |
+| --- | --- |
+| Weekdays | 1 to 7 distinct ISO days (the app sends one) |
+| Times | Beirut wall-clock, so a clock change keeps the local time |
+| Window and promise rules | as FS-04, checked on the local times |
+| Start date | today or later |
+| Skip holidays | on by default (`holidays` table: one campus or all) |
+| Date created when | departure is more than the minimum lead ahead and inside the horizon |
+| Series ends | when `ends_on` has passed |
+
+| `app_settings` key | Default |
+| --- | --- |
+| `trip.publish_horizon` | 7 days |
+| `trip.publish_min_lead` | 30 min |
+
+If the publish quote was a straight-line estimate, the series keeps no route line and its trips do not appear in search. The seeded holiday calendar runs to 11 March 2027.
 
 <!-- /hand:rules -->
 
@@ -43,7 +73,14 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+```mermaid
+stateDiagram-v2
+  [*] --> active: publish with repeat
+  active --> paused: driver suspended
+  paused --> active: suspension over or lifted
+  active --> ended: end date passed, ban or deletion request
+  paused --> ended: end date passed, ban or deletion request
+```
 
 <!-- /hand:states -->
 
@@ -59,6 +96,12 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `invalid_input` (`repeat.*`) | unknown key, bad weekday, time or date, `not_with_repeat` |
+| `promise_impossible` | latest arrival time too early |
+| the FS-04 codes | driver, consent, pin, quote and limit refusals |
+
+One publish of a series counts once against `limits.trips_per_day`. Sources: `supabase/migrations/20261217040000_b29_materialise.sql`, `20261218170000_b29_publish_repeat.sql`, `20261222270000_b29_series_weekdays.sql`; tests `supabase/tests/database/48-materialise-series.test.sql`, `55-publish-repeat.test.sql`.
 
 <!-- /hand:errors -->

@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at c746a93.
+
+- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
+- Reading needs `moderator`; changing campuses and places needs `admin`.
+- The 9 campuses and the 2026-27 holidays are loaded by migration `20261222160000_b23_reference_rows.sql`. Places are not seeded.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,20 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Built in the database, with a read-only campus list in the console (`/campuses`, `pages/campuses/CampusesPage.tsx`: code, names, open or closed, the four counts and whether the area is an outline or a circle):
+
+1. List campuses with counts of trips in 7 days, active series, open pins and gates (`admin_list_campuses`).
+2. Create a campus (always closed), edit it, open or close it (`admin_upsert_campus`).
+3. List, create, edit, activate and deactivate places, including campus gates (`admin_list_places`, `admin_upsert_place`, `admin_set_place_active`).
+
+Not built yet:
+
+- The edit form on C07, its places part, and page C08 (calendar): not in `apps/console/src/router.tsx` (B44).
+- Any staff function to add, confirm or edit holidays (B44).
+- The `trip.holiday_prompt` notification is in the catalogue and nothing emits it. Repeating trips do skip holidays when they are created from a series (`private.is_holiday`).
+- The mobile app watches a 300 m circle for arrival, not the campus outline ([FS-14](FS-14-trip-day.md)).
+
+TODO(docs): the C07 edit and places flows and the C08 page flows, B44.
 
 <!-- /hand:flows -->
 
@@ -35,7 +52,12 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- A campus code never changes. A stale save is refused (`version_conflict`).
+- Point and outline lie inside the Lebanon box; the outline has at most 200 vertices and covers the point.
+- Closing is refused when it would leave no campus open, or while the campus has unfinished trips, active series or open pins.
+- A campus gate lies within 1000 m of its campus point.
+- Every change needs a reason of 10 to 500 characters and is audited.
+- No campus is hard-coded in code: the app reads the `campuses` table.
 
 <!-- /hand:rules -->
 
@@ -43,7 +65,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+No state machine: a campus or place is active or not.
 
 <!-- /hand:states -->
 
@@ -59,6 +81,16 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `forbidden` | Not staff, or not the role needed |
+| `mfa_required` | No second factor on the session |
+| `reauth_required` | The single sign-on is too old |
+| `invalid_input` | A field outside its rule |
+| `version_conflict` | Someone else saved first |
+| `last_active_campus`, `campus_in_use` | Closing is not allowed (with counts) |
+| `gate_too_far` | A gate more than 1000 m away |
+| `not_found` | Unknown campus or place |
+| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text |
 
 <!-- /hand:errors -->
