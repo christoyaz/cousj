@@ -9,6 +9,8 @@ import { openSignedIn, type Call } from './rpc-stub';
 const t = (key: string) => en(`console.campuses.${key}`);
 const REASON = 'A fictitious reason for this change.';
 const CFDSS = '/campuses/00000000-0000-4000-8000-0000000000c2';
+// CST has no outline, so its point can move anywhere in the country.
+const CST_ID = '00000000-0000-4000-8000-0000000000c1';
 
 const field = (page: Page, name: string) =>
   page.getByRole('textbox', { name: t(`field.${name}`), exact: true });
@@ -70,11 +72,11 @@ test('a save sends only what changed, and a move over 500 m asks for the word MO
   page,
 }) => {
   const calls = await fakeCampusApi(page, ['admin']);
-  await openSignedIn(page, CFDSS);
+  await openSignedIn(page, `/campuses/${CST_ID}`);
   await expect(field(page, 'code')).toHaveAttribute('readonly', '');
   await expect(button(page, 'save')).toHaveAccessibleDescription(t('off.nothing'));
-  await field(page, 'name').fill('Law Campus');
-  await expect(button(page, 'closeAction')).toHaveAccessibleDescription(t('saveFirst'));
+  await field(page, 'name').fill('Science Campus');
+  await expect(button(page, 'openAction')).toHaveAccessibleDescription(t('saveFirst'));
   await button(page, 'save').click();
   await confirm(page, t('saveAction'));
   await expect(page.getByRole('status')).toHaveText(t('saved'));
@@ -93,11 +95,16 @@ test('a save sends only what changed, and a move over 500 m asks for the word MO
   await send.click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('status')).toHaveText(t('saved'));
-  expect(saves(calls).map((call) => call.args['p_campus'])).toEqual([
-    { id: '00000000-0000-4000-8000-0000000000c2', name: 'Law Campus' },
+  expect(saves(calls).map((call) => call.args)).toEqual([
     {
-      id: '00000000-0000-4000-8000-0000000000c2',
-      location: { type: 'Point', coordinates: [35.56, 33.9] },
+      p_campus: { id: CST_ID, name: 'Science Campus' },
+      p_expected_updated_at: '2026-12-22T08:00:00+00:00',
+      p_reason: REASON,
+    },
+    {
+      p_campus: { id: CST_ID, location: { type: 'Point', coordinates: [35.56, 33.9] } },
+      p_expected_updated_at: '2026-12-23T00:00:01+00:00',
+      p_reason: REASON,
     },
   ]);
 });
@@ -116,24 +123,14 @@ test('a moderator reads the form and is offered no change', async ({ page }) => 
 });
 
 test('a save someone else beat is refused, and the newer version is shown', async ({ page }) => {
-  await fakeCampusApi(page, ['admin']);
+  const api = await fakeCampusApi(page, ['admin']);
   await openSignedIn(page, CFDSS);
   await field(page, 'name').fill('Law Campus');
-  // A second tab of the same stand-in would share nothing, so the other person's save is this one call refused.
-  await page.route('**/rest/v1/rpc/admin_upsert_campus', (route) =>
-    route.request().method() === 'OPTIONS'
-      ? route.fallback()
-      : route.fulfill({
-          status: 409,
-          headers: { 'access-control-allow-origin': '*' },
-          contentType: 'application/json',
-          body: JSON.stringify({ code: 'PT409', message: 'version_conflict', details: null }),
-        }),
-  );
+  api.otherSave('00000000-0000-4000-8000-0000000000c2', { name: 'Faculty of Law' });
   await button(page, 'save').click();
   await confirm(page, t('saveAction'));
   await expect(page.getByRole('alert')).toHaveText(t('conflict'));
-  await expect(field(page, 'name')).toHaveValue('Law and Social Sciences Campus');
+  await expect(field(page, 'name')).toHaveValue('Faculty of Law');
 });
 
 test('the keyboard alone saves a change, and the focus returns to the button', async ({ page }) => {
@@ -155,12 +152,13 @@ test('the keyboard alone saves a change, and the focus returns to the button', a
   await expect(dialog).toBeHidden();
   await expect(save).toBeFocused();
   await page.keyboard.press('Enter');
-  await dialog.getByRole('textbox', { name: en('console.reason.label') }).focus();
+  await expect(dialog.getByRole('textbox', { name: en('console.reason.label') })).toBeFocused();
   await page.keyboard.type(REASON);
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: t('saveAction') })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText(t('saved'));
+  await expect(save).toBeFocused();
   expect(saves(calls)).toHaveLength(1);
 });
