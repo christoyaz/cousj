@@ -73,7 +73,7 @@ describe('the idle timeout', () => {
     await advance(3000);
     expect(dialog()).not.toBeNull();
     expect(endLocal).not.toHaveBeenCalled();
-    await advance(2 * MIN - 3000);
+    await advance(2 * MIN);
     expect(endLocal).toHaveBeenCalledTimes(1);
     expect(where()).toBe('/login?reason=idle');
   });
@@ -82,7 +82,7 @@ describe('the idle timeout', () => {
     const { endLocal } = mount();
     await advance(12 * MIN);
     fireEvent(document.body, new Event(type, { bubbles: true }));
-    await advance(14 * MIN);
+    await advance(12 * MIN);
     expect(dialog()).toBeNull();
     expect(endLocal).not.toHaveBeenCalled();
     await advance(2 * MIN);
@@ -109,14 +109,28 @@ describe('the idle timeout', () => {
     expect(endLocal).toHaveBeenCalledTimes(1);
   });
 
-  it('does not count keys or clicks made while the dialog is open', async () => {
+  it('after "Stay signed in" keys count again and the warning can come back', async () => {
     const { endLocal } = mount();
+    await advance(13 * MIN + 1000);
+    fireEvent.click(screen.getByRole('button', { name: t('console.session.idle.stay') }));
+    await advance(10 * MIN);
+    fireEvent.keyDown(document.body);
+    await advance(12 * MIN);
+    expect(dialog()).toBeNull();
+    await advance(2 * MIN);
+    expect(dialog()).not.toBeNull();
+    expect(endLocal).not.toHaveBeenCalled();
+  });
+
+  it('does not count keys or clicks made while the dialog is open', async () => {
+    const { endLocal, router } = mount();
     await advance(13 * MIN + 1000);
     fireEvent.keyDown(document.body, { key: 'Tab' });
     fireEvent.pointerDown(document.body);
     await advance(2 * MIN);
     expect(endLocal).toHaveBeenCalledTimes(1);
     expect(where()).toBe('/login?reason=idle');
+    expect(router.state.historyAction).toBe('REPLACE');
   });
 });
 
