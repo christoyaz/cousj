@@ -1272,7 +1272,7 @@ The 7 Oct instruction asks the selected solution to show compatibility with USJ'
 | Entra client secret (production) | Auth (Azure provider) | Auth configuration only | lifetime 6–12 months (Microsoft caps at 24 and recommends < 12) [V, 07 A.2 #4] | STI (they create it) |
 | Entra client secret (our test directory) | staging Auth | staging Auth configuration | 6 months | student |
 | Keycloak admin password and client secret | Keycloak, staging Auth | staging host `.env`; Auth configuration | at each rebuild | student |
-| `ban_hash_key` | hook B8, moderation | Supabase Vault | on suspicion (re-hash active bans) | STI |
+| `ban_hash_key` | hook B8, moderation | Supabase Vault | on suspicion (re-hash active bans; a ban whose account is deleted cannot be re-hashed and is lost, §5.5) | STI |
 | MockWallet webhook HMAC secret(s) | `wallet-webhook`, the mock | Edge Function secrets; mock server `.env` | on suspicion; two may be active during rotation | student → STI |
 | Traffic-API key | the traffic adapter Edge Function | Edge Function secrets; key restricted to that API [I] | yearly | student → USJ |
 | Expo push access token ("enhanced push security") [V, 04 §6.1] | `notify-dispatch` | Edge Function secrets | yearly | USJ |
