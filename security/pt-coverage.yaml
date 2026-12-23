@@ -1,0 +1,74 @@
+# The register of the penetration-test catalogue (design 08 §25.4): one row per PT id, naming the test that proves it
+# on the local stack, or why none can run there. Rows are kept in family blocks, in the catalogue's order; a thread
+# adds only the rows of its own families (B50 piece 3: tools/pentest/<family>/pt-<family>.int.test.ts, run by
+# `pnpm int:test`).
+#   status: proven    a test in this repository runs it (proof lists the files, each must exist)
+#           partial   a test proves part; `note` says which part is not proven and why
+#           not_local it needs the edge (Caddy, a WAF), a device, an APK or the staging host; `note` says what and when
+#           not_built the thing it tests does not exist yet; `note` says so (a gap to build, not a pass)
+# Fictitious data only; the tests run against the local stack and never against staging or production.
+version: 1
+rows:
+  # ---- PT-RATE: limits (08 §14.3) --------------------------------------------------------------------------------
+  - id: PT-RATE-01
+    area: Limits
+    status: proven
+    proof:
+      - tools/pentest/rate/pt-rate.int.test.ts
+      - supabase/tests/database/21-search-trips.test.sql
+    note: The 61st search in ten minutes is HTTP 429 with retry_after_s and a refused call uses no hit.
+  - id: PT-RATE-02
+    area: Limits
+    status: partial
+    proof:
+      - tools/pentest/rate/pt-rate.int.test.ts
+    note: A grid of pins stops at the same cap. The monitoring flag (limits.search_flag_per_day, 08 §14.2) is not built, so nothing raises it.
+  - id: PT-RATE-03
+    area: Limits
+    status: proven
+    proof:
+      - supabase/tests/database/24-request-rpcs.test.sql
+      - supabase/tests/database/58-invites-limits.test.sql
+    note: Request and invite floods stop at the caps (database level; the HTTP 429 shape is PT-RATE-01's).
+  - id: PT-RATE-04
+    area: Limits
+    status: not_local
+    note: Auth's per-IP limits (supabase/config.toml [auth.rate_limit]) would lock the suite's own sign-ins for five minutes; run in the self-pentest on staging (B99).
+  - id: PT-RATE-05
+    area: Limits
+    status: partial
+    proof:
+      - tools/checks/caddyfile.test.ts
+    note: The Caddyfile's trusted-proxy and rate-limit text is checked statically; the spoofed X-Forwarded-For run needs Caddy in front, in compose-smoke and on staging.
+  - id: PT-RATE-06
+    area: Limits
+    status: partial
+    proof:
+      - tools/checks/caddyfile.test.ts
+    note: Separate buckets per client behind a trusted source need Caddy in front (compose-smoke, staging); the Caddyfile text is checked statically.
+  # ---- PT-INJ: injection (08 §14.4) ------------------------------------------------------------------------------
+  - id: PT-INJ-01
+    area: Injection
+    status: proven
+    proof:
+      - tools/pentest/inj/pt-inj.int.test.ts
+    note: Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed.
+  - id: PT-INJ-02
+    area: Injection
+    status: proven
+    proof:
+      - tools/pentest/inj/pt-inj.int.test.ts
+    note: The same run covers RPC arguments of jsonb type (a payload inside an object).
+  - id: PT-INJ-03
+    area: Injection
+    status: proven
+    proof:
+      - tools/pentest/inj/pt-inj.int.test.ts
+    note: PostgREST filter, order, limit and select syntax in table reads, and no private table through select=*.
+  # ---- PT-ERR: errors (08 §14.4) ---------------------------------------------------------------------------------
+  - id: PT-ERR-01
+    area: Errors
+    status: partial
+    proof:
+      - tools/pentest/err/pt-err.int.test.ts
+    note: Malformed payloads give 4xx with no SQL, stack or internal name. The request id is not built in any layer (PostgREST, Edge Functions and Caddy send none), so "with a request id" is a gap.
