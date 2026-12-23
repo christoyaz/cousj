@@ -763,6 +763,29 @@ rpcs:
     rules:
       faculty_not_an_active_faculty: invalid_input # the member's current faculty may be kept after it closes
       campus_not_an_active_campus: invalid_input # the same for the current home campus
+  get_my_home_point: # 02 S0-124b: the caller's own home point, to pre-fill points
+    call: 'public.get_my_home_point()'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: not_found
+  set_my_home_point: # 02 S0-124b: the caller's own home point, to pre-fill points
+    call: 'public.set_my_home_point(null, null)'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: not_found
+    rules:
+      one_coordinate_only: invalid_input
+      outside_lebanon: pin_out_of_area
   update_my_preferences: # 05 M64; 02 §6.1.2; 08 §9.1: the language and "Drivers may invite me"
     call: 'public.update_my_preferences(null, null)'
     allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]

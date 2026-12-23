@@ -335,6 +335,39 @@ entries:
     retention_job: private.job_retention_audit
     on_account_deletion: not_personal
     tag: P1
+  - table: private.home_points
+    column: user_id
+    purpose: 'the member the home point belongs to (02 S0-124b)'
+    sensitivity: L
+    source: derived
+    visible_to: [owner]
+    legal_basis: membership
+    retention: 'until the member removes it or asks to delete the account'
+    retention_job: 'private.drop_home_point, when the deletion is requested; svc.delete_account (the cascade from auth.users through profiles, Core)'
+    on_account_deletion: 'the row is deleted when the deletion is requested'
+    tag: P1
+  - table: private.home_points
+    column: location
+    purpose: "the member's home point, to pre-fill the start or pickup point (02 S0-124b)"
+    sensitivity: L
+    source: member
+    visible_to: [owner]
+    legal_basis: membership
+    retention: 'until the member removes it or asks to delete the account'
+    retention_job: 'private.drop_home_point, when the deletion is requested; svc.delete_account (the cascade from auth.users through profiles, Core)'
+    on_account_deletion: 'the row is deleted when the deletion is requested'
+    tag: P1
+  - table: private.home_points
+    column: updated_at
+    purpose: 'when the home point was last set (02 S0-124b)'
+    sensitivity: M
+    source: derived
+    visible_to: [owner]
+    legal_basis: membership
+    retention: 'until the member removes it or asks to delete the account'
+    retention_job: 'private.drop_home_point, when the deletion is requested; svc.delete_account (the cascade from auth.users through profiles, Core)'
+    on_account_deletion: 'the row is deleted when the deletion is requested'
+    tag: P1
   - table: public.faculties
     column: code
     purpose: the faculty code behind profiles.faculty_code (02 §6.1.9)
