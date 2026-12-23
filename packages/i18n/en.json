@@ -637,6 +637,7 @@
   "errors.edge_blocked": "Blocked by USJ network security. If this keeps happening, contact help with support ID {{supportId}}.",
   "errors.edge_blocked.no_id": "Blocked by USJ network security. If this keeps happening, contact help.",
   "errors.forbidden": "You don't have permission to do this.",
+  "errors.gate_too_far": "A gate must be within 1 km of its campus point.",
   "errors.idempotency_key_reused": "This was already sent with different details. Please start again.",
   "errors.invalid_input": "Something here isn't valid. Check it and try again.",
   "errors.invalid_input.community_rules": "This message goes against the community rules, so it wasn't sent.",

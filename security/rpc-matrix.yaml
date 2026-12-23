@@ -218,6 +218,55 @@ rpcs:
       closing_the_last_active_campus: last_active_campus
       closing_a_campus_with_a_trip_a_series_or_a_pin: campus_in_use
     audit: campus.create
+  # C07 part 3 (06 §9.7 Places, §10): the places calls, drafted by Claude from 06 §10's rows (the list: moderator or admin;
+  # the two writes: admin only, MFA, a reason, audited). What they validate, refuse and log is proved by
+  # supabase/tests/database/79-admin-places.test.sql.
+  admin_list_places: # 06 §9.7: the places of a campus or kind, closed ones too; moderator or admin, MFA
+    call: 'public.admin_list_places(null, null)'
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden # a suspended member holds no staff power (02 §5.2)
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_upsert_place: # 06 §9.7: create a place or save the keys given; admin only, MFA, a reason
+    call: 'public.admin_upsert_place(''{"kind":"landmark","name":"Matrix landmark","locality":"Kaslik","district":"Kesrouan","location":{"type":"Point","coordinates":[35.62,33.98]}}''::jsonb, null, ''matrix check of the place save'')'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden # a moderator reads the places, never saves (06 §9.7)
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      stale_updated_at: version_conflict
+      name_locality_district_kind_point_campus_rule_or_no_change: invalid_input
+      unknown_place_or_campus: not_found
+      gate_beyond_1000_m_of_its_campus_point: gate_too_far
+    audit: place.create
+  admin_set_place_active: # 06 §9.7: close or open a place, never delete; admin only, MFA, a reason
+    call: "public.admin_set_place_active((select p.id from public.places as p where p.active order by p.id limit 1), false, 'matrix check of the place switch')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      unknown_place: not_found
+      no_change: invalid_input
+    audit: place.deactivate
   # B40 part 1b (03 §3.17; 06 §9.3, §10; 08 §6.7, §13.3): the two report reads, drafted by Claude from 06 §10's rows.
   # The rules rows are proven by supabase/tests/database/52-admin-report-reads.test.sql.
   admin_list_reports: # 06 §9.3: the queue, filtered and paged; moderator or admin, MFA
@@ -2170,6 +2219,7 @@ private:
     # C07 part 2 (06 §9.7; drafted by Claude from 02 §5.1's internal-helper family): the campus form's row builder
     # and the two GeoJSON parsers admin_upsert_campus uses.
     - private.campus_json(campuses)
+    - private.place_json(places, text)
     - private.campus_diff_value(jsonb)
     - private.campus_point(jsonb)
     - private.campus_outline(jsonb)

@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(611);
+select plan(614);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -542,6 +542,9 @@ select ok(not has_function_privilege('service_role', 'private.export_disputes(uu
 select ok(not has_function_privilege('anon', 'private.campus_json(campuses)', 'execute'), 'anon may not execute private.campus_json(campuses)');
 select ok(not has_function_privilege('authenticated', 'private.campus_json(campuses)', 'execute'), 'authenticated may not execute private.campus_json(campuses)');
 select ok(not has_function_privilege('service_role', 'private.campus_json(campuses)', 'execute'), 'service_role may not execute private.campus_json(campuses)');
+select ok(not has_function_privilege('anon', 'private.place_json(places, text)', 'execute'), 'anon may not execute private.place_json(places, text)');
+select ok(not has_function_privilege('authenticated', 'private.place_json(places, text)', 'execute'), 'authenticated may not execute private.place_json(places, text)');
+select ok(not has_function_privilege('service_role', 'private.place_json(places, text)', 'execute'), 'service_role may not execute private.place_json(places, text)');
 select ok(not has_function_privilege('anon', 'private.campus_diff_value(jsonb)', 'execute'), 'anon may not execute private.campus_diff_value(jsonb)');
 select ok(not has_function_privilege('authenticated', 'private.campus_diff_value(jsonb)', 'execute'), 'authenticated may not execute private.campus_diff_value(jsonb)');
 select ok(not has_function_privilege('service_role', 'private.campus_diff_value(jsonb)', 'execute'), 'service_role may not execute private.campus_diff_value(jsonb)');
