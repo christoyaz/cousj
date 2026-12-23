@@ -17,6 +17,6 @@ What a screen reader hears when nothing moved its focus (B102, the part that nee
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                                     | Recorded in full |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| Wed 23 Dec 2026 | B102 | Decided by Claude: the no-phone part of the accessibility pass is built now (the phone protocol stays after the freeze). A sheet with no name of its own is "Details"; the heights are small, half and full. | 07 §5.10         |
+| Date            | Id   | Decision                                                                                                                                                                                                                                              | Recorded in full |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Wed 23 Dec 2026 | B102 | Decided by Claude: the no-phone part of the accessibility pass is built now (the phone protocol stays after the freeze). A sheet with no name of its own is "Details"; the heights are small, half and full. The handle's expanded state is iOS only. | 07 §5.10         |
