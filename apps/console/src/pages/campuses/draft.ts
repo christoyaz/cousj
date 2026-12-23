@@ -148,7 +148,8 @@ export function campusChanges(campus: CampusRow | null, draft: CampusDraft): Cam
     (key) => JSON.stringify(next[key]) !== JSON.stringify(before[key]),
   );
   if (changed.length === 0) return {};
-  return Object.fromEntries([['id', campus.id], ...changed.map((key) => [key, next[key]])]);
+  const picked: CampusFields = Object.fromEntries(changed.map((key) => [key, next[key]]));
+  return { id: campus.id, ...picked };
 }
 
 /** How far the draft's reference point is from the campus's, in metres; 0 while it cannot be read. */

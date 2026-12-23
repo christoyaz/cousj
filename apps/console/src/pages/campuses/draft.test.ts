@@ -79,7 +79,7 @@ describe('campusChanges', () => {
   it('saves a null outline for "use a circle", and the pasted polygon when it changes', () => {
     expect(campusChanges(row, edit({ outline: '  ' }))).toEqual({ id: row.id, geofence: null });
     expect(campusChanges(row, edit({ outline: JSON.stringify(OUTLINE, null, 2) }))).toEqual({});
-    const next = { type: 'Polygon', coordinates: [[...OUTLINE.coordinates[0]!].reverse()] };
+    const next = { type: 'Polygon', coordinates: [OUTLINE.coordinates.flat().reverse()] };
     expect(campusChanges(row, edit({ outline: JSON.stringify(next) }))).toEqual({
       id: row.id,
       geofence: next,

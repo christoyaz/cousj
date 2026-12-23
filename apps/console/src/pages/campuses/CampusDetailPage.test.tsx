@@ -1,0 +1,243 @@
+// C07 Campuses, the edit form (design 06 §9.7): a save sends only the changed keys with the `updated_at` read and a
+// reason; a move of more than 500 m needs the typed word MOVE; "Use a circle" saves a null outline; a new campus is
+// created closed and opened by a second save; closing and opening are their own actions; a moderator reads only; each
+// refusal reads in the console's words. Queried by role and name (09 §4.10); the server is faked at the client.
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { asStaff, fakeClient, ok, renderPage, type Answer, type Call } from '../reports/testing';
+import { CampusDetailPage } from './CampusDetailPage';
+
+const AT = '2026-12-17T08:00:00+00:00';
+const ID = '00000000-0000-4000-8000-0000000000c1';
+const REASON = 'Checked on the ground today.';
+
+const record = {
+  id: ID,
+  code: 'CST',
+  name: 'Science and Technology Campus',
+  short_name: 'CST Mar Roukoz',
+  aliases: ['CSTM'],
+  address: 'Mar Roukoz',
+  location: { type: 'Point', coordinates: [35.56, 33.86] },
+  geofence: {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [35.55, 33.85],
+        [35.57, 33.85],
+        [35.57, 33.87],
+        [35.55, 33.85],
+      ],
+    ],
+  },
+  geofence_kind: 'outline',
+  active: true,
+  sort: 1,
+  updated_at: AT,
+};
+const row = { ...record, trips_next_7d: 0, active_series: 0, open_pins: 0, active_gates: 0 };
+
+const serverRefusal = (message: string, details: Record<string, unknown> | null): Answer => ({
+  data: null,
+  error: {
+    code: 'PT409',
+    message,
+    details: details === null ? null : JSON.stringify(details),
+    hint: `errors.${message}`,
+  },
+  status: 409,
+});
+
+function setup({
+  path = `/campuses/${ID}`,
+  roles = ['admin'],
+  list = [row],
+  save = () => ok(record),
+}: {
+  path?: string;
+  roles?: string[];
+  list?: unknown[];
+  save?: (call: Call) => Answer;
+} = {}) {
+  const { client, calls } = fakeClient(
+    asStaff(roles, (call) => (call.name === 'admin_list_campuses' ? ok(list) : save(call))),
+  );
+  const router = renderPage(
+    client,
+    [{ path: '/campuses/:id', element: <CampusDetailPage /> }],
+    path,
+  );
+  const writes = () => calls.filter((call) => call.name === 'admin_upsert_campus');
+  return { calls, writes, router };
+}
+
+afterEach(cleanup);
+
+const field = (name: string | RegExp) => screen.findByRole('textbox', { name });
+const type = async (name: string | RegExp, value: string) =>
+  fireEvent.change(await field(name), { target: { value } });
+const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
+
+/** Fills the reason (and the typed word) in the open dialog and confirms. */
+async function confirm(button: string, word?: string) {
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByRole('textbox', { name: /Reason/ }), {
+    target: { value: REASON },
+  });
+  if (word !== undefined) {
+    fireEvent.change(within(dialog).getByRole('textbox', { name: `Type ${word} to confirm` }), {
+      target: { value: word },
+    });
+  }
+  fireEvent.click(within(dialog).getByRole('button', { name: button }));
+}
+
+describe('CampusDetailPage', () => {
+  it('shows the campus in the form, with the code fixed and a link to OpenStreetMap', async () => {
+    setup();
+    expect(await screen.findByRole('heading', { level: 1, name: 'CST Mar Roukoz' })).toBeTruthy();
+    const code = (await field('Code')) as HTMLInputElement;
+    expect(code.value).toBe('CST');
+    expect(code.readOnly).toBe(true);
+    expect(((await field('Latitude')) as HTMLInputElement).value).toBe('33.86');
+    const link = screen.getByRole('link', { name: 'View on OpenStreetMap' });
+    expect(link.getAttribute('href')).toBe(
+      'https://www.openstreetmap.org/?mlat=33.86&mlon=35.56#map=18/33.86/35.56',
+    );
+    expect(link.getAttribute('rel')).toContain('noreferrer');
+  });
+
+  it('sends only the changed keys, the version read and the reason', async () => {
+    const { writes } = setup();
+    await type('Name', 'Sciences campus');
+    await press('Save changes');
+    await confirm('Save campus');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]?.args).toEqual({
+      p_campus: { id: ID, name: 'Sciences campus' },
+      p_expected_updated_at: AT,
+      p_reason: REASON,
+    });
+    expect(await screen.findByText('The campus was saved.')).toBeTruthy();
+  });
+
+  it('has nothing to save until a value changes, and names a bad field instead of saving', async () => {
+    const { writes } = setup();
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save changes' });
+    expect(save.disabled).toBe(true);
+    await type('Latitude', '48.8');
+    expect((await field('Latitude')).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Enter a latitude from 33.05 to 34.70.')).toBeTruthy();
+    expect(save.disabled).toBe(true);
+    expect(writes()).toEqual([]);
+  });
+
+  it('asks for the word MOVE when the point moves more than 500 m', async () => {
+    const { writes } = setup();
+    await type('Latitude', '33.867');
+    await press('Save changes');
+    await confirm('Save campus');
+    expect(writes()).toEqual([]);
+    await confirm('Save campus', 'MOVE');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+  });
+
+  it('saves a null outline for "Use a circle"', async () => {
+    const { writes } = setup();
+    await press('Use a circle');
+    await press('Save changes');
+    await confirm('Save campus');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]?.args).toMatchObject({ p_campus: { id: ID, geofence: null } });
+  });
+
+  it('reads an uploaded GeoJSON file into the outline', async () => {
+    setup();
+    const upload = await screen.findByLabelText('Upload a GeoJSON file');
+    const text = '{"type":"Polygon","coordinates":[]}';
+    fireEvent.change(upload, { target: { files: [new File([text], 'outline.geojson')] } });
+    await waitFor(async () =>
+      expect(((await field('Outline (GeoJSON Polygon)')) as HTMLTextAreaElement).value).toBe(text),
+    );
+  });
+
+  it('closes an open campus with a reason, as its own save', async () => {
+    const { writes } = setup();
+    await press('Close campus');
+    await confirm('Close campus');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]?.args).toEqual({
+      p_campus: { id: ID, active: false },
+      p_expected_updated_at: AT,
+      p_reason: REASON,
+    });
+  });
+
+  it('says what still uses a campus that cannot be closed, and keeps the dialog', async () => {
+    setup({
+      save: () => serverRefusal('campus_in_use', { count: 6, trips: 3, series: 2, pins: 1 }),
+    });
+    await press('Close campus');
+    await confirm('Close campus');
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText('Still in use: 3 trips, 2 repeating trips, 1 open pins.'),
+    ).toBeTruthy();
+  });
+
+  it('reads the campus again after someone else saved it first', async () => {
+    const { calls } = setup({
+      save: () => serverRefusal('version_conflict', { updated_at: AT }),
+    });
+    await type('Name', 'Sciences campus');
+    await press('Save changes');
+    await confirm('Save campus');
+    expect(
+      await screen.findByText(
+        'Someone else saved this campus first. Check the latest values and try again.',
+      ),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(calls.filter((call) => call.name === 'admin_list_campuses')).toHaveLength(2),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('lets a moderator read but not change', async () => {
+    setup({ roles: ['moderator'] });
+    expect(((await field('Name')) as HTMLInputElement).readOnly).toBe(true);
+    for (const name of ['Save changes', 'Use a circle', 'Close campus']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(screen.queryByLabelText('Upload a GeoJSON file')).toBeNull();
+  });
+
+  it('creates a closed campus and goes to its page', async () => {
+    const created = '00000000-0000-4000-8000-0000000000c9';
+    const { writes, router } = setup({
+      path: '/campuses/new',
+      list: [],
+      save: () => ok({ ...record, id: created, code: 'NEW', active: false }),
+    });
+    await type('Code', 'NEW');
+    await type('Name', 'A new campus');
+    await type('Short name', 'New');
+    await type('Address', 'Somewhere');
+    await type('Latitude', '33.8');
+    await type('Longitude', '35.5');
+    expect(screen.queryByRole('button', { name: 'Open campus' })).toBeNull();
+    await press('Create campus');
+    await confirm('Save campus');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/campuses/${created}`));
+    expect(writes()[0]?.args).toMatchObject({
+      p_campus: { code: 'NEW', location: { type: 'Point', coordinates: [35.5, 33.8] } },
+      p_expected_updated_at: null,
+    });
+  });
+
+  it('says not found for an id that is no campus', async () => {
+    setup({ path: '/campuses/00000000-0000-4000-8000-000000000000' });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+});
