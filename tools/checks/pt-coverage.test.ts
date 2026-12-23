@@ -41,7 +41,7 @@ describe('security/pt-coverage.yaml', () => {
       for (const path of row.proof ?? []) {
         expect(path, row.id).toMatch(/\.test\.(sql|ts)$/);
         if (path.startsWith('tools/pentest/') || path.startsWith('supabase/tests/security/'))
-          expect(read(path), `${row.id}: ${path}`).toContain(row.id.replace(/-\d+$/, ''));
+          expect(read(path), `${row.id}: ${path}`).toContain(row.id);
       }
     }
   });

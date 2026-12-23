@@ -177,7 +177,7 @@ rows:
     proof:
       - supabase/tests/rpc/admin_grant_role.test.sql
       - supabase/tests/rpc/admin_apply_sanction.test.sql
-    note: Every admin function but admin_whoami has a generated test refusing each non-staff persona. admin_whoami answers anyone with the caller's own identity and roles, by design.
+    note: Every admin function but admin_whoami has a generated test refusing each non-staff persona. admin_whoami answers any signed-in member with the caller's own identity and roles, by design.
   - id: PT-BFLA-03
     area: Functions
     status: proven
