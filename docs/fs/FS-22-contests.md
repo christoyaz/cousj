@@ -61,7 +61,7 @@ Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name 
 
 - A staff member who is a party to the trip does not see the contest and cannot decide it. (`52-console-resolve-dispute`, `75-late-decision`)
 - No money moves: the driver amount field is refused until X6. (`52-console-resolve-dispute`)
-- A completion through a decision can earn the Verified mark. (no test)
+- A completion through a decision can earn the Verified mark. (`52-console-resolve-dispute`)
 - The legal hold on the conversation ends with the decision unless a report names it. (`52-dispute-hold`)
 
 <!-- /hand:rules -->

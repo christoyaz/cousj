@@ -83,8 +83,8 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `not_found` | No published text of that kind (no test) |
-| `invalid_input` | An unknown document kind (no test) |
+| `not_found` | No published text of that kind (`15-account-state`) |
+| `invalid_input` | An unknown document kind (`15-account-state`) |
 
 No rate limit applies. If the mail app cannot open, nothing happens. (`HelpRoute.test.tsx`)
 

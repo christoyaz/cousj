@@ -78,7 +78,7 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `forbidden` | Not staff, or not the role needed (no test) |
+| `forbidden` | Not staff, or not the role needed (`56-admin-overview`) |
 | `mfa_required` | No second factor on the session (`46-console-staff`) |
 | `reauth_required` | The single sign-on is too old (`46-console-staff`) |
 | `invalid_input` | An unknown campus id (`56-admin-overview`) |

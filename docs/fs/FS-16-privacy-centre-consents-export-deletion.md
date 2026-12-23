@@ -70,8 +70,8 @@ TODO(docs): account deletion screens and completion, B43.
 
 - A ready file lasts 24 hours; each signed link lasts 15 minutes; the zip is at most 20 MB (12 MB of JSON before zipping). (`51-privacy-export`, `export.test.ts`)
 - An expired export row is deleted 30 days after expiry. Records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows). (`78-privacy-retention`)
-- Consents are append-only; a withdrawal is a new row. A grant must name the current text version. (no test)
-- Every export request and consent change is audited. (`51-privacy-export`)
+- Consents are append-only; a withdrawal is a new row. A grant must name the current text version. (`14-first-run`)
+- Every export request and consent change is audited. (`51-privacy-export`, `14-first-run`)
 
 Retention jobs on other data:
 
@@ -116,7 +116,7 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 | --- | --- |
 | `rate_limited` | A second export inside 24 h (with `retry_after_s`), or too many consent grants (`51-privacy-export`) |
 | `not_found` | Another member's export id (`51-privacy-export`) |
-| `invalid_input` | Unknown purpose or action, or an old consent text version (no test) |
+| `invalid_input` | Unknown purpose or action, or an old consent text version (`14-first-run`) |
 | `account_inactive` | The account is being deleted; or a scheduled account tries to start something (reason `deletion_scheduled`) (`51-privacy-export`, `80-account-deletion-request`) |
 | `reauth_required` | Deletion request: the sign-in is too old (`80-account-deletion-request`) |
 | `last_admin` | Deletion request by the only admin who can act (`80-account-deletion-request`) |

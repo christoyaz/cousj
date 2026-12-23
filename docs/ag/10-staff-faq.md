@@ -6,7 +6,7 @@
 
 **How do I sign in?** With "Sign in with your USJ account", then a code from an authenticator app. Nobody has completed a sign-in yet (chapter 02).
 
-**Why is there no menu link to Reports?** The menu has only **Members** and **Staff and roles**. Open Reports and Contests from the Overview.
+**What is in the menu?** **Overview**, **Reports**, **Contests**, **Members**, **Sanctions**, **Campuses**, **Rules** and, for admins only, **Staff and roles** and **App settings**.
 
 **Can I read a member's chats?** No. You see only the messages captured in a report.
 

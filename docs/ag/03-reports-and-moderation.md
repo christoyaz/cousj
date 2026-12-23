@@ -39,7 +39,7 @@ The page suggests a next step; you may choose any step, with your reason. Before
 
 **Lift this suspension** (moderator) or **Lift this ban** (admin) ends it. Cancelled trips and removed staff roles are not restored.
 
-You can also act without a report: open the member (chapter 05), or go to the address `/sanctions` (it has no menu link).
+You can also act without a report: open the member (chapter 05), or open **Sanctions** in the menu (`/sanctions`).
 
 ## When the server refuses you
 

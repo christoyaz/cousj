@@ -65,13 +65,13 @@ Not built, or not reachable:
 
 | Rule | Setting | Default |
 | --- | --- | --- |
-| Reports per member per day | `limits.reports_per_day` | 10 (`39-reports-validation`) |
+| Reports per member per day | `limits.reports_per_day` | 10 (no test for the default; the limit itself: `39-reports-validation`) |
 | New blocks per member per day | `limits.blocks_per_day` | 50 (`40-block`) |
 
 - An identical report that is still open returns the same report id (same reporter, target, category and context). (`39-reports`)
 - With the conversation included: the message plus up to 10 before and 10 after, or the last 50 messages for a member or trip report. Removed messages are left out. (`39-reports`)
 - The note is at most 1000 characters. The evidence snapshot cannot be changed. (`39-reports`)
-- Blocking twice is a success with no second effect and is not counted. (no test)
+- Blocking twice is a success with no second effect and is not counted. (`40-block`)
 - Cancellations caused by a block carry no fee and no reliability mark. The reason columns members can read never say "block". (`40-block`)
 
 <!-- /hand:rules -->

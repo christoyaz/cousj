@@ -23,7 +23,7 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 - **Personnel et rôles** : attribution et retrait ; le dernier administrateur actif ne peut pas être retiré.
 - **Règles** et **Réglages** : modification avec motif. Toutes les options supplémentaires sont désactivées et en lecture seule.
 
-Le menu ne contient que deux liens (membres, personnel). Les autres pages s'ouvrent depuis la vue d'ensemble ou par leur adresse.
+Le menu a un lien pour chaque page construite : vue d'ensemble, signalements, contestations, membres, sanctions, campus, règles, et, pour les administrateurs seulement, personnel et réglages de l'application.
 
 ## Ce qui est NON CONSTRUIT
 

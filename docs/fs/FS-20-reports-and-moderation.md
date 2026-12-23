@@ -66,7 +66,7 @@ Not built yet (B40):
 - Ladder suggestion, from the newest sanction of the last 12 months that was not lifted: none → warn, warn → 7 days, 7 days → 30 days, otherwise ban. It is a suggestion only. (`56-sanctions-suspend`)
 - A reason of 10 to 500 characters is required; the message to the member is at most 300. (`53-report-triage`)
 - A party to a report never sees or decides it. Nobody sanctions themselves; only an admin sanctions staff or handles an escalated report. (`53-report-triage`, `54-report-escalate-reopen`)
-- At most 20 reports per sanction, all against that member and in review or escalated. (`SanctionsPage.test.tsx`)
+- At most 20 reports per sanction, all against that member and in review or escalated. (member and state: `55-sanctions`; the page counts at most 20: `SanctionsPage.test.tsx`; the server's `max_20` refusal: no test)
 
 <!-- /hand:rules -->
 
