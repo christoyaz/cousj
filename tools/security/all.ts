@@ -67,16 +67,37 @@ export const PINNED_ENV = {
   SUPABASE_DB_PORT: '54322',
   SUPABASE_TELEMETRY_DISABLED: '1',
   DO_NOT_TRACK: '1',
+  // No personal or system git settings or attributes: "-diff" there hid file contents from gitleaks.
+  GIT_ATTR_NOSYSTEM: '1',
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_KEY_0: 'core.attributesFile',
+  GIT_CONFIG_VALUE_0: '/dev/null',
 };
-// Variables of these families can point a tool at another project or repository, swap its binary or its
-// configuration, or quieten a rule: a run starts without any it inherited.
-// pnpm's own settings can name another lockfile or registry for the audit; npm's proxy settings are kept.
-const STEERING =
-  /^(?:SUPABASE_|GIT_|SEMGREP_|ZIZMOR_|GITLEAKS_|PNPM_CONFIG_|NPM_CONFIG_WORKSPACE_DIR$|SHELLCHECK_OPTS$)/i;
+// A run keeps only these (any case: Windows ignores it) and drops the rest. A block-list was tried first and
+// each review found one more variable that made a check pass without running: another project folder
+// (SUPABASE_WORKDIR), another lockfile (PNPM_CONFIG_LOCKFILE_DIR), a switched-off lint (PGOPTIONS).
+const KEPT = new Set([
+  ...[
+    'PATH',
+    'PATHEXT',
+    'HOME',
+    'USERPROFILE',
+    'APPDATA',
+    'LOCALAPPDATA',
+    'PROGRAMFILES',
+    'PROGRAMDATA',
+  ],
+  ...['SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL'],
+  ...['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY'],
+  ...['XDG_RUNTIME_DIR', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'SSL_CERT_FILE', 'SSL_CERT_DIR'],
+  ...['NODE_EXTRA_CA_CERTS', 'NPM_CONFIG_HTTPS_PROXY', 'NPM_CONFIG_PROXY', 'NPM_CONFIG_NOPROXY'],
+  ...['NPM_CONFIG_USERCONFIG', 'NPM_EXECPATH', 'PNPM_HOME', 'COREPACK_HOME', 'RUNNER_TEMP', 'CI'],
+]);
 
 export function scrubEnv(env: NodeJS.ProcessEnv): void {
   for (const name of Object.keys(env)) {
-    if (STEERING.test(name)) Reflect.deleteProperty(env, name);
+    if (!KEPT.has(name.toUpperCase())) Reflect.deleteProperty(env, name);
   }
   Object.assign(env, PINNED_ENV);
 }
@@ -127,7 +148,8 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
         tool('gitleaks'),
         'git',
         '--config=security/gitleaks.toml',
-        '--log-opts=-m --all',
+        // --text and --no-textconv: an attribute (the repository's .git/info/attributes too) hides nothing.
+        '--log-opts=-m --all --text --no-textconv',
         '--ignore-gitleaks-allow',
         '--redact',
         '--verbose',

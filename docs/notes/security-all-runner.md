@@ -32,6 +32,7 @@ the code on Wed 23 Dec 2026, and one risk design 08 §4.1 already accepts.
 | Date            | Id  | Decision                                                                                                                                                                                                                                                                  | Recorded in full                         |
 | --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | Wed 23 Dec 2026 | B50 | Decided by Claude (technical): `security:all` counts a check that could not run as a failure of the whole run, so a report never reads as passed with a tool missing. It runs on the repository and the local stack only; ZAP and testssl come with the staging scan job. | design 09 §4.14; `tools/security/all.ts` |
+| Wed 23 Dec 2026 | B50 | Decided by Claude (technical): the checks get an allowed set of environment variables only, not a block-list, since three reviews each found one more variable that made a check pass without running. gitleaks also reads every file as text.                            | `tools/security/all.ts`                  |
 
 ## steps-status
 
