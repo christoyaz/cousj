@@ -2018,7 +2018,7 @@ describe(
 case "$*" in
   *" ps "*) printf '%s' '${running}' ;;
   *to_regprocedure*) echo '${exists}' ;;
-  *production_guard*) echo '${rules}'; exit ${status} ;;
+  *production_guard*) echo '${rules}'; exit ${String(status)} ;;
   *) exit 1 ;;
 esac`;
     const run = (script: string, appEnv: string, docker: string): string =>
