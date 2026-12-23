@@ -248,6 +248,7 @@ describe('AppBottomSheet with a screen reader on (05 Â§4.9: the list is the mapâ
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     announce.mockClear();
     snap.mockClear();
+    draw.mockClear(); // the spy is shared with the sheets drawn before
     const onIndexChange = jest.fn();
     await renderWithI18n(
       <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} onIndexChange={onIndexChange} />,
