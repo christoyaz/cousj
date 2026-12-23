@@ -7,6 +7,7 @@ import {
   type Deps,
   dockerEndpointProblem,
   localDay,
+  PINNED_ENV,
   pnpmCommand,
   run,
   type Step,
@@ -37,9 +38,17 @@ interface World {
   answers?: [string, BoundedResult][];
   env?: NodeJS.ProcessEnv;
   files?: string[];
+  migrations?: string[];
 }
 
+const LOCAL_TARGET = 'Target: local stack (127.0.0.1:54322)\n';
+const APPLIED = ['20260101000000', '20260102000000'];
+
 const HEALTHY: [string, BoundedResult][] = [
+  ['schema_migrations', ok(`${APPLIED.join('\n')}\n`)],
+  ['test db --local', ok(`All tests successful.\n${LOCAL_TARGET}`)],
+  ['db lint --local', ok(LOCAL_TARGET)],
+  ['shellcheck --version', ok('version: 0.9.0\n')],
   ['docker context inspect', ok('unix:///var/run/docker.sock\n')],
   ['docker version', ok('29.0.0\n')],
   ['docker ps', ok('abc123\n')],
@@ -69,6 +78,13 @@ function world(setup: World = {}) {
       writes.push([file, text]);
     },
     exists: (path) => (setup.files ?? []).includes(path),
+    migrations: () => setup.migrations ?? APPLIED.map((version) => `${version}_b01_thing.sql`),
+    readBinary: () => new TextEncoder().encode('not the pinned download'),
+    platform: 'linux-x64',
+    hide: [
+      ['/work/repo', '<repo>'],
+      ['/home/maya', '<home>'],
+    ],
     env: setup.env ?? {},
     now: new Date('2026-12-23T12:00:00Z'),
     log: (text) => logs.push(text),
@@ -88,7 +104,7 @@ describe('the list of checks', () => {
       'osv-scanner',
       'pnpm-audit',
       'actionlint',
-      'zizmor',
+      'zizmor-offline',
       'licences',
       'sql-conventions',
       'rpc-coverage',
@@ -155,7 +171,16 @@ describe('a run', () => {
     expect(w.summary()).toContain('0123456789abcdef0123456789abcdef01234567');
     expect(w.summary()).toContain('2026-12-23');
     expect(w.summary()).toContain('## Not run by this command');
-    for (const missing of ['ZAP', 'testssl', 'MobSF', 'Trivy', 'demo-attacks.sh', 'native-guard']) {
+    for (const missing of [
+      'ZAP',
+      'testssl',
+      'MobSF',
+      'Trivy',
+      'demo-attacks.sh',
+      'native-guard',
+      'online audits',
+      'edited draft migration',
+    ]) {
       expect(w.summary()).toContain(missing);
     }
   });
@@ -218,8 +243,62 @@ describe('a run', () => {
   it('does not run a tool that is not the pinned version', async () => {
     const w = world({ answers: [['zizmor --version', ok('zizmor 1.0.0\n')]] });
     expect(await go(w)).toBe(1);
-    expect(w.executed(byName('zizmor'))).toBe(false);
-    expect(w.written.get('2026-12-23/06-zizmor.txt')).toContain('zizmor 1.30.1 is needed');
+    expect(w.executed(byName('zizmor-offline'))).toBe(false);
+    expect(w.written.get('2026-12-23/06-zizmor-offline.txt')).toContain('zizmor 1.30.1 is needed');
+  });
+
+  it('does not run actionlint without shellcheck, which it would skip without saying', async () => {
+    const w = world({ answers: [['shellcheck --version', bad('not found')]] });
+    expect(await go(w)).toBe(1);
+    expect(w.executed(byName('actionlint'))).toBe(false);
+    expect(w.summary()).toMatch(/\| actionlint \| NOT RUN \|/);
+    expect(w.written.get('2026-12-23/05-actionlint.txt')).toContain('shellcheck');
+  });
+
+  it('asks zizmor for its offline audits, so it needs no token and calls nobody', () => {
+    expect(line(byName('zizmor-offline'))).toContain('zizmor --offline ');
+  });
+
+  it("does not run a fetch-tool install whose bytes are not the pinned download's", async () => {
+    const w = world();
+    const list = steps(PNPM, (name) => `/work/repo/bin/${name}`);
+    expect(await run(w.deps, list)).toBe(1);
+    expect(w.written.get('2026-12-23/06-zizmor-offline.txt')).toContain('SHA-256');
+    expect(w.ran.filter((command) => command.startsWith('/work/repo/bin/'))).toEqual([]);
+  });
+
+  it('does not check a database that lacks a migration, or holds one the branch does not', async () => {
+    for (const migrations of [
+      [...APPLIED, '20260103000000'].map((version) => `${version}_b01_thing.sql`),
+      ['20260101000000_b01_thing.sql'],
+    ]) {
+      const w = world({ migrations });
+      expect(await go(w)).toBe(1);
+      expect(w.executed(byName('pgtap'))).toBe(false);
+      expect(w.executed(byName('db-advisors'))).toBe(false);
+      expect(w.written.get('2026-12-23/14-pgtap.txt')).toContain('pnpm db:reset');
+    }
+    const unread = world({ answers: [['schema_migrations', bad('no such table')]] });
+    expect(await go(unread)).toBe(1);
+    expect(unread.executed(byName('pgtap'))).toBe(false);
+  });
+
+  it('fails a Supabase CLI check that does not name the local database as its target', async () => {
+    const elsewhere = ok('Target: local stack (192.0.2.1:54322)\n');
+    const w = world({ answers: [['test db --local', elsewhere]] });
+    expect(await go(w)).toBe(1);
+    expect(w.summary()).toMatch(/\| pgtap \| FAILED \|/);
+    expect(w.written.get('2026-12-23/14-pgtap.txt')).toContain('127.0.0.1:54322');
+  });
+
+  it('keeps the folders of this machine out of the reports', async () => {
+    const w = world({
+      answers: [['licences.ts', ok('read /work/repo/package.json and /home/maya/.npmrc\n')]],
+    });
+    await go(w);
+    const report = w.written.get('2026-12-23/07-licences.txt') ?? '';
+    expect(report).toContain('read <repo>/package.json and <home>/.npmrc');
+    expect([...w.written.values()].join('\n')).not.toMatch(/\/work\/repo|\/home\/maya/);
   });
 
   it('does not call a shallow clone a scan of the whole history', async () => {
@@ -250,6 +329,16 @@ describe('a run', () => {
 });
 
 describe('the helpers', () => {
+  it('pins what the Supabase CLI connects to, and turns its usage reports off', () => {
+    const port = /^\[db\][\s\S]*?^port = (\d+)$/m.exec(read('supabase/config.toml'))?.[1];
+    expect(PINNED_ENV).toEqual({
+      SUPABASE_SERVICES_HOSTNAME: '127.0.0.1',
+      SUPABASE_DB_PORT: port,
+      SUPABASE_TELEMETRY_DISABLED: '1',
+      DO_NOT_TRACK: '1',
+    });
+  });
+
   it('accepts only a Docker on this machine', () => {
     for (const local of [
       'unix:///var/run/docker.sock',
