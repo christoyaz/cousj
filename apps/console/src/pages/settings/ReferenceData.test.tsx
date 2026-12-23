@@ -136,6 +136,37 @@ describe('ReferenceData', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
     expect(await screen.findByText('That version is already published.')).toBeTruthy();
   });
+
+  it('says a text marked as a draft is not published', async () => {
+    setup((call) =>
+      call.name === 'admin_publish_legal_document'
+        ? {
+            ...refused('invalid_input', 400),
+            error: {
+              code: 'PT400',
+              message: 'invalid_input',
+              details: JSON.stringify({ field: 'body_md', rule: 'draft' }),
+              hint: 'errors.invalid_input',
+            },
+          }
+        : reads(call),
+    );
+    await screen.findByRole('cell', { name: 'charter@v1' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Text' }), {
+      target: { value: 'licences' },
+    });
+    type('Version', 'licences@v1');
+    type('Title', 'Licences');
+    type(/Text in Markdown/, 'A fictitious text.');
+    fireEvent.click(screen.getByRole('button', { name: 'Publish…' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByText(/including you/)).toBeNull();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Reason/ }), {
+      target: { value: 'Publishing again' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText('This text is still marked as a draft.')).toBeTruthy();
+  });
 });
 
 describe('ReferenceData, review round 1', () => {
