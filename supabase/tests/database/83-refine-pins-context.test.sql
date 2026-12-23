@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(59);
+select plan(69);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -105,6 +105,28 @@ begin
   return v;
 end;
 $$;
+
+-- agree(), for another trip of U-DRV and its own ids: what the listing and the context both say.
+create function pg_temp.agree_on(p_setup text, p_trip uuid, p_ids text) returns jsonb
+language plpgsql as $$
+declare
+  v jsonb;
+  v_detail text;
+begin
+  begin
+    execute p_setup;
+    v := jsonb_build_object('listed', to_jsonb(pg_temp.srt(coalesce((
+        select array_agg(e ->> 'passenger_request_id')
+        from jsonb_array_elements(pg_temp.call('U-DRV', format('select public.search_passenger_requests(%L)', p_trip)) -> 'ok') as e), '{}'))),
+      'context', to_jsonb(pg_temp.srt(pg_temp.pin_ids(pg_temp.ctx(p_ids, 'U-DRV', p_trip)))));
+    raise exception using errcode = 'P0098', message = 'rollback', detail = v::text;
+  exception when sqlstate 'P0098' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    v := v_detail::jsonb;
+  end;
+  return v;
+end;
+$$;
 create function pg_temp.both(p_ids text[]) returns jsonb
 language sql immutable as $$ select jsonb_build_object('listed', to_jsonb(p_ids), 'context', to_jsonb(p_ids)) $$;
 
@@ -170,7 +192,7 @@ select is(pg_temp.out(pg_temp.begin('U-DRV', pg_temp.k('t1'), 'array(select gen_
 select is(pg_temp.out(pg_temp.begin('U-DRV', pg_temp.k('t1'), pg_temp.ids('r1', 'r1'))), 'invalid_input passenger_request_ids distinct', 'a repeated id is invalid_input');
 select is(pg_temp.out(pg_temp.begin('U-DRV', pg_temp.k('t1'), format('array[%L, null]::uuid[]', pg_temp.k('r1')))),
   'invalid_input passenger_request_ids uuid', 'a null among the ids is invalid_input');
-select is(pg_temp.limit_twice(), 'rate_limited', 'the second call in a minute is rate_limited at limits.quotes_per_min = 1 (the counter quotes share)');
+select is(pg_temp.limit_twice(), 'rate_limited', 'the second call in a minute is rate_limited at limits.quotes_per_min = 1');
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- svc.refine_pins_context. The answer: the campus, the settings, the holidays, the one trip and the pins.
@@ -259,6 +281,55 @@ select is(pg_temp.agree(format('insert into public.bookings (trip_id, passenger_
   pg_temp.both(array[pg_temp.k('r1')::text]), 'a passenger with a live seat on the trip: out of both');
 select is(pg_temp.agree(format('update public.passenger_requests set passenger_id = %L where id = %L', pg_temp.uid('U-DRV'), pg_temp.k('r2'))),
   pg_temp.both(array[pg_temp.k('r1')::text]), 'the driver''s own pin: out of both');
+
+
+-- The cases the filters above did not reach: the invited exception, the three seat clauses, the cut-off, from a campus.
+-- A pending invite of the caller's own, from R2, keeps R2 in both (the one exception to "no pending link").
+select is(pg_temp.agree(format('insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, scope, passenger_request_id, pickup_point, pickup_label, status, expires_at)
+    select ''invite'', t.id, p.passenger_id, t.driver_id, ''occurrence'', p.id, null, ''Jal el Dib'', ''pending'', least(t.departure_at - interval ''15 minutes'', now() + interval ''12 hours'', p.expires_at)
+    from public.trips as t join public.passenger_requests as p on p.id = %L where t.id = %L', pg_temp.k('r2'), pg_temp.k('t1'))),
+  pg_temp.both(array[pg_temp.k('r1')::text, pg_temp.k('r2')::text]), 'a pending invite of the driver''s own from R2 keeps R2 in both');
+-- The same invite, but accepted (with its seat): out of both.
+-- A boarded seat on the trip.
+select is(pg_temp.agree(format('insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at, edit_seq_seen)
+    select t.id, %L, t.driver_id, ''boarded'', ''Jal el Dib roundabout'', t.departure_at, t.window_end_at, 1 from public.trips as t where t.id = %L', pg_temp.uid('U-PIN'), pg_temp.k('t1'))),
+  pg_temp.both(array[pg_temp.k('r1')::text]), 'a boarded seat on the trip: out of both');
+-- A seat on another trip of the same direction on the same Beirut day (a later one, no overlap): out of both.
+select is(pg_temp.agree(format('insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at, latest_arrival_at, planned_arrival_at, window_end_at, seats_total, route_line, route_distance_m, route_duration_s, route_version)
+    select ''a2800000-0000-4000-8000-0000000000f3'', t.occurrence_date, t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label, t.departure_at + interval ''4 hours'', t.latest_arrival_at + interval ''4 hours'', t.planned_arrival_at + interval ''4 hours'', t.window_end_at + interval ''4 hours'', 3, t.route_line, t.route_distance_m, t.route_duration_s, 1 from public.trips as t where t.id = %L;
+    insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at, edit_seq_seen)
+    select t.id, %L, t.driver_id, ''confirmed'', ''Jal el Dib roundabout'', t.departure_at, t.window_end_at, 1 from public.trips as t where t.id = ''a2800000-0000-4000-8000-0000000000f3''', pg_temp.k('t1'), pg_temp.uid('U-PIN'))),
+  pg_temp.both(array[pg_temp.k('r1')::text]), 'a seat on another same-direction trip the same day: out of both (the member rides that day)');
+-- A seat on a trip of the other direction whose window overlaps this one's: out of both.
+select is(pg_temp.agree(format('insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at, planned_arrival_at, window_end_at, seats_total, route_line, route_distance_m, route_duration_s, route_version)
+    select ''a2800000-0000-4000-8000-0000000000f4'', t.occurrence_date, (select user_id from tests.personas where code = ''U-BLK''), t.campus_id, ''from_campus'', t.home_pin, t.home_label, t.departure_at + interval ''10 minutes'', t.planned_arrival_at + interval ''10 minutes'', t.window_end_at, 3, t.route_line, t.route_distance_m, t.route_duration_s, 1 from public.trips as t where t.id = %L;
+    insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at, edit_seq_seen)
+    select t.id, %L, t.driver_id, ''confirmed'', ''Jal el Dib roundabout'', t.departure_at, t.window_end_at, 1 from public.trips as t where t.id = ''a2800000-0000-4000-8000-0000000000f4''', pg_temp.k('t1'), pg_temp.uid('U-PIN'))),
+  pg_temp.both(array[pg_temp.k('r1')::text]), 'a seat on an overlapping trip of the other direction: out of both');
+-- The cut-off (DL-11): the invite cut-off just past, no pin in either.
+select is(pg_temp.agree('update public.app_settings set value = ''100000'' where key = ''trip.publish_min_lead'';
+    update public.app_settings set value = to_jsonb(ceil(extract(epoch from (select departure_at from public.trips where id = ''a2800000-0000-4000-8000-000000000001'') - now()) / 60)::int) where key = ''request.expiry_before_departure'''),
+  pg_temp.both('{}'::text[]), 'past the invite cut-off: no pin in either');
+-- A live stop with no point cannot be chained: the read gives no trip and no pin (fails closed), though the search still lists the pins.
+select is(pg_temp.agree('update public.trip_stops set point = null where trip_id = ''a2800000-0000-4000-8000-000000000001'' and kind = ''pickup'' and status <> ''removed'''),
+  jsonb_build_object('listed', to_jsonb(array[pg_temp.k('r1')::text, pg_temp.k('r2')::text]), 'context', '[]'::jsonb),
+  'a live stop without a point: the search still lists R1 and R2, the read none (fails closed)');
+-- From a campus (the time fit reads the departure): U-DRV's trip from CST at 17:30 and U-UNR's pin leaving at 17:45.
+select is(pg_temp.agree_on('insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at, planned_arrival_at, window_end_at, seats_total, route_line, route_distance_m, route_duration_s, route_version)
+    select ''a2800000-0000-4000-8000-0000000000f1'', t.occurrence_date, t.driver_id, t.campus_id, ''from_campus'', t.home_pin, t.home_label, (t.occurrence_date + time ''17:30'') at time zone ''Asia/Beirut'', (t.occurrence_date + time ''17:52'') at time zone ''Asia/Beirut'', (t.occurrence_date + time ''18:30'') at time zone ''Asia/Beirut'', 3, t.route_line, t.route_distance_m, t.route_duration_s, 1 from public.trips as t where t.id = ''a2800000-0000-4000-8000-000000000001'';
+    insert into public.passenger_requests (id, passenger_id, campus_id, direction, pin, pin_label, time_kind, local_date, local_time, needed_at, expires_at)
+    select ''a3200000-0000-4000-8000-0000000000f2'', (select user_id from tests.personas where code = ''U-UNR''), p.campus_id, ''from_campus'', p.pin, p.pin_label, ''depart_at'', p.local_date, time ''17:45'', (p.local_date + time ''17:45'') at time zone ''Asia/Beirut'', (p.local_date + time ''17:30'') at time zone ''Asia/Beirut'' from public.passenger_requests as p where p.id = ''a3200000-0000-4000-8000-000000000002''',
+    'a2800000-0000-4000-8000-0000000000f1', 'array[''a3200000-0000-4000-8000-0000000000f2'', ''a3200000-0000-4000-8000-000000000001'']::uuid[]'),
+  pg_temp.both(array['a3200000-0000-4000-8000-0000000000f2']), 'a from-campus trip lists a from-campus pin only, in both');
+-- What the context says of the trip and the campus, exactly.
+select is(pg_temp.ctx(pg_temp.ids('r1')) #> '{ok,campus}', (select jsonb_build_object('point', jsonb_build_array(st_x(c.location::geometry), st_y(c.location::geometry)), 'label', c.short_name)
+  from public.trips as t join public.campuses as c on c.id = t.campus_id where t.id = pg_temp.k('t1')), 'the campus is its point and its short name');
+select is((pg_temp.ctx(pg_temp.ids('r1')) #> '{ok,trips,0}') - 'stops', (select jsonb_build_object('trip_id', t.id, 'route_version', t.route_version, 'direction', t.direction,
+    'departure_at', t.departure_at, 'latest_arrival_at', t.latest_arrival_at, 'route_distance_m', null, 'route_duration_s', null)
+  from public.trips as t where t.id = pg_temp.k('t1')), 'the trip is its id, version, direction and times, and no stored route total');
+select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.ctx(pg_temp.ids('r1')) #> '{ok,settings}') as k),
+  array['dataset_version', 'detour_bucket_s', 'dwell_s', 'max_detour_s', 'max_snap_m', 'min_distance_m', 'simplify_tolerance_m', 'slice_s', 'tod_factors'],
+  'the settings are the computation''s and nothing else');
 
 -- Who may read it, and the trip's own rules.
 select is(pg_temp.out(pg_temp.ctx(pg_temp.ids('r1'), 'U-ACC')), 'not_found trip_id', 'a caller who does not drive the trip: not_found');
