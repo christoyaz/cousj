@@ -111,7 +111,7 @@ export function parseContestWithdrawn(answer: unknown): ContestWithdrawn | null 
   };
 }
 
-/** An open contest the member may read (the disputes table, 02 §6.8.2), as the wrap-up needs it. */
+/** A contest (open or withdrawn) the member may read (the disputes table, 02 §6.8.2), as the wrap-up needs it. */
 export interface TripContest {
   disputeId: string;
   /** The seat of a no-show contest; null for the trip's late-arrival contest. */

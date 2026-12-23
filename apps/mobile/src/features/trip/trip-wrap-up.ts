@@ -157,12 +157,6 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
     lateContested = false,
     contests = [],
   } = context;
-  // The first seat whose late-arrival mark is under review carries the one withdrawal of the driver's late contest.
-  const lateSeat =
-    viewer === 'driver'
-      ? (wrapUp.bookings.find((s) => s.late?.mark === true && s.late.markStatus === 'disputed')
-          ?.bookingId ?? null)
-      : null;
   // One contest per mark, ever (the server refuses a second after a withdrawal): no contest link on such a mark.
   const withdrawn = new Set(
     contests
@@ -172,8 +166,28 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
   const lateWithdrawn = contests.some(
     (c) => c.status === 'withdrawn' && c.subject === 'late_arrival',
   );
-  const lateOffer =
-    lateContested || lateWithdrawn ? null : lateContestOffer(wrapUp.bookings, viewer, now);
+  // A withdrawn contest is over whatever else the phone remembers: "sent from this phone" no longer holds, and a
+  // result read before the withdrawal still says "under review", which the server no longer does (the mark is back
+  // as it was: the side that marked tells which status).
+  const sentHere = (id: string) => contested.includes(id) && !withdrawn.has(id);
+  const lateSent = lateContested && !lateWithdrawn;
+  const seats = wrapUp.bookings.map((seat): WrapUpBooking => {
+    let out = seat;
+    if (out.status === 'disputed' && withdrawn.has(out.bookingId)) {
+      out = { ...out, status: out.noShow?.by === 'driver' ? 'driver_no_show' : 'no_show' };
+    }
+    if (lateWithdrawn && out.late?.markStatus === 'disputed') {
+      out = { ...out, late: { ...out.late, markStatus: 'pending' } };
+    }
+    return out;
+  });
+  // The first seat whose late-arrival mark is under review carries the one withdrawal of the driver's late contest.
+  const lateSeat =
+    viewer === 'driver'
+      ? (seats.find((s) => s.late?.mark === true && s.late.markStatus === 'disputed')?.bookingId ??
+        null)
+      : null;
+  const lateOffer = lateSent || lateWithdrawn ? null : lateContestOffer(seats, viewer, now);
   const to = direction === 'to_campus';
   const time = wrapUp.arrivedAt === null ? null : formatTime(new Date(wrapUp.arrivedAt));
   // A trip from a campus ends at a passenger's drop-off, not at the campus: the title does not name it.
@@ -187,7 +201,7 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
         : { key: TITLE_FROM, params: { time } };
   return {
     title,
-    seats: wrapUp.bookings.map((seat) => ({
+    seats: seats.map((seat) => ({
       bookingId: seat.bookingId,
       rider:
         viewer === 'driver' && seat.rider !== null
@@ -197,9 +211,9 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
             }
           : null,
       // A contest sent from this phone reads as under review at once, even if the read after it is slow or fails.
-      line: contested.includes(seat.bookingId)
+      line: sentHere(seat.bookingId)
         ? { key: REVIEW, tone: 'neutral' }
-        : seatLine(seat, viewer, lateContested),
+        : seatLine(seat, viewer, lateSent),
       contest:
         contested.includes(seat.bookingId) || withdrawn.has(seat.bookingId)
           ? null

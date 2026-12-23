@@ -128,7 +128,7 @@ export async function withdrawContest(
 }
 
 /**
- * The trip's open contests the member may read (RLS shows a dispute to its own parties; the answer of
+ * The trip's open and withdrawn contests the member may read (RLS shows a dispute to its own parties; the answer of
  * get_trip_wrap_up carries no dispute id). A table read takes the real client. A fault on the way is an error, never
  * an empty list.
  */
