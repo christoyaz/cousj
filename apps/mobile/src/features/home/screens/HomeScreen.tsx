@@ -29,6 +29,7 @@ import { NextRide } from '../components/NextRide';
 import { useHomeFocus } from '../home-focus';
 import { useHome, useHomeBell } from '../home-queries';
 import { useClockSince } from '../useClockSince';
+import { useAboutYouRequired } from '../about-you-required';
 import { useHowItWorksIntro } from '../how-it-works-intro';
 
 const ATTENTION_HREF = {
@@ -54,6 +55,7 @@ export interface HomeScreenProps {
 export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const theme = useAppTheme();
   const router = useRouter();
+  useAboutYouRequired();
   const query = useHome();
   const bell = useHomeBell();
   const points = useCampusPoints();
