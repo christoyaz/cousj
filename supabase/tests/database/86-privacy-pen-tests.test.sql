@@ -2,8 +2,9 @@
 --   PT-PRIV-01  export completeness: every table of ours is read by the export, or is listed here as left out;
 --               and each member's attestations and pins are in theirs (the other sections are 52-export-account's
 --               and, for consents, PT-PRIV-04 below).
---   PT-PRIV-03  a retention run: one nightly run of the job, over the sub-steps built today (exports, chat,
---               counters and keys). The other rows of 08 §20.7 have no job yet. Each boundary is 78's and 81's, and
+--   PT-PRIV-03  a retention run: one nightly run of the job, checking the exports, chat, counters and keys
+--               sub-steps. The 12-month removal of member ids, in the same run, is 82's; other rows of 08 §20.7 have no
+--               job yet. Each boundary is 78's and 81's, and
 --               the removal of expired export rows and of ended sessions' SSO rows is proven in 78 only.
 --   PT-PRIV-04  consent withdrawal: what the server does after each optional consent in use today is withdrawn
 --               (wallet_terms comes with X6).
@@ -61,7 +62,7 @@ select is((select count(*) from tests.personas as p where p.user_id is not null 
       is distinct from (select count(*) from public.passenger_requests as q where q.passenger_id = p.user_id))),
   0::bigint, 'PT-PRIV-01: every member''s attestations and pins are in their export');
 
--- PT-PRIV-03. One run of the nightly job, 90 days on: something of each built sub-step is due.
+-- PT-PRIV-03. One run of the nightly job, 90 days on: something of each sub-step checked here is due.
 delete from private.rate_limit_counters; delete from private.idempotency_keys;
 insert into private.rate_limit_counters (action, subject, window_start, hits)
 values ('a.one@3600', 's-old', now() - interval '4 days', 1);
