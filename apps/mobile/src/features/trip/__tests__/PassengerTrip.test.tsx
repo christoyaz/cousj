@@ -327,6 +327,20 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(screen.getByText('Drives this trip every Tuesday')).toBeOnTheScreen();
   });
 
+  it('the driver card says the weekdays on a search row from a campus too', async () => {
+    searched({
+      ...row,
+      direction: 'from_campus',
+      latestArrivalAt: null,
+      estPickupEtaAt: null,
+      seriesWeekdays: [1, 4],
+    });
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} showDriver />,
+    );
+    expect(screen.getByText('Drives this trip every Mon · Thu')).toBeOnTheScreen();
+  });
+
   it('a one-off trip draws no weekly line', async () => {
     searched();
     await renderWithI18n(
