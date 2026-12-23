@@ -54,7 +54,7 @@ update auth.identities set provider = 'keycloak' where provider_id = 'guard-one'
 select is(pg_temp.rules(), 'keycloak_identity:1', 'T-SEED-10: a Keycloak identity is refused');
 rollback to s;
 
-update auth.identities set identity_data = '{"sub":"guard-one","email":"\\"a@b\\"@demo.usj.test"}'
+update auth.identities set identity_data = '{"sub":"guard-one","email":"\"a@b\"@demo.usj.test"}'
   where provider_id = 'guard-one';
 select is(pg_temp.rules(), 'demo_domain:1', 'T-SEED-16: the domain is what follows the last @');
 rollback to s;
