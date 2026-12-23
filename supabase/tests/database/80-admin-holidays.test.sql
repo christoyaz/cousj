@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(60);
+select plan(61);
 set local search_path = "$user", public, extensions;
 -- The fixtures below are written by hand as the owner, past the triggers; the calls run with them on again.
 set local session_replication_role = replica;
@@ -113,6 +113,8 @@ select is((select count(*)::int from public.reliability_events where trip_id = '
 select is((select string_agg(a.action || ':' || a.entity, ',' order by a.id) from private.audit_log as a
   where a.id > :audit_before), 'calendar.create:holiday,calendar.cancel_day:holiday',
   'audited as a create and, for the cancelled trip, a cancelled day');
+select is((select count(*)::int from public.holidays where created_by is not null), 0,
+  'the row members read names no staff member');
 select is(pg_temp.why(pg_temp.save(pg_temp.day(2))), 'duplicate_holiday::', 'the same date and scope twice is refused');
 
 -- 4. A closure of another campus on T1's day touches nothing

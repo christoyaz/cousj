@@ -14,8 +14,9 @@
 --     series whose driver drives on holidays (skip_holidays off, or the date restored).
 -- Audit rows are written last: private.audit takes a lock on the whole log until commit, and a member's action takes
 -- its trip and user locks before it.
--- Known limit: a publish that runs while a day is being saved can still put a trip on it, as one a second later may
--- (publish_trip does not refuse holidays).
+-- Known limit: a publish, or a driver's edit onto the day, that runs while it is being saved can still put a trip on it,
+-- as one a second later may (neither refuses holidays).
+-- created_by stays null: every member reads holidays, and the id would say who is staff. The audit row names the actor.
 --   * admin_delete_holiday(p_id, p_reason): admin only. The holiday skips of that date go (unless another row still
 --     covers it) and the series make the date now if it is inside the horizon. Nothing cancelled is restored.
 -- Audit: calendar.create / calendar.update / calendar.cancel_day / calendar.delete.
@@ -377,9 +378,8 @@ begin
 
   if v_old.id is null then
     begin
-      insert into public.holidays (local_date, campus_id, name, kind, confirmed, source_url, note, created_by)
-      values (v_row.local_date, v_row.campus_id, v_row.name, v_row.kind, v_row.confirmed, v_row.source_url,
-        v_row.note, v_actor)
+      insert into public.holidays (local_date, campus_id, name, kind, confirmed, source_url, note)
+      values (v_row.local_date, v_row.campus_id, v_row.name, v_row.kind, v_row.confirmed, v_row.source_url, v_row.note)
       returning * into v_row;
     exception when unique_violation then
       raise exception using errcode = 'PT409', message = 'duplicate_holiday', hint = 'errors.duplicate_holiday';
