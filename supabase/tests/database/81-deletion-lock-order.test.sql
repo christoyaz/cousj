@@ -54,7 +54,8 @@ select is(private.deletion_effects((select p.user_id from tests.personas as p wh
 select is((select array_agg(f.id order by f.first_seq) from (select l.id, min(l.seq) as first_seq from lock_log as l group by l.id) as f),
   (select array_agg(p.user_id order by p.user_id) from tests.personas as p where p.code in ('U-ACC', 'U-INV')),
   'and takes the user locks of the member and the passenger in ascending id order');
-select cmp_ok((select count(*) from series_modes), '>', 0::bigint, 'the member''s series row is locked when the user locks start');
+select ok(exists (select 1 from series_modes as m where m.modes && array['For No Key Update', 'No Key Update']),
+  'the deletion holds the member''s series row FOR NO KEY UPDATE when the user locks start');
 select is((select count(*) from series_modes as m where m.modes @> array['For Update']), 0::bigint,
   'and not FOR UPDATE, which would deadlock with a driver''s cancel of a weekly trip (it needs KEY SHARE on the series)');
 
