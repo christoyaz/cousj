@@ -1747,6 +1747,15 @@ rpcs:
       unknown_export: not_found
       not_requested_or_asked_before_the_build_window: invalid_state
       account_deleting: account_inactive
+  # B43 part 7 (01 §11, 02 §6.1.10): export-sweep's read of what to keep in the exports bucket, the paths of the exports
+  # that are ready and not due. It takes no argument, names no member and returns paths only; the keep list is proven by
+  # supabase/tests/database/78-privacy-retention.test.sql.
+  svc.export_sweep_keep:
+    call: 'svc.export_sweep_keep()'
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
   # B15 slice (03 §1.1, §3.7, §4.3; 02 §6.4.2): drafted by Claude from 03 §4.3's service-RPC table ("trip-quote |
   # Validates the shape and inserts the immutable quote"). The rules rows are proven by the hand-written
   # supabase/tests/database/18-route-quotes.test.sql. The call is a valid publish quote of U-DRV, to CST.
@@ -1958,6 +1967,11 @@ private:
     - private.outbox_wake()
     - private.job_outbox_sweep(timestamp with time zone)
     - private.job_push_receipts(timestamp with time zone)
+    # B43 part 7, 03 §6, 02 §10.1: the nightly privacy-retention job and its sub-steps (each takes the clock).
+    - private.job_privacy_retention(timestamp with time zone)
+    - private.job_retention_exports(timestamp with time zone)
+    - private.job_purge_counters(timestamp with time zone)
+    - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
     # versions and the onboarding stamp the first-run RPCs share.
     - private.legal_version(legal_document_kind)
