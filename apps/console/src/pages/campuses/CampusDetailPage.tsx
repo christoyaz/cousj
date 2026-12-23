@@ -13,7 +13,7 @@ import {
   type CampusRow,
 } from '@cousj/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
@@ -126,6 +126,7 @@ function CampusEditor({
   const [action, setAction] = useState<Action | null>(null);
   const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
   const inFlight = useRef(false);
+  const ids = useId();
 
   const startFrom = (row: CampusRow) => {
     setBase(row);
@@ -189,9 +190,16 @@ function CampusEditor({
   const newer =
     campus !== null && base !== null && Date.parse(campus.updated_at) > Date.parse(base.updated_at);
   if (newer && !dirty && action === null && !save.isPending) startFrom(campus);
+  // Why a button is off, or null when it works. The buttons are never natively disabled, which would drop the focus
+  // they hold: they only look off (aria-disabled), say why, and `open` ignores them.
+  const off = (next: Action): string | null => {
+    if (save.isPending) return t('console.campuses.off.pending');
+    if (next !== 'save') return dirty ? t('console.campuses.saveFirst') : null;
+    if (invalid) return t('console.campuses.off.invalid');
+    return Object.keys(changes).length === 0 ? t('console.campuses.off.nothing') : null;
+  };
   const open = (next: Action) => {
-    // A save, or the read after its conflict, is still running: the buttons only look off, so they keep the focus.
-    if (save.isPending) return;
+    if (off(next) !== null) return;
     save.reset();
     onNotice(null);
     setAction(next);
@@ -230,6 +238,20 @@ function CampusEditor({
       );
   }
 
+  const actions: { next: Action; label: string; variant: 'default' | 'outline' }[] = [
+    {
+      next: 'save',
+      label: campus === null ? t('console.campuses.create') : t('console.campuses.save'),
+      variant: 'default',
+    },
+  ];
+  if (campus !== null) {
+    actions.push({
+      next: campus.active ? 'close' : 'open',
+      label: campus.active ? t('console.campuses.closeAction') : t('console.campuses.openAction'),
+      variant: 'outline',
+    });
+  }
   const moving = action === 'save' && moved;
   const title =
     action === 'open'
@@ -257,30 +279,30 @@ function CampusEditor({
         canEdit={canEdit && !save.isPending}
       />
       {canEdit ? (
-        <div className="flex flex-wrap gap-3">
-          <Button
-            disabled={!save.isPending && Object.keys(changes).length === 0}
-            aria-disabled={save.isPending}
-            className="aria-disabled:opacity-50"
-            onClick={() => open('save')}
-          >
-            {campus === null ? t('console.campuses.create') : t('console.campuses.save')}
-          </Button>
-          {campus === null ? null : (
-            <Button
-              variant="outline"
-              disabled={!save.isPending && dirty}
-              aria-disabled={save.isPending}
-              className="aria-disabled:opacity-50"
-              onClick={() => open(campus.active ? 'close' : 'open')}
-            >
-              {campus.active ? t('console.campuses.closeAction') : t('console.campuses.openAction')}
-            </Button>
-          )}
+        <div className="flex flex-wrap items-start gap-6">
+          {actions.map(({ next, label, variant }) => {
+            const reason = off(next);
+            const reasonId = `${ids}-${next}`;
+            return (
+              <div key={next === 'save' ? 'save' : 'active'} className="grid gap-1">
+                <Button
+                  variant={variant}
+                  className="aria-disabled:opacity-50"
+                  aria-disabled={reason !== null}
+                  aria-describedby={reason === null ? undefined : reasonId}
+                  onClick={() => open(next)}
+                >
+                  {label}
+                </Button>
+                {reason === null ? null : (
+                  <p id={reasonId} className="text-sm text-muted-foreground">
+                    {reason}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
-      ) : null}
-      {canEdit && dirty ? (
-        <p className="text-sm text-muted-foreground">{t('console.campuses.saveFirst')}</p>
       ) : null}
       <ReasonDialog
         open={action !== null}

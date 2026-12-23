@@ -86,6 +86,20 @@ const type = async (name: string | RegExp, value: string) =>
   fireEvent.change(await field(name), { target: { value } });
 const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
 
+/**
+ * A button that only looks off: still focusable, its reason is its description, and a press does nothing. (Enter on
+ * a button is a click in a browser, so the click stands for both.)
+ */
+function expectOff(button: HTMLElement, reason: string) {
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  expect((button as HTMLButtonElement).disabled).toBe(false);
+  const described = button.getAttribute('aria-describedby') ?? '';
+  expect(document.getElementById(described)?.textContent).toBe(reason);
+  fireEvent.keyDown(button, { key: 'Enter' });
+  fireEvent.click(button);
+  expect(screen.queryByRole('dialog')).toBeNull();
+}
+
 /** Fills the reason (and the typed word) in the open dialog and confirms. */
 async function confirm(button: string, word?: string) {
   const dialog = await screen.findByRole('dialog');
@@ -131,12 +145,12 @@ describe('CampusDetailPage', () => {
 
   it('has nothing to save until a value changes, and names a bad field instead of saving', async () => {
     const { writes } = setup();
-    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save changes' });
-    expect(save.disabled).toBe(true);
+    const save = await screen.findByRole('button', { name: 'Save changes' });
+    expectOff(save, 'There is nothing to save yet.');
     await type('Latitude', '48.8');
     expect((await field('Latitude')).getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('Enter a latitude from 33.05 to 34.70.')).toBeTruthy();
-    expect(save.disabled).toBe(true);
+    expectOff(save, 'Fix the marked fields first.');
     expect(writes()).toEqual([]);
   });
 
@@ -252,9 +266,8 @@ describe('CampusDetailPage', () => {
   it('does not open or close while the form holds unsaved edits', async () => {
     setup();
     await type('Name', 'Sciences campus');
-    const close = await screen.findByRole<HTMLButtonElement>('button', { name: 'Close campus' });
-    expect(close.disabled).toBe(true);
-    expect(screen.getByText('Save or undo your changes before opening or closing.')).toBeTruthy();
+    const close = await screen.findByRole('button', { name: 'Close campus' });
+    expectOff(close, 'Save or undo your changes before opening or closing.');
   });
 
   it('keeps the edits, and says so, when a refetch finds a newer version', async () => {
@@ -417,8 +430,9 @@ describe('CampusDetailPage', () => {
     expect(await screen.findByText(STALE)).toBeTruthy();
   });
 
-  it('starts no other save while the read after a conflict is still running', async () => {
+  it('keeps focus on Save through the save, the conflict and the read after it', async () => {
     let reads = 0;
+    let finish: (answer: Answer) => void = () => undefined;
     const { client } = fakeClient(
       asStaff(['admin'], (call) => {
         if (call.name !== 'admin_list_campuses') return serverRefusal('version_conflict', null);
@@ -426,32 +440,35 @@ describe('CampusDetailPage', () => {
         return ok([row]);
       }),
     );
-    // The second read of the list never answers.
-    const stalled = {
+    // The second read of the list waits until the test answers it.
+    const slow = {
       rpc: (name: string, args?: unknown) =>
         name === 'admin_list_campuses' && reads === 1
-          ? { abortSignal: () => new Promise<Answer>(() => undefined) }
+          ? { abortSignal: () => new Promise<Answer>((resolve) => (finish = resolve)) }
           : client.rpc(name as never, args as never),
     } as unknown as typeof client;
-    renderPage(
-      stalled,
-      [{ path: '/campuses/:id', element: <CampusDetailPage /> }],
-      `/campuses/${ID}`,
-    );
+    renderPage(slow, [{ path: '/campuses/:id', element: <CampusDetailPage /> }], `/campuses/${ID}`);
     await type('Name', 'My edit');
-    await press('Save changes');
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save changes' });
+    const close = screen.getByRole('button', { name: 'Close campus' });
+    save.focus();
+    fireEvent.click(save);
     await confirm('Save campus');
     await screen.findByText(
       'Someone else saved this campus first, so your changes were not saved.',
     );
-    for (const name of ['Save changes', 'Close campus']) {
-      const button = await screen.findByRole('button', { name });
-      expect(button.getAttribute('aria-disabled')).toBe('true');
-      // Still focusable, so the focus the dialog hands back to it is not lost.
-      button.focus();
-      expect(document.activeElement).toBe(button);
-      fireEvent.click(button);
-      expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(save));
+    for (const button of [save, close]) {
+      expectOff(button, 'Please wait for the save to finish.');
     }
+    await act(() => {
+      finish(ok([{ ...row, updated_at: '2026-12-18T08:00:00+00:00' }]));
+      return Promise.resolve();
+    });
+    // The read is in: the form holds the latest version, nothing to save, and the focus is still here.
+    await waitFor(() => expectOff(save, 'There is nothing to save yet.'));
+    expect(document.activeElement).toBe(save);
+    expect(save.disabled).toBe(false);
   });
 });
