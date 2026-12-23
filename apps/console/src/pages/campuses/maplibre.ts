@@ -107,6 +107,7 @@ export function openPreview(
     },
   });
   map.keyboard.disable();
+  map.getCanvas().tabIndex = -1;
   map.touchZoomRotate.disableRotation();
   map.addControl(new NavigationControl({ showCompass: false }));
 

@@ -16,6 +16,8 @@ const gl = vi.hoisted(() => {
     remove: vi.fn(),
     keyboard: { disable: vi.fn() },
     touchZoomRotate: { disableRotation: vi.fn() },
+    canvas: { tabIndex: 0 },
+    getCanvas: vi.fn(() => map.canvas),
   };
   return {
     handlers,
@@ -79,6 +81,8 @@ describe('the preview map', () => {
     });
     expect(gl.map.keyboard.disable).toHaveBeenCalled();
     expect(gl.map.touchZoomRotate.disableRotation).toHaveBeenCalled();
+    // The canvas takes no keys, so it is no tab stop.
+    expect(gl.map.canvas.tabIndex).toBe(-1);
     expect(gl.setWorkerUrl).toHaveBeenCalledWith('/assets/w.js');
     expect(gl.addProtocol).toHaveBeenCalledWith('pmtiles', expect.any(Function));
   });

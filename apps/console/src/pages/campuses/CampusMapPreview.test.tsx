@@ -1,6 +1,7 @@
 // C07's read-only map preview (design 06 §9.7, S0-138): what it says while there is nothing to draw, and what it
 // hands the map. The map library needs WebGL, so `./maplibre` is faked here (maplibre.test.ts covers it).
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeClient, ok, renderPage } from '../reports/testing';
 import { CampusMapPreview } from './CampusMapPreview';
@@ -17,6 +18,7 @@ const config = {
 };
 const POINT: [number, number] = [35.56, 33.86];
 const NAME = 'Map preview of the reference point and outline';
+const MOVE = 'Move';
 
 function show(rows: unknown, point: [number, number] | null = POINT) {
   map.open.mockReturnValue({ show: map.show, close: map.close });
@@ -89,9 +91,24 @@ describe('the map preview', () => {
     map.show.mockImplementation(() => {
       throw new Error('Invalid LngLat');
     });
-    show(config);
+    map.open.mockReturnValue({ show: map.show, close: map.close });
+    function Moving() {
+      const [point, setPoint] = useState(POINT);
+      return (
+        <>
+          <button type="button" onClick={() => setPoint([35.6, 33.9])}>
+            {MOVE}
+          </button>
+          <CampusMapPreview point={point} outline={null} />
+        </>
+      );
+    }
+    const { client } = fakeClient(() => ok(config));
+    renderPage(client, [{ path: '/', element: <Moving /> }], '/');
     await waitFor(() => expect(map.open).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByRole('region', { name: NAME })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: MOVE }));
+    expect(map.show).toHaveBeenCalled();
+    expect(screen.getByRole('region', { name: NAME })).toBeTruthy();
   });
 
   it('closes the map when the page is left', async () => {

@@ -85,7 +85,7 @@ export function CampusMapPreview({
       ref={container}
       role="region"
       aria-label={t('console.campuses.map.name')}
-      className="h-[340px] w-full max-w-[340px] overflow-hidden rounded-md border [&_.maplibregl-ctrl-group_button]:size-12"
+      className="h-[340px] w-full max-w-[340px] overflow-hidden rounded-md border [&_.maplibregl-ctrl-group_button]:size-12!"
     />
   ) : (
     <p role="status" className="max-w-[340px] text-sm text-muted-foreground">
