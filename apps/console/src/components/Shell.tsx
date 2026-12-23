@@ -2,7 +2,7 @@
 // the sidebar (a menu button opens it under 1024 px, Tailwind's lg) and the content area. The sidebar holds one
 // link per page that has landed, without the admin-only pages unless the caller is known to be an admin (06 §5.1; the
 // server decides again), and the two queues carry a count from admin_overview(). The « MODE TEST » banner, the staff
-// member's name and Sign out come with the steps that give them their data (B19 and later).
+// member's name and Sign out are in the top bar (B19); the banner comes with the steps that give it its data.
 import { adminOverview } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,8 +12,9 @@ import { NavLink, Outlet } from 'react-router';
 import { useConsoleClient } from '../api/client-context';
 import { ReadFailure, unwrap } from '../api/read-failure';
 import { useStaff } from '../auth/useStaff';
-import type { AppEnv } from '../config';
+import type { AppEnv, Config } from '../config';
 import { EnvBadge } from './EnvBadge';
+import { SignOut } from './SignOut';
 
 const POLL_MS = 60_000;
 const REFUSED = new Set(['forbidden', 'mfa_required', 'reauth_required']);
@@ -96,7 +97,13 @@ function Sections() {
   );
 }
 
-export function Shell({ appEnv }: { appEnv: AppEnv }) {
+export function Shell({
+  appEnv,
+  idpEndSessionUrls,
+}: {
+  appEnv: AppEnv;
+  idpEndSessionUrls: Config['idpEndSessionUrls'];
+}) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const navId = useId();
@@ -117,6 +124,7 @@ export function Shell({ appEnv }: { appEnv: AppEnv }) {
         </button>
         <span className="text-lg font-semibold">{t('console.shell.productName')}</span>
         <EnvBadge appEnv={appEnv} />
+        <SignOut idpEndSessionUrls={idpEndSessionUrls} />
       </header>
       <div className="lg:flex">
         <nav
