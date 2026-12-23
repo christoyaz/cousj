@@ -1023,6 +1023,7 @@ Delivered through `private.emit` (03 §1.7) to the staff member's in-app inbox a
 | `staff.core_invariants_red` | admins | the nightly `core-invariants` job finds drift (one alert per kind: `seat_counter`, `booking_without_stop`, `booking_on_ended_trip`, `live_session_past_expiry` (a session open more than five minutes past its `expires_at`, B38a part 3); `ctx` holds the check and the row count only) *(added Thu 17 Dec 2026, B47; decisions log)* | Core |
 
 - Deduplication key per item (for example `staff.report_new:<report_id>`); at most one push per staff member per 10 minutes per event type (digest text "3 items need review") [I].
+- *As built Wed 23 Dec 2026 (B40):* `staff.report_new` comes from an insert trigger on `reports`; a report about a staff member goes to the admins only (§5.3); the push limit is one per fixed ten-minute window, with the generic staff text and no digest count.
 - A staff member cannot mute these in v1 (per-type notification settings are X7 and cover them then).
 
 ---
