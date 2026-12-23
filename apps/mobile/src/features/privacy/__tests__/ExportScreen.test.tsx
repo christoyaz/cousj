@@ -3,7 +3,8 @@
 // says "Preparing your file. We'll notify you."; a ready one offers Save or share. S-LOAD and S-ERR as 05 §4.1.
 // What each action does is the caller's. The dates are Beirut dates; the data is fictitious.
 import type { DataExportRead } from '@cousj/api-client';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { ExportScreen, type ExportScreenProps } from '../screens/ExportScreen';
@@ -145,10 +146,17 @@ describe('ExportScreen tells a screen reader where the file stands (WCAG 4.1.3)'
   const at = (status: 'preparing' | 'ready') => (
     <ExportScreen {...props({ state: { status: 'ready', read: read(status) } })} />
   );
+  let finish: () => void = () => undefined;
+  /** The screen while the file is prepared, until `finish` gives it the ready read. */
+  function Arriving() {
+    const [status, setStatus] = useState<'preparing' | 'ready'>('preparing');
+    finish = () => setStatus('ready');
+    return at(status);
+  }
 
   it('on iOS says that the file is being prepared, then that it is ready', async () => {
-    const view = await renderWithI18n(at('preparing'));
-    await view.rerender(at('ready'));
+    await renderWithI18n(<Arriving />);
+    await act(() => finish());
     expect(announce.mock.calls).toEqual([
       ["Preparing your file. We'll notify you.", { queue: true }],
       ['Your file is ready', { queue: true }],
@@ -157,10 +165,10 @@ describe('ExportScreen tells a screen reader where the file stands (WCAG 4.1.3)'
 
   it('on Android both sit in one polite live region that stays while the words change', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
-    const view = await renderWithI18n(at('preparing'));
+    await renderWithI18n(<Arriving />);
     const region = screen.getByTestId('privacy-export-status');
     expect(region).toHaveProp('accessibilityLiveRegion', 'polite');
-    await view.rerender(at('ready'));
+    await act(() => finish());
     expect(screen.getByTestId('privacy-export-status')).toBe(region);
   });
 

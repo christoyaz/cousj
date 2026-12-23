@@ -13,7 +13,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppIcon, AppText, Card, StatusStrip, TripCard } from '../../../ui';
+import { AppButton, AppIcon, AppText, Card, StatusStrip, TripCard, useAnnounce } from '../../../ui';
 import { tripDay } from '../../trip';
 import { opensTripDay, rideStatusLine } from '../trip-day-entry';
 
@@ -33,6 +33,8 @@ export interface NextRideProps {
 export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: NextRideProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const status = rideStatusLine(next, clock);
+  useAnnounce(status === 'live' ? t('tripday.live') : null);
   if (next.side === 'riding' && next.driver === null) return null;
   const departs = new Date(next.departsAt);
   const campus = next.campus.shortName;
@@ -49,7 +51,6 @@ export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: Next
     overflow: 'hidden' as const,
   };
   const grey = { color: theme.colors.onSurfaceVariant };
-  const status = rideStatusLine(next, clock);
   const openDay = opensTripDay(next, clock) ? (
     <AppButton
       label={t('home.nextRide.openDay')}

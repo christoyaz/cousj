@@ -45,12 +45,12 @@ describe('NextRide announcements', () => {
 
   it('says that the trip is live', async () => {
     await draw(riding);
-    expect(announce.mock.calls).toEqual([['Trip is live', { queue: true }]]);
+    expect(announce.mock.calls).toEqual([['On the way · live', { queue: true }]]);
   });
 
   it('says nothing before the driver has started', async () => {
     const view = await draw({ ...riding, driverStartedAt: null });
     expect(view).toBeDefined();
-    expect(announce.mock.calls.filter(([words]) => words === 'Trip is live')).toEqual([]);
+    expect(announce.mock.calls.filter(([words]) => words === 'On the way · live')).toEqual([]);
   });
 });
