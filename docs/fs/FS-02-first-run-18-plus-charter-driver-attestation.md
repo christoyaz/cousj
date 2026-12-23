@@ -19,7 +19,8 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- A signed-in account that is not being deleted (FS-01).
+- A charter and a privacy notice are published in `legal_documents`. The migrations publish none: only the local placeholders (`supabase/seed/local-placeholders.sql`) do. On a host without them no member can finish first run, and no RPC publishes a text.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +28,19 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Main flow (screen M06 and the "About you" page; `apps/mobile/src/features/onboarding/`):
+
+1. The member confirms being 18 or older (`confirm_age_18`).
+2. The member accepts the charter and the privacy notice at the version shown (`accept_legal_document`).
+3. When the 18+ statement and both current acceptances exist, the server marks the member onboarded.
+4. The "About you" page saves the optional faculty and home campus (`update_my_profile`). The "How CoUSJ works" sheet is shown once on Home.
+
+Driver attestation (screen M08), asked only when needed:
+
+1. Publishing answers `driver_attestation_required` and the app opens M08.
+2. The driver confirms a valid licence and insurance (`attest_driver`); the app returns to the trip being written.
+
+Alternative flows: a newer published charter or privacy notice is listed by `get_my_account_state` as awaiting acceptance. The server's active-member check looks only at the first onboarding, so it does not refuse a member who has not accepted the newer text. Running a step again changes nothing.
 
 <!-- /hand:flows -->
 
@@ -35,7 +48,18 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Value |
+| --- | --- |
+| 18+ statement | wording `age_18_plus@v1`, required |
+| Driver statement | licence and insurance both required, wording `driver_licence_insurance@v1`, valid 12 months |
+| Charter and privacy notice | the accepted version must be the newest published one |
+| Attesting again while valid | keeps the existing row |
+
+| `app_settings` key | Default | Use |
+| --- | --- | --- |
+| `limits.consents_per_day` | 20 | grants recorded by `record_consent` per member per Beirut day; it does not count `accept_legal_document` |
+
+Faculty is optional; no faculty or role is needed to use the app.
 
 <!-- /hand:rules -->
 
@@ -43,7 +67,14 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+```mermaid
+stateDiagram-v2
+  [*] --> AgeMissing
+  AgeMissing --> TextsMissing: 18+ confirmed
+  TextsMissing --> Onboarded: charter and privacy accepted
+  Onboarded --> DriverAttested: M08 confirmed
+  DriverAttested --> Onboarded: 12 months passed
+```
 
 <!-- /hand:states -->
 
@@ -59,6 +90,12 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `invalid_input` (`must_be_adult`, `must_be_true`, `one_of`, `stale_version`, `format`) | a box not ticked, an unknown kind, or an outdated wording |
+| `account_inactive` (`onboarding_incomplete`, `suspended`, `banned`, `deleting`) | `attest_driver` needs an active member |
+| `rate_limited` | over `limits.consents_per_day` |
+
+Sources: `supabase/migrations/20261128090000_b24a_first_run.sql`; tests `supabase/tests/database/14-first-run.test.sql`, `15-account-state.test.sql`.
 
 <!-- /hand:errors -->

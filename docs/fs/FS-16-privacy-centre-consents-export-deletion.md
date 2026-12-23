@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at c746a93.
+
+- A signed-in member who is not being deleted. A suspended or banned member can still open the page.
+- Route: Profile → Privacy centre (`apps/mobile/src/app/(account)/privacy/`).
+- Built: the index, "What CoUSJ keeps about you", Consents, Download my data. Not built: the account deletion screens and completion (the database request exists).
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,27 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Index: what we keep, consents, download my data, privacy notice, contact (mail to `support.contact_email`, hidden if unset), delete my account.
+
+Consents:
+
+1. `list_my_consents` shows each purpose; notification and location rows open the phone's settings.
+2. The member can withdraw `location_pin` and `live_location` (`record_consent`). Withdrawing `live_location` blocks future publishing; a trip already sharing goes on to its end (design 03, `record_consent`).
+
+Data export:
+
+1. Request my data: the `export-my-data` function calls `request_data_export`, builds a zip (`cousj-export.json`, `summary.html`, `README.txt`), stores it in the private `exports` bucket and returns a link (`supabase/functions/export-my-data/`).
+2. The member gets `export.ready` and can save or share the file.
+3. A build that fails or passes 15 minutes shows as failed and does not use the daily allowance.
+4. The nightly `privacy-retention` job expires the file; the hourly `export-sweep` removes files with no ready export.
+
+The export holds the member's own data and no other member's name or id (`private.export_data`, `supabase/migrations/`).
+
+Account deletion (B43). The database part of the request is built (`request_account_deletion`, `get_deletion_blockers`, `supabase/migrations/20261222410000_b43_account_deletion_request.sql`); the completion (day-10 job, account erasure, Edge Function, app screens) is **not built** (step B43). A request needs a sign-in no older than 10 minutes. At once it cancels the member's trips and seats that have not started, their pending requests, open pins and repeating trips, signs them out and records an audit row; a trip in progress is kept until it is over. The account is then *scheduled*, due ten days after the request: it can start nothing (refusal `account_inactive`, reason `deletion_scheduled`), it has no staff powers, and the last admin who can act cannot request it (`last_admin`). Suspended and banned members can request it too. `get_deletion_blockers` lists what is left: a trip in progress (finish it) and an open dispute (wait for staff). Asking again ends what has become endable and changes nothing else. The answer holds `requested_at`, `due_at` and `blockers`; `get_my_account_state` carries `deletion_due_at`. The "Delete my account" row still leads to the not-found page, because no `/privacy/delete` route exists.
+
+Decided by the project owner on Wed 23 Dec 2026 (the request follows this; the goodbye message, the completion and the keeping of a dispute without the name are not built): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec).
+
+TODO(docs): account deletion screens and completion, B43.
 
 <!-- /hand:flows -->
 
@@ -35,7 +59,17 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Setting | Default |
+| --- | --- | --- |
+| Exports per member in 24 hours (failed ones not counted) | `limits.exports_per_day` | 1 |
+| Export requests per member per day, failed ones included | `limits.exports_per_day` + 2 | 3 |
+| Grants of consent per member per day | `limits.consents_per_day` | 20 |
+| Recent sign-in window (used by step-up actions, the deletion request included) | `wallet.step_up_max_age` | 10 min |
+
+- A ready file lasts 24 hours; each signed link lasts 15 minutes; the zip is at most 20 MB (12 MB of JSON before zipping).
+- An expired export row is deleted 30 days after expiry. Records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows).
+- Consents are append-only; a withdrawal is a new row. A grant must name the current text version.
+- Every export request and consent change is audited.
 
 <!-- /hand:rules -->
 
@@ -43,7 +77,19 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Export (`data_exports.status`):
+
+```mermaid
+stateDiagram-v2
+  [*] --> requested
+  requested --> building
+  requested --> failed
+  building --> ready
+  building --> failed
+  ready --> expired
+```
+
+Deletion: an account is *scheduled* once a request is made (`profile_private.deletion_requested_at`); its status does not change. Completion is not built (B43).
 
 <!-- /hand:states -->
 
@@ -59,6 +105,15 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `rate_limited` | A second export inside 24 h (with `retry_after_s`), or too many consent grants |
+| `not_found` | Another member's export id |
+| `invalid_input` | Unknown purpose or action, or an old consent text version |
+| `account_inactive` | The account is being deleted; or a scheduled account tries to start something (reason `deletion_scheduled`) |
+| `reauth_required` | Deletion request: the sign-in is too old |
+| `last_admin` | Deletion request by the only admin who can act |
+
+The export function answers `upstream_error` (502) when the server side fails unexpectedly.
 
 <!-- /hand:errors -->

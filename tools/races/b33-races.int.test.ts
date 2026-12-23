@@ -281,6 +281,7 @@ delete from public.bookings where passenger_id::text like 'b33a0000-%'
   or trip_id in (select t.id from public.trips as t where t.driver_id::text like 'b33a0000-%');
 delete from public.trip_stops where trip_id in (select t.id from public.trips as t where t.driver_id::text like 'b33a0000-%');
 delete from public.trips where driver_id::text like 'b33a0000-%';
+delete from public.trip_series where driver_id::text like 'b33a0000-%';
 set local session_replication_role = replica;
 delete from public.consents where user_id::text like 'b33a0000-%';
 delete from private.audit_log where actor_id::text like 'b33a0000-%';
@@ -762,5 +763,38 @@ update public.trips set seats_booked = 1 where id = '${trip(91)}';`,
       owner(`select count(*) from public.trips where id in ('${trip(90)}', '${trip(91)}')
         and status = 'cancelled';`),
     ).toBe('2');
+  });
+
+  it('suspension against a cancel of a series trip: the series lock does not deadlock the foreign key check', async () => {
+    const driver = member(33);
+    const series = id(9000);
+    owner(`${ownerSql.trip(92, driver, 'to_campus', 6, '08:00')}
+      insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
+        local_departure_time, local_latest_arrival_time, seats_total, starts_on)
+      select '${series}', t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label,
+        array[extract(isodow from t.occurrence_date)]::smallint[], '08:00', '08:25', 3, t.occurrence_date
+      from public.trips as t where t.id = '${trip(92)}';
+      update public.trips set series_id = '${series}', seats_booked = 1 where id = '${trip(92)}';
+      insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at,
+        window_end_at, confirmed_at, edit_seq_seen)
+      select t.id, '${member(34)}', t.driver_id, 'confirmed', 'Jounieh highway exit', t.departure_at, t.window_end_at,
+        now(), t.edit_seq from public.trips as t where t.id = '${trip(92)}';`);
+    const cancel = open('s40-series-cancel');
+    await cancel.beginOwner();
+    await cancel.run(`select 1 from public.trips where id = '${trip(92)}' for update;`);
+    const suspension = open('s40-series-suspend');
+    await suspension.beginOwner();
+    const suspended = suspension.run(
+      `select private.suspend_effects('${driver}', now() + interval '30 days', now());`,
+    );
+    suspended.catch(() => undefined);
+    expect(await waitingOnLock('s40-series-suspend', suspended)).toBe('Lock/transactionid');
+    await cancel.run(
+      `select private.cancel_trip_core('${trip(92)}', '${driver}', 'other', 'Race test', true, now());`,
+    );
+    await cancel.commit();
+    await suspended;
+    await suspension.commit();
+    expect(owner(`select status from public.trips where id = '${trip(92)}';`)).toBe('cancelled');
   });
 });

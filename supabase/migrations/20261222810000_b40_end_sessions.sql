@@ -156,7 +156,9 @@ declare
 begin
   -- 03 §1.8: the member's series (2) first, as materialise_series takes it, then the trips (3) in ascending id before the
   -- member's own lock (4) and what hangs below it.
-  perform 1 from public.trip_series as s where s.driver_id = p_uid and s.status in ('active', 'paused') order by s.id for update;
+  -- NO KEY UPDATE on the series: it still shuts out materialise_series, and a driver's cancel that holds the trip can
+  -- still take the foreign key's KEY SHARE on the series.
+  perform 1 from public.trip_series as s where s.driver_id = p_uid and s.status in ('active', 'paused') order by s.id for no key update;
   perform 1 from public.trips as t where t.id in (select private.sanction_trips(p_uid, p_until)
     union select s.trip_id from private.sanction_seats(p_uid, p_until) as s) order by t.id for update;
   -- Level 4 in one pass, in ascending id (03 §1.8): the member and everyone booked on a trip this will cancel. Taking

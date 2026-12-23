@@ -2176,8 +2176,8 @@ entries:
     source: system
     visible_to: [self (the driver), 'linked members (B31, B33)']
     legal_basis: membership
-    retention: 'with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3)'
-    retention_job: none
+    retention: 'nulled at the 12-month pseudonymisation, since its series names the driver (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
     on_account_deletion: 'kept (future trips cancelled first, 03 §3.18; past ones pseudonymised, 08 §20.4)'
     tag: Core
   - table: public.trips
