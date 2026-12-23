@@ -162,16 +162,14 @@ function Results({ search }: { search: FindSearch }) {
   );
 }
 
-/** M24's refusal as words: the two pin limits (03 §3.3) have their own text, not "too many actions in a minute". */
+/** M24's refusal as words: the two pin caps (03 §3.3) have their own texts, not "too many actions in a minute". The
+ * open-pin cap names its setting in `limit`; the daily cap comes from private.rl_hit, whose `limit` is the number
+ * (create_passenger_request has no other rate limit). */
 function postErrorText(error: AppError) {
   if (error.code === 'rate_limited') {
-    const limit = error.params?.['limit'];
-    if (limit === 'pin.max_open_per_passenger') {
-      return { key: tk('find.post.error.tooManyOpen'), params: {} };
-    }
-    if (limit === 'pin.max_created_per_day') {
-      return { key: tk('find.post.error.tooManyToday'), params: {} };
-    }
+    return error.params?.['limit'] === 'pin.max_open_per_passenger'
+      ? { key: tk('find.post.error.tooManyOpen'), params: {} }
+      : { key: tk('find.post.error.tooManyToday'), params: {} };
   }
   return errorText(error, REF_POST);
 }

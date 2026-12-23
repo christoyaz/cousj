@@ -245,7 +245,7 @@ describe('ResultsRoute (M23 wired)', () => {
     });
     mockPost.mockResolvedValueOnce({
       ok: false,
-      error: { code: 'rate_limited', params: { limit: 'pin.max_created_per_day', max: 10 } },
+      error: { code: 'rate_limited', params: { limit: 10, retry_after_s: 3600 } },
     });
     await renderWithI18n(<ResultsRoute />);
     await fireEvent.press(screen.getByTestId('results.action-primary'));
