@@ -43,6 +43,16 @@ export interface OsrmLegs {
   legs(points: LngLat[]): Promise<{ distanceM: number; durationS: number }[]>;
 }
 
+/**
+ * trip-quote's refine call (B30 part 1b; 04 §2.3): one `/table` from the first point to every other (`from_first`) or
+ * from every other to the first (`to_first`), as the drive time and length of each of the others, null where OSRM has
+ * no route (that cell's candidate drops out). Any other fault is `unavailable`.
+ */
+export type OsrmCell = { durationS: number; distanceM: number } | null;
+export interface OsrmTable {
+  table(points: LngLat[], direction: 'from_first' | 'to_first'): Promise<OsrmCell[]>;
+}
+
 export interface OsrmOptions {
   /** OSRM's origin, e.g. `http://osrm:5000`; unset means OSRM is not deployed, so every call is `unavailable`. */
   url: string | undefined;
@@ -66,7 +76,7 @@ function isLngLat(v: unknown): v is LngLat {
   );
 }
 
-export function osrmClient(options: OsrmOptions): Osrm & OsrmPin & OsrmLegs {
+export function osrmClient(options: OsrmOptions): Osrm & OsrmPin & OsrmLegs & OsrmTable {
   let origin: string | undefined;
   try {
     origin = options.url ? new URL(options.url).origin : undefined;
@@ -147,6 +157,37 @@ export function osrmClient(options: OsrmOptions): Osrm & OsrmPin & OsrmLegs {
         distanceM: Math.round(leg.distance as number),
         durationS: Math.ceil(leg.duration as number),
       }));
+    },
+    async table(points, direction) {
+      if (points.length < 2) throw new OsrmError('unavailable');
+      const side = direction === 'from_first' ? 'sources=0' : 'destinations=0';
+      const body = await get(
+        `/table/v1/driving/${coords(points)}?${side}&annotations=duration,distance`,
+      );
+      const durations = body.durations;
+      const distances = body.distances;
+      // from_first: one row of n cells; to_first: n rows of one cell (the first point is its own 0)
+      const cells = (matrix: unknown): (number | null)[] | null => {
+        if (!Array.isArray(matrix)) return null;
+        const flat: unknown[] =
+          direction === 'from_first'
+            ? matrix.length === 1 && Array.isArray(matrix[0])
+              ? (matrix[0] as unknown[])
+              : []
+            : matrix.map((row) => (Array.isArray(row) && row.length === 1 ? row[0] : undefined));
+        if (flat.length !== points.length) return null;
+        if (!flat.every((v) => v === null || finite(v))) return null;
+        return flat.slice(1) as (number | null)[];
+      };
+      const d = cells(durations);
+      const m = cells(distances);
+      if (d === null || m === null) throw new OsrmError('unavailable');
+      return d.map((seconds, i) => {
+        const metres = m[i];
+        return seconds === null || metres === null || metres === undefined
+          ? null
+          : { durationS: Math.ceil(seconds), distanceM: Math.round(metres) };
+      });
     },
     async route(points) {
       const body = await get(

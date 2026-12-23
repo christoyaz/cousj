@@ -356,3 +356,88 @@ Deno.test('legs: a wrong shape is unavailable, NoRoute is no_route at once', asy
     assert.equal(paths.length, 0);
   });
 });
+
+// table (B30 part 1b; 04 §2.3): one `/table` call from the first point to every other, or from every other to the
+// first, with the cell of an unreachable point left null (that candidate drops out, never a fault).
+Deno.test(
+  'table reads the first point to every other, or every other to it, null where unreachable',
+  async () => {
+    const points: [number, number][] = [
+      [35.6195, 33.979],
+      [35.59512, 33.92353],
+      [35.5635, 33.8654],
+      [35.58, 33.9],
+    ];
+    await withOsrm(
+      [
+        {
+          status: 200,
+          body: {
+            code: 'Ok',
+            durations: [[0, 120.2, 600.9, null]],
+            distances: [[0, 1500.4, 8100.5, null]],
+          },
+        },
+        {
+          status: 200,
+          body: {
+            code: 'Ok',
+            durations: [[0], [100.1], [650], [null]],
+            distances: [[0], [1400], [8200.2], [null]],
+          },
+        },
+      ],
+      async (url, paths) => {
+        const osrm = osrmClient({ url });
+        assert.deepEqual(await osrm.table(points, 'from_first'), [
+          { durationS: 121, distanceM: 1500 },
+          { durationS: 601, distanceM: 8101 },
+          null,
+        ]);
+        assert.deepEqual(await osrm.table(points, 'to_first'), [
+          { durationS: 101, distanceM: 1400 },
+          { durationS: 650, distanceM: 8200 },
+          null,
+        ]);
+        assert.equal(paths.length, 2);
+        assert.match(paths[0]!, /^\/table\/v1\/driving\/35\.619500,33\.979000;/);
+        assert.match(paths[0]!, /[?&]sources=0(&|$)/);
+        assert.match(paths[0]!, /annotations=duration,distance/);
+        assert.match(paths[1]!, /[?&]destinations=0(&|$)/);
+      },
+    );
+  },
+);
+
+Deno.test(
+  'table: a wrong shape is unavailable, a single point is a fault of the caller',
+  async () => {
+    const points: [number, number][] = [
+      [35.6195, 33.979],
+      [35.59512, 33.92353],
+    ];
+    for (const body of [
+      { code: 'Ok', durations: [[0]], distances: [[0, 1]] },
+      { code: 'Ok', durations: [[0, 'x']], distances: [[0, 1]] },
+      { code: 'Ok', durations: [[0, -5]], distances: [[0, 1]] },
+      { code: 'Ok' },
+    ]) {
+      await withOsrm([{ status: 200, body }], async (url, paths) => {
+        await assert.rejects(
+          osrmClient({ url }).table(points, 'from_first'),
+          (e: unknown) => e instanceof OsrmError && e.kind === 'unavailable',
+        );
+        assert.equal(paths.length, 1);
+      });
+    }
+    await withOsrm([], async (url, paths) => {
+      await assert.rejects(osrmClient({ url }).table([[35.5, 33.9]], 'from_first'), OsrmError);
+      assert.equal(paths.length, 0);
+    });
+    // no OSRM deployed: every call is unavailable (the search then keeps its estimates)
+    await assert.rejects(
+      osrmClient({ url: undefined }).table(points, 'to_first'),
+      (e: unknown) => e instanceof OsrmError && e.kind === 'unavailable',
+    );
+  },
+);
