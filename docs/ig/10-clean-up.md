@@ -38,7 +38,7 @@ Only the volumes of this project (project id `cousj`) go. UNVERIFIED: that the s
 
 ## 10.3 Docker images
 
-The first start pulled the images of the Supabase stack, Keycloak (pinned by digest in `infra/compose/images.lock`) and a small `busybox` placeholder. They stay on disk after a stop, which makes the next start fast. To see what holds the space:
+The first start pulled the images of the Supabase stack, Keycloak (pinned by digest in `infra/compose/images.lock`) and, if you ran `pnpm dev:routing`, the OSRM image. They stay on disk after a stop, which makes the next start fast. To see what holds the space:
 
 ```text
 docker images

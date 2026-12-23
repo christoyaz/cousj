@@ -5,7 +5,7 @@
 // screens use: an unknown key (a role, an e-mail, a faculty) is dropped. `driver_started_at` comes with B38a's
 // part of get_trip; until then it reads as null. A malformed answer is null.
 import { z } from 'zod';
-import { TRIP_DIRECTIONS, type LatLng, type TripDirection } from './search.ts';
+import { TRIP_DIRECTIONS, seriesWeekdays, type LatLng, type TripDirection } from './search.ts';
 import { SEAT_STATUSES, TRIP_STATUSES, type SeatStatus, type TripStatus } from './trip.ts';
 
 export interface PassengerTripPerson {
@@ -52,6 +52,8 @@ export interface PassengerTrip {
   editSeq: number;
   routeVersion: number;
   notes: string | null;
+  /** The weekdays of this trip's own repeating series, for the person card; null for a one-off trip. */
+  seriesWeekdays: readonly number[] | null;
   boardingAt: string | null;
   startedAt: string | null;
   arrivedAt: string | null;
@@ -101,6 +103,7 @@ const passengerTrip = z
     edit_seq: count,
     route_version: count,
     notes: z.string().nullable(),
+    series_weekdays: seriesWeekdays,
     // The trip day's marks; optional so a server that has not got them yet still reads.
     boarding_at: instant.nullable().optional(),
     started_at: instant.nullable().optional(),
@@ -142,6 +145,7 @@ export function parsePassengerTrip(answer: unknown): PassengerTrip | null {
     editSeq: d.edit_seq,
     routeVersion: d.route_version,
     notes: d.notes,
+    seriesWeekdays: d.series_weekdays ?? null,
     boardingAt: d.boarding_at ?? null,
     startedAt: d.started_at ?? null,
     arrivedAt: d.arrived_at ?? null,

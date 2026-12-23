@@ -7,7 +7,11 @@
 -- the 24 h window slides); no new field holds anything about a member.
 
 -- The cap on refusals: ten hits in the last 24 h and no more text is taken. The lock serialises a member's text
--- sends, so parallel calls cannot each pass the count. Owner only.
+-- sends, so parallel calls cannot each pass the count.
+--
+-- It first refuses a GeoJSON answer: PostgREST cannot write one for this function and fails after it ran, which
+-- would roll the count back (security review). Every other type it accepts either fails before the call or writes
+-- the answer. A query string is the other way in, and the edge refuses it (infra/caddy). Owner only.
 create function private.filter_cap(p_uid uuid) returns void
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -15,6 +19,9 @@ declare
   v_hits integer;
   v_oldest timestamptz;
 begin
+  if nullif(current_setting('request.headers', true), '')::json ->> 'accept' ilike '%geo+json%' then
+    perform private.invalid_input('accept', 'not_available');
+  end if;
   perform pg_catalog.pg_advisory_xact_lock(private.lock_key('filter', p_uid));
   select coalesce(sum(c.hits), 0), min(c.window_start) into v_hits, v_oldest
   from private.rate_limit_counters as c

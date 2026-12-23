@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(24);
+select plan(27);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -137,6 +137,17 @@ values (pg_temp.uid('U-ACC'),
   md5('filter:b3900000-0000-4000-8000-000000000001:zzslur planted')::uuid, 'block_user', '', '{}');
 select pg_temp.resend('zzslur planted');
 select is(pg_temp.hits('U-ACC'), 3, 'a planted request id hides no hit');
+
+-- 8. A media type PostgREST cannot write for this function fails after it ran, and would roll the count back
+-- (security review): refused before the filter, listed and clean alike.
+select pg_catalog.set_config('request.headers', '{"accept": "application/geo+json"}', true);
+select is(pg_temp.send('U-ACC', 'zzslur geo') ->> 'details', '{"field" : "accept", "rule" : "not_available"}',
+  'a GeoJSON answer is refused for a listed line');
+select is(pg_temp.send('U-ACC', 'an ordinary line') ->> 'details', '{"field" : "accept", "rule" : "not_available"}',
+  'and for a clean one, so they cannot be told apart');
+select pg_catalog.set_config('request.headers', '{"accept": "text/csv, Application/Geo+JSON;q=1"}', true);
+select is(pg_temp.send('U-ACC', 'zzslur geo') ->> 'message', 'invalid_input', 'however the header writes it');
+select pg_catalog.set_config('request.headers', '', true);
 
 select ok(not has_function_privilege('authenticated', 'private.filter_refusal(uuid, text, text, uuid, text)', 'execute'),
   'a member cannot call the counter');

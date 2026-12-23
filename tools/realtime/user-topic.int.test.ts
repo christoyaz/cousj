@@ -1044,6 +1044,26 @@ describe('the word filter over PostgREST (B39; 08 §9.4)', () => {
     );
     expect(typed).toMatchObject({ error: { code: 'invalid_input' } });
 
+    // PostgREST cannot write this function's answer as GeoJSON: it would fail after the call and roll the hit back.
+    const session = (await maya.auth.getSession()).data.session;
+    const geo = await Promise.all(
+      ['a zzslur line', 'an ordinary line'].map(async (body) => {
+        const response = await fetch(`${API}/rest/v1/rpc/send_message`, {
+          method: 'POST',
+          headers: {
+            apikey: KEY,
+            authorization: `Bearer ${session?.access_token ?? ''}`,
+            accept: 'application/geo+json',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ p_conversation_id: conversationId, p_body: body }),
+        });
+        return [response.status, await response.json()] as const;
+      }),
+    );
+    expect(geo[0]).toEqual(geo[1]);
+    expect(geo[0]?.[1]).toMatchObject({ message: 'invalid_input' });
+
     expect(sql(`select coalesce(sum(hits), 0) ${hits};\n`)).toBe('2');
     expect(
       sql(`select count(*) from public.messages where conversation_id = '${conversationId}';\n`),

@@ -2230,6 +2230,7 @@ private:
     # B39 follow-ups, 03 §4.9 (drafted by Claude): may a member report (onboarded, active or suspended).
     - private.can_report(uuid)
     - private.reports_evidence_frozen()
+    - private.reports_tell_staff() # B40, 06 §12: the reports insert trigger that sends staff.report_new
     # B39 part 1, 03 DL-9 (drafted by Claude from 02 §5.1's internal-helper family): the shared future active
     # bookings of a pair, the one predicate block_user and get_block_effects share.
     - private.block_shared_bookings(uuid, uuid, timestamp with time zone)
