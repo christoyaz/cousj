@@ -12,6 +12,8 @@ const OVER = new Set([
   'session_expired',
   'session_not_found',
   'user_banned',
+  // A stored token GoTrue cannot read: it never becomes valid.
+  'validation_failed',
 ]);
 /** Our token hook's refusals: GoTrue sends the hook's message with no error code. */
 const HOOK = new Set(['not_eligible', 'account_inactive', 'reauth_required']);
@@ -27,6 +29,17 @@ async function refuses(response: Response): Promise<boolean> {
       (typeof message === 'string' && HOOK.has(message))
     );
   } catch {
+    return false;
+  }
+}
+
+/** A 200 that is JSON with no session (a filter's own page) would sign the member out too. */
+async function hasNoSession(response: Response): Promise<boolean> {
+  try {
+    const body = JSON.parse(await response.clone().text()) as Record<string, unknown> | null;
+    return typeof body?.['access_token'] !== 'string';
+  } catch {
+    // Not JSON: auth-js takes that for a passing fault by itself.
     return false;
   }
 }
@@ -47,7 +60,7 @@ export function keepSession(base: typeof fetch): typeof fetch {
     if (!isRefresh(input)) return base(input, init);
     if (Date.now() < notBefore) return later();
     const response = await base(input, init);
-    if (response.ok) return response;
+    if (response.ok) return (await hasNoSession(response)) ? later() : response;
     if (response.status === 429) {
       const asked = Number(response.headers.get('retry-after')) * 1000;
       notBefore = Date.now() + Math.min(asked > 0 ? asked : WAIT_MS, MAX_WAIT_MS);
