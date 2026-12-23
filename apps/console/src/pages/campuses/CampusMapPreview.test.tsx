@@ -74,6 +74,26 @@ describe('the map preview', () => {
     expect(await screen.findByText('The map preview is not available here.')).toBeTruthy();
   });
 
+  it('gives the map its words from the message files', async () => {
+    show(config);
+    await waitFor(() => expect(map.open).toHaveBeenCalled());
+    expect(map.open.mock.calls[0]?.[3]).toEqual({
+      attribution: '© OpenStreetMap contributors © OpenMapTiles',
+      title: 'Map of the campus',
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+    });
+  });
+
+  it('keeps the page alive when the library refuses a redraw', async () => {
+    map.show.mockImplementation(() => {
+      throw new Error('Invalid LngLat');
+    });
+    show(config);
+    await waitFor(() => expect(map.open).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('region', { name: NAME })).toBeTruthy());
+  });
+
   it('closes the map when the page is left', async () => {
     show(config);
     await waitFor(() => expect(map.open).toHaveBeenCalled());

@@ -65,6 +65,13 @@ function styleFor(urls: MapUrls, shapes: CampusShapes): StyleSpecification {
   return style;
 }
 
+export interface PreviewLabels {
+  attribution: string;
+  title: string;
+  zoomIn: string;
+  zoomOut: string;
+}
+
 export interface Preview {
   show(shapes: CampusShapes): void;
   close(): void;
@@ -75,7 +82,7 @@ export function openPreview(
   container: HTMLElement,
   urls: MapUrls,
   shapes: CampusShapes,
-  attribution: string,
+  labels: PreviewLabels,
 ): Preview {
   prepare();
   const map = new GlMap({
@@ -88,11 +95,19 @@ export function openPreview(
     dragRotate: false,
     touchPitch: false,
     boxZoom: false,
-    doubleClickZoom: true,
-    scrollZoom: true,
-    attributionControl: { compact: false, customAttribution: attribution },
+    // Around the centre: with no dragging, a zoom around the pointer would lose the campus off the map.
+    doubleClickZoom: false,
+    scrollZoom: { around: 'center' },
+    touchZoomRotate: { around: 'center' },
+    attributionControl: { compact: false, customAttribution: labels.attribution },
+    locale: {
+      'Map.Title': labels.title,
+      'NavigationControl.ZoomIn': labels.zoomIn,
+      'NavigationControl.ZoomOut': labels.zoomOut,
+    },
   });
   map.keyboard.disable();
+  map.touchZoomRotate.disableRotation();
   map.addControl(new NavigationControl({ showCompass: false }));
 
   let latest = shapes;

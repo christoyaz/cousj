@@ -15,6 +15,7 @@ const gl = vi.hoisted(() => {
     fitBounds: vi.fn(),
     remove: vi.fn(),
     keyboard: { disable: vi.fn() },
+    touchZoomRotate: { disableRotation: vi.fn() },
   };
   return {
     handlers,
@@ -49,7 +50,8 @@ const urls = {
 };
 const first = campusShapes([35.56, 33.86], null);
 const next = campusShapes([35.6, 33.9], null);
-const open = () => openPreview(document.createElement('div'), urls, first, '© test');
+const labels = { attribution: '© test', title: 'Map', zoomIn: 'In', zoomOut: 'Out' };
+const open = () => openPreview(document.createElement('div'), urls, first, labels);
 
 beforeEach(() => {
   gl.options.length = 0;
@@ -65,11 +67,18 @@ describe('the preview map', () => {
       dragRotate: false,
       touchPitch: false,
       boxZoom: false,
-      doubleClickZoom: true,
-      scrollZoom: true,
+      doubleClickZoom: false,
+      scrollZoom: { around: 'center' },
+      touchZoomRotate: { around: 'center' },
+      locale: {
+        'Map.Title': 'Map',
+        'NavigationControl.ZoomIn': 'In',
+        'NavigationControl.ZoomOut': 'Out',
+      },
       attributionControl: { compact: false, customAttribution: '© test' },
     });
     expect(gl.map.keyboard.disable).toHaveBeenCalled();
+    expect(gl.map.touchZoomRotate.disableRotation).toHaveBeenCalled();
     expect(gl.setWorkerUrl).toHaveBeenCalledWith('/assets/w.js');
     expect(gl.addProtocol).toHaveBeenCalledWith('pmtiles', expect.any(Function));
   });
