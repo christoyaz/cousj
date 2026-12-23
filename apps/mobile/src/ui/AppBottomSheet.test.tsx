@@ -3,7 +3,7 @@
 // chevron, S0-93), so the sheet is resized with a single tap and never needs a drag (WCAG 2.5.7).
 import BottomSheet from '@gorhom/bottom-sheet';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Text } from 'react-native';
+import { AccessibilityInfo, Platform, Text } from 'react-native';
 import { expectTouchTarget } from '../test/touch-target';
 import { renderWithI18n } from '../test/render';
 import { AppBottomSheet, SheetFlatList, sheetSnapPoints } from './AppBottomSheet';
@@ -206,7 +206,16 @@ describe('AppBottomSheet for a screen reader (07 §5.10; a11y annotations P7)', 
     expect(announce.mock.calls).toEqual([['Trip details, half height']]);
   });
 
-  it('tells whether it is expanded', async () => {
+  // Android would add its own expand and collapse actions for the state, which never reach the sheet.
+  it('on Android gives no expanded state', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await open();
+    const state = handle().props.accessibilityState as { expanded?: boolean } | undefined;
+    expect(state?.expanded).toBeUndefined();
+    jest.restoreAllMocks();
+  });
+
+  it('on iOS tells whether it is expanded', async () => {
     await open();
     expect(handle()).toBeCollapsed();
     await fireEvent.press(handle());
