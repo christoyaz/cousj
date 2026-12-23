@@ -143,7 +143,7 @@ describe('adminUpsertCampus', () => {
 });
 
 describe('adminListPlaces', () => {
-  it('sends the campus and the kind, and null for neither', async () => {
+  it('sends the campus and the kind, and no argument for neither', async () => {
     const { client, calls } = rpcClient(done([place]));
     const result = await adminListPlaces(client, { campusId: CAMPUS, kind: 'campus_gate' }, signal);
     expect(result).toEqual({ data: [place], error: null });
@@ -227,6 +227,20 @@ describe('adminSetPlaceActive', () => {
       name: 'admin_set_place_active',
       args: { p_place_id: PLACE, p_active: false, p_reason: 'The gate is closed' },
       signal,
+    });
+  });
+
+  it('sends active true to open a place again', async () => {
+    const { client, calls } = rpcClient(done(place));
+    await adminSetPlaceActive(
+      client,
+      { placeId: PLACE, active: true, reason: 'The gate is open' },
+      signal,
+    );
+    expect(calls[0]?.args).toEqual({
+      p_place_id: PLACE,
+      p_active: true,
+      p_reason: 'The gate is open',
     });
   });
 

@@ -7,7 +7,7 @@ malformed answer is null. `@cousj/api-client` `admin-campuses.ts` has `adminList
 `adminListPlaces`, `adminUpsertPlace` and `adminSetPlaceActive`, each under the caller's abort signal, settled like the other
 reads (the server's parsed error with its `params`, a fault, or `unknown`). A campus save sends only the keys that change and
 `null` as the version to create. The place kind in this file is `AdminPlaceKind` (it includes `campus_gate`, which the
-member's `PlaceKind` does not). Proven by the two new test files (41 tests).
+member's `PlaceKind` does not). Proven by the two new test files (49 tests).
 
 ## CHANGELOG
 

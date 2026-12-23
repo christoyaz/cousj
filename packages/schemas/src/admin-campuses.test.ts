@@ -89,6 +89,10 @@ describe('parseAdminCampuses', () => {
     ['an id that is not a uuid', { ...campus, ...counts, id: 'CST' }],
     ['an updated_at that is not an instant', { ...campus, ...counts, updated_at: 'yesterday' }],
     ['an alias that is not text', { ...campus, ...counts, aliases: [1] }],
+    ['a code that is not text', { ...campus, ...counts, code: 3 }],
+    ['a sort that is not a whole number', { ...campus, ...counts, sort: 'first' }],
+    ['an active_gates count that is text', { ...campus, ...counts, active_gates: '2' }],
+    ['a geofence that is missing', { ...campus, ...counts, geofence: undefined }],
   ])('is null for %s', (_name, row) => {
     expect(parseAdminCampuses([row])).toBeNull();
   });
@@ -133,6 +137,8 @@ describe('parseAdminPlaces', () => {
     ['a point without coordinates', { ...place, location: { type: 'Point' } }],
     ['a campus id that is not a uuid', { ...place, campus_id: 'CST' }],
     ['a missing name', { ...place, name: undefined }],
+    ['an updated_at that is not an instant', { ...place, updated_at: 'yesterday' }],
+    ['a district that is not text', { ...place, district: 4 }],
   ])('is null for %s', (_name, row) => {
     expect(parseAdminPlaces([row])).toBeNull();
   });
