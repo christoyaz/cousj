@@ -14,9 +14,11 @@ import {
   getTripSeries,
   quoteEdit,
   updateTrip,
+  updateTripSeries,
   type CancelTerms,
   type DriverCancelReason,
   type EditQuote,
+  type SeriesPatch,
   type TripSeries,
 } from '@cousj/api-client';
 import { useCallback, useEffect, useState } from 'react';
@@ -265,7 +267,7 @@ export function useCancelBooking(): {
  * The trip's weekly series, read each time `open` turns true. Null while it loads, for a one-off trip and when the
  * read fails: the sheet then offers only this trip.
  */
-export function useTripSeries(tripId: string, open: boolean): TripSeries | null {
+export function useTripSeries(tripId: string, open: boolean, attempt = 0): TripSeries | null {
   // Each opening is its own read, as the terms': a sheet opened again never shows the last opening's series.
   const [opens, setOpens] = useState(0);
   const [wasOpen, setWasOpen] = useState(open);
@@ -273,7 +275,7 @@ export function useTripSeries(tripId: string, open: boolean): TripSeries | null 
     setWasOpen(open);
     if (open) setOpens((count) => count + 1);
   }
-  const read = `${tripId}:${String(opens)}`;
+  const read = `${tripId}:${String(opens)}:${String(attempt)}`;
   const [state, setState] = useState<{ read: string; series: TripSeries | null } | null>(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -335,4 +337,41 @@ export function useEndSeries(): {
     [run],
   );
   return { submitting, end };
+}
+
+type UpdateSeriesResult = { ok: true; editSeq: number } | { ok: false; error: AppError };
+
+/** update_trip_series for "Every Monday"; the same idempotency rule as an update. */
+export function useUpdateSeries(): {
+  submitting: boolean;
+  update: (input: {
+    seriesId: string;
+    expectedEditSeq: number;
+    patch: SeriesPatch;
+  }) => Promise<UpdateSeriesResult | null>;
+} {
+  const { submitting, run } = useWrite();
+  const update = useCallback(
+    (input: { seriesId: string; expectedEditSeq: number; patch: SeriesPatch }) =>
+      run(
+        JSON.stringify([input.seriesId, input.expectedEditSeq, input.patch]),
+        async (clientRequestId, signal): Promise<UpdateSeriesResult> => {
+          try {
+            const result = await updateTripSeries(
+              getSupabase(),
+              { ...input, clientRequestId },
+              signal,
+            );
+            return result.error === null
+              ? { ok: true, editSeq: result.data.editSeq }
+              : { ok: false, error: appError(result.error) };
+          } catch {
+            return { ok: false, error: UNKNOWN };
+          }
+        },
+        (answer) => answer.ok,
+      ),
+    [run],
+  );
+  return { submitting, update };
 }

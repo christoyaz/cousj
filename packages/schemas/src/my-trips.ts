@@ -353,6 +353,8 @@ export interface TripSeries {
   /** ISO weekdays, 1 = Monday. */
   weekdays: number[];
   status: 'active' | 'paused' | 'ended';
+  /** The series' version, which update_trip_series takes. */
+  editSeq: number;
 }
 
 const tripSeries = z.object({
@@ -361,6 +363,7 @@ const tripSeries = z.object({
       id: z.uuid(),
       weekdays: z.array(z.number().int().min(1).max(7)).min(1),
       status: z.enum(['active', 'paused', 'ended']),
+      edit_seq: z.number().int().positive(),
     })
     .nullable(),
 });
@@ -368,7 +371,19 @@ const tripSeries = z.object({
 /** The read's rows: one, whose `series` is null for a one-off trip. No row or another shape is null. */
 export function parseTripSeries(answer: unknown): { series: TripSeries | null } | null {
   const parsed = z.tuple([tripSeries]).safeParse(answer);
-  return parsed.success ? parsed.data[0] : null;
+  if (!parsed.success) return null;
+  const { series } = parsed.data[0];
+  if (series === null) return { series: null };
+  const { edit_seq: editSeq, ...rest } = series;
+  return { series: { ...rest, editSeq } };
+}
+
+const seriesUpdated = z.object({ series_id: z.uuid(), edit_seq: z.number().int().positive() });
+
+/** update_trip_series' answer; the dates already made (made_trip_ids) are not read here. */
+export function parseSeriesUpdated(answer: unknown): { seriesId: string; editSeq: number } | null {
+  const parsed = seriesUpdated.safeParse(answer);
+  return parsed.success ? { seriesId: parsed.data.series_id, editSeq: parsed.data.edit_seq } : null;
 }
 
 const seriesEnded = z.object({

@@ -11,7 +11,9 @@
 // reads itself again. Another edit since (version_conflict) reads the trip again and shows the latest version with
 // S-STALE's sentence (05 S-STALE); another refusal, a refused quote included, shows its sentence in a snackbar and
 // the page stays, the next Save asking for a new quote. A trip that is not the caller's to edit (not the driver,
-// or no longer scheduled) says so, with Back. The weekly trip's scope (S0-111) comes with B29.
+// or no longer scheduled) says so, with Back. On a weekly trip the page starts with the scope (S0-111): "Only Mon
+// 5 Jan", or "Every Monday", which sends the change to the series (update_trip_series) just before this trip's own
+// update_trip; a series refused leaves the trip alone, and the version it answers is kept for a second Save.
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -20,7 +22,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
-import { formatTime } from '../../../lib/time';
+import { formatDate, formatTime, formatWeekdays } from '../../../lib/time';
 import { beirutDate, beirutInstant } from '../../publish/when';
 import { useAppTheme } from '../../../theme/theme';
 import {
@@ -37,8 +39,15 @@ import {
   TimeField,
 } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
-import { useEditQuote, useUpdateTrip, type EditPatch } from '../trip-writes';
+import {
+  useEditQuote,
+  useTripSeries,
+  useUpdateSeries,
+  useUpdateTrip,
+  type EditPatch,
+} from '../trip-writes';
 import { useTrip } from '../useTrip';
+import { EditScope, type EditScopeValue } from './EditScope';
 
 const REF = 'M30';
 
@@ -73,6 +82,16 @@ function patchOf(trip: DriverTrip, form: Form): EditPatch {
     ...(form.arriveBy === was.arriveBy || form.arriveBy === ''
       ? {}
       : { latestArrivalAt: beirutInstant(day, form.arriveBy) }),
+  };
+}
+
+/** "Every Monday": the same changes as the series keeps them, its times as the Beirut clock times typed. */
+function seriesPatchOf(patch: EditPatch, form: Form) {
+  return {
+    ...(patch.seatsTotal === undefined ? {} : { seatsTotal: patch.seatsTotal }),
+    ...(patch.notes === undefined ? {} : { notes: patch.notes }),
+    ...(patch.departureAt === undefined ? {} : { departureTime: form.leaveAt }),
+    ...(patch.latestArrivalAt === undefined ? {} : { latestArrivalTime: form.arriveBy }),
   };
 }
 
@@ -172,6 +191,12 @@ export function EditTripRoute() {
   const { query, refetch } = useTrip(tripId);
   const save = useUpdateTrip();
   const editQuote = useEditQuote();
+  const saveSeries = useUpdateSeries();
+  const [seriesAttempt, setSeriesAttempt] = useState(0);
+  const series = useTripSeries(tripId, true, seriesAttempt);
+  const [scope, setScope] = useState<EditScopeValue>('occurrence');
+  // The series' version after a save here, until it is read again.
+  const [savedSeries, setSavedSeries] = useState<{ attempt: number; editSeq: number } | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [notice, setNotice] = useState<ErrorText | null>(null);
   const [late, setLate] = useState<LateRisk | null>(null);
@@ -236,7 +261,9 @@ export function EditTripRoute() {
       ? new Date(trip.latestArrivalAt ?? trip.departureAt)
       : beirutInstant(day, shown.arriveBy);
   const timeChanged = patch.departureAt !== undefined || patch.latestArrivalAt !== undefined;
-  const busy = save.submitting || editQuote.quoting;
+  const busy = save.submitting || saveSeries.submitting || editQuote.quoting;
+  const weekdays = formatWeekdays(series?.weekdays ?? null);
+  const weekly = series !== null && series.status !== 'ended' && weekdays !== null ? series : null;
   // What was quoted is what is sent: while a quote or an update is out, the fields do not take a change.
   const edit = (next: Form) => {
     if (!busy) setForm(next);
@@ -246,8 +273,27 @@ export function EditTripRoute() {
     if (STALE.has(code)) refetch();
   };
 
+  /** The series first, when every week is chosen. True when this trip may be sent. */
+  const sendSeries = async (): Promise<boolean> => {
+    if (weekly === null || scope !== 'series') return true;
+    const result = await saveSeries.update({
+      seriesId: weekly.id,
+      expectedEditSeq:
+        savedSeries?.attempt === seriesAttempt ? savedSeries.editSeq : weekly.editSeq,
+      patch: seriesPatchOf(patch, shown),
+    });
+    if (result === null) return false;
+    if (result.ok) {
+      setSavedSeries({ attempt: seriesAttempt, editSeq: result.editSeq });
+      return true;
+    }
+    if (STALE.has(result.error.code)) setSeriesAttempt((count) => count + 1);
+    setNotice(errorText(result.error, REF));
+    return false;
+  };
+
   /** update_trip with what changed; a refusal is told, a stale trip is read again, an update goes back. */
-  const send = (quoteId: string | undefined, ackLateRisk: boolean) =>
+  const sendTrip = (quoteId: string | undefined, ackLateRisk: boolean) =>
     save
       .update({
         tripId: trip.id,
@@ -265,6 +311,8 @@ export function EditTripRoute() {
         stale(result.error.code);
         setNotice(errorText(result.error, REF));
       });
+  const send = (quoteId: string | undefined, ackLateRisk: boolean) =>
+    sendSeries().then((go) => (go ? sendTrip(quoteId, ackLateRisk) : undefined));
 
   const onSave = () => {
     if (!changed) return;
@@ -303,6 +351,17 @@ export function EditTripRoute() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: tokens.layout.gutter, gap: theme.space['3'] }}
       >
+        {weekly === null || weekdays === null ? null : (
+          <EditScope
+            date={formatDate(new Date(trip.departureAt))}
+            weekdays={weekdays}
+            scope={scope}
+            onScope={(next) => {
+              if (!busy) setScope(next);
+            }}
+            disabled={busy}
+          />
+        )}
         <TimeField
           label={t('trip.edit.leaveAt')}
           value={shown.leaveAt}
@@ -386,7 +445,7 @@ export function EditTripRoute() {
         confirm={{
           label: t('trip.edit.late.confirm'),
           icon: 'accept',
-          busy: save.submitting,
+          busy: save.submitting || saveSeries.submitting,
           onPress: () => {
             if (late !== null) void send(late.quoteId, true).finally(() => setLate(null));
           },

@@ -12,6 +12,7 @@ import {
   parseCancelTerms,
   parseMyTrips,
   parseSeriesEnded,
+  parseSeriesUpdated,
   parseTripCancelled,
   parseTripSeries,
   parseTripChange,
@@ -41,6 +42,7 @@ export interface MyTripsClient {
   rpc(name: 'cancel_booking', args: Functions['cancel_booking']['Args']): Call;
   rpc(name: 'cancel_trip', args: Functions['cancel_trip']['Args']): Call;
   rpc(name: 'end_trip_series', args: Functions['end_trip_series']['Args']): Call;
+  rpc(name: 'update_trip_series', args: Functions['update_trip_series']['Args']): Call;
   rpc(name: 'update_trip', args: Functions['update_trip']['Args']): Call;
   rpc(name: 'get_last_trip_change', args: Functions['get_last_trip_change']['Args']): Call;
   rpc(name: 'acknowledge_trip_change', args: Functions['acknowledge_trip_change']['Args']): Call;
@@ -154,7 +156,7 @@ export async function getTripSeries(
 ): Promise<RpcResult<{ series: TripSeries | null }>> {
   const answer = await client
     .from('trips')
-    .select('series:trip_series(id,weekdays,status)')
+    .select('series:trip_series(id,weekdays,status,edit_seq)')
     .eq('id', tripId)
     .limit(1)
     .abortSignal(signal);
@@ -182,6 +184,45 @@ export async function endTripSeries(
   const seriesId = input.seriesId.toLowerCase();
   return settle(answer, signal, (data) => {
     const done = parseSeriesEnded(data);
+    return done !== null && done.seriesId.toLowerCase() === seriesId ? done : null;
+  });
+}
+
+/** What a weekly trip makes from now on: Beirut "HH:MM" clock times, the seats, the note (null clears it). */
+export interface SeriesPatch {
+  departureTime?: string;
+  latestArrivalTime?: string;
+  seatsTotal?: number;
+  notes?: string | null;
+}
+
+/** "Every Monday" on Edit trip (03 §4.2): the days already made keep what they have. */
+export async function updateTripSeries(
+  client: MyTripsClient,
+  input: {
+    seriesId: string;
+    expectedEditSeq: number;
+    patch: SeriesPatch;
+    clientRequestId: string;
+  },
+  signal: AbortSignal,
+): Promise<RpcResult<{ seriesId: string; editSeq: number }>> {
+  const { departureTime, latestArrivalTime, seatsTotal, notes } = input.patch;
+  const args: Functions['update_trip_series']['Args'] = {
+    p_series_id: input.seriesId,
+    p_expected_edit_seq: input.expectedEditSeq,
+    p_patch: {
+      ...(departureTime === undefined ? {} : { departure_time: departureTime }),
+      ...(latestArrivalTime === undefined ? {} : { latest_arrival_time: latestArrivalTime }),
+      ...(seatsTotal === undefined ? {} : { seats_total: seatsTotal }),
+      ...(notes === undefined ? {} : { notes }),
+    },
+    p_client_request_id: input.clientRequestId,
+  };
+  const answer = await client.rpc('update_trip_series', args).abortSignal(signal);
+  const seriesId = input.seriesId.toLowerCase();
+  return settle(answer, signal, (data) => {
+    const done = parseSeriesUpdated(data);
     return done !== null && done.seriesId.toLowerCase() === seriesId ? done : null;
   });
 }
