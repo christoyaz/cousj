@@ -10,6 +10,8 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { DriverTripSheet } from '../screens/DriverTripSheet';
 
+type DriverTripSeat = DriverTrip['seats'][number];
+
 const { sys } = tokens.color;
 
 // Mon 14 Dec 2026, 18:00 in Beirut (UTC+2).
@@ -219,5 +221,71 @@ describe('DriverTripSheet (M26, the driver)', () => {
         expect(screen.queryByRole('button', { name: 'Cancel trip' })).toBeNull();
       },
     );
+  });
+
+  describe('Remove passenger (B36)', () => {
+    const seat = (patch: Partial<DriverTripSeat> = {}): DriverTripSeat => ({
+      bookingId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+      status: 'confirmed',
+      pickupSeq: 1,
+      atPickupAt: null,
+      boardedAt: null,
+      hereOpensAt: '2026-12-15T05:00:00Z',
+      absentOpensAt: '2026-12-15T05:40:00Z',
+      codeState: null,
+      rider: {
+        id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
+        firstName: 'Léa',
+        lastName: 'Azar',
+        verified: false,
+      },
+      ...patch,
+    });
+
+    it('gives each confirmed passenger a red Remove row, and sends the booking', async () => {
+      const onRemove = jest.fn();
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({ seats: [seat()] })}
+          now={NOW}
+          onRequests={jest.fn()}
+          onRemovePassenger={onRemove}
+        />,
+      );
+      await fireEvent.press(screen.getByRole('button', { name: 'Remove Léa Azar' }));
+      expect(onRemove).toHaveBeenCalledWith({
+        bookingId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+        name: 'Léa Azar',
+      });
+    });
+
+    it('offers none for a seat that is not confirmed, one with no rider, a trip under way, or no action', async () => {
+      const seats = [
+        seat({ status: 'boarded' }),
+        seat({ bookingId: 'b0000000-0000-4000-8000-000000000001', rider: null }),
+      ];
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({ seats })}
+          now={NOW}
+          onRequests={jest.fn()}
+          onRemovePassenger={jest.fn()}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({ seats: [seat()], status: 'in_progress' })}
+          now={NOW}
+          onRequests={jest.fn()}
+          onRemovePassenger={jest.fn()}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+      await renderWithI18n(
+        <DriverTripSheet trip={trip({ seats: [seat()] })} now={NOW} onRequests={jest.fn()} />,
+      );
+      expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+    });
   });
 });
