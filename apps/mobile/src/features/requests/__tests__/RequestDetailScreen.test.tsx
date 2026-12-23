@@ -7,6 +7,7 @@ import { tokens } from '@cousj/design-tokens';
 import { fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Pressable } from 'react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { RequestDetailScreen, type RequestDetail, type RequestDetailScreenProps } from '..';
@@ -274,5 +275,23 @@ describe('RequestDetailScreen: the name opens the person card (05 M29, DS-04, DS
     expect(
       screen.getByRole('header', { name: 'Karim Haddad, Verified, invites you' }),
     ).not.toHaveProp('accessibilityHint');
+  });
+});
+
+describe('offline (05 §4.1, S-OFF)', () => {
+  afterEach(() => resetConnection());
+
+  it('greys both answers and says why', async () => {
+    setConnection({ offline: true });
+    await renderWithI18n(<RequestDetailScreen {...props(MAYA)} />);
+    expect(button('Accept')).toBeDisabled();
+    expect(button('Decline')).toBeDisabled();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
+  });
+
+  it('says nothing and answers while online', async () => {
+    await renderWithI18n(<RequestDetailScreen {...props(MAYA)} />);
+    expect(button('Accept')).not.toBeDisabled();
+    expect(screen.queryByText('This needs an internet connection.')).not.toBeOnTheScreen();
   });
 });
