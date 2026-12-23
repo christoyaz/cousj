@@ -8,11 +8,16 @@ A suspension or a ban signs the member out (B40).
 
 - B40: a suspension or a ban ends the member's sessions at once.
 
+### Fixed
+
+- B40: a suspension no longer deadlocks with a driver cancelling a trip over the same passengers.
+- B40: a suspension no longer deadlocks with a driver cancelling a weekly trip.
+
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                          |
-| --------------- | ---- | -------------------------------------------------------------------------------------- |
-| Wed 23 Dec 2026 | B40  | Cloud thread (Claude Sonnet): a suspension or a ban ends the member's sessions, pgTAP. |
+| Date            | Step | What was done                                                                                                                       |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B40  | Cloud thread (Claude Sonnet): a suspension or a ban ends the member's sessions, pgTAP; user locks taken in ascending id, race test. |
 
 ## decisions-log
 
