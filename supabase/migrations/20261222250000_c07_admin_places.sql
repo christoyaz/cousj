@@ -12,8 +12,9 @@
 --     value the audit diff refuses (private.diff_ok) is logged as "withheld", a move as moved_m (metres), the campus as
 --     its code, never a coordinate (08 §13.4).
 --   * admin_set_place_active(p_place_id, p_active, p_reason): admin only; place.activate or place.deactivate.
--- Deactivating a gate used by future stops needs no check: trip stops keep their own copy of the point and nothing
--- references places (06 §9.7's count to show first is zero by construction).
+-- Deactivating a gate used by future stops needs no check: trip stops keep their own copy of the point and no foreign
+-- key references places (06 §9.7's count to show first is zero by construction; the read helpers that label a stop read
+-- active places live, so moving or closing a place can change a label shown for an existing trip, never a stored point).
 -- The audit catalogue is replaced whole, as every step does: main's list (20261222200000) plus the four place actions.
 -- Decided by Claude: all four kinds can be saved (the page uses campus_gate now, the landmark tab comes with X7); kind and
 -- campus never change after create; a save that changes nothing is invalid_input (no_change).

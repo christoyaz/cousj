@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(54);
+select plan(58);
 set local search_path = "$user", public, extensions;
 -- The fixtures below are written by hand as the owner, past the triggers; the calls run with them on again.
 set local session_replication_role = replica;
@@ -84,15 +84,15 @@ select ok((select not (a.diff::text ~ '3[0-9]\.[0-9]|35\.[0-9]') from private.au
   'the audit diff holds no coordinate');
 
 -- 2. Create refusals, each with its field and rule
-select is(pg_temp.why(pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0108))))), 'gate_too_far::',
-  'a gate 1.2 km from its campus point is gate_too_far');
-select is((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0108)))) ->> 'state'), 'PT400', 'gate_too_far is a 400');
-select is((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0108)))) ->> 'detail')::jsonb ->> 'max_m', '1000',
+select is(pg_temp.why(pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0091))))), 'gate_too_far::',
+  'a gate about 1010 m from its campus point is gate_too_far');
+select is((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0091)))) ->> 'state'), 'PT400', 'gate_too_far is a 400');
+select is((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0091)))) ->> 'detail')::jsonb ->> 'max_m', '1000',
   'gate_too_far names the 1000 m limit');
-select ok((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0108)))) ->> 'detail')::jsonb ->> 'distance_m' between '1100' and '1300',
-  'gate_too_far says how far it is (about 1.2 km)');
-select is((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.008)))) ->> 'kind'), 'campus_gate',
-  'a gate about 890 m away is accepted');
+select ok(((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0091)))) ->> 'detail')::jsonb ->> 'distance_m')::int between 1000 and 1020,
+  'gate_too_far says how far it is (about 1010 m)');
+select is((pg_temp.save(pg_temp.new_gate(jsonb_build_object('location', pg_temp.near('CST', 0, 0.0089)))) ->> 'kind'), 'campus_gate',
+  'a gate about 990 m away is accepted');
 select is(pg_temp.why(pg_temp.save(pg_temp.new_gate() - 'campus_id')), 'invalid_input:campus_id:required_for_gate', 'a gate needs its campus');
 select is(pg_temp.why(pg_temp.save(pg_temp.new_gate('{"kind": "landmark"}'))), 'invalid_input:campus_id:only_for_gate', 'a landmark has no campus');
 select is(pg_temp.why(pg_temp.save(pg_temp.new_gate(jsonb_build_object('campus_id', gen_random_uuid())))), 'not_found::', 'an unknown campus');
@@ -123,12 +123,22 @@ select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', (select id from g), 
   'invalid_input:kind:immutable', 'the kind does not change');
 select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', (select id from g), 'campus_id', pg_temp.campus('CSM'), 'name', 'Other name'), pg_temp.stamp((select id from g)))),
   'invalid_input:campus_id:immutable', 'the campus does not change');
-select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', (select id from g), 'location', pg_temp.near('CST', 0, 0.0108)), pg_temp.stamp((select id from g)))),
+select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', (select id from g), 'location', pg_temp.near('CST', 0, 0.0091)), pg_temp.stamp((select id from g)))),
   'gate_too_far::', 'moving a gate beyond 1000 m is gate_too_far');
 select is((pg_temp.save(jsonb_build_object('id', (select id from g), 'location', pg_temp.near('CST', 0.004, 0)), pg_temp.stamp((select id from g))) ->> 'name'),
   'Matrix renamed gate', 'moving a gate within 1000 m saves');
 select ok((select (a.diff -> 'moved_m' ->> 1)::int between 150 and 250 and not (a.diff::text ~ '3[0-9]\.[0-9]|35\.[0-9]')
            from private.audit_log as a where a.action = 'place.update' order by a.id desc limit 1), 'a move is logged in metres, without a coordinate');
+select is((select p.locality || '|' || p.district || '|' || round(extensions.st_x(p.location::extensions.geometry)::numeric, 5)::text
+           from public.places as p where p.id = (select id from g)),
+  (select 'Mar Roukos|Metn|' || round(extensions.st_x(c.location::extensions.geometry)::numeric + 0.004, 5)::text from public.campuses as c where c.code = 'CST'),
+  'an update stores the moved point (and the locality and district stay as they were)');
+select is((pg_temp.save(jsonb_build_object('id', (select id from g), 'locality', 'Dekwaneh', 'district', 'Beirut', 'location', pg_temp.near('CST', -0.003, 0.001)),
+    pg_temp.stamp((select id from g))) -> 'district')::text, '"Beirut"', 'an update of locality, district and point answers with the new district');
+select is((select p.locality || '|' || p.district || '|' || round(extensions.st_x(p.location::extensions.geometry)::numeric, 5)::text
+           from public.places as p where p.id = (select id from g)),
+  (select 'Dekwaneh|Beirut|' || round(extensions.st_x(c.location::extensions.geometry)::numeric - 0.003, 5)::text from public.campuses as c where c.code = 'CST'),
+  'an update stores the locality, the district and the point');
 select is(pg_temp.why(pg_temp.save(jsonb_build_object('id', gen_random_uuid(), 'name', 'Nobody'), now())), 'not_found::', 'an unknown place is not_found');
 select is((pg_temp.save(jsonb_build_object('id', (select id from g), 'name', 'Gate 12345678 north'), pg_temp.stamp((select id from g))) ->> 'name'),
   'Gate 12345678 north', 'a name with a long digit run saves (the audit diff withholds it)');
@@ -164,6 +174,8 @@ select is((select count(*) from public.places where id = (select id from g))::in
 -- 6. The list: a moderator reads gates (inactive too) and places, nothing of a member
 select is(pg_temp.set_active((select id from g), false) ->> 'active', 'false', 'one gate is closed for the list');
 create temp table lst as select pg_temp.run_as('MOD', format('select public.admin_list_places(%L::uuid, null)', pg_temp.campus('CST'))) as r;
+select is((select array_agg(x ->> 'name' order by n) from lst, jsonb_array_elements(r) with ordinality as e(x, n)),
+  (select array_agg(x ->> 'name' order by x ->> 'name') from lst, jsonb_array_elements(r) as x), 'the list is ordered by name');
 select is((select jsonb_array_length(r) from lst), 2, 'the list of a campus holds its two gates, the closed one too');
 select is((select string_agg(distinct x ->> 'campus_code', ',') from lst, jsonb_array_elements(r) as x), 'CST', 'every row of a campus list is its own');
 select ok((select (r -> 0) ?& array['id', 'name', 'kind', 'locality', 'district', 'location', 'campus_id', 'campus_code', 'active', 'updated_at'] from lst),
