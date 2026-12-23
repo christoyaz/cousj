@@ -646,7 +646,6 @@
   "errors.involved_party": "You are part of this report, so someone else has to handle it.",
   "errors.last_active_campus": "At least one campus must stay open.",
   "errors.last_admin": "CoUSJ must keep at least one admin.",
-  "errors.route_unavailable": "Routing is temporarily unavailable. Try again in a moment.",
   "errors.version_conflict": "This trip changed while you were looking. Here is the latest version.",
   "errors.late_fee_not_acknowledged": "This counts as a late cancellation. Confirm to cancel anyway.",
   "errors.late_risk_not_acknowledged": "Adding this stop may make the trip late. Confirm to accept it anyway.",
