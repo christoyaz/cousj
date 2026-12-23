@@ -36,14 +36,16 @@ afterEach(() => {
 /** A stand-in for docker: records the program run and writes what osrm-extract would. */
 function docker(fail?: string) {
   const ran: string[] = [];
+  const commands: string[][] = [];
   const run = (args: string[]): void => {
     const program = args[args.indexOf(OSRM_IMAGE) + 1] ?? '';
     ran.push(program);
+    commands.push(args.slice(args.indexOf(OSRM_IMAGE) + 1));
     if (program === fail) throw new Error(`${program} failed`);
     const source = /source=([^,]+),/.exec(args.join(' '))?.[1] ?? '';
     if (program === 'osrm-extract') writeFileSync(join(source, 'lebanon.osrm.properties'), 'x');
   };
-  return { ran, run };
+  return { ran, commands, run };
 }
 
 describe('the build', () => {
@@ -57,6 +59,18 @@ describe('the build', () => {
     expect(existsSync(join(folder, 'lebanon.osrm.properties'))).toBe(true);
     // The extract is an input, not part of the graph that is served and sent.
     expect(existsSync(join(folder, 'lebanon.osm.pbf'))).toBe(false);
+  });
+
+  it('gives each program its full argument list', async () => {
+    const { commands, run } = docker();
+    await buildGraph({ out, osm: OSM, fetch: fetcher(), run });
+    expect(commands).toEqual([
+      ['osrm-extract', '-p', '/opt/car.lua', '/data/lebanon.osm.pbf'],
+      ['osrm-partition', '/data/lebanon.osrm'],
+      ['osrm-customize', '/data/lebanon.osrm'],
+      // --trial takes an optional value, so written bare before the path it swallows the path.
+      ['osrm-routed', '--algorithm', 'mld', '--trial=yes', '/data/lebanon.osrm'],
+    ]);
   });
 
   it('refuses an extract that fails its MD5 check, before docker runs', async () => {
@@ -99,7 +113,7 @@ interface Service {
   profiles?: string[];
   ports?: unknown[];
   command: string[];
-  volumes: string[];
+  volumes: unknown[];
   environment?: Record<string, string>;
 }
 const services = (file: string): Record<string, Service> =>
@@ -108,7 +122,17 @@ const services = (file: string): Record<string, Service> =>
 
 describe.each([
   ['infra/compose/docker-compose.cousj.yml', '${COUSJ_DATA_DIR:?}/osrm:/data:ro,z'],
-  ['infra/compose/docker-compose.dev.yml', '../../.osrm:/data:ro'],
+  [
+    'infra/compose/docker-compose.dev.yml',
+    // Docker would make a missing .osrm/ as root, and the build could then not write into it.
+    {
+      type: 'bind',
+      source: '../../.osrm',
+      target: '/data',
+      read_only: true,
+      bind: { create_host_path: false },
+    },
+  ],
 ])('the service of %s', (file, volume) => {
   it('serves the current graph privately, quietly, from the locked image', () => {
     const osrm = services(file)['osrm'];

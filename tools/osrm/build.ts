@@ -77,7 +77,8 @@ export async function buildGraph(options: BuildOptions): Promise<{ date: string;
     ['osrm-extract', '-p', '/opt/car.lua', '/data/lebanon.osm.pbf'],
     ['osrm-partition', '/data/lebanon.osrm'],
     ['osrm-customize', '/data/lebanon.osrm'],
-    ['osrm-routed', '--algorithm', 'mld', '--trial', '/data/lebanon.osrm'],
+    // --trial takes an optional value: written bare before the path, it swallows the path.
+    ['osrm-routed', '--algorithm', 'mld', '--trial=yes', '/data/lebanon.osrm'],
   ])
     run(dockerArgs(work, program, user));
   rmSync(join(work, 'lebanon.osm.pbf'));

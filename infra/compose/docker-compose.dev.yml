@@ -64,7 +64,13 @@ services:
       - WARNING
       - /data/current/lebanon.osrm
     volumes:
-      - ../../.osrm:/data:ro
+      # Long form: with no graph built yet, fail here rather than let Docker make .osrm/ as root.
+      - type: bind
+        source: ../../.osrm
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/5000']
       interval: 2s
