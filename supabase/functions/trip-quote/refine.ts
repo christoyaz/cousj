@@ -3,7 +3,9 @@
 // the trips gives every leg: the pin to a stop, a stop to the pin, and the legs between two stops, so the line as it
 // stands and the line with the pin are measured the same way. Nothing is stored.
 // What goes in is public (08 V-9): a rider's stop arrives as the centre of its area, the trip's two ends exact, no stored
-// leg or route total (svc.refine_context); so no number here depends on more than a searcher can see. Even so, what goes
+// leg, route total or promise (svc.refine_context); a stored promise would be the quoted ETA at the exact stop, so a
+// field `promised_at` is IGNORED even if one is sent. The chain therefore runs on public points and times only
+// (a driver who waits for a promised pickup is not modelled; the accept quote still holds the true promise). Even so, what goes
 // to a member passes through `toMemberView` (whole detour buckets, the ranking's own unit). No stop point, label or id
 // ever leaves this file. OSRM unavailable is `estimates_only` with no result (the search then keeps today's
 // estimates), never a fault. Pure apart from the matrix it is given; it never logs.
@@ -68,7 +70,7 @@ export function toMemberView(results: RefinedTrip[], bucketS: number): MemberRef
       trip_id: r.trip_id,
       route_version: r.route_version,
       detour_s: detourS,
-      detour_min_display: Math.ceil((detourS * r.tod_factor) / 60),
+      detour_min_display: ceilTol((detourS * r.tod_factor) / 60),
       breaks_promise: r.breaks_promise,
     };
   });
@@ -154,8 +156,9 @@ function best(
   const departureAt = new Date(trip.departure_at);
   const newKind: StopKind = toCampus ? 'pickup' : 'dropoff';
   const idx = stops.map((x) => index.get(key(x.point))!);
-  const promised = (x: { promised_at: string | null } | undefined): Date | null =>
-    x?.promised_at ? new Date(x.promised_at) : null;
+  // No stored promise is used: a stop's promised_at is the quoted ETA at the rider's EXACT stop, so it measures the
+  // drive to it, and `breaks_promise` made that a bisectable oracle (round 3). The chain runs on public times only.
+  const noPromise = (): null => null;
 
   // The line as it stands, from the same matrix: no leg, no total is taken from storage.
   const base: Leg[] = [];
@@ -168,7 +171,7 @@ function best(
     base.map((l) => l.durationS),
     departureAt,
     stops.slice(1).map((x) => x.kind as StopKind),
-    stops.slice(1).map(promised),
+    stops.slice(1).map(noPromise),
     eta,
   );
 
@@ -194,7 +197,7 @@ function best(
       legs.map((l) => l.durationS),
       departureAt,
       order.map((x) => (x === null ? newKind : (x.kind as StopKind))),
-      order.map((x) => (x === null ? null : promised(x))),
+      order.map(noPromise),
       eta,
     );
     // how far an existing stop moves against the line as it stands

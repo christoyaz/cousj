@@ -135,18 +135,19 @@ Deno.test(
     const r = await refine(context(), PT.P!, matrix);
     assert.equal(r.mode, 'refined');
     assert.equal(r.results.length, 1);
-    // Positions 1 and 2 both reach CST at 04:51 (the driver waits at B2 until 04:40); position 1 moves B1 by 180 s,
-    // position 2 moves nothing, so position 2 wins: the pin goes after B1 (seq 1).
+    // No promise is used (a stored one is the ETA at the exact stop): O→B1→B2→C is 600 s a leg and 60 s a stop, CST
+    // at 04:32. Pin after O: O→P 300, P→B1 420, B1→B2 600, B2→C 600 and three stops of 60 s: CST at 04:35, the
+    // pin reached at 04:05; after B1: 04:38; after B2: 04:58. So the pin goes after the origin (seq 0).
     const t = r.results[0]!;
     assert.equal(t.trip_id, T1);
     assert.equal(t.route_version, 3);
-    assert.equal(t.insert_after_seq, 1);
-    assert.equal(t.campus_eta_at, '2026-10-06T04:51:00.000Z');
-    assert.equal(t.stop_eta_at, '2026-10-06T04:16:00.000Z');
-    // The line as it stands, O→B1 600, B1→B2 600, B2→C 600 = 1,800; with the pin B1→P 300, P→B2 600: 2,100.
-    assert.equal(t.detour_s, 300);
-    assert.equal(t.detour_m, 3_000);
-    assert.equal(t.detour_min_display, 5);
+    assert.equal(t.insert_after_seq, 0);
+    assert.equal(t.campus_eta_at, '2026-10-06T04:35:00.000Z');
+    assert.equal(t.stop_eta_at, '2026-10-06T04:05:00.000Z');
+    // The line as it stands, 1,800 s; with the pin 300 + 420 + 600 + 600 = 1,920 s.
+    assert.equal(t.detour_s, 120);
+    assert.equal(t.detour_m, 1_200);
+    assert.equal(t.detour_min_display, 2);
     assert.equal(t.breaks_promise, false);
   },
 );
@@ -176,13 +177,13 @@ Deno.test('a full tie goes to the earliest position', async () => {
 Deno.test('a detour over match.max_detour_s drops the trip, a lower one keeps it', async () => {
   const { matrix } = fakeMatrix();
   const dropped = await refine(
-    context({ settings: { ...SETTINGS, max_detour_s: 299 } }),
+    context({ settings: { ...SETTINGS, max_detour_s: 119 } }),
     PT.P!,
     matrix,
   );
   assert.deepEqual(dropped.results, []);
   const kept = await refine(
-    context({ settings: { ...SETTINGS, max_detour_s: 300 } }),
+    context({ settings: { ...SETTINGS, max_detour_s: 120 } }),
     PT.P!,
     matrix,
   );
@@ -224,32 +225,38 @@ Deno.test(
   },
 );
 
-Deno.test(
-  'no stored leg, total or planned time is read: only the matrix and the promises',
-  async () => {
-    const noisy = toCampusTrip();
-    noisy.route_duration_s = 99_999;
-    noisy.route_distance_m = 999_999;
-    noisy.stops.forEach((x, i) => {
-      x.leg_duration_s = 7_000 + i;
-      x.leg_distance_m = 70_000 + i;
-      x.planned_eta_at = '2026-10-06T09:00:00+00:00';
-    });
-    const a = await refine(context({ trips: [noisy] }), PT.P!, fakeMatrix().matrix);
-    const b = await refine(context(), PT.P!, fakeMatrix().matrix);
-    assert.deepEqual(a, b);
-  },
-);
+Deno.test('no stored leg, total or planned time is read: only the matrix', async () => {
+  const noisy = toCampusTrip();
+  noisy.route_duration_s = 99_999;
+  noisy.route_distance_m = 999_999;
+  noisy.stops.forEach((x, i) => {
+    x.leg_duration_s = 7_000 + i;
+    x.leg_distance_m = 70_000 + i;
+    x.planned_eta_at = '2026-10-06T09:00:00+00:00';
+  });
+  const a = await refine(context({ trips: [noisy] }), PT.P!, fakeMatrix().matrix);
+  const b = await refine(context(), PT.P!, fakeMatrix().matrix);
+  assert.deepEqual(a, b);
+});
 
 Deno.test(
-  'a promised pickup is never earlier than its promise, so a detour before it costs nothing extra there',
+  'a stored promise is ignored: contexts that differ only in promised_at answer alike',
   async () => {
-    const early = toCampusTrip();
-    early.departure_at = '2026-10-06T03:00:00+00:00';
-    const r = await refine(context({ trips: [early] }), PT.P!, fakeMatrix().matrix);
-    // an hour early: every pickup waits for its promise, and CST is reached at 04:51 again
-    assert.equal(r.results[0]!.campus_eta_at, '2026-10-06T04:51:00.000Z');
-    assert.equal(r.results[0]!.breaks_promise, false);
+    // A promise is the quoted ETA at the rider's exact stop (a distance measure), so nothing may depend on it (round 3).
+    const none = toCampusTrip();
+    none.stops.forEach((x) => (x.promised_at = null));
+    const late = toCampusTrip();
+    late.stops[1]!.promised_at = '2026-10-06T06:00:00+00:00';
+    late.stops[2]!.promised_at = '2026-10-06T07:00:00+00:00';
+    const results = [];
+    for (const trip of [none, toCampusTrip(), late]) {
+      const r = await refine(context({ trips: [trip] }), PT.P!, fakeMatrix().matrix);
+      results.push(r, toMemberView(r.results, 120));
+    }
+    assert.deepEqual(results[0], results[2]);
+    assert.deepEqual(results[0], results[4]);
+    assert.deepEqual(results[1], results[3]);
+    assert.deepEqual(results[1], results[5]);
   },
 );
 
@@ -259,9 +266,9 @@ Deno.test('a campus ETA after latest_arrival_at is flagged, never filtered', asy
   const r = await refine(context({ trips: [late] }), PT.P!, fakeMatrix().matrix);
   assert.equal(r.results.length, 1);
   assert.equal(r.results[0]!.breaks_promise, true);
-  // arriving exactly at the promise is on time
+  // arriving exactly at the latest arrival is on time
   const exact = toCampusTrip();
-  exact.latest_arrival_at = '2026-10-06T04:51:00+00:00';
+  exact.latest_arrival_at = '2026-10-06T04:35:00+00:00';
   const e = await refine(context({ trips: [exact] }), PT.P!, fakeMatrix().matrix);
   assert.equal(e.results[0]!.breaks_promise, false);
 });
@@ -272,7 +279,7 @@ Deno.test('a trip from the campus: the pin is a drop-off and there is no campus 
     route_version: 1,
     direction: 'from_campus' as const,
     departure_at: '2026-10-06T14:00:00+00:00',
-    latest_arrival_at: null,
+    latest_arrival_at: '2026-10-06T14:05:00+00:00', // meaningless from the campus: never a promise to break
     route_distance_m: null as number | null,
     route_duration_s: null as number | null,
     stops: [
@@ -360,31 +367,39 @@ Deno.test(
 Deno.test(
   'a member sees the detour in whole buckets, rounded up, and nothing that places a stop',
   async () => {
-    const r = await refine(context(), PT.P!, fakeMatrix().matrix);
+    const slowPin = fakeMatrix({ from: { B1: 450 } }); // the pin 150 s further: a detour of 150 s
+    const r = await refine(context(), PT.P!, slowPin.matrix);
+    assert.equal(r.results[0]!.detour_s, 150);
     const view = toMemberView(r.results, 120);
     assert.deepEqual(view, [
       {
         trip_id: T1,
         route_version: 3,
-        detour_s: 360,
-        detour_min_display: 6,
+        detour_s: 240,
+        detour_min_display: 4,
         breaks_promise: false,
       },
     ]);
     // The time-of-day factor applies to the bucket, not the exact figure.
     const slow = { ...SETTINGS, tod_factors: { windows: [], otherwise: 1.5 } };
-    const r2 = await refine(context({ settings: slow }), PT.P!, fakeMatrix().matrix);
-    assert.equal(r2.results[0]!.detour_min_display, 8); // ceil(300 × 1.5 / 60)
-    assert.equal(toMemberView(r2.results, 120)[0]!.detour_min_display, 9); // ceil(360 × 1.5 / 60)
+    const r2 = await refine(
+      context({ settings: slow }),
+      PT.P!,
+      fakeMatrix({ from: { B1: 450 } }).matrix,
+    );
+    assert.equal(r2.results[0]!.detour_min_display, 4); // ceil(150 × 1.5 / 60)
+    assert.equal(toMemberView(r2.results, 120)[0]!.detour_min_display, 6); // 240 × 1.5 / 60
     // Rounded up, never to the nearest: 130 s is the 240 s bucket, 120 s stays 120 s, 0 stays 0.
     const at = (detour_s: number): RefinedTrip => ({ ...r.results[0]!, detour_s });
     assert.deepEqual(
       toMemberView([at(130), at(120), at(0), at(1)], 120).map((x) => x.detour_s),
       [240, 120, 0, 120],
     );
+    // A float hair never costs a minute: 375 s × 1.12 is 7 minutes, though 375 × 1.12 / 60 is 7.000000000000001.
+    assert.equal(toMemberView([{ ...at(375), tod_factor: 1.12 }], 125)[0]!.detour_min_display, 7);
     // Two detours inside one bucket are told apart by nothing a member reads.
-    const near = await refine(context(), PT.P!, fakeMatrix({ from: { B2: 610 } }).matrix); // 310 s
-    assert.equal(near.results[0]!.detour_s, 310);
+    const near = await refine(context(), PT.P!, fakeMatrix({ from: { B1: 460 } }).matrix); // 160 s
+    assert.equal(near.results[0]!.detour_s, 160);
     assert.deepEqual(toMemberView(near.results, 120), view);
     // No position, no distance, no time of a stop or the campus, no point.
     const text = JSON.stringify(view);
@@ -398,6 +413,32 @@ Deno.test(
       S(1),
     ])
       assert.equal(text.includes(bad), false, bad);
+  },
+);
+
+Deno.test(
+  "the time-of-day factor is the one at the pin's stop, and a holiday counts as a Sunday",
+  async () => {
+    // Tuesday 6 Oct 2026. The pin is reached at 07:05 Beirut (04:05Z), five minutes after the departure.
+    const window = (start: string) => ({
+      windows: [{ days: [2], start, end: '24:00', factor: 2 }],
+      otherwise: 1,
+    });
+    const at = async (tod: unknown, holidays: string[] = []) =>
+      (
+        await refine(
+          context({ settings: { ...SETTINGS, tod_factors: tod as never }, holidays }),
+          PT.P!,
+          fakeMatrix().matrix,
+        )
+      ).results[0]!;
+    // a window that opens at 07:03: not at the departure, but at the stop
+    assert.equal((await at(window('07:03'))).tod_factor, 2);
+    // one that opens after the stop does not count
+    assert.equal((await at(window('07:10'))).tod_factor, 1);
+    // a holiday is a Sunday (day 7): the Tuesday window does not apply
+    assert.equal((await at(window('00:00'))).tod_factor, 2);
+    assert.equal((await at(window('00:00'), ['2026-10-06'])).tod_factor, 1);
   },
 );
 
