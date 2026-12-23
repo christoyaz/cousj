@@ -84,13 +84,14 @@ export function createLiveEta(ports: LiveEtaPorts): LiveEtaEstimator {
       const next = answered.legs[0];
       return next !== undefined && waitsAt(next.kind) && next.durationS <= AT_STOP_S;
     });
+    const passed = waitsOf(last.legs) - waitsOf(legs);
     if (atStop && Math.abs(covered) < STILL_S) {
-      measure.stoodMs += at - last.at;
+      // a stop marked done while still: its wait is left out here, and counts for no later stop
+      measure.stoodMs = passed > 0 ? 0 : measure.stoodMs + (at - last.at);
       return;
     }
     measure.driveMs += at - last.at;
     measure.roadS += covered;
-    const passed = waitsOf(last.legs) - waitsOf(legs);
     if (passed > 0) {
       // the dwell of a stop passed is no traffic either; what was already left out as standing counts for it
       measure.driveMs -= Math.max(0, passed * legs.dwellS * 1000 - measure.stoodMs);

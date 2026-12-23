@@ -155,6 +155,38 @@ describe('createLiveEta', () => {
     expect(eta.current()).toEqual({ stops: [], campus_s: 1200, src: 'pace' });
   });
 
+  it('does not carry the wait at one pickup over to the next stop', async () => {
+    const { eta, call, clock } = setup([
+      [1, 'pickup', 0],
+      [2, 'pickup', 300],
+      [null, 'campus', 600],
+    ]);
+    eta.observe(SESSION, at(33.9), true);
+    await flush();
+    const step = async (next: Legs, ms: number, lat: number) => {
+      call.mockResolvedValue(answer(next));
+      clock.now += ms;
+      eta.observe(SESSION, at(lat), true);
+      await flush();
+    };
+    const second: Legs = [
+      [2, 'pickup', 300],
+      [null, 'campus', 600],
+    ];
+    await step(
+      [
+        [1, 'pickup', 0],
+        [2, 'pickup', 300],
+        [null, 'campus', 600],
+      ],
+      60_000,
+      33.9,
+    );
+    await step(second, 60_000, 33.9); // marked boarded while still
+    await step([[null, 'campus', 240]], 720_000, 33.93); // 660 s of road and one dwell
+    expect(eta.current()).toEqual({ stops: [], campus_s: 240, src: 'pace' });
+  });
+
   it('takes one dwell off the road time when a stop was passed without standing at it', async () => {
     const { eta, call, clock } = setup([
       [1, 'pickup', 200],
