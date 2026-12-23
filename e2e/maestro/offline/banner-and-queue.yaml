@@ -1,7 +1,8 @@
 # off-01 (05 §19.2), the chat part only: in airplane mode a message stays "Sending", and it is delivered once the
 # network is back. Run it signed in as MAESTRO_PERSONA_USERNAME=maya.khoury after `pnpm demo:reset` (Maya's chats
 # with Karim Haddad). Android only (setAirplaneMode). Airplane mode must cut the path to the local stack: a phone or
-# emulator that reaches it over the USB or adb loopback would stay online, and the "Sending" check would fail.
+# emulator that reaches it over the USB or adb loopback would stay online, and the "Sending" check would fail. So
+# COUSJ_LAN_IP (the PC's private address, tools/dev/lan-env.ts) is REQUIRED: start the stack and the app with it.
 # NOT BUILT, so left out: the offline banner (ui/OfflineBanner exists but no screen mounts it) and the disabled
 # actions with their reason line. The "Reconnecting…" line is checked as optional: how fast the socket notices the
 # loss is not known.
@@ -41,6 +42,12 @@ onFlowComplete:
       id: 'chat-reconnecting'
     timeout: 30000
     optional: true
+# "Sending" shows for a moment online too: after 30 s more it must still be there.
+- extendedWaitUntil:
+    visible: '.*Sent while offline, (Sent|Read)'
+    timeout: 30000
+    optional: true
+- assertVisible: '.*Sent while offline, Sending'
 - takeScreenshot: off-01-queued
 - setAirplaneMode: disabled
 # The queued send is retried every 10 s.

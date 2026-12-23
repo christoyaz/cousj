@@ -116,10 +116,11 @@ tags:
 - takeScreenshot: onb-01-live-consent
 - extendedWaitUntil:
     visible:
-      text: 'Share my location'
+      id: 'live-consent-confirm'
       enabled: true
     timeout: 30000
-- tapOn: 'Share my location'
+- tapOn:
+    id: 'live-consent-confirm'
 - extendedWaitUntil:
     visible: 'Your trip is published'
     timeout: 60000

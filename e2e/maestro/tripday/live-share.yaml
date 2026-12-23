@@ -8,7 +8,8 @@
 # - passenger-live (maya.khoury): right after the driver's run, no reset: "On the way · live".
 # Left out: the consent inside publish (onb-01 walks it; the seeded Karim has already consented); the live car on the
 # map and a moving position (the driver's app is wiped by the passenger's run on the same device, so nothing is sent);
-# the moving pickup range (not built: the range is the planned one) and "Running late" (not built); Arrived ending
+# the moving pickup range (the range checked is not asserted to move) and "Running late" (the flow does not force it);
+# Arrived ending
 # sharing with "Sharing ended" (needs a passenger watching while the driver arrives, so two devices; arr-01 covers
 # Arrived).
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026. Android only
@@ -57,6 +58,13 @@ tags:
       - extendedWaitUntil:
           visible: 'Navigate'
           timeout: 30000
+      # The offer to share is hidden while the share is being started (useTripDayActions' canResume), so its absence
+      # proves nothing until that has settled: give it 30 s to come back, then check.
+      - extendedWaitUntil:
+          visible:
+            id: 'tripday.share'
+          timeout: 30000
+          optional: true
       # Sharing started: no offer to share and no refusal; and there is no Stop control.
       - assertNotVisible:
           id: 'tripday.share'
@@ -88,4 +96,14 @@ tags:
           visible: '.*On the way · live.*'
           timeout: 30000
       - assertNotVisible: 'Ride hasn.t started yet'
+      # The same line is the default before any session is read, and stays for 30 s without one (live-car.ts'
+      # NOT_SHARED_AFTER_MS): wait 35 s, then it must still be there.
+      - extendedWaitUntil:
+          visible: 'Live location not shared for this trip'
+          timeout: 35000
+          optional: true
+      - assertNotVisible: 'Live location not shared for this trip'
+      - assertVisible: '.*On the way · live.*'
+      # Before the pickup the card still gives the range.
+      - assertVisible: '.*Pickup between \d\d:\d\d and \d\d:\d\d.*'
       - takeScreenshot: day-03-passenger-live
