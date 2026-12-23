@@ -38,7 +38,7 @@ test('a moderator reads every campus, the closed one too, with its counts', asyn
     t('area.fallback'),
   ]);
   // Not in the text, nor in an attribute.
-  expect(await page.locator('body').innerHTML()).not.toMatch(/35\.5\d|33\.8\d/);
+  expect(await page.content()).not.toMatch(/35\.5\d|33\.8\d/);
   await expectAccessible(page);
 });
 
