@@ -123,7 +123,10 @@ export {
 // B40: the console's report reads.
 export type {
   ReportAction,
+  ConversationMessage,
+  RemovedMessage,
   ReportCategory,
+  ReportConversation,
   ReportDetail,
   ReportList,
   ReportListRow,
@@ -135,7 +138,9 @@ export {
   adminDismissReport,
   adminEscalateReport,
   adminGetReport,
+  adminGetReportConversation,
   adminListReports,
+  adminRemoveMessage,
   adminReopenReport,
   DEFAULT_REPORT_STATUSES,
   REPORT_CATEGORIES,
@@ -144,7 +149,9 @@ export {
   reportFilterArgs,
   type GetReportClient,
   type ListReportsClient,
+  type RemoveMessageRequest,
   type ReportActionClient,
+  type ReportConversationClient,
   type ReportFilter,
   type ReportListRequest,
 } from './src/console-reports.ts';
