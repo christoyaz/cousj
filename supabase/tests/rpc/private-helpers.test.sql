@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(626);
+select plan(638);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -503,6 +503,18 @@ select ok(not has_function_privilege('service_role', 'private.recompute_account_
 select ok(not has_function_privilege('anon', 'private.moderation_cancel_trip(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.moderation_cancel_trip(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.moderation_cancel_trip(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.moderation_cancel_trip(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.moderation_cancel_trip(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.moderation_cancel_trip(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.deletion_due_at(timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_due_at(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_due_at(timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_due_at(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.deletion_due_at(timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_due_at(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.deletion_blockers(uuid)', 'execute'), 'anon may not execute private.deletion_blockers(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_blockers(uuid)', 'execute'), 'authenticated may not execute private.deletion_blockers(uuid)');
+select ok(not has_function_privilege('service_role', 'private.deletion_blockers(uuid)', 'execute'), 'service_role may not execute private.deletion_blockers(uuid)');
+select ok(not has_function_privilege('anon', 'private.deletion_cancel_trip(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_cancel_trip(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_cancel_trip(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_cancel_trip(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.deletion_cancel_trip(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_cancel_trip(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.deletion_effects(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_effects(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_effects(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_effects(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.deletion_effects(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_effects(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.job_moderation_expiry(timestamp with time zone)', 'execute'), 'anon may not execute private.job_moderation_expiry(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.job_moderation_expiry(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_moderation_expiry(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.job_moderation_expiry(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_moderation_expiry(timestamp with time zone)');

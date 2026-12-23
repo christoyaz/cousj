@@ -10,7 +10,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(46);
+select plan(40);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -86,7 +86,7 @@ create temp table baseline as select (select coalesce(max(id), 0) from public.re
 -- ================================================================================================================
 -- 1. Who may ask, and what is read first
 -- ================================================================================================================
-select is(pg_temp.run_as('U-INV', 'select public.request_account_deletion()', true), '401:reauth_required',
+select is(pg_temp.run_as('U-INV', 'select public.request_account_deletion()', true), 'PT401:reauth_required',
   'a sign-in older than ten minutes cannot start a deletion');
 select is(pg_temp.run_as('anon', 'select public.request_account_deletion()'), '42501:permission denied for function request_account_deletion',
   'the anonymous role cannot ask');
@@ -157,7 +157,7 @@ select is(pg_temp.state('bookings', 'a3300000-0000-4000-8000-000000000001'), 'ca
 select is((select b.cancel_reason_code::text from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000001'),
   'member_choice', 'with the passenger''s own reason, which says nothing about the account');
 select is(pg_temp.notes('U-DRV', 'booking.cancelled_by_passenger'), 1::bigint, 'the driver gets the usual notice');
-select is((select t.seats_booked from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), 0,
+select is((select t.seats_booked::integer from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), 0,
   'and the seat is given back');
 select is(pg_temp.audits('U-ACC'), 1::bigint, 'two requests, one audit row');
 
