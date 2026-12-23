@@ -70,7 +70,9 @@ export const PINNED_ENV = {
 };
 // Variables of these families can point a tool at another project or repository, swap its binary or its
 // configuration, or quieten a rule: a run starts without any it inherited.
-const STEERING = /^(?:SUPABASE_|GIT_|SEMGREP_|ZIZMOR_|GITLEAKS_|SHELLCHECK_OPTS$)/i;
+// pnpm's own settings can name another lockfile or registry for the audit; npm's proxy settings are kept.
+const STEERING =
+  /^(?:SUPABASE_|GIT_|SEMGREP_|ZIZMOR_|GITLEAKS_|PNPM_CONFIG_|NPM_CONFIG_WORKSPACE_DIR$|SHELLCHECK_OPTS$)/i;
 
 export function scrubEnv(env: NodeJS.ProcessEnv): void {
   for (const name of Object.keys(env)) {
@@ -142,7 +144,17 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
     script('osv-scanner', 'tools/ci/osv.ts'),
     {
       name: 'pnpm-audit',
-      command: [...pnpm, 'audit', '--audit-level', 'high'],
+      // The flags beat any setting: this lockfile, the public registry.
+      command: [
+        ...pnpm,
+        'audit',
+        '--audit-level',
+        'high',
+        '--lockfile-dir',
+        '.',
+        '--registry',
+        'https://registry.npmjs.org/',
+      ],
       needs: 'none',
       limitMs: 10 * MINUTE,
     },
