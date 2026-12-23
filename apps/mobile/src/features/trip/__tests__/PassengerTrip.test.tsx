@@ -622,6 +622,41 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     expect(screen.queryByTestId('trip.changes.refusal')).toBeNull();
   });
 
+  it('openChanges opens M32 at once on a changed seat', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} openChanges />,
+    );
+    expect(
+      screen.getByRole('header', { name: "Karim Haddad changed Wednesday's trip" }),
+    ).toBeOnTheScreen();
+  });
+
+  it('openChanges on a trip that is not changed opens nothing, and a later edit does not open it unasked', async () => {
+    let setPage: (page: BookedTrip) => void = () => undefined;
+    function Harness() {
+      const [page, set] = useState(booked);
+      setPage = set;
+      return (
+        <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} openChanges />
+      );
+    }
+    await renderWithI18n(<Harness />);
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
+    await act(async () => {
+      setPage(changed);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Departure moved/ })).toBeOnTheScreen();
+  });
+
+  it('without openChanges the changed seat only shows the strip', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
+  });
+
   it('a seat that has boarded shows no strip', async () => {
     await renderWithI18n(
       <PassengerTrip

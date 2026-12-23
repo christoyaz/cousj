@@ -55,6 +55,12 @@ export interface PassengerTripProps {
   now?: Date;
   /** Opens the driver's card at once (M23's driver row). */
   showDriver?: boolean;
+  /**
+   * Opens M32 at once when the seat's trip has a change to review: the route's `sheet=changes`, set by a tap on a
+   * trip.edited notice or push. Asked once, when the page first shows: a trip with no change, or one reviewed since,
+   * opens nothing, and a later edit does not open it unasked.
+   */
+  openChanges?: boolean;
 }
 
 type CardTrip = TripDetailSheetProps['trip'];
@@ -218,6 +224,7 @@ export function PassengerTrip({
   onChanged,
   now = new Date(),
   showDriver = false,
+  openChanges = false,
 }: PassengerTripProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -235,6 +242,8 @@ export function PassengerTrip({
   const [sheetHeight, setSheetHeight] = useState(0);
   /** M32 is open over the trip. */
   const [reviewing, setReviewing] = useState(false);
+  /** The route's ask for M32 was seen (once). */
+  const [askedChanges, setAskedChanges] = useState(false);
   const [keepError, setKeepError] = useState<ErrorText | null>(null);
 
   const prospect = page === null ? prospectTrip(tripId) : null;
@@ -262,6 +271,12 @@ export function PassengerTrip({
   const changed = booked !== null && booked.myBooking.changed && shown?.seat === 'confirmed';
   const tripChange = useTripChange(bookingId ?? '', booked?.editSeq ?? 0, changed);
   const keepSeat = useKeepSeat();
+  // The page was opened from a notice (`openChanges`): M32 opens once, when the page first shows, and only for a seat
+  // that is still changed. A remount of this page (a failed read, then Try again) asks again.
+  if (openChanges && !askedChanges) {
+    setAskedChanges(true);
+    if (changed) setReviewing(true);
+  }
   // A trip no longer changed (kept on another device, or the answer of a keep that timed out) closes M32, so a later
   // edit does not open it unasked or show an old refusal.
   if (!changed && (reviewing || keepError !== null)) {
