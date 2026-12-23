@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(21);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -66,6 +66,12 @@ select is(pg_temp.apply('MOD', 'U-UNR', 'suspend_7d', 'harassment', 'a4100000-00
 -- A longer suspension with no category ends last: it is the one shown, so no category shows.
 select pg_temp.apply('MOD', 'U-UNR', 'suspend_30d');
 select is(pg_temp.state_of('U-UNR'), 'null'::jsonb, 'the suspension that ends last decides what shows');
+
+-- A lifted decision's category is never shown again: the one that still stands is.
+select pg_temp.run_as('MOD', format('select public.admin_lift_sanction(%L::uuid, %L)',
+  (select m.id from public.moderation_actions as m where m.target_user_id = pg_temp.uid('U-UNR') and m.suspend_days = 30),
+  'The appeal was upheld.'));
+select is(pg_temp.state_of('U-UNR'), '"false_information"'::jsonb, 'after a lift, the suspension left standing shows');
 
 -- A ban with a category, over a suspension.
 insert into public.user_roles (user_id, role, granted_by, reason)
