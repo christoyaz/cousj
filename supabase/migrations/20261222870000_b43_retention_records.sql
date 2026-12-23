@@ -430,13 +430,18 @@ begin
       and not (a.diff ? 'report_id'
         and not exists (select 1 from public.reports as k where k.id::text = a.diff ->> 'report_id'))
       and not (a.entity = 'dispute' and not exists (select 1 from public.disputes as k where k.id::text = a.entity_id))
-      -- A read that asked for one by id, with or without its kind: the trail's own rows tell it was a report or contest.
+      -- Another admin's search by id, whatever kind it named: listed only while the id is something that exists. A
+      -- deleted report or contest, and a contest nobody opened, leave nothing else to tell them by.
       and not coalesce(a.action = 'audit.view' and a.actor_id is distinct from v_actor
         and a.diff #>> '{filter,entity_id}' is not null
-        and (a.diff #>> '{filter,entity}' in ('report', 'dispute') or exists (select 1 from private.audit_log as k
-          where k.entity in ('report', 'dispute') and k.entity_id = a.diff #>> '{filter,entity_id}'))
         and not exists (select 1 from public.reports as k where k.id::text = a.diff #>> '{filter,entity_id}')
-        and not exists (select 1 from public.disputes as k where k.id::text = a.diff #>> '{filter,entity_id}'), false)
+        and not exists (select 1 from public.disputes as k where k.id::text = a.diff #>> '{filter,entity_id}')
+        and not (
+          exists (select 1 from public.profiles as k where k.id::text = a.diff #>> '{filter,entity_id}')
+          or exists (select 1 from public.trips as k where k.id::text = a.diff #>> '{filter,entity_id}')
+          or exists (select 1 from public.bookings as k where k.id::text = a.diff #>> '{filter,entity_id}')
+          or exists (select 1 from private.audit_log as k where k.entity not in ('report', 'dispute', 'audit_log')
+            and k.entity_id = a.diff #>> '{filter,entity_id}')), false)
       -- Another admin's read that asked for one of them names it too.
       -- Never the reader's own reads: a missing one would itself tell them there is something to hide.
       and not coalesce(a.action = 'audit.view' and a.actor_id is distinct from v_actor and a.diff #>> '{filter,entity_id}' in (
