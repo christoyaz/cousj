@@ -15,52 +15,17 @@
 --     wallet_terms, licences). Publishes run one at a time; one that began before the newest text of its kind was
 --     published is refused, so it cannot clear everyone for a text that never becomes current.
 --   * The audit diff writes a version's "@" as a space: an audit diff may hold nothing that reads as an address.
--- The audit catalogue is replaced whole, as every step does: main's newest list plus the two actions.
+-- The audit catalogue gains the two actions, appended to whatever it holds when this runs, so none is lost.
 
-create or replace function private.audit_catalogue() returns jsonb
-language sql immutable set search_path = ''
-as $$
-  select '{
-    "role.grant": {"fields": ["role"], "reason": true},
-    "role.revoke": {"fields": ["role"], "reason": true},
-    "role.bootstrap": {"fields": ["role"], "reason": true},
-    "consent.grant": {"fields": ["purpose"], "reason": false},
-    "consent.withdraw": {"fields": ["purpose"], "reason": false},
-    "trip.publish": {"fields": ["campus_id", "direction"], "reason": false},
-    "trip.edit": {"fields": ["edit_seq", "changed"], "reason": false},
-    "booking.create": {"fields": ["trip_id"], "reason": false},
-    "report.create": {"fields": ["target_kind"], "reason": false},
-    "block.system_cancel": {"fields": ["trip_id", "booking_id"], "reason": false},
-    "console.access_denied": {"fields": ["cause"], "reason": false},
-    "console.session_start": {"fields": [], "reason": false},
-    "user.search": {"fields": ["mode", "query_length", "result_ids"], "reason": false},
-    "user.view": {"fields": [], "reason": false},
-    "dispute.view": {"fields": ["subject"], "reason": false},
-    "dispute.resolve": {"fields": ["subject", "decision", "booking_status"], "reason": true},
-    "report.view": {"fields": [], "reason": false},
-    "report.assign": {"fields": ["status", "assigned_to"], "reason": false},
-    "report.dismiss": {"fields": ["status"], "reason": true},
-    "report.escalate": {"fields": ["status"], "reason": true},
-    "report.reopen": {"fields": ["status"], "reason": true},
-    "moderation.warn": {"fields": ["suggested", "reports"], "reason": true},
-    "moderation.suspend": {"fields": ["suggested", "ends_at", "trips_cancelled", "bookings_cancelled", "reports"],
-      "reason": true},
-    "moderation.ban": {"fields": ["suggested", "trips_cancelled", "bookings_cancelled", "reports"], "reason": true},
-    "moderation.lift": {"fields": ["lifts_action_id"], "reason": true},
-    "settings.update": {"fields": ["key", "old", "new", "version"], "reason": true},
-    "export.requested": {"fields": [], "reason": false},
-    "campus.create": {"fields": ["code", "name", "short_name", "aliases", "address", "active", "sort",
-      "reference_point_moved_m", "outline"], "reason": true},
-    "campus.update": {"fields": ["code", "name", "short_name", "aliases", "address", "active", "sort",
-      "reference_point_moved_m", "outline"], "reason": true},
-    "place.create": {"fields": ["name", "kind", "locality", "district", "campus"], "reason": true},
-    "place.update": {"fields": ["name", "locality", "district", "moved_m"], "reason": true},
-    "place.activate": {"fields": ["active"], "reason": true},
-    "place.deactivate": {"fields": ["active"], "reason": true},
-    "faculty.upsert": {"fields": ["name", "kind", "campus_id", "active", "sort"], "reason": true},
-    "legal_document.publish": {"fields": ["kind", "version", "requires_reacceptance"], "reason": true}
-  }'::jsonb
-$$;
+do $migration$
+begin
+  execute format(
+    'create or replace function private.audit_catalogue() returns jsonb language sql immutable set search_path = %L as %L',
+    '', format('select %L::jsonb', (private.audit_catalogue() || jsonb_build_object(
+      'faculty.upsert', '{"fields": ["name", "kind", "campus_id", "active", "sort"], "reason": true}'::jsonb,
+      'legal_document.publish', '{"fields": ["kind", "version", "requires_reacceptance"], "reason": true}'::jsonb))::text));
+end;
+$migration$;
 
 -- 03 §4.1 as built by B24, with one change: the current texts are read against the clock, not the call's start, so an
 -- acceptance that waited behind a publish does not stamp the member as having accepted the older text.
@@ -248,6 +213,15 @@ comment on function public.admin_list_legal_documents() is
 -- The publish itself, for the admin call below and for a forward migration that brings in an approved text (p_actor
 -- null): a new installation's first charter and privacy notice can only arrive that way, since no admin is onboarded
 -- before both exist. A migration calls it once per text, the charter first.
+-- What the audit row of a publish records: never the text, and the version's "@" as a space.
+create function private.legal_publish_diff(p_row public.legal_documents) returns jsonb
+language sql immutable set search_path = ''
+as $$
+  select jsonb_build_object('kind', p_row.kind, 'version', replace(p_row.version, '@', ' '),
+    'requires_reacceptance', p_row.requires_reacceptance)
+$$;
+revoke all on function private.legal_publish_diff(public.legal_documents) from public, anon, authenticated, service_role;
+
 create function private.publish_legal_document(p_actor uuid, p_kind text, p_version text, p_title text,
   p_body_md text, p_reason text)
 returns jsonb
@@ -312,9 +286,11 @@ begin
      and private.legal_version('privacy_notice') is not null then
     update public.profile_private as pp set onboarded_at = null where true;
   end if;
-  perform private.audit(p_actor, 'legal_document.publish', 'legal_document', v_row.id::text,
-    jsonb_build_object('kind', v_row.kind, 'version', replace(v_row.version, '@', ' '),
-      'requires_reacceptance', v_row.requires_reacceptance), v_reason);
+  -- A migration's publish is audited here; an admin's in the RPC, which writes its own audit row (81-audit-catalogue).
+  if p_actor is null then
+    perform private.audit(null, 'legal_document.publish', 'legal_document', v_row.id::text,
+      private.legal_publish_diff(v_row), v_reason);
+  end if;
   return private.legal_document_json(v_row);
 end;
 $$;
@@ -328,8 +304,15 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_actor constant uuid := private.require_staff('admin');
+  v_document jsonb;
+  v_row public.legal_documents;
 begin
-  return private.publish_legal_document(v_actor, p_kind, p_version, p_title, p_body_md, p_reason);
+  v_document := private.publish_legal_document(v_actor, p_kind, p_version, p_title, p_body_md, p_reason);
+  select d.* into v_row from public.legal_documents as d
+  where d.kind = p_kind::public.legal_document_kind and d.version = p_version;
+  perform private.audit(v_actor, 'legal_document.publish', 'legal_document', v_row.id::text,
+    private.legal_publish_diff(v_row), private.require_reason(p_reason));
+  return v_document;
 end;
 $$;
 revoke all on function public.admin_publish_legal_document(text, text, text, text, text)

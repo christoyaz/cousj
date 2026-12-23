@@ -1,0 +1,102 @@
+// C07 Campuses, list view (design 06 §9.7): every row of admin_list_campuses(), closed ones included, in the
+// server's order (sort, then code): code, names, open or closed, trips in the next 7 days, active series, open
+// passenger pins, open gates, and whether the area is an outline or a fallback circle. Counts only, never a member or
+// a pin (R-8). Each code opens the campus's page; admins also get "Add campus". The server's `require_staff`
+// decides who may read.
+import { adminListCampuses, type CampusRow } from '@cousj/api-client';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { useConsoleClient } from '../../api/client-context';
+import { unwrap } from '../../api/read-failure';
+import { useStaff } from '../../auth/useStaff';
+import { buttonVariants } from '../../components/ui/Button';
+import { ErrorMessage } from '../../components/ErrorMessage';
+
+const COLUMNS = ['code', 'campus', 'state', 'trips', 'series', 'pins', 'gates', 'area'] as const;
+
+export function CampusesPage() {
+  const { t } = useTranslation();
+  const client = useConsoleClient();
+  const staff = useStaff();
+  const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
+  const query = useQuery({
+    queryKey: ['campuses'],
+    queryFn: async ({ signal }) => unwrap(await adminListCampuses(client, signal)),
+  });
+
+  let body;
+  if (query.data === undefined && query.isError) {
+    const code =
+      'code' in query.error && typeof query.error.code === 'string' ? query.error.code : 'unknown';
+    body = <ErrorMessage code={code} reference={reference} />;
+  } else if (query.data === undefined) {
+    body = <p role="status">{t('console.campuses.loading')}</p>;
+  } else if (query.data.length === 0) {
+    body = <p>{t('console.campuses.empty')}</p>;
+  } else {
+    body = <CampusTable campuses={query.data} />;
+  }
+  return (
+    <div className="grid gap-6">
+      <h1 className="text-2xl font-semibold">{t('console.campuses.title')}</h1>
+      {staff?.admin === true ? (
+        <Link to="/campuses/new" className={`${buttonVariants()} justify-self-start`}>
+          {t('console.campuses.add')}
+        </Link>
+      ) : null}
+      {body}
+    </div>
+  );
+}
+
+function CampusTable({ campuses }: { campuses: CampusRow[] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full max-w-6xl border-collapse text-start">
+        <caption className="sr-only">{t('console.campuses.caption')}</caption>
+        <thead>
+          <tr className="border-b border-border">
+            {COLUMNS.map((column) => (
+              <th key={column} scope="col" className="p-2 text-start">
+                {t(`console.campuses.col.${column}`)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {campuses.map((campus) => (
+            <tr key={campus.id} className="border-b border-border align-top">
+              <th scope="row" className="p-2 text-start font-medium">
+                <Link
+                  to={`/campuses/${campus.id}`}
+                  className="inline-flex min-h-12 items-center underline"
+                >
+                  {campus.code}
+                </Link>
+              </th>
+              <td className="p-2">
+                <span className="block font-medium">{campus.short_name}</span>
+                <span className="block text-muted-foreground">{campus.name}</span>
+              </td>
+              <td className="p-2">
+                {campus.active ? t('console.campuses.open') : t('console.campuses.closed')}
+              </td>
+              <td className="p-2">{campus.trips_next_7d}</td>
+              <td className="p-2">{campus.active_series}</td>
+              <td className="p-2">{campus.open_pins}</td>
+              <td className="p-2">{campus.active_gates}</td>
+              <td className="p-2">
+                {campus.geofence_kind === 'outline'
+                  ? t('console.campuses.area.outline')
+                  : t('console.campuses.area.fallback')}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

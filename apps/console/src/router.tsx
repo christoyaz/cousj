@@ -23,6 +23,18 @@ export function createRoutes(appEnv: AppEnv): RouteObject[] {
           }),
         },
         {
+          path: 'campuses',
+          lazy: async () => ({
+            Component: (await import('./pages/campuses/CampusesPage')).CampusesPage,
+          }),
+        },
+        {
+          path: 'campuses/:id',
+          lazy: async () => ({
+            Component: (await import('./pages/campuses/CampusDetailPage')).CampusDetailPage,
+          }),
+        },
+        {
           path: 'reports/:id',
           lazy: async () => ({
             Component: (await import('./pages/reports/ReportDetailPage')).ReportDetailPage,
@@ -89,6 +101,27 @@ export function createRoutes(appEnv: AppEnv): RouteObject[] {
           }),
         },
       ],
+    },
+    // The sign-in pages sit outside the Shell: no top bar before anyone is signed in (06 §4.2).
+    {
+      path: '/login',
+      lazy: async () => ({ Component: (await import('./pages/login/LoginPage')).LoginPage }),
+    },
+    {
+      path: '/no-access',
+      lazy: async () => ({
+        Component: (await import('./pages/no-access/NoAccessPage')).NoAccessPage,
+      }),
+    },
+    {
+      path: '/mfa',
+      lazy: async () => ({ Component: (await import('./pages/mfa/MfaPage')).MfaPage }),
+    },
+    {
+      path: '/auth/callback',
+      lazy: async () => ({
+        Component: (await import('./pages/auth-callback/AuthCallbackPage')).AuthCallbackPage,
+      }),
     },
   ];
 }
