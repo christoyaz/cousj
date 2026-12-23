@@ -9,6 +9,47 @@
 # Fictitious data only; the tests run against the local stack and never against staging or production.
 version: 1
 rows:
+  # ---- PT-LIVE: live location (08 §8.3) --------------------------------------------------------------------------
+  - id: PT-LIVE-01
+    area: Live location
+    status: proven
+    proof:
+      - tools/realtime/user-topic.int.test.ts
+      - supabase/tests/database/49-live-topic.test.sql
+    note: 'A booked passenger joins live:<id> while the session is active; after the end the join is refused.'
+  - id: PT-LIVE-02
+    area: Live location
+    status: proven
+    proof:
+      - tools/realtime/user-topic.int.test.ts
+      - supabase/tests/database/49-live-topic.test.sql
+    note: 'Unrelated, requesting, blocked, staff and anonymous members are refused.'
+  - id: PT-LIVE-03
+    area: Live location
+    status: proven
+    proof:
+      - tools/realtime/user-topic.int.test.ts
+    note: 'Only the driver sends on live:<id>.'
+  - id: PT-LIVE-04
+    area: Live location
+    status: proven
+    proof:
+      - supabase/tests/database/52-live-ends.test.sql
+      - supabase/tests/database/48-live-sessions.test.sql
+    note: 'A cancelled booking ends the session and the new topic refuses the passenger.'
+  - id: PT-LIVE-05
+    area: Live location
+    status: partial
+    proof:
+      - supabase/tests/database/48-live-sessions.test.sql
+    note: "No table can hold a coordinate (T-LIVE-SCHEMA). The grep of every log sink for the route's coordinates after a full trip needs a live session with positions; it runs with the Maestro golden path (B21)."
+  - id: PT-LIVE-06
+    area: Live location
+    status: partial
+    proof:
+      - tools/ci/eslint-config.test.ts
+      - tools/checks/native-guard.ts
+    note: "The lint rule bans every background-location and geofencing call (a planted call turns it red) and native-guard reads the merged manifest in CI; the check of an installed APK is MobSF's (B50, needs an APK)."
   # ---- PT-RATE: limits (08 §14.3) --------------------------------------------------------------------------------
   - id: PT-RATE-01
     area: Limits
@@ -16,59 +57,155 @@ rows:
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
       - supabase/tests/database/21-search-trips.test.sql
-    note: The 61st search in ten minutes is HTTP 429 with retry_after_s and a refused call uses no hit.
+    note: 'The 61st search in ten minutes is HTTP 429 with retry_after_s and a refused call uses no hit.'
   - id: PT-RATE-02
     area: Limits
     status: partial
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
-    note: A grid of pins stops at the same cap. The monitoring flag (limits.search_flag_per_day, 08 §14.2) is not built, so nothing raises it.
+    note: 'A grid of pins stops at the same cap. The monitoring flag (limits.search_flag_per_day, 08 §14.2) is not built, so nothing raises it.'
   - id: PT-RATE-03
     area: Limits
     status: proven
     proof:
       - supabase/tests/database/24-request-rpcs.test.sql
       - supabase/tests/database/58-invites-limits.test.sql
-    note: Request and invite floods stop at the caps (database level; the HTTP 429 shape is PT-RATE-01's).
+    note: "Request and invite floods stop at the caps (database level; the HTTP 429 shape is PT-RATE-01's)."
   - id: PT-RATE-04
     area: Limits
     status: not_local
-    note: Auth's per-IP limits (supabase/config.toml [auth.rate_limit]) would lock the suite's own sign-ins for five minutes; run in the self-pentest on staging (B99).
+    note: "Auth's per-IP limits (supabase/config.toml [auth.rate_limit]) would lock the suite's own sign-ins for five minutes; run in the self-pentest on staging (B99)."
   - id: PT-RATE-05
     area: Limits
     status: partial
     proof:
       - tools/checks/caddyfile.test.ts
-    note: The Caddyfile's trusted-proxy and rate-limit text is checked statically; the spoofed X-Forwarded-For run needs Caddy in front, in compose-smoke and on staging.
+    note: "The Caddyfile's trusted-proxy and rate-limit text is checked statically; the spoofed X-Forwarded-For run needs Caddy in front, in compose-smoke and on staging."
   - id: PT-RATE-06
     area: Limits
     status: partial
     proof:
       - tools/checks/caddyfile.test.ts
-    note: Separate buckets per client behind a trusted source need Caddy in front (compose-smoke, staging); the Caddyfile text is checked statically.
+    note: 'Separate buckets per client behind a trusted source need Caddy in front (compose-smoke, staging); the Caddyfile text is checked statically.'
   # ---- PT-INJ: injection (08 §14.4) ------------------------------------------------------------------------------
   - id: PT-INJ-01
     area: Injection
     status: proven
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed.
+    note: 'Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed.'
   - id: PT-INJ-02
     area: Injection
     status: proven
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: The same run covers RPC arguments of jsonb type (a payload inside an object).
+    note: 'The same run covers RPC arguments of jsonb type (a payload inside an object).'
   - id: PT-INJ-03
     area: Injection
     status: proven
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: PostgREST filter, order, limit and select syntax in table reads, and no private table through select=*.
+    note: 'PostgREST filter, order, limit and select syntax in table reads, and no private table through select=*.'
+  - id: PT-INJ-04
+    area: Injection
+    status: partial
+    note: 'The log-line check shares its run with PT-LOG-01 and follows the deploy of the Auth log setting (see PT-LOG-01).'
+  # ---- PT-XSS: markup in names, notes, messages and reports (08 §14.4) -------------------------------------------
+  - id: PT-XSS-01
+    area: XSS
+    status: partial
+    proof:
+      - apps/mobile/src/ui/ChatBubble.test.tsx
+      - tools/ci/eslint-config.test.ts
+    note: 'Markup in a message renders as inert text in the app, and the lint bans innerHTML and dangerouslySetInnerHTML. A name that arrives from the identity provider with markup needs an IdP fixture with such a name; not run.'
+  - id: PT-XSS-02
+    area: XSS
+    status: proven
+    proof:
+      - apps/console/src/pages/reports/ReportDetailPage.test.tsx
+      - apps/console/src/components/AuditTrail.test.tsx
+      - apps/console/src/components/ErrorMessage.test.tsx
+    note: 'Member-written text (a report note, evidence messages, audit rows, an error) is plain text in the console.'
+  - id: PT-XSS-03
+    area: XSS
+    status: proven
+    proof:
+      - apps/mobile/src/lib/links.test.ts
+      - apps/mobile/src/lib/markdown-lite.test.ts
+    note: 'A javascript: or other non-https link is refused and shown as text.'
+  # ---- PT-ARR: arrival (08 §8.5) ---------------------------------------------------------------------------------
+  - id: PT-ARR-01
+    area: Arrival
+    status: proven
+    proof:
+      - supabase/tests/database/36-arrival-events.test.sql
+    note: 'An arrival event carrying a coordinate or an unknown evidence key is a CHECK violation (T-EVID-1, T-GEO-1).'
+  - id: PT-ARR-02
+    area: Arrival
+    status: proven
+    proof:
+      - supabase/tests/database/40-arrival.test.sql
+    note: '"Arrived" before the departure is too_early (T-ARR-1).'
+  - id: PT-ARR-03
+    area: Arrival
+    status: proven
+    proof:
+      - supabase/tests/database/40-arrival.test.sql
+      - supabase/tests/database/73-geofence-arrival.test.sql
+    note: 'A replayed device event is accepted once and answers as before (client_event_id).'
+  # ---- PT-PRIV: privacy (08 §20) ---------------------------------------------------------------------------------
+  - id: PT-PRIV-01
+    area: Privacy
+    status: proven
+    proof:
+      - supabase/tests/database/52-export-account.test.sql
+      - supabase/tests/database/51-privacy-export.test.sql
+    note: "The export holds the member's own data and nobody else's."
+  - id: PT-PRIV-02
+    area: Privacy
+    status: not_built
+    proof:
+      - supabase/tests/database/80-account-deletion-request.test.sql
+    note: 'The deletion request is built and tested; its completion (svc.delete_account and the job that clears the database, Storage and push tokens) is not, so completeness cannot be checked yet.'
+  - id: PT-PRIV-03
+    area: Privacy
+    status: proven
+    proof:
+      - supabase/tests/database/78-privacy-retention.test.sql
+      - supabase/tests/database/81-retention-chat.test.sql
+      - supabase/tests/database/82-retention-history.test.sql
+    note: 'Each retention step keeps a row that is not due and deletes one that is.'
+  - id: PT-PRIV-04
+    area: Privacy
+    status: proven
+    proof:
+      - supabase/tests/database/50-privacy-consents.test.sql
+    note: 'A withdrawn consent is recorded and listed as withdrawn.'
+  - id: PT-PRIV-05
+    area: Privacy
+    status: proven
+    proof:
+      - supabase/functions/notify-dispatch/dispatch.test.ts
+    note: 'A push carries the generic text and the ids only.'
+  # ---- PT-LOG: logs (08 §19) -------------------------------------------------------------------------------------
+  - id: PT-LOG-01
+    area: Logs
+    status: partial
+    proof:
+      - tools/pentest/lib/session.ts
+    note: "The grep of every container log after a golden-path run follows the deploy of the Auth log setting (its own PR); the WAF and Caddy logs are the edge's (compose-smoke, staging)."
+  # ---- PT-DL: deep links (08 §5) ---------------------------------------------------------------------------------
+  - id: PT-DL-01
+    area: Deep links
+    status: partial
+    proof:
+      - apps/mobile/src/features/trip/__tests__/TripRoute.test.tsx
+      - apps/mobile/src/lib/links.test.ts
+    note: "A trip id that is not a UUID makes no call and shows no page, and a foreign scheme is refused. The adb am-start run on a device is the phone session's."
   # ---- PT-ERR: errors (08 §14.4) ---------------------------------------------------------------------------------
   - id: PT-ERR-01
     area: Errors
     status: partial
     proof:
       - tools/pentest/err/pt-err.int.test.ts
-    note: Malformed payloads give 4xx with no SQL, stack or internal name. The request id is not built in any layer (PostgREST, Edge Functions and Caddy send none), so "with a request id" is a gap.
+    note: 'Malformed payloads give 4xx with no SQL, stack or internal name. The request id is not built in any layer (PostgREST, Edge Functions and Caddy send none), so "with a request id" is a gap.'
