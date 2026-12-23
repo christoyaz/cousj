@@ -1,8 +1,11 @@
 // The developer-only gallery (07 §11.6, B05b): every component of the `ui` barrel is on it, and only a
 // development or e2e build can open it.
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { tokens } from '@cousj/design-tokens';
+import { screen, userEvent } from '@testing-library/react-native';
 import { Redirect } from 'expo-router';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StyleSheet, type ViewStyle } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
 import { renderWithI18n } from '../../../test/render';
 import * as ui from '../../../ui';
 import { catalogue, NOT_SHOWN } from '../catalogue';
@@ -63,19 +66,19 @@ describe('what the gallery shows', () => {
   });
 
   it('keeps clear of the status and navigation bars', async () => {
-    await render(
-      <SafeAreaProvider
-        initialMetrics={{
-          frame: { x: 0, y: 0, width: 360, height: 800 },
-          insets: { top: 40, bottom: 30, left: 0, right: 0 },
-        }}
-      >
+    const metrics = safeArea.initialWindowMetrics;
+    await renderWithI18n(
+      <SafeAreaInsetsContext.Provider value={{ ...metrics.insets, top: 40, bottom: 30 }}>
         <GalleryScreen />
-      </SafeAreaProvider>,
+      </SafeAreaInsetsContext.Provider>,
     );
-    expect(screen.getByTestId('gallery').props['contentContainerStyle']).toEqual(
-      expect.arrayContaining([{ paddingTop: 56, paddingBottom: 46 }]),
+    const style = StyleSheet.flatten(
+      screen.getByTestId('gallery').props['contentContainerStyle'] as ViewStyle,
     );
+    expect([style.paddingTop, style.paddingBottom]).toEqual([
+      tokens.space[4] + 40,
+      tokens.space[4] + 30,
+    ]);
   });
 
   it('switches between the colours, type and component pages', async () => {
