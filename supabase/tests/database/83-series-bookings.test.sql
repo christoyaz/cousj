@@ -84,7 +84,7 @@ select is(pg_temp.fk_of('public.series_bookings', 'created_from_request_id'), 'r
   'series_bookings.created_from_request_id → ride_requests, set null');
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.series_bookings'::regclass),
   'RLS is enabled on series_bookings');
-select is((select array_agg(p.privilege_type order by p.privilege_type) from information_schema.role_table_grants as p
+select is((select array_agg(p.privilege_type::text order by p.privilege_type::text) from information_schema.role_table_grants as p
   where p.table_schema = 'public' and p.table_name = 'series_bookings' and p.grantee = 'authenticated'), array['SELECT'],
   'authenticated may only select (no client write, 02 DM-1)');
 select is((select count(*) from information_schema.role_table_grants as p
@@ -119,15 +119,15 @@ select is((select s.consecutive_unfunded from public.series_bookings as s), 0::s
 select is(pg_temp.state_of($$update public.series_bookings set status = 'paused'$$), 'ok', 'active → paused');
 select is(pg_temp.state_of($$update public.series_bookings set status = 'ended', ended_at = now(), ended_reason = 'x'$$), 'ok',
   'active → ended');
-select is(pg_temp.state_of($$do $x$ begin
+select is(pg_temp.state_of($q$do $x$ begin
   update public.series_bookings set status = 'paused';
-  update public.series_bookings set status = 'active'; end $x$$$), 'ok', 'paused → active');
-select is(pg_temp.state_of($$do $x$ begin
+  update public.series_bookings set status = 'active'; end $x$$q$), 'ok', 'paused → active');
+select is(pg_temp.state_of($q$do $x$ begin
   update public.series_bookings set status = 'ended', ended_at = now();
-  update public.series_bookings set status = 'active', ended_at = null; end $x$$$), 'PT409', 'ended → active is refused');
-select is(pg_temp.state_of($$do $x$ begin
+  update public.series_bookings set status = 'active', ended_at = null; end $x$$q$), 'PT409', 'ended → active is refused');
+select is(pg_temp.state_of($q$do $x$ begin
   update public.series_bookings set status = 'ended', ended_at = now();
-  update public.series_bookings set status = 'paused', ended_at = null; end $x$$$), 'PT409', 'ended → paused is refused');
+  update public.series_bookings set status = 'paused', ended_at = null; end $x$$q$), 'PT409', 'ended → paused is refused');
 
 -- 4. The series link for standing passengers (02 §5.3): a live standing passenger reads the series and its exceptions.
 select is(pg_temp.call('U-ACC', $$select count(*) from public.trip_series$$), '{"ok": 1}'::jsonb, 'U-ACC reads S1 (standing passenger)');
