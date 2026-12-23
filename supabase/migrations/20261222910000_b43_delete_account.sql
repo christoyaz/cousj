@@ -1,0 +1,95 @@
+-- B43 part 5b (design 03 §3.18 as decided 23 Dec 2026; 02 §6 "Account deletion"; 08 §20.11): the completion of an account
+-- deletion that request_account_deletion scheduled. private.deletion_ready says when a member can go; svc.delete_account(uid, now)
+-- takes them out in one transaction: it ends what is still ahead (private.deletion_effects, idempotent), purges what has no
+-- foreign key (idempotency keys, rate-limit counters, route quotes), writes a withdraw row for each consent still granted (the
+-- proof of withdrawal, kept 12 months by the retention job), deletes the profile (every
+-- cascade and set null of 02 runs: profile_private, attestations, blocks, notifications and their queued pushes, push tokens,
+-- exports, series, reliability events, the member's own messages; trips, seats, requests, disputes, conversations, live sessions,
+-- reports and stops lose only the id) and writes one audit row, account.deleted, with counts only. A report's evidence snapshot is
+-- immutable (06 §9.3, private.reports_evidence_frozen): it keeps the target's name and id as filed until the retention job deletes
+-- the whole report (12 months after closure); the row's own target id is set null. The sign-in account
+-- (auth.users) is removed by the Edge Function in the next part; the exports bucket's files go with export-sweep.
+-- Ready = a deletion was requested, no trip of theirs is running (never mid-trip, even after the tenth day: the trip jobs end it),
+-- and, before the tenth day, no open dispute either; on the tenth day an open dispute is kept without the name.
+
+-- The audit catalogue gains account.deleted; appended to whatever the function holds when this runs, so no action that landed
+-- before is lost.
+do $migration$
+begin
+  execute format(
+    'create or replace function private.audit_catalogue() returns jsonb language sql immutable set search_path = %L as %L',
+    '', format('select %L::jsonb', (private.audit_catalogue()
+      || '{"account.deleted": {"fields": ["trips_cancelled", "seats_cancelled", "requests_cancelled"], "reason": false}}'::jsonb)::text));
+end;
+$migration$;
+
+create function private.deletion_ready(p_uid uuid, p_now timestamptz) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profile_private as pp
+    where pp.user_id = p_uid
+      and pp.deletion_requested_at is not null
+      and not exists (select 1 from private.running_trips(p_uid))
+      and (p_now >= private.deletion_due_at(pp.deletion_requested_at)
+           or jsonb_array_length(private.deletion_blockers(p_uid)) = 0))
+$$;
+revoke all on function private.deletion_ready(uuid, timestamptz) from public, anon, authenticated, service_role;
+comment on function private.deletion_ready(uuid, timestamptz) is
+  'B43, 03 §3.18: a member who asked to delete can go when no trip of theirs runs and, before the tenth day after the request, no open dispute is left.';
+
+create function svc.delete_account(p_user_id uuid, p_now timestamptz) returns jsonb
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_requested timestamptz;
+  v_effects jsonb;
+begin
+  if p_user_id is null or p_now is null then
+    raise exception using errcode = 'PT400', message = 'invalid_input',
+      detail = json_build_object('field', case when p_user_id is null then 'user_id' else 'now' end, 'rule', 'required')::text,
+      hint = 'errors.invalid_input';
+  end if;
+  select pp.deletion_requested_at into v_requested from public.profile_private as pp where pp.user_id = p_user_id;
+  if not found then
+    raise exception using errcode = 'PT404', message = 'not_found',
+      detail = json_build_object('field', 'user_id')::text, hint = 'errors.not_found';
+  end if;
+  if v_requested is null then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'deletion_not_requested')::text, hint = 'errors.invalid_state';
+  end if;
+  if exists (select 1 from private.running_trips(p_user_id)) then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'trip_in_progress')::text, hint = 'errors.invalid_state';
+  end if;
+  if p_now < private.deletion_due_at(v_requested) and jsonb_array_length(private.deletion_blockers(p_user_id)) > 0 then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'blockers')::text, hint = 'errors.invalid_state';
+  end if;
+  -- What is still ahead ends first, under 03 §1.8's locks (series, trips, then the users); then the member is read again: a trip
+  -- may have started before the locks were held.
+  v_effects := private.deletion_effects(p_user_id, p_now);
+  if exists (select 1 from private.running_trips(p_user_id)) then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'trip_in_progress')::text, hint = 'errors.invalid_state';
+  end if;
+
+  delete from private.idempotency_keys as k where k.user_id = p_user_id;
+  delete from private.rate_limit_counters as c where c.subject = p_user_id::text;
+  delete from private.route_quotes as q where q.requested_by = p_user_id;
+  insert into public.consents (user_id, purpose, action, text_version, source)
+  select l.user_id, l.purpose, 'withdraw', l.text_version, 'system'
+  from (select distinct on (c.purpose) c.user_id, c.purpose, c.action, c.text_version
+        from public.consents as c where c.user_id = p_user_id order by c.purpose, c.created_at desc, c.id desc) as l
+  where l.action = 'grant';
+
+  perform private.audit(null, 'account.deleted', 'user', p_user_id::text, v_effects);
+  delete from public.profiles as p where p.id = p_user_id;
+  return jsonb_build_object('user_id', p_user_id) || v_effects;
+end;
+$$;
+revoke all on function svc.delete_account(uuid, timestamptz) from public, anon, authenticated;
+grant execute on function svc.delete_account(uuid, timestamptz) to service_role;
+comment on function svc.delete_account(uuid, timestamptz) is
+  'B43, 03 §3.18: completes a requested account deletion in one transaction (ends what is ahead, purges, withdraws consents, deletes the profile, audits); the sign-in account goes in the Edge Function.';
