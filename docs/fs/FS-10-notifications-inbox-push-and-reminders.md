@@ -19,7 +19,8 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- Inbox: a signed-in member who is not being deleted (also when suspended or banned).
+- Push: a registered Expo push token, the phone's permission, and a build with a Firebase file (`apps/mobile/app.config.ts`, `GOOGLE_SERVICES_JSON`).
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +28,20 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Delivery:
+
+1. A server event calls `private.emit`: one inbox row per dedupe key, and a realtime broadcast to the member's topic.
+2. If the event's type has a push and the member has a token, a row goes to the outbox.
+3. The Edge Function `notify-dispatch` claims rows and sends one generic text per token through Expo; a job sweeps every minute and `push-receipts` prunes dead tokens.
+4. The inbox (M43) lists, marks read and opens the right screen (`apps/mobile/src/lib/notification-route.ts`).
+
+Reminders: the minute job sends `reminder.t60` and `reminder.t15` before the pickup (passenger) or departure (driver of a trip with a seat).
+
+Not built or not proven:
+
+- The sheet that asks for notification permission (M07) is not built. The app creates Android channels and registers a token only if notifications are already on, so it never asks for them itself.
+- No push has been recorded as received on a phone (step B13c is open).
+- Notification preferences are an extra that is not built.
 
 <!-- /hand:flows -->
 
@@ -35,7 +49,18 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- A push never holds a name, place, amount or message text; the lock-screen text is one of the `push.*` keys (`supabase/functions/_shared/push-text.ts`).
+- Nothing is sent about the recipient's own action, or about a member the recipient blocked.
+- One push per recipient per operation where the caller gives a push key; `message.new` at most once per conversation per 5 minutes.
+- Quiet hours delay only low-priority events. The only low one, `rating.requested`, belongs to an extra that is not built.
+- The full catalogue of types and priorities is `private.push_catalogue` (`supabase/migrations/20261217090000_b47_core_invariants.sql`).
+- Nothing deletes old notifications: the retention job of 2026-12-22 covers exports, rate counters and idempotency keys only.
+
+| `app_settings` key | Default |
+| --- | --- |
+| `notify.quiet_hours` | 22:00 to 07:00, low priority only |
+| `notify.max_attempts` | 6 |
+| `limits.push_tokens_per_day` | 10 new tokens |
 
 <!-- /hand:rules -->
 
@@ -43,7 +68,22 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Outbox row:
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending
+  pending --> sending: claimed
+  sending --> sent
+  sending --> failed: retryable
+  failed --> sending
+  sending --> dead
+  failed --> dead: max attempts
+  pending --> dead: max attempts
+  pending --> cancelled: no token left
+  failed --> cancelled: no token left
+  sending --> pending: stuck 5 minutes
+```
 
 <!-- /hand:states -->
 
@@ -59,6 +99,12 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `invalid_input` | bad cursor, limit outside 1 to 50, more than 100 ids, bad token, platform or version |
+| `rate_limited` | over `limits.push_tokens_per_day` |
+| `account_inactive` | the member is being deleted |
+
+Sources: `supabase/migrations/20261113120000_b13a_push_outbox.sql`, `20261128110000_b25_inbox.sql`, `20261216235500_b34_reminders.sql`; `supabase/functions/notify-dispatch/`; tests `supabase/tests/database/13-push-outbox.test.sql`, `16-inbox.test.sql`, `34-reminders.test.sql`.
 
 <!-- /hand:errors -->

@@ -1,6 +1,6 @@
 -- B43 part 7 follow-up (the student's decision of 23 Dec 2026): the record of a failed export is kept 30 days. A failed export
 -- never had an expires_at, so its row was kept for ever; the retention job now deletes it 30 days after it was asked for
--- (a build fails within 15 minutes of the request, 02 §6.1.10). A row still requested or building has no period and stays.
+-- (an abandoned build turns failed only when export_mark_failed runs or the member asks again, 02 §6.1.10). A row still requested or building has no period and stays.
 -- private.job_retention_exports (b43_privacy_retention.sql) as it was, with the one delete added.
 create or replace function private.job_retention_exports(p_now timestamptz) returns integer
 language plpgsql volatile security definer set search_path = ''
