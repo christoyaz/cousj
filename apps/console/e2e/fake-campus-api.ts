@@ -53,14 +53,36 @@ const CAMPUSES = [
   }),
 ];
 
+const NEW_ID = '00000000-0000-4000-8000-0000000000c9';
+
+/** Saves like the server: the version named must be the stored one, and only the keys sent change. */
 export async function fakeCampusApi(
   page: Page,
   roles: ('moderator' | 'admin')[] | null,
 ): Promise<Call[]> {
-  return serveRpc(page, (name) => {
+  const rows: Record<string, unknown>[] = CAMPUSES.map((row) => ({ ...row }));
+  return serveRpc(page, (name, args) => {
     const boot = bootAnswer(name, { ...STAFF, roles: roles ?? [] });
     if (boot !== undefined) return boot;
-    if (name !== 'admin_list_campuses') return refuse('not_found', 404);
-    return roles === null ? refuse('forbidden', 403) : ok(CAMPUSES);
+    if (roles === null) return refuse('forbidden', 403);
+    if (name === 'admin_list_campuses') return ok(rows);
+    if (name !== 'admin_upsert_campus') return refuse('not_found', 404);
+    if (!roles.includes('admin')) return refuse('forbidden', 403);
+    const fields = args['p_campus'] as Record<string, unknown>;
+    const stored = rows.find((row) => row['id'] === fields['id']);
+    if (args['p_expected_updated_at'] !== (stored?.['updated_at'] ?? null)) {
+      return refuse('version_conflict', 409);
+    }
+    const saved = {
+      ...(stored ?? campus(9, { id: NEW_ID, active: false })),
+      ...fields,
+      updated_at: `2026-12-23T0${String(rows.length)}:00:00+00:00`,
+    };
+    if ('geofence' in fields) {
+      Object.assign(saved, { geofence_kind: fields['geofence'] === null ? 'fallback' : 'outline' });
+    }
+    if (stored === undefined) rows.push(saved);
+    else Object.assign(stored, saved);
+    return ok(saved);
   });
 }
