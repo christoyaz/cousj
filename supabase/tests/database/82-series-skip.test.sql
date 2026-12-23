@@ -157,9 +157,16 @@ select is((select v -> 'probe' from r), '{"kinds": [], "trips": ["scheduled"], "
 select ok((select jsonb_array_length(v -> 'ok' -> 'trip_ids') >= 1 from r), 'returning the ids it made');
 select is(pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3))) -> 'detail' ->> 'field', 'local_date',
   'a date that was not skipped has nothing to restore');
-select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.restore(pg_temp.first()), p_setup => pg_temp.skipped(pg_temp.first())
-  || $x$update public.trips set status = 'cancelled', cancelled_at = now(), cancelled_by = 'member'
-      where id = 'a8200000-0000-4000-8000-000000000011'$x$)), 'invalid_state', 'a cancelled trip is not brought back');
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3)), p_setup => pg_temp.skipped(pg_temp.day(3))
+  || format($x$insert into public.trips (series_id, occurrence_date, status, cancelled_at, cancelled_by, driver_id,
+      campus_id, direction, home_pin, home_label, departure_at, latest_arrival_at, planned_arrival_at, window_end_at,
+      seats_total, route_distance_m, route_duration_s, route_version)
+    select 'a8200000-0000-4000-8000-000000000001', %L::date, 'cancelled', now(), 'member', %L, c.id, 'to_campus',
+      'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik', d.at, d.at + interval '25 minutes', d.at + interval '22 minutes',
+      d.at + interval '55 minutes', 3, 20300, 1320, 1
+    from public.campuses as c, (select (%L::date + time '17:00') at time zone 'Asia/Beirut' as at) as d
+    where c.code = 'CST'$x$, pg_temp.day(3), pg_temp.uid('U-DRV'), pg_temp.day(3)))), 'invalid_state',
+  'a cancelled trip is not brought back');
 drop table r;
 create temp table r as select pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3)), pg_temp.at(pg_temp.day(3)),
   format($x$update public.trip_series set skip_holidays = true where id = 'a8200000-0000-4000-8000-000000000001';
@@ -197,14 +204,15 @@ drop table r;
 create temp table r as select pg_temp.call('U-DRV', pg_temp.twice(
   pg_temp.keyed(pg_temp.skip(pg_temp.first(), $x$, p_ack_late => true, p_reason_code => 'illness'$x$)),
   pg_temp.keyed(pg_temp.skip(pg_temp.first(), $x$, p_ack_late => true, p_reason_code => 'illness'$x$)))) as v;
-select is((select v -> 'ok' -> 'b' from r), (select v -> 'ok' -> 'a' from r),
+select ok((select v -> 'ok' -> 'b' = v -> 'ok' -> 'a' and v -> 'ok' -> 'a' ->> 'cancelled_trip_id' is not null from r),
   'a retried skip of a made date answers the same, the cancelled trip included');
 select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.twice(pg_temp.keyed(pg_temp.skip(pg_temp.day(20))),
   pg_temp.keyed(pg_temp.skip(pg_temp.day(21)))))), 'idempotency_key_reused', 'the same key for another date (skip)');
 drop table r;
 create temp table r as select pg_temp.call('U-DRV', pg_temp.twice(pg_temp.keyed(pg_temp.restore(pg_temp.day(3))),
   pg_temp.keyed(pg_temp.restore(pg_temp.day(3)))), p_setup => pg_temp.skipped(pg_temp.day(3))) as v;
-select is((select v -> 'ok' -> 'b' from r), (select v -> 'ok' -> 'a' from r), 'a retried restore answers the same');
+select ok((select v -> 'ok' -> 'b' = v -> 'ok' -> 'a' and v -> 'ok' -> 'a' ->> 'trip_id' is not null from r),
+  'a retried restore answers the same');
 select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.twice(pg_temp.keyed(pg_temp.restore(pg_temp.day(3))),
   pg_temp.keyed(pg_temp.restore(pg_temp.day(4)))), p_setup => pg_temp.skipped(pg_temp.day(3)))),
   'idempotency_key_reused', 'the same key for another date (restore)');
@@ -251,8 +259,12 @@ language sql immutable as $$
 $$;
 select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(20)), p_setup => pg_temp.paused())), 'ok',
   'a paused series takes a skip');
-select is(pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3)), p_setup => pg_temp.paused()
-  || pg_temp.skipped(pg_temp.day(3))) #> '{ok}' ->> 'trip_id', null, 'and a restore, which makes no trip yet');
+drop table r;
+create temp table r as select pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3)), pg_temp.at(pg_temp.day(3)),
+  pg_temp.paused() || pg_temp.skipped(pg_temp.day(3))) as v;
+select is((select jsonb_build_object('trip_id', v -> 'ok' -> 'trip_id', 'probe', v -> 'probe') from r),
+  '{"trip_id": null, "probe": {"kinds": [], "trips": [], "marks": 0}}'::jsonb,
+  'and a restore, which drops the skip and makes no trip yet');
 
 select * from finish();
 rollback;
