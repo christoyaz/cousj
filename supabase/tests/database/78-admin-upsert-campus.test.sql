@@ -86,7 +86,7 @@ from public.trip_series as s where s.id = 'a2900000-0000-4000-8000-000000000001'
 insert into public.passenger_requests (passenger_id, campus_id, direction, pin, pin_label, time_kind, local_date,
   local_time, needed_at, status, expires_at)
 select p.passenger_id, pg_temp.campus('CSH'), p.direction, p.pin, p.pin_label, p.time_kind, p.local_date, p.local_time,
-  p.needed_at, 'open', now() + interval '1 day'
+  p.needed_at, 'open', p.expires_at
 from (select * from public.passenger_requests as q where q.campus_id = pg_temp.campus('CST') limit 1) as p;
 set local session_replication_role = origin; -- the triggers (the audit chain, the touch) run again
 select coalesce(max(id), 0) as audit_before from private.audit_log \gset
@@ -215,7 +215,7 @@ update public.trip_series set status = 'paused' where id = 'b7800000-0000-4000-8
 insert into public.passenger_requests (id, passenger_id, campus_id, direction, pin, pin_label, time_kind, local_date,
   local_time, needed_at, status, expires_at)
 select 'b7800000-0000-4000-8000-0000000000b1', p.passenger_id, pg_temp.campus('CLN'), p.direction, p.pin, p.pin_label, p.time_kind, p.local_date, p.local_time,
-  p.needed_at, 'open', now() + interval '1 day'
+  p.needed_at, 'open', p.expires_at
 from (select * from public.passenger_requests as q where q.campus_id = pg_temp.campus('CST') limit 1) as p;
 update public.passenger_requests set expires_at = now() - interval '1 minute' where id = 'b7800000-0000-4000-8000-0000000000b1';
 select is((pg_temp.save(jsonb_build_object('id', pg_temp.campus('CLN'), 'active', false), pg_temp.stamp('CLN')) ->> 'active'), 'false',
