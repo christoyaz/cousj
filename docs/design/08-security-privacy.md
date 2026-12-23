@@ -1757,7 +1757,7 @@ Annexes: A. Privacy notice · B. Charter · C. Pre-filled Law 81 Art. 96 declara
 | PT-WAL-01..06 | Wallet (X6) | §10.10 | As listed |
 | PT-PRICE-01..03 | Pricing (X3) | §11 | As listed |
 | PT-ARR-01..03 | Arrival (core, B38c) | An arrival event carrying coordinates or unknown keys; an « Arrivé » before departure; a replayed device event | CHECK violation; refused; processed once |
-| PT-PEN-01..03 | Penalties | « Absent » before it opens; a second contest; a contest after the window | Refused (`too_early`, `invalid_state`, `too_late`; *amended Wed 23 Dec 2026:* `duplicate` is no error code, 03 §3.12 gives `invalid_state`) |
+| PT-PEN-01..03 | Penalties | « Absent » before it opens; a second contest; a contest after the window | Refused (`too_early`, `invalid_state`, `too_late`; *amended Wed 23 Dec 2026:* `duplicate` is no error code, 03 §4.7 gives `invalid_state`) |
 | PT-MOD-01..04 | Moderation | A moderator reading live messages or positions; a ban without admin; an unaudited sensitive read; editing `audit_log` | Refused / audited |
 | PT-PRIV-01..05 | Privacy | Export completeness; deletion completeness (DB, Storage, push tokens); a retention run; consent withdrawal; lock-screen text | Complete; clean; generic |
 | PT-PHONE-01 | Phone | Any phone-number pattern in any API response of the golden path | 0 |

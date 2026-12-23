@@ -180,7 +180,7 @@ select is((select count(*)::int from public.disputes where booking_id = 'a330000
   'and opens nothing more');
 select matches(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
     'passenger_no_show', 'other', null, 'c4000000-0000-4000-8000-000000000002')$$), '^PT409:invalid_state$',
-  'PT-PEN-02: a second contest on the booking: invalid_state (03 §3.12; design 08 first wrote `duplicate`, which is no error code)');
+  'PT-PEN-02: a second contest on the booking: invalid_state (03 §4.7; design 08 first wrote `duplicate`, which is no error code)');
 
 -- 4. withdraw_contest: the opener only.
 select matches(pg_temp.run_as('U-DRV', format($$select public.withdraw_contest(%L)$$,
