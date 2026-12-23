@@ -1431,6 +1431,7 @@
   "trip.cancel.passenger.confirm.a11y": "Remove passenger: {{consequence}}",
   "trip.cancel.passenger.keep": "Keep passenger",
   "trip.cancel.passenger.loading": "Checking what removing this passenger means…",
+  "trip.cancel.passenger.reasonText.helper": "Shown to {{name}}.",
   "trip.cancel.passenger.notice": "{{name}} will be told.",
   "trip.cancel.passenger.title": "Remove {{name}}?",
   "trip.cancel.reason.car_problem": "Car problem",
