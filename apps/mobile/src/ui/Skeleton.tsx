@@ -28,6 +28,7 @@ const CARD_ARRIVAL = [
   { width: 56, height: 12 },
   { width: 44, height: 18 },
 ] as const;
+const CARD_LEAVES = { width: 160, height: 18 } as const;
 const CARD_NAME = { width: 120, height: 14 } as const;
 const CARD_SEATS_WIDTH = 64;
 
@@ -58,8 +59,8 @@ export interface SkeletonProps {
   screen: string;
   /** How many placeholder rows to draw. */
   rows: number;
-  /** The final layout's form: trip rows (the default), trip cards (M23), or M15's header and rows. */
-  layout?: 'tripRows' | 'tripCard' | 'profile';
+  /** The final layout's form: trip rows (the default), trip cards (M23; `Leaves` from a campus, one line), or M15's header and rows. */
+  layout?: 'tripRows' | 'tripCard' | 'tripCardLeaves' | 'profile';
   testID?: string;
 }
 
@@ -152,7 +153,7 @@ export function Skeleton({
       </View>
     );
   }
-  if (layout === 'tripCard') {
+  if (layout === 'tripCard' || layout === 'tripCardLeaves') {
     const column = (bars: typeof CARD_PICKUP | typeof CARD_ARRIVAL, end = false) => (
       <View style={{ gap: theme.space['2'], alignItems: end ? 'flex-end' : 'flex-start' }}>
         {bars.map((size) => (
@@ -162,7 +163,11 @@ export function Skeleton({
     );
     return (
       <View testID={testID} accessible accessibilityLabel={label} accessibilityLiveRegion="polite">
-        <View style={{ gap: theme.space['2'] }} {...hiddenFromAccessibility}>
+        <View
+          testID={`${testID}-cards`}
+          style={{ gap: theme.space['3'] }}
+          {...hiddenFromAccessibility}
+        >
           {Array.from({ length: rows }, (_, row) => (
             <Card key={row} outlined testID={`${testID}-row`}>
               <View style={{ gap: theme.space['3'] }}>
@@ -170,8 +175,14 @@ export function Skeleton({
                   testID={`${testID}-times`}
                   style={{ flexDirection: 'row', justifyContent: 'space-between' }}
                 >
-                  {column(CARD_PICKUP)}
-                  {column(CARD_ARRIVAL, true)}
+                  {layout === 'tripCardLeaves' ? (
+                    bar(CARD_LEAVES)
+                  ) : (
+                    <>
+                      {column(CARD_PICKUP)}
+                      {column(CARD_ARRIVAL, true)}
+                    </>
+                  )}
                 </View>
                 <View
                   testID={`${testID}-divider`}
@@ -192,6 +203,15 @@ export function Skeleton({
                   />
                   <View style={{ flex: 1 }}>{bar(CARD_NAME)}</View>
                   {bar({ width: CARD_SEATS_WIDTH, height: theme.size.badgeHeight })}
+                  <View
+                    testID={`${testID}-chevron`}
+                    style={{
+                      ...shape,
+                      width: theme.size.iconMd,
+                      height: theme.size.iconMd,
+                      borderRadius: theme.radius.xs,
+                    }}
+                  />
                 </View>
               </View>
             </Card>
