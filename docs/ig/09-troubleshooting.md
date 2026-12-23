@@ -2,7 +2,7 @@
 
 > Sources: design 01 §5.2.1 (the WSL memory cap), §5.2.3 (the single issuer host and the router DNS-rebinding fallback); `tools/checks/memory-check.ts`, `tools/doctor.ts`, `tools/keycloak/auth-gucs.ts`, `tools/realtime/tenant.ts`, `tools/seed/demo-reset.ts`, `tools/e2e-console.ts`; `infra/compose/docker-compose.dev.yml`; `supabase/config.toml`; `.gitattributes`; chapters 01 to 04 and 07, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete: every stumble of the stranger test fixed in the IG).
 
-**Draft status.** Every row below comes from reading the scripts, the compose file and the design. Only the unresolved name of section 9.3 (symptom B) was met and cured in a run (a Linux cloud machine, Wed 23 Dec 2026, [the Linux transcript](transcript-linux-cloud-2026-12-23.md)); no other failure was provoked. Where a cause is general knowledge about Docker, WSL or a router rather than something the repository proves, the row says so (UNVERIFIED). B107's stranger test will replace guesses with what a first-time reader really hits.
+**Draft status.** Every row below comes from reading the scripts, the compose file and the design. The unresolved name of section 9.3 (symptom B) was met and cured in a run, and symptom A's allow-list reset was seen and put right (no refused sign-in was observed) (a Linux cloud machine, Wed 23 Dec 2026, [the Linux transcript](transcript-linux-cloud-2026-12-23.md)); no other failure was provoked. Where a cause is general knowledge about Docker, WSL or a router rather than something the repository proves, the row says so (UNVERIFIED). B107's stranger test will replace guesses with what a first-time reader really hits.
 
 Start here whatever the symptom:
 

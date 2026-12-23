@@ -101,7 +101,7 @@ Nothing to do to start the backend. PASS (nothing run).
 | 4.4 `pnpm db:test`, run **after** `idp:test`               | **FAIL**, 1 of 15,074                                                                                                            |
 | 4.5 `pnpm db:reset`, doctor, `pnpm dev:up`                 | PASS (the doctor's line turned `FAIL` after the reset and `dev:up` set the lists again)                                          |
 | 4.4 `pnpm db:test` on the reset database                   | PASS                                                                                                                             |
-| 4.5 `pnpm dev:up` while up; `pnpm dev:down`; `pnpm dev:up` | PASS; the data was still there (40 profiles, 22 trips)                                                                           |
+| 4.5 `pnpm dev:up` while up; `pnpm dev:down`; `pnpm dev:up` | PASS; the data was still there (40 profiles, 22 trips). Run after chapter 05 had loaded it                                       |
 
 ```text
 $ pnpm mem
@@ -210,20 +210,20 @@ requestfailed http://127.0.0.1:3000/?… net::ERR_CONNECTION_REFUSED
 
 ### Chapter 08: tests
 
-| Step                                                                      | Result                                                                                                                       |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 8.2 `pnpm lint`, `pnpm typecheck`, `pnpm tokens:test`, `pnpm test`        | PASS (app: 4,409 tests; `tools/`: 2,826)                                                                                     |
-| 8.3 `db:test`, with the demo data loaded (chapters in order)              | **FAIL**                                                                                                                     |
-| 8.3 `functions:test`, demo data loaded                                    | PASS, 289                                                                                                                    |
-| 8.3 `int:test`, demo data loaded                                          | **FAIL**, 25 of 85                                                                                                           |
-| 8.3 `idp:test`, demo data loaded                                          | **FAIL**, 1 of 81                                                                                                            |
-| 8.3 all four after `pnpm db:reset` and `pnpm dev:up`                      | PASS                                                                                                                         |
-| 8.3 `db:test` again after `int:test` and `idp:test`                       | **FAIL**, 1                                                                                                                  |
-| 8.4 `pnpm e2e:console`                                                    | PASS (chapter 07)                                                                                                            |
-| 8.6 `PR_TITLE="docs(ig): …" pnpm verify`                                  | **FAIL**: unknown scope `ig`                                                                                                 |
-| 8.6 `PR_TITLE="docs: …" pnpm verify`                                      | **FAIL**: not `type(scope): subject`                                                                                         |
-| 8.6 `PR_TITLE="docs(docs): …" pnpm verify`                                | **FAIL** at `native-guard`: no JDK 17, `dl.google.com` and `api.foojay.io` blocked. The later checks of `verify` did not run |
-| 8.7 one Vitest file; one integration file with its config; one pgTAP file | the commands work (the pgTAP file was `02-audit-log`, which failed as above)                                                 |
+| Step                                                                      | Result                                                                                                                                      |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 8.2 `pnpm lint`, `pnpm typecheck`, `pnpm tokens:test`, `pnpm test`        | PASS (app: 4,409 tests; `tools/`: 2,826)                                                                                                    |
+| 8.3 `db:test`, with the demo data loaded (chapters in order)              | **FAIL**                                                                                                                                    |
+| 8.3 `functions:test`, demo data loaded                                    | PASS, 289                                                                                                                                   |
+| 8.3 `int:test`, demo data loaded                                          | **FAIL**, 25 of 85                                                                                                                          |
+| 8.3 `idp:test`, demo data loaded                                          | **FAIL**, 1 of 81                                                                                                                           |
+| 8.3 all four after `pnpm db:reset` and `pnpm dev:up`                      | PASS                                                                                                                                        |
+| 8.3 `db:test` again after `int:test` and `idp:test`                       | **FAIL**, 1                                                                                                                                 |
+| 8.4 `pnpm e2e:console`                                                    | PASS (chapter 07)                                                                                                                           |
+| 8.6 `PR_TITLE="docs(ig): …" pnpm verify`                                  | **FAIL**: unknown scope `ig`                                                                                                                |
+| 8.6 `PR_TITLE="docs: …" pnpm verify`                                      | **FAIL**: not `type(scope): subject`                                                                                                        |
+| 8.6 `PR_TITLE="docs(docs): …" pnpm verify`                                | **FAIL** at `native-guard`: no JDK 17 or Android SDK, `dl.google.com` and `api.foojay.io` blocked. The later checks of `verify` did not run |
+| 8.7 one Vitest file; one integration file with its config; one pgTAP file | the commands work (the pgTAP file was `02-audit-log`, which failed as above)                                                                |
 
 ```text
 $ pnpm db:test                             (demo data loaded)

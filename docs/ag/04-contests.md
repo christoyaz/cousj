@@ -12,7 +12,7 @@ A contest is a member disputing a mark, for example "the passenger did not come"
 
 ![Contests queue with two open contests](img/04-contests-queue.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server). The dates are the stand-in's and do not follow the 24-hour default window._
 
 ## The contest page
 
