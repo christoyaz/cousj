@@ -1,0 +1,28 @@
+# ADR 0027: the data export is shared from the phone with expo-file-system and expo-sharing (B43)
+
+- **Status:** accepted, Wed 23 Dec 2026 (Claude, technical; design 05 M60 names both packages)
+- **Step:** B43, `features/privacy/export-file.ts`. **Design:** 05 M60
+
+## Context
+
+M60 says **Save or share** opens the share sheet. As first built it opened the signed link in the phone's browser to
+avoid two native dependencies; the demo script's DS-11 shows the share sheet.
+
+## Decision
+
+Both packages at Expo SDK 57's pins. The file is downloaded into the app's cache, handed to the share sheet and
+removed when the sheet closes, or at the next visit to the page if the app was closed first. The link itself is never
+shared or shown. Android's storage permissions that `expo-file-system` declares stay blocked (`app.config.ts`): the
+cache needs none.
+
+## Licence and cost
+
+| Dependency         | Version  | Used for                       | Licence | Cost |
+| ------------------ | -------- | ------------------------------ | ------- | ---- |
+| `expo-file-system` | ~57.0.7  | download the file to the cache | MIT     | $0   |
+| `expo-sharing`     | ~57.0.25 | the system share sheet         | MIT     | $0   |
+
+## What is not proven
+
+Not run on a phone: a new development build is needed (both are native). Whether every receiving app has read the
+file before the sheet closes and the copy is removed is checked in a phone session.

@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar } from '../../../ui';
+import { removeExportCopy } from '../export-file';
 import { requestExport, saveExport, useDataExport, type DataExportQuery } from '../queries';
 import { ExportScreen, type ExportState } from './ExportScreen';
 import { usePrivacyBack } from './PrivacyCentreRoute';
@@ -53,6 +54,8 @@ export function ExportRoute() {
   const leaving = useRef(new AbortController());
   const [tick, setTick] = useState(0);
 
+  // A copy left by an app that was closed with the share sheet open (export-file.ts).
+  useEffect(removeExportCopy, []);
   useEffect(() => {
     const signal = new AbortController();
     leaving.current = signal;

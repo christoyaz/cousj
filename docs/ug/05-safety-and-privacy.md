@@ -71,7 +71,7 @@ _Not built yet:_ the two deletions in this table (chats after 30 days, trips los
 
 ### Download my data
 
-Tap **Request my data**. The page says "Preparing your file. We'll notify you." When it is ready ("Your file is ready", available until the date and time shown, about 24 hours), tap **Save or share**: a ZIP file opens through your phone's browser. You can ask for one file per day. If it fails or expires, the page says so and you can ask again. A suspended or closed account can use it too.
+Tap **Request my data**. The page says "Preparing your file. We'll notify you." When it is ready ("Your file is ready", available until the date and time shown, about 24 hours), tap **Save or share**: your phone's share sheet opens with a ZIP file, so you can save it or send it where you choose. CoUSJ keeps no copy. You can ask for one file per day. If it fails or expires, the page says so and you can ask again. A suspended or closed account can use it too.
 
 > **Built on `main`:** the page and the server side that builds the file. Not tried on a phone.
 
