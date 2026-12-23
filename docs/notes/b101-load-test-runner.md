@@ -1,6 +1,6 @@
 # b101-load-test-runner
 
-B101, part 1: the load test's runner, its target guard and the public-config smoke scenario (design 09 §4.13).
+B101, part 1: the load test's runner, its target guard and the public-config smoke scenario (design 09 §4.13). Not proven: the first two local runs of the cloud session were made before `--no-usage-report` existed, so k6 may have tried to send its usage report to Grafana; that session's network refuses unlisted hosts, so it most likely never left, but nobody checked. No run against staging, no signed-in scenario, no Realtime scenario yet.
 
 ## CHANGELOG
 
