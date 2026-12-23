@@ -1,7 +1,9 @@
 // trip-quote's refine mode (B30 part 1b; 04 §2.3, 03 §3.7, §4.4): the best-insertion detour of one passenger pin in each
 // of up to ten trips, for the search's ranking. Two OSRM `/table` calls whatever the number of trips (the pin to every
 // distinct stop, and every stop to the pin); the legs between two existing stops are the stored ones. Nothing is stored.
-// The answer names a trip, its version and numbers: no stop point, label or id ever leaves this file. OSRM down is
+// `refine` itself answers with EXACT numbers, for the server's own use: they are a distance oracle on a stop that a
+// searcher may see only as an area (08 V-9). Whatever goes to a member passes through `toMemberView` first (whole
+// detour buckets, nothing that places a stop). No stop point, label or id ever leaves this file. OSRM unavailable is
 // `estimates_only` with no result (the search then keeps today's estimates), never a fault. Pure apart from the table
 // it is given; it never logs.
 import { planStopTimes, todFactor, type StopKind } from '../_shared/eta-model.ts';
@@ -19,7 +21,7 @@ export type RefineTrip = Omit<InsertContext, 'request' | 'campus' | 'settings' |
 /** svc.refine_context's answer: the shared settings once, then the trips. */
 export interface RefineContext {
   campus: InsertContext['campus'];
-  settings: InsertContext['settings'] & { max_detour_s: number };
+  settings: InsertContext['settings'] & { max_detour_s: number; detour_bucket_s: number };
   holidays: string[];
   trips: RefineTrip[];
 }
@@ -33,6 +35,8 @@ export interface RefinedTrip {
   detour_m: number;
   /** ceil(detour_s × the time-of-day factor at the stop ÷ 60): the minutes the driver's screens show. */
   detour_min_display: number;
+  /** The time-of-day factor at the new stop, so the member view can redo the minutes from a bucket. */
+  tod_factor: number;
   stop_eta_at: string;
   /** Campus arrival with the stop inserted (to the campus only; null from the campus). */
   campus_eta_at: string | null;
@@ -43,6 +47,34 @@ export interface RefineResult {
   mode: 'refined' | 'estimates_only';
   results: RefinedTrip[];
 }
+
+/** What a member may read of a refined trip (08 V-9, decisions log 18 Dec, B32 part 4B): the detour in whole buckets. */
+export interface MemberRefined {
+  trip_id: string;
+  route_version: number;
+  /** The detour rounded up to a whole `match.detour_bucket_s`. */
+  detour_s: number;
+  /** ceil(that bucketed detour × the time-of-day factor ÷ 60). */
+  detour_min_display: number;
+  breaks_promise: boolean;
+}
+
+/** No `insert_after_seq`, `detour_m`, stop or campus time: each is a fine measure of where another rider waits. */
+export function toMemberView(results: RefinedTrip[], bucketS: number): MemberRefined[] {
+  return results.map((r) => {
+    const detourS = Math.ceil(r.detour_s / bucketS) * bucketS;
+    return {
+      trip_id: r.trip_id,
+      route_version: r.route_version,
+      detour_s: detourS,
+      detour_min_display: Math.ceil((detourS * r.tod_factor) / 60),
+      breaks_promise: r.breaks_promise,
+    };
+  });
+}
+
+/** A leg or a drive over a day is no leg: the time model refuses it, and the reader and the cells must too. */
+const MAX_LEG_S = 86_400;
 
 function broken(what: string): never {
   throw new Error(`refine context: ${what}`);
@@ -61,7 +93,12 @@ export function readRefineContext(raw: unknown): RefineContext {
     settings === null ||
     typeof settings.max_detour_s !== 'number' ||
     !Number.isFinite(settings.max_detour_s) ||
-    settings.max_detour_s < 0
+    settings.max_detour_s < 0 ||
+    typeof settings.detour_bucket_s !== 'number' ||
+    !Number.isInteger(settings.detour_bucket_s) ||
+    settings.detour_bucket_s < 1 ||
+    typeof settings.slice_s !== 'number' ||
+    !(settings.slice_s > 0)
   )
     broken('settings');
   if (!Array.isArray(c.trips) || c.trips.length > MAX_REFINE_TRIPS) broken('trips');
@@ -82,6 +119,8 @@ export function readRefineContext(raw: unknown): RefineContext {
     }
     const id = merged.trip_id as string;
     if (seen.has(id)) broken('trip');
+    const legs = (merged.stops as { leg_duration_s: number | null }[]).map((x) => x.leg_duration_s);
+    if (legs.some((l) => l !== null && l > MAX_LEG_S)) broken('trip');
     seen.add(id);
   }
   return raw as RefineContext;
@@ -160,11 +199,11 @@ function best(
   }
   if (win === null) return null;
 
-  const storedLegs = stops.slice(1);
-  const currentS =
-    trip.route_duration_s ?? storedLegs.reduce((a, x) => a + (x.leg_duration_s ?? 0), 0);
-  const currentM =
-    trip.route_distance_m ?? storedLegs.reduce((a, x) => a + (x.leg_distance_m ?? 0), 0);
+  // The line as it stands: its stored totals, else its legs as the new chain counts them (a leg never stored is the
+  // straight line on both sides, so a missing total never turns that leg into a detour).
+  const current = stops.slice(1).map((_, j) => stored(j + 1));
+  const currentS = trip.route_duration_s ?? current.reduce((a, l) => a + l.durationS, 0);
+  const currentM = trip.route_distance_m ?? current.reduce((a, l) => a + l.distanceM, 0);
   const detourS = Math.max(0, win.legs.reduce((a, l) => a + l.durationS, 0) - currentS);
   const detourM = Math.max(0, win.legs.reduce((a, l) => a + l.distanceM, 0) - currentM);
   if (detourS > s.max_detour_s) return null;
@@ -180,6 +219,7 @@ function best(
     detour_s: detourS,
     detour_m: detourM,
     detour_min_display: Math.ceil((detourS * todFactor(stopAt, eta)) / 60),
+    tod_factor: todFactor(stopAt, eta),
     stop_eta_at: stopAt.toISOString(),
     campus_eta_at: toCampus ? lastAt.toISOString() : null,
     breaks_promise: latest !== null && lastAt.getTime() > latest,
@@ -202,6 +242,7 @@ export async function refine(
       }
     }
   }
+  if (!Number.isFinite(pin[0]) || !Number.isFinite(pin[1])) throw new Error('refine: pin');
   if (points.length === 0) return { mode: 'refined', results: [] };
   let fromPin: OsrmCell[];
   let toPin: OsrmCell[];
@@ -211,16 +252,28 @@ export async function refine(
       osrm.table([pin, ...points], 'to_first'),
     ]);
   } catch (error) {
+    // `unavailable` is OSRM missing, down, slow, answering a wrong shape, or unable to route from this pin at all
+    // (no segment near it): the search keeps its estimates in each case.
     if (error instanceof OsrmError) return { mode: 'estimates_only', results: [] };
     throw error;
   }
   const cell = (from: boolean, point: LngLat): OsrmCell | undefined => {
     const i = index.get(key(point));
-    return i === undefined ? undefined : (from ? fromPin : toPin)[i];
+    const c = i === undefined ? undefined : (from ? fromPin : toPin)[i];
+    // a drive over a day is not a route the time model can chain: no answer for that position
+    return c !== undefined && c !== null && !(c.durationS >= 0 && c.durationS <= MAX_LEG_S)
+      ? null
+      : c;
   };
   const results: RefinedTrip[] = [];
   for (const trip of ctx.trips) {
-    const one = best(ctx, trip, cell);
+    // One row the time model cannot chain never takes the other trips down with it: that trip keeps its estimate.
+    let one: RefinedTrip | null = null;
+    try {
+      one = best(ctx, trip, cell);
+    } catch {
+      one = null;
+    }
     if (one !== null) results.push(one);
   }
   return { mode: 'refined', results };

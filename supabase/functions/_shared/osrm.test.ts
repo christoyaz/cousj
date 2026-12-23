@@ -430,6 +430,26 @@ Deno.test(
         assert.equal(paths.length, 1);
       });
     }
+    // the other direction wants one cell per row
+    for (const body of [
+      { code: 'Ok', durations: [[0], [1, 2]], distances: [[0], [1]] },
+      { code: 'Ok', durations: [[0, 1]], distances: [[0, 1]] },
+      { code: 'Ok', durations: [[0], [1], [2]], distances: [[0], [1], [2]] },
+    ]) {
+      await withOsrm([{ status: 200, body }], async (url) => {
+        await assert.rejects(
+          osrmClient({ url }).table(points, 'to_first'),
+          (e: unknown) => e instanceof OsrmError && e.kind === 'unavailable',
+        );
+      });
+    }
+    // a pin OSRM cannot snap is its own answer, not a shape fault
+    await withOsrm([{ status: 200, body: { code: 'NoSegment' } }], async (url) => {
+      await assert.rejects(
+        osrmClient({ url }).table(points, 'from_first'),
+        (e: unknown) => e instanceof OsrmError && e.kind === 'no_route',
+      );
+    });
     await withOsrm([], async (url, paths) => {
       await assert.rejects(osrmClient({ url }).table([[35.5, 33.9]], 'from_first'), OsrmError);
       assert.equal(paths.length, 0);

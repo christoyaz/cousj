@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import type { LngLat } from '../_shared/geo.ts';
 import { OsrmError, type OsrmCell, type OsrmTable } from '../_shared/osrm.ts';
-import { readRefineContext, refine, type RefineContext } from './refine.ts';
+import { fallbackLeg } from '../_shared/geo.ts';
+import { readRefineContext, refine, toMemberView, type RefineContext } from './refine.ts';
 
 const T1 = '7a000000-0000-4000-8000-000000000001';
 const T2 = '7a000000-0000-4000-8000-000000000002';
@@ -54,6 +55,7 @@ const SETTINGS = {
   simplify_tolerance_m: 0,
   dataset_version: '2026-12-01',
   max_detour_s: 1200,
+  detour_bucket_s: 120,
 };
 
 function stop(
@@ -277,3 +279,96 @@ Deno.test(
     assert.throws(() => readRefineContext(context({ trips: [bad] })), /refine context/);
   },
 );
+
+Deno.test('a member sees the detour in whole buckets and nothing that places a stop', async () => {
+  const r = await refine(context(), PT.P!, fakeTable().table);
+  // 300 s exact: three minutes... five minutes shown to the driver, but a member's is the bucket above it (360 s).
+  const view = toMemberView(r.results, 120);
+  assert.deepEqual(view, [
+    { trip_id: T1, route_version: 3, detour_s: 360, detour_min_display: 6, breaks_promise: false },
+  ]);
+  // The time-of-day factor applies to the bucket, not the exact figure.
+  const slow = { ...SETTINGS, tod_factors: { windows: [], otherwise: 1.5 } };
+  const r2 = await refine(context({ settings: slow }), PT.P!, fakeTable().table);
+  assert.equal(r2.results[0]!.detour_min_display, 8); // ceil(300 × 1.5 / 60)
+  assert.equal(toMemberView(r2.results, 120)[0]!.detour_min_display, 9); // ceil(360 × 1.5 / 60)
+  // Two pins whose exact detours differ inside one bucket are told apart by nothing a member reads.
+  const near = fakeTable({ from: { B2: 610 } }); // detour 310 s
+  const r3 = await refine(context(), PT.P!, near.table);
+  assert.equal(r3.results[0]!.detour_s, 310);
+  assert.deepEqual(toMemberView(r3.results, 120), view);
+  // No stop, no point, no position, no distance, no time of a stop or the campus.
+  const text = JSON.stringify(view);
+  for (const bad of [
+    'insert_after_seq',
+    '"detour_m"',
+    'stop_eta_at',
+    'campus_eta_at',
+    'point',
+    'label',
+    S(1),
+  ])
+    assert.equal(text.includes(bad), false, bad);
+});
+
+Deno.test(
+  'a trip with no stored totals and a leg never stored is not turned into a detour',
+  async () => {
+    const withLeg = (totals: boolean) => {
+      const t = toCampusTrip();
+      t.stops[3]!.leg_distance_m = null;
+      t.stops[3]!.leg_duration_s = null;
+      const fb = fallbackLeg(PT.B2!, PT.C!);
+      t.route_duration_s = totals ? 600 + 600 + fb.durationS : (null as unknown as number);
+      t.route_distance_m = totals ? 6_000 + 6_000 + fb.distanceM : (null as unknown as number);
+      return t;
+    };
+    const a = await refine(context({ trips: [withLeg(false)] }), PT.P!, fakeTable().table);
+    const b = await refine(context({ trips: [withLeg(true)] }), PT.P!, fakeTable().table);
+    assert.equal(a.results.length, 1);
+    assert.equal(a.results[0]!.detour_s, 300);
+    assert.deepEqual(a.results, b.results);
+  },
+);
+
+Deno.test(
+  'a drive over a day, or no number, is no answer for its position; a bad row costs only itself',
+  async () => {
+    // the pin to B1 over a day: position 1 is out, position 2 still wins
+    const r = await refine(context(), PT.P!, fakeTable({ from: { B1: 90_000 } }).table);
+    assert.equal(r.results[0]!.insert_after_seq, 1);
+    // every route to the pin over a day: no position left
+    const none = await refine(
+      context(),
+      PT.P!,
+      fakeTable({ from: { B1: 90_000, B2: 90_000, C: Number.NaN } }).table,
+    );
+    assert.deepEqual(none, { mode: 'refined', results: [] });
+    // a row the time model cannot chain leaves the others alone
+    const odd = toCampusTrip(T2, 1);
+    odd.departure_at = 'not a time';
+    const both = await refine(context({ trips: [odd, toCampusTrip()] }), PT.P!, fakeTable().table);
+    assert.deepEqual(
+      both.results.map((x) => x.trip_id),
+      [T1],
+    );
+  },
+);
+
+Deno.test('a pin that is not a point is refused before any call', async () => {
+  const { table, calls } = fakeTable();
+  await assert.rejects(refine(context(), [Number.NaN, 33.9], table), /refine: pin/);
+  assert.equal(calls.length, 0);
+});
+
+Deno.test('the reader bounds what the computation relies on', () => {
+  const bad = (settings: Record<string, unknown>) =>
+    assert.throws(() => readRefineContext({ ...context(), settings }), /refine context/);
+  bad({ ...SETTINGS, detour_bucket_s: undefined });
+  bad({ ...SETTINGS, detour_bucket_s: 0 });
+  bad({ ...SETTINGS, detour_bucket_s: 1.5 });
+  bad({ ...SETTINGS, slice_s: 0 });
+  const long = toCampusTrip();
+  long.stops[1]!.leg_duration_s = 90_000;
+  assert.throws(() => readRefineContext(context({ trips: [long] })), /refine context/);
+});
