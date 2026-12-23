@@ -8,7 +8,15 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { afterEach, describe, expect, it } from 'vitest';
 import { ConsoleClientProvider } from '../../api/client-context';
 import { consoleI18n } from '../../i18n';
-import { fakeClient, ok, refused, renderPage, type Answer, type Call } from '../reports/testing';
+import {
+  fakeClient,
+  ok,
+  refused,
+  renderPage,
+  staffWhoami,
+  type Answer,
+  type Call,
+} from '../reports/testing';
 
 const t = (key: string, options?: Record<string, unknown>) => consoleI18n.t(key, options);
 import { SanctionsPage } from '../sanctions/SanctionsPage';
@@ -51,15 +59,7 @@ function setup(answer: (call: Call) => Answer = () => ok(detail), path = `/users
 }
 
 const asRole = (role: 'moderator' | 'admin') => (call: Call) =>
-  call.name === 'admin_whoami'
-    ? ok({
-        user_id: 'b0000000-0000-4000-8000-000000000001',
-        display_name: 'Lina Fares',
-        roles: [role],
-      })
-    : ok(detail);
-
-afterEach(cleanup);
+  call.name === 'admin_whoami' ? ok(staffWhoami([role])) : ok(detail);
 
 const block = (name: string) => screen.findByRole('region', { name });
 
