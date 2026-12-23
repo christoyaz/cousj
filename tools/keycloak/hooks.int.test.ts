@@ -172,6 +172,31 @@ describe('the Before User Created hook, live: the edge personas (08 §5.5, §5.1
       expect(accounts(persona(username))).toBe(0);
     },
   );
+
+  // T-HOOK-BUC-08 on GoTrue's real event: the keyed hash of a ban outlives the account (08 §13.3). The ban
+  // row and the test key are removed again, whatever happens.
+  it('karim.haddad (rule B8), banned and with no account left, gets none back', async () => {
+    const karim = persona('karim.haddad');
+    // One transaction that stops at the first error: the key is created here or the test does not run.
+    const banned = `private.subject_hash('${karim.tid}', '${karim.oid ?? ''}')`;
+    sql(`\\set ON_ERROR_STOP on
+         begin;
+         delete from auth.users where id in
+           (select user_id from auth.identities where provider = 'keycloak' and provider_id = '${karim.sub}');
+         select vault.create_secret('fictitious-idp-test-key', 'ban_hash_key');
+         insert into private.banned_subjects (subject_hash, action_id) values (${banned}, gen_random_uuid());
+         commit;`);
+    try {
+      const { back } = await signIn(karim.username);
+      expect(back.searchParams.get('code')).toBeNull();
+      expect(back.searchParams.get('error_description')).toBe('not_eligible');
+      expect(accounts(karim)).toBe(0);
+    } finally {
+      sql(
+        `delete from private.banned_subjects; delete from vault.secrets where name = 'ban_hash_key';`,
+      );
+    }
+  });
 });
 
 describe('the Custom Access Token hook, live (08 §5.5 C1 to C7)', () => {
