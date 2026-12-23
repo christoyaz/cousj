@@ -1,8 +1,77 @@
 # 13 · Quality and testing
 
-> Sources: design 09 §4, §5.10, the CI artifacts, B101. Written at: B02a (the first CI measurements), B51 (core), B101 (the load test), B102 (the accessibility results table), B105 (complete). This chapter is the TD's CI chapter that 09 §5.10 names: the CI minutes measured at B02, B06 and B21 are recorded here.
+> Sources: design 09 §4, §5.10, the CI artifacts, B101. Written at: B02a (the first CI measurements), B51 (core), B101 (the load test), B102 (the accessibility results table), B105 (complete). This chapter is the TD's CI chapter that 09 §5.10 names: the CI minutes measured at B02, B06 and B21 are recorded here. Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-TODO(docs): design 09's testing strategy in short, then the results (test counts, coverage, compatibility results, E2E pass rates, the load test).
+## Strategy
+
+- Tests are written first; the failing output goes in the pull request ([CONTRIBUTING.md](../../CONTRIBUTING.md), design 09 §4.2).
+- A change lands only when the `ci-ok` job is green, after a review sized to the files it touches and a critique by a second, independent reviewer.
+- A test already on main is never weakened to get green. A skipped test turns CI red (`tools/checks/no-skipped-tests.ts`, `tools/ci/junit-skips.ts`).
+- Test data is fictitious.
+
+## Layers
+
+File counts were taken with `git ls-files` on 23 Dec 2026. They count files, not test cases.
+
+| Layer                                                   | Tool                               | Where                           | Files                                                                             |
+| ------------------------------------------------------- | ---------------------------------- | ------------------------------- | --------------------------------------------------------------------------------- |
+| Database: structure, row-level security, every function | pgTAP                              | `supabase/tests/`               | 324 `*.test.sql`                                                                  |
+| Mobile app                                              | Jest, React Native Testing Library | `apps/mobile`                   | 303                                                                               |
+| Console                                                 | Vitest                             | `apps/console`                  | 49 unit files; Playwright specs in `apps/console/e2e`                             |
+| Shared packages                                         | Vitest                             | `packages/*`                    | 101                                                                               |
+| Checks, scripts, CI tools                               | Vitest                             | `tools/`, `infra/`, `security/` | 107 (10 of them integration tests, `*.int.test.ts`)                               |
+| Edge Functions                                          | Deno                               | `supabase/functions`            | 24                                                                                |
+| Phone end to end                                        | Maestro                            | `e2e/maestro`                   | flows for sign-in, home, pins, map, search, publish, chat, arrival, accessibility |
+
+The permission matrices `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` generate the pgTAP permission tests (`pnpm rls:gen`), and CI refuses a stale generation.
+
+## Coverage floors
+
+The `unit` job fails below these floors:
+
+| Code                              | Floor                   | Set in                          |
+| --------------------------------- | ----------------------- | ------------------------------- |
+| `tools/`                          | 90 % lines and branches | `tools/vitest.config.ts`        |
+| `packages/schemas`                | 90 % lines and branches | its `vitest.config.ts`          |
+| `apps/mobile/src/lib`             | 90 % lines              | `apps/mobile/jest.config.js`    |
+| `apps/mobile/src/ui`, `src/theme` | 60 % lines              | same                            |
+| `apps/console`                    | 70 % lines              | `apps/console/vitest.config.ts` |
+
+## What CI runs
+
+| Workflow                                             | When                                     | What                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`pr-checks`](../../.github/workflows/pr-checks.yml) | every pull request and merge queue entry | `static` (lint, format, types, docs, i18n, native and cleartext guards, SQL and migration rules, secret scan, Semgrep, osv-scanner, `pnpm audit`, licences, actionlint, zizmor), `unit` (tests, coverage, app bundle, console build), `db` (local stack, pgTAP, permission matrices, data inventory, types, Edge Function, integration and sign-in tests, database lint and advisors, a canary that a planted wrong policy is caught, console Playwright), `ci-ok` |
+| [`nightly`](../../.github/workflows/nightly.yml)     | 00:00 UTC                                | a secret scan of the whole history and dependency and workflow scans; the pull request suite again if main moved                                                                                                                                                                                                                                                                                                                                                   |
+| [`weekly`](../../.github/workflows/weekly.yml)       | Sunday 04:00 UTC                         | the docs PDFs, the iOS simulator lane                                                                                                                                                                                                                                                                                                                                                                                                                              |
+
+## Results
+
+Only results recorded in the repository are quoted.
+
+| Suite                                         | Result                                     | Record                                                                               |
+| --------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Mobile (Jest)                                 | 4322 passed                                | A local run with the clock moved to 5 Jan 2027, recorded in that step's pull request |
+| Console (Vitest)                              | 536 passed                                 | same                                                                                 |
+| Database (pgTAP)                              | 14889 passed, 325 files                    | same                                                                                 |
+| Edge Function, sign-in and integration suites | no count recorded; they run in `pr-checks` | —                                                                                    |
+
+The counts move with every change. The run on the head commit of a pull request is the current result.
+
+## What is not yet proven
+
+| Item             | State                                                                                                                                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Maestro flows    | written from the screens; no record in the repository shows a run on a device (`e2e/maestro/`). No end-to-end pass rate exists                                                                                 |
+| Android phone    | one recorded run of the development build ([evidence index](../../evidence/index.md), B04d); the compatibility matrix of design 09 §4.9 has no results table. The test phone is in [devices.md](../devices.md) |
+| iOS              | a simulator lane is defined ([`codemagic.yaml`](../../codemagic.yaml)); no result or video is recorded in the repository. No iOS behaviour is claimed                                                          |
+| Accessibility    | component tests query by role and name, and `tokens:test` checks contrast. The TalkBack and font-scale results table is not built yet (B102)                                                                   |
+| Load test        | Not built yet (B101): no k6 script and no measurement                                                                                                                                                          |
+| Penetration test | Not done yet (B99)                                                                                                                                                                                             |
+
+Declared support is Android 8.0 (`minSdkVersion` 26) and iOS 16.4 (`apps/mobile/app.config.ts`). These are build settings, not tested ranges.
+
+TODO(docs): compatibility results, E2E pass rates (B21, B105), the load test (B101), the accessibility results table (B102).
 
 ## CI measurements
 
