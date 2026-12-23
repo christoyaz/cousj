@@ -75,7 +75,7 @@ export interface LiveStartPorts {
    * Tells `onGone` when the signed-in account is gone (a sign-out of any kind): sharing then ends quietly (08 L-2,
    * §5.7). The returned watch is let go when sharing ends. Left out, no watch.
    */
-  watchAccount?: (onGone: () => void) => { stop(): void };
+  watchAccount?: (onGone: () => void, userId: string) => { stop(): void };
 }
 
 const defaultPorts: LiveStartPorts = {
@@ -95,7 +95,7 @@ const defaultPorts: LiveStartPorts = {
   createDetector: createArrivalDetector,
   // No token: the socket asks the client for the session's own again, and stops holding the one live-task handed it
   resetAuth: () => getSupabase().realtime.setAuth(),
-  watchAccount: (onGone) => watchSignedIn(onGone),
+  watchAccount: (onGone, userId) => watchSignedIn(onGone, undefined, userId),
 };
 
 interface Sharing {
@@ -434,7 +434,7 @@ export async function beginLiveSharing(
     // A sign-out of any kind ends the sharing quietly: the account that started it is gone (08 L-2, §5.7).
     const account = ports.watchAccount?.(() => {
       if (generation === mine) void end(ports);
-    });
+    }, userId);
     current = {
       tripId,
       watcher: {
