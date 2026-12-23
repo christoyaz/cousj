@@ -6,13 +6,13 @@ B36 and the demo scenes DS-02, DS-05, DS-08, DS-09: seven phone flows for the An
 
 ### Added
 
-- Phone test flows: trips-01 (the driver edits, the passenger reviews the change and cancels for free), trips-02 (a late cancellation shows the server's terms), trips-03 (a driver's late cancellation needs a reason and the passenger sees it), pub-02 (a weekly trip and its return), chat-02 (a read-only chat), safe-01 (report with the chat attached, and block), notif-01 (the inbox opens the right screen and clears the badge).
+- Phone test flows: trips-01 (the driver edits, the passenger reviews the change and cancels for free), trips-02 (a late cancellation shows the server's terms), trips-03 (a driver's late cancellation needs a reason and the passenger sees it), pub-02 (a weekly trip and its return), chat-02 (a read-only chat), safe-01 (report with the chat attached, and block), notif-01 (the inbox opens the right screen and clears the badge). Flows that hand over to another persona clear Chrome's data at their end, only with `CLEAR_CHROME=yes` (an emulator).
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                         |
-| --------------- | ---- | ----------------------------------------------------------------------------------------------------- |
-| Wed 23 Dec 2026 | B36  | Cloud thread (Claude Sonnet): wrote seven Maestro flows and one sub-flow; none run, ids read in code. |
+| Date            | Step | What was done                                                                                          |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------ |
+| Wed 23 Dec 2026 | B36  | Cloud thread (Claude Sonnet): wrote seven Maestro flows and two sub-flows; none run, ids read in code. |
 
 ## decisions-log
 

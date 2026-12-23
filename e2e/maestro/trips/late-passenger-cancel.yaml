@@ -7,7 +7,7 @@
 # come from the server (the app never computes them). Not covered: confirming the cancel (trips-01 does it free).
 # UNVERIFIED: never run on a device; the ids were checked against the code on 23 Dec.
 # Persona: maya.khoury (MAESTRO_PERSONA_USERNAME=maya.khoury). `--suite trips` with the default persona
-# (karim.haddad, the driver) cannot pass this flow: run it on its own. It signs out at its end.
+# (karim.haddad, the driver) cannot pass this flow: run it on its own. It resets Chrome at its end (CLEAR_CHROME=yes, emulator only).
 appId: app.cousj.dev
 tags:
   - trips
@@ -32,6 +32,5 @@ tags:
     id: 'trip.cancel.sheet-cancel'
 - assertVisible:
     id: 'trip.sheet'
-# Sign out through the app and Keycloak, so that the next persona gets a sign-in form (the build needs
-# EXPO_PUBLIC_IDP_END_SESSION_URL).
-- runFlow: ../common/sign-out.yaml
+# Clear Chrome's Keycloak session, so that the next persona gets a sign-in form (emulator only: CLEAR_CHROME=yes).
+- runFlow: ../common/reset-browser.yaml

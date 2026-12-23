@@ -3,8 +3,8 @@
 # The chat is the one with Rami Kassab, the driver of Maya's past ride, whose chat asks for cash (demo script DS-08:
 # never Karim or Maya); the category is "Asked for cash or more money". The flow ends on the chat's confirmation that
 # the report was sent and the driver blocked; it does not open the console, where the report appears (DS-08). It blocks
-# a seed member, so the run changes the seed: it needs `pnpm demo:reset` before another. It signs out at its end. Not
-# covered: that Rami's trips are gone from a search and the Blocked members list. UNVERIFIED: never run on a device;
+# a seed member, so the run changes the seed: it needs `pnpm demo:reset` before another. It
+# resets Chrome at its end (CLEAR_CHROME=yes, emulator only). Not covered: that Rami's trips are gone from a search and the Blocked members list. UNVERIFIED: never run on a device;
 # the ids were checked against the code on 23 Dec.
 appId: app.cousj.dev
 tags:
@@ -56,6 +56,5 @@ tags:
     visible: 'Report sent\. .* is blocked\.'
     timeout: 30000
 - takeScreenshot: safe-01-sent
-# Sign out through the app and Keycloak, so that the next persona gets a sign-in form (the build needs
-# EXPO_PUBLIC_IDP_END_SESSION_URL).
-- runFlow: ../common/sign-out.yaml
+# Clear Chrome's Keycloak session, so that the next persona gets a sign-in form (emulator only: CLEAR_CHROME=yes).
+- runFlow: ../common/reset-browser.yaml

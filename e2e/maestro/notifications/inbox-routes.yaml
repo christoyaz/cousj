@@ -2,7 +2,7 @@
 # is about; and the inbox clears the bell's badge (S0-121: there is no "Mark all as read"). Run it signed in as the
 # passenger. Persona: maya.khoury (MAESTRO_PERSONA_USERNAME=maya.khoury), after trips-01's driver side and before its
 # passenger side, so that the inbox holds an unread "Trip changed" row (a trip.edited notice) that opens the trip with
-# its change sheet over it. It signs out at its end.
+# its change sheet over it. It resets Chrome at its end (CLEAR_CHROME=yes, emulator only).
 # Not covered: the other types of the table (they have unit tests per type in packages/domain), the push that opens
 # the same screen (needs a device's notification tray). UNVERIFIED: never run on a device; the ids were checked
 # against the code on 23 Dec.
@@ -54,6 +54,5 @@ tags:
 - assertNotVisible:
     id: 'home.bell.badge'
 - takeScreenshot: notif-01-cleared
-# Sign out through the app and Keycloak, so that the next persona gets a sign-in form (the build needs
-# EXPO_PUBLIC_IDP_END_SESSION_URL).
-- runFlow: ../common/sign-out.yaml
+# Clear Chrome's Keycloak session, so that the next persona gets a sign-in form (emulator only: CLEAR_CHROME=yes).
+- runFlow: ../common/reset-browser.yaml

@@ -10,7 +10,7 @@
 # details". State it needs: `pnpm demo:reset`, then the driver's run, then the passenger's; a second run needs a
 # reset (Maya's seat is gone). UNVERIFIED: never run on a device; the ids were checked against the code on 23 Dec.
 # Persona: the driver's side is karim.haddad (the default, also under `--suite trips`); the passenger's side is
-# maya.khoury, run on its own with -e TRIPS_SIDE=passenger. Each side signs out at its end.
+# maya.khoury, run on its own with -e TRIPS_SIDE=passenger. Each side resets Chrome at its end (CLEAR_CHROME=yes, emulator only).
 appId: app.cousj.dev
 tags:
   - trips
@@ -91,6 +91,5 @@ tags:
           visible: 'Seat cancelled.*'
           timeout: 30000
       - takeScreenshot: trips-01-cancelled
-# Sign out through the app and Keycloak, so that the next persona gets a sign-in form (the build needs
-# EXPO_PUBLIC_IDP_END_SESSION_URL).
-- runFlow: ../common/sign-out.yaml
+# Clear Chrome's Keycloak session, so that the next persona gets a sign-in form (emulator only: CLEAR_CHROME=yes).
+- runFlow: ../common/reset-browser.yaml
