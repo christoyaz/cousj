@@ -1,8 +1,7 @@
 // B32's passenger pin, the owner's side (03 §3.3 PR-1 and PR-3; 05 M13 Sent, M24): what `create_passenger_request`,
 // `list_my_passenger_requests` and `cancel_passenger_request` answer, as 20261217016000_b32_create_pin.sql and
 // 20261217017000_b32_pin_reads.sql build them. A card keeps only the keys the Sent card uses: the pin's own
-// coordinates, which the server also sends the owner, are dropped here, as is any unknown key. A list of more
-// A list with one pin twice, or any row that breaks a rule makes the whole answer null, so a screen
+// coordinates, which the server also sends the owner, are dropped here, as is any unknown key. A list with one pin twice, or any row that breaks a rule makes the whole answer null, so a screen
 // never draws half an answer. A malformed answer is null.
 import { z } from 'zod';
 
