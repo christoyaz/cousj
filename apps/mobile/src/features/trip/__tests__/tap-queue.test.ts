@@ -158,6 +158,26 @@ describe('the queue of arrival taps', () => {
     expect(mockStop).toHaveBeenCalled();
   });
 
+  it('a tap withdrawn while it is on its way takes nothing with it, and keeps its id', async () => {
+    let answer: (outcome: Outcome) => void = () => undefined;
+    const absent = jest
+      .fn<Promise<Outcome>, [string, AbortSignal]>()
+      .mockImplementationOnce(() => new Promise((resolve) => void (answer = resolve)))
+      .mockResolvedValue(sent);
+    const arrived = answers(sent);
+    const state = await view();
+    await act(() => tap('t1:absent:b1', absent));
+    await act(() => tap('t1:arrived', arrived, 't1', true));
+    await act(() => withdrawTap('t1:absent:b1'));
+    await act(() => answer(refused));
+    await soon();
+    expect(arrived).toHaveBeenCalledTimes(1);
+    expect(state.current.refused).toBeNull();
+    await act(() => tap('t1:absent:b1', absent));
+    await soon();
+    expect(absent.mock.calls.map(([id]) => id)).toEqual(['id-1', 'id-1']);
+  });
+
   it('takes a send that throws for no network, and gives each send 10 s', async () => {
     const send = jest
       .fn<Promise<Outcome>, [string, AbortSignal]>()

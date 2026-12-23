@@ -108,8 +108,12 @@ async function flush(): Promise<void> {
         for (const waiting of queue) changed(waiting.tripId, {});
         break;
       }
+      // withdrawn while on its way: whatever the answer, the member has since done something else
+      const withdrawn = !queue.includes(tap);
       queue = queue.filter((other) => other !== tap);
-      if (error === null) {
+      if (error !== null && withdrawn) {
+        changed(tap.tripId, {});
+      } else if (error === null) {
         refusedIds.delete(tap.key);
         changed(tap.tripId, { delivered: (trips.get(tap.tripId) ?? NONE).delivered + 1 });
       } else {
@@ -157,6 +161,8 @@ export function withdrawTap(key: string): void {
   const tap = queue.find((waiting) => waiting.key === key);
   if (tap === undefined) return;
   queue = queue.filter((other) => other !== tap);
+  // it may have reached the server: asked again, it keeps its id
+  refusedIds.set(key, tap.eventId);
   changed(tap.tripId, {});
   if (queue.length === 0) rest();
 }
