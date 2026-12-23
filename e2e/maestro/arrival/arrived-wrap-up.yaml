@@ -1,0 +1,109 @@
+# arr-01 (05 §19.2, §6.8; demo scene DS-07): the driver taps Arrived and the wrap-up (M40) opens; the passenger, on a
+# second run, opens the finished trip's day and sees the same wrap-up. One flow, two sides, chosen by ARR_SIDE (given
+# with `maestro test -e ARR_SIDE=passenger`; `pnpm e2e:android` passes none, so it runs the driver's side).
+# Driver side (default; the sign-in sub-flow's default persona karim.haddad): Home, "Open trip day", Start trip if
+# it is still offered, Arrived, then the wrap-up sheet and Done. State it needs: `pnpm demo:reset`, then this run. The
+# seed's TODAY trip (Karim driving, Maya riding) leaves 220 s after the reset; Start trip is offered only until then
+# (the trip-tick moves the trip to in_progress at departure, and a late run skips the step, so sharing is not exercised
+# then); Arrived opens at departure, and the server calls it early, until about 12 minutes after departure, so the flow
+# confirms the "Confirm to record it anyway" warning when it shows. Passenger side (MAESTRO_PERSONA_USERNAME=
+# maya.khoury, after the driver's run): Home no longer offers the trip once it has arrived (the seat is completed), so
+# the day is opened by its link, with TRIP_ID defaulting to the seed's TODAY trip. UNVERIFIED: never run on a device.
+# Not covered: the late-arrival mark and contest (arr-02, day-05), the geofence arrival (day-04), the passenger's own
+# "I've arrived" tap, and iOS. The Android permission prompts (location, then notifications on Android 13 and up) are
+# answered if they show; their button texts are the system dialogs' own.
+appId: app.cousj.dev
+tags:
+  - arrival
+  - core
+  - scene:DS-07
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- runFlow:
+    when:
+      true: ${!(typeof ARR_SIDE !== 'undefined' && ARR_SIDE == 'passenger')}
+    commands:
+      # Home's next ride offers the trip day from T-60 until the trip is over.
+      - extendedWaitUntil:
+          visible:
+            id: 'home.nextRide.openDay'
+          timeout: 60000
+      - tapOn:
+          id: 'home.nextRide.openDay'
+      - extendedWaitUntil:
+          visible:
+            id: 'tripday.sheet'
+          timeout: 30000
+      - takeScreenshot: arr-01-trip-day
+      # Start trip (the bar's primary button) exists only before the departure; a started trip shows Navigate.
+      - runFlow:
+          when:
+            visible: 'Start trip'
+          commands:
+            - tapOn: 'Start trip'
+            # Sharing starts: the foreground location permission, then (Android 13 and up) notifications.
+            - extendedWaitUntil:
+                visible: 'While using the app'
+                timeout: 15000
+                optional: true
+            - runFlow:
+                when:
+                  visible: 'While using the app'
+                commands:
+                  - tapOn: 'While using the app'
+            - extendedWaitUntil:
+                visible: 'Allow'
+                timeout: 10000
+                optional: true
+            - runFlow:
+                when:
+                  visible: 'Allow'
+                commands:
+                  - tapOn: 'Allow'
+      # Arrived is the bar's text button: inactive until the departure has passed.
+      - extendedWaitUntil:
+          visible:
+            id: 'tripday.action-text'
+            enabled: true
+          timeout: 300000
+      - takeScreenshot: arr-01-before-arrived
+      - tapOn:
+          id: 'tripday.action-text'
+      # Early for the trip's own length: the day asks to confirm, and the tap on the warning records it.
+      - extendedWaitUntil:
+          visible: 'This is earlier than the trip could arrive.*'
+          timeout: 12000
+          optional: true
+      - runFlow:
+          when:
+            visible: 'This is earlier than the trip could arrive.*'
+          commands:
+            - tapOn: 'This is earlier than the trip could arrive.*'
+- runFlow:
+    when:
+      true: ${typeof ARR_SIDE !== 'undefined' && ARR_SIDE == 'passenger'}
+    commands:
+      - openLink: "cousj-dev://trip/${typeof TRIP_ID !== 'undefined' && TRIP_ID || 'd2300000-0000-4000-8000-000000000003'}/day"
+# The wrap-up opens over the trip day for either side once the trip has arrived.
+- extendedWaitUntil:
+    visible:
+      id: 'wrapup.sheet'
+    timeout: 60000
+- assertVisible: 'Arrived at .*|Trip finished.*'
+# One result for the rider of the seed's trip (Maya, on both sides), and no failed read.
+- assertVisible:
+    id: 'wrapup.seat'
+- assertNotVisible:
+    id: 'wrapup.error'
+- assertNotVisible: '.*\+\d{3}.*'
+- takeScreenshot: arr-01-wrap-up
+- tapOn:
+    id: 'wrapup.done'
+- extendedWaitUntil:
+    notVisible:
+      id: 'wrapup.sheet'
+    timeout: 30000
+# Done closes the sheet and leaves the finished trip day: its bar offers Close, for either side.
+- assertVisible: 'Close'
+- takeScreenshot: arr-01-closed

@@ -4,7 +4,8 @@
 // within WINDOW_PAST_S after the stamp (and WINDOW_FUTURE_S before it, for clock skew), and compares the MAC
 // in constant time (WebCrypto's HMAC verify). A replay inside the window is accepted: the wake carries no
 // data (its body is `{}`) and its effect, a claim of due rows (FOR UPDATE SKIP LOCKED) or a receipts read,
-// is idempotent, while two real wakes in the same second carry the same header (decisions log, B13b).
+// is idempotent (the export sweep's, too: a second run removes what the first left), while two real wakes in the
+// same second carry the same header (decisions log, B13b).
 
 /** pg_net sends after the commit, within seconds; a minute covers a slow worker. */
 export const WINDOW_PAST_S = 60;

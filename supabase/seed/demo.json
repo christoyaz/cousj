@@ -99,6 +99,59 @@
     "Zahle, Boulevard": [35.902, 33.846],
     "Chtaura": [35.855, 33.819]
   },
+  "places": [
+    { "name": "Kaslik exit", "kind": "highway_exit", "locality": "Kaslik", "district": "Kesrouan" },
+    { "name": "Ghazir", "kind": "landmark", "locality": "Ghazir", "district": "Kesrouan" },
+    {
+      "name": "Zouk Mosbeh",
+      "kind": "landmark",
+      "locality": "Zouk Mosbeh",
+      "district": "Kesrouan"
+    },
+    { "name": "Nahr el Kalb", "kind": "landmark", "locality": "Nahr el Kalb", "district": "Metn" },
+    { "name": "Dbayeh exit", "kind": "highway_exit", "locality": "Dbayeh", "district": "Metn" },
+    {
+      "name": "Antelias square",
+      "kind": "meeting_point",
+      "locality": "Antelias",
+      "district": "Metn"
+    },
+    { "name": "Jal el Dib", "kind": "landmark", "locality": "Jal el Dib", "district": "Metn" },
+    { "name": "Zalka", "kind": "landmark", "locality": "Zalka", "district": "Metn" },
+    { "name": "Jdeideh", "kind": "landmark", "locality": "Jdeideh", "district": "Metn" },
+    { "name": "Dora", "kind": "landmark", "locality": "Dora", "district": "Metn" },
+    {
+      "name": "Sassine, Achrafieh",
+      "kind": "meeting_point",
+      "locality": "Achrafieh",
+      "district": "Beirut"
+    },
+    { "name": "Hazmieh", "kind": "landmark", "locality": "Hazmieh", "district": "Baabda" },
+    {
+      "name": "Furn el Chebbak",
+      "kind": "landmark",
+      "locality": "Furn el Chebbak",
+      "district": "Baabda"
+    },
+    { "name": "Mansourieh", "kind": "landmark", "locality": "Mansourieh", "district": "Metn" },
+    { "name": "Beit Mery", "kind": "landmark", "locality": "Beit Mery", "district": "Metn" },
+    { "name": "Broummana", "kind": "landmark", "locality": "Broummana", "district": "Metn" },
+    {
+      "name": "Tripoli, Al Tal square",
+      "kind": "meeting_point",
+      "locality": "Tripoli",
+      "district": "Tripoli"
+    },
+    { "name": "Bahsas", "kind": "landmark", "locality": "Bahsas", "district": "Tripoli" },
+    {
+      "name": "Saida, Elia square",
+      "kind": "meeting_point",
+      "locality": "Saida",
+      "district": "Saida"
+    },
+    { "name": "Zahle, Boulevard", "kind": "landmark", "locality": "Zahle", "district": "Zahle" },
+    { "name": "Chtaura", "kind": "landmark", "locality": "Chtaura", "district": "Zahle" }
+  ],
   "trips": [
     {
       "key": "T1",
