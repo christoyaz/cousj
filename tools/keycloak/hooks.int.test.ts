@@ -181,7 +181,7 @@ describe('the Before User Created hook, live: the edge personas (08 §5.5, §5.1
            (select user_id from auth.identities where provider = 'keycloak' and provider_id = '${karim.sub}');
          select vault.create_secret('fictitious-idp-test-key', 'ban_hash_key');
          insert into private.banned_subjects (subject_hash, action_id)
-         values (private.subject_hash('${karim.tid ?? ''}', '${karim.oid ?? ''}'), gen_random_uuid());`);
+         values (private.subject_hash('${karim.tid}', '${karim.oid ?? ''}'), gen_random_uuid());`);
     try {
       const { back } = await signIn(karim.username);
       expect(back.searchParams.get('code')).toBeNull();
