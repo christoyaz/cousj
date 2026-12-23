@@ -129,16 +129,41 @@ describe('ConsentsRoute (M59 wired)', () => {
 
   it('tells the rest of the app once pin placement is withdrawn', async () => {
     mockPins = 'granted';
-    mockWithdraw = () => ({
-      data: { purpose: 'location_pin', action: 'withdraw', recorded: true },
-      error: null,
-      status: 200,
-    });
+    mockWithdraw = () => {
+      mockPins = 'withdrawn';
+      return {
+        data: { purpose: 'location_pin', action: 'withdraw', recorded: true },
+        error: null,
+        status: 200,
+      };
+    };
     notePinConsent('allowed');
     const { result } = await renderHook(() => usePinWithdrawn());
     await renderWithI18n(<ConsentsRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: /^Location for pin/ }));
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
+    await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  it('reads the list again when the answer to a withdrawal is lost, and tells the app', async () => {
+    mockPins = 'granted';
+    mockWithdraw = () => {
+      mockPins = 'withdrawn';
+      return { data: null, error: { message: 'Failed to fetch' }, status: 0 };
+    };
+    notePinConsent('allowed');
+    const { result } = await renderHook(() => usePinWithdrawn());
+    await renderWithI18n(<ConsentsRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: /^Location for pin/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
+    await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  it('tells the app of a withdrawal made elsewhere once the list is read', async () => {
+    mockPins = 'withdrawn';
+    notePinConsent('allowed');
+    const { result } = await renderHook(() => usePinWithdrawn());
+    await renderWithI18n(<ConsentsRoute />);
     await waitFor(() => expect(result.current).toBe(true));
   });
 

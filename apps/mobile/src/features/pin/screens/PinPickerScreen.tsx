@@ -99,6 +99,8 @@ export interface PinPickerScreenProps {
   focus?: LatLng & { seq: number };
   /** The map asks for the position when it opens (CousjMap's explainer, Q8b). */
   askLocation?: boolean;
+  /** Draw no position dot, whatever was granted earlier (a withdrawn consent). */
+  hidePosition?: boolean;
   /** The OS grant was just given (once): the route records the consent. */
   onLocationGranted?: () => void;
   locating?: boolean;
@@ -208,6 +210,7 @@ export function PinPickerScreen({
   onPickSpot,
   focus,
   askLocation = false,
+  hidePosition,
   onLocationGranted,
   locating = false,
   locationNotice = null,
@@ -265,6 +268,7 @@ export function PinPickerScreen({
         zoom={15}
         urls={mapUrls}
         askLocation={askLocation}
+        hidePosition={hidePosition}
         onLocationGranted={onLocationGranted}
         attributionBottom={sheetHeight + ABOVE_SHEET}
         onPress={(point) => map.current?.easeTo(point)}

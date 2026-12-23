@@ -20,7 +20,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 import { errorText, type AppError } from '../../../lib/errors';
-import { notePinConsent, readPinConsent, type PinConsent } from '../../../lib/pin-consent';
+import {
+  notePinConsent,
+  readPinConsent,
+  readPinConsentResult,
+  usePinWithdrawn,
+  type PinConsent,
+} from '../../../lib/pin-consent';
 import { putPinResult, type PinPurpose } from '../../../lib/pin-result';
 import { getSupabase } from '../../../lib/supabase';
 import type { LatLng, LocateOutcome } from '../../../map';
@@ -34,6 +40,7 @@ import { usePinTip } from '../pin-tip';
 import { safeReturnTo } from '../return-to';
 import { PinPickerScreen, type PinCheck, type PinSpot } from './PinPickerScreen';
 
+const RECORD_TIMEOUT_MS = 10_000;
 const REF = 'M17';
 const INVALID: AppError = { code: 'invalid_input', params: {} };
 const PURPOSES: readonly PinPurpose[] = ['departure', 'destination', 'pickup', 'dropoff'];
@@ -52,6 +59,17 @@ const MOVED_DEG = 1e-4;
 
 function one(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined;
+}
+
+/** record_consent's grant, given up after 10 s so that nothing waits on it for ever (05 §4.4). */
+async function recordGrant() {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), RECORD_TIMEOUT_MS);
+  try {
+    return await recordConsent(getSupabase(), 'location_pin', LOCATION_PIN_TEXT, abort.signal);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function PinPickerRoute() {
@@ -85,6 +103,8 @@ export function PinPickerRoute() {
   const [consent, setConsent] = useState<PinConsent | 'loading' | 'regranted'>('loading');
   const [asking, setAsking] = useState<'open' | 'busy' | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  // A withdrawal learned while this screen is open (05 §10.1).
+  const withdrawn = usePinWithdrawn();
   // Answers the press that opened the sheet.
   const answer = useRef<(yes: boolean) => void>(() => undefined);
   useEffect(() => {
@@ -173,7 +193,7 @@ export function PinPickerRoute() {
   const recordConsentOnce = () => {
     if (recording.current !== 'no') return;
     recording.current = 'busy';
-    recordConsent(getSupabase(), 'location_pin', LOCATION_PIN_TEXT, new AbortController().signal)
+    recordGrant()
       .then((result) => {
         recording.current = result.error === null ? 'done' : 'no';
       })
@@ -192,15 +212,16 @@ export function PinPickerRoute() {
   };
   // The consent is read again first: it may have changed, or not have been read at all.
   const askAgain = async (): Promise<boolean> => {
-    const read = await readPinConsent();
-    if (read === 'allowed') {
-      setConsent('regranted');
+    const read = await readPinConsentResult();
+    if (read.state === 'allowed') {
+      // The map's own ask at open may already be up: it stays.
+      setConsent((now) => (now === 'allowed' ? now : 'regranted'));
       return true;
     }
-    setConsent(read);
-    if (read === 'unknown') {
+    setConsent(read.state);
+    if (read.state === 'unknown') {
       setLocating(false);
-      refuse({ code: 'unknown', params: {} });
+      refuse(read.error);
       return false;
     }
     return new Promise((resolve) => {
@@ -212,12 +233,7 @@ export function PinPickerRoute() {
   const onAgree = () => {
     if (asking !== 'open') return;
     setAsking('busy');
-    void recordConsent(
-      getSupabase(),
-      'location_pin',
-      LOCATION_PIN_TEXT,
-      new AbortController().signal,
-    )
+    void recordGrant()
       .catch(() => ({ error: { code: 'unknown', params: {} } satisfies AppError }))
       .then((result) => {
         if (result.error === null) {
@@ -232,7 +248,8 @@ export function PinPickerRoute() {
     setLocating(true);
     setNotice(null);
     setRefusal(null);
-    return consent === 'allowed' || consent === 'regranted' ? true : askAgain();
+    // Read again at every press: the consent may have been withdrawn since the screen opened.
+    return askAgain();
   };
   const onLocated = (outcome: LocateOutcome) => {
     setLocating(false);
@@ -259,7 +276,8 @@ export function PinPickerRoute() {
           tip={tip}
           onDismissTip={dismiss}
           onOpenTip={reopen}
-          askLocation={consent === 'allowed'}
+          askLocation={consent === 'allowed' && !withdrawn}
+          hidePosition={withdrawn}
           onLocationGranted={recordConsentOnce}
           locating={locating}
           locationNotice={notice}

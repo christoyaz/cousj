@@ -88,6 +88,8 @@ export interface CousjMapProps {
   onLoadState?: (state: 'loaded' | 'failed') => void;
   /** Asks for the member's position on the first open (the pin picker only, 05 §10.1); off by default. */
   askLocation?: boolean;
+  /** Draw no position dot, whatever was granted (a withdrawn consent). */
+  hidePosition?: boolean;
   /** Called once when the OS location grant was just given (the pin picker records its consent then). */
   onLocationGranted?: () => void;
   /** The credit's distance from the bottom, so a screen keeps it 8 dp above its sheet (07 §5.3). */
@@ -117,6 +119,7 @@ export function CousjMap({
   onMoveEnd,
   ref,
   askLocation = false,
+  hidePosition = false,
   showPosition = false,
   onLoadState,
   onLocationGranted,
@@ -241,7 +244,7 @@ export function CousjMap({
                 : { center: [center.lng, center.lat], zoom, ...(padding ? { padding } : {}) }
             }
           />
-          {(showPosition || access === 'granted') && <UserLocation />}
+          {!hidePosition && (showPosition || access === 'granted') && <UserLocation />}
           {children}
         </Map>
       )}

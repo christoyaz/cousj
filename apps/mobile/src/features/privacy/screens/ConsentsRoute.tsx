@@ -5,7 +5,7 @@
 // snackbar (05 §4.4's mapped line). A suspended or banned member reaches the page too (05 §3.1).
 import type { Consent } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,6 +32,13 @@ export function ConsentsRoute() {
   const running = useRef(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
+  // Each list read tells the app, so a withdrawal made elsewhere or with a lost answer reaches Home too.
+  useEffect(() => {
+    if (query.status !== 'ready') return;
+    const pins = query.consents.find((c) => c.purpose === 'location_pin');
+    if (pins !== undefined) notePinConsent(pins.state === 'withdrawn' ? 'withdrawn' : 'allowed');
+  }, [query]);
+
   let state: ConsentsState;
   if (query.status === 'ready') state = { status: 'ready', consents: query.consents };
   else if (query.status === 'loading') state = { status: 'loading' };
@@ -57,11 +64,12 @@ export function ConsentsRoute() {
       if (result.error === null) {
         // The screens behind drop the position at once (lib/pin-consent).
         if (consent.purpose === 'location_pin') notePinConsent('withdrawn');
-        reload();
       } else {
         const { key, params } = errorText(result.error, REF);
         setRefusal(t(key, params));
       }
+      // Also after an error: the server may have withdrawn and only the answer was lost.
+      reload();
     });
   };
 
