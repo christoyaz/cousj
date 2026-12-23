@@ -622,7 +622,14 @@ export function tripQuoteHandler(
     const answer = await Promise.race([refinePins(ctx, matrix), over]).finally(() =>
       clearTimeout(timer),
     );
-    const results = toPinView(answer.results, ctx.settings.detour_bucket_s);
+    // in the order asked, whatever order the read answered in
+    const rank = (id: string): number => input.passengerRequestIds.indexOf(id);
+    const results = toPinView(
+      [...answer.results].sort(
+        (a, b) => rank(a.passenger_request_id) - rank(b.passenger_request_id),
+      ),
+      ctx.settings.detour_bucket_s,
+    );
     return done(
       json(200, { mode: answer.mode, results }),
       answer.mode === 'refined' ? 'ok' : 'ok_estimates_only',

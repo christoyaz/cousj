@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { OsrmError, type Osrm, type OsrmCell, type OsrmMatrix } from '../_shared/osrm.ts';
 import { tripQuoteHandler, type TripQuoteConfig } from './handler.ts';
+import { toPinView, type RefinedTrip } from './refine.ts';
 
 const CONFIG: TripQuoteConfig = {
   supabaseUrl: 'http://kong:8000',
@@ -433,5 +434,105 @@ Deno.test(
     });
     assert.equal((await handler(new Request('http://fn/trip-quote'))).status, 405);
     assert.equal((await handler(post(bodyOf(), null))).status, 401);
+  },
+);
+
+Deno.test(
+  'toPinView: the bucket and the minute round UP, the minutes come from the bucket, the flag is kept',
+  () => {
+    const refined: RefinedTrip & { passenger_request_id: string } = {
+      passenger_request_id: P1,
+      trip_id: TRIP,
+      route_version: 1,
+      insert_after_seq: 0,
+      detour_s: 121,
+      detour_m: 1_234,
+      detour_min_display: 3,
+      tod_factor: 1.12,
+      stop_eta_at: '2026-10-06T04:10:17.000Z',
+      campus_eta_at: '2026-10-06T04:31:01.000Z',
+      breaks_promise: true,
+    };
+    assert.deepEqual(toPinView([refined], 120), [
+      {
+        passenger_request_id: P1,
+        detour_s: 240,
+        detour_min_display: 5,
+        campus_eta_at: '2026-10-06T04:32:00.000Z',
+        breaks_promise: true,
+      },
+    ]);
+    // an exact minute stays, a drive from a campus has no campus time
+    assert.equal(
+      toPinView([{ ...refined, campus_eta_at: '2026-10-06T04:31:00.000Z' }], 120)[0]!.campus_eta_at,
+      '2026-10-06T04:31:00.000Z',
+    );
+    assert.equal(toPinView([{ ...refined, campus_eta_at: null }], 120)[0]!.campus_eta_at, null);
+  },
+);
+
+Deno.test(
+  'a trip whose campus time passes the latest arrival says breaks_promise, and a calm one does not',
+  async () => {
+    const late = { ...tripOf(TRIP, [35.6, 33.95]), latest_arrival_at: '2026-10-06T04:05:00+00:00' };
+    const tight = (await (
+      await run(bodyOf(), fakeApi({ ctx: ctxOf(late, PINS) }))
+    ).response.json()) as {
+      results: { breaks_promise: boolean }[];
+    };
+    assert.deepEqual(
+      tight.results.map((r) => r.breaks_promise),
+      [true, true],
+    );
+    const calm = (await (await run(bodyOf())).response.json()) as {
+      results: { breaks_promise: boolean }[];
+    };
+    assert.deepEqual(
+      calm.results.map((r) => r.breaks_promise),
+      [false, false],
+    );
+  },
+);
+
+Deno.test('the answer follows the order asked, whatever order the read gave', async () => {
+  const api = fakeApi({ ctx: ctxOf(tripOf(TRIP, [35.6, 33.95]), [PINS[1]!, PINS[0]!]) });
+  const out = (await (await run(bodyOf(), api)).response.json()) as {
+    results: { passenger_request_id: string }[];
+  };
+  assert.deepEqual(
+    out.results.map((r) => r.passenger_request_id),
+    [P1, P2],
+  );
+});
+
+Deno.test('upper-case ids are accepted and sent on in lower case', async () => {
+  const { response, calls } = await run(
+    bodyOf({ trip_id: TRIP.toUpperCase(), passenger_request_ids: [P1.toUpperCase(), P2] }),
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls[0]!.body, { p_trip_id: TRIP, p_passenger_request_ids: [P1, P2] });
+});
+
+Deno.test(
+  'a caller that is not a uuid, a bad longitude, bad settings or a broken OSRM are faults, not answers',
+  async () => {
+    const good = ctxOf(tripOf(TRIP, [35.6, 33.95]), PINS);
+    const cases: [string, ReturnType<typeof fakeApi>, OsrmMatrix?][] = [
+      ['caller', fakeApi({ begin: Response.json({ requested_by: 'me', trip_id: TRIP }) })],
+      [
+        'longitude',
+        fakeApi({ ctx: ctxOf(tripOf(TRIP, [35.6, 33.95]), [{ id: P1, point: [181, 33.9] }]) }),
+      ],
+      ['tod_factors', fakeApi({ ctx: { ...good, settings: { ...SETTINGS, tod_factors: 'x' } } })],
+      [
+        'matrix',
+        fakeApi(),
+        { matrix: () => Promise.reject(new Error('boom')) } satisfies OsrmMatrix,
+      ],
+    ];
+    for (const [what, api, matrix] of cases) {
+      const { response } = await run(bodyOf(), api, matrix);
+      assert.equal(response.status, 500, what);
+    }
   },
 );
