@@ -16,6 +16,6 @@ First run's About you is asked again while faculty or campus is missing (02 S0-1
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                               |
-| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Wed 23 Dec 2026 | B24 | Decided by Claude: Home, not the boot gate, sends the member back to About you: no new server field, and a profile that cannot be read blocks nothing. |
+| Date            | Id  | Decision                                                                                                                                               | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Wed 23 Dec 2026 | B24 | Decided by Claude: Home, not the boot gate, sends the member back to About you: no new server field, and a profile that cannot be read blocks nothing. | this note        |
