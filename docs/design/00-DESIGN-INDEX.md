@@ -347,6 +347,7 @@ The read RPCs proposed by 05 (for example `get_home`, `list_my_trips`, `get_trip
 | `search-trips` | app | 03 §4.4, 04 §2 | B30 |
 | `eta-live` | app (core since S0-58; was X2) | 04 §5.6 | B38b (was B63; X2's B64 wires in the traffic hint) |
 | `notify-dispatch`, `push-receipts` | pg_net / pg_cron | 01 §10, 03 §3.20 | B13 |
+| `export-sweep` | pg_net / pg_cron (hourly) | 01 §11, 02 §10.1 | B43 |
 | `fuel-price-fetch` | pg_cron (X3) | 04 §7.7 | B69 |
 | `media-upload`, `get-media-url` | app (X1) | 02 §7.3, 08 §6.9 | B58 |
 | `export-my-data`, `delete-my-account` | app | 03 §4.10, 08 §20 | B43 |

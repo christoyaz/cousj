@@ -2117,6 +2117,10 @@ export type Database = {
         Args: { p_cursor?: Json; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
+      admin_list_places: {
+        Args: { p_campus_id?: string; p_kind?: Database['public']['Enums']['place_kind'] };
+        Returns: Json;
+      };
       admin_list_reports: {
         Args: { p_cursor?: string; p_filter?: Json; p_limit?: number };
         Returns: Json;
@@ -2149,10 +2153,18 @@ export type Database = {
       };
       admin_search_users: { Args: { p_mode: string; p_query: string }; Returns: Json };
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_set_place_active: {
+        Args: { p_active: boolean; p_place_id: string; p_reason: string };
+        Returns: Json;
+      };
       admin_settings_history: { Args: { p_key: string }; Returns: Json };
       admin_update_settings: { Args: { p_changes: Json; p_reason: string }; Returns: Json };
       admin_upsert_campus: {
         Args: { p_campus: Json; p_expected_updated_at: string; p_reason: string };
+        Returns: Json;
+      };
+      admin_upsert_place: {
+        Args: { p_expected_updated_at: string; p_place: Json; p_reason: string };
         Returns: Json;
       };
       admin_whoami: { Args: Record<PropertyKey, never>; Returns: Json };

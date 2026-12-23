@@ -39,6 +39,7 @@ const KEYS = {
   driver_attestation_required: tk('errors.driver_attestation_required'),
   duplicate_request: tk('errors.duplicate_request'),
   forbidden: tk('errors.forbidden'),
+  gate_too_far: tk('errors.gate_too_far'),
   horizon_exceeded: tk('errors.horizon_exceeded'),
   idempotency_key_reused: tk('errors.idempotency_key_reused'),
   invalid_input: tk('errors.invalid_input'),
