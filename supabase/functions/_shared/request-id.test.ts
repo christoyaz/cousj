@@ -1,0 +1,140 @@
+// The request id of an Edge Function's answer (design 08 §14.4, ASVS 16.5.1, PT-ERR-01): every answer carries it in
+// `x-request-id`, an error answer also in its JSON body as `request_id`, and an uncaught fault is a generic 500 that
+// holds the id and nothing of the fault. B50. Fictitious values only.
+import assert from 'node:assert/strict';
+import { requestIdOf, withRequestId } from './request-id.ts';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const GIVEN = '5b0c1a2e-3d4f-4a6b-8c9d-0e1f2a3b4c5d';
+
+function request(headers: Record<string, string> = {}): Request {
+  return new Request('http://fn.test/x', { method: 'POST', headers });
+}
+
+Deno.test('takes the id the proxy gave when it is a UUID, else makes a new one', () => {
+  assert.equal(requestIdOf(new Headers({ 'x-request-id': GIVEN })), GIVEN);
+  assert.equal(requestIdOf(new Headers({ 'x-request-id': GIVEN.toUpperCase() })), GIVEN);
+  for (const bad of ['', 'abc', `${GIVEN}x`, '../../etc/passwd', GIVEN.slice(1), '1'.repeat(300)]) {
+    const made = requestIdOf(new Headers({ 'x-request-id': bad }));
+    assert.match(made, UUID, `a made id replaces ${JSON.stringify(bad.slice(0, 20))}`);
+    assert.notEqual(made, bad);
+  }
+  assert.match(requestIdOf(new Headers()), UUID);
+  assert.notEqual(requestIdOf(new Headers()), requestIdOf(new Headers()));
+});
+
+Deno.test('a success keeps its body and gets the header only', async () => {
+  const wrapped = withRequestId('f', () => Response.json({ ok: true }, { status: 200 }));
+  const response = await wrapped(request({ 'x-request-id': GIVEN }));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-request-id'), GIVEN);
+  assert.deepEqual(await response.json(), { ok: true });
+});
+
+Deno.test('an error answer gets the id in its body, its own keys kept', async () => {
+  const wrapped = withRequestId('f', () =>
+    Response.json(
+      { code: 'PT409', message: 'invalid_state', hint: 'errors.invalid_state' },
+      { status: 409 },
+    ),
+  );
+  const response = await wrapped(request({ 'x-request-id': GIVEN }));
+  assert.equal(response.status, 409);
+  assert.equal(response.headers.get('x-request-id'), GIVEN);
+  assert.deepEqual(await response.json(), {
+    code: 'PT409',
+    message: 'invalid_state',
+    hint: 'errors.invalid_state',
+    request_id: GIVEN,
+  });
+});
+
+Deno.test(
+  'an error with no JSON body, or a body that is not an object, is left as it is, with the header',
+  async () => {
+    const wrapped = withRequestId('f', (req) =>
+      new URL(req.url).searchParams.has('arr')
+        ? Response.json(['x'], { status: 500 })
+        : new Response('gateway page', { status: 502, headers: { 'content-type': 'text/plain' } }),
+    );
+    const text = await wrapped(request());
+    assert.equal(text.status, 502);
+    assert.match(text.headers.get('x-request-id') ?? '', UUID);
+    assert.equal(await text.text(), 'gateway page');
+    const arr = await wrapped(new Request('http://fn.test/x?arr=1', { method: 'POST' }));
+    assert.deepEqual(await arr.json(), ['x']);
+    assert.match(arr.headers.get('x-request-id') ?? '', UUID);
+  },
+);
+
+Deno.test(
+  'a body the function sent with a request_id of its own is not trusted: the server id wins',
+  async () => {
+    const wrapped = withRequestId('f', () =>
+      Response.json({ message: 'x', request_id: 'planted' }, { status: 400 }),
+    );
+    const body = (await (await wrapped(request({ 'x-request-id': GIVEN }))).json()) as {
+      request_id: string;
+    };
+    assert.equal(body.request_id, GIVEN);
+  },
+);
+
+Deno.test(
+  'a thrown fault is a generic 500 with the id and nothing of the fault, logged by id only',
+  async () => {
+    const lines: string[] = [];
+    const wrapped = withRequestId(
+      'trip-quote',
+      () => {
+        throw new Error(
+          'select * from secret_table: 33.97123,35.60987 maya.khoury@net.demo.usj.test',
+        );
+      },
+      { log: (line) => lines.push(line) },
+    );
+    const response = await wrapped(request({ 'x-request-id': GIVEN }));
+    assert.equal(response.status, 500);
+    assert.equal(response.headers.get('x-request-id'), GIVEN);
+    const text = await response.text();
+    assert.deepEqual(JSON.parse(text), { code: 'PT500', message: 'internal', request_id: GIVEN });
+    assert.ok(!/secret_table|33\.97|maya/.test(text));
+    assert.equal(lines.length, 1);
+    assert.deepEqual(JSON.parse(lines[0]!), {
+      fn: 'trip-quote',
+      request_id: GIVEN,
+      status: 500,
+      error: 'internal',
+    });
+    assert.ok(!/secret_table|33\.97|maya/.test(lines[0]!));
+  },
+);
+
+Deno.test('a failure is logged with its id and status, a success is not logged here', async () => {
+  const lines: string[] = [];
+  const wrapped = withRequestId(
+    'eta-live',
+    (req) =>
+      new URL(req.url).searchParams.has('bad')
+        ? Response.json({}, { status: 403 })
+        : Response.json({}),
+    { log: (line) => lines.push(line) },
+  );
+  await wrapped(request({ 'x-request-id': GIVEN }));
+  assert.deepEqual(lines, []);
+  await wrapped(
+    new Request('http://fn.test/x?bad=1', { method: 'POST', headers: { 'x-request-id': GIVEN } }),
+  );
+  assert.deepEqual(
+    lines.map((l) => JSON.parse(l)),
+    [{ fn: 'eta-live', request_id: GIVEN, status: 403 }],
+  );
+});
+
+Deno.test('the handler sees the request unchanged, body included', async () => {
+  const wrapped = withRequestId('f', async (req) => Response.json({ echo: await req.text() }));
+  const response = await wrapped(
+    new Request('http://fn.test/x', { method: 'POST', body: 'hello' }),
+  );
+  assert.deepEqual(await response.json(), { echo: 'hello' });
+});
