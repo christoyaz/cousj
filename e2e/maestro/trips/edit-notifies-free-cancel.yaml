@@ -4,7 +4,8 @@
 # karim.haddad): T1's page, Edit trip, a new note, Save changes; the page says one passenger will be told. Passenger
 # side (MAESTRO_PERSONA_USERNAME=maya.khoury, after the driver's run): the bell, the "changed ... trip" notice, which
 # opens the trip with the change sheet over it (M32), then Cancel for free, which opens the cancel sheet on the
-# server's terms (free: no late strip) and cancels. The edit is the note (or the seats): the departure time is not
+# server's terms (free for a change: when the trip is days away the late strip is absent either way, so the flow does not
+# prove the edit made it free) and cancels. The edit is the note (or the seats): the departure time is not
 # editable yet (it needs the quote's edit mode), so no "Departure moved" line shows and the sheet may say "other
 # details". State it needs: `pnpm demo:reset`, then the driver's run, then the passenger's; a second run needs a
 # reset (Maya's seat is gone). UNVERIFIED: never run on a device; the ids were checked against the code on 23 Dec.
@@ -20,8 +21,14 @@ tags:
     when:
       true: ${!(typeof TRIPS_SIDE !== 'undefined' && TRIPS_SIDE == 'passenger')}
     commands:
-      - runFlow: ../common/open-trip.yaml
-      - runFlow: ../common/open-driver-rows.yaml
+      - runFlow:
+          file: ../common/open-trip.yaml
+          env:
+            WAIT_ID: 'trip.driver.sheet'
+      - extendedWaitUntil:
+          visible:
+            id: 'trip.driver.edit'
+          timeout: 30000
       - tapOn:
           id: 'trip.driver.edit'
       - extendedWaitUntil:
@@ -38,7 +45,7 @@ tags:
       # Saving goes back to the trip, which reads itself again.
       - extendedWaitUntil:
           visible:
-            id: 'trip.sheet'
+            id: 'trip.driver.sheet'
           timeout: 30000
       - assertNotVisible:
           id: 'trip.edit.refusal'
@@ -69,8 +76,12 @@ tags:
           visible:
             id: 'trip.cancel.sheet'
           timeout: 30000
-      # A change the driver made leaves the cancellation free: the late-cancellation strip is not there.
+      # T1 is days away, so no late-cancellation strip is there. Confirm only counts once the terms have loaded.
       - assertNotVisible: 'Departure is less than 2 hours away.*'
+      - extendedWaitUntil:
+          enabled:
+            id: 'trip.cancel.sheet-confirm'
+          timeout: 30000
       - tapOn:
           id: 'trip.cancel.sheet-confirm'
       - extendedWaitUntil:

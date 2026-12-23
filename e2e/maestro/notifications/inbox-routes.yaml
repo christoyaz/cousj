@@ -18,6 +18,13 @@ tags:
     visible:
       id: 'home.bell'
     timeout: 30000
+# The badge shows when something is unread (after trips-01's driver run it is).
+- runFlow:
+    when:
+      visible:
+        id: 'home.bell.badge'
+    commands:
+      - takeScreenshot: notif-01-badge
 - takeScreenshot: notif-01-home
 - tapOn:
     id: 'home.bell'

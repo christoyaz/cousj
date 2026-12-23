@@ -105,6 +105,14 @@ tags:
     visible: 'Your trip is published'
     timeout: 60000
 - assertVisible: '.*then every .*'
+# The first publish may ask about notifications (a sheet over the page): "Not now" closes it.
+- runFlow:
+    when:
+      visible:
+        id: 'notifications-prompt'
+    commands:
+      - tapOn:
+          id: 'notifications-prompt-cancel'
 - takeScreenshot: pub-02-published
 # The return trip: the form opens again, from the campus this time.
 - tapOn:
@@ -115,4 +123,7 @@ tags:
     timeout: 30000
 - assertVisible:
     id: 'publish-leave-at'
+# From the campus there is no "latest arrival" field: it exists only for a trip to the campus.
+- assertNotVisible:
+    id: 'publish-arrive-by'
 - takeScreenshot: pub-02-return

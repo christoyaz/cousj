@@ -10,9 +10,9 @@ B36 and the demo scenes DS-02, DS-05, DS-08, DS-09: seven phone flows for the An
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                          |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------------ |
-| Wed 23 Dec 2026 | B36  | Cloud thread (Claude Sonnet): wrote seven Maestro flows and two sub-flows; none run, ids read in code. |
+| Date            | Step | What was done                                                                                         |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B36  | Cloud thread (Claude Sonnet): wrote seven Maestro flows and one sub-flow; none run, ids read in code. |
 
 ## decisions-log
 

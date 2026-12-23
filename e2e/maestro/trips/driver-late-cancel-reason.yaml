@@ -2,8 +2,10 @@
 # One flow, two sides, chosen by TRIPS_SIDE (`maestro test -e TRIPS_SIDE=passenger`). Driver side (default persona
 # karim.haddad): the seed's TODAY trip (under two hours after `pnpm demo:reset`), Cancel trip, the late strip, the
 # Cancel trip button does nothing until a reason is chosen, then Car problem and the cancellation. Passenger side
-# (MAESTRO_PERSONA_USERNAME=maya.khoury, after the driver's run): the inbox shows "Trip cancelled", and the trip's
-# page says so. Not covered: the reason's free text and the trip's refund line (X6). A second run needs a reset.
+# (MAESTRO_PERSONA_USERNAME=maya.khoury, after the driver's run): the inbox shows "Trip cancelled", and its trip page says
+# the trip is no longer available (the server answers not_found for a cancelled seat). Not covered: that the reason is
+# shown to the passenger (the screens do not show it), the reason's free text and the refund line (X6). A second run needs
+# a reset. Time: TODAY leaves 220 s after the reset, and Cancel trip goes at departure, so start the driver's run at once.
 # UNVERIFIED: never run on a device; the ids were checked against the code on 23 Dec.
 appId: app.cousj.dev
 tags:
@@ -21,7 +23,11 @@ tags:
           file: ../common/open-trip.yaml
           env:
             TRIP_ID: 'd2300000-0000-4000-8000-000000000003'
-      - runFlow: ../common/open-driver-rows.yaml
+            WAIT_ID: 'trip.driver.sheet'
+      - extendedWaitUntil:
+          visible:
+            id: 'trip.driver.cancel'
+          timeout: 30000
       - tapOn:
           id: 'trip.driver.cancel'
       - extendedWaitUntil:
@@ -58,7 +64,7 @@ tags:
       - tapOn: 'Trip cancelled'
       - extendedWaitUntil:
           visible:
-            id: 'trip.sheet'
+            id: 'trip.unavailable'
           timeout: 30000
-      - assertVisible: '.*Cancelled.*'
+      - assertVisible: 'This trip is no longer available\.'
       - takeScreenshot: trips-03-passenger

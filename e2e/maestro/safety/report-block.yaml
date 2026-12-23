@@ -1,5 +1,5 @@
 # safe-01 (05 §19.2; demo scene DS-08, the member's side): a passenger reports the driver from a chat, with the chat
-# attached, and blocks him in the same sheet. Run it signed in as the passenger: MAESTRO_PERSONA_USERNAME=maya.khoury.
+# attached, and blocks the driver in the same sheet. Run it signed in as the passenger: MAESTRO_PERSONA_USERNAME=maya.khoury.
 # The chat is the first row of the Chats list (Karim Haddad, the seed's newest); the category is "Asked for cash or more
 # money", the one the seed's own report uses. The flow ends on the confirmation the chat shows after the send; it does not
 # open the console, where the report appears (DS-08). It blocks a seed member, so the run changes the seed: it needs
@@ -46,8 +46,7 @@ tags:
 - tapOn:
     id: 'report-note'
 - inputText: 'He asked for cash on top of the share.'
-- tapOn:
-    id: 'report-attach-conversation'
+# The switch "Attach this conversation" starts ON: it is left alone (a tap would turn it off).
 - tapOn:
     id: 'report-also-block'
 - takeScreenshot: safe-01-report
