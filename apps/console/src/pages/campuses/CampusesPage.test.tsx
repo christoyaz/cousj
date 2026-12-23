@@ -150,6 +150,7 @@ describe('CampusesPage', () => {
   it("shows the console's sentence for a refusal and no table", async () => {
     setup(() => refused('forbidden', 403));
     const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain("You don't have permission to do this.");
     expect(alert.textContent).not.toContain('PT403');
     expect(screen.queryByRole('table')).toBeNull();
   });
@@ -160,8 +161,11 @@ describe('CampusesPage', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
-  it('is on the console route /campuses', () => {
-    const paths = createRoutes('local')[0]?.children?.map((route) => route.path);
-    expect(paths).toContain('campuses');
+  it('is on the console route /campuses', async () => {
+    const route = createRoutes('local')[0]?.children?.find((child) => child.path === 'campuses');
+    const lazy = route?.lazy;
+    expect(typeof lazy).toBe('function');
+    if (typeof lazy !== 'function') return;
+    expect((await lazy()).Component).toBe(CampusesPage);
   });
 });
