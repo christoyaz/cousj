@@ -2,7 +2,7 @@
 // body, the member's own call, the context, the store), whose key each call carries, the error bodies, and that
 // the one log line never holds a coordinate.
 import assert from 'node:assert/strict';
-import { OsrmError, type Osrm, type OsrmCell, type OsrmTable } from '../_shared/osrm.ts';
+import { OsrmError, type Osrm, type OsrmCell, type OsrmMatrix } from '../_shared/osrm.ts';
 import { tripQuoteHandler, type TripQuoteConfig } from './handler.ts';
 import type { PinRouter } from './pin.ts';
 
@@ -65,17 +65,29 @@ const INSERT_CTX = {
   request: { id: REQ, point: [35.595, 33.935], label: 'Fixture Pickup' },
 };
 
-// svc.refine_context's answer: the settings and the trips once, no request (B30 part 1b).
-const { request: _request, trip_id: _tripId, ...INSERT_TRIP } = INSERT_CTX;
-void _request;
-void _tripId;
+// svc.refine_context's answer: the settings and the trips once, no request (B30 part 1b). Public points only, and no
+// stored leg, route total or planned time: the read does not send them.
 const REFINE_CTX = {
   campus: INSERT_CTX.campus,
   settings: { ...INSERT_CTX.settings, max_detour_s: 1200, detour_bucket_s: 120 },
   holidays: [],
-  trips: [{ ...INSERT_TRIP, trip_id: TRIP }].map(
-    ({ campus: _c, settings: _s, holidays: _h, ...t }) => t,
-  ),
+  trips: [
+    {
+      trip_id: TRIP,
+      route_version: INSERT_CTX.route_version,
+      direction: INSERT_CTX.direction,
+      departure_at: INSERT_CTX.departure_at,
+      latest_arrival_at: INSERT_CTX.latest_arrival_at,
+      route_distance_m: null,
+      route_duration_s: null,
+      stops: INSERT_CTX.stops.map((x) => ({
+        ...x,
+        planned_eta_at: null,
+        leg_distance_m: null,
+        leg_duration_s: null,
+      })),
+    },
+  ],
 };
 
 const PIN = '9e000000-0000-4000-8000-000000000002';
@@ -1170,7 +1182,7 @@ Deno.test('the mode picks the keys: purpose only in pin, request_id only in inse
   }
 });
 
-// --- B30 refine mode (04 §2.3): the search's refined detour, two `/table` calls, nothing stored -----------------------
+// --- B30 refine mode (04 §2.3): the search's refined detour, one `/table` call, nothing stored ------------------------
 
 const refineBody = (over: Record<string, unknown> = {}) =>
   JSON.stringify({
@@ -1182,28 +1194,33 @@ const refineBody = (over: Record<string, unknown> = {}) =>
     ...over,
   });
 
-/** 900 s (9 000 m) from the pin to a stop and from a stop to the pin, so the trip's 1 500 s line becomes 1 800 s. */
-function fakeTable(fail = false) {
-  const calls: { n: number; direction: string }[] = [];
-  const table: OsrmTable = {
-    table(points, direction) {
-      calls.push({ n: points.length, direction });
+/** 900 s (9 000 m) between the pin and a stop either way, 1 500 s (15 000 m) between the two stops. */
+function fakeMatrix(fail = false) {
+  const calls: number[] = [];
+  const matrix: OsrmMatrix = {
+    matrix(points) {
+      calls.push(points.length);
       if (fail) return Promise.reject(new OsrmError('unavailable'));
       return Promise.resolve(
-        points.slice(1).map((): OsrmCell => ({ durationS: 900, distanceM: 9_000 })),
+        points.map((_, i) =>
+          points.map((__, j): OsrmCell => {
+            const s = i === j ? 0 : i === 0 || j === 0 ? 900 : 1_500;
+            return { durationS: s, distanceM: s * 10 };
+          }),
+        ),
       );
     },
   };
-  return { table, calls };
+  return { matrix, calls };
 }
 
-function runRefine(text: string, api = fakeApi(), table: OsrmTable = fakeTable().table) {
+function runRefine(text: string, api = fakeApi(), matrix: OsrmMatrix = fakeMatrix().matrix) {
   const logs: string[] = [];
   const handler = tripQuoteHandler({
     config: CONFIG,
     fetch: api.fetcher,
     osrm,
-    table,
+    matrix,
     now: () => NOW,
     log: (l) => logs.push(l),
   });
@@ -1213,8 +1230,8 @@ function runRefine(text: string, api = fakeApi(), table: OsrmTable = fakeTable()
 Deno.test(
   'a refine call: begin_trip_quote in mode pin with the member token, refine_context with the server key, nothing stored',
   async () => {
-    const t = fakeTable();
-    const { response, logs, calls } = await runRefine(refineBody(), fakeApi(), t.table);
+    const t = fakeMatrix();
+    const { response, logs, calls } = await runRefine(refineBody(), fakeApi(), t.matrix);
     assert.equal(response.status, 200);
     const text = await response.text();
     const out = JSON.parse(text) as { mode: string; results: Record<string, unknown>[] };
@@ -1266,9 +1283,8 @@ Deno.test(
       p_pin_lng: 35.59512,
       p_trip_ids: [TRIP],
     });
-    // The pin and the two stops: three points, one call each way.
-    assert.deepEqual(t.calls.map((c) => c.direction).sort(), ['from_first', 'to_first']);
-    assert.ok(t.calls.every((c) => c.n === 3));
+    // The pin and the two stops: three points, one call.
+    assert.deepEqual(t.calls, [3]);
     assert.deepEqual(logs, ['trip-quote: ok 200']);
   },
 );
@@ -1307,7 +1323,7 @@ Deno.test(
 Deno.test(
   'OSRM down is an answer: estimates_only, no result, and the trip is not touched',
   async () => {
-    const { response, logs } = await runRefine(refineBody(), fakeApi(), fakeTable(true).table);
+    const { response, logs } = await runRefine(refineBody(), fakeApi(), fakeMatrix(true).matrix);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { mode: 'estimates_only', results: [] });
     assert.deepEqual(logs, ['trip-quote: ok_estimates_only 200']);
@@ -1374,13 +1390,13 @@ Deno.test('a read that leaves a trip out answers without it', async () => {
 });
 
 Deno.test('a refine call with a stalled OSRM answers estimates_only at its budget', async () => {
-  const stalled: OsrmTable = { table: () => new Promise<OsrmCell[]>(() => undefined) };
+  const stalled: OsrmMatrix = { matrix: () => new Promise<OsrmCell[][]>(() => undefined) };
   const logs: string[] = [];
   const handler = tripQuoteHandler({
     config: CONFIG,
     fetch: fakeApi().fetcher,
     osrm,
-    table: stalled,
+    matrix: stalled,
     refineBudgetMs: 20,
     now: () => NOW,
     log: (l) => logs.push(l),
@@ -1398,14 +1414,16 @@ Deno.test('the real OSRM client, through the handler, with a fake /table answer'
     const url = new URL(String(input));
     if (url.host === 'osrm.test') {
       seen.push(url.pathname + url.search);
-      const row = [0, 900, 900]; // the pin, then the two stops
+      const rows = [
+        [0, 900, 900], // the pin, then the two stops
+        [900, 0, 1_500],
+        [900, 1_500, 0],
+      ];
       return Promise.resolve(
         Response.json({
           code: 'Ok',
-          durations: url.search.includes('sources=0') ? [row] : row.map((v) => [v]),
-          distances: url.search.includes('sources=0')
-            ? [row.map((v) => v * 10)]
-            : row.map((v) => [v * 10]),
+          durations: rows,
+          distances: rows.map((r) => r.map((v) => v * 10)),
         }),
       );
     }
@@ -1432,8 +1450,8 @@ Deno.test('the real OSRM client, through the handler, with a fake /table answer'
       },
     ],
   });
-  assert.equal(seen.length, 2);
-  assert.ok(seen.every((p) => p.startsWith('/table/v1/driving/35.595120,33.923530;')));
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0]!.startsWith('/table/v1/driving/35.595120,33.923530;'));
 });
 
 Deno.test('a refused refine read or a begin without a caller is a bare 500', async () => {
