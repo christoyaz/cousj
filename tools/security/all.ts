@@ -68,6 +68,17 @@ export const PINNED_ENV = {
   SUPABASE_TELEMETRY_DISABLED: '1',
   DO_NOT_TRACK: '1',
 };
+// Variables of these families can point a tool at another project or repository, swap its binary or its
+// configuration, or quieten a rule: a run starts without any it inherited.
+const STEERING = /^(?:SUPABASE_|GIT_|SEMGREP_|ZIZMOR_|GITLEAKS_|SHELLCHECK_OPTS$)/i;
+
+export function scrubEnv(env: NodeJS.ProcessEnv): void {
+  for (const name of Object.keys(env)) {
+    if (STEERING.test(name)) Reflect.deleteProperty(env, name);
+  }
+  Object.assign(env, PINNED_ENV);
+}
+
 const LOCAL_TARGET = `Target: local stack (127.0.0.1:${PINNED_ENV.SUPABASE_DB_PORT})`;
 
 const NOT_HERE = [
@@ -158,7 +169,7 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
     script('rls-matrix-generated', 'security/rls-gen.ts', 'none', '--check'),
     {
       name: 'pgtap',
-      command: ['node', SUPABASE, 'test', 'db', '--local'],
+      command: ['node', SUPABASE, 'test', 'db', '--local', '--workdir', '.'],
       needs: 'stack',
       limitMs: 30 * MINUTE,
       namesTarget: true,
@@ -180,6 +191,8 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
         'warning',
         '--fail-on',
         'error',
+        '--workdir',
+        '.',
       ],
       needs: 'stack',
       limitMs: 10 * MINUTE,
@@ -415,7 +428,7 @@ async function main(): Promise<void> {
       console.log(line);
     },
   };
-  Object.assign(process.env, PINNED_ENV);
+  scrubEnv(process.env);
   const tool = (name: string): string => toolPath(name, process.platform, process.env, existsSync);
   const pnpm = pnpmCommand(process.env['npm_execpath'], 'node');
   process.exitCode = await run(deps, steps(pnpm, tool));
