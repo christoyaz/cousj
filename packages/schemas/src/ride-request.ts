@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import {
   parseMiddleStop,
+  seriesWeekdays,
   TRIP_DIRECTIONS,
   type LatLng,
   type SearchAreaStop,
@@ -46,6 +47,8 @@ export interface RequesterTrip {
   editSeq: number;
   routeVersion: number;
   notes: string | null;
+  /** The weekdays of this trip's own repeating series, for the person card; null for a one-off trip. */
+  seriesWeekdays: readonly number[] | null;
   /** The route as precision-5 polylines in the trip's order (`route`, or B33 part 2d's `route_parts`); [] before it is known. */
   routeParts: readonly string[];
   /** The driver's id, full name and mark; null when the server hides them (a block or a sanction). */
@@ -118,6 +121,7 @@ const requesterTrip = z
     edit_seq: count,
     route_version: count,
     notes: z.string().nullable(),
+    series_weekdays: seriesWeekdays,
     route: text.nullable().optional(),
     route_parts: z.array(text).min(1).optional(),
     driver: z
@@ -169,6 +173,7 @@ export function parseRequesterTrip(answer: unknown): RequesterTrip | null {
     editSeq: d.edit_seq,
     routeVersion: d.route_version,
     notes: d.notes,
+    seriesWeekdays: d.series_weekdays ?? null,
     routeParts: d.route_parts ?? (typeof d.route === 'string' ? [d.route] : []),
     driver:
       d.driver === null
