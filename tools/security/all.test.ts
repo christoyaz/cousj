@@ -157,10 +157,12 @@ describe('the list of checks', () => {
     expect(scripts['security:all']).toBe('node tools/security/all.ts');
   });
 
-  it("scans the whole history with the nightly's own gitleaks arguments", () => {
+  it("scans the whole history with the nightly's gitleaks arguments, every file read as text", () => {
     const args = byName('gitleaks').command.slice(1).join(' ');
     const nightly = read('.github/workflows/nightly.yml').replaceAll('"', '');
-    expect(nightly).toContain(`gitleaks ${args}`);
+    // A git attribute from any file ("-diff", a textconv) must not hide contents from the scan.
+    expect(args).toContain('--log-opts=-m --all --text --no-textconv ');
+    expect(nightly).toContain(`gitleaks ${args.replace(' --text --no-textconv', '')}`);
   });
 
   it('names only scripts that exist', () => {
@@ -342,25 +344,37 @@ describe('a run', () => {
 });
 
 describe('the helpers', () => {
-  it('drops every inherited variable that could point a tool elsewhere or quieten it', () => {
-    const env: NodeJS.ProcessEnv = {
+  it('gives the checks only the variables they need, so none can steer one', () => {
+    const kept: NodeJS.ProcessEnv = {
       PATH: '/bin',
+      Path: 'C:\\bin',
       HOME: '/home/maya',
+      USERPROFILE: 'C:\\Users\\maya',
+      SystemRoot: 'C:\\Windows',
+      DOCKER_HOST: 'unix:///run/docker.sock',
+      HTTPS_PROXY: 'http://127.0.0.1:3128',
+      NODE_EXTRA_CA_CERTS: '/etc/ca.crt',
+      npm_execpath: '/x/pnpm.cjs',
+      RUNNER_TEMP: '/tmp/r',
+    };
+    // Each of these made a check pass without running in full, or could (the reviews of Wed 23 Dec 2026).
+    const env: NodeJS.ProcessEnv = {
+      ...kept,
       SUPABASE_WORKDIR: '/tmp/other',
       SUPABASE_CLI_BINARY_OVERRIDE: '/tmp/fake',
-      SUPABASE_SERVICES_HOSTNAME: '192.0.2.1',
       GIT_DIR: '/tmp/other/.git',
       Git_Work_Tree: '/tmp/other',
       SHELLCHECK_OPTS: '-S error',
       GITLEAKS_CONFIG: '/tmp/none.toml',
-      SEMGREP_RULES: 'p/none',
-      ZIZMOR_CONFIG: '/tmp/none.yml',
       PNPM_CONFIG_LOCKFILE_DIR: '/tmp/other',
       pnpm_config_registry: 'http://127.0.0.1:9',
       NPM_CONFIG_WORKSPACE_DIR: '/tmp/other',
+      PGOPTIONS: '-c plpgsql_check.mode=disabled',
+      XDG_CONFIG_HOME: '/tmp/other',
+      SOMETHING_NEW: '1',
     };
     scrubEnv(env);
-    expect(env).toEqual({ PATH: '/bin', HOME: '/home/maya', ...PINNED_ENV });
+    expect(env).toEqual({ ...kept, ...PINNED_ENV });
   });
 
   it('pins what the Supabase CLI connects to, and turns its usage reports off', () => {
@@ -370,6 +384,12 @@ describe('the helpers', () => {
       SUPABASE_DB_PORT: port,
       SUPABASE_TELEMETRY_DISABLED: '1',
       DO_NOT_TRACK: '1',
+      // No personal or system git attributes: a "-diff" line there hid file contents from gitleaks.
+      GIT_ATTR_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'core.attributesFile',
+      GIT_CONFIG_VALUE_0: '/dev/null',
     });
   });
 
