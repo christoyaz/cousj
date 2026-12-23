@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(54);
+select plan(59);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona (aal2 for ADM): its result as jsonb, or {message, detail} when it raises.
@@ -109,6 +109,17 @@ select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T',
   E'# Notice\n\n> **Draft, not approved and not published.** Text.')), 'invalid_input body_md draft', 'a draft banner');
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'This text is a draft: nobody has approved it.')),
   'invalid_input body_md draft', 'a text that calls itself a draft');
+-- A blank still to fill in, a TODO and a status line are a draft too; a link and a heading about drafts are not.
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'The controller is [controller name and address].')),
+  'invalid_input body_md draft', 'a blank to fill in');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'TODO(docs): the text.')),
+  'invalid_input body_md draft', 'a TODO');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', '**Status:** draft')),
+  'invalid_input body_md draft', 'a status line');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', '[Draft] The text.')),
+  'invalid_input body_md draft', 'a bracketed mark');
+select is(pg_temp.pub('licences', 'licences@v98', 'T', E'## Draft messages\n\nSee [our site](https://cousj.test).')
+  ->> 'version', 'licences@v98', 'a link and an ordinary heading pass');
 select is(pg_temp.pub('licences', 'licences@v96', 'T', 'You may draft a message; OVERDRAFT is no mark.') ->> 'version',
   'licences@v96', 'the word in a sentence is no mark');
 select is(pg_temp.pub('licences', 'licences@v91', 'T', E'line one\r\n\tline two') ->> 'version', 'licences@v91',
