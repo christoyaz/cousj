@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(40);
+select plan(52);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -59,7 +59,7 @@ language sql as $$
     pg_temp.uid(p_caller), pg_temp.cid(p_campus), p_direction, p_lat, p_lng, p_ids))
 $$;
 -- p_setup (an owner statement) and then the default call, all rolled back: a state the transition rules never undo.
-create function pg_temp.after_set(p_setup text) returns jsonb
+create function pg_temp.after_set(p_setup text, p_call text default 'select pg_temp.q()') returns jsonb
 language plpgsql as $$
 declare
   v jsonb;
@@ -67,7 +67,7 @@ declare
 begin
   begin
     execute p_setup;
-    v := pg_temp.q();
+    execute p_call into v;
     raise exception using errcode = 'P0098', message = 'rollback', detail = v::text;
   exception when sqlstate 'P0098' then
     get stacked diagnostics v_detail = pg_exception_detail;
@@ -110,8 +110,9 @@ select is((select r #> '{ok,campus,point}' from a),
     from public.campuses as c where c.code = 'CST'), 'its point as [lng, lat]');
 select is((select r #> '{ok,settings,max_detour_s}' from a), '1200'::jsonb, 'the settings carry match.max_detour_s');
 select is((select array_agg(k order by k) from a, jsonb_object_keys(r #> '{ok,settings}') as k),
-  array['dataset_version', 'dwell_s', 'max_detour_s', 'max_snap_m', 'min_distance_m', 'simplify_tolerance_m',
+  array['dataset_version', 'detour_bucket_s', 'dwell_s', 'max_detour_s', 'max_snap_m', 'min_distance_m', 'simplify_tolerance_m',
     'slice_s', 'tod_factors'], 'and only what the computation reads');
+select is((select r #> '{ok,settings,detour_bucket_s}' from a), '120'::jsonb, 'the bucket the member view rounds to');
 select is((select jsonb_typeof(r #> '{ok,holidays}') from a), 'array', 'the holidays are a list');
 select is((select array_agg(k order by k) from a, jsonb_object_keys(r #> '{ok,trips,0}') as k),
   array['departure_at', 'direction', 'latest_arrival_at', 'route_distance_m', 'route_duration_s', 'route_version',
@@ -160,6 +161,48 @@ select is(pg_temp.ids((select pg_temp.after_set('update public.trip_stops set st
   'a trip with a removed pickup (fail closed, as search)');
 select is(pg_temp.ids((select pg_temp.after_set('update public.profile_private set account_status = ''banned'' ' ||
     'where user_id = pg_temp.uid(''U-DRV'')') )), '', 'a trip whose driver is not active (E8)');
+
+-- 4b. More of search's filters, each shown to matter (a case that cannot fail proves nothing).
+select is(pg_temp.ids(pg_temp.after_set('update public.trips set departure_at = now() + interval ''5 minutes'', '
+    || 'latest_arrival_at = now() + interval ''30 minutes'', planned_arrival_at = now() + interval ''20 minutes'', '
+    || 'window_end_at = now() + interval ''60 minutes'' where id = ''a2800000-0000-4000-8000-000000000001''')), '',
+  'a trip leaving within request.expiry_before_departure (E1)');
+select is(pg_temp.ids(pg_temp.after_set('update public.trips set route_line = null, route_distance_m = null, '
+    || 'route_duration_s = null where id = ''a2800000-0000-4000-8000-000000000001''')), '', 'a trip with no route (E6)');
+select is(pg_temp.ids(pg_temp.after_set('update public.ride_requests set status = ''accepted'', booking_id = ''a3300000-0000-4000-8000-000000000001'' '
+    || 'where id = ''a3100000-0000-4000-8000-000000000001''', 'select pg_temp.q(p_caller => ''U-REQ'')')), '',
+  'an accepted request hides the trip as well (E9)');
+select is(pg_temp.ids(pg_temp.after_set('update public.ride_requests set expires_at = now() - interval ''1 minute'' '
+    || 'where id = ''a3100000-0000-4000-8000-000000000001''', 'select pg_temp.q(p_caller => ''U-REQ'')')), '1',
+  'a pending request past its expiry no longer does (E9)');
+select is(pg_temp.ids(pg_temp.after_set('insert into public.blocks (blocker_id, blocked_id) '
+    || 'select pg_temp.uid(''U-INV''), pg_temp.uid(''U-DRV'')')), '', 'a driver the caller blocked (E8)');
+select is(pg_temp.out(pg_temp.after_set('update public.campuses set active = false where code = ''CST''')),
+  'not_found campus_id', 'a closed campus is not_found');
+select is(pg_temp.ids(pg_temp.after_set('update public.trip_stops set point = null where trip_id = '
+    || '''a2800000-0000-4000-8000-000000000001'' and kind = ''pickup''')), '', 'a pickup with no point (fail closed)');
+-- The holidays around the trips' days: a day off two days after the trip is inside the window (a day before to two
+-- days after), one four days after is not.
+create temp table h as select pg_temp.after_set('insert into public.holidays (local_date, campus_id, name, kind) '
+  || 'select d.day, null, ''Fixture window day'', ''public'' from public.trips as t cross join lateral (select '
+  || '(t.departure_at at time zone ''Asia/Beirut'')::date + g.n as day from generate_series(2, 4, 2) as g (n)) as d '
+  || 'where t.id = ''a2800000-0000-4000-8000-000000000001'' '
+  || 'on conflict (local_date, campus_id) do update set kind = ''public''') as r;
+select is((select (r #> '{ok,holidays}') @> to_jsonb(to_char((t.departure_at at time zone 'Asia/Beirut')::date + 2, 'YYYY-MM-DD'))
+    from h, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), true,
+  'a day off two days after the trip is in the holidays');
+select is((select (r #> '{ok,holidays}') @> to_jsonb(to_char((t.departure_at at time zone 'Asia/Beirut')::date + 4, 'YYYY-MM-DD'))
+    from h, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), false,
+  'and one four days after is not');
+-- E7 on the cut line (search's own case, 21-search-trips): with a corridor narrower than the stop circle, a pin
+-- on T1's hidden pickup finds nothing, while a pin on the visible line, at the start, still finds the trip.
+select pg_temp.set('visibility.stops_before_acceptance', '"area"');
+select pg_temp.set('match.corridor_radius_m', '200');
+select is(pg_temp.ids(pg_temp.q(p_lat => '33.9532', p_lng => '35.6106')), '',
+  'a pin on the hidden pickup is outside the corridor of the cut line (E7)');
+select is(pg_temp.ids(pg_temp.q(p_lat => '33.9817', p_lng => '35.6267')), '1',
+  'a pin on the visible line, at the start, finds the trip');
+select pg_temp.set('match.corridor_radius_m', '3000');
 
 -- 5. The checks, in the order of search_trips.
 select is(pg_temp.out(pg_temp.q(p_caller => 'U-NEW')), 'account_inactive', 'an inactive caller');

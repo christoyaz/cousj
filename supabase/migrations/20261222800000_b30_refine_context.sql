@@ -5,11 +5,13 @@
 --  campus end, the settings and the holidays once, then, for each of at most ten trips, the live stops in order with
 --  their stored legs and promises: only what the best-insertion computation needs.
 --  A trip is in the answer only if the caller's own search_trips could show it (04 E1, E2, E5, E6, E7, E8, E9 and the
---  no-removed-stop rule; the time window is not repeated: the ids come from a search at another time too). Any other
---  id is left out without a word, so the call cannot be used to probe a trip the member cannot see, nor to read a
---  stop that search_trips shows only as an area (the corridor is tested on the cut line, outside the circles).
---  Nothing an address can hide in leaves the database: a stop's label is its kind, a placeholder the shared reader
---  needs; the function never puts a point, an id of a stop or a label in its answer to the member or its log line.
+--  no-removed-stop rule; the time window and the 20-row cap are not repeated: the ids come from a search at another
+--  time too). Any other id is left out without a word, so the call cannot be used to probe a trip the member cannot
+--  see. The corridor is tested on the cut line as well, as search does, but that does NOT hide a stop: a pin inside a
+--  circle can still pass a wide corridor, and this read hands the service the exact stops. What a member may read of
+--  the result is the caller's duty: trip-quote's refine mode returns only a bucketed detour (04 §2.5, 08 V-9).
+--  No label of a stop leaves the database (its label is its kind, a placeholder the shared reader needs); the points
+--  and stop ids do, to the service only, and never go further.
 -- Its version sorts after every migration on main or queued (ledger: ops/migration-versions.md).
 
 create function svc.refine_context(
@@ -53,7 +55,7 @@ begin
   end if;
   v_pin := extensions.st_setsrid(extensions.st_makepoint(round(p_pin_lng::numeric, 5)::double precision,
     round(p_pin_lat::numeric, 5)::double precision), 4326)::extensions.geography;
-  -- 4. At most ten distinct trips (match.refine_top_n's ceiling; 04 §2.3).
+  -- 4. At most ten ids (match.refine_top_n's ceiling; 04 §2.3); a repeated id counts each time.
   if p_trip_ids is null or cardinality(p_trip_ids) > 10 then
     perform private.invalid_input('trip_ids', 'max_10');
   end if;
@@ -109,7 +111,8 @@ begin
       'min_distance_m', private.setting('route.min_distance_m'),
       'simplify_tolerance_m', private.setting('route.simplify_tolerance_m'),
       'dataset_version', private.setting('route.osrm_dataset_version'),
-      'max_detour_s', private.setting('match.max_detour_s')),
+      'max_detour_s', private.setting('match.max_detour_s'),
+      'detour_bucket_s', private.setting('match.detour_bucket_s')),
     'holidays', coalesce((
       select jsonb_agg(to_char(d.local_date, 'YYYY-MM-DD') order by d.local_date)
       from (select distinct h.local_date from public.holidays as h
