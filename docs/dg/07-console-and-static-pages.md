@@ -1,6 +1,6 @@
 # 07 · The console and the static pages
 
-> Sources: design 06 §13.5 (the deployment guide holds the console's hosting, bootstrap and `app.staff_mfa_required`), design 06 §4.4–§4.5, §5.7, §6.2; design 08 §20.11 (the `www` static pages); 09 §9.2 names no design section. `infra/scripts/deploy.sh` (the console build and `write_console_config`), `infra/caddy/Caddyfile.tmpl`, `infra/caddy/sites/console.caddy`, `apps/console/`, the staging runbook `docs/runbooks/staging-host.md` (step 15), ADR 0022 and 0023. Written at: B52 (core draft), B108 (final, proven by the DG rehearsal).
+> Sources: design 06 §13.5 (the deployment guide holds the console's hosting, bootstrap and `app.staff_mfa_required`), design 06 §4.4–§4.5, §5.7, §6.2; design 08 §20.11 (the `www` static pages); 09 §9.2 names no design section. `infra/scripts/deploy.sh` (the console build and `write_console_config`), `infra/caddy/Caddyfile.tmpl`, `infra/caddy/sites/console.caddy`, `apps/console/`, the staging runbook `docs/runbooks/staging-host.md` (step 15), ADR 0022 and 0023. Written at: B52 (core draft), B108 (final, proven by the DG rehearsal). Updated Wed 23 Dec 2026 against `main`.
 
 **Draft status.** The hosting half follows the scripts as merged. The console's pages are being built step by step, so which pages exist is the repository's, not this chapter's. A line marked UNVERIFIED has no run on a real host behind it; a line marked NOT BUILT describes something the design asks for that the repository does not have yet.
 
@@ -46,7 +46,7 @@ The rules the design sets, so that an operator knows what to expect and what a d
 - It shows « MODE TEST » on every wallet page.
 - The API, not the console, enforces the roles: a hidden button is a convenience, not a control.
 
-**What is built.** At this draft's date `main` has the console's shell and its public-configuration gate, and the Overview, reports, contests and sanctions pages (with their Take, Release, Decide, warn, suspend and lift calls). **NOT BUILT on `main`:** the sign-in, authenticator and sign-out screens (step B19's sign-in pull request, which the student reads line by line, is open), so nobody can open the console in a browser and see data until it lands. The other pages (for example the staff list and the ban page, both in open pull requests) and later ones are other steps (design 06 §3). Each page the console gains is released by the routine release; nothing in this chapter changes for it.
+**What is built.** On Wed 23 Dec 2026 `main` has the console's shell and its public-configuration gate, the sign-in page `/login`, its return page `/auth/callback`, the "No access" page `/no-access`, and the Overview, reports, contests, sanctions (warn, suspend, lift, ban), users, staff and roles, rules, App settings and read-only campus list (`/campuses`) pages (`apps/console/src/router.tsx`). **NOT BUILT on `main`:** the authenticator screen and the top bar's Sign out (the rest of step B19), so with the second factor required (the default) nobody can get into the console yet. No sign-in through these pages has been run on a host (UNVERIFIED). Editing campuses, and the pages for places, the calendar, the audit log, pricing and the wallet are later steps (design 06 §3). Each page the console gains is released by the routine release; nothing in this chapter changes for it.
 
 ## The second factor: `app.staff_mfa_required`
 
@@ -60,7 +60,7 @@ Staff sign in through the IdP and then, in the console, with a one-time code fro
 
 ## The first administrator
 
-Nobody is an administrator until the host's owner makes one. The steps are in chapter 06a, "The first administrator": the person signs in once (until step B19's console sign-in has landed, that first sign-in can be made only in the app; UNVERIFIED), then `bootstrap-admin.sh` is run on the host with the person's tenant id and object id (never an e-mail address). It runs from `/opt/cousj/current/infra/scripts`, since it is not one of the host's own scripts. The same script is the break-glass when every administrator is locked out. Before the role is granted, the person has signed USJ's staff confidentiality commitment (design 08 §13.1), and that is recorded in the go-live checklist. Later roles are granted in the console by an administrator (the console's staff page; AG 09, system administration).
+Nobody is an administrator until the host's owner makes one. The steps are in chapter 06a, "The first administrator": the person signs in once (until step B19's console sign-in is finished, make that first sign-in in the app; UNVERIFIED), then `bootstrap-admin.sh` is run on the host with the person's tenant id and object id (never an e-mail address). It runs from `/opt/cousj/current/infra/scripts`, since it is not one of the host's own scripts. The same script is the break-glass when every administrator is locked out. Before the role is granted, the person has signed USJ's staff confidentiality commitment (design 08 §13.1), and that is recorded in the go-live checklist. Later roles are granted in the console by an administrator (the console's staff page; AG 09, system administration).
 
 ## The static pages
 
@@ -79,6 +79,6 @@ When the pages arrive, the rules are the ones for the rest of the repository: a 
 - [ ] `https://console.<domain>` answers the console's page over HTTPS with the headers above (`curl -sSI` shows `content-security-policy` and `strict-transport-security`); `https://console.<domain>/config.js` answers with the host's public values and no secret.
 - [ ] The deployment's log shows no console error, and `/opt/cousj/console-previous` exists after a later deployment.
 - [ ] `deploy.sh console-rollback` was run once on staging and run again to go forward (UNVERIFIED until the DG rehearsal does it).
-- [ ] The first administrator signs in and sees the pages their role allows (once the console's sign-in has landed); a signed-out visit sees only the sign-in page.
+- [ ] The first administrator signs in and sees the pages their role allows (once the console's sign-in has landed); a signed-out visit shows no data (the planned redirect to the sign-in page is not built).
 - [ ] `app.staff_mfa_required` is unset (on), or STI's written confirmation is recorded in the go-live checklist next to the `off` value.
 - [ ] `https://www.<domain>/` answers the public pages (after B43), including `delete-account`; the store listing and Microsoft's registration point to the final paths.
