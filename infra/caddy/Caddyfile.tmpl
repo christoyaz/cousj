@@ -166,6 +166,9 @@
 		respond 400
 	}
 
+	# The same count and the Accept header: PostgREST fails after the call on a type it cannot write (GeoJSON).
+	request_header /rest/v1/rpc/send_message* Accept application/json
+
 	@api path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/* /functions/v1/*
 	handle @api {
 		reverse_proxy api-gw:8000 {

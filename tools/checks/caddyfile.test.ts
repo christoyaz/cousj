@@ -353,4 +353,12 @@ describe('the word filter cannot be rolled back from the URL (08 §9.4; B39)', (
     expect(api).toMatch(/^\s*handle @send_query \{\s*respond 400\s*\}/m);
     expect(api.indexOf('handle @send_query')).toBeLessThan(api.indexOf('handle @api'));
   });
+
+  // PostgREST cannot write this function's answer as GeoJSON and fails after it ran, however the type is spelt;
+  // with two Accept headers it takes the first and the database sees the last (targeted check).
+  it('overwrites the Accept header of send_message', () => {
+    expect(api).toMatch(
+      /^\s*request_header \/rest\/v1\/rpc\/send_message\* Accept application\/json$/m,
+    );
+  });
 });

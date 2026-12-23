@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(27);
+select plan(31);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -147,6 +147,17 @@ select is(pg_temp.send('U-ACC', 'an ordinary line') ->> 'details', '{"field" : "
   'and for a clean one, so they cannot be told apart');
 select pg_catalog.set_config('request.headers', '{"accept": "text/csv, Application/Geo+JSON;q=1"}', true);
 select is(pg_temp.send('U-ACC', 'zzslur geo') ->> 'message', 'invalid_input', 'however the header writes it');
+select pg_catalog.set_config('request.headers', '{"accept": "application/geo +json"}', true);
+select is(pg_temp.send('U-ACC', 'zzslur geo') ->> 'details', '{"field" : "accept", "rule" : "not_available"}',
+  'PostgREST ignores spaces inside the type: so does the guard (targeted check)');
+select pg_catalog.set_config('request.headers', '{"accept": "application/geo\t+ json"}', true);
+select is(pg_temp.send('U-ACC', 'zzslur geo') ->> 'details', '{"field" : "accept", "rule" : "not_available"}',
+  'tabs too');
+select pg_catalog.set_config('request.headers', '{"accept": "application/vnd.something"}', true);
+select is(pg_temp.send('U-ACC', 'zzslur geo') ->> 'details', '{"field" : "accept", "rule" : "not_available"}',
+  'any type but the ones a client of this function sends');
+select pg_catalog.set_config('request.headers', '{"accept": "Application/JSON; charset=utf-8, text/plain, */*"}', true);
+select is(pg_temp.send('U-DRV', 'an ordinary line') ->> 'message', null, 'the usual client headers are taken');
 select pg_catalog.set_config('request.headers', '', true);
 
 select ok(not has_function_privilege('authenticated', 'private.filter_refusal(uuid, text, text, uuid, text)', 'execute'),

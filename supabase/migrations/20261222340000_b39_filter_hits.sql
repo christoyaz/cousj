@@ -9,9 +9,10 @@
 -- The cap on refusals: ten hits in the last 24 h and no more text is taken. The lock serialises a member's text
 -- sends, so parallel calls cannot each pass the count.
 --
--- It first refuses a GeoJSON answer: PostgREST cannot write one for this function and fails after it ran, which
--- would roll the count back (security review). Every other type it accepts either fails before the call or writes
--- the answer. A query string is the other way in, and the edge refuses it (infra/caddy). Owner only.
+-- It first refuses an unusual Accept: PostgREST cannot write a GeoJSON answer for this function and fails after it
+-- ran, which would roll the count back (security review), and it ignores spaces inside the type (targeted check).
+-- So only the types a client of this function sends are taken, compared without spaces or parameters. A query
+-- string is the other way in; the edge refuses it, and overwrites Accept too (infra/caddy). Owner only.
 create function private.filter_cap(p_uid uuid) returns void
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -19,7 +20,12 @@ declare
   v_hits integer;
   v_oldest timestamptz;
 begin
-  if nullif(current_setting('request.headers', true), '')::json ->> 'accept' ilike '%geo+json%' then
+  if exists (
+    select 1
+    from unnest(string_to_array(nullif(current_setting('request.headers', true), '')::json ->> 'accept', ',')) as a (item)
+    where lower(regexp_replace(split_part(a.item, ';', 1), '\s', '', 'g'))
+      not in ('', '*/*', 'application/json', 'text/plain')
+  ) then
     perform private.invalid_input('accept', 'not_available');
   end if;
   perform pg_catalog.pg_advisory_xact_lock(private.lock_key('filter', p_uid));
