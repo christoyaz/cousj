@@ -3,7 +3,7 @@
 --  the service key, made after public.begin_trip_quote(p_mode => 'pin') has checked the member's token, the campus,
 --  the direction, the pin and the limit with the member's own call (`requested_by` is p_caller). It answers the
 --  campus end, the settings and the holidays once, then, for each of at most ten trips, the live stops in order with
---  their stored legs and promises: only what the best-insertion computation needs.
+--  their points: only what the best-insertion computation needs.
 --  A trip is in the answer only if the caller's own search_trips could show it (04 E1, E2, E5, E6, E7 on the whole
 --  line and on the cut line, E8, E9 and the no-removed-stop rule; the time window and the 20-row cap are not repeated:
 --  the ids come from a search at another time too). Any other id is left out without a word, so the call cannot be
@@ -14,7 +14,11 @@
 --  centre private.stop_view(.., 'area') shows for the cell the stop lies in (private.stop_area_centre, with a pgTAP
 --  parity test against stop_view); the trip's two ends are public points (S0-100) and stay exact. No stored leg, route
 --  total or planned time is sent: they are measured at the exact points, so the function recomputes every leg from
---  the public points. Only the promises (times, never places) go as they are stored. A stop's label is its kind.
+--  the public points. No promise goes either (round 3 of the review): a stop's promised_at is the quoted ETA at the
+--  rider's exact stop, so promised_at minus departure_at measures the drive to it, and a threshold such as
+--  breaks_promise turns that into the same distance oracle (a bisection on the pin recovered it in 13 calls). The
+--  best-insertion computation therefore chains public times only; the accept quote still holds the true promise.
+--  A stop's label is its kind.
 -- Its version sorts after every migration on main or queued (ledger: ops/migration-versions.md).
 
 -- The centre of the V-9 area (08 V-9, 04 §2.4) a passenger stop lies in, as [lng, lat]: the same grid, edge rule and
@@ -165,12 +169,13 @@ begin
         'stops', (
           select coalesce(jsonb_agg(jsonb_build_object(
               'id', s.id, 'seq', s.seq, 'kind', s.kind,
-              'point', case when s.kind in ('pickup', 'dropoff')
-                then private.stop_area_centre(extensions.st_y(s.point::extensions.geometry)::numeric,
-                  extensions.st_x(s.point::extensions.geometry)::numeric)
-                else jsonb_build_array(extensions.st_x(s.point::extensions.geometry),
-                  extensions.st_y(s.point::extensions.geometry)) end,
-              'label', s.kind::text, 'planned_eta_at', null, 'promised_at', s.promised_at,
+              -- fails closed: only the two ends are exact, any other kind is an area
+              'point', case when s.kind in ('origin', 'destination')
+                then jsonb_build_array(extensions.st_x(s.point::extensions.geometry),
+                  extensions.st_y(s.point::extensions.geometry))
+                else private.stop_area_centre(extensions.st_y(s.point::extensions.geometry)::numeric,
+                  extensions.st_x(s.point::extensions.geometry)::numeric) end,
+              'label', s.kind::text, 'planned_eta_at', null, 'promised_at', null,
               'leg_distance_m', null, 'leg_duration_s', null) order by s.seq), '[]'::jsonb)
           from public.trip_stops as s where s.trip_id = t.id and s.status <> 'removed')
       ) order by array_position(v_ids, t.id))

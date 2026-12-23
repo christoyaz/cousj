@@ -1,12 +1,13 @@
 -- B30 part 1a, svc.refine_context (design 04 §2.3, E1-E9; 03 §4.4): the service read behind trip-quote's `refine`
 -- mode. It answers the campus end, the settings and the holidays once and, for the trips among at most ten ids that
--- the caller's own search_trips could show, the live stops in order with their stored legs. Every other id is
--- left out in silence. A rider's stop is given as its V-9 area centre and no stored leg leaves it (a stop's label is its kind). Who may execute it is the generated
+-- the caller's own search_trips could show, the live stops in order. Every other id is left out in silence. A rider's
+-- stop is given as its V-9 area centre; no stored leg, route total, planned time or promise leaves it (a stop's label
+-- is its kind). Who may execute it is the generated
 -- matrix (supabase/tests/rpc/); this file proves the rules. Fictitious rows only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(57);
+select plan(61);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -188,9 +189,12 @@ select is(private.stop_area_centre(33.9532, 35.6106), private.stop_area_centre(3
   'two points of one cell have one centre');
 select is((select bool_and(s.id::text = e ->> 'id' and e -> 'planned_eta_at' = 'null'::jsonb
     and e -> 'leg_duration_s' = 'null'::jsonb and e -> 'leg_distance_m' = 'null'::jsonb
-    and (e ->> 'promised_at')::timestamptz is not distinct from s.promised_at)
+    and e -> 'promised_at' = 'null'::jsonb)
   from a, jsonb_array_elements(r #> '{ok,trips,0,stops}') as e join public.trip_stops as s on s.id = (e ->> 'id')::uuid),
-  true, 'each stop with its id and its promise, and no stored leg or planned time (they are measured at the exact point)');
+  true, 'each stop with its id and no promise, stored leg or planned time (each is measured at the exact point)');
+select is((select count(*)::int from public.trip_stops as s
+    where s.trip_id = 'a2800000-0000-4000-8000-000000000001' and s.promised_at is not null), 1,
+  'while the fixture does hold a promise on the pickup, so the null above is the function''s doing');
 select is((select r #> '{ok,trips,0}' ->> 'route_duration_s' is null and r #> '{ok,trips,0}' ->> 'route_distance_m' is null
   from a), true, 'nor the route''s stored totals');
 
@@ -242,22 +246,44 @@ select is(pg_temp.out(pg_temp.after_set('update public.campuses set active = fal
   'not_found campus_id', 'a closed campus is not_found');
 select is(pg_temp.ids(pg_temp.after_set('update public.trip_stops set point = null where trip_id = '
     || '''a2800000-0000-4000-8000-000000000001'' and kind = ''pickup''')), '', 'a pickup with no point (fail closed)');
--- The holidays around the trips' days (a day before to two days after): days off planted at -1 and +2 show, one at
--- +3 and a closure of one campus at 0 do not.
-create temp table h as select pg_temp.after_set('insert into public.holidays (local_date, campus_id, name, kind) '
-  || 'select (t.departure_at at time zone ''Asia/Beirut'')::date + g.n, null, ''Fixture window day'', ''public'' '
-  || 'from public.trips as t cross join generate_series(-1, 3, 1) as g (n) where g.n in (-1, 2, 3) '
-  || 'and t.id = ''a2800000-0000-4000-8000-000000000001'' '
-  || 'on conflict (local_date, campus_id) do update set kind = ''public''; '
-  || 'update public.holidays set kind = ''closure'' where local_date = (select (t.departure_at at time zone '
-  || '''Asia/Beirut'')::date + 3 from public.trips as t where t.id = ''a2800000-0000-4000-8000-000000000001'')') as r;
-select is((select r #> '{ok,holidays}' @> to_jsonb(to_char((t.departure_at at time zone 'Asia/Beirut')::date + 2, 'YYYY-MM-DD'))
-    and r #> '{ok,holidays}' @> to_jsonb(to_char((t.departure_at at time zone 'Asia/Beirut')::date - 1, 'YYYY-MM-DD'))
-  from h, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), true,
-  'a day off the day before and one two days after the trip are in the holidays');
-select is((select r #> '{ok,holidays}' @> to_jsonb(to_char((t.departure_at at time zone 'Asia/Beirut')::date + 3, 'YYYY-MM-DD'))
-  from h, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), false,
-  'a day three days after, or a closure, is not');
+-- The holidays around the trips' days (a day before to two days after, all-campus public or usj days only): a public
+-- day at -1 and a usj day at +2 show; a public day at +3 (outside the window), an all-campus closure at +1 (not a
+-- day off for riders) and a public day of one campus at 0 (not for every campus) do not.
+create temp table h as select pg_temp.after_set('delete from public.holidays where local_date between '
+  || '(select (t.departure_at at time zone ''Asia/Beirut'')::date - 1 from public.trips as t where t.id = ''a2800000-0000-4000-8000-000000000001'') '
+  || 'and (select (t.departure_at at time zone ''Asia/Beirut'')::date + 3 from public.trips as t where t.id = ''a2800000-0000-4000-8000-000000000001''); '
+  || 'insert into public.holidays (local_date, campus_id, name, kind) '
+  || 'select (t.departure_at at time zone ''Asia/Beirut'')::date + g.n, case when g.n = 0 then pg_temp.cid(''CST'') end, '
+  || '''Fixture window day'', case g.n when -1 then ''public'' when 2 then ''usj'' when 1 then ''closure'' else ''public'' end::public.holiday_kind '
+  || 'from public.trips as t cross join generate_series(-1, 3, 1) as g (n) where t.id = ''a2800000-0000-4000-8000-000000000001''') as r;
+select is((select r #> '{ok,holidays}' from h)::text,
+  (select jsonb_build_array(to_char((t.departure_at at time zone 'Asia/Beirut')::date - 1, 'YYYY-MM-DD'),
+    to_char((t.departure_at at time zone 'Asia/Beirut')::date + 2, 'YYYY-MM-DD'))::text
+   from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'),
+  'only the all-campus public or usj days from a day before to two days after the trips are in the holidays');
+-- A drop-off is an area too, never an exact point (a from_campus rider's stop): the pickup relabelled for the case.
+create temp table d as select pg_temp.after_set('update public.trip_stops set kind = ''dropoff'', promised_at = null '
+  || 'where trip_id = ''a2800000-0000-4000-8000-000000000001'' and kind = ''pickup''') as r;
+select is((select e -> 'point' from d, jsonb_array_elements(r #> '{ok,trips,0,stops}') as e where e ->> 'kind' = 'dropoff'),
+  (select private.stop_area_centre(extensions.st_y(s.point::extensions.geometry)::numeric,
+      extensions.st_x(s.point::extensions.geometry)::numeric)
+   from public.trip_stops as s where s.trip_id = 'a2800000-0000-4000-8000-000000000001' and s.kind = 'pickup'),
+  'a drop-off is its area centre as well (stop_view''s)');
+select is((select e -> 'point' <> jsonb_build_array(extensions.st_x(s.point::extensions.geometry),
+      extensions.st_y(s.point::extensions.geometry))
+  from d, jsonb_array_elements(r #> '{ok,trips,0,stops}') as e, public.trip_stops as s
+  where e ->> 'kind' = 'dropoff' and s.id = (e ->> 'id')::uuid), true, 'and never the exact stored point');
+-- E1 follows the setting, not a fixed ten minutes: 12 minutes out is hidden at the default 15, shown at 5; 20 minutes
+-- out is shown at the default and hidden at 30.
+select is(pg_temp.ids(pg_temp.after_set('update public.trips set departure_at = now() + interval ''12 minutes'', '
+    || 'latest_arrival_at = now() + interval ''40 minutes'', planned_arrival_at = now() + interval ''30 minutes'', '
+    || 'window_end_at = now() + interval ''70 minutes'' where id = ''a2800000-0000-4000-8000-000000000001''')), '',
+  'a trip 12 minutes out is hidden at request.expiry_before_departure = 15 (E1)');
+select is(pg_temp.ids(pg_temp.after_set('update public.trips set departure_at = now() + interval ''20 minutes'', '
+    || 'latest_arrival_at = now() + interval ''50 minutes'', planned_arrival_at = now() + interval ''40 minutes'', '
+    || 'window_end_at = now() + interval ''80 minutes'' where id = ''a2800000-0000-4000-8000-000000000001''; '
+    || 'update public.app_settings set value = ''30'' where key = ''request.expiry_before_departure''')), '',
+  'and a trip 20 minutes out is hidden when the setting is 30 (E1)');
 -- E7 on the cut line (search's own case, 21-search-trips): with a corridor narrower than the stop circle, a pin
 -- on T1's hidden pickup finds nothing, while a pin on the visible line, at the start, still finds the trip.
 select pg_temp.set('visibility.stops_before_acceptance', '"area"');
