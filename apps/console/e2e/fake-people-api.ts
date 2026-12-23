@@ -30,6 +30,9 @@ export interface FakePeopleApi {
   roles(userId: string): string[];
 }
 
+export const SUSPENSION_ID = 'd3333333-3333-4333-8333-333333333333';
+export const SUSPENDED_UNTIL = '2026-12-30T10:00:00+00:00';
+
 export async function fakePeopleApi(
   page: Page,
   roles: ('moderator' | 'admin')[],
@@ -42,13 +45,17 @@ export async function fakePeopleApi(
   const admin = roles.includes('admin');
   const find = (id: unknown) => members.find((m) => m.user_id === id);
 
+  // The suspensions standing now, by member; the account state shown everywhere comes from this.
+  const standing = new Map<string, { actionId: string; until: string }>();
+  const statusOf = (id: string) => (standing.has(id) ? 'suspended' : 'active');
+
   const detail = (m: Member) => ({
     user_id: m.user_id,
     display_name: m.display_name,
     faculty: null,
-    account_status: 'active',
-    suspended_until: null,
-    active_action_id: null,
+    account_status: statusOf(m.user_id),
+    suspended_until: standing.get(m.user_id)?.until ?? null,
+    active_action_id: standing.get(m.user_id)?.actionId ?? null,
     member_since: '2026-10-05',
     last_sign_in: '2026-12-22',
     verified: true,
@@ -121,6 +128,39 @@ export async function fakePeopleApi(
           held_amount_returned_minor: 0,
           suggested: 'warn',
         });
+      case 'admin_apply_sanction': {
+        const member = find(args['p_user_id']);
+        const action = String(args['p_action']);
+        if (member === undefined) return refuse('not_found', 404);
+        // The server's rule: a suspension names the category the member is shown.
+        if (action.startsWith('suspend_') && typeof args['p_reason_code'] !== 'string') {
+          return refuse('invalid_input', 400);
+        }
+        const until = action.startsWith('suspend_') ? SUSPENDED_UNTIL : null;
+        if (until !== null) standing.set(member.user_id, { actionId: SUSPENSION_ID, until });
+        return ok({
+          action_id: SUSPENSION_ID,
+          action,
+          ends_at: until,
+          status: statusOf(member.user_id),
+          trips_cancelled: 0,
+          bookings_cancelled: 0,
+          reports_actioned: 0,
+        });
+      }
+      case 'admin_lift_sanction': {
+        const held = [...standing].find(
+          ([, value]) => value.actionId === args['p_moderation_action_id'],
+        );
+        if (held === undefined) return refuse('invalid_state', 409);
+        standing.delete(held[0]);
+        return ok({
+          action_id: 'e4444444-4444-4444-8444-444444444444',
+          lifts_action_id: held[1].actionId,
+          status: 'active',
+          suspended_until: null,
+        });
+      }
       case 'admin_list_staff':
         if (!admin) return refuse('forbidden', 403);
         return ok(
