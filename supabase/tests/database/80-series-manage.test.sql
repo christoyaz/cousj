@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(36);
+select plan(39);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -172,6 +172,9 @@ select is(pg_temp.out(pg_temp.call('U-DRV',
   || ' ''b'', public.pause_trip_series(''a8000000-0000-4000-8000-000000000001'', p_cancel_materialised => true, p_client_request_id => ''a8000000-0000-4000-8000-0000000000e2''))')),
   'idempotency_key_reused', 'the same key with other arguments');
 
+select is(pg_temp.call('U-DRV', pg_temp.pause(', p_until => ''infinity''')) -> 'detail' ->> 'field', 'until',
+  'a pause date must be a real date');
+
 -- Resume.
 drop table r;
 create temp table r as select pg_temp.call('U-DRV', pg_temp.resume(), $q$
@@ -179,7 +182,8 @@ create temp table r as select pg_temp.call('U-DRV', pg_temp.resume(), $q$
     'made', (select count(*) from public.trips as t where t.series_id = s.id))
   from public.trip_series as s where s.id = 'a8000000-0000-4000-8000-000000000002' $q$) as v;
 select is((select v -> 'probe' ->> 'series' from r), 'active', 'a resume makes the series active');
-select ok((select (v -> 'probe' ->> 'made')::int >= 4 from r), 'and makes the dates inside the horizon at once');
+-- S9's own trips may fill today and the days 4 to 6 ahead (conflict_skip), never the three days between.
+select ok((select (v -> 'probe' ->> 'made')::int >= 3 from r), 'and makes the dates inside the horizon at once');
 select is((select jsonb_array_length(v -> 'ok' -> 'trip_ids') from r), (select (v -> 'probe' ->> 'made')::int from r),
   'returning their ids');
 select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.resume('a8000000-0000-4000-8000-000000000001'))),
@@ -191,6 +195,13 @@ select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.resume(), p_setup => format(
   'update public.attestations set withdrawn_at = now() where user_id = %L and kind = ''driver_licence_insurance''',
   pg_temp.uid('U-DRV')))), 'driver_attestation_required', 'nor one without the driver attestation');
 select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.resume())), 'not_found', 'another member''s series is not_found');
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.resume(), p_setup => format(
+  'insert into public.consents (user_id, purpose, action, text_version, created_at)
+   values (%L, ''live_location'', ''withdraw'', ''live_location@v2'', now() + interval ''1 second'')', pg_temp.uid('U-DRV')))),
+  'live_consent_required', 'nor one who withdrew the live-location consent');
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.resume(), p_setup =>
+  'update public.trip_series set starts_on = starts_on - 30, ends_on = starts_on - 20
+   where id = ''a8000000-0000-4000-8000-000000000002''')), 'invalid_state', 'a series past its end date stays paused');
 
 -- End.
 drop table r;
