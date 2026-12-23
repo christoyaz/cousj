@@ -416,4 +416,36 @@ describe('CampusDetailPage', () => {
     refocus();
     expect(await screen.findByText(STALE)).toBeTruthy();
   });
+
+  it('starts no other save while the read after a conflict is still running', async () => {
+    let reads = 0;
+    const { client } = fakeClient(
+      asStaff(['admin'], (call) => {
+        if (call.name !== 'admin_list_campuses') return serverRefusal('version_conflict', null);
+        reads += 1;
+        return ok([row]);
+      }),
+    );
+    // The second read of the list never answers.
+    const stalled = {
+      rpc: (name: string, args?: unknown) =>
+        name === 'admin_list_campuses' && reads === 1
+          ? { abortSignal: () => new Promise<Answer>(() => undefined) }
+          : client.rpc(name as never, args as never),
+    } as unknown as typeof client;
+    renderPage(
+      stalled,
+      [{ path: '/campuses/:id', element: <CampusDetailPage /> }],
+      `/campuses/${ID}`,
+    );
+    await type('Name', 'My edit');
+    await press('Save changes');
+    await confirm('Save campus');
+    await screen.findByText(
+      'Someone else saved this campus first, so your changes were not saved.',
+    );
+    for (const name of ['Save changes', 'Close campus']) {
+      expect((await screen.findByRole<HTMLButtonElement>('button', { name })).disabled).toBe(true);
+    }
+  });
 });

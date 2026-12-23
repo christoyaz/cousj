@@ -256,13 +256,16 @@ function CampusEditor({
       />
       {canEdit ? (
         <div className="flex flex-wrap gap-3">
-          <Button disabled={Object.keys(changes).length === 0} onClick={() => open('save')}>
+          <Button
+            disabled={save.isPending || Object.keys(changes).length === 0}
+            onClick={() => open('save')}
+          >
             {campus === null ? t('console.campuses.create') : t('console.campuses.save')}
           </Button>
           {campus === null ? null : (
             <Button
               variant="outline"
-              disabled={dirty}
+              disabled={save.isPending || dirty}
               onClick={() => open(campus.active ? 'close' : 'open')}
             >
               {campus.active ? t('console.campuses.closeAction') : t('console.campuses.openAction')}
