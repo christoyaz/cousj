@@ -457,3 +457,5 @@ begin
 end;
 $$;
 revoke all on function public.get_my_account_state() from public, anon, service_role;
+comment on function public.get_my_account_state() is
+  'B24, 02 §7.1, 05 §6.1: the caller''s own account state for the boot runner (also while suspended or banned); B43 adds deletion_due_at.';
