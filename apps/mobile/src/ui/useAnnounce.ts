@@ -5,7 +5,7 @@ import { AccessibilityInfo, Platform } from 'react-native';
 
 export function useAnnounce(text: string | null, { interrupt = false } = {}) {
   useEffect(() => {
-    if (text !== null && Platform.OS === 'ios') {
+    if (text !== null && text !== '' && Platform.OS === 'ios') {
       AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: !interrupt });
     }
   }, [text, interrupt]);

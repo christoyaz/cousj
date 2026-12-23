@@ -34,7 +34,9 @@ export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: Next
   const theme = useAppTheme();
   const { t } = useTranslation();
   const status = rideStatusLine(next, clock);
-  useAnnounce(status === 'live' ? t('tripday.live') : null);
+  // Said only when the card with that line is drawn.
+  const drawn = next.side !== 'riding' || next.driver !== null;
+  useAnnounce(drawn && status === 'live' ? t('tripday.live') : null);
   if (next.side === 'riding' && next.driver === null) return null;
   const departs = new Date(next.departsAt);
   const campus = next.campus.shortName;

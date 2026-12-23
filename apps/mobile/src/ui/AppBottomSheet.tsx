@@ -158,8 +158,8 @@ export function AppBottomSheet({
   };
   const step = () => snapTo(((index + 1) % 3) as SheetIndex);
   const actions = [
-    ...(index < 2 ? [{ name: 'expand', label: t('sheet.expand.a11y') }] : []),
-    ...(index > 0 ? [{ name: 'collapse', label: t('sheet.collapse.a11y') }] : []),
+    ...(index < 2 ? [{ name: 'showMore', label: t('sheet.expand.a11y') }] : []),
+    ...(index > 0 ? [{ name: 'showLess', label: t('sheet.collapse.a11y') }] : []),
   ];
   const measure = (set: (height: number) => void) => (event: LayoutChangeEvent) => {
     const height = Math.ceil(event.nativeEvent.layout.height);
@@ -193,9 +193,9 @@ export function AppBottomSheet({
             accessibilityState={{ expanded: index > 0 }}
             accessibilityActions={actions}
             onAccessibilityAction={({ nativeEvent }) => {
-              if (nativeEvent.actionName === 'expand' && index < 2)
+              if (nativeEvent.actionName === 'showMore' && index < 2)
                 snapTo((index + 1) as SheetIndex);
-              if (nativeEvent.actionName === 'collapse' && index > 0)
+              if (nativeEvent.actionName === 'showLess' && index > 0)
                 snapTo((index - 1) as SheetIndex);
             }}
             onPress={step}

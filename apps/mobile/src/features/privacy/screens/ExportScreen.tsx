@@ -61,6 +61,7 @@ export function ExportScreen({
     fileNow?.status === 'ready' &&
     !(fileNow.expiresAt !== null && new Date(fileNow.expiresAt) <= now);
   const preparingNow = requesting || fileNow?.status === 'preparing';
+  const lapsedNow = fileNow?.status === 'ready' && !readyNow;
   useAnnounce(
     state.status !== 'ready'
       ? null
@@ -68,7 +69,11 @@ export function ExportScreen({
         ? t('privacy.export.preparing')
         : readyNow
           ? t('privacy.export.ready')
-          : null,
+          : fileNow?.status === 'failed'
+            ? t('privacy.export.failed')
+            : fileNow?.status === 'expired' || lapsedNow
+              ? t('privacy.export.expired')
+              : null,
   );
 
   let body: ReactElement;
