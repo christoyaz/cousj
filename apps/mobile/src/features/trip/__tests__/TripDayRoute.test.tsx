@@ -543,10 +543,25 @@ describe('TripDayRoute: the sheet and the bar', () => {
       status: 'in_progress',
       started_at: T('07:25'),
       driver_started_at: T('09:20'),
+      latest_arrival_at: T('10:30'),
     });
     serve();
     await renderWithI18n(<TripDayRoute />);
     expect(await screen.findByText("You're not sharing your position")).toBeOnTheScreen();
+  });
+
+  it('offers no sharing once arrival + 30 min has passed, the server refusing it then', async () => {
+    mockNow = new Date('2026-12-18T09:01:00+02:00');
+    current = page({
+      status: 'in_progress',
+      started_at: T('07:25'),
+      driver_started_at: T('07:27'),
+      latest_arrival_at: T('08:30'),
+    });
+    serve();
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: 'Navigate' })).toBeOnTheScreen();
+    expect(screen.queryByText("You're not sharing your position")).toBeNull();
   });
 
   it('Start trip cannot be tapped with no live seat', async () => {

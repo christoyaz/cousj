@@ -55,6 +55,7 @@ function pointOf(trip: DriverTrip, seq: number): LatLng | undefined {
 
 /** The longest one sharing session runs (04 §5.2). */
 const SHARE_LIMIT_MS = 2 * 3_600_000;
+const SHARE_AFTER_ARRIVAL_MS = 30 * 60_000;
 
 /** Absent asks first (05 M39): the sheet is drawn beside the day, which is hidden from the screen reader while it is up. */
 export function TripDayScreen(props: TripDayScreenProps) {
@@ -157,11 +158,13 @@ function TripDayView({
       ? t('tripday.row.noTime', { n: stop.n })
       : t('tripday.row', { n: stop.n, time: at });
   };
-  // A session lasts 2 h at most (04 §5.2): a trip 2 h old has used its limit, so no second window is invited.
-  // Counted from the driver's own tap: on a trip the clock started, a session cannot begin before it.
+  // A session lasts 2 h at most and never past the arrival + 30 min (04 §5.2): no window is invited after either.
+  // The 2 h count from the driver's own tap: on a trip the clock started, a session cannot begin before it.
   const sharingFrom = trip.driverStartedAt ?? trip.startedAt;
+  const arrivalAt = trip.latestArrivalAt ?? trip.plannedArrivalAt;
   const withinShareLimit =
-    sharingFrom === null || now.getTime() < Date.parse(sharingFrom) + SHARE_LIMIT_MS;
+    (sharingFrom === null || now.getTime() < Date.parse(sharingFrom) + SHARE_LIMIT_MS) &&
+    (arrivalAt === null || now.getTime() < Date.parse(arrivalAt) + SHARE_AFTER_ARRIVAL_MS);
   const over = TRIP_OVER[trip.status];
   const next = day.next;
   const notice = actions.notice;
