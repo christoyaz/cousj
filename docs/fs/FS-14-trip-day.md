@@ -59,7 +59,7 @@ Alternative flows:
 
 Not built yet:
 
-- Live ETAs and the pickup range (B38b): `supabase/functions/eta-live/` holds only the planning module, no function.
+- Live ETAs and the pickup range (B38b): the `eta-live` function is on the server, but the app does not call it and shows no estimate or range.
 - The "Arrived at campus?" local notification, a queue that survives an app restart, and the campus outline in the session (B38c, `apps/mobile/src/features/trip/`).
 - Dropping off some seats only: the server accepts a list of seats, no screen sends one.
 - The arrival reminder: `trip.arrival_reminder_after` exists but no job reads it (B38).

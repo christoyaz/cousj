@@ -32,7 +32,7 @@ The routing engine, as on main:
 
 Not built yet (step B15): `deploy.sh` and the workflows neither build nor send the graph nor turn the profile on; no dated graph folders or monthly refresh; no golden routes; no `route-retry` job. The container has not run yet, nor has the real Lebanon build ([ADR 0024](../adr/0024-routing-engine-image.md), "What is not proven"). CI does not run OSRM.
 
-Not built yet (step B38b): live ETAs and `eta-live`.
+Live ETAs (step B38b): the `eta-live` function returns the drive time of each leg to the driver of an active live session (`supabase/functions/eta-live/handler.ts`). The app does not call it yet, and with no route server running it answers `route_unavailable`.
 
 ## Search and ranking
 

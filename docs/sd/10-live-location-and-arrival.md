@@ -26,7 +26,7 @@ While driving a trip, the driver's position is shown to the booked passengers. I
 
 The planned test PT-LIVE-05 (a full trip, then a search of the database dump and every log for the coordinates) has **not** been run. A limited local stand-in with a distinctive position found no hit in the logs it searched (recorded in the step B38a pull request). PT-LIVE-01 to 04 and 06 pass on the local stack and in CI (same pull request).
 
-Not built: live arrival estimates and the passenger's pick-up range (B38b; the position message carries no stop estimates yet), and the "Sharing ended (time limit)" line.
+The `eta-live` function takes the position of the driver of an active session and the pending stops, returns leg times and stores nothing (`supabase/functions/eta-live/handler.ts`); the app does not call it yet. Not built: live arrival estimates and the passenger's pick-up range in the app (B38b; the position message carries no stop estimates yet), and the "Sharing ended (time limit)" line.
 
 ## Arrival detection and evidence
 

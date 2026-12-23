@@ -47,10 +47,11 @@ Edge Functions on main:
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting and pins. The `edit` mode is not reachable yet (step B36) |
 | `notify-dispatch`, `push-receipts` | Send due notifications through the Expo push service; drop dead tokens                                            |
+| `eta-live`                         | Drive time of each leg for the driver of an active live session; not called by the app yet (step B38b)            |
 | `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                                                                |
 | `ops-health`                       | Health summary for the watchdog, behind a token                                                                   |
 
-`supabase/functions/eta-live` holds planning code only, with no entry point (live ETAs: step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which no host turns on yet (step B15; [chapter 09](09-matching-maps-routing.md)).
+`supabase/functions/eta-live` is served, but the app does not call it yet (live ETAs: step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which no host turns on yet (step B15; [chapter 09](09-matching-maps-routing.md)).
 
 ## Communication matrix
 
