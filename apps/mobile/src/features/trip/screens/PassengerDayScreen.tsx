@@ -21,6 +21,7 @@ import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
   AppButton,
+  AppIcon,
   AppIconButton,
   AppText,
   PersonRow,
@@ -102,9 +103,14 @@ export function PassengerDayScreen({
   const campusAt = latLng(
     trip.stops.find((s) => s.kind === (toCampus ? 'destination' : 'origin'))?.point,
   );
-  const mine = trip.stops.find(
+  const named = trip.stops.filter(
     (s) => (s.kind === 'pickup' || s.kind === 'dropoff') && s.label === trip.myBooking.pickupLabel,
   );
+  // two stops can share a name (the nearest place): my promised time then tells mine apart
+  const promisedMine = named.filter((s) => s.promisedAt === trip.myBooking.promisedAt);
+  const mine = named.length > 1 ? (promisedMine[0] ?? named[0]) : named[0];
+  // a live time only of a stop surely mine: never another rider's
+  const mySeq = named.length === 1 || promisedMine.length === 1 ? mine?.seq : undefined;
   const myStop = latLng(mine?.point);
   const departure = toCampus
     ? latLng(trip.stops.find((s) => s.kind === 'origin')?.point)
@@ -116,7 +122,7 @@ export function PassengerDayScreen({
   const by = day.arrivesBy === null ? null : formatTime(day.arrivesBy);
   // the driver's live times, once they have started the trip (04 §5.6.1)
   const liveTimes = day.status === 'live' ? car?.eta : undefined;
-  const liveStopAt = liveTimes?.stops.find((s) => s.seq === mine?.seq)?.at;
+  const liveStopAt = liveTimes?.stops.find((s) => s.seq === mySeq)?.at;
   // to a campus only: late once the live time, to the minute, passes the promise
   const liveCampusAt =
     liveTimes?.campusAt == null ? null : Math.round(liveTimes.campusAt / 60_000) * 60_000;
@@ -239,6 +245,7 @@ export function PassengerDayScreen({
               ) : day.status === 'live' ? (
                 <View
                   accessible
+                  accessibilityLiveRegion="polite"
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -246,9 +253,11 @@ export function PassengerDayScreen({
                     minHeight: theme.size.touchMin,
                   }}
                 >
-                  {liveLine.kind === 'ended' ||
-                  liveLine.kind === 'endedLimit' ||
-                  liveLine.kind === 'notShared' ? null : (
+                  {lateAt !== null ? (
+                    <AppIcon name="promise.risk" size="sm" color="warning" />
+                  ) : liveLine.kind === 'ended' ||
+                    liveLine.kind === 'endedLimit' ||
+                    liveLine.kind === 'notShared' ? null : (
                     <View
                       style={{
                         width: DOT,
@@ -260,7 +269,10 @@ export function PassengerDayScreen({
                       }}
                     />
                   )}
-                  <AppText role="body">
+                  <AppText
+                    role="body"
+                    {...(lateAt === null ? {} : { style: { color: theme.colors.warning } })}
+                  >
                     {liveLine.kind === 'ended'
                       ? t('tripday.live.ended')
                       : liveLine.kind === 'endedLimit'
