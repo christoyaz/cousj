@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(28);
+select plan(31);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -162,6 +162,16 @@ select is(pg_temp.cand($$select svc.store_recompute_quote(pg_temp.base());
   'a quote of an older route version does not hold it back');
 select is(pg_temp.cand($$select svc.store_edit_quote(pg_temp.base() || '{"mode": "edit"}'::jsonb)$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
   'nor does an edit quote');
+
+-- The job's read takes the clock (jobs take p_now): the same list at now(), none for a clock after the trips left, and
+-- a stale trip is only a candidate before it leaves; the quote's age is measured from the clock too.
+select is(private.recompute_candidates(now(), 20), svc.recompute_candidates(20),
+  'the svc read is the private one at now()');
+select is(private.recompute_candidates(now() + interval '100 days', 20), '[]'::jsonb,
+  'at a clock after every trip left there is nothing to recompute');
+do $$ begin perform svc.store_recompute_quote(pg_temp.base()); end $$;
+select is(private.recompute_candidates(now() + interval '31 minutes', 20) @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
+  'and 31 minutes later it is a candidate again (the quote is older than 30 minutes at that clock)');
 
 select * from finish();
 rollback;

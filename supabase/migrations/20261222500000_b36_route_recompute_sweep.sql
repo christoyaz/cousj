@@ -85,12 +85,13 @@ grant execute on function svc.recompute_context(uuid) to service_role;
 comment on function svc.recompute_context(uuid) is
   'B36, 03 §4.3: trip-quote''s recompute read: the trip''s live stops and legs, its driver and route status, at its own departure.';
 
-create function svc.recompute_candidates(p_limit integer default 20) returns jsonb
+-- The read takes the clock (jobs take p_now): private.job_route_retry (the retry job) asks it with its own.
+create function private.recompute_candidates(p_now timestamptz, p_limit integer default 20) returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   select coalesce(jsonb_agg(c.id order by c.departure_at, c.id), '[]'::jsonb)
   from (select t.id, t.departure_at from public.trips as t
-    where t.status in ('scheduled', 'boarding') and t.departure_at > now()
+    where t.status in ('scheduled', 'boarding') and t.departure_at > p_now
       and (t.route_status in ('stale', 'estimated')
         or (private.setting('route.osrm_dataset_version') #>> '{}' <> 'unset'
           and t.osrm_dataset_version is distinct from private.setting('route.osrm_dataset_version') #>> '{}'))
@@ -98,11 +99,18 @@ as $$
       -- dropped by the apply (a promise it would break, an overlap): the same inputs give the same answer, so wait.
       and not exists (select 1 from private.route_quotes as q
         where q.trip_id = t.id and q.mode = 'recompute' and q.route_version = t.route_version
-          and q.created_at > now() - interval '30 minutes')
+          and q.created_at > p_now - interval '30 minutes')
     order by t.departure_at, t.id
     limit least(greatest(coalesce(p_limit, 20), 1), 20)) as c
 $$;
+revoke all on function private.recompute_candidates(timestamptz, integer) from public, anon, authenticated, service_role;
+comment on function private.recompute_candidates(timestamptz, integer) is
+  'B36, 04 §3.3.4: the ids of up to 20 future scheduled or boarding trips whose route needs a recompute at p_now, soonest first, leaving out one whose route as it stands was quoted in the 30 minutes before p_now.';
+
+create function svc.recompute_candidates(p_limit integer default 20) returns jsonb
+language sql stable security definer set search_path = ''
+as $$ select private.recompute_candidates(now(), p_limit) $$;
 revoke all on function svc.recompute_candidates(integer) from public, anon, authenticated;
 grant execute on function svc.recompute_candidates(integer) to service_role;
 comment on function svc.recompute_candidates(integer) is
-  'B36, 04 §3.3.4: the ids of up to 20 future scheduled or boarding trips whose route needs a recompute, soonest first, leaving out one whose route as it stands was quoted in the last 30 minutes.';
+  'B36, 04 §3.3.4: trip-quote''s sweep work: private.recompute_candidates at now().';
