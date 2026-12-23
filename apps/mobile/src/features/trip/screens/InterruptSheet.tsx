@@ -1,6 +1,6 @@
 // "Interrupt this trip?" (03 TR-7; 05 M36; B38 leftovers): ConfirmSheet over the driver's trip day, opened by
 // "Interrupt trip" while the trip runs. One question, "What happened?", with the four reasons the server takes as
-// radios; under them what the chosen reason does to the passengers on board (a late cancellation of the driver for
+// radios; under them what the chosen reason does to the booked seats (a late cancellation of the driver for
 // `other`, a moderator's decision and no mark of itself for the three others); an optional note (500). "Interrupt
 // trip" (filled red) cannot run before a reason is chosen; "Keep driving" is the way out. The reason and the note
 // start empty each time the sheet opens. Fed by props: the host sends and shows the server's refusal.
