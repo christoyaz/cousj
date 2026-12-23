@@ -15,6 +15,7 @@ import BottomSheet, {
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
+  Platform,
   Pressable,
   StyleSheet,
   type FlatListProps,
@@ -190,7 +191,8 @@ export function AppBottomSheet({
             testID={`${testID}-handle`}
             accessibilityRole="button"
             accessibilityLabel={index === 2 ? t('sheet.collapse.a11y') : t('sheet.expand.a11y')}
-            accessibilityState={{ expanded: index > 0 }}
+            // iOS only: for a state, Android adds its own expand and collapse actions, which never reach JS.
+            accessibilityState={Platform.OS === 'ios' ? { expanded: index > 0 } : undefined}
             accessibilityActions={actions}
             onAccessibilityAction={({ nativeEvent }) => {
               if (nativeEvent.actionName === 'showMore' && index < 2)
