@@ -715,4 +715,52 @@ end $c$;`);
       ),
     ).toBe(request(15));
   });
+
+  // B40: a suspension takes every user lock it needs in ascending id (03 §1.8 level 4), as a cancel does. P drives a
+  // trip carrying Q and holds a seat, after the suspension ends, on another driver's trip that carries Q too. Q's id
+  // is the lower one: a suspension that locked P first would hold P and want Q while the cancel holds Q and wants P.
+  it('a suspension and a driver cancel over the same two passengers never deadlock', async () => {
+    const [driver, q, p] = [member(40), member(41), member(42)];
+    // Three seats written as the owner: the race is about lock order, not about how a seat was taken.
+    const seat = (tripN: number, passenger: string): string => `
+insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at,
+  confirmed_at, edit_seq_seen)
+select t.id, '${passenger}', t.driver_id, 'confirmed', 'Jounieh highway exit', t.departure_at, t.window_end_at, now(),
+  t.edit_seq from public.trips as t where t.id = '${trip(tripN)}';`;
+    psql(
+      ownerSql.trip(90, driver, 'to_campus', 30, '07:30') +
+        ownerSql.trip(91, p, 'to_campus', 2, '07:30') +
+        seat(90, q) +
+        seat(90, p) +
+        seat(91, q) +
+        `update public.trips set seats_booked = 2 where id = '${trip(90)}';
+update public.trips set seats_booked = 1 where id = '${trip(91)}';`,
+    );
+    const gate = open('s40-gate');
+    await gate.beginOwner();
+    await gate.run(`select pg_catalog.pg_advisory_xact_lock(private.lock_key('user', '${p}'));`);
+    const suspension = open('s40-suspend');
+    await suspension.beginOwner();
+    const suspended = suspension.run(
+      `select private.suspend_effects('${p}', now() + interval '7 days', now());`,
+    );
+    expect(await waitingOnLock('s40-suspend', suspended)).toBe('Lock/advisory');
+    const cancel = open('s40-cancel');
+    await cancel.beginOwner();
+    const cancelled = cancel.run(
+      `select private.cancel_trip_core('${trip(90)}', '${driver}', 'other', 'Race test', true, now());`,
+    );
+    // Both are settled below; a deadlock victim must not surface as an unhandled rejection meanwhile.
+    cancelled.catch(() => undefined);
+    expect(await waitingOnLock('s40-cancel', cancelled)).toBe('Lock/advisory');
+    await gate.commit();
+    await suspended;
+    await suspension.commit();
+    await cancelled;
+    await cancel.commit();
+    expect(
+      owner(`select count(*) from public.trips where id in ('${trip(90)}', '${trip(91)}')
+        and status = 'cancelled';`),
+    ).toBe('2');
+  });
 });
