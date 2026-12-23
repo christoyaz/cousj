@@ -6,6 +6,7 @@
 // tools/seed/seed-safety.ts, and the rest of 02 §14.4 arrives with its steps. Prints the script with `node tools/seed/seed.ts --now <iso>`.
 import { createHash } from 'node:crypto';
 import { read } from '../checks/lib/repo.ts';
+import { extrasSql } from './seed-extras.ts';
 import { ridesSql } from './seed-rides.ts';
 import { safetySql } from './seed-safety.ts';
 import { marksSql } from './seed-marks.ts';
@@ -178,7 +179,7 @@ export function notMondayAfter(date: string): string {
 }
 
 /** The instant of a Beirut wall-clock time on a day (DST-safe: the offset is read at that instant). */
-function beirutInstant(date: string, time: string): Date {
+export function beirutInstant(date: string, time: string): Date {
   const guess = Date.parse(`${date}T${time}:00Z`);
   const p = parts(new Date(guess));
   const asUtc = Date.UTC(
@@ -575,6 +576,7 @@ where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[])
   out.push(seriesSql(plan, now));
   out.push(safetySql(plan, now));
   out.push(marksSql(plan, now));
+  out.push(extrasSql(plan, now));
   return out.join('\n');
 }
 
