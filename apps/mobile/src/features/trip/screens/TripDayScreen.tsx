@@ -2,7 +2,8 @@
 // three-height sheet and the ActionBar below it at every height (S0-66). The peek is the next stop only: "Next stop ·
 // 07:46", its place, and two buttons: « I'm here » (open from the pickup − 15 min) and « Absent » (greyed as "Absent ·
 // 07:51" until its time); On board is not a button. Half lists the other stops as plain rows, then the campus with its
-// planned arrival and the promise. The bar is Start trip, then Navigate (→ M37) with Arrived beside it, then Close
+// planned arrival and the promise. The bar is Start trip, then Navigate (→ M37) with Arrived beside it (all three on
+// a trip the clock started before the driver's tap), then Close
 // once the trip is over. The instants are the server's (trip-day-driver.ts); a refusal shows in the peek, the early
 // Arrived as a strip that records it anyway. Fed by props; calls no server. The passenger's view is part 2.
 import type { DriverTrip } from '@cousj/api-client';
@@ -157,8 +158,10 @@ function TripDayView({
       : t('tripday.row', { n: stop.n, time: at });
   };
   // A session lasts 2 h at most (04 §5.2): a trip 2 h old has used its limit, so no second window is invited.
+  // Counted from the driver's own tap: on a trip the clock started, a session cannot begin before it.
+  const sharingFrom = trip.driverStartedAt ?? trip.startedAt;
   const withinShareLimit =
-    trip.startedAt === null || now.getTime() < Date.parse(trip.startedAt) + SHARE_LIMIT_MS;
+    sharingFrom === null || now.getTime() < Date.parse(sharingFrom) + SHARE_LIMIT_MS;
   const over = TRIP_OVER[trip.status];
   const next = day.next;
   const notice = actions.notice;
