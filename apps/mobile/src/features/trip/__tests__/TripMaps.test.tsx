@@ -73,6 +73,7 @@ const driver = {
 
 const requester = {
   relation: 'requester',
+  seriesWeekdays: null,
   id: TRIP,
   status: 'scheduled',
   direction: 'to_campus',
@@ -89,6 +90,7 @@ const requester = {
 } as unknown as RequesterTrip;
 
 const row = {
+  seriesWeekdays: null,
   tripId: TRIP,
   direction: 'to_campus',
   departureAt: '2026-12-16T05:20:00+00:00',
