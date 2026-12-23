@@ -39,6 +39,9 @@ interface World {
   answers?: [string, BoundedResult][];
   env?: NodeJS.ProcessEnv;
   files?: string[];
+  /** The files under tools/pentest, and what security/pt-coverage.yaml says. */
+  attacks?: string[];
+  register?: string;
   migrations?: string[];
 }
 
@@ -68,8 +71,10 @@ const HEALTHY: [string, BoundedResult][] = [
   ['gitleaks git', scanned(99)],
   ['actionlint -version', ok('1.7.12\n')],
   ['zizmor --version', ok('zizmor 1.30.1\n')],
-  ['int:test pentest', ok(' Test Files  2 passed (2)\n      Tests  7 passed (7)\n')],
+  ['int:test pentest', ok(' Test Files  1 passed (1)\n      Tests  7 passed (7)\n')],
 ];
+
+const ATTACKS = ['tools/pentest/auth/pt-auth.int.test.ts', 'tools/pentest/lib/sign-in.ts'];
 
 const REGISTER = 'PT-AUTH-01: tools/pentest/auth/pt-auth.int.test.ts\n';
 
@@ -91,10 +96,13 @@ function world(setup: World = {}) {
     },
     exists: (path) =>
       (setup.files ?? ['tools/pentest', 'security/pt-coverage.yaml']).includes(path),
+    list: () => setup.attacks ?? ATTACKS,
     migrations: () => setup.migrations ?? APPLIED.map((version) => `${version}_b01_thing.sql`),
     readBinary: (path) =>
       new TextEncoder().encode(
-        path.endsWith('pt-coverage.yaml') ? REGISTER : 'not the pinned download',
+        path.endsWith('pt-coverage.yaml')
+          ? (setup.register ?? REGISTER)
+          : 'not the pinned download',
       ),
     platform: 'linux-x64',
     hide: [
@@ -378,17 +386,43 @@ describe('a run', () => {
       expect(w.executed(byName('pentest'))).toBe(false);
       expect(w.summary()).toMatch(/\| pentest \| NOT RUN \|/);
     }
+    const files = ' Test Files  1 passed (1)\n';
     for (const [output, result] of [
       ['No test files found\n', 'FAILED'],
-      ['      Tests  no tests\n', 'FAILED'],
-      ['      Tests  2 skipped (2)\n', 'FAILED'],
-      ['      Tests  7 passed | 1 skipped (8)\n', 'NOT RUN'],
-      ['      Tests  7 passed | 1 todo (8)\n', 'NOT RUN'],
+      [`${files}      Tests  no tests\n`, 'FAILED'],
+      [`${files}      Tests  2 skipped (2)\n`, 'FAILED'],
+      [`${files}      Tests  7 passed | 1 skipped (8)\n`, 'NOT RUN'],
+      [`${files}      Tests  7 passed | 1 todo (8)\n`, 'NOT RUN'],
+      // it.fails: an attack that succeeds, marked as an expected failure (review of the step).
+      [`${files}      Tests  1 passed | 1 expected fail (2)\n`, 'NOT RUN'],
+      // A test that prints a summary of its own must not hide the real one, which comes last.
+      [`      Tests  7 passed (7)\n${files}      Tests  2 passed | 1 skipped (3)\n`, 'NOT RUN'],
+      // Fewer files ran than tools/pentest holds.
+      [' Test Files  1 passed | 1 skipped (2)\n      Tests  7 passed (7)\n', 'NOT RUN'],
     ] as const) {
       const w = world({ answers: [['int:test pentest', ok(output)]] });
       expect(await go(w), output).toBe(1);
       expect(w.summary(), output).toContain(`| pentest | ${result} |`);
     }
+  });
+
+  it('does not run the attack tests when a file or a register entry would be left out', async () => {
+    const extra = 'tools/pentest/rt/pt-rt.int.test.ts';
+    for (const [setup, said] of [
+      [{ attacks: [...ATTACKS, 'tools/pentest/rt/pt-rt.test.ts'] }, 'pt-rt.test.ts'],
+      [{ attacks: ['tools/pentest/lib/sign-in.ts'] }, 'no attack test'],
+      [{ register: `${REGISTER}PT-RT-01: ${extra}\n` }, extra],
+      [{ register: 'PT-AUTH-01: planned\n' }, 'names no test file'],
+    ] satisfies [World, string][]) {
+      const w = world(setup);
+      expect(await go(w), said).toBe(1);
+      expect(w.executed(byName('pentest')), said).toBe(false);
+      expect(w.written.get('2026-12-23/20-pentest.txt'), said).toContain(said);
+    }
+    // More files on disk than the run collected.
+    const w = world({ attacks: [...ATTACKS, extra] });
+    expect(await go(w)).toBe(1);
+    expect(w.summary()).toContain('| pentest | NOT RUN |');
   });
 
   it('says when the run was on uncommitted changes, so the commit is not the whole story', async () => {
