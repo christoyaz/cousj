@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(34);
+select plan(40);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.at(p_local text) returns timestamptz
@@ -141,14 +141,16 @@ select pg_temp.drift('2027-07-01', interval '-1 hour');
 select is(private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')), 1, 'but it too follows a rule change');
 select is(pg_temp.times('2027-07-01'), '07-01 08:15 | 07-01 08:45 | 07-01 08:37 | 07-01 09:15', 'to the driver''s time');
 
--- Only the side an edit writes is re-anchored: a new latest arrival leaves a drifted departure to the job.
+-- An edit of one time adopts both as the driver saw them: a later run must not pull the other side back under the
+-- new one (a latest arrival before the planned arrival, or before the departure).
 savepoint one_side;
 select pg_temp.drift('2027-07-02', interval '1 hour');
-update public.trips set latest_arrival_at = pg_temp.at('2027-07-02 09:10'), window_end_at = pg_temp.at('2027-07-02 09:40')
+update public.trips set departure_at = pg_temp.at('2027-07-02 07:45'), window_end_at = pg_temp.at('2027-07-02 09:25')
 where id = pg_temp.trip('2027-07-02');
-select is(private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')), 1, 'the departure is still the job''s');
-select is(pg_temp.times('2027-07-02'), '07-02 07:30 | 07-02 09:10 | 07-02 07:52 | 07-02 09:40',
-  'the departure back at 07:30, the new latest arrival kept');
+select is(private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')), 0, 'the edited occurrence is the driver''s');
+select is((select to_char(a.local_departure, 'HH24:MI') || ' ' || to_char(a.local_latest_arrival, 'HH24:MI')
+  from private.series_trip_times as a where a.trip_id = pg_temp.trip('2027-07-02')), '07:45 08:55',
+  'both sides anchored as they read after the edit');
 rollback to savepoint one_side;
 
 -- 5. Only future scheduled occurrences.
@@ -178,6 +180,44 @@ select is(private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')), 1, 'the othe
 select is(pg_temp.times('2027-07-02'), '07-02 08:30 | 07-02 08:55 | 07-02 08:52 | 07-02 09:25', 'the blocked one stays');
 select is(pg_temp.last_run(), '1 ' || pg_temp.trip('2027-07-02') || ': 23P01', 'named with the SQLSTATE only');
 rollback to savepoint blocked;
+
+-- A move later in the day may meet the driver's own next occurrence, not yet moved: both still end where they
+-- belong in the one run.
+savepoint chain;
+update public.trips set departure_at = pg_temp.at('2027-06-29 08:30'), latest_arrival_at = pg_temp.at('2027-06-29 08:55'),
+  planned_arrival_at = pg_temp.at('2027-06-29 08:52'), window_end_at = pg_temp.at('2027-06-29 09:25'),
+  occurrence_date = '2027-07-09', series_id = pg_temp.s1()
+where id = pg_temp.trip('2027-07-02');
+update private.series_trip_times set local_departure = '2027-06-29 08:30', local_latest_arrival = '2027-06-29 08:55'
+where trip_id = pg_temp.trip('2027-07-09');
+select pg_temp.drift('2027-06-29', interval '-1 hour');
+select pg_temp.drift('2027-07-09', interval '-1 hour');
+select is(private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')), 2, 'both move in one run');
+select is(pg_temp.times('2027-06-29') || ' / ' || pg_temp.times('2027-07-09'),
+  '06-29 07:30 | 06-29 07:55 | 06-29 07:52 | 06-29 08:25 / 06-29 08:30 | 06-29 08:55 | 06-29 08:52 | 06-29 09:25',
+  'to their wall times');
+select is(pg_temp.last_run(), '2 ok', 'with no error left');
+rollback to savepoint chain;
+
+-- The move is audited as the system's (03 §3.8 step 1); a move onto a seat of the driver's own is made and named.
+savepoint seat;
+insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at,
+  latest_arrival_at, planned_arrival_at, window_end_at, seats_total)
+select 'a2900000-0000-4000-8000-0000000000f2', '2027-07-02', pg_temp.uid('U-ACC'), t.campus_id, t.direction, t.home_pin,
+  t.home_label, pg_temp.at('2027-07-02 07:20'), pg_temp.at('2027-07-02 07:58'), pg_temp.at('2027-07-02 07:50'),
+  pg_temp.at('2027-07-02 08:28'), 3
+from public.trips as t where t.id = pg_temp.trip('2027-07-02');
+select pg_temp.drift('2027-07-02', interval '5 hours');
+insert into public.bookings (id, trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at,
+  confirmed_at, edit_seq_seen)
+select 'a2900000-0000-4000-8000-0000000000b2', t.id, pg_temp.uid('U-DRV'), t.driver_id, 'confirmed', 'Kaslik',
+  t.departure_at, t.window_end_at, pg_temp.at('2027-06-27 12:00'), t.edit_seq
+from public.trips as t where t.id = 'a2900000-0000-4000-8000-0000000000f2';
+select is(private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')), 1, 'it moves to the series time');
+select is(pg_temp.last_run(), '1 ' || pg_temp.trip('2027-07-02') || ': seat_overlap', 'and the run names it');
+select is((select count(*)::int from private.audit_log as l where l.action = 'trip.edit'
+  and l.entity_id = pg_temp.trip('2027-07-02')::text and l.actor_id is null and l.actor_kind = 'system'), 1, 'audited with no member as actor');
+rollback to savepoint seat;
 
 -- 7. Nothing depends on the session's time zone.
 savepoint zone;
