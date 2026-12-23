@@ -100,7 +100,7 @@ Other personas to try: `maya.khoury` (a passenger with a seat on Karim's trip), 
 ## 6.7 What works on the local stack, and what does not
 
 - **The map is empty.** The app reads the map's addresses from the public settings. The default of `map.tiles_url` is empty and `pnpm dev:up` starts no tile server, so Home shows "Map unavailable" (`src/map/map-config.ts`; reading the code, not a run). NOT BUILT locally: no command starts a tile server (chapter 04, section 4.3). Choosing `openfreemap` in the settings would use a public host and send your map area to it (design 01 AR-6); this guide does not do it.
-- **Prices are straight-line estimates**, because no routing engine runs (chapter 04).
+- **Prices are straight-line estimates** unless you start the optional routing engine (chapter 04).
 - **No push.** See section 6.4: no Firebase file, and the local functions have no Expo push address (chapter 03, section 3.6).
 - **Your position** comes from the emulator's Extended controls. Sharing a driver's live position is foreground-only by design (08 L-2); it was not run for this guide.
 - **No MockWallet** runs locally (chapter 04). Whatever the app shows for the wallet is test mode only.
