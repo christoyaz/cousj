@@ -237,3 +237,31 @@ describe('AppBottomSheet for a screen reader (07 §5.10; a11y annotations P7)', 
     expect(snap).toHaveBeenLastCalledWith(1);
   });
 });
+
+describe('AppBottomSheet with a screen reader on (05 §4.9: the list is the map’s text form)', () => {
+  const snap = jest.spyOn(BottomSheet.prototype, 'snapToIndex');
+  afterEach(() => jest.restoreAllMocks());
+
+  it('opens at full, without announcing it as a change', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    snap.mockClear();
+    const onIndexChange = jest.fn();
+    await renderWithI18n(
+      <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} onIndexChange={onIndexChange} />,
+    );
+    expect(snap).toHaveBeenLastCalledWith(2);
+    expect(onIndexChange).toHaveBeenLastCalledWith(2, expect.any(Number));
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('stays at the screen’s height without one', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    snap.mockClear();
+    await renderWithI18n(<AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} />);
+    expect(snap).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
+  });
+});
