@@ -4,6 +4,7 @@
 import type { CampusPoint, Home } from '@cousj/api-client';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { Ref } from 'react';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import type { HomeFocusQuery } from '../home-focus';
 import type { HomeQuery } from '../home-queries';
@@ -164,6 +165,13 @@ describe('HomeScreen (M11)', () => {
     mockAttributionBottom = undefined;
     mockZoomBy.mockReset();
     mockOnLoadState = undefined;
+  });
+
+  it('has the offline strip on its card while offline (S0-88)', async () => {
+    setConnection({ offline: true });
+    await render();
+    expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+    resetConnection();
   });
 
   it('draws the bell named Notifications, opens the inbox, and shows no badge at 0', async () => {
