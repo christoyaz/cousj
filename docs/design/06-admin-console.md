@@ -566,6 +566,8 @@ actioned | dismissed ──reopen (admin, reason)──▶ in_review
 | Cancel trip for safety | `admin_security_cancel(trip_id, scope, reason, user_message, report_ids, client_request_id)` | moderator | `scope` ∈ `occurrence`, `series_future` (03 `cancel_trip`'s values); only future occurrences; passengers notified "This trip was cancelled by CoUSJ moderation"; bookings get `cancel_reason = 'moderation'`; no reliability mark; full return of held money (X6); a `moderation_actions` row `security_cancel` (RQ-8) |
 
 **Sanctions** (APP-CONCEPT: warn → suspend 7 or 30 days → ban, always a human decision with a reason and an audit record; 03 DL-10). `p_action` ∈ `warn`, `suspend_7d`, `suspend_30d`, `ban`:
+
+*As built Wed 23 Dec 2026 (B40, S0-82):* the reason dialog of a suspension or a ban also asks for the category the member is shown (02 §6.7.3's list, `p_reason_code`). None is picked beforehand, none is taken from the report, and Confirm waits for it; a warning has none.
 | `p_action` | `moderation_actions` row (02 enum `moderation_action_kind`) | Account (`profile_private`, 02 §5.1) | Effects |
 |---|---|---|---|
 | `warn` | `warn` | unchanged | Notification "You received a warning from CoUSJ moderation" + category + optional message. No restriction |

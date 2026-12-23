@@ -701,7 +701,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Reads** `get_my_account_state()` (`status`, `until`, `reason_code`, `moderation_action_id`).
 - *Amended Wed 23 Dec 2026 (B40, as built):* `reason_code` is the category of the decision that stands (02 §6.7.3's list), null when it has none; `moderation_action_id` is not returned, since nothing reads it.
 - *Amended Sat 28 Nov 2026 (B24, as built):* `until` is returned as `suspended_until` (null for a ban or a suspension that has ended); `reason_code` and `moderation_action_id` come with B40 (`moderation_actions`).
-- **Shows** "Your account is suspended until Mon 12 Oct" (or "Your account has been closed"), the reason category (from the moderator's reason code), "Upcoming trips and bookings were cancelled." Actions: **Download my data** (M60), **Delete my account** (M61), **Help & contact** (M67), **Sign out**.
+- **Shows** "Your account is suspended until Mon 12 Oct" (or "Your account has been closed"), the reason category (from the moderator's reason code: unsafe driving, harassment, false information, repeated no-shows, or broke the community rules), "Upcoming trips and bookings were cancelled." Actions: **Download my data** (M60), **Delete my account** (M61), **Help & contact** (M67), **Sign out**.
 - **Accept** a suspended member can export and delete (APP-CONCEPT §2 Moderation) and cannot open any other `(app)` route, including by deep link.
 
 #### M10 · Update required / maintenance · Core

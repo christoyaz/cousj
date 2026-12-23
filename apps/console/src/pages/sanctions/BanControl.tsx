@@ -4,7 +4,12 @@
 // server's step-up rule); the server's sentence shows in the dialog, which keeps its text and its request id so that
 // signing in and confirming again replays the same request (03 §1.4). What a ban does is read from the preview only
 // once the dialog is open (admin_preview_sanction, nothing written).
-import { adminApplySanction, adminPreviewSanction, type SanctionApplied } from '@cousj/api-client';
+import {
+  adminApplySanction,
+  adminPreviewSanction,
+  type SanctionApplied,
+  type SanctionReasonCode,
+} from '@cousj/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +19,7 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { CALL_LIMIT_MS, CallFailed, Impact, type DecideMember } from './decide-shared';
+import { categoryChoice } from './labels';
 
 /** The word the staff member types before Confirm (06 §8.2). */
 const BAN_WORD = 'BAN';
@@ -57,6 +63,9 @@ export function BanControl({
           action: 'ban',
           reason: result.reason,
           userMessage: result.userMessage,
+          ...(result.category === undefined
+            ? {}
+            : { reasonCode: result.category as SanctionReasonCode }),
           reportIds,
           clientRequestId: result.clientRequestId,
         },
@@ -106,6 +115,7 @@ export function BanControl({
         confirmLabel={t('console.sanctions.ban.confirm')}
         confirmWord={BAN_WORD}
         allowUserMessage
+        category={categoryChoice(t)}
         pending={apply.isPending}
         consequence={
           <div className="grid gap-1">
