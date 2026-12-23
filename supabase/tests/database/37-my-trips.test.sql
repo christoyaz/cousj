@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(30);
+select plan(34);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -199,6 +199,29 @@ select is(pg_temp.pick(pg_temp.list('U-PAST', now(), now() + interval '7 days', 
 select is(pg_temp.ids(pg_temp.list('U-BLK', now(), now() + interval '7 days')), '-',
   'across a block a seat is left out, as bookings_select (DM-7)');
 select is(pg_temp.ids(pg_temp.list('U-UNR', now() - interval '31 days', now())), '-', 'a stranger sees none of it');
+
+-- S0-106: the driver's row of a weekly trip says so, while its series is active and the trip is still part of it
+-- (private.series_weekdays). A seat on it is one day's seat until B37, so the passenger's row says no.
+create function pg_temp.weekly(p_status text default 'active', p_detached boolean default false) returns text
+language sql as $$
+  select format($x$insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label,
+      weekdays, local_departure_time, local_latest_arrival_time, seats_total, starts_on, route_distance_m,
+      route_duration_s, status)
+    select 'a3700000-0000-4000-8000-000000000051', t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label,
+      '{1,2,3,4,5}', '08:00', '08:40', 3, current_date - 7, 20300, 1320, %L
+    from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+    update public.trips set series_id = 'a3700000-0000-4000-8000-000000000051', detached = %L
+    where id = 'a2800000-0000-4000-8000-000000000001';$x$, p_status, p_detached)
+$$;
+create function pg_temp.says(p_code text, p_setup text) returns text
+language sql as $$
+  select pg_temp.pick(pg_temp.list(p_code, now(), now() + interval '7 days', 'all', p_setup),
+    'a2800000-0000-4000-8000-000000000001') ->> 'weekly'
+$$;
+select is(pg_temp.says('U-DRV', pg_temp.weekly()), 'true', 'the driver''s weekly trip');
+select is(pg_temp.says('U-DRV', pg_temp.weekly('paused')), 'false', 'not once the series is paused');
+select is(pg_temp.says('U-DRV', pg_temp.weekly('active', true)), 'false', 'nor a day edited on its own');
+select is(pg_temp.says('U-ACC', pg_temp.weekly()), 'false', 'a one-day seat on it is not a weekly seat');
 
 select * from finish();
 rollback;
