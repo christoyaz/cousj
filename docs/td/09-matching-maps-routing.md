@@ -28,7 +28,7 @@ The routing engine, as on main:
 | Graph build | `pnpm osrm:build` (`tools/osrm/build.ts`, tests in `build.test.ts`): Geofabrik's Lebanon extract, MD5 check, extract, partition and customise, a trial load, then `.osrm/current/` |
 | Service     | `osrm` in both compose files, behind the `routing` profile; no published port; warnings only in its log                                                                            |
 | Local use   | optional: `pnpm dev:routing` after the build, with `OSRM_URL=http://osrm:5000` in `supabase/functions/.env`                                                                        |
-| Callers     | `trip-quote`, and the liveness probe of `ops-health`                                                                                                                               |
+| Callers     | `trip-quote`, `eta-live`, and the liveness probe of `ops-health`                                                                                                                   |
 
 Not built yet (step B15): `deploy.sh` and the workflows neither build nor send the graph nor turn the profile on; no dated graph folders or monthly refresh; no golden routes; no `route-retry` job. The container has not run yet, nor has the real Lebanon build ([ADR 0024](../adr/0024-routing-engine-image.md), "What is not proven"). CI does not run OSRM.
 
