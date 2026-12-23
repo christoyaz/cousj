@@ -16,10 +16,13 @@ import { ErrorMessage } from './ErrorMessage';
 import { UserChip } from './UserChip';
 
 export interface AuditTrailProps {
-  entity: 'report';
+  entity: 'report' | 'dispute' | 'user';
   id: string;
   now?: Date;
 }
+
+// The key each page re-reads its entity under, so a decision there re-reads the trail too.
+const KEY = { report: ['report'], dispute: ['contest'], user: ['user', 'detail'] } as const;
 
 export function AuditTrail({ entity, id, now }: AuditTrailProps) {
   const { t } = useTranslation();
@@ -27,7 +30,7 @@ export function AuditTrail({ entity, id, now }: AuditTrailProps) {
   const headingId = useId();
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   const query = useQuery({
-    queryKey: [entity, id, 'audit'],
+    queryKey: [...KEY[entity], id, 'audit'],
     queryFn: async ({ signal }) => unwrap(await adminEntityAudit(client, entity, id, signal)),
   });
 

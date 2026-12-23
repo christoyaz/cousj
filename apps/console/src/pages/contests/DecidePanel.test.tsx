@@ -97,6 +97,8 @@ function setup(
     rpc: (name: string, args: Record<string, unknown>) => ({
       abortSignal: () => {
         calls.push({ name, args });
+        // The page's audit trail (B20) is not this file's subject.
+        if (name === 'admin_entity_audit') return Promise.resolve(ok([]));
         if (name === 'admin_get_dispute')
           return Promise.resolve(
             failRereads && reads++ > 0 ? refused('internal_error', 500) : ok(current),
