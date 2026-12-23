@@ -85,7 +85,9 @@ const mockMap = jest.fn<undefined, [{ data: unknown }]>();
 jest.mock('../../../map', () => ({
   TripRouteMap: (props: { data: unknown }) => {
     mockMap(props);
-    return null;
+    const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+    const react = jest.requireActual<typeof import('react')>('react');
+    return react.createElement(View, { testID: 'm20-map' });
   },
 }));
 jest.mock('expo-crypto', () => ({
@@ -328,13 +330,47 @@ describe('M20 wired', () => {
     );
   });
 
+  it('keeps the map up while Publish asks a new quote for an expired one', async () => {
+    const route = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
+    const expired = new Date(Date.now() - 60_000).toISOString();
+    quoter.mockResolvedValueOnce({
+      data: { quoteId: QUOTE_ID, durationS: 1320, expiresAt: expired, route },
+      error: null,
+    });
+    // The second ask never answers while the test looks: the quote state is loading, as it is in a slow re-ask.
+    quoter.mockImplementationOnce(() => new Promise(() => undefined));
+    await renderIn(<PublishReviewRoute />, filled());
+    await waitFor(() => expect(screen.getByTestId('m20-map')).toBeOnTheScreen());
+    await fireEvent.press(publish());
+    await waitFor(() => expect(quoter).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('m20-map')).toBeOnTheScreen();
+  });
+
   it('leaves the map out while the quote has no route', async () => {
     await renderIn(<PublishReviewRoute />, filled());
     await waitFor(() => expect(quoter).toHaveBeenCalled());
     await act(async () => {
       await Promise.resolve();
     });
-    expect(mockMap).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('m20-map')).toBeNull();
+  });
+
+  it("leaves the map out when the quote's route does not decode", async () => {
+    quoter.mockResolvedValue({
+      data: {
+        quoteId: QUOTE_ID,
+        durationS: 1320,
+        expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+        route: '!!not a polyline!!',
+      },
+      error: null,
+    });
+    await renderIn(<PublishReviewRoute />, filled());
+    await waitFor(() => expect(quoter).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('m20-map')).toBeNull();
   });
 
   it('leaves the map out while the campus points are not read, and the page still publishes', async () => {

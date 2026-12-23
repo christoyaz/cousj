@@ -97,20 +97,30 @@ export function PublishReviewRoute() {
     campuses.status === 'ready'
       ? campuses.campuses.find(({ id }) => id === form.campusId)
       : undefined;
-  if (campus === undefined) return null;
+
   // M20's small map: the quote's route, the driver's start and the campus. It frames once, when it mounts, so it
-  // is keyed by the route it draws; it is left out while the campus point or the route is not known.
+  // is keyed by the route it draws. The form cannot change on this page, so while Publish asks a new quote (an
+  // expired one, or after quote_expired) the last route stays up, and the facts do not jump; it is left out
+  // while the route, the campus point or a route that decodes is not known.
+  const [heldRoute, setHeldRoute] = useState<string | null>(null);
+  if (quote.status === 'ready' && quote.quote.route !== heldRoute) setHeldRoute(quote.quote.route);
+  const route = quote.status === 'ready' ? quote.quote.route : heldRoute;
   const campusPoint =
     campusPoints.status === 'ready'
-      ? campusPoints.points.find(({ id }) => id === campus.id)
+      ? campusPoints.points.find(({ id }) => id === campus?.id)
       : undefined;
-  const route = quote.status === 'ready' ? quote.quote.route : null;
-  const mapData = publishRouteMap({
-    direction: form.direction,
-    place: form.place,
-    route,
-    campus: campusPoint === undefined ? undefined : { code: campusPoint.code, at: campusPoint.at },
-  });
+  const mapData = useMemo(
+    () =>
+      publishRouteMap({
+        direction: form.direction,
+        place: form.place,
+        route,
+        campus:
+          campusPoint === undefined ? undefined : { code: campusPoint.code, at: campusPoint.at },
+      }),
+    [form.direction, form.place, route, campusPoint],
+  );
+  if (campus === undefined) return null;
   const consentOpen = state.step === 'consent' || state.step === 'granting';
   return (
     <View style={{ flex: 1 }}>
@@ -118,7 +128,7 @@ export function PublishReviewRoute() {
         form={form}
         campus={campus}
         map={
-          mapData === null || route === null ? null : (
+          mapData === null || mapData.parts.length === 0 || route === null ? null : (
             <View
               style={{
                 height: MAP_HEIGHT,
