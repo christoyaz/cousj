@@ -20,7 +20,7 @@
 <!-- hand:preconditions -->
 
 - Passenger request ("post my request"): active member, allowed point, no seat already for that need.
-- Invite: the caller drives a `scheduled` trip that matches an open request of a member who accepts invites.
+- Invite: the caller has a valid driver attestation (FS-02) and drives a `scheduled` trip that matches an open request of a member who accepts invites.
 
 <!-- /hand:preconditions -->
 
@@ -106,8 +106,10 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 | `rate_limited` | a limit above or the cool-down |
 | `duplicate_request`, `trip_full` | already linked, or no seat |
 | `late_risk_not_acknowledged` | the stop would break the latest arrival |
-| `invalid_state` | trip or request not open |
-| `not_found`, `account_inactive` | not visible, or caller not active |
+| `invalid_state` | the trip is not `scheduled`, or removing a posted request that is no longer open |
+| `driver_attestation_required` | inviting without a valid driver attestation |
+| `route_changed`, `quote_expired` | the invite's route quote is out of date or too old |
+| `not_found`, `account_inactive` | not visible or the posted request is closed, or caller not active |
 
 Sources: `supabase/migrations/20261217016000_b32_create_pin.sql`, `20261219130000_b32_pin_search.sql`, `20261221060000_b32_create_invite.sql` and later replacements; tests `supabase/tests/database/40-passenger-pins.test.sql`, `53-pin-search.test.sql`, `58-invites.test.sql`.
 

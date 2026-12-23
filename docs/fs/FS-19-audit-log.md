@@ -38,7 +38,7 @@ What is built:
 
 Not built yet (B20): the Audit log page (C11), `admin_list_audit` (named in a comment, no such function), the audit export, and the retention job. `private.verify_audit_chain()` exists but no job calls it.
 
-The console has no sign-in route yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so these pages have been exercised only by component tests and, for reports, by Playwright against a fake staff API (`apps/console/e2e/moderation.spec.ts`).
+The console has `/login` and `/auth/callback`, but no `/mfa` page and no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so with the second factor required nobody can finish signing in through the UI. These pages have been exercised only by component tests and, for reports, by Playwright against a fake staff API (`apps/console/e2e/moderation.spec.ts`).
 
 TODO(docs): the C11 page flows, B20.
 

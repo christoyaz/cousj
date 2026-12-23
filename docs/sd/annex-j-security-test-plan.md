@@ -21,7 +21,7 @@ The plan for STI's testers and for the project's own self-test. The case catalog
 
 ## Methods
 
-Persona-by-persona authorisation requests over HTTP; scanners (Semgrep, gitleaks, osv-scanner, zizmor, Splinter; ZAP, testssl, MobSF and Trivy once added); traffic inspection of the app on an emulator; MASTG tests for MAS-L1.
+Persona-by-persona authorisation requests over HTTP; scanners (Semgrep, gitleaks, osv-scanner, zizmor, Splinter; ZAP, testssl, MobSF and Trivy once added); traffic inspection of the app on an emulator; MASTG tests for MAS-L1 and MAS-P.
 
 ## Environments
 
@@ -60,13 +60,13 @@ Features frozen; deployed build identified by commit; `ci-ok` green; personas se
 
 Partial coverage only, not a substitute for running the catalogue.
 
-| Cases                           | Covered by                                                                            |
-| ------------------------------- | ------------------------------------------------------------------------------------- |
-| PT-AUTHZ, PT-BOLA, PT-BFLA      | the RLS and RPC matrix tests                                                          |
-| PT-RT                           | `tools/realtime/user-topic.int.test.ts`                                               |
-| PT-LIVE-01 to 04, 06            | database and Realtime tests, `native-guard`, Semgrep (`docs/notes/b38a-switch-on.md`) |
-| PT-CONF                         | database configuration check, Splinter                                                |
-| PT-SC (part)                    | dependency audit and secret scan in CI; no SBOM                                       |
-| PT-EDGE-01 (configuration only) | `tools/checks/caddyfile.test.ts`; not run against a server                            |
+| Cases                           | Covered by                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| PT-AUTHZ, PT-BOLA, PT-BFLA      | the RLS and RPC matrix tests                                                                      |
+| PT-RT                           | `tools/realtime/user-topic.int.test.ts`                                                           |
+| PT-LIVE-01 to 04, 06            | database and Realtime tests, `native-guard`, the location lint rule (`packages/config/eslint.js`) |
+| PT-CONF                         | database configuration check, Splinter                                                            |
+| PT-SC (part)                    | dependency audit and secret scan in CI; no SBOM                                                   |
+| PT-EDGE-01 (configuration only) | `tools/checks/caddyfile.test.ts`; not run against a server                                        |
 
 Not covered by any run: PT-LOG-01, PT-MOB, PT-NET, PT-WAF, PT-XSS as a test pass, PT-DL on a device.

@@ -21,7 +21,7 @@ Three layers: zod schemas in `packages/schemas` (the app and console also parse 
 
 - The database functions use static SQL; no migration runs a dynamic `EXECUTE` today. CI refuses an `EXECUTE` built by concatenation and requires `format()` with `%I` or `%L` (`tools/checks/sql-conventions.ts`).
 - The API layer (PostgREST) parameterises queries. The one substring search on member data (staff user search) escapes the `LIKE` wildcards.
-- Semgrep runs on every pull request with its TypeScript, React, secrets and OWASP packs and one project rule (no direct table write from the console). The other project rules of 08 §15.3 are not written.
+- Semgrep runs on every pull request with its TypeScript, React, secrets and OWASP packs and one project rule file (two rules, both against a direct table write from the console). The other project rules of 08 §15.3 are not written.
 - **SQL-injection test results: none yet.** The dynamic tests (PT-INJ-01..04, ZAP API scan) are not built or run (B50, B99).
 
 TODO(docs): the SQL-injection test results (B99).

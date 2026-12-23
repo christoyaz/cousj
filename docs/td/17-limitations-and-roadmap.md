@@ -19,20 +19,21 @@ State of main on 23 Dec 2026. Step statuses in [steps.md](../steps.md) lag behin
 
 ## Not finished in version 1
 
-| Area               | State                                                                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| USJ sign-in        | Keycloak stands in; no Entra registration has been made or tested                                                                                                               |
-| Account deletion   | Not built yet (B43): data export and retention jobs exist, deletion does not; no replay after a restore. Behaviour decided 23 Dec ([note](../notes/student-decisions-23dec.md)) |
-| Console            | sign-in stops before MFA and no-access pages; no sign-out or timeouts (B19); no campuses, places, holidays, audit or jobs page                                                  |
-| Routing on staging | the route server is in the compose file but off; its graph is not sent to the host (B15)                                                                                        |
-| Extras X1 to X7    | designed, behind flags, not enabled ([chapter 11](11-extras.md))                                                                                                                |
-| Testing            | Maestro flows not yet run on a device; no iOS result; no load test (B101); no penetration test (B99); no accessibility results table (B102); no usability test (B103)           |
-| Operations         | no recorded backup or restore drill on the host; runbooks of B100 not written                                                                                                   |
-| Documentation      | generated catalogues (settings, RPC, notifications, licences, RCM) not built; [rcm.yaml](../rcm.yaml) statuses lag                                                              |
+| Area               | State                                                                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| USJ sign-in        | Keycloak stands in; no Entra registration has been made or tested                                                                                                        |
+| Account deletion   | Not built yet (B43): data export and retention jobs exist, deletion does not; no replay after a restore. Behaviour decided 23 Dec ([decisions log](../decisions-log.md)) |
+| Trip time or pin   | Changing a published trip's time or pin: the database part exists, the quote function and the screen do not (B36)                                                        |
+| Console            | sign-in stops before MFA and no-access pages; no sign-out or timeouts (B19); no campuses, places, holidays, audit or jobs page                                           |
+| Routing on staging | the route server is in the compose file but off; its graph is not sent to the host (B15)                                                                                 |
+| Extras X1 to X7    | designed, behind flags, not enabled ([chapter 11](11-extras.md))                                                                                                         |
+| Testing            | Maestro flows not yet run on a device; no iOS result; no load test (B101); no penetration test (B99); no accessibility results table (B102); no usability test (B103)    |
+| Operations         | no recorded backup or restore drill on the host; runbooks of B100 not written                                                                                            |
+| Documentation      | generated catalogues (settings, RPC, notifications, licences, RCM) not built; [rcm.yaml](../rcm.yaml) statuses lag                                                       |
 
 ## Accepted risks and open issues
 
-The register is [known-issues.md](../sd/known-issues.md). It currently has **no rows**, and still says that no product code exists; it has not been kept up to date. An empty register is not a statement that there are no defects.
+The register is [known-issues.md](../sd/known-issues.md). It currently has **no rows**, and will be filled at the fix rounds. An empty register is not a statement that there are no defects.
 
 TODO(docs): the open P2/P3 issues and accepted residual risks from known-issues.md (B98 to B106).
 

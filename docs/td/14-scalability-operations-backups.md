@@ -31,7 +31,7 @@ Search uses a route corridor in PostGIS with spatial indexes ([chapter 09](09-ma
 ## Deployment and operations
 
 - One host runs the compose stack: the vendored Supabase compose with `infra/compose/docker-compose.cousj.yml` over it, images pinned by digest in `infra/compose/images.lock`.
-- Staging is deployed automatically after each change on main (`deploy-staging`, on when the repository variable `STAGING_DEPLOY` is `on`), with a preflight, a smoke test and a rollback (`infra/scripts/deploy.sh`, `smoke.sh`). The repository records that staging was deployed ([b23-reference-rows](../notes/b23-reference-rows.md)).
+- Staging is deployed automatically after each change on main (`deploy-staging`, on when the repository variable `STAGING_DEPLOY` is `on`), with a preflight, a smoke test and a rollback (`infra/scripts/deploy.sh`, `smoke.sh`). The repository records that staging was deployed (row counts read there on 22 Dec, step B23).
 - Scheduled database jobs (`pg_cron`):
 
 | Job                                    | Schedule (cron, database time) |

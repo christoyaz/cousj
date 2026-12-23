@@ -79,6 +79,9 @@ stateDiagram-v2
   failed --> sending
   sending --> dead
   failed --> dead: max attempts
+  pending --> dead: max attempts
+  pending --> cancelled: no token left
+  failed --> cancelled: no token left
   sending --> pending: stuck 5 minutes
 ```
 

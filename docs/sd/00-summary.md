@@ -59,14 +59,14 @@ The brief's other security lines (chat, notifications, reports, profiles, open s
 
 ## Evidence
 
-| Evidence                        | Where                                                     |
-| ------------------------------- | --------------------------------------------------------- |
-| Database and hook tests (pgTAP) | `supabase/tests/`                                         |
-| Access matrices                 | `security/rls-matrix.yaml`, `security/rpc-matrix.yaml`    |
-| Sign-in and Realtime tests      | `tools/keycloak/`, `tools/realtime/`                      |
-| CI definition                   | `.github/workflows/pr-checks.yml`, `nightly.yml`          |
-| Step records and notes          | `evidence/steps/`, `docs/notes/`, `docs/decisions-log.md` |
-| Penetration-test evidence       | None yet                                                  |
+| Evidence                        | Where                                                  |
+| ------------------------------- | ------------------------------------------------------ |
+| Database and hook tests (pgTAP) | `supabase/tests/`                                      |
+| Access matrices                 | `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` |
+| Sign-in and Realtime tests      | `tools/keycloak/`, `tools/realtime/`                   |
+| CI definition                   | `.github/workflows/pr-checks.yml`, `nightly.yml`       |
+| Step records and notes          | `evidence/steps/`, `docs/decisions-log.md`             |
+| Penetration-test evidence       | None yet                                               |
 
 ## How to re-run the checks
 

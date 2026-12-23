@@ -41,7 +41,7 @@ Main flow (driver):
 3. With consent and the switch on, the app opens a live session (`start_live_session`) and sends positions on a private Realtime topic `live:<session id>` (`apps/mobile/src/features/live/live-task.ts`). Positions are not stored (design 08 L-1). Booked passengers see the car.
 4. Navigate hands the remaining stops to Google Maps, Waze or another map app (`apps/mobile/src/features/trip/navigate.ts`). The app has no turn-by-turn navigation.
 5. At each pickup the driver taps "I'm here" (`signal_at_pickup`), then types the passenger's 4-digit pickup code (`submit_pickup_code`). The passenger can also mark "on board" (`mark_boarded`).
-6. The driver taps Arrived, or "Dropped off" for some seats (`report_arrival`). The passenger can tap "I've arrived safely" (`confirm_arrival`).
+6. The driver taps Arrived (`report_arrival`). The passenger can tap "I've arrived safely" (`confirm_arrival`).
 7. The wrap-up opens (`get_trip_wrap_up`). Seats become `completed`. The trip becomes `completed` once `contest.window` has passed with no open contest or pending mark.
 
 Alternative flows:
@@ -54,14 +54,14 @@ Alternative flows:
 | Driver absent | The passenger reports it (`report_driver_no_show`), from `noshow.driver_report_after_pickup` after the pickup time. |
 | Two claims conflict | The seat becomes `disputed` and a contest is opened for staff ([FS-22](FS-22-contests.md)). |
 | Contest a mark | From the wrap-up, within `contest.window` (`open_contest`). |
-| Late arrival (to campus) | The server measures the trip's arrival against its latest arrival time (`private.evaluate_late`). A `half` or `full` result with a measured seat marks the driver and notifies both sides. No money moves: refunds belong to X6 ([FS-31](FS-31-x6-wallet-in-test-mode.md)), not enabled. |
+| Late arrival (to campus) | The server measures the trip's arrival against its latest arrival time (`private.evaluate_late`). A `half` or `full` result with a measured seat marks the driver and notifies both sides. If the driver's seat-by-seat drop-off is what ends the trip, its last call is measured; seats dropped earlier keep no late figure. No money moves: refunds belong to X6 ([FS-31](FS-31-x6-wallet-in-test-mode.md)), not enabled. |
 | Sharing ends | On arrival, trip end, a block, the kill switch, roster change, or the session cap (latest arrival plus 30 min, at most 2 h). Signing out also stops it. |
 
 Not built yet:
 
 - Live ETAs and the pickup range (B38b): `supabase/functions/eta-live/` holds only the planning module, no function.
-- The "Arrived at campus?" local notification, a queue that survives an app restart, and the campus outline in the session (B38c, `docs/notes/b38c-arrival-wiring.md`).
-- The per-seat fallback that measures lateness when seats are dropped one by one (B38c, same note).
+- The "Arrived at campus?" local notification, a queue that survives an app restart, and the campus outline in the session (B38c, `apps/mobile/src/features/trip/`).
+- Dropping off some seats only: the server accepts a list of seats, no screen sends one.
 - The arrival reminder: `trip.arrival_reminder_after` exists but no job reads it (B38).
 - A screen for the driver to end a running trip for a breakdown or an accident (`interrupt_trip` and its api-client call exist; no screen calls them), and to withdraw a contest (`withdraw_contest`).
 
@@ -127,6 +127,7 @@ stateDiagram-v2
   no_show --> disputed
   driver_no_show --> disputed
   completed --> disputed
+  disputed --> cancelled_by_system
   disputed --> completed
   disputed --> no_show
   disputed --> driver_no_show

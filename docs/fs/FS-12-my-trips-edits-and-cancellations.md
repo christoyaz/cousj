@@ -30,7 +30,7 @@
 
 My trips (`list_my_trips`, `get_home`): driving and riding entries, with pending requests and a "changed" marker. The Home card shows the next one.
 
-Edit a trip (M30, `EditTripRoute`): seats and note while `scheduled` or `boarding` (in `boarding` seats can only go up); times and pin only while `scheduled`, with a new route quote. Booked passengers may then cancel free until departure; they see the change and choose "Keep my seat" (`acknowledge_trip_change`) or cancel.
+Edit a trip (M30, `EditTripRoute`): seats and note while `scheduled` or `boarding` (in `boarding` seats can only go up). The database also accepts new times and a new pin while `scheduled`, with a new route quote, but the app cannot send them yet (B36). Booked passengers may then cancel free until departure; they see the change and choose "Keep my seat" (`acknowledge_trip_change`) or cancel.
 
 Cancel a trip (M31): the preview says whether it is late (`get_cancel_terms`); `cancel_trip` cancels the seats and pending requests and tells those people.
 
@@ -61,7 +61,7 @@ Window, horizon, promise and pin rules of FS-04 also apply to edits. A late canc
 
 <!-- hand:states -->
 
-Trip states are in FS-04 and booking states in FS-09. Cancelling ends them as `cancelled` (trip), `cancelled_by_driver` or `cancelled_by_passenger` (booking).
+Trip states are in FS-04 and booking states in FS-09. Cancelling ends them as `cancelled` (trip), `cancelled_by_driver` or `cancelled_by_passenger` (booking). A block, a sanction or a contest decision ends a booking as `cancelled_by_system`.
 
 <!-- /hand:states -->
 

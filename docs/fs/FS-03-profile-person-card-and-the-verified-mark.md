@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-- Own profile: a signed-in member who is not being deleted.
+- Own profile: a signed-in member who is not being deleted. Editing needs an active member.
 - Another member's card: the viewer is an active member and shares a ride context with them (rules below).
 
 <!-- /hand:preconditions -->

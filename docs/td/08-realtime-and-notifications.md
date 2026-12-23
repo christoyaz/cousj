@@ -24,7 +24,7 @@ Not built yet (step B38b): live ETAs. The driver's app sends an empty stop list 
 
 ## Notifications
 
-`private.emit` is the single entry point. In the event's own transaction it:
+`private.emit` is the normal entry point (`create_report` and the block function write their own inbox row). In the event's own transaction it:
 
 1. skips the person who caused the event, and recipients who blocked them;
 2. writes one row in `public.notifications` (the in-app inbox, the source of truth), deduplicated by key;

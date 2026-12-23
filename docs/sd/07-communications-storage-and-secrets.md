@@ -37,7 +37,7 @@ Already in place: the edge can trust a named front proxy for the client address 
 | Entra ID policies (MFA)               | Sign-in only through USJ's tenant                                 | Not tried: a test identity provider stands in                 |
 | Egress firewall                       | A short list of outbound hosts (01 §5.5)                          | Checklist owed (DG)                                           |
 | SIEM                                  | Logs without personal data                                        | Forwarding not built                                          |
-| Backup and data-protection policies   | [Chapter 6](06-personal-data-protection.md)                       | DPO approval not requested                                    |
+| Backup and data-protection policies   | [Chapter 6](06-personal-data-protection.md)                       | No DPO approval is recorded                                   |
 
 TODO(docs): the WAF lane's result and claim, with the CRS version, paranoia level and exclusions (B50a, B99).
 
@@ -58,21 +58,22 @@ Not inspected on a device or emulator file system (PT-MOB-03, B99). iOS behaviou
 
 - Data sits in Postgres and the Storage files on the host. Export files are in a private bucket. Encryption at rest of the host disk is the host provider's or STI's; the project configures none.
 - `infra/scripts/backup.sh` dumps the database and the storage folder into a **restic repository (encrypted)** in Azure Blob storage, keeps 7 daily and 4 weekly snapshots, and checks a sample weekly; `restore.sh` and `restore-drill.sh` restore it (ADR 0021, [runbook](../runbooks/backups.md)). Because the whole storage folder is copied, an export file that exists at backup time stays in the encrypted snapshots as long as they are kept.
+- Each deploy also writes a database dump to the host's own disk (owner-only file, the last 5 kept; `infra/scripts/deploy.sh`). The project does not encrypt these dumps.
 - No backup or restore run on a host is recorded in the repository.
 
 ## Secrets
 
 Rules: no secret in the repository or in the app. The app holds only the publishable key and public addresses. gitleaks runs before each commit, on each pull request and nightly over the whole history. `.env.example` files list names only.
 
-| Secret (name)                                                                                                     | Where it lives                                                                        |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`, `JWT_SECRET`, `JWT_KEYS`, `SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY` and the other stack keys | Host environment file, made by `infra/scripts/env-assemble.sh`                        |
-| `INTERNAL_FUNCTIONS_SECRET`, `BAN_HASH_KEY`, `OPS_HEALTH_TOKEN`                                                   | Host environment file (the first also in the database Vault; the last also in GitHub) |
-| `KEYCLOAK_SECRET`, `KC_BOOTSTRAP_ADMIN_PASSWORD` (test identity provider); `AZURE_SECRET` (Entra, when used)      | Host environment file                                                                 |
-| `EXPO_ACCESS_TOKEN`; Firebase file and FCM key                                                                    | Host; Expo's credential store ([runbook](../runbooks/push-credentials.md))            |
-| `DUCKDNS_TOKEN`, `RESTIC_PASSWORD`, `AZURE_ACCOUNT_SAS` or `AZURE_ACCOUNT_KEY`                                    | Host environment file                                                                 |
-| `STAGING_SSH_KEY`, `STAGING_HOST`, `STAGING_KNOWN_HOSTS`, `LAND_APP_PRIVATE_KEY`, `CODEMAGIC_API_TOKEN`           | GitHub secrets                                                                        |
-| Android signing key                                                                                               | Managed by Expo's build service ([runbook](../runbooks/eas-keystores.md))             |
+| Secret (name)                                                                                                     | Where it lives                                                                            |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`, `JWT_SECRET`, `JWT_KEYS`, `SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY` and the other stack keys | Host environment file, made by `infra/scripts/env-assemble.sh`                            |
+| `INTERNAL_FUNCTIONS_SECRET`, `BAN_HASH_KEY`, `OPS_HEALTH_TOKEN`                                                   | Host environment file (the first two also in the database Vault; the last also in GitHub) |
+| `KEYCLOAK_SECRET`, `KC_BOOTSTRAP_ADMIN_PASSWORD` (test identity provider); `AZURE_SECRET` (Entra, when used)      | Host environment file                                                                     |
+| `EXPO_ACCESS_TOKEN`; Firebase file and FCM key                                                                    | Host; Expo's credential store ([runbook](../runbooks/push-credentials.md))                |
+| `DUCKDNS_TOKEN`, `RESTIC_PASSWORD`, `AZURE_ACCOUNT_SAS` or `AZURE_ACCOUNT_KEY`                                    | Host environment file                                                                     |
+| `STAGING_SSH_KEY`, `STAGING_HOST`, `STAGING_KNOWN_HOSTS`, `LAND_APP_PRIVATE_KEY`, `CODEMAGIC_API_TOKEN`           | GitHub secrets                                                                            |
+| Android signing key                                                                                               | Managed by Expo's build service ([runbook](../runbooks/eas-keystores.md))                 |
 
 The deploy key can only ask the host to run a forced command for a commit of `main` (ADR 0020).
 

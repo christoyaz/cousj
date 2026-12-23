@@ -13,7 +13,7 @@ Every variable named in a committed `.env.example` is listed in the generated [c
 | Staging     | `infra/compose` on one Google Cloud trial VM, `cousj-staging.duckdns.org` ([ADR 0017](../adr/0017-staging-host-and-stack.md)) | Keycloak                                                            | Host scripts and automatic deploy built |
 | Production  | The same compose files at USJ                                                                                                 | USJ's Microsoft Entra, registered by the university's IT department | Not built, never deployed               |
 
-Staging has been deployed to: `docs/notes/b23-reference-rows.md` records row counts read there on 22 Dec 2026. No record in the repository shows a completed smoke test on the host, a phone signing in to it, or a backup run there. The earlier failed deploys and their fixes are in `docs/notes/b16c-*.md`.
+Staging has been deployed to: row counts were read there on 22 Dec 2026 (step B23). No record in the repository shows a completed smoke test on the host, a phone signing in to it, or a backup run there. The earlier failed deploys and their fixes are recorded in the step B16c pull requests.
 
 ## Local development
 

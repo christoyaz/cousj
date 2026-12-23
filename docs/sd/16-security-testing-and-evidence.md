@@ -38,4 +38,4 @@ TODO(docs): the pentest report (B99).
 
 ## Known-issues register
 
-[known-issues.md](known-issues.md) holds open lower-severity issues and accepted risks. Its table is empty, and its closing note still dates from the start of the project: it has **not** been kept up to date and must not be read as "no open issues". The limits stated in chapters 13 to 15 and 17 should be entered there before sign-off.
+[known-issues.md](known-issues.md) holds open lower-severity issues and accepted risks. Its table is empty, as its closing note says: it has **not** been filled yet and must not be read as "no open issues". The limits stated in chapters 13 to 15 and 17 should be entered there before sign-off.

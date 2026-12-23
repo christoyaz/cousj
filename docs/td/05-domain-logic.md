@@ -48,7 +48,7 @@ A trip is completed only when the contest window has passed, no booking is still
 | Dispute                | open → decided or withdrawn                                                                                                                             |
 | Data export            | requested → building or failed; building → ready or failed; ready → expired                                                                             |
 
-A series is paused by a suspension or ban and ends when its end date passes. No member function pauses or ends a series, and cancelling is per date only: the `weekly` and `series_future` scopes of `cancel_trip` answer `not_available` (weekly bookings: step B37).
+A suspension pauses a series and a ban ends it; it also ends when its end date passes. No member function pauses or ends a series, and cancelling is per date only: the `weekly` and `series_future` scopes of `cancel_trip` answer `not_available` (weekly bookings: step B37).
 
 ## Jobs
 
@@ -58,7 +58,7 @@ pg_cron schedules are in UTC. Each job takes its time as a parameter (`p_now`), 
 | -------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `trip-tick`          | every minute     | Advances trips, expires requests, queues reminders, closes contest windows, completes trips, stops expired live sessions; each part in its own error block |
 | `outbox-sweep`       | every minute     | Wakes the sender for due notifications and retries stuck ones                                                                                              |
-| `auto-close`         | every 5 minutes  | Reminds the driver, then closes a trip still in progress after its planned arrival                                                                         |
+| `auto-close`         | every 5 minutes  | Closes a trip still in progress 2 hours after its planned arrival. The arrival reminder is not built (step B38)                                            |
 | `moderation-expiry`  | every 5 minutes  | Ends suspensions whose time is over                                                                                                                        |
 | `push-receipts`      | every 15 minutes | Reads push receipts and drops dead tokens                                                                                                                  |
 | `materialise-series` | hourly           | Creates the dates of weekly trips inside the publish horizon                                                                                               |

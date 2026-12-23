@@ -24,6 +24,7 @@ TODO(docs): the export read back from the host (Auth settings document, `host-au
 | Redirect allow-list              | `cousj-staging://auth/callback`, `https://console.<domain>/auth/callback`                                              |
 | Client address for Auth limits   | written by Caddy only (`Sb-Forwarded-For`)                                                                             |
 | MFA settings                     | upstream defaults; not set by our files                                                                                |
+| Refresh token rotation and reuse | set for the local stack only (`supabase/config.toml`); upstream defaults on staging, not verified                      |
 
 The local `supabase/config.toml` differs: development callback, local provider, TOTP off.
 

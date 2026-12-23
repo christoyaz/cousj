@@ -4,7 +4,7 @@
 >
 > Drafted Wed 23 Dec 2026 from main at 4976485; re-verified at the B105/B106 sign-off.
 
-Targets ([08 §1](../design/08-security-privacy.md)): OWASP ASVS 5.0 (L1; L2 for V6, V7, V8, V10 and listed items) for the API and console; MASVS 2.1 MAS-L1 for the app.
+Targets ([08 §1](../design/08-security-privacy.md)): OWASP ASVS 5.0 (L1; L2 for V6, V7, V8, V10 and listed items) for the API and console; MASVS 2.1 MAS-L1 plus MAS-P for the app.
 
 **No ASVS or MASVS verification has been carried out.** This is a self-reported status by control group, not a requirement-by-requirement result, and no row is marked "pass". "Built" means code and an automated test exist on `main`.
 
@@ -30,26 +30,28 @@ TODO(docs): the generated per-requirement rows with pass, N/A or planned and evi
 | V14 Data protection                | Partial            | data inventory checked in CI; most retention jobs and account deletion not built                                                                        |
 | V15 Secure coding and architecture | Built in part      | remediation times, dependency rules; no SBOM yet                                                                                                        |
 | V16 Logging and error handling     | Partial            | chapter [15](15-logging-audit-and-incident-response.md); no log test                                                                                    |
-| V17 WebRTC, V4.3 GraphQL           | N/A                | no calls; no GraphQL use                                                                                                                                |
+| V17 WebRTC                         | N/A                | no calls                                                                                                                                                |
+| V4.3 GraphQL                       | Open               | the product does not use GraphQL, but its schema is still in the exposed list (chapter 05)                                                              |
 
-## MASVS 2.1 (MAS-L1)
+## MASVS 2.1 (MAS-L1 plus MAS-P)
 
-| Control       | State           | Evidence or gap                                                                              |
-| ------------- | --------------- | -------------------------------------------------------------------------------------------- |
-| STORAGE-1     | Built           | `apps/mobile/src/lib/large-secure-store.ts`; not inspected on a device                       |
-| STORAGE-2     | Partial         | generic push texts, Android backup off (`app.config.ts`); no log check                       |
-| CRYPTO-1, 2   | Partial         | platform cryptography; no MobSF run                                                          |
-| AUTH-1        | Built           | system browser with PKCE, server-side authorisation                                          |
-| AUTH-2        | N/A             | no local biometric gate                                                                      |
-| AUTH-3        | Partial         | step-up for staff high-risk actions; the member cases (deletion, withdrawal) are not built   |
-| NETWORK-1     | Built in config | `tools/checks/cleartext-guard.ts`; no TLS scan                                               |
-| NETWORK-2     | Excluded        | certificate pinning is out of MAS-L1 (08 §16.4)                                              |
-| PLATFORM-1, 2 | Partial         | deep links validated in code, no WebView for sign-in or legal texts; no fuzzing or MobSF run |
-| PLATFORM-3    | Partial         | no phone numbers; generic notifications                                                      |
-| CODE-1, 2     | Built           | minimum OS versions; `app.min_version` gate (`features/boot`)                                |
-| CODE-3, 4     | Built           | dependency scanning in CI; schema validation of server answers                               |
-| PRIVACY-1, 2  | Built in part   | foreground-only location guards, no trackers                                                 |
-| PRIVACY-3, 4  | Partial         | consents and export built; deletion and retention not                                        |
-| RESILIENCE    | Excluded        | outside MAS-L1 (08 §16.4)                                                                    |
+| Control       | State           | Evidence or gap                                                                                          |
+| ------------- | --------------- | -------------------------------------------------------------------------------------------------------- |
+| STORAGE-1     | Built           | `apps/mobile/src/lib/large-secure-store.ts`; not inspected on a device                                   |
+| STORAGE-2     | Partial         | generic push texts, Android backup off (`app.config.ts`); no log check                                   |
+| CRYPTO-1, 2   | Partial         | platform cryptography; no MobSF run                                                                      |
+| AUTH-1        | Built           | system browser with PKCE, server-side authorisation                                                      |
+| AUTH-2        | N/A             | no local biometric gate                                                                                  |
+| AUTH-3        | Partial         | step-up for staff high-risk actions; the member cases (deletion, withdrawal) are not built               |
+| NETWORK-1     | Built in config | `tools/checks/cleartext-guard.ts`; no TLS scan                                                           |
+| NETWORK-2     | Excluded        | certificate pinning is out of MAS-L1 (08 §16.4)                                                          |
+| PLATFORM-1, 2 | Partial         | deep links validated in code, no WebView for sign-in or legal texts; no fuzzing or MobSF run             |
+| PLATFORM-3    | Partial         | no phone numbers; generic notifications                                                                  |
+| CODE-1        | Built           | minimum OS versions                                                                                      |
+| CODE-2        | Partial         | `app.min_version` gate (`features/boot`); ships as 0.0.0, so it blocks no version until an admin sets it |
+| CODE-3, 4     | Built           | dependency scanning in CI; schema validation of server answers                                           |
+| PRIVACY-1, 2  | Built in part   | foreground-only location guards, no trackers                                                             |
+| PRIVACY-3, 4  | Partial         | consents and export built; deletion and retention not                                                    |
+| RESILIENCE    | Excluded        | outside MAS-L1 (08 §16.4)                                                                                |
 
 iOS behaviour is not claimed: iOS evidence comes only from simulator runs.

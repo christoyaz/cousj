@@ -43,12 +43,12 @@ flowchart LR
 
 Edge Functions on main:
 
-| Function                           | Does                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------- |
-| `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting, pins and editing |
-| `notify-dispatch`, `push-receipts` | Send due notifications through the Expo push service; drop dead tokens    |
-| `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                        |
-| `ops-health`                       | Health summary for the watchdog, behind a token                           |
+| Function                           | Does                                                                                                              |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting and pins. The `edit` mode is not reachable yet (step B36) |
+| `notify-dispatch`, `push-receipts` | Send due notifications through the Expo push service; drop dead tokens                                            |
+| `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                                                                |
+| `ops-health`                       | Health summary for the watchdog, behind a token                                                                   |
 
 `supabase/functions/eta-live` holds planning code only, with no entry point (live ETAs: step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which no host turns on yet (step B15; [chapter 09](09-matching-maps-routing.md)).
 
@@ -56,18 +56,18 @@ Edge Functions on main:
 
 As main configures it. The design's full matrix is [01 §4](../design/01-architecture.md).
 
-| From → to                                | Transport            | Authentication                       | Data                                     |
-| ---------------------------------------- | -------------------- | ------------------------------------ | ---------------------------------------- |
-| App (system browser) → identity provider | HTTPS                | The member's credentials             | Sign-in only (PKCE code flow)            |
-| Auth → identity provider                 | HTTPS                | Client ID and secret                 | Code for tokens                          |
-| App, console → `api.*` (Caddy → gateway) | HTTPS, WSS           | Publishable key and the user's token | All app data                             |
-| App → `tiles.*`                          | HTTPS                | None                                 | Public map files                         |
-| Database → Edge Functions (`pg_net`)     | HTTP inside the host | HMAC-signed `x-internal-auth` header | Wake-up calls                            |
-| Edge Functions → REST (`svc` schema)     | HTTP inside the host | Server secret key                    | Outbox, quotes, health                   |
-| `notify-dispatch` → Expo push            | HTTPS                | Expo access token                    | Push token, notification text and target |
-| App → Waze or Google Maps                | On-device link       | None                                 | The trip's stops, on the user's tap      |
-| GitHub Actions → staging host            | SSH                  | A key that can run only `deploy.sh`  | A commit id; map files                   |
-| `uptime-probe` → public hosts            | HTTPS                | Token for `ops-health`               | Status only                              |
+| From → to                                      | Transport            | Authentication                       | Data                                     |
+| ---------------------------------------------- | -------------------- | ------------------------------------ | ---------------------------------------- |
+| App (system browser) → identity provider       | HTTPS                | The member's credentials             | Sign-in only (PKCE code flow)            |
+| Auth → identity provider                       | HTTPS                | Client ID and secret                 | Code for tokens                          |
+| App, console → `api.*` (Caddy → gateway)       | HTTPS, WSS           | Publishable key and the user's token | All app data                             |
+| App → `tiles.*`                                | HTTPS                | None                                 | Public map files                         |
+| Database → Edge Functions (`pg_net`)           | HTTP inside the host | HMAC-signed `x-internal-auth` header | Wake-up calls                            |
+| Edge Functions → REST (`svc` schema)           | HTTP inside the host | Server secret key                    | Outbox, quotes, health                   |
+| `notify-dispatch`, `push-receipts` → Expo push | HTTPS                | Expo access token                    | Push token, notification text and target |
+| App → Waze or Google Maps                      | On-device link       | None                                 | The trip's stops, on the user's tap      |
+| GitHub Actions → staging host                  | SSH                  | A key that can run only `deploy.sh`  | A commit id; map files                   |
+| `uptime-probe` → public hosts                  | HTTPS                | Token for `ops-health`               | Status only                              |
 
 Local development uses plain HTTP on the developer's machine and network. Only the development build allows it, and `tools/checks/cleartext-guard.ts` checks the staging and production configurations.
 

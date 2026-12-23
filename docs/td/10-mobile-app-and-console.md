@@ -64,7 +64,7 @@ Design 05 §16 sets the targets, measured on release builds. **No measurement is
 
 CI builds the Android bundle (`pnpm mobile:bundle` in `.github/workflows/pr-checks.yml`); no size limit check was found.
 
-Tests: component tests with React Native Testing Library, and Maestro flows in `e2e/maestro/` run by `pnpm e2e:android` on a phone or emulator. No workflow runs them.
+Tests: component tests with React Native Testing Library, and Maestro flows in `e2e/maestro/` run by `pnpm e2e:android` on a phone or emulator. No workflow runs the Android flows; the iOS lane is wired for one flow (`e2e/maestro/ios-about.yaml`), with no recorded result.
 
 ## Console
 

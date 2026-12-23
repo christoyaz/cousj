@@ -21,7 +21,7 @@
 
 Drafted Wed 23 Dec 2026 from main at 4976485.
 
-- A signed-in member who is not being deleted can report; blocking needs an active account.
+- A member who finished first run and is active or suspended can report; blocking needs an active account.
 - The other member must be someone the caller has met: a ride request or a conversation between the two. A banned or deleting member is out.
 - Screens: report sheet and block sheet from the person card, the chat menu (`apps/mobile/src/features/safety/`), and Profile → Blocked members (`apps/mobile/src/app/(app)/profile/blocked.tsx`).
 

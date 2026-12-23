@@ -45,11 +45,11 @@ Data export:
 3. A build that fails or passes 15 minutes shows as failed and does not use the daily allowance.
 4. The nightly `privacy-retention` job expires the file; the hourly `export-sweep` removes files with no ready export.
 
-The export holds the member's own data and no other member's name or id (`docs/notes/b43-export-account.md`).
+The export holds the member's own data and no other member's name or id (`private.export_data`, `supabase/migrations/`).
 
 Account deletion (B43): not built. There is no deletion RPC or function. The "Delete my account" row leads to the not-found page because no `/privacy/delete` route exists. The design is in design 03 §3.18.
 
-Decided by the project owner on Wed 23 Dec 2026, **not built** (B43): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions of 23 Dec](../notes/student-decisions-23dec.md)).
+Decided by the project owner on Wed 23 Dec 2026, **not built** (B43): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec).
 
 TODO(docs): account deletion flow, B43.
 
@@ -62,6 +62,7 @@ TODO(docs): account deletion flow, B43.
 | Rule | Setting | Default |
 | --- | --- | --- |
 | Exports per member in 24 hours (failed ones not counted) | `limits.exports_per_day` | 1 |
+| Export requests per member per day, failed ones included | `limits.exports_per_day` + 2 | 3 |
 | Grants of consent per member per day | `limits.consents_per_day` | 20 |
 | Recent sign-in window (used by step-up actions; deletion will use it) | `wallet.step_up_max_age` | 10 min |
 

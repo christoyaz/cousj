@@ -80,6 +80,7 @@ stateDiagram-v2
   scheduled --> lapsed: departure passed, no booking
   scheduled --> cancelled: cancel_trip
   boarding --> in_progress: start or departure time
+  boarding --> lapsed: departure passed, no seat left
   boarding --> cancelled: cancel_trip
   in_progress --> arrived: arrival or auto close
   in_progress --> cancelled: interrupt_trip

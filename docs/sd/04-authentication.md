@@ -6,7 +6,7 @@
 
 ## Identity provider
 
-There is one way in: OpenID Connect single sign-on. E-mail and password, phone, one-time code, magic link, anonymous sign-in and manual identity linking are off (`infra/compose/docker-compose.cousj.yml`, `supabase/config.toml`). `tools/keycloak/gotrue.int.test.ts` shows e-mail sign-up, anonymous sign-in and one-time codes refused on the local stack.
+There is one way in: OpenID Connect single sign-on. E-mail and password, phone, one-time code, magic link, and anonymous sign-in are off (`infra/compose/docker-compose.cousj.yml`, `supabase/config.toml`). Manual identity linking is set off for the local stack only (`supabase/config.toml`); staging keeps the Auth service's default, and the token hook still refuses any account that does not have exactly one identity. `tools/keycloak/gotrue.int.test.ts` shows e-mail sign-up, anonymous sign-in and one-time codes refused on the local stack.
 
 | Environment        | Provider                                                               |
 | ------------------ | ---------------------------------------------------------------------- |
@@ -76,7 +76,7 @@ These are proven by unit tests. No inspection of a real device is recorded.
 | Rule                   | Value and enforcement                                                                                                                                                   |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Access token           | 1 hour                                                                                                                                                                  |
-| Refresh token          | Rotated, 10-second reuse window                                                                                                                                         |
+| Refresh token          | Local stack: rotated, 10-second reuse window (`supabase/config.toml`). Staging files set neither value, so the Auth service's defaults apply (not verified)             |
 | Absolute session       | 30 days: the token hook, plus the Auth time-box on the deployed stack                                                                                                   |
 | Staff calls            | A sign-in in that session within 8 hours, checked by the server (`private.require_staff`)                                                                               |
 | Console idle timeout   | **Not built** (designed: 15 minutes)                                                                                                                                    |

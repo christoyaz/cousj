@@ -49,12 +49,12 @@ The `unit` job fails below these floors:
 
 Only results recorded in the repository are quoted.
 
-| Suite                                         | Result                                     | Record                                                                                         |
-| --------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| Mobile (Jest)                                 | 4322 passed                                | [b23-clock-tests](../notes/b23-clock-tests.md): a local run with the clock moved to 5 Jan 2027 |
-| Console (Vitest)                              | 536 passed                                 | same                                                                                           |
-| Database (pgTAP)                              | 14889 passed, 325 files                    | same                                                                                           |
-| Edge Function, sign-in and integration suites | no count recorded; they run in `pr-checks` | —                                                                                              |
+| Suite                                         | Result                                     | Record                                                                               |
+| --------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Mobile (Jest)                                 | 4322 passed                                | A local run with the clock moved to 5 Jan 2027, recorded in that step's pull request |
+| Console (Vitest)                              | 536 passed                                 | same                                                                                 |
+| Database (pgTAP)                              | 14889 passed, 325 files                    | same                                                                                 |
+| Edge Function, sign-in and integration suites | no count recorded; they run in `pr-checks` | —                                                                                    |
 
 The counts move with every change. The run on the head commit of a pull request is the current result.
 
@@ -62,7 +62,7 @@ The counts move with every change. The run on the head commit of a pull request 
 
 | Item             | State                                                                                                                                                                                                          |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Maestro flows    | written from the screens; the notes of 22 Dec say they have not run on a device ([part 1](../notes/maestro-flows-part-1.md), [part 2](../notes/maestro-flows-part-2.md)). No end-to-end pass rate exists       |
+| Maestro flows    | written from the screens; no record in the repository shows a run on a device (`e2e/maestro/`). No end-to-end pass rate exists                                                                                 |
 | Android phone    | one recorded run of the development build ([evidence index](../../evidence/index.md), B04d); the compatibility matrix of design 09 §4.9 has no results table. The test phone is in [devices.md](../devices.md) |
 | iOS              | a simulator lane is defined ([`codemagic.yaml`](../../codemagic.yaml)); no result or video is recorded in the repository. No iOS behaviour is claimed                                                          |
 | Accessibility    | component tests query by role and name, and `tokens:test` checks contrast. The TalkBack and font-scale results table is not built yet (B102)                                                                   |

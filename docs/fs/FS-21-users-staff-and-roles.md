@@ -23,7 +23,7 @@ Drafted Wed 23 Dec 2026 from main at 4976485.
 
 - Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
 - Granting and revoking roles, and listing staff, need `admin`.
-- Pages: `apps/console/src/pages/users/` and `staff/`. The console has no sign-in route yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so these pages have been exercised only by component tests and, for reports, by Playwright against a fake staff API (`apps/console/e2e/moderation.spec.ts`).
+- Pages: `apps/console/src/pages/users/` and `staff/`. The console has `/login` and `/auth/callback`, but no `/mfa` page and no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so with the second factor required nobody can finish signing in through the UI. These pages have been exercised only by component tests and, for reports, by Playwright against a fake staff API (`apps/console/e2e/moderation.spec.ts`).
 
 <!-- /hand:preconditions -->
 

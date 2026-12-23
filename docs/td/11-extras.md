@@ -8,7 +8,7 @@ The brief is met by the core. The extras are planned after the core quality gate
 
 - The eleven extra flags are rows of `app_settings`, seeded `false` in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only: an admin cannot switch them on from the console ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)).
 - The twelfth flag, `features.live_location`, is **not an extra**. Live location is part of the core; the flag is `true` and editable, so an admin can switch sharing off.
-- X2 has no flag. It is governed by the setting `traffic.provider`, whose default is `none`.
+- X2 has no flag. The design governs it with a setting `traffic.provider`; that row does not exist yet, and the code always uses `none`.
 - Why not enabled: the extras start only after the core quality gate (B55), and none has had its design pass or mini-gate (steps B56 to B97 are all `planned` in [steps.md](../steps.md)).
 
 ## X1 · Profile photo and car details
@@ -17,7 +17,7 @@ Flag `features.vehicles`. Not built yet (steps B56 to B60): no vehicle tables, n
 
 ## X2 · Traffic provider
 
-Setting `traffic.provider = none`. Partly prepared, not built (steps B61 to B67): the Edge Functions call a provider interface, and only the `none` implementation exists ([`traffic-provider.ts`](../../supabase/functions/_shared/traffic-provider.ts), tested by `traffic-provider.test.ts`). Every ETA comes from the free model (OSRM time × time-of-day factors, [chapter 09](09-matching-maps-routing.md)). No Mapbox call is made. Design: 04 §3.6.
+The code always uses the `none` provider (the setting `traffic.provider` does not exist yet). Partly prepared, not built (steps B61 to B67): the Edge Functions call a provider interface, and only the `none` implementation exists ([`traffic-provider.ts`](../../supabase/functions/_shared/traffic-provider.ts), tested by `traffic-provider.test.ts`). Every ETA comes from the free model (OSRM time × time-of-day factors, [chapter 09](09-matching-maps-routing.md)). No Mapbox call is made. Design: 04 §3.6.
 
 ## X3 · Fair pricing and Impact USJ
 

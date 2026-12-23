@@ -23,7 +23,7 @@ Drafted Wed 23 Dec 2026 from main at 4976485.
 
 - Members have filed reports ([FS-15](FS-15-report-and-block.md)).
 - Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
-- Pages: `apps/console/src/pages/reports/` and `sanctions/`. The console has no sign-in route yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so these pages have been exercised only by component tests and, for reports, by Playwright against a fake staff API (`apps/console/e2e/moderation.spec.ts`).
+- Pages: `apps/console/src/pages/reports/` and `sanctions/`. The console has `/login` and `/auth/callback`, but no `/mfa` page and no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so with the second factor required nobody can finish signing in through the UI. These pages have been exercised only by component tests and, for reports, by Playwright against a fake staff API (`apps/console/e2e/moderation.spec.ts`).
 
 <!-- /hand:preconditions -->
 
@@ -39,10 +39,11 @@ Drafted Wed 23 Dec 2026 from main at 4976485.
 6. `admin_apply_sanction` closes the chosen reports, tells the member and the reporters (`report.closed`).
 7. An admin can reopen a closed report. A suspension or a ban can be lifted (`admin_lift_sanction`).
 
-Effects: a suspension cancels the member's trips and seats up to its end and pauses their series; a ban ends the series, removes staff roles and keeps a keyed hash of the identity so it cannot sign in again. Job `moderation-expiry` (every 5 min) ends suspensions.
+Effects: a suspension cancels the member's trips and seats up to its end and pauses their series; a ban ends the series, removes staff roles and stores a keyed hash of the identity. The member can still sign in, but sees only the restricted page (M09) and the privacy pages; calls that need an active member refuse them. Job `moderation-expiry` (every 5 min) ends suspensions.
 
 Not built yet (B40):
 
+- The sign-up hook does not read the stored hash yet (rule B8), and a ban does not end the member's existing sessions.
 - `staff.report_new` is never emitted, so staff are not told of a new report.
 - Removing a single message or other content (`content.removed`) and staff cancellation of a single trip (`trip.security_cancelled`) have catalogue entries and no function that emits them.
 
