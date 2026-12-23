@@ -33,11 +33,14 @@ import {
   type AreaLayerId,
   type PinArea,
 } from './pin-areas';
+import { stopChipRequest, type ChipColours } from './chip-render';
+import { useChipImages, useChipScale } from './useChipImages';
 import { CAR_LAYER_ID, carFeatures, carLayerStyle, type LiveCar } from './car-layers';
 import type { MapLocationPorts } from './map-location';
 import type { MapUrls } from './map-style';
 import {
   ROUTE_LAYER_IDS,
+  MARKER_IMAGE,
   type RouteLayerId,
   type RouteLayerStyle,
   type RouteStop,
@@ -199,10 +202,38 @@ export function RouteMap({
     if (id !== null) onSelectArea?.(id);
   };
   const campusData = useMemo(() => campusFeatures(campus), [campus]);
-  const markerData = useMemo(
-    () => markerFeatures({ departure, stops, myStop }),
-    [departure, stops, myStop],
+  // The numbered stops are drawn on the phone (07 §6.4): a feature names its image once the file has arrived.
+  const scale = useChipScale();
+  const colours = useMemo<ChipColours>(
+    () => ({
+      label: theme.map.label,
+      labelAlt: theme.map.labelAlt,
+      mine: theme.map.pinMine,
+      fill: theme.map.chip,
+      shadow: theme.colors.onPrimaryContainer,
+    }),
+    [theme.map, theme.colors.onPrimaryContainer],
   );
+  const stopRequests = useMemo(
+    () => stops.map((s) => stopChipRequest(s.n, s.mine === true, scale, colours)),
+    [stops, scale, colours],
+  );
+  const chipImages = useChipImages(stopRequests);
+  const markerData = useMemo(() => {
+    const data = markerFeatures({ departure, stops, myStop });
+    const ids = new Map(
+      stops.map((s, i) => [MARKER_IMAGE.stop(s.n, s.mine === true), stopRequests[i]?.id]),
+    );
+    return {
+      ...data,
+      features: data.features.map((feature) => {
+        const id = ids.get(feature.properties.icon);
+        return id !== undefined && id in chipImages
+          ? { ...feature, properties: { ...feature.properties, icon: id } }
+          : feature;
+      }),
+    };
+  }, [departure, stops, myStop, stopRequests, chipImages]);
   const areasBox = useMemo(() => areaBounds(requestAreas), [requestAreas]);
   const bounds = routeBounds([
     ...(routeParts ? routeParts.flat() : (route ?? [])),
@@ -232,6 +263,7 @@ export function RouteMap({
       testID={testID}
     >
       <Images images={MARKER_IMAGES} />
+      {Object.keys(chipImages).length === 0 ? null : <Images images={chipImages} />}
       <GeoJSONSource id="cousj-areas" data={areaData} onPress={onPressArea}>
         {areaLayersOf('cousj-areas', areaStyles)}
       </GeoJSONSource>

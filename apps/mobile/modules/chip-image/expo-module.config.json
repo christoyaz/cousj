@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["ChipImageModule"]
+  },
+  "android": {
+    "modules": ["app.cousj.chipimage.ChipImageModule"]
+  }
+}

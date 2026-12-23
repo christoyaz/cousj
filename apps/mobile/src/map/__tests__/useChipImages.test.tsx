@@ -1,16 +1,17 @@
 // useChipImages (07 §6.4 "Chip images"; B14b): draws each chip once through the native module and hands MapLibre's
 // `Images` only the files that have arrived. A build without the module, or a draw that fails, draws nothing.
+import { tokens } from '@cousj/design-tokens';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { chipScale, type ChipImage } from '../chip-images';
 import { stopChipRequest, type ChipColours, type ChipPort } from '../chip-render';
 import { useChipImages } from '../useChipImages';
 
 const COLOURS: ChipColours = {
-  label: '#101010',
-  labelAlt: '#202020',
-  mine: '#303030',
-  fill: '#404040',
-  shadow: '#505050',
+  label: tokens.color.map.label,
+  labelAlt: tokens.color.map.labelAlt,
+  mine: tokens.color.map.pinMine,
+  fill: tokens.color.map.chip,
+  shadow: tokens.color.map.routeAlt,
 };
 const SCALE = chipScale(1, 3, false);
 const drawn = (uri: string): ChipImage => ({ uri, width: 34, height: 34, pixelRatio: 3 });
@@ -34,7 +35,12 @@ describe('stopChipRequest', () => {
       runs: [{ text: '2', bold: true }],
       ink: 'label',
       circle: { diameter: 22, ringWidth: 2.5 },
-      colours: { ink: '#101010', fill: '#404040', ring: '#101010', shadow: '#505050' },
+      colours: {
+        ink: COLOURS.label,
+        fill: COLOURS.fill,
+        ring: COLOURS.label,
+        shadow: COLOURS.shadow,
+      },
     });
   });
 
@@ -43,7 +49,7 @@ describe('stopChipRequest', () => {
     expect(request.id).toBe('mk-stop-you-1@1x3');
     expect(request.spec).toMatchObject({
       circle: { diameter: 24, ringWidth: 3 },
-      colours: { ink: '#303030', ring: '#303030' },
+      colours: { ink: COLOURS.mine, ring: COLOURS.mine },
     });
   });
 });
