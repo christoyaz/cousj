@@ -137,6 +137,7 @@ function withdrawOffer(
   // A withdrawn contest is closed for good: the seat offers neither its withdrawal nor a new contest.
   const own = (c: TripContest) =>
     c.openedRole === viewer &&
+    c.subject !== 'other' &&
     c.status === 'open' &&
     !contests.some((x) => x.disputeId === c.disputeId && x.status === 'withdrawn');
   const found = review
@@ -158,22 +159,32 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
     contests = [],
   } = context;
   // One contest per mark, ever (the server refuses a second after a withdrawal): no contest link on such a mark.
+  const withdrawnIds = new Set(
+    contests.filter((c) => c.status === 'withdrawn').map((c) => c.disputeId),
+  );
   const withdrawn = new Set(
     contests
       .filter((c) => c.status === 'withdrawn' && c.subject !== 'late_arrival')
       .map((c) => c.bookingId),
   );
+  // Another dispute still open on the seat (a system one after a conflicting report) keeps it under review.
+  const stillOpen = new Set(
+    contests
+      .filter((c) => c.status === 'open' && !withdrawnIds.has(c.disputeId))
+      .map((c) => c.bookingId),
+  );
+  const closed = (id: string) => withdrawn.has(id) && !stillOpen.has(id);
   const lateWithdrawn = contests.some(
     (c) => c.status === 'withdrawn' && c.subject === 'late_arrival',
   );
   // A withdrawn contest is over whatever else the phone remembers: "sent from this phone" no longer holds, and a
   // result read before the withdrawal still says "under review", which the server no longer does (the mark is back
   // as it was: the side that marked tells which status).
-  const sentHere = (id: string) => contested.includes(id) && !withdrawn.has(id);
+  const sentHere = (id: string) => contested.includes(id) && !closed(id);
   const lateSent = lateContested && !lateWithdrawn;
   const seats = wrapUp.bookings.map((seat): WrapUpBooking => {
     let out = seat;
-    if (out.status === 'disputed' && withdrawn.has(out.bookingId)) {
+    if (out.status === 'disputed' && closed(out.bookingId)) {
       out = { ...out, status: out.noShow?.by === 'driver' ? 'driver_no_show' : 'no_show' };
     }
     if (lateWithdrawn && out.late?.markStatus === 'disputed') {

@@ -145,13 +145,22 @@ describe("parseTripContests (the viewer's own reads of open disputes)", () => {
     expect(parseTripContests([row({ status: 'decided' })], TRIP_ID)).toEqual([]);
   });
 
-  it("leaves out what is not a member's contest: a system dispute or another subject", () => {
-    expect(
-      parseTripContests(
-        [row({ opened_role: 'system' }), row({ subject: 'payment' }), row()],
-        TRIP_ID,
-      ),
-    ).toHaveLength(1);
+  it("keeps what is not a member's contest (a system dispute, another subject) only while it is open, as 'other'", () => {
+    const kept = parseTripContests(
+      [
+        row({ opened_role: 'system', subject: 'conflicting_no_show' }),
+        row({ subject: 'payment' }),
+        row({ opened_role: 'system', subject: 'conflicting_no_show', status: 'withdrawn' }),
+        row({ opened_role: 'system', subject: 'conflicting_no_show', status: 'decided' }),
+        row(),
+      ],
+      TRIP_ID,
+    );
+    expect(kept?.map((c) => [c.subject, c.openedRole, c.status])).toEqual([
+      ['other', 'system', 'open'],
+      ['other', 'system', 'open'],
+      ['passenger_no_show', 'passenger', 'open'],
+    ]);
   });
 
   it('is null when malformed: not a list, a bad id, a missing field', () => {

@@ -488,4 +488,28 @@ describe('wrapUpView withdraw offer (M41: the opener takes the contest back)', (
     expect(sent.seats[0]?.line.key).toBe('wrapup.late.mark');
     expect(sent.seats[0]?.contest).toBeNull();
   });
+
+  it('keeps a seat under review while another dispute is still open on it after a withdrawal', () => {
+    // The mark went back to pending, then a conflicting report opened a system dispute: staff still decide.
+    const reviewed = seat({
+      status: 'disputed',
+      noShow: {
+        by: 'driver',
+        at: '2026-12-18T07:52:00+02:00',
+        contestUntil: '2026-12-19T07:51:00+02:00',
+        status: 'disputed',
+      },
+    });
+    const rows = [
+      contest({ status: 'withdrawn', openedRole: 'driver' }),
+      contest({
+        disputeId: 'aaaa0000-7a8b-4c9d-8e1f-2a3b4c5d6e7f',
+        subject: 'other',
+        openedRole: 'system',
+      }),
+    ];
+    for (const viewer of ['driver', 'passenger'] as const) {
+      expect(view(viewer, rows, wrapUp([reviewed])).seats[0]?.line.key).toBe('wrapup.seat.review');
+    }
+  });
 });

@@ -116,9 +116,10 @@ export interface TripContest {
   disputeId: string;
   /** The seat of a no-show contest; null for the trip's late-arrival contest. */
   bookingId: string | null;
-  subject: ContestSubject;
-  /** Which side opened it: only that member may withdraw it. */
-  openedRole: 'driver' | 'passenger';
+  /** 'other' is a dispute that is not a member's contest (a system one): it only tells the seat is still under review. */
+  subject: ContestSubject | 'other';
+  /** Which side opened it: only that member may withdraw it. 'system' is a dispute the server opened. */
+  openedRole: 'driver' | 'passenger' | 'system';
   /** 'withdrawn' ends the right to contest that mark: the server allows one contest per mark, ever. */
   status: 'open' | 'withdrawn';
 }
@@ -134,8 +135,9 @@ const disputeRow = z.object({
 
 /**
  * The rows of `select id,trip_id,booking_id,subject,opened_role,status from disputes where trip_id = … and status in ('open','withdrawn')`.
- * A row that is not a member's contest (a system dispute, another subject) is left out; a malformed row, or one of
- * another trip, makes the whole answer a fault (null), never a shorter list.
+ * A row that is not a member's contest (a system dispute, another subject) is kept only while it is open, as subject
+ * 'other': the seat is still under review for it, whatever happened to a contest of the member's. A decided row is left
+ * out; a malformed row, or one of another trip, makes the whole answer a fault (null), never a shorter list.
  */
 export function parseTripContests(rows: unknown, tripId: string): TripContest[] | null {
   if (!Array.isArray(rows)) return null;
@@ -144,14 +146,12 @@ export function parseTripContests(rows: unknown, tripId: string): TripContest[] 
     const parsed = disputeRow.safeParse(item);
     if (!parsed.success || parsed.data.trip_id.toLowerCase() !== tripId.toLowerCase()) return null;
     const { id, booking_id: bookingId, subject, opened_role: openedRole, status } = parsed.data;
-    if (
-      !isContestSubject(subject) ||
-      (openedRole !== 'driver' && openedRole !== 'passenger') ||
-      (status !== 'open' && status !== 'withdrawn')
-    ) {
-      continue;
+    if (status !== 'open' && status !== 'withdrawn') continue;
+    if (isContestSubject(subject) && (openedRole === 'driver' || openedRole === 'passenger')) {
+      found.push({ disputeId: id, bookingId, subject, openedRole, status });
+    } else if (status === 'open') {
+      found.push({ disputeId: id, bookingId, subject: 'other', openedRole: 'system', status });
     }
-    found.push({ disputeId: id, bookingId, subject, openedRole, status });
   }
   return found;
 }
