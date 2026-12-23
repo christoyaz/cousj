@@ -64,6 +64,7 @@ const row: SearchTrip = {
   latestArrivalAt: '2026-12-16T05:55:00+00:00',
   seatsLeft: 2,
   homeLabel: 'Jounieh',
+  seriesWeekdays: null,
   routeParts: ['wyzmEssnyE_@?'],
   driver: { firstName: 'Maya', lastName: 'Khoury', verified: true },
   estDetourS: 240,
@@ -86,6 +87,7 @@ const page: RequesterTrip = {
   editSeq: 0,
   routeVersion: 1,
   notes: null,
+  seriesWeekdays: null,
   routeParts: ['wyzmEssnyE_@?'],
   driver: { id: DRIVER, firstName: 'Maya', lastName: 'Khoury', verified: false },
   ends: [
@@ -117,6 +119,7 @@ const booked: BookedTrip = {
   editSeq: 0,
   routeVersion: 1,
   notes: null,
+  seriesWeekdays: null,
   boardingAt: null,
   startedAt: null,
   arrivedAt: null,
@@ -138,7 +141,7 @@ const booked: BookedTrip = {
   },
 };
 
-function searched() {
+function searched(found: SearchTrip = row) {
   startSearch({
     query: {
       direction: 'to_campus',
@@ -152,7 +155,7 @@ function searched() {
   });
   const search = currentSearch();
   if (search === null) throw new Error('no search');
-  rememberResults(search, [row]);
+  rememberResults(search, [found]);
 }
 
 describe('PassengerTrip (M26, a passenger)', () => {
@@ -292,6 +295,45 @@ describe('PassengerTrip (M26, a passenger)', () => {
       <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} showDriver />,
     );
     expect(screen.getByText('Signed in with a USJ account')).toBeOnTheScreen();
+  });
+
+  it('the driver card says which weekdays the driver makes this trip, from the search row, the requester page and the booked page (B29, DS-03)', async () => {
+    searched({ ...row, seriesWeekdays: [1] });
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} showDriver />,
+    );
+    expect(screen.getByText('Drives this trip every Monday')).toBeOnTheScreen();
+    await screen.unmount();
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={{ ...page, seriesWeekdays: [5, 1, 3] }}
+        onChanged={jest.fn()}
+        now={NOW}
+        showDriver
+      />,
+    );
+    expect(screen.getByText('Drives this trip every Mon · Wed · Fri')).toBeOnTheScreen();
+    await screen.unmount();
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={{ ...booked, seriesWeekdays: [2] }}
+        onChanged={jest.fn()}
+        now={NOW}
+        showDriver
+      />,
+    );
+    expect(screen.getByText('Drives this trip every Tuesday')).toBeOnTheScreen();
+  });
+
+  it('a one-off trip draws no weekly line', async () => {
+    searched();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} showDriver />,
+    );
+    expect(screen.getByText('Signed in with a USJ account')).toBeOnTheScreen();
+    expect(screen.queryByText(/Drives this trip/)).toBeNull();
   });
 
   it('a trip neither read knows, or whose driver the server hides: no longer available', async () => {

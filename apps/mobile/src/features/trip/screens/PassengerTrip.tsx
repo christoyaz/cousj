@@ -18,6 +18,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText, type ErrorText } from '../../../lib/errors';
+import { formatWeekdays } from '../../../lib/time';
 import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
@@ -68,6 +69,8 @@ type CardTrip = TripDetailSheetProps['trip'];
 interface Shown {
   trip: CardTrip;
   driver: { name: string; verified: boolean };
+  /** "Monday" or "Mon · Wed · Fri": the weekdays the driver makes this trip, for the person card (B29); null for a one-off. */
+  weeklyDays: string | null;
   /** The request sheet's stop, for a prospect only. */
   stop: RequestStop | null;
   /** The pending request's id, for a requester only. */
@@ -96,6 +99,7 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
     name: `${page.driver.firstName} ${page.driver.lastName}`,
     verified: page.driver.verified,
   };
+  const weeklyDays = formatWeekdays(page.seriesWeekdays);
   const base = {
     campus: { shortName: page.campus.shortName, code: page.campus.code },
     driver,
@@ -124,6 +128,7 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
     ? {
         trip,
         driver,
+        weeklyDays,
         stop: null,
         requestId: null,
         bookingId: page.myBooking.id,
@@ -134,6 +139,7 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
     : {
         trip,
         driver,
+        weeklyDays,
         stop: null,
         requestId: page.myRequest.id,
         bookingId: null,
@@ -185,6 +191,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
     return {
       trip: { ...base, direction: 'from_campus', departsAt: new Date(row.departureAt) },
       driver,
+      weeklyDays: formatWeekdays(row.seriesWeekdays),
       stop: { direction: 'from_campus', label: place.label },
       requestId: null,
       bookingId: null,
@@ -203,6 +210,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
       latestArrivalAt: new Date(row.latestArrivalAt),
     },
     driver,
+    weeklyDays: formatWeekdays(row.seriesWeekdays),
     stop: {
       direction: 'to_campus',
       label: place.label,
@@ -457,7 +465,7 @@ export function PassengerTrip({
           fullName={shown.driver.name}
           verified={shown.driver.verified}
           faculty={null}
-          weeklyDays={null}
+          weeklyDays={shown.weeklyDays}
         />
       </ModalSheet>
       {booked === null || !changed ? null : (
