@@ -1,5 +1,8 @@
 # The lane in front of the real local stack (B50a part 2), on top of docker-compose.waf.yml:
-#   docker compose -f infra/waf/docker-compose.waf.yml -f infra/waf/docker-compose.stack.yml --profile waf up -d --wait
+#   WAF_BLOCKING_PARANOIA=2 docker compose -f infra/waf/docker-compose.waf.yml \
+#     -f infra/waf/docker-compose.stack.yml --profile waf up -d --build --wait
+# then SUPABASE_API_URL=http://127.0.0.1:18090 on each of `pnpm int:test` and `pnpm idp:test` (paranoia 2 with
+# detection mode shows the level 2 matches of calls that succeed).
 # Path: a test on this machine -> front (:18090) -> waf -> edge -> api-gw (a relay) -> the local Supabase stack.
 # The tests call 127.0.0.1; `front` gives the request the API's host name, as a client of staging would send it,
 # so the host rule of the rule set and the exclusions apply as they would there.

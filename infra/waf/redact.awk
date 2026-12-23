@@ -18,24 +18,28 @@ function safe_path(uri,   path) {
 	return path == "" ? "other" : path
 }
 
-# The rule ids and, for the app's own arguments (p_...), where each matched.
-function audit(line,   id, rest, rules, targets, seen, item) {
+# The rule ids, from the structured field a string value cannot imitate (its quotes are escaped), and where
+# they matched, only for the argument names listed here. Member text can write anything else.
+function audit(line,   id, rest, rules, targets, seen, item, known) {
 	id = pick(line, "\"id\":\"[A-Za-z0-9]+", 6)
 	rest = line
-	while (match(rest, "\\[id \\\\\"[0-9]+")) {
-		item = substr(rest, RSTART + 6, RLENGTH - 6)
+	while (match(rest, "\"line\":[0-9]+,\"id\":[0-9]+")) {
+		item = substr(rest, RSTART, RLENGTH)
 		rest = substr(rest, RSTART + RLENGTH)
+		sub(/.*:/, "", item)
 		if (!(item in seen)) { seen[item] = 1; rules = rules (rules == "" ? "" : ",") item }
 	}
+	known = "found within ARGS:(json[.]p_(notes|pin_label|pickup_label|body|note|reason_text|token|query)|redirect_to|select|status)"
 	rest = line
-	while (match(rest, "found within [A-Z_]+(:json[.]p_[a-z_]+)?")) {
+	while (match(rest, known)) {
 		item = substr(rest, RSTART + 13, RLENGTH - 13)
 		rest = substr(rest, RSTART + RLENGTH)
 		if (!(item in seen)) { seen[item] = 1; targets = targets (targets == "" ? "" : ",") "\"" item "\"" }
 	}
-	printf "{\"waf\":\"match\",\"id\":\"%s\",\"time\":\"%s\",\"method\":\"%s\",\"path\":\"%s\",\"rules\":[%s],\"targets\":[%s]}\n", \
+	printf "{\"waf\":\"match\",\"id\":\"%s\",\"time\":\"%s\",\"method\":\"%s\",\"path\":\"%s\",\"blocked\":%s,\"rules\":[%s],\"targets\":[%s]}\n", \
 		id, pick(line, "\"timestamp\":\"[0-9/: ]+", 13), pick(line, "\"method\":\"[A-Z]+", 10), \
-		safe_path(pick(line, "\"uri\":\"[^\"?\\\\]*", 7)), rules, targets
+		safe_path(pick(line, "\"uri\":\"[^\"?\\\\]*", 7)), \
+		index(line, "\"is_interrupted\":true}") ? "true" : "false", rules, targets
 }
 
 /"transaction":/ {

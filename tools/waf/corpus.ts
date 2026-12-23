@@ -139,7 +139,7 @@ export const CALLS: readonly Call[] = [
     p_platform: 'android',
     p_app_version: '1.0.0 (42)',
   }),
-  // A token's characters are random: this one reads like a command to CRS 932240.
+  // CRS 932240 reads the shape `ExponentPushToken[x` itself as a command.
   rpc('register_push_token', {
     p_token: 'ExponentPushToken[b13a-int-1a2b3c4d]',
     p_platform: 'android',

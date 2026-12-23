@@ -15,8 +15,8 @@
 4. **Modes:** `DetectionOnly` by default, blocking paranoia 1 and detection paranoia 2; `On` blocks.
 5. **Logs:** matched requests only. Coraza's entry quotes the value a rule matched (a message, a position, a name,
    a token), so it is never written: `redact.awk` makes a new line from the transaction ID, time, method, the
-   path cut to the API's shape, the rule IDs and, for `p_` arguments, the argument's name (08 §16.6, §19.1). No
-   header, body, query string or address is kept. Tuning a false alarm therefore means repeating the request on
+   path cut to the API's shape, whether it was blocked, the rule IDs and, for a fixed list of arguments, their
+   names (08 §16.6, §19.1). The entry holds no header, body, query string or client address. Tuning a false alarm therefore means repeating the request on
    the lane with fictitious data.
 6. **Exclusions:** `infra/waf/cousj-exclusions.conf`, each by host, path, argument and rule ID.
 
@@ -29,7 +29,9 @@
 
 ## What is not proven
 
-The lane ran on a cloud VM against a stand-in for the API, not against the real stack or staging. The audit row's
-client address (PT-WAF-03, the part GoTrue writes), WebSocket frames (PT-WAF-05), the app and console screens
-through the WAF, and CRS 931130 on the console's `redirect_to` (it did not match here) are still to be shown.
-USJ's own WAF has not seen CoUSJ.
+The lane and the API suites ran on a cloud VM, not on staging. Only the integration and sign-in test files that
+read `SUPABASE_API_URL` went through the WAF. The audit row's client address (PT-WAF-03, the part GoTrue writes),
+PT-WAF-05 (idle and live-location WebSocket cases) and the app and console screens through the WAF are still to be
+shown. A request's path is kept in the API's shape (`/rest/v1/<name>`), so a name a caller invents there is
+logged. Caddy's own lines have query strings and IPv4 addresses removed, not IPv6. USJ's own WAF has not seen
+CoUSJ.
