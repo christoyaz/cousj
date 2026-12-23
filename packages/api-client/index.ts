@@ -112,8 +112,14 @@ export {
   type WhoamiClient,
 } from './src/console-staff.ts';
 // B20: the console's Audit trail block.
-export type { AuditActor, AuditEntry } from '@cousj/schemas';
-export { adminEntityAudit, type EntityAuditClient } from './src/console-audit.ts';
+export type { AuditActor, AuditCursor, AuditEntry, AuditList, AuditListRow } from '@cousj/schemas';
+export {
+  adminEntityAudit,
+  adminListAudit,
+  type AuditFilter,
+  type AuditListClient,
+  type EntityAuditClient,
+} from './src/console-audit.ts';
 // B40: the console's report reads.
 export type {
   ReportAction,
