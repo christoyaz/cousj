@@ -501,7 +501,7 @@ describe('TripRoute (M26 wired)', () => {
         return screen.findByRole('radio', { name: 'Every Monday from now on' });
       };
       beforeEach(() => {
-        mockSeriesRows = [{ series: { id: SERIES, weekdays: [1], status: 'active' } }];
+        mockSeriesRows = [{ series: { id: SERIES, weekdays: [1], status: 'active', edit_seq: 1 } }];
       });
       afterEach(() => {
         mockSeriesRows = [{ series: null }];
@@ -605,7 +605,7 @@ describe('TripRoute (M26 wired)', () => {
       });
 
       it('offers no scope once the weekly trip has ended', async () => {
-        mockSeriesRows = [{ series: { id: SERIES, weekdays: [1], status: 'ended' } }];
+        mockSeriesRows = [{ series: { id: SERIES, weekdays: [1], status: 'ended', edit_seq: 1 } }];
         mockRespond = byName({
           get_trip: () => ok(nextPage),
           get_cancel_terms: () => ok(freeTerms),

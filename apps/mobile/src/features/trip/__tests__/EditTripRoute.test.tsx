@@ -20,6 +20,7 @@ const mockBack = jest.fn();
 const mockPush = jest.fn();
 let mockParams: Record<string, string> = {};
 let mockKeys = 0;
+let mockSeries: Record<string, unknown> | null = null;
 
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
@@ -38,6 +39,16 @@ jest.mock('../../../lib/supabase', () => ({
         );
       },
     },
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          limit: () => ({
+            abortSignal: () =>
+              Promise.resolve({ data: [{ series: mockSeries }], error: null, status: 200 }),
+          }),
+        }),
+      }),
+    }),
     rpc: (name: string, args: Record<string, unknown>) => ({
       abortSignal: (signal: AbortSignal) => {
         const call = { name, args, signal };
@@ -663,5 +674,115 @@ describe('EditTripRoute (M30)', () => {
       });
       await waitFor(() => expect(names().filter((name) => name === 'get_trip')).toHaveLength(2));
     });
+  });
+});
+
+describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
+  const SERIES = '8a2b4c6d-1e3f-4a5b-9c7d-0e1f2a3b4c5d';
+  const series = { id: SERIES, weekdays: [3], status: 'active', edit_seq: 7 };
+  const updated = ok({ series_id: SERIES, edit_seq: 8, made_trip_ids: [TRIP] });
+  const every = () => screen.findByRole('radio', { name: 'Every Wednesday' });
+
+  beforeEach(() => {
+    mockCalls.length = 0;
+    mockBack.mockClear();
+    mockParams = { tripId: TRIP };
+    mockSeries = series;
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      update_trip: () => saved,
+      update_trip_series: () => updated,
+    });
+  });
+  afterEach(() => {
+    mockSeries = null;
+  });
+  const names = () => mockCalls.map((call) => call.name);
+  const changeSeats = async () => {
+    await fireEvent.press(screen.getByRole('button', { name: 'One seat more' }));
+  };
+
+  it('starts on this day alone, and saves only the trip', async () => {
+    await renderWithI18n(<EditTripRoute />);
+    expect(await every()).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /^Only / })).toBeChecked();
+    await changeSeats();
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(names()).toEqual(['get_trip', 'update_trip']);
+  });
+
+  it('every week: changes the series with what changed, then this trip', async () => {
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    expect(screen.getByText(/Days already shared keep theirs/)).toBeOnTheScreen();
+    await changeSeats();
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(names()).toEqual(['get_trip', 'update_trip_series', 'update_trip']);
+    expect(mockCalls[1]?.args).toMatchObject({
+      p_series_id: SERIES,
+      p_expected_edit_seq: 7,
+      p_patch: { seats_total: 4 },
+    });
+  });
+
+  it('every week: a new time goes to the series as a Beirut clock time, after the quote', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      'trip-quote': () => editQuote('2026-12-16T05:40:00.000Z', '2026-12-16T06:02:00.000Z'),
+      update_trip: () => saved,
+      update_trip_series: () => updated,
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await pick('Leave at', 'trip.edit.leave-at', '2026-12-16T05:40:00.000Z');
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(names()).toEqual(['get_trip', 'trip-quote', 'update_trip_series', 'update_trip']);
+    expect(mockCalls[2]?.args).toMatchObject({ p_patch: { departure_time: '07:40' } });
+  });
+
+  it('every week: a refused series change leaves the trip as it is and says why', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      update_trip_series: () => raised('rate_limited', 429),
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    await waitFor(() => expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen());
+    expect(names()).toEqual(['get_trip', 'update_trip_series']);
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('every week: a retry after the trip was refused sends the series its new version', async () => {
+    let refused = true;
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      update_trip: () => {
+        if (!refused) return saved;
+        refused = false;
+        return raised('rate_limited', 429);
+      },
+      update_trip_series: () => updated,
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    await waitFor(() => expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen());
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    const sent = mockCalls.filter((call) => call.name === 'update_trip_series');
+    expect(sent.map((call) => call.args.p_expected_edit_seq)).toEqual([7, 8]);
+  });
+
+  it('offers no choice on a one-off trip or an ended series', async () => {
+    mockSeries = { ...series, status: 'ended' };
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    expect(screen.queryByRole('radio', { name: 'Every Wednesday' })).toBeNull();
   });
 });
