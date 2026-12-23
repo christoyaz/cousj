@@ -160,6 +160,14 @@ export function PassengerDayScreen({
       />
     );
 
+  // how old the last position is, once it is old (04 §5.7)
+  const staleText =
+    liveLine.kind !== 'stale'
+      ? null
+      : liveLine.elapsedMs < 60_000
+        ? t('tripday.live.stale.seconds', { seconds: Math.floor(liveLine.elapsedMs / 1000) })
+        : t('tripday.live.stale.minutes', { minutes: Math.floor(liveLine.elapsedMs / 60_000) });
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       {campusAt === undefined ? null : (
@@ -270,31 +278,28 @@ export function PassengerDayScreen({
                       }}
                     />
                   )}
-                  <AppText
-                    role="body"
-                    {...(lateAt === null ? {} : { style: { color: theme.colors.warning } })}
-                  >
-                    {liveLine.kind === 'ended'
-                      ? t('tripday.live.ended')
-                      : liveLine.kind === 'endedLimit'
-                        ? t('tripday.live.endedTimeLimit')
-                        : liveLine.kind === 'notShared'
-                          ? t('tripday.live.notShared')
-                          : liveLine.kind === 'stale' && lateAt === null
-                            ? liveLine.elapsedMs < 60_000
-                              ? t('tripday.live.stale.seconds', {
-                                  seconds: Math.floor(liveLine.elapsedMs / 1000),
-                                })
-                              : t('tripday.live.stale.minutes', {
-                                  minutes: Math.floor(liveLine.elapsedMs / 60_000),
-                                })
-                            : lateAt === null
-                              ? t('tripday.live')
-                              : t('tripday.live.late', {
+                  <View style={{ flexShrink: 1 }}>
+                    <AppText
+                      role="body"
+                      {...(lateAt === null ? {} : { style: { color: theme.colors.warning } })}
+                    >
+                      {liveLine.kind === 'ended'
+                        ? t('tripday.live.ended')
+                        : liveLine.kind === 'endedLimit'
+                          ? t('tripday.live.endedTimeLimit')
+                          : liveLine.kind === 'notShared'
+                            ? t('tripday.live.notShared')
+                            : lateAt !== null
+                              ? t('tripday.live.late', {
                                   campus: trip.campus.code,
                                   time: formatTime(lateAt),
-                                })}
-                  </AppText>
+                                })
+                              : (staleText ?? t('tripday.live'))}
+                    </AppText>
+                    {lateAt === null || staleText === null ? null : (
+                      <AppText role="caption">{staleText}</AppText>
+                    )}
+                  </View>
                 </View>
               ) : null}
             </View>

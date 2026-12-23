@@ -313,12 +313,13 @@ describe('TripDayRoute for a booked passenger', () => {
       expect(screen.queryByText('On the way · live')).not.toBeOnTheScreen();
     });
 
-    it('keeps "Running late" over the last position line when the signal is old', async () => {
+    it('shows "Running late" and how old the signal is', async () => {
       underWay();
       mockCar = { ...liveTimes('07:41', '08:36'), line: { kind: 'stale', elapsedMs: 50_000 } };
       await renderWithI18n(<TripDayRoute />);
       expect(await screen.findByText('Running late · at CST about 08:36')).toBeOnTheScreen();
-      expect(screen.queryByText(/Last position/)).not.toBeOnTheScreen();
+      // and the old signal still shows: the time may be long out of date
+      expect(screen.getByText('Last position 50 s ago')).toBeOnTheScreen();
     });
 
     it('is not late at the promised minute, and no time shows before Start trip', async () => {
