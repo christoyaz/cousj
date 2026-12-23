@@ -22,12 +22,18 @@ const campus = (n: number, over: Record<string, unknown>) => ({
   ...over,
 });
 
-// The server's order (sort, then code) is not the alphabetical one, so a sort by the page would show.
+// The server's order (sort, then code) is not the alphabetical one, and the closed, empty campus comes first, so a sort by the page would show.
 const CAMPUSES = [
   campus(1, {
     code: 'CST',
     name: 'Science and Technology Campus',
     short_name: 'CST Mar Roukoz',
+    active: false,
+  }),
+  campus(2, {
+    code: 'CFDSS',
+    name: 'Law and Social Sciences Campus',
+    short_name: 'Abed Huvelin',
     geofence: {
       type: 'Polygon',
       coordinates: [
@@ -44,12 +50,6 @@ const CAMPUSES = [
     active_series: 3,
     open_pins: 2,
     active_gates: 4,
-  }),
-  campus(2, {
-    code: 'CFDSS',
-    name: 'Law and Social Sciences Campus',
-    short_name: 'Abed Huvelin',
-    active: false,
   }),
 ];
 
