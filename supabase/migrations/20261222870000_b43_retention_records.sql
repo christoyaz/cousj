@@ -30,9 +30,11 @@ declare
   v_rows integer := 0;
   v_n integer;
 begin
-  -- A closed report waits while its trip has an open contest.
+  -- A closed report waits while its trip has an open contest, and while its held chat still exists: the chat step
+  -- dates a held thread from its reports' closed_at, so with none left it would keep the thread for good.
   delete from public.reports as r
   where r.status in ('actioned', 'dismissed') and r.closed_at <= v_cutoff
+    and not exists (select 1 from public.conversations as c where c.id = r.conversation_id and c.legal_hold)
     and not exists (select 1 from public.disputes as d
       where d.status = 'open'
         and (d.trip_id = r.trip_id or d.booking_id = r.booking_id
@@ -45,7 +47,10 @@ begin
   where a.action <> 'lift'
     and least(
       case a.action when 'suspend' then a.ends_at when 'ban' then null else a.created_at end,
-      l.created_at) <= v_cutoff;
+      l.created_at) <= v_cutoff
+    -- A sanction a report still open names (a reopened one) is part of that case.
+    and not exists (select 1 from public.reports as r
+      where r.status in ('open', 'in_review', 'escalated') and r.id = any (a.report_ids));
   -- moderation_actions is append-only except for the retention job (private.forbid_update_delete).
   perform set_config('cousj.retention_job', 'on', true);
   delete from public.moderation_actions as a where a.id = any (v_due) or a.lifts_action_id = any (v_due);
@@ -67,15 +72,19 @@ begin
   -- A withdrawn contest has no resolved_at; its last change dates it. A contest waits while a report on its trip is open.
   delete from public.disputes as d
   where d.status <> 'open' and coalesce(d.resolved_at, d.updated_at) <= v_cutoff
+    -- The trip's other open contest lists this one.
+    and not exists (select 1 from public.disputes as o where o.trip_id = d.trip_id and o.status = 'open')
     and not exists (select 1 from public.reports as r
       where r.status in ('open', 'in_review', 'escalated')
         and (r.trip_id = d.trip_id
           or r.booking_id in (select b.id from public.bookings as b where b.trip_id = d.trip_id)));
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
-  -- A mark a contest row still names stays with it (disputes.reliability_event_id is ON DELETE RESTRICT).
+  -- A mark a contest row still names stays with it (disputes.reliability_event_id is ON DELETE RESTRICT), and an open
+  -- contest needs every mark of its trip: a conflicting no-show names only one of its two.
   delete from public.reliability_events as e
   where e.created_at <= v_cutoff
-    and not exists (select 1 from public.disputes as d where d.reliability_event_id = e.id)
+    and not exists (select 1 from public.disputes as d
+      where d.reliability_event_id = e.id or (d.status = 'open' and d.trip_id = e.trip_id))
     and not exists (select 1 from public.reports as r
       where r.status in ('open', 'in_review', 'escalated')
         and (r.trip_id = e.trip_id
