@@ -259,4 +259,34 @@ describe('GatesPanel', () => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Main gate' })),
     );
   });
+
+  it('does not carry an open edit over another admin’s change that came with its own close', async () => {
+    const { sent } = failingReread(
+      ok({ ...gate, locality: 'Theirs', active: false, updated_at: LATER }),
+    );
+    await press('Edit Main gate');
+    await type('Gate name', 'North gate');
+    await press('Close Main gate');
+    await confirm('Close gate');
+    await screen.findByRole('button', { name: 'Open Main gate' });
+    await press('Save gate');
+    await confirm('Save gate');
+    await waitFor(() => expect(sent('admin_upsert_place')).toHaveLength(1));
+    // The old version, so the server refuses and nothing of theirs is put back.
+    expect(sent('admin_upsert_place')[0]?.args).toMatchObject({ p_expected_updated_at: AT });
+  });
+
+  it('draws no table from a write alone when the gates were never read', async () => {
+    const { client } = fakeClient(
+      asStaff(['admin'], (call) =>
+        call.name === 'admin_list_places' ? refusal('unavailable') : ok(gate),
+      ),
+    );
+    renderPage(client, [{ path: '/', element: <GatesPanel campusId={CAMPUS} /> }], '/');
+    await fillNewGate();
+    await press('Save gate');
+    await confirm('Save gate');
+    await screen.findByText('The gate was saved.');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
 });

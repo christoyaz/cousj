@@ -31,6 +31,9 @@ type Action = { kind: 'save'; fields: PlaceFields } | { kind: 'active'; gate: Pl
 /** The form: a new gate (null), or one being edited as it was when the edit began. */
 type Editing = { gate: PlaceRow | null; draft: GateDraft };
 
+const sameFields = (a: PlaceRow, b: PlaceRow) =>
+  JSON.stringify(gateOf(a)) === JSON.stringify(gateOf(b));
+
 export function GatesPanel({ campusId }: { campusId: string }) {
   const { t } = useTranslation();
   const client = useConsoleClient();
@@ -77,16 +80,21 @@ export function GatesPanel({ campusId }: { campusId: string }) {
     onSuccess: async (row, { target }) => {
       setAction(null);
       if (target.kind === 'save') setEditing(null);
-      // Our own close or open moved the version of a gate being edited: the edit follows it.
-      else if (editing?.gate?.id === row.id) setEditing({ ...editing, gate: row });
+      // Our own close or open moved the version of a gate being edited: the edit follows it, unless the answer also
+      // carries someone else's change to its fields (that call names no version), when its save must be refused.
+      else if (editing?.gate?.id === row.id && sameFields(editing.gate, row)) {
+        setEditing({ ...editing, gate: row });
+      }
       setNotice('saved');
       // The answer is the stored gate: it stands even if the read that follows fails.
       await queryClient.cancelQueries({ queryKey });
-      queryClient.setQueryData<PlaceRow[]>(queryKey, (rows = []) =>
-        rows.some((other) => other.id === row.id)
+      queryClient.setQueryData<PlaceRow[]>(queryKey, (rows) => {
+        // Never read: one answer is not the list.
+        if (rows === undefined) return rows;
+        return rows.some((other) => other.id === row.id)
           ? rows.map((other) => (other.id === row.id ? row : other))
-          : [...rows, row],
-      );
+          : [...rows, row];
+      });
       void queryClient.invalidateQueries({ queryKey });
       // The campus list counts its open gates.
       void queryClient.invalidateQueries({ queryKey: ['campuses'] });
