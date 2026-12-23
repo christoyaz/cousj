@@ -254,6 +254,11 @@ describe('AppBottomSheet with a screen reader on (05 Â§4.9: the list is the mapâ
     );
     // The index the sheet is given, not one snap: the library drops a snap made before its layout.
     expect(lastSheet(draw).index).toBe(2);
+    // A new sheet, full from its first draw: the library also drops an index changed before it has mounted.
+    const full = draw.mock.contexts.at(-1) as object;
+    const drawnByIt = draw.mock.contexts.filter((context) => context === full);
+    expect(drawnByIt).toHaveLength(draw.mock.contexts.length - draw.mock.contexts.indexOf(full));
+    expect(draw.mock.contexts.indexOf(full)).toBeGreaterThan(0);
     expect(onIndexChange).toHaveBeenLastCalledWith(2, expect.any(Number));
     expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
     expect(announce).not.toHaveBeenCalled();
