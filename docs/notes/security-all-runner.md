@@ -1,0 +1,42 @@
+# security-all-runner
+
+B50 part 1: `pnpm security:all` (the reviewer kit of design 08 §25.7, local tools only) and the first rows of the
+known-issues register.
+
+The runner runs each tool, keeps its output in `security/reports/<date>/` and writes a summary with the commit and the
+date. It passes only when every check ran and passed. It refuses a Docker on another machine, asks the Supabase CLI
+for the local database only, and turns that CLI's usage reporting off.
+
+As built, against design 09 §4.14: Trivy is not in the run yet (not pinned in `tools/ci/versions.json`), and
+native-guard is left to CI. The run's `README.md` lists everything it does not cover.
+
+The register's five rows are the low findings of the audit of Thu 17 Dec 2026 that are still open, each re-checked on
+the code on Wed 23 Dec 2026, and one risk design 08 §23 already accepts.
+
+## CHANGELOG
+
+### Added
+
+- B50: `pnpm security:all` runs the local security tools and writes a dated reports pack; the known-issues register
+  holds the open low findings.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                                  |
+| --------------- | ---- | -------------------------------------------------------------------------------------------------------------- |
+| Wed 23 Dec 2026 | B50  | Cloud thread (Claude Sonnet): the security:all runner and the known-issues register; Sonnet checked the audit. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                  | Recorded in full                         |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Wed 23 Dec 2026 | B50 | Decided by Claude (technical): `security:all` counts a check that could not run as a failure of the whole run, so a report never reads as passed with a tool missing. It runs on the repository and the local stack only; ZAP and testssl come with the staging scan job. | design 09 §4.14; `tools/security/all.ts` |
+
+## steps-status
+
+```yaml
+steps:
+  B50:
+    status: in-progress
+    notes: 'part 1: pnpm security:all and the known-issues register'
+```
