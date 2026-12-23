@@ -11,7 +11,7 @@ set local search_path = "$user", public, extensions;
 create function pg_temp.c(p_n integer) returns uuid
 language sql immutable as $$ select ('a3500000-0000-4000-8000-00000000000' || p_n)::uuid $$;
 create function pg_temp.left_() returns text
-language sql stable as $$
+language sql volatile as $$
   select coalesce(string_agg(right(c.id::text, 1), ',' order by c.id), 'none') from public.conversations as c
   where c.id in (pg_temp.c(1), pg_temp.c(2), pg_temp.c(3))
 $$;
