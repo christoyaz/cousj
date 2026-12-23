@@ -7,7 +7,7 @@ A weekly security scan of the console, the API and the staging host's TLS.
 ### Added
 
 - B50: the weekly `web-scan` workflow: ZAP on a local stack in the runner, and testssl with ZAP's listening scan on
-  staging, both off the schedule until switched on.
+  staging. Both are off the schedule until switched on; the staging job is off altogether until then.
 
 ## AI-USAGE
 

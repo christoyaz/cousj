@@ -3,9 +3,9 @@
 // ZAP's baseline (it only listens) on its console. The targets are constants: no argument, variable or file can point a
 // scan elsewhere (design 08 §25). The repository is public, so only counts and grades are printed and nothing is kept:
 // to read a finding, run the scan by hand with the report folder open.
-// Usage: node tools/security/web-scan.ts local|staging   (local needs `supabase start` and Docker)
+// Usage: node tools/security/web-scan.ts local|staging   (local needs `pnpm dev:up`, the demo data and Docker)
 import { spawnSync } from 'node:child_process';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -155,20 +155,58 @@ export function testsslArgs(options: { image: string; work: string; host: string
 }
 
 /**
- * A two-hour token of the local stack for a signed-in caller who is no member. The anonymous caller may run one
- * function only, so the API description and the attacks need it.
+ * A demo persona's token from the local stack, by the app's own sign-in (PKCE through Keycloak). The anonymous caller
+ * may run one function only, so the API description and the attacks need a member.
  */
-export function memberToken(jwtSecret: string, now: Date): string {
-  const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const issued = Math.floor(now.getTime() / 1000);
-  const signed = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({
-    role: 'authenticated',
-    aud: 'authenticated',
-    sub: randomUUID(),
-    iat: issued,
-    exp: issued + 7200,
-  })}`;
-  return `${signed}.${createHmac('sha256', jwtSecret).update(signed).digest('base64url')}`;
+export async function signIn(
+  get: typeof fetch,
+  who: {
+    apiUrl: string;
+    publishableKey: string;
+    scopes: string;
+    username: string;
+    password: string;
+  },
+): Promise<string> {
+  const verifier = randomBytes(56).toString('hex');
+  const query = new URLSearchParams({
+    provider: 'keycloak',
+    redirect_to: 'cousj-dev://auth/callback',
+    scopes: who.scopes,
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 's256',
+  });
+  const jar: string[] = [];
+  const next = async (url: string, init: RequestInit = {}): Promise<Response> => {
+    const response = await get(url, { ...init, redirect: 'manual' });
+    jar.push(...response.headers.getSetCookie().map((line) => line.split(';')[0] ?? ''));
+    return response;
+  };
+  const location = (response: Response): string =>
+    response.headers.get('location') ?? fail('the sign-in stopped');
+  const start = await next(`${who.apiUrl}/auth/v1/authorize?${query.toString()}`);
+  const page = await next(location(start));
+  const action =
+    /<form[^>]*id="kc-form-login"[^>]*action="([^"]+)"/.exec(await page.text())?.[1] ??
+    fail('no login form');
+  const login = await next(action.replaceAll('&amp;', '&'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: jar.join('; ') },
+    body: new URLSearchParams({
+      username: who.username,
+      password: who.password,
+      credentialId: '',
+    }).toString(),
+  });
+  const back = await next(location(login));
+  const code = new URL(location(back)).searchParams.get('code') ?? fail('no code');
+  const session = await get(`${who.apiUrl}/auth/v1/token?grant_type=pkce`, {
+    method: 'POST',
+    headers: { apikey: who.publishableKey, 'content-type': 'application/json' },
+    body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+  });
+  const { access_token: token } = (await session.json()) as { access_token?: string };
+  return token ?? fail('no token');
 }
 
 /**
@@ -302,7 +340,7 @@ async function main(argv: string[]): Promise<void> {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
       });
-      if (status.status !== 0) fail('start the local stack first (supabase start)');
+      if (status.status !== 0) fail('start the local stack first (pnpm dev:up)');
       const stack = localStack(status.stdout);
       const built = spawnSync('pnpm', ['console:build'], {
         cwd: repoRoot,
@@ -330,9 +368,20 @@ async function main(argv: string[]): Promise<void> {
         await new Promise((resolve) => setTimeout(resolve, 1000));
       await baseline(LOCAL_CONSOLE);
       await scan('api scan', async () => {
-        const jwtSecret = /^JWT_SECRET="?([^"\n]+)"?$/m.exec(status.stdout)?.[1] ?? '';
-        if (jwtSecret === '') fail('the local stack gave no token secret');
-        const token = memberToken(jwtSecret, new Date());
+        const realm = await import('../keycloak/realm.ts');
+        const source = readFileSync(
+          join(repoRoot, 'apps/mobile/src/features/auth/sign-in.ts'),
+          'utf8',
+        );
+        const token = await signIn(fetch, {
+          apiUrl: stack.apiUrl,
+          publishableKey: stack.publishableKey,
+          scopes:
+            /export const SIGN_IN_SCOPES = '([^']+)'/.exec(source)?.[1] ??
+            fail('the app names no scopes'),
+          username: 'karim.haddad',
+          password: realm.PERSONA_PASSWORD,
+        });
         const response = await fetch(`http://${LOCAL_API}/rest/v1/`, {
           headers: { apikey: stack.publishableKey, authorization: `Bearer ${token}` },
         });

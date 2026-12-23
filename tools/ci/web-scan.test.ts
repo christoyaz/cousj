@@ -38,6 +38,12 @@ describe('the weekly web scan', () => {
     );
   });
 
+  it('gives the local scan the whole stack and the demo members to sign in as', () => {
+    const scripts = workflow.jobs['local']?.steps.map((s) => s.run ?? '').join('\n') ?? '';
+    expect(scripts).toContain('pnpm dev:up');
+    expect(scripts).toContain('pnpm demo:reset --target local');
+  });
+
   it('uploads nothing and writes no address: the script picks the targets', () => {
     expect(text).not.toContain('upload-artifact');
     expect(text).not.toMatch(/duckdns/);

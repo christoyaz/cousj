@@ -8,7 +8,7 @@ import { repoRoot } from '../checks/lib/repo.ts';
 import {
   LOCAL_CONSOLE,
   answers,
-  memberToken,
+  signIn,
   STAGING_CONSOLE,
   STAGING_TLS_HOSTS,
   failures,
@@ -129,20 +129,47 @@ describe('the scanners', () => {
       expect(() => localSpec(JSON.stringify({ swagger: '2.0', paths }))).toThrow(/web-scan/);
   });
 
-  it('calls the API as a signed-in caller of the local stack, so its functions are listed and reached', () => {
-    const [head, body, signature] = memberToken('secret', new Date('2026-12-23T00:00:00Z')).split(
-      '.',
-    );
-    expect(JSON.parse(Buffer.from(head ?? '', 'base64url').toString())).toEqual({
-      alg: 'HS256',
-      typ: 'JWT',
+  it('signs a demo persona in through Keycloak, as the app does, so member functions are reached', async () => {
+    const seen: { url: string; init: RequestInit | undefined }[] = [];
+    const redirect = (location: string): Response =>
+      new Response(null, { status: 302, headers: { location, 'set-cookie': 'S=1; Path=/' } });
+    const replies = [
+      redirect('http://idp.example.test/auth?x=1'),
+      new Response('<form id="kc-form-login" action="http://idp.example.test/login?a=1&amp;b=2">'),
+      redirect('http://api.example.test/auth/v1/callback?code=k'),
+      redirect('cousj-dev://auth/callback?code=c0de'),
+      new Response(JSON.stringify({ access_token: 'a.b.c' })),
+    ];
+    const get: typeof fetch = (url, init) => {
+      const asked = url instanceof URL ? url.href : typeof url === 'string' ? url : url.url;
+      seen.push({ url: asked, init });
+      return Promise.resolve(replies.shift() ?? new Response('', { status: 500 }));
+    };
+    const token = await signIn(get, {
+      apiUrl: 'http://127.0.0.1:54321',
+      publishableKey: 'k',
+      scopes: 'openid profile email',
+      username: 'karim.haddad',
+      password: 'pw',
     });
-    expect(JSON.parse(Buffer.from(body ?? '', 'base64url').toString())).toMatchObject({
-      role: 'authenticated',
-      aud: 'authenticated',
-      exp: Date.parse('2026-12-23T02:00:00Z') / 1000,
-    });
-    expect(signature).toMatch(/^[\w-]{43}$/);
+    expect(token).toBe('a.b.c');
+    expect(seen[0]?.url).toContain('/auth/v1/authorize?provider=keycloak');
+    expect(seen[2]?.url).toBe('http://idp.example.test/login?a=1&b=2');
+    expect(seen[2]?.init?.headers).toMatchObject({ cookie: 'S=1' });
+    expect(seen[4]?.url).toBe('http://127.0.0.1:54321/auth/v1/token?grant_type=pkce');
+    expect(seen[4]?.init?.body).toContain('c0de');
+  });
+
+  it('fails a sign-in that gives no token, rather than scanning as a stranger', async () => {
+    await expect(
+      signIn(reply(500), {
+        apiUrl: 'http://127.0.0.1:54321',
+        publishableKey: 'k',
+        scopes: 'openid',
+        username: 'u',
+        password: 'p',
+      }),
+    ).rejects.toThrow(/web-scan/);
   });
 
   it('asks nothing of add-on servers, so the pinned image is what runs', () => {
