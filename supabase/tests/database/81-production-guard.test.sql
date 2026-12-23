@@ -2,7 +2,7 @@
 -- demo data, and each demo deployment setting, is named. Fictitious rows only; everything rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(15);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.rules() returns text
@@ -54,6 +54,22 @@ update auth.identities set provider = 'keycloak' where provider_id = 'guard-one'
 select is(pg_temp.rules(), 'keycloak_identity:1', 'T-SEED-10: a Keycloak identity is refused');
 rollback to s;
 
+-- A sign-in that has not had its first token has no identity_links row yet: the tenant claim names it.
+update auth.identities set identity_data = identity_data || '{"custom_claims":{"tid":"11111111-1111-4111-8111-111111111111"}}'
+  where provider_id = 'guard-one';
+select is(pg_temp.rules(), 'demo_tenant:1', 'T-SEED-13: a demo tenant claim is refused before any link exists');
+rollback to s;
+
+-- preflight.sh asks before deploy.sh writes the database settings, so it asks about the data only.
+select set_config('app.env', 'staging', true);
+select set_config('app.auth_allowed_tids', '11111111-1111-4111-8111-111111111111', true);
+select is((select count(*) from private.production_guard(false)), 0::bigint,
+  'T-SEED-14: without the settings, stale deployment settings are not judged');
+update public.profiles set is_demo = true where id = '5f230000-0000-4000-8000-000000000001';
+select is((select string_agg(g.rule, ' ') from private.production_guard(false) as g), 'demo_profile',
+  'T-SEED-15: the data rules still are');
+rollback to s;
+
 select set_config('app.env', 'staging', true);
 select is(pg_temp.rules(), 'app_env:1', 'T-SEED-11: a database that does not say it is production is refused');
 select set_config('app.env', 'production', true);
@@ -65,9 +81,9 @@ select set_config('app.env', 'production', true);
 select is(pg_temp.rules(), 'timing_profile:1', 'T-SEED-12: the demo timing profile is refused');
 rollback to s;
 
-select ok(not has_function_privilege('authenticated', 'private.production_guard()', 'execute'),
+select ok(not has_function_privilege('authenticated', 'private.production_guard(boolean)', 'execute'),
   'a member cannot run the guard');
-select ok(not has_function_privilege('anon', 'private.production_guard()', 'execute'), 'nor can anon');
+select ok(not has_function_privilege('anon', 'private.production_guard(boolean)', 'execute'), 'nor can anon');
 
 select * from finish();
 rollback;
