@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { decodePolyline } from '../../../lib/polyline';
 import { formatTime } from '../../../lib/time';
 import { RouteMap, type LatLng } from '../../../map';
+import { passengerDayChips } from '../day-chips';
 import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
@@ -108,6 +109,15 @@ export function PassengerDayScreen({
   const departure = toCampus
     ? latLng(trip.stops.find((s) => s.kind === 'origin')?.point)
     : undefined;
+  const chips = useMemo(
+    () =>
+      passengerDayChips(trip, {
+        rider: (name, time) => t('map.chip.rider', { name, time }),
+        you: (time) => t('map.chip.you', { time }),
+        campusBy: (time) => t('map.chip.campusBy', { code: trip.campus.code, time }),
+      }),
+    [trip, t],
+  );
   const driver = trip.driver;
   const name = driver === null ? '' : `${driver.firstName} ${driver.lastName}`;
   const over = TRIP_OVER[trip.status];
@@ -148,6 +158,7 @@ export function PassengerDayScreen({
           {...(departure === undefined ? {} : { departure })}
           {...(myStop === undefined ? {} : { myStop })}
           {...(carAt === undefined ? {} : { car: carAt })}
+          chips={chips}
           campus={{ at: campusAt, code: trip.campus.code, shortName: trip.campus.shortName }}
           attributionBottom={sheetHeight}
           testID="tripday.map"

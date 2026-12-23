@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { decodePolyline } from '../../../lib/polyline';
 import { formatTime } from '../../../lib/time';
 import { RouteMap, type LatLng } from '../../../map';
+import { driverDayChips } from '../day-chips';
 import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
@@ -134,26 +135,12 @@ function TripDayView({
       const at = pointOf(trip, s.seq);
       return at === undefined ? [] : [{ at, n: index + 1 }];
     });
-  // The time chips (07 §5.3): each passenger stop's time, and "CST by 07:55" at the campus on the way there.
-  const chips = [
-    ...trip.stops.flatMap((s) => {
-      const at = pointOf(trip, s.seq);
-      return (s.kind === 'pickup' || s.kind === 'dropoff') && at !== undefined && s.etaAt !== null
-        ? [{ at, text: formatTime(new Date(s.etaAt)) }]
-        : [];
-    }),
-    ...(campusAt !== undefined && trip.direction === 'to_campus' && trip.latestArrivalAt !== null
-      ? [
-          {
-            at: campusAt,
-            text: t('map.chip.campusBy', {
-              code: trip.campus.code,
-              time: formatTime(new Date(trip.latestArrivalAt)),
-            }),
-          },
-        ]
-      : []),
-  ];
+  // The time chips (07 §5.3): each passenger stop's time with the rider's short name, and the campus's time.
+  const chips = driverDayChips(trip, {
+    rider: (name, time) => t('map.chip.rider', { name, time }),
+    you: (time) => t('map.chip.you', { time }),
+    campusBy: (time) => t('map.chip.campusBy', { code: trip.campus.code, time }),
+  });
   const campus = trip.campus.shortName;
   const time = (stop: DayStop) => (stop.at === null ? null : formatTime(stop.at));
   const campusTime = day.campus === null ? null : time(day.campus);
