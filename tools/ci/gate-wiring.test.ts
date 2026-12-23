@@ -85,6 +85,8 @@ const PINNED: [path: string, name: string, body: string][] = [
   ['package.json', 'console:build', 'pnpm --filter @cousj/console build'],
   // B18b part 3c: the db job runs `pnpm e2e:console` (Playwright and axe behind Caddy, 09 §5.2).
   ['package.json', 'e2e:console', 'node tools/e2e-console.ts'],
+  // B46: the db job loads the demo seed before the console's seeded spec.
+  ['package.json', 'demo:reset', 'node tools/seed/demo-reset.ts'],
   ['package.json', 'db:reset', 'supabase db reset'],
   ['package.json', 'db:test', 'supabase test db'],
   [
