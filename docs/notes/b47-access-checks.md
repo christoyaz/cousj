@@ -1,0 +1,21 @@
+# b47-access-checks
+
+Two access checks tightened after a review of who may read and do what.
+
+## CHANGELOG
+
+### Security
+
+- B47: two access checks tightened (a driver's reads of trip stops; who may decide a contest).
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                                            |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------ |
+| Thu 24 Dec 2026 | B47  | Cloud thread (Claude Sonnet, Sonnet and Opus reviewers): access review of tables, grants and RPCs; two checks tightened. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B47 | Decided by Claude (security; it only tightens). (1) 02 DM-7 and §6.4.3: once a seat is no longer driven to (stop removed, or the trip past `in_progress`), the driver reads no stop of a member a block separates them from, and no route line that still runs through it. A running trip keeps every live stop, since 08 §6.6 cancels only "shared future bookings". (2) 06 R-11: a moderator does not decide a contest that involves a staff member; an admin does. |
