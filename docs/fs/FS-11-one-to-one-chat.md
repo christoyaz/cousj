@@ -19,7 +19,8 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- A conversation exists: it is opened automatically when a seat is booked, one per booking, between driver and passenger. There is no chat before acceptance.
+- Sending needs an active member; a suspended member can still read.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +28,17 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Main flow (chats tab and M42; `apps/mobile/src/features/chat/`):
+
+1. The list shows the conversations, open ones first, with the last message and unread count.
+2. The thread loads in pages; the member sends text or a quick reply (`send_message`). The message carries a client id so a retry does not duplicate it.
+3. A sent message raises `message.new` for the other side. Opening the thread marks it read (`mark_conversation_read`).
+
+Alternative flows:
+
+- Read-only: after the read-only time, or when the pair is blocked or moderated; a banner says so.
+- Booking cancelled: read-only two hours later at most.
+- Report the other member from the thread's menu, optionally blocking them (FS-15).
 
 <!-- /hand:flows -->
 
@@ -35,7 +46,19 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Value and `app_settings` key |
+| --- | --- |
+| Text length | `chat.max_chars` = 1000 (capped at 1000) |
+| Messages per conversation per minute | `chat.max_per_minute` = 30 |
+| Messages per member per Beirut day | 300 (fixed in code) |
+| Read-only | trip window end + `chat.read_only_after_trip` = 168 h |
+| After a cancelled booking | at most cancel time + `chat.read_only_after_cancel` = 2 h |
+| Hidden | trip window end + `chat.purge_after_trip` = 30 days |
+| Refused words | `moderation.denylist`, empty by default |
+
+Quick replies for the driver: at pickup, 5 or 10 minutes late, on my way, cannot find you. The passenger also has "boarded".
+
+After `purge_after` a conversation is no longer listed or readable, but no job deletes its rows.
 
 <!-- /hand:rules -->
 
@@ -43,7 +66,12 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+```mermaid
+stateDiagram-v2
+  [*] --> open: seat booked
+  open --> read_only: time passed, cancelled, blocked or moderated
+  read_only --> hidden: purge date passed
+```
 
 <!-- /hand:states -->
 
@@ -59,6 +87,14 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `not_found` | not a member of the conversation, or past its purge date |
+| `invalid_state` (`read_only`) | sending to a closed conversation |
+| `invalid_input` (`one_of`, `required`, `max_length`, `role`, `community_rules`, `range`) | bad message or page |
+| `rate_limited` | per-minute or daily limit |
+| `account_inactive` | caller may not read or send |
+
+Sources: `supabase/migrations/20261216016000_b35_conversations.sql` to `20261216020000_b35_community_rules.sql`, `20261219130001_b35_purged_thread_reads.sql`; tests `supabase/tests/database/34-conversations.test.sql`, `36-send-message.test.sql`, `37-chat-reads.test.sql`.
 
 <!-- /hand:errors -->
