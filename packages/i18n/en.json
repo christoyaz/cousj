@@ -1398,6 +1398,7 @@
   "trips.empty": "No trips in the next 7 days.",
   "map.attribution": "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
   "map.attribution.a11yHint": "Opens the map data licence in your browser",
+  "map.chip.by": "by {{time}}",
   "map.chip.campusBy": "{{code}} by {{time}}",
   "map.controls.fitRoute.a11y": "Show the whole route",
   "map.controls.myLocation.a11y": "My location",

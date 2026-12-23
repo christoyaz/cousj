@@ -204,7 +204,15 @@ export function RouteMap({
     () => (requestAreas.length === 0 ? null : areaBadgeFeatures(requestAreas)),
     [requestAreas],
   );
-  const chipData = useMemo(() => chipFeatures(chips ?? []), [chips]);
+  // The screen's chips, then one for each request area: its label is the time (07 §6.4, S0-104).
+  const chipData = useMemo(
+    () =>
+      chipFeatures([
+        ...(chips ?? []),
+        ...requestAreas.map((area) => ({ at: area.centre, text: area.label, badge: true })),
+      ]),
+    [chips, requestAreas],
+  );
   const chipStyle = useMemo(() => timeChipLayer(theme.map, fontScale), [theme.map, fontScale]);
   const labelStyle = useMemo(() => campusChipLayer(theme.map, fontScale), [theme.map, fontScale]);
   const carStyle = useMemo(() => carLayerStyle(theme.map), [theme.map]);
@@ -277,7 +285,7 @@ export function RouteMap({
           {areaLayersOf('cousj-area-badges', areaStyles)}
         </GeoJSONSource>
       )}
-      {chips === undefined ? null : (
+      {chips === undefined && requestAreas.length === 0 ? null : (
         <GeoJSONSource id="cousj-chips" data={chipData}>
           <Layer {...(chipStyle as unknown as LayerProps)} id={CHIP_LAYER_ID} />
         </GeoJSONSource>

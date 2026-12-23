@@ -24,6 +24,8 @@ export interface MapChip {
   at: LatLng;
   /** The app's own words and times, never a coordinate. */
   text: string;
+  /** It names a request pin, whose badge is wider than a stop's marker (S0-104). */
+  badge?: boolean;
 }
 
 export function chipFeatures(chips: readonly MapChip[]) {
@@ -33,7 +35,7 @@ export function chipFeatures(chips: readonly MapChip[]) {
       .filter((chip) => chip.text.trim() !== '')
       .map((chip) => ({
         type: 'Feature' as const,
-        properties: { text: chip.text },
+        properties: { text: chip.text, ...(chip.badge === true ? { badge: true } : {}) },
         geometry: { type: 'Point' as const, coordinates: [chip.at.lng, chip.at.lat] },
       })),
   };
@@ -45,7 +47,7 @@ function chipLayer(
   field: string,
   font: string,
   anchors: readonly string[],
-  offset: number,
+  offset: number | readonly unknown[],
 ) {
   const scale = Math.min(textScale, MAX_TEXT_SCALE);
   return {
@@ -75,7 +77,8 @@ export function timeChipLayer(colors: MapColors, textScale: number) {
     'text',
     'Noto Sans Bold',
     ['left', 'right', 'bottom', 'top'],
-    1.4,
+    // In ems: past a stop's marker, or further past a request pin's badge.
+    ['case', ['has', 'badge'], 2.1, 1.4],
   );
   // A time is always drawn, over another if it must be (07 §6.4).
   const layout = { ...layer.layout, 'text-allow-overlap': true, 'icon-allow-overlap': true };
