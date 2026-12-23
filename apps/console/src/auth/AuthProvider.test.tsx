@@ -435,6 +435,36 @@ describe('AuthProvider.endLocal (06 §4.4)', () => {
     expect(latest.startedAt).toBeNull();
   });
 
+  it('clears again when the sign-out settles: data cached while it was pending is gone', async () => {
+    const queryClient = new QueryClient();
+    const { auth } = setup(
+      {
+        admin_whoami: OK(whoamiAnswer()),
+        admin_session_start: OK({ started_at: '2026-12-17T08:00:00Z' }),
+      },
+      queryClient,
+    );
+    await act(async () => {
+      await latest.startStaffSession();
+    });
+    let settle: () => void = () => undefined;
+    auth.signOut.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        settle = resolve;
+      }) as never,
+    );
+    await act(async () => {
+      void latest.endLocal();
+      await Promise.resolve();
+    });
+    queryClient.setQueryData(['member'], { name: 'refetched while waiting' });
+    await act(async () => {
+      settle();
+      await Promise.resolve();
+    });
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
+  });
+
   it('still clears everything when the sign-out call fails', async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(['staff-only'], 1);
