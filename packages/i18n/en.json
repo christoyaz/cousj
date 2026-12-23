@@ -645,6 +645,7 @@
   "live.resume.text": "You're not sharing your position",
   "live.service.body": "Until you arrive (2 hours at most). Tap to open the trip.",
   "live.service.title": "Sharing your location with your passengers",
+  "offline.needsNetwork": "This needs an internet connection.",
   "person.actions.block": "Block",
   "person.actions.report": "Report",
   "person.drivesThisTrip": "Drives this trip every {{days}}",

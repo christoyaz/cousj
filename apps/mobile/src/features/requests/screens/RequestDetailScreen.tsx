@@ -30,6 +30,8 @@ import { withAlpha } from '../../../ui/colour';
 import { RIPPLE } from '../../../ui/state';
 import { MemberName } from '../components/parts';
 import type { InviteToQuote, RequestDetail, RequestToQuote } from '../types';
+import { useConnection } from '../../../lib/connection';
+import { OfflineReason } from '../../connection';
 
 /** A request on my trip before its insert quote is in, or after it was refused. */
 export type QuotePending = { status: 'loading' } | { status: 'error'; error: AppError };
@@ -108,6 +110,7 @@ export function RequestDetailScreen({
 }: RequestDetailScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const [confirming, setConfirming] = useState(false);
   // The sheet closes when the accept it sent has its answer (busy goes from 'accept' to nothing).
   const [sent, setSent] = useState(busy);
@@ -306,19 +309,20 @@ export function RequestDetailScreen({
             </View>
           )}
         </ScrollView>
+        <OfflineReason />
         <ActionBar
           start={{
             label: t('request.actions.decline'),
             onPress: onDecline,
             loading: busy === 'decline',
-            disabled: busy === 'accept',
+            disabled: busy === 'accept' || offline,
           }}
           primary={{
             label: t('request.actions.accept'),
             icon: 'accept',
             onPress: accept,
             loading: busy === 'accept',
-            disabled: busy === 'decline' || pending !== undefined,
+            disabled: busy === 'decline' || pending !== undefined || offline,
           }}
         />
       </View>
