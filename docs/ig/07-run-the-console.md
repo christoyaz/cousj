@@ -74,17 +74,17 @@ Two things to know before you try it:
 
 No script keeps the Caddy-served console running for you to browse: the test removes it when it ends (NOT BUILT; a person who wants to click through the production headers needs a staging host, deployment guide chapter 07).
 
-## 7.5 Signing in: not finished
+## 7.5 Signing in on the local stack
 
-Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin_whoami()` decides between the console, `/no-access` and `/mfa`. `/login`, `/auth/callback` and `/no-access` are built. **`/mfa` is not** (NOT BUILT): it shows "Page not found". The session lives in memory only (`consoleAuthStorage`); only the PKCE verifier uses `sessionStorage`. Without a sign-in, the staff pages cannot load their data and show whatever their error state is (UNVERIFIED: no one ran them signed out).
+Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin_whoami()` decides between the console, `/no-access` and `/mfa`. The session lives in memory only (`consoleAuthStorage`); only the PKCE verifier uses `sessionStorage`, so reloading the page means signing in again.
 
-What is already prepared on the database side:
+1. Load the demo data: `pnpm demo:reset --target local` (chapter 05).
+2. Sign in with one of the two **staff** accounts, both fictitious (`supabase/seed/demo.json`): `lina.fares@demo.usj.test`, a **moderator**, or `joseph.chahine@demo.usj.test`, an **administrator**. Their password in the local Keycloak realm is the one all demo personas share, `cousj-demo`, which works only against your own stack (`tools/keycloak/realm.ts`).
+3. On `/mfa`, the first sign-in shows a QR code and a key. Add it to an authenticator app and type the 6-digit code. Later sign-ins ask only for the code. Staff calls need this second factor (design 06 §4.5); the local stack has TOTP on (`[auth.mfa.totp]` in `supabase/config.toml`).
 
-- The demo data gives two **staff** accounts, both fictitious (`supabase/seed/demo.json`, `packages/test-fixtures/personas.json`): `lina.fares@demo.usj.test`, a **moderator**, and `joseph.chahine@demo.usj.test`, an **administrator**. They exist only after `pnpm demo:reset --target local` (chapter 05). Their password in the local Keycloak realm is the one all demo personas share, `cousj-demo`, which is fictitious and works only against your own stack (`tools/keycloak/realm.ts`).
-- **MFA.** Staff calls need a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`; a missing setting counts as on (design 06 §4.5). The enrolment page is NOT BUILT and authenticator codes are off locally (`[auth.mfa.totp]`), so a local staff member could not pass it today.
-- **The redirect allow-list.** Design 06 §4.1 says the local stack's allow-list must gain `http://localhost:5173/auth/callback` and `http://localhost:8088/auth/callback`. `supabase/config.toml`'s `additional_redirect_urls` holds only `https://127.0.0.1:3000` and the app's `cousj-dev://auth/callback` today, so the sign-in page's return address is not accepted locally and the browser does not come back to the console (UNVERIFIED by a run). It is a change to the sign-in configuration and belongs to step B19.
+The sign-in comes back only to `http://localhost:5173/auth/callback` (`pnpm console:dev`) and `http://localhost:8088/auth/callback` (the Caddy-served build), which `supabase/config.toml` lists. A stack that was already running must be restarted to read a changed `config.toml`.
 
-When the rest of the sign-in lands, this section is rewritten with the real steps; until then, treat the console as something you can build, serve and test, not something you can use.
+The automated version of these steps is `pnpm e2e:console -- --config playwright.stack.config.ts`, after step 1: it signs in as the moderator with a computed code and checks the Overview's counts (`apps/console/e2e-stack`).
 
 ## 7.6 Check it
 

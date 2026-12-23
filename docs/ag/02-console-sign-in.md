@@ -6,11 +6,8 @@
 
 ## Not built yet
 
-- The second-factor (MFA) page: the address `/mfa` shows "Page not found" (`router.tsx`). A member without staff access is sent to `/no-access`, which says why (not staff, or access paused while the account is restricted) and offers **Sign out**. With the second factor required (the default), a staff member is sent to `/mfa`, so **nobody can get into the console this way**.
 - A **Sign out** button, your name in the top bar, and the automatic sign-out after inactivity or after a working day.
 - A check that keeps a signed-out visitor off the pages. The pages open, but the server refuses their data.
-- Enrolling an authenticator app. On the local stack, authenticator codes are also switched off (`[auth.mfa.totp]` in `supabase/config.toml`), so the MFA rule below could not be met there yet.
-- On the local stack, the console's return address is not in the sign-in's allow-list (`supabase/config.toml`), so the sign-in cannot come back to the console there.
 
 ## What the server already requires
 
