@@ -2,7 +2,9 @@
 # install: Profile shows Elie's name, and Maya's trips and chats are not there (the seed gives Elie none).
 # On the test login server Sign out also opens Keycloak's logout page (the build names it); it is confirmed if it
 # shows. Without it Keycloak keeps Maya's session, the sign-in form does not come and the flow fails.
-# State it needs: `pnpm demo:reset --target local`.
+# State it needs: `pnpm demo:reset --target local`, and a clean Chrome (no persona signed in). It ends the same way:
+# Elie signs out at the end, from the app and Keycloak's logout page. A run that fails midway leaves a session behind
+# (clear Chrome's data before the next run).
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
 appId: app.cousj.dev
 tags:
@@ -75,3 +77,28 @@ tags:
       id: 'chats.empty'
     timeout: 30000
 - takeScreenshot: auth-03-chats
+# Elie signs out too, so that no session is left.
+- tapOn: 'Profile.*'
+- scrollUntilVisible:
+    element:
+      id: 'profile-sign-out'
+- tapOn:
+    id: 'profile-sign-out'
+- extendedWaitUntil:
+    visible: 'Sign out of CoUSJ\?'
+    timeout: 15000
+- tapOn:
+    id: 'sign-out-sheet-confirm'
+- extendedWaitUntil:
+    visible: 'Do you want to log out\?'
+    timeout: 20000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Do you want to log out\?'
+    commands:
+      - tapOn: 'Logout'
+- extendedWaitUntil:
+    visible:
+      id: 'welcome.signIn'
+    timeout: 60000
