@@ -16,7 +16,7 @@ export interface Call {
 }
 
 /** One ordinary note that looks like code to a rule set; every free-text argument is tried with it. */
-const NOTE = "I'll wait 5 min; select the blue car -- it's mine, and/or call out my name.";
+export const NOTE = "I'll wait 5 min; select the blue car -- it's mine, and/or call out my name.";
 
 const UUID = '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f';
 const app = {

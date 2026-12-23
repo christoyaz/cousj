@@ -6,7 +6,16 @@ import { execFileSync } from 'node:child_process';
 import { request } from 'node:http';
 import { createClient, getMyAccountState } from '@cousj/api-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ATTACK, CALLS, EXPORT_TOKEN, FAKE_TOKEN, PIN_LAT, PIN_LNG, type Call } from './corpus.ts';
+import {
+  ATTACK,
+  CALLS,
+  EXPORT_TOKEN,
+  FAKE_TOKEN,
+  NOTE,
+  PIN_LAT,
+  PIN_LNG,
+  type Call,
+} from './corpus.ts';
 
 const COMPOSE = ['compose', '-f', 'infra/waf/docker-compose.waf.yml', '--profile', 'waf'];
 const ROOT = new URL('../..', import.meta.url).pathname;
@@ -159,19 +168,6 @@ describe('blocking mode', () => {
     });
   });
 
-  it('writes no query string to its log, even for a request it matches (PT-LOG-01)', async () => {
-    const query = `code=fictitious-sign-in-code&q=${encodeURIComponent("' OR '1'='1' UNION SELECT")}`;
-    const answer = await send({
-      name: 'attack on the callback',
-      host: 'api',
-      method: 'GET',
-      path: `/auth/v1/callback?${query}`,
-    });
-    expect(answer.status).toBe(403);
-    expect(matchedRules()).toContain('942100');
-    expect(docker(['logs', 'waf'])).not.toContain('code=fictitious-sign-in-code');
-  });
-
   it('still sees an injection in an argument that has an exclusion', async () => {
     const answer = await send({
       name: 'injection in a chat message',
@@ -184,7 +180,7 @@ describe('blocking mode', () => {
     expect(answer.status).toBe(403);
   });
 
-  it('refuses a JSON body above 64 KiB with 413', async () => {
+  it('refuses a JSON body above 64 KiB itself, with the block answer', async () => {
     const big = await send({
       name: 'oversized',
       host: 'api',
@@ -194,6 +190,72 @@ describe('blocking mode', () => {
       body: JSON.stringify({ p_body: 'a'.repeat(66_000) }),
     });
     expect(big.status).toBe(413);
+    // The edge has its own cap, with an empty body: this answer must be the WAF's.
+    expect(JSON.parse(big.body)).toMatchObject({ code: 'edge_blocked' });
+  });
+
+  it('answers a body it cannot parse with the block answer too', async () => {
+    const bad = await send({
+      name: 'broken JSON',
+      host: 'api',
+      method: 'POST',
+      path: '/rest/v1/rpc/send_message',
+      headers: { 'content-type': 'application/json' },
+      body: '{"p_body":',
+    });
+    expect(bad.status).toBe(400);
+    expect(JSON.parse(bad.body)).toMatchObject({ code: 'edge_blocked' });
+  });
+
+  // The ordinary note that needs an exclusion is still refused anywhere the exclusion does not name.
+  it.each([
+    ['another argument', '/rest/v1/rpc/send_message', 'p_other'],
+    ['another function', '/rest/v1/rpc/echo', 'p_body'],
+  ])('keeps each exclusion narrow: %s', async (_what, path, argument) => {
+    const answer = await send({
+      name: 'note elsewhere',
+      host: 'api',
+      method: 'POST',
+      path,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ [argument]: NOTE }),
+    });
+    expect(answer.status).toBe(403);
+  });
+});
+
+describe('what the log of a matched request holds (PT-LOG-01)', () => {
+  beforeAll(() => {
+    up('On');
+  });
+
+  const injection = "' OR '1'='1' UNION SELECT";
+  const log = () => docker(['logs', '--no-log-prefix', 'waf']);
+
+  it('writes no header, body or query string, and masks the client address', async () => {
+    const answer = await send({
+      name: 'attack with secrets around it',
+      host: 'api',
+      method: 'POST',
+      // A raw quote in the query must not end the redaction early.
+      path: `/auth/v1/callback?next="&code=fictitious-sign-in-code&q=${encodeURIComponent(injection)}`,
+      headers: { authorization: `Bearer ${FAKE_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'fictitious-body-secret' }),
+    });
+    expect(answer.status).toBe(403);
+    expect(matchedRules()).toContain('942100');
+    for (const secret of [FAKE_TOKEN, 'fictitious-sign-in-code', 'fictitious-body-secret']) {
+      expect(log()).not.toContain(secret);
+    }
+    expect(log()).toContain('"client_ip":"masked"');
+    expect(log()).not.toMatch(/\[client \\?"\d/);
+  });
+
+  it('logs the support ID the block answer gives', async () => {
+    const answer = await send(ATTACK);
+    const block = JSON.parse(answer.body) as { support_id: string };
+    expect(block.support_id).toMatch(/^[A-Za-z0-9-]{8,64}$/);
+    expect(log()).toContain(`"id":"${block.support_id}"`);
   });
 });
 
