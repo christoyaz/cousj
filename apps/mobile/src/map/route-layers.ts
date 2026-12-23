@@ -66,6 +66,8 @@ export interface TripCampus {
   at: LatLng;
   /** `campuses.code`. */
   code: string;
+  /** `campuses.short_name`, written by the pin when given. */
+  shortName?: string;
 }
 
 interface Collection<G, P> {
@@ -118,10 +120,14 @@ export function routePartsFeatures(
   };
 }
 
-export function campusFeatures(campus: TripCampus): Collection<PointGeometry, { code: string }> {
+export function campusFeatures(
+  campus: TripCampus,
+): Collection<PointGeometry, { code: string; name?: string }> {
+  const { code, shortName: name } = campus;
+  const properties = name === undefined ? { code } : { code, name };
   return {
     type: 'FeatureCollection',
-    features: [{ type: 'Feature', properties: { code: campus.code }, geometry: point(campus.at) }],
+    features: [{ type: 'Feature', properties, geometry: point(campus.at) }],
   };
 }
 

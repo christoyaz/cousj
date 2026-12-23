@@ -134,6 +134,26 @@ function TripDayView({
       const at = pointOf(trip, s.seq);
       return at === undefined ? [] : [{ at, n: index + 1 }];
     });
+  // The time chips (07 §5.3): each passenger stop's time, and "CST by 07:55" at the campus on the way there.
+  const chips = [
+    ...trip.stops.flatMap((s) => {
+      const at = pointOf(trip, s.seq);
+      return (s.kind === 'pickup' || s.kind === 'dropoff') && at !== undefined && s.etaAt !== null
+        ? [{ at, text: formatTime(new Date(s.etaAt)) }]
+        : [];
+    }),
+    ...(campusAt !== undefined && trip.direction === 'to_campus' && trip.latestArrivalAt !== null
+      ? [
+          {
+            at: campusAt,
+            text: t('map.chip.campusBy', {
+              code: trip.campus.code,
+              time: formatTime(new Date(trip.latestArrivalAt)),
+            }),
+          },
+        ]
+      : []),
+  ];
   const campus = trip.campus.shortName;
   const time = (stop: DayStop) => (stop.at === null ? null : formatTime(stop.at));
   const campusTime = day.campus === null ? null : time(day.campus);
@@ -198,6 +218,7 @@ function TripDayView({
           route={route}
           {...(departure === undefined ? {} : { departure })}
           stops={stops}
+          chips={chips}
           campus={{ at: campusAt, code: trip.campus.code }}
           attributionBottom={sheetHeight}
           testID="tripday.map"

@@ -46,6 +46,7 @@ describe('the marker set', () => {
       'mk-stop-you-2',
       'mk-stop-you-3',
       'mk-stop-you-4',
+      'mk-chip',
     ]);
     expect([...SCALES]).toEqual([1, 2, 3]);
     expect(markerFiles().map((f) => f.path)).toEqual(
@@ -77,6 +78,11 @@ describe('the marker set', () => {
       expect(hex(at(image, centre - 6 * 3, centre))).toBe(tokenColour('color.map.chip'));
       expect(hex(at(image, centre + 2, centre))).toBe(tokenColour(token));
     }
+  });
+
+  it('draws the chip the map stretches round a text: a white pill with the shadow margin', () => {
+    expect(file('mk-chip.png')).toMatchObject({ width: 112, height: 36 });
+    expect(hex(at(file('mk-chip.png'), 56, 18))).toBe(tokenColour('color.map.chip'));
   });
 
   it('draws each number differently', () => {

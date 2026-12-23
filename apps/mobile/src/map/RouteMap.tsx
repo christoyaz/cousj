@@ -33,6 +33,14 @@ import {
   type AreaLayerId,
   type PinArea,
 } from './pin-areas';
+import {
+  CAMPUS_LABEL_LAYER_ID,
+  CHIP_LAYER_ID,
+  campusChipLayer,
+  chipFeatures,
+  timeChipLayer,
+  type MapChip,
+} from './chip-layers';
 import { CAR_LAYER_ID, carFeatures, carLayerStyle, type LiveCar } from './car-layers';
 import type { MapLocationPorts } from './map-location';
 import type { MapUrls } from './map-style';
@@ -89,6 +97,8 @@ export interface RouteMapProps {
    * Pass a memoized object: a new one each render rebuilds the source.
    */
   car?: LiveCar;
+  /** Time chips by the points they name (07 §5.3). Pass a memoized array. Left out, none is drawn. */
+  chips?: readonly MapChip[];
   /** The trip's one campus. */
   campus: TripCampus;
   padding?: ViewPadding;
@@ -156,6 +166,7 @@ export function RouteMap({
   requestAreas = NO_AREAS,
   onSelectArea,
   car,
+  chips,
   campus,
   padding,
   attributionBottom,
@@ -193,6 +204,9 @@ export function RouteMap({
     () => (requestAreas.length === 0 ? null : areaBadgeFeatures(requestAreas)),
     [requestAreas],
   );
+  const chipData = useMemo(() => chipFeatures(chips ?? []), [chips]);
+  const chipStyle = useMemo(() => timeChipLayer(theme.map, fontScale), [theme.map, fontScale]);
+  const labelStyle = useMemo(() => campusChipLayer(theme.map, fontScale), [theme.map, fontScale]);
   const carStyle = useMemo(() => carLayerStyle(theme.map), [theme.map]);
   const carData = useMemo(() => carFeatures(car), [car]);
   const onPressArea = (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
@@ -250,6 +264,9 @@ export function RouteMap({
         </GeoJSONSource>
       )}
       <GeoJSONSource id="cousj-campus" data={campusData}>
+        {campus.shortName === undefined ? null : (
+          <Layer {...(labelStyle as unknown as LayerProps)} id={CAMPUS_LABEL_LAYER_ID} />
+        )}
         {layersOf('cousj-campus', styles)}
       </GeoJSONSource>
       <GeoJSONSource id="cousj-markers" data={markerData}>
@@ -258,6 +275,11 @@ export function RouteMap({
       {badgeData === null ? null : (
         <GeoJSONSource id="cousj-area-badges" data={badgeData} onPress={onPressArea}>
           {areaLayersOf('cousj-area-badges', areaStyles)}
+        </GeoJSONSource>
+      )}
+      {chips === undefined ? null : (
+        <GeoJSONSource id="cousj-chips" data={chipData}>
+          <Layer {...(chipStyle as unknown as LayerProps)} id={CHIP_LAYER_ID} />
         </GeoJSONSource>
       )}
       {car === undefined ? null : (

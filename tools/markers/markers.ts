@@ -25,6 +25,7 @@ export const MARKER_IDS = [
   'mk-campus-block',
   ...STOP_NUMBERS.map((i) => `mk-stop-${String(i) as `${typeof i}`}` as const),
   ...STOP_NUMBERS.map((i) => `mk-stop-you-${String(i) as `${typeof i}`}` as const),
+  'mk-chip',
 ] as const;
 export type MarkerId = (typeof MARKER_IDS)[number];
 export const SCALES = [1, 2, 3] as const;
@@ -46,6 +47,8 @@ const STOP = { diameter: 22, ring: 2.5, token: 'color.map.pinDriver' };
 const MY_STOP = { diameter: 24, ring: 3, token: 'color.map.pinMine' };
 /** MDI's digits are 10 of 24 units high; at 21 dp they stand as tall as a bold 12 sp capital. */
 const DIGIT_SIZE = 21;
+/** The chip the map stretches round a text (07 §6.4): a 24 dp high white pill, wide enough to stretch little. */
+const CHIP = { width: 100, height: 24, radius: 10 };
 
 // MDI 7.4.47, 24 x 24 viewBox
 const MDI = {
@@ -89,6 +92,9 @@ export function markerSize(id: MarkerId): { width: number; height: number } {
     return { width: side, height: side };
   }
   if (id === 'mk-campus-block') return { width: TEAR_W, height: TEAR_H };
+  if (id === 'mk-chip') {
+    return { width: CHIP.width + 2 * MARGIN, height: CHIP.height + 2 * MARGIN };
+  }
   if (id.startsWith('mk-stop-')) {
     const side = (id.startsWith('mk-stop-you-') ? MY_STOP : STOP).diameter + 2 * MARGIN;
     return { width: side, height: side };
@@ -145,6 +151,14 @@ export function markerSvg(id: MarkerId): string {
       return teardrop(tokenColour('color.map.pinCampus'), MDI.school, 17);
     case 'mk-campus-block':
       return svg(width, height, `<rect width="${n(width)}" height="${n(height)}" fill="none"/>`);
+    case 'mk-chip':
+      return svg(
+        width,
+        height,
+        `<defs>${SHADOW_FILTER(width, height)}</defs>` +
+          `<rect x="${n(MARGIN)}" y="${n(MARGIN)}" width="${n(CHIP.width)}" height="${n(CHIP.height)}" rx="${n(CHIP.radius)}" ` +
+          `fill="${tokenColour('color.map.chip')}" filter="url(#shadow)"/>`,
+      );
     default:
       return stopCircle(id.startsWith('mk-stop-you-'), Number(id.slice(-1)) as keyof typeof DIGITS);
   }

@@ -7,6 +7,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../test/render';
 import type { MapLocationPorts } from '../map-location';
 import type { MapUrls } from '../map-style';
+import { CHIP_IMAGE } from '../chip-layers';
 import { MARKER_IMAGES } from '../marker-images';
 import { MARKER_IMAGE, ROUTE_LAYER_IDS, routeLayerStyles } from '../route-layers';
 import { RouteMap } from '../RouteMap';
@@ -99,6 +100,23 @@ describe('RouteMap', () => {
     }
   });
 
+  it('writes the campus name and the time chips only when it is given them (07 §6.4)', async () => {
+    await renderWithI18n(
+      <RouteMap
+        urls={URLS}
+        locationPorts={NEVER_ASKED}
+        route={[KASLIK, CST]}
+        chips={[{ at: KASLIK, text: '07:41' }]}
+        campus={{ at: CST, code: 'CST', shortName: 'CST Mar Roukoz' }}
+      />,
+    );
+    expect(layers()).toEqual(expect.arrayContaining(['cousj-campus-labels', 'cousj-chips']));
+    expect(data('cousj-campus').features.map((f) => f.properties)).toEqual([
+      { code: 'CST', name: 'CST Mar Roukoz' },
+    ]);
+    expect(data('cousj-chips').features.map((f) => f.properties)).toEqual([{ text: '07:41' }]);
+  });
+
   it('draws a route cut in pieces as one line per piece (JD1)', async () => {
     const parts = [
       [KASLIK, ZOUK],
@@ -135,6 +153,7 @@ describe('RouteMap', () => {
         MARKER_IMAGE.mine,
         MARKER_IMAGE.campus,
         MARKER_IMAGE.campusBlock,
+        CHIP_IMAGE,
         ...[1, 2, 3, 4].flatMap((n) => [MARKER_IMAGE.stop(n, false), MARKER_IMAGE.stop(n, true)]),
       ].sort(),
     );

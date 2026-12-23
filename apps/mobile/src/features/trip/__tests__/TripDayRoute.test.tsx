@@ -88,11 +88,13 @@ jest.mock('../useTripTopic', () => ({
   },
 }));
 const mockMapStops = jest.fn<undefined, [number]>();
+const mockMapChips = jest.fn<undefined, [string[]]>();
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    RouteMap: ({ stops }: { stops: unknown[] }) => {
+    RouteMap: ({ stops, chips }: { stops: unknown[]; chips: { text: string }[] }) => {
       mockMapStops(stops.length);
+      mockMapChips(chips.map((chip) => chip.text));
       return <View testID="route-map" />;
     },
   };
@@ -285,6 +287,16 @@ describe('TripDayRoute', () => {
     await renderWithI18n(<TripDayRoute />);
     await screen.findByTestId('route-map');
     expect(mockMapStops).toHaveBeenLastCalledWith(2);
+  });
+
+  it('names the times on the map: each stop, and the campus by the promise (07 §5.3)', async () => {
+    serve();
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('route-map');
+    const texts = mockMapChips.mock.lastCall?.[0] ?? [];
+    expect(texts.length).toBeGreaterThanOrEqual(2);
+    expect(texts.at(-1)).toMatch(/^CST by \d\d:\d\d$/);
+    for (const text of texts.slice(0, -1)) expect(text).toMatch(/^\d\d:\d\d$/);
   });
 
   it('a started trip offers Navigate, which opens M37, and Arrived from the departure time', async () => {

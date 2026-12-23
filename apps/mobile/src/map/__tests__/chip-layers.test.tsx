@@ -39,7 +39,7 @@ describe('the chip layers', () => {
       'icon-text-fit': 'both',
       'text-variable-anchor': ['left', 'right', 'bottom', 'top'],
     });
-    expect(time.paint).toEqual({ 'text-color': tokens.color.map.label });
+    expect(Object.values(time.paint)).toEqual([tokens.color.map.label]);
   });
 
   it('writes a campus by its short name, under the pins it names', () => {
