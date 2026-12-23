@@ -243,4 +243,87 @@ describe('CalendarPage', () => {
     );
     expect(await screen.findByText('Deleted Armenian Christmas.')).toBeTruthy();
   });
+
+  it('locks the fields while the dry run is out, and names the day and campus before saving', async () => {
+    const { client, calls } = fakeClient(asStaff(['admin'], answer));
+    let letGo = () => undefined as void;
+    const slow = {
+      rpc: (name: string, args?: unknown) => ({
+        abortSignal: async (signal: AbortSignal) => {
+          const call = client.rpc(name as never, args as never).abortSignal(signal);
+          if (name === 'admin_upsert_holiday') {
+            await new Promise<void>((resolve) => (letGo = resolve));
+          }
+          return call;
+        },
+      }),
+    } as unknown as typeof client;
+    renderPage(slow, [{ path: '/calendar', element: <CalendarPage /> }], '/calendar');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
+    type('Date', '2027-02-09');
+    type('Name', 'Saint Maron');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(screen.getByLabelText('Date').matches(':disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Cancel' }).matches(':disabled')).toBe(true);
+    letGo();
+    expect(await screen.findByText('Tue 9 Feb 2027, All campuses')).toBeTruthy();
+  });
+
+  it('can save again after opening a form while the list is being read again', async () => {
+    let hold = false;
+    const { client, calls } = fakeClient(asStaff(['admin'], answer));
+    const slow = {
+      rpc: (name: string, args?: unknown) => ({
+        abortSignal: (signal: AbortSignal) => {
+          if (hold && name === 'admin_list_holidays') return new Promise(() => undefined);
+          return client.rpc(name as never, args as never).abortSignal(signal);
+        },
+      }),
+    } as unknown as typeof client;
+    renderPage(slow, [{ path: '/calendar', element: <CalendarPage /> }], '/calendar');
+    const add = async (name: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
+      type('Date', '2027-02-09');
+      type('Name', name);
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+      await screen.findByRole('checkbox', { name: 'Also cancel the booked trips' });
+      type(/^Reason/, REASON);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    };
+    await screen.findByRole('heading', { name: 'January 2027' });
+    hold = true;
+    await add('First day');
+    await waitFor(() => expect(writes(calls)).toHaveLength(2));
+    await add('Second day');
+    await waitFor(() => expect(writes(calls)).toHaveLength(4));
+  });
+
+  it('asks for the typed word again after the box is unticked and ticked', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
+    type('Date', '2027-02-09');
+    type('Name', 'Campus closed');
+    type('Kind', 'closure');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const box = await screen.findByRole('checkbox', { name: 'Also cancel the booked trips' });
+    type(/^Reason/, REASON);
+    type('Type CANCEL DAY to confirm', 'CANCEL DAY');
+    fireEvent.click(box);
+    fireEvent.click(box);
+    expect(screen.getByRole('button', { name: 'Save' }).matches(':disabled')).toBe(true);
+  });
+
+  it('saves an unchanged row only to cancel its booked trips', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Armenian Christmas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const box = await screen.findByRole('checkbox', { name: 'Also cancel the booked trips' });
+    type(/^Reason/, REASON);
+    expect(screen.getByText('Nothing has changed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' }).matches(':disabled')).toBe(true);
+    fireEvent.click(box);
+    type('Type CANCEL DAY to confirm', 'CANCEL DAY');
+    expect(screen.getByRole('button', { name: 'Save' }).matches(':disabled')).toBe(false);
+  });
 });

@@ -110,82 +110,85 @@ function Fields({
           if (complete && !pending) onReview();
         }}
       >
-        <label className="grid gap-1 text-sm font-medium">
-          {t('console.calendar.form.date')}
-          <Input
-            type="date"
-            value={draft.localDate}
-            min={today}
-            disabled={started}
-            onChange={(event) => set({ localDate: event.target.value })}
-          />
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          {t('console.calendar.form.campus')}
-          <select
-            className={SELECT}
-            value={draft.campusId}
-            disabled={started}
-            onChange={(event) => set({ campusId: event.target.value })}
-          >
-            <option value="">{t('console.campus.all')}</option>
-            {campuses.map((campus) => (
-              <option key={campus.id} value={campus.id}>
-                {campus.shortName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          {t('console.calendar.form.name')}
-          <Input
-            value={draft.name}
-            maxLength={120}
-            autoComplete="off"
-            onChange={(event) => set({ name: event.target.value })}
-          />
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          {t('console.calendar.form.kind')}
-          <select
-            className={SELECT}
-            value={draft.kind}
-            onChange={(event) => set({ kind: event.target.value })}
-          >
-            {KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {t(`console.calendar.kind.${kind}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-h-12 items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            checked={draft.confirmed}
-            onChange={(event) => set({ confirmed: event.target.checked })}
-          />
-          {t('console.calendar.form.confirmed')}
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          {t('console.calendar.form.source')}
-          <Input
-            type="url"
-            value={draft.sourceUrl}
-            maxLength={500}
-            autoComplete="off"
-            onChange={(event) => set({ sourceUrl: event.target.value })}
-          />
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          {t('console.calendar.form.note')}
-          <Textarea
-            value={draft.note}
-            maxLength={300}
-            autoComplete="off"
-            onChange={(event) => set({ note: event.target.value })}
-          />
-        </label>
+        {/* Locked while the dry run is out: the answer must be about what the form shows. */}
+        <fieldset className="grid gap-4" disabled={pending}>
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.calendar.form.date')}
+            <Input
+              type="date"
+              value={draft.localDate}
+              min={today}
+              disabled={started}
+              onChange={(event) => set({ localDate: event.target.value })}
+            />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.calendar.form.campus')}
+            <select
+              className={SELECT}
+              value={draft.campusId}
+              disabled={started}
+              onChange={(event) => set({ campusId: event.target.value })}
+            >
+              <option value="">{t('console.campus.all')}</option>
+              {campuses.map((campus) => (
+                <option key={campus.id} value={campus.id}>
+                  {campus.shortName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.calendar.form.name')}
+            <Input
+              value={draft.name}
+              maxLength={120}
+              autoComplete="off"
+              onChange={(event) => set({ name: event.target.value })}
+            />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.calendar.form.kind')}
+            <select
+              className={SELECT}
+              value={draft.kind}
+              onChange={(event) => set({ kind: event.target.value })}
+            >
+              {KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {t(`console.calendar.kind.${kind}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-h-12 items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={draft.confirmed}
+              onChange={(event) => set({ confirmed: event.target.checked })}
+            />
+            {t('console.calendar.form.confirmed')}
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.calendar.form.source')}
+            <Input
+              type="url"
+              value={draft.sourceUrl}
+              maxLength={500}
+              autoComplete="off"
+              onChange={(event) => set({ sourceUrl: event.target.value })}
+            />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.calendar.form.note')}
+            <Textarea
+              value={draft.note}
+              maxLength={300}
+              autoComplete="off"
+              onChange={(event) => set({ note: event.target.value })}
+            />
+          </label>
+        </fieldset>
         {refusal}
         <div className="flex justify-end gap-2">
           <DialogClose asChild>

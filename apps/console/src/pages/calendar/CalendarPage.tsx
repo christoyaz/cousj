@@ -51,11 +51,22 @@ const codeOf = (error: unknown): string =>
       ? error.code
       : 'unknown';
 
+/** A calendar date, not an instant: read as UTC and written as UTC, so no time zone moves it. */
+function formatDay(date: string, language: string, options: Intl.DateTimeFormatOptions): string {
+  // Without the comma en-GB puts after a long form's weekday.
+  return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+    ...options,
+    timeZone: 'UTC',
+  })
+    .format(new Date(`${date}T00:00:00Z`))
+    .replace(',', '');
+}
+
 type Editing = { row: HolidayRow | null; draft: Draft };
 type Review = Editing & { counts: HolidaySaved; cancelBooked: boolean };
 
 export function CalendarPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const client = useConsoleClient();
   const queryClient = useQueryClient();
   const admin = useStaff()?.admin === true;
@@ -117,11 +128,15 @@ export function CalendarPage() {
       if (answer.error !== null) throw new CallFailed(answer.error.code);
       return answer.data;
     },
-    onSuccess: async (saved) => {
+    onSuccess: (saved) => {
       setDone(t('console.calendar.saved', { name: saved.name }));
       setReview(null);
       setEditing(null);
-      await queryClient.invalidateQueries({ queryKey: ['holidays'] });
+      // Not awaited, and released here, not per call: opening a form resets the mutation while the list is read again.
+      void queryClient.invalidateQueries({ queryKey: ['holidays'] });
+    },
+    onSettled: () => {
+      inFlight.current = false;
     },
   });
 
@@ -135,10 +150,13 @@ export function CalendarPage() {
       if (answer.error !== null) throw new CallFailed(answer.error.code);
       return row;
     },
-    onSuccess: async (row) => {
+    onSuccess: (row) => {
       setDone(t('console.calendar.deleted', { name: row.name }));
       setRemoving(null);
-      await queryClient.invalidateQueries({ queryKey: ['holidays'] });
+      void queryClient.invalidateQueries({ queryKey: ['holidays'] });
+    },
+    onSettled: () => {
+      inFlight.current = false;
     },
   });
 
@@ -148,11 +166,22 @@ export function CalendarPage() {
     setDone(null);
     setEditing({ row, draft: draftOf(row) });
   };
-  const release = () => {
-    inFlight.current = false;
-  };
   const refusal = (error: unknown) =>
     error === null ? null : <ErrorMessage code={codeOf(error)} reference={reference} />;
+
+  // An existing row with nothing changed is saved only to cancel the booked trips of its day.
+  const unchanged =
+    review !== null &&
+    review.row !== null &&
+    Object.keys(fieldsOf(review.draft, review.row)).length === 1 &&
+    !review.cancelBooked;
+  const reviewed =
+    review === null
+      ? ''
+      : `${formatDay(review.draft.localDate, i18n.language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${
+          campuses.find((campus) => campus.id === review.draft.campusId)?.shortName ??
+          t('console.campus.all')
+        }`;
 
   const year = academicYearStart(today);
   const months = new Map<string, HolidayRow[]>();
@@ -229,9 +258,11 @@ export function CalendarPage() {
         confirmLabel={t('console.calendar.confirm.save')}
         confirmWord={review?.cancelBooked === true ? CANCEL_WORD : undefined}
         pending={save.isPending}
+        blocked={unchanged}
         consequence={
           review === null ? null : (
             <div className="grid gap-2">
+              <p className="font-medium">{reviewed}</p>
               <p>
                 {t('console.calendar.confirm.counts', {
                   trips: review.counts.existing_occurrences,
@@ -245,6 +276,10 @@ export function CalendarPage() {
                     ? t('console.calendar.confirm.ask')
                     : t('console.calendar.confirm.textOnly')}
               </p>
+              {!review.cancelBooked && review.row === null && review.draft.kind !== 'closure' ? (
+                <p>{t('console.calendar.confirm.drivesOnHolidays')}</p>
+              ) : null}
+              {unchanged ? <p>{t('console.calendar.confirm.unchanged')}</p> : null}
               <label className="flex min-h-12 items-center gap-2">
                 <input
                   type="checkbox"
@@ -260,7 +295,7 @@ export function CalendarPage() {
         onConfirm={(result) => {
           if (inFlight.current || review === null) return;
           inFlight.current = true;
-          save.mutate({ target: review, result }, { onSettled: release });
+          save.mutate({ target: review, result });
         }}
       />
       <ReasonDialog
@@ -280,7 +315,7 @@ export function CalendarPage() {
         onConfirm={(result) => {
           if (inFlight.current || removing === null) return;
           inFlight.current = true;
-          remove.mutate({ row: removing, result }, { onSettled: release });
+          remove.mutate({ row: removing, result });
         }}
       />
     </div>
@@ -303,12 +338,8 @@ function Month({
   onDelete: (row: HolidayRow) => void;
 }) {
   const { t, i18n } = useTranslation();
-  // A calendar date, not an instant: read as UTC and written as UTC, so no time zone moves it.
   const format = (date: string, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-GB' : i18n.language, {
-      ...options,
-      timeZone: 'UTC',
-    }).format(new Date(`${date}T00:00:00Z`));
+    formatDay(date, i18n.language, options);
   const title = format(`${month}-01`, { month: 'long', year: 'numeric' });
   return (
     <section className="grid gap-2">

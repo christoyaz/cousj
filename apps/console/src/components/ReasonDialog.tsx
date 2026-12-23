@@ -35,6 +35,8 @@ export interface ReasonDialogProps {
   confirmWord?: string;
   /** True while the mutation runs: Confirm is disabled (06 §5.5). */
   pending?: boolean;
+  /** True when there is nothing to do yet: Confirm is disabled. */
+  blocked?: boolean;
 }
 
 export function ReasonDialog({ open, onOpenChange, ...props }: ReasonDialogProps) {
@@ -65,6 +67,7 @@ function ReasonForm({
   allowUserMessage = false,
   confirmWord,
   pending = false,
+  blocked = false,
   onCloseAutoFocus,
 }: Omit<ReasonDialogProps, 'open' | 'onOpenChange'> & {
   onCloseAutoFocus: (event: Event) => void;
@@ -74,6 +77,12 @@ function ReasonForm({
   const [reason, setReason] = useState('');
   const [userMessage, setUserMessage] = useState('');
   const [typed, setTyped] = useState('');
+  // A word asked for again (a box unticked and ticked) is typed again.
+  const [typedFor, setTypedFor] = useState(confirmWord);
+  if (typedFor !== confirmWord) {
+    setTypedFor(confirmWord);
+    setTyped('');
+  }
   const reasonCount = useId();
   const messageCount = useId();
 
@@ -82,7 +91,7 @@ function ReasonForm({
   const reasonOk = trimmed.length >= REASON_MIN && trimmed.length <= REASON_MAX;
   const messageOk = message.length <= USER_MESSAGE_MAX;
   const wordOk = confirmWord === undefined || typed === confirmWord;
-  const canConfirm = reasonOk && messageOk && wordOk && !pending;
+  const canConfirm = reasonOk && messageOk && wordOk && !pending && !blocked;
 
   return (
     <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
