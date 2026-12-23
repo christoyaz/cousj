@@ -1,0 +1,395 @@
+// C08 Calendar (design 06 §9.8): the holidays and closures of the academic year (from 1 September), grouped by month,
+// narrowed by CampusFilter to one campus's own rows and the all-campus ones (admin_list_holidays; a read). An admin
+// adds, edits and deletes dates that are not past: a dry run counts the trips of the day first, then the reason is
+// given in the console's ReasonDialog, where booked trips are cancelled too only if the box is ticked (ticked for a
+// new closure) and the words CANCEL DAY are typed. useStaff only decides which controls to offer; the server's
+// require_staff and its rules decide every call.
+import {
+  adminDeleteHoliday,
+  adminListCampuses,
+  adminListHolidays,
+  adminPreviewHoliday,
+  adminUpsertHoliday,
+  type HolidayRow,
+  type HolidaySaved,
+} from '@cousj/api-client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useConsoleClient } from '../../api/client-context';
+import { unwrap } from '../../api/read-failure';
+import { useStaff } from '../../auth/useStaff';
+import { CampusFilter } from '../../components/CampusFilter';
+import { ErrorMessage } from '../../components/ErrorMessage';
+import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
+import { Button } from '../../components/ui/Button';
+import { draftOf, fieldsOf, HolidayForm, type Draft } from './HolidayForm';
+
+const CALL_LIMIT_MS = 20_000;
+// Typed before booked trips are cancelled (06 §9.8); the same in every language, as the design writes it.
+const CANCEL_WORD = 'CANCEL DAY';
+
+class CallFailed extends Error {}
+
+/** Today's date in Beirut as YYYY-MM-DD: the server refuses a day before it. */
+const beirutToday = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Beirut' }).format(new Date());
+
+/** The 1 September on or before `today`. */
+function academicYearStart(today: string): string {
+  const year = Number(today.slice(0, 4));
+  return `${String(today.slice(5) >= '09-01' ? year : year - 1)}-09-01`;
+}
+
+const codeOf = (error: unknown): string =>
+  error instanceof CallFailed
+    ? error.message
+    : typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        typeof error.code === 'string'
+      ? error.code
+      : 'unknown';
+
+type Editing = { row: HolidayRow | null; draft: Draft };
+type Review = Editing & { counts: HolidaySaved; cancelBooked: boolean };
+
+export function CalendarPage() {
+  const { t } = useTranslation();
+  const client = useConsoleClient();
+  const queryClient = useQueryClient();
+  const admin = useStaff()?.admin === true;
+  const [campusId, setCampusId] = useState<string | null>(null);
+  const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const [removing, setRemoving] = useState<HolidayRow | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  // True from the click to the answer: a mutation's own pending flag reaches the screen a tick later.
+  const inFlight = useRef(false);
+  const today = beirutToday();
+
+  const query = useQuery({
+    queryKey: ['holidays', campusId],
+    queryFn: async ({ signal }) => unwrap(await adminListHolidays(client, campusId, signal)),
+  });
+  const campusQuery = useQuery({
+    queryKey: ['campuses'],
+    queryFn: async ({ signal }) => unwrap(await adminListCampuses(client, signal)),
+  });
+  const campuses = (campusQuery.data ?? []).map((campus) => ({
+    id: campus.id,
+    shortName: campus.short_name,
+    active: campus.active,
+    sort: campus.sort,
+  }));
+
+  const preview = useMutation({
+    mutationFn: async (input: Editing) => {
+      const answer = await adminPreviewHoliday(
+        client,
+        { holiday: fieldsOf(input.draft, input.row) },
+        AbortSignal.timeout(CALL_LIMIT_MS),
+      );
+      if (answer.error !== null) throw new CallFailed(answer.error.code);
+      return answer.data;
+    },
+    onSuccess: (counts, input) => {
+      setReview({
+        ...input,
+        counts,
+        cancelBooked: input.row === null && input.draft.kind === 'closure',
+      });
+    },
+  });
+
+  const save = useMutation({
+    mutationFn: async ({ target, result }: { target: Review; result: ReasonResult }) => {
+      const answer = await adminUpsertHoliday(
+        client,
+        {
+          holiday: fieldsOf(target.draft, target.row),
+          cancelBooked: target.cancelBooked,
+          reason: result.reason,
+        },
+        AbortSignal.timeout(CALL_LIMIT_MS),
+      );
+      if (answer.error !== null) throw new CallFailed(answer.error.code);
+      return answer.data;
+    },
+    onSuccess: async (saved) => {
+      setDone(t('console.calendar.saved', { name: saved.name }));
+      setReview(null);
+      setEditing(null);
+      await queryClient.invalidateQueries({ queryKey: ['holidays'] });
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: async ({ row, result }: { row: HolidayRow; result: ReasonResult }) => {
+      const answer = await adminDeleteHoliday(
+        client,
+        { holidayId: row.id, reason: result.reason },
+        AbortSignal.timeout(CALL_LIMIT_MS),
+      );
+      if (answer.error !== null) throw new CallFailed(answer.error.code);
+      return row;
+    },
+    onSuccess: async (row) => {
+      setDone(t('console.calendar.deleted', { name: row.name }));
+      setRemoving(null);
+      await queryClient.invalidateQueries({ queryKey: ['holidays'] });
+    },
+  });
+
+  const open = (row: HolidayRow | null) => {
+    preview.reset();
+    save.reset();
+    setDone(null);
+    setEditing({ row, draft: draftOf(row) });
+  };
+  const release = () => {
+    inFlight.current = false;
+  };
+  const refusal = (error: unknown) =>
+    error === null ? null : <ErrorMessage code={codeOf(error)} reference={reference} />;
+
+  const year = academicYearStart(today);
+  const months = new Map<string, HolidayRow[]>();
+  for (const row of query.data ?? []) {
+    if (row.local_date < year) continue;
+    const month = row.local_date.slice(0, 7);
+    months.set(month, [...(months.get(month) ?? []), row]);
+  }
+
+  let body;
+  if (query.data === undefined && query.isError) {
+    body = refusal(query.error);
+  } else if (query.data === undefined) {
+    body = <p role="status">{t('console.calendar.loading')}</p>;
+  } else if (months.size === 0) {
+    body = <p>{t('console.calendar.empty')}</p>;
+  } else {
+    body = [...months].map(([month, rows]) => (
+      <Month
+        key={month}
+        month={month}
+        rows={rows}
+        today={today}
+        admin={admin}
+        onEdit={open}
+        onDelete={(row) => {
+          remove.reset();
+          setDone(null);
+          setRemoving(row);
+        }}
+      />
+    ));
+  }
+
+  return (
+    <div className="grid gap-6">
+      <h1 className="text-2xl font-semibold">{t('console.calendar.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <CampusFilter campuses={campuses} value={campusId} onChange={setCampusId} />
+        {admin ? <Button onClick={() => open(null)}>{t('console.calendar.add')}</Button> : null}
+      </div>
+      {done === null ? null : (
+        <p role="status" className="rounded-md border border-border p-4">
+          {done}
+        </p>
+      )}
+      {body}
+      <HolidayForm
+        open={editing !== null && review === null}
+        onClose={() => setEditing(null)}
+        row={editing?.row ?? null}
+        draft={editing?.draft ?? draftOf(null)}
+        onChange={(draft) => {
+          preview.reset();
+          setEditing((current) => (current === null ? null : { ...current, draft }));
+        }}
+        onReview={() => {
+          if (editing !== null) preview.mutate(editing);
+        }}
+        campuses={campuses}
+        today={today}
+        pending={preview.isPending}
+        refusal={refusal(preview.error)}
+      />
+      <ReasonDialog
+        open={review !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setReview(null);
+            save.reset();
+          }
+        }}
+        title={t('console.calendar.confirm.title', { name: review?.draft.name.trim() ?? '' })}
+        confirmLabel={t('console.calendar.confirm.save')}
+        confirmWord={review?.cancelBooked === true ? CANCEL_WORD : undefined}
+        pending={save.isPending}
+        consequence={
+          review === null ? null : (
+            <div className="grid gap-2">
+              <p>
+                {t('console.calendar.confirm.counts', {
+                  trips: review.counts.existing_occurrences,
+                  passengers: review.counts.booked_passengers,
+                })}
+              </p>
+              <p>
+                {review.cancelBooked
+                  ? t('console.calendar.confirm.cancelAll')
+                  : review.row === null
+                    ? t('console.calendar.confirm.ask')
+                    : t('console.calendar.confirm.textOnly')}
+              </p>
+              <label className="flex min-h-12 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={review.cancelBooked}
+                  onChange={(event) => setReview({ ...review, cancelBooked: event.target.checked })}
+                />
+                {t('console.calendar.confirm.box')}
+              </label>
+              {refusal(save.error)}
+            </div>
+          )
+        }
+        onConfirm={(result) => {
+          if (inFlight.current || review === null) return;
+          inFlight.current = true;
+          save.mutate({ target: review, result }, { onSettled: release });
+        }}
+      />
+      <ReasonDialog
+        open={removing !== null}
+        onOpenChange={(next) => {
+          if (!next) setRemoving(null);
+        }}
+        title={t('console.calendar.delete.title', { name: removing?.name ?? '' })}
+        confirmLabel={t('console.calendar.delete.confirm')}
+        pending={remove.isPending}
+        consequence={
+          <div className="grid gap-2">
+            <p>{t('console.calendar.delete.summary')}</p>
+            {refusal(remove.error)}
+          </div>
+        }
+        onConfirm={(result) => {
+          if (inFlight.current || removing === null) return;
+          inFlight.current = true;
+          remove.mutate({ row: removing, result }, { onSettled: release });
+        }}
+      />
+    </div>
+  );
+}
+
+function Month({
+  month,
+  rows,
+  today,
+  admin,
+  onEdit,
+  onDelete,
+}: {
+  month: string;
+  rows: HolidayRow[];
+  today: string;
+  admin: boolean;
+  onEdit: (row: HolidayRow) => void;
+  onDelete: (row: HolidayRow) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  // A calendar date, not an instant: read as UTC and written as UTC, so no time zone moves it.
+  const format = (date: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-GB' : i18n.language, {
+      ...options,
+      timeZone: 'UTC',
+    }).format(new Date(`${date}T00:00:00Z`));
+  const title = format(`${month}-01`, { month: 'long', year: 'numeric' });
+  return (
+    <section className="grid gap-2">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <table className="w-full max-w-5xl border-collapse text-start">
+        <caption className="sr-only">{title}</caption>
+        <thead>
+          <tr className="border-b border-border">
+            {(['date', 'name', 'kind', 'campus'] as const).map((column) => (
+              <th key={column} scope="col" className="p-2 text-start">
+                {t(`console.calendar.col.${column}`)}
+              </th>
+            ))}
+            {admin ? (
+              <th scope="col" className="p-2 text-start">
+                {t('console.calendar.col.actions')}
+              </th>
+            ) : null}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className="border-b border-border align-top">
+              <td className="p-2">
+                <time dateTime={row.local_date}>
+                  {format(row.local_date, { weekday: 'short', day: 'numeric', month: 'short' })}
+                </time>
+              </td>
+              <th scope="row" className="p-2 text-start font-medium">
+                {row.name}
+                {row.confirmed ? null : (
+                  <span className="ms-2 rounded-md border border-border px-2 text-xs">
+                    {t('console.calendar.unconfirmed')}
+                  </span>
+                )}
+                {row.note === null ? null : (
+                  <p className="text-sm font-normal text-muted-foreground">{row.note}</p>
+                )}
+                {row.source_url === null || !/^https?:\/\//.test(row.source_url) ? null : (
+                  <a
+                    className="block text-sm font-normal text-primary underline"
+                    href={row.source_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t('console.calendar.source')}
+                  </a>
+                )}
+              </th>
+              <td className="p-2">
+                {t(`console.calendar.kind.${row.kind}`, {
+                  defaultValue: t('console.calendar.kind.unknown'),
+                })}
+              </td>
+              <td className="p-2">{row.campus_short_name ?? t('console.campus.all')}</td>
+              {admin ? (
+                <td className="p-2">
+                  {row.local_date < today ? null : (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        aria-label={t('console.calendar.edit', { name: row.name })}
+                        onClick={() => onEdit(row)}
+                      >
+                        {t('console.calendar.editShort')}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        aria-label={t('console.calendar.delete.action', { name: row.name })}
+                        onClick={() => onDelete(row)}
+                      >
+                        {t('console.calendar.delete.confirm')}
+                      </Button>
+                    </div>
+                  )}
+                </td>
+              ) : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
