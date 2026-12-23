@@ -244,6 +244,22 @@ describe('the api site (01 §7.2)', () => {
     for (const proxy of proxies) expect(proxy).toContain('header_up Sb-Forwarded-For {client_ip}');
   });
 
+  it("gives every call its own request id: the client's is replaced upstream, the answer carries it, the log holds it (08 §15.6)", () => {
+    const proxies = api
+      .split('reverse_proxy api-gw:8000 {')
+      .slice(1)
+      .map((block) => block.slice(0, block.indexOf('\n\t\t}')));
+    // Set, never added: whatever X-Request-Id a client sent never reaches the upstream.
+    for (const proxy of proxies)
+      expect(proxy).toContain('header_up X-Request-Id {http.request.uuid}');
+    for (const proxy of proxies) expect(proxy).not.toMatch(/header_up \+X-Request-Id/);
+    // On every answer of the site (the limiter's 429 and the 404 too), whatever the upstream wrote; a browser
+    // (the console) may read it.
+    expect(api).toMatch(/\n\theader \{[^}]*X-Request-Id \{http\.request\.uuid\}[^}]*\}/);
+    expect(api).toContain('+Access-Control-Expose-Headers "X-Request-Id"');
+    expect(api).toContain('log_append request_id {http.request.uuid}');
+  });
+
   it('limits auth, realtime and every API call per full client address', () => {
     expect(api).toContain('events {$EDGE_RATE_AUTH_PER_MIN}');
     expect(api).toContain('events {$EDGE_RATE_REALTIME_PER_MIN}');
