@@ -123,7 +123,7 @@ select is((select count(*) from cron.job as j where j.jobname = 'moderation-expi
 -- job_runs.error is capped at 1000 characters (02): with 80 failing members the run still commits and ends the
 -- good suspension, names the first 20 failures and counts the rest.
 select pg_temp.reset(format($q$ update public.profile_private set account_status = 'suspended',
-  suspended_until = now() - interval '1 minute' where user_id = %L $q$, pg_temp.uid('U-NEW')));
+  suspended_until = now() - interval '1 minute' where user_id = %L $q$, pg_temp.uid('U-ACC')));
 select pg_temp.reset($q$ insert into public.profile_private (user_id, account_status, suspended_until)
   select ('a5700000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0'))::uuid, 'suspended', now() - interval '1 hour'
   from generate_series(1, 80) as n $q$);
@@ -138,7 +138,7 @@ $$;
 create trigger refuse_many_expiries before update on public.profile_private
   for each row execute function tests.refuse_many_expiries();
 select lives_ok($q$ select private.job_moderation_expiry(now()) $q$, '80 failing members do not fail the run');
-select is(pg_temp.acct('U-NEW') ->> 'status', 'active', 'the good suspension ends');
+select is(pg_temp.acct('U-ACC') ->> 'status', 'active', 'the good suspension ends');
 select is((select r.error from private.job_runs as r where r.job = 'moderation-expiry' order by r.id desc limit 1),
   (select string_agg('expire: P0001', '; ') from generate_series(1, 20)) || '; +60 more',
   'the first 20 failures are written, the rest counted');
