@@ -104,9 +104,14 @@ create trigger series_bookings_status before update of status on public.series_b
 create trigger series_bookings_touch before update on public.series_bookings
   for each row execute function private.touch_updated_at();
 
--- 02 §6.4.4: SELECT for the passenger and the driver, no write policy, no anon, every column granted.
+-- 02 §6.4.4: SELECT for the passenger and the driver, no write policy, no anon, every column granted. Review round 2
+-- (DM-7, as bookings_select and ride_requests_select were amended): unless a block separates the two, either way, so a
+-- block hides the standing seat and its pickup place from the one who was blocked and from the one who blocked.
 create policy series_bookings_select on public.series_bookings for select to authenticated using (
-  passenger_id = (select auth.uid()) or driver_id = (select auth.uid()));
+  (passenger_id = (select auth.uid())
+    and (driver_id is null or not (driver_id = any ((select private.rls_block_set())::uuid[]))))
+  or (driver_id = (select auth.uid())
+    and (passenger_id is null or not (passenger_id = any ((select private.rls_block_set())::uuid[])))));
 grant select on public.series_bookings to authenticated;
 
 -- 02 §5.3: the series link, answered about the caller only: the driver, or a passenger with an active or paused

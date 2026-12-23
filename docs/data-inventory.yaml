@@ -4147,7 +4147,7 @@ entries:
     tag: Core
   - table: public.series_bookings
     column: pickup_offset_s
-    purpose: 'minutes after the departure the passenger is picked up, from the accepted quote'
+    purpose: 'seconds after the departure the passenger is picked up, from the accepted quote'
     sensitivity: M
     source: system
     visible_to: [self (the passenger), self (the series' driver)]

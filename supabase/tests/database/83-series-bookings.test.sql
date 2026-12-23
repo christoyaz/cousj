@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(42);
+select plan(50);
 set local search_path = "$user", public, extensions;
 
 -- name type [not null] [default …], in column order (09-member-places' helper).
@@ -175,6 +175,36 @@ update public.profile_private set account_status = 'suspended', suspended_until 
   where user_id = (select user_id from tests.personas where code = 'U-ACC');
 select is(pg_temp.call('U-ACC', $$select count(*) from public.trip_series$$), '{"ok": 0}'::jsonb, 'a suspended member reads nothing');
 rollback to savepoint passenger_suspended;
+
+-- 4d. Round 2: the table's own policy keeps DM-7 (a block hides the standing seat both ways), a co-passenger reads
+-- only their own row, the touch trigger and the last edge.
+savepoint sb_blocks;
+insert into public.blocks (blocker_id, blocked_id) select d.user_id, a.user_id
+  from tests.personas as d, tests.personas as a where d.code = 'U-DRV' and a.code = 'U-ACC';
+select is(pg_temp.call('U-ACC', $$select count(*) from public.series_bookings$$), '{"ok": 0}'::jsonb, 'a block by the driver hides SB1 from its passenger');
+select is(pg_temp.call('U-DRV', $$select count(*) from public.series_bookings$$), '{"ok": 0}'::jsonb, 'and from the driver who blocked');
+rollback to savepoint sb_blocks;
+savepoint sb_blocks_back;
+insert into public.blocks (blocker_id, blocked_id) select a.user_id, d.user_id
+  from tests.personas as d, tests.personas as a where d.code = 'U-DRV' and a.code = 'U-ACC';
+select is(pg_temp.call('U-DRV', $$select count(*) from public.series_bookings$$), '{"ok": 0}'::jsonb, 'a block by the passenger hides it from the driver too');
+rollback to savepoint sb_blocks_back;
+savepoint co_passenger;
+insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+select s.series_id, c.user_id, s.driver_id, 2, 'Other', 60
+from public.series_bookings as s, tests.personas as c where c.code = 'U-CXL';
+select is(pg_temp.call('U-ACC', $$select count(*) from public.series_bookings$$), '{"ok": 1}'::jsonb, 'a co-passenger''s standing seat is not read by U-ACC');
+select is(pg_temp.call('U-CXL', $$select count(*) from public.series_bookings$$), '{"ok": 1}'::jsonb, 'nor theirs by the other');
+select is(pg_temp.call('U-DRV', $$select count(*) from public.series_bookings$$), '{"ok": 2}'::jsonb, 'the driver reads both');
+rollback to savepoint co_passenger;
+savepoint sb_touch;
+update public.series_bookings set updated_at = now() - interval '1 day';
+update public.series_bookings set pickup_label = 'Elsewhere';
+select ok((select updated_at > now() - interval '1 hour' from public.series_bookings), 'a change touches updated_at');
+rollback to savepoint sb_touch;
+select is(pg_temp.state_of($q$do $x$ begin
+  update public.series_bookings set status = 'paused';
+  update public.series_bookings set status = 'ended', ended_at = now(); end $x$$q$), 'ok', 'paused → ended');
 
 -- 4c. The rest of 02 §6.4.4: the checks and the three plain indexes.
 select is(pg_temp.state_of($$insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
