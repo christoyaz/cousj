@@ -29,6 +29,7 @@ import { changeRows } from '../trip-change';
 import { useBookingCancelTerms, useCancelBooking } from '../trip-writes';
 import { useKeepSeat, useTripChange, type ChangeQuery } from '../useTripChange';
 import { PassengerCancelSheet } from './PassengerCancelSheet';
+import { NotificationsPromptHost } from '../../notifications/NotificationsPromptHost';
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
 import { TripChangeSheet } from './TripChangeSheet';
 import { prospectStops, type ProspectStops } from '../prospect-stops';
@@ -241,6 +242,8 @@ export function PassengerTrip({
   const withdrawRequest = useWithdrawRequest();
   const [card, setCard] = useState(showDriver);
   const [asking, setAsking] = useState(false);
+  /** A request was sent from this page: the notifications question may come (S0-95). */
+  const [requested, setRequested] = useState(false);
   const [requestError, setRequestError] = useState<ErrorText | null>(null);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -379,6 +382,7 @@ export function PassengerTrip({
       if (result === null) return;
       if (result.ok) {
         setAsking(false);
+        setRequested(true);
         onChanged();
         return;
       }
@@ -460,6 +464,7 @@ export function PassengerTrip({
           />
         </ModalSheet>
       )}
+      <NotificationsPromptHost show={requested} context="request" name={shown.driver.name} />
       <ModalSheet visible={card} onDismiss={() => setCard(false)} testID="trip.driver.sheet">
         <PersonCardScreen
           fullName={shown.driver.name}
