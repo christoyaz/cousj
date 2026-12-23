@@ -1,8 +1,20 @@
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import safeArea from 'react-native-safe-area-context/jest/mock';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
+import licences from '../licences.json';
 import { AboutScreen } from '../screens/AboutScreen';
+
+const APP = join(__dirname, '../../../..');
+const REPO = join(APP, '../..');
+
+const json = (path: string) =>
+  JSON.parse(readFileSync(path, 'utf8')) as {
+    license?: string;
+    dependencies?: Record<string, string>;
+  };
 
 const mockInfo: {
   version: string | null;
@@ -67,6 +79,10 @@ describe('AboutScreen: the M66b stub (version, build, commit, environment)', () 
       'abc1234',
       'Environment',
       'development',
+      'Map credits',
+      'OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
+      'Map style adapted from OSM Liberty (CC BY 4.0)',
+      'Open-source licences',
     ]);
   });
 
@@ -78,5 +94,45 @@ describe('AboutScreen: the M66b stub (version, build, commit, environment)', () 
     for (const text of texts) {
       expect(data.has(text) || /^\[[^A-Za-z]*\]$/.test(text)).toBe(true);
     }
+  });
+
+  it("credits the map and the style's design (05 M66b, S0-21)", async () => {
+    await renderWithI18n(<AboutScreen />);
+    expect(
+      screen.getByRole('link', { name: 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Map style adapted from OSM Liberty (CC BY 4.0)')).toBeOnTheScreen();
+  });
+
+  it('opens the licences in place: each library, and the map style notices (07 §6.1)', async () => {
+    await renderWithI18n(<AboutScreen />);
+    const button = screen.getByRole('button', { name: 'Open-source licences' });
+    expect(button).toBeCollapsed();
+    expect(screen.queryByText(licences.mapStyleNotices)).toBeNull();
+    await fireEvent.press(button);
+    expect(screen.getByRole('button', { name: 'Open-source licences' })).toBeExpanded();
+    expect(screen.getByText('expo-router · MIT')).toBeOnTheScreen();
+    expect(screen.getByText(licences.mapStyleNotices)).toBeOnTheScreen();
+  });
+});
+
+describe('licences.json', () => {
+  it('lists every library the app ships, with the licence its package declares', () => {
+    const names = Object.keys(json(join(APP, 'package.json')).dependencies ?? {})
+      .filter((name) => !name.startsWith('@cousj/'))
+      .sort();
+    expect(licences.libraries.map((library) => library.name)).toEqual(names);
+    for (const { name, licence } of licences.libraries) {
+      const found = [APP, REPO]
+        .map((root) => join(root, 'node_modules', name, 'package.json'))
+        .find((path) => existsSync(path));
+      expect([name, json(found ?? '').license]).toEqual([name, licence]);
+    }
+  });
+
+  it("carries the map style's notices as tools/map-style keeps them", () => {
+    expect(licences.mapStyleNotices).toBe(
+      readFileSync(join(REPO, 'tools/map-style/LICENSES.txt'), 'utf8'),
+    );
   });
 });
