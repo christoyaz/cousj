@@ -83,9 +83,9 @@ select ok(not has_function_privilege('service_role', 'private.check_transition(t
 select ok(not has_function_privilege('anon', 'private.schema_ok(jsonb)', 'execute'), 'anon may not execute private.schema_ok(jsonb)');
 select ok(not has_function_privilege('authenticated', 'private.schema_ok(jsonb)', 'execute'), 'authenticated may not execute private.schema_ok(jsonb)');
 select ok(not has_function_privilege('service_role', 'private.schema_ok(jsonb)', 'execute'), 'service_role may not execute private.schema_ok(jsonb)');
-select ok(not has_function_privilege('anon', 'private.production_guard()', 'execute'), 'anon may not execute private.production_guard()');
-select ok(not has_function_privilege('authenticated', 'private.production_guard()', 'execute'), 'authenticated may not execute private.production_guard()');
-select ok(not has_function_privilege('service_role', 'private.production_guard()', 'execute'), 'service_role may not execute private.production_guard()');
+select ok(not has_function_privilege('anon', 'private.production_guard(boolean)', 'execute'), 'anon may not execute private.production_guard(boolean)');
+select ok(not has_function_privilege('authenticated', 'private.production_guard(boolean)', 'execute'), 'authenticated may not execute private.production_guard(boolean)');
+select ok(not has_function_privilege('service_role', 'private.production_guard(boolean)', 'execute'), 'service_role may not execute private.production_guard(boolean)');
 select ok(not has_function_privilege('anon', 'private.value_matches(jsonb, jsonb)', 'execute'), 'anon may not execute private.value_matches(jsonb, jsonb)');
 select ok(not has_function_privilege('authenticated', 'private.value_matches(jsonb, jsonb)', 'execute'), 'authenticated may not execute private.value_matches(jsonb, jsonb)');
 select ok(not has_function_privilege('service_role', 'private.value_matches(jsonb, jsonb)', 'execute'), 'service_role may not execute private.value_matches(jsonb, jsonb)');
