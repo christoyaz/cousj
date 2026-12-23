@@ -133,6 +133,15 @@ export function WrapUpHost({
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const [withdrawRefusal, setWithdrawRefusal] = useState<ErrorText | null>(null);
   const withdrawal = useWithdrawContest();
+  // The refusal belongs to one dispute: it goes once that dispute reads as withdrawn (the write had committed after all).
+  const refusedFor = useRef<string | null>(null);
+  useEffect(() => {
+    const id = refusedFor.current;
+    if (id !== null && contests.some((c) => c.disputeId === id && c.status === 'withdrawn')) {
+      refusedFor.current = null;
+      setWithdrawRefusal(null);
+    }
+  }, [contests]);
   const onWithdraw = useCallback(
     async (disputeId: string) => {
       setWithdrawRefusal(null);
@@ -140,6 +149,7 @@ export function WrapUpHost({
       const result = await withdrawal.withdraw(disputeId);
       if (result === null) return;
       if (!result.ok) {
+        refusedFor.current = disputeId;
         setWithdrawRefusal(errorText(result.error, REF_CONTEST));
       } else if (taken !== undefined) {
         // The contest is over for good: forget that it was sent from this phone (the seat must read as the server

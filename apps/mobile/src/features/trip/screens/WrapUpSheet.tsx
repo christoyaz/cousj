@@ -175,6 +175,7 @@ export function WrapUpSheet({
               <AppButton
                 variant="text"
                 label={t('wrapup.withdraw.keep')}
+                disabled={withdrawing}
                 onPress={() => setConfirming(null)}
                 testID="wrapup.withdraw.keep"
               />

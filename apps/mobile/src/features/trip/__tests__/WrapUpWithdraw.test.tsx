@@ -223,6 +223,24 @@ describe('WrapUpHost: withdrawing a contest (M41)', () => {
     expect(screen.getByRole('button', { name: 'Yes, withdraw it' })).toBeOnTheScreen();
   });
 
+  it('keeps the question open when the disputes cannot be read again after a refusal', async () => {
+    let reads = 0;
+    mockDisputes = () => {
+      reads += 1;
+      return reads === 1 ? ok([row()]) : raised('boom', 500);
+    };
+    mockRespond = (name) =>
+      Promise.resolve(
+        name === 'withdraw_contest' ? raised('invalid_state', 409) : ok(wrapUp([UNDER_REVIEW])),
+      );
+    await renderHost('passenger');
+    await withdrawNow();
+    expect(await screen.findByTestId('wrapup.withdraw.refusal')).toBeOnTheScreen();
+    await waitFor(() => expect(reads).toBeGreaterThan(1));
+    await settle();
+    expect(screen.getByRole('button', { name: 'Yes, withdraw it' })).toBeOnTheScreen();
+  });
+
   it('a second tap while the write runs sends nothing', async () => {
     let release: (answer: Answer) => void = () => undefined;
     mockRespond = (name) =>
@@ -239,7 +257,12 @@ describe('WrapUpHost: withdrawing a contest (M41)', () => {
     expect(screen.getByRole('button', { name: 'Yes, withdraw it' })).toBeBusy();
     await fireEvent.press(screen.getByRole('button', { name: 'Yes, withdraw it' }));
     expect(mockRpcCalls.filter((c) => c.name === 'withdraw_contest')).toHaveLength(1);
-    release(ok({ dispute_id: DISPUTE, status: 'withdrawn', booking_status: null }));
+    // "Keep the contest" cannot be pressed while the write runs: it would look like a cancel, and it is not.
+    expect(screen.getByRole('button', { name: 'Keep the contest' })).toBeDisabled();
+    await act(async () => {
+      release(ok({ dispute_id: DISPUTE, status: 'withdrawn', booking_status: null }));
+      await Promise.resolve();
+    });
   });
 
   it("offers the driver the withdrawal of the trip's late-arrival contest on the first marked seat", async () => {
@@ -428,6 +451,10 @@ describe('WrapUpHost: a withdrawn contest is closed for good (one contest per ma
     await withdrawNow();
     expect(await screen.findByText('You were marked absent')).toBeOnTheScreen();
     expect(screen.queryByText('Under review')).not.toBeOnTheScreen();
+    // The refusal went with the proof that the withdrawal had committed.
+    await waitFor(() =>
+      expect(screen.queryByTestId('wrapup.withdraw.refusal')).not.toBeOnTheScreen(),
+    );
   });
 
   it('reads the seat as withdrawn when the result cannot be read again after the withdrawal', async () => {

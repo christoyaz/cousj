@@ -32,9 +32,18 @@ export function useTripContests(
     void (async () => {
       try {
         const answer = await getTripContests(getSupabase(), tripId, controller.signal);
-        if (live) setState({ tripId, contests: answer.error === null ? answer.data : [] });
+        // A read that fails keeps the last list of this trip (the wrap-up does the same): nothing is taken away.
+        if (live) {
+          setState((was) =>
+            answer.error === null
+              ? { tripId, contests: answer.data }
+              : was?.tripId === tripId
+                ? was
+                : { tripId, contests: [] },
+          );
+        }
       } catch {
-        if (live) setState({ tripId, contests: [] });
+        if (live) setState((was) => (was?.tripId === tripId ? was : { tripId, contests: [] }));
       } finally {
         clearTimeout(timer);
       }
