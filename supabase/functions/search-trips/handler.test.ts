@@ -2,12 +2,20 @@
 // first ten rows, then the ranking. The function holds no service key: both reads carry the member's token. Whatever
 // goes wrong with the refine, the answer is today's rows in today's order.
 import assert from 'node:assert/strict';
-import { searchTripsHandler, type SearchTripsConfig } from './handler.ts';
+import {
+  REFINE_TIMEOUT_MS,
+  SEARCH_TIMEOUT_MS,
+  type SearchTripsConfig,
+  searchTripsHandler,
+} from './handler.ts';
 import type { SearchRow } from './rank.ts';
 
 const CAMPUS = '6c000000-0000-4000-8000-000000000001';
 const TOKEN = 'Bearer member.token.value';
-const CONFIG: SearchTripsConfig = { supabaseUrl: 'http://api.test', publicKey: 'pub-key' };
+const CONFIG: SearchTripsConfig = {
+  supabaseUrl: 'http://api.test',
+  publicKey: 'pub-key',
+};
 const id = (n: number) => `7a000000-0000-4000-8000-0000000000${String(10 + n)}`;
 const row = (n: number, over: Partial<SearchRow> = {}): SearchRow => ({
   trip_id: id(n),
@@ -52,8 +60,9 @@ function fake(over: Fake = {}) {
       headers: Object.fromEntries(new Headers(init?.headers).entries()),
       body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>,
     });
-    if (url.endsWith('/rest/v1/rpc/search_trips'))
+    if (url.endsWith('/rest/v1/rpc/search_trips')) {
       return over.search?.clone() ?? Response.json(over.rows ?? []);
+    }
     if (url.endsWith('/functions/v1/trip-quote')) {
       const r = over.refine;
       if (typeof r === 'function') return await r();
@@ -76,7 +85,11 @@ function run(
     log: (l) => logs.push(l),
     ...extra,
   });
-  return handler(post(text)).then((response) => ({ response, logs, calls: api.calls }));
+  return handler(post(text)).then((response) => ({
+    response,
+    logs,
+    calls: api.calls,
+  }));
 }
 const refineAnswer = (list: [number, number][]) => ({
   mode: 'refined',
@@ -105,7 +118,10 @@ Deno.test(
     });
     const { response, logs, calls } = await run(body(), api);
     assert.equal(response.status, 200);
-    const out = (await response.json()) as { mode: string; results: Record<string, unknown>[] };
+    const out = (await response.json()) as {
+      mode: string;
+      results: Record<string, unknown>[];
+    };
     assert.equal(out.mode, 'refined');
     assert.deepEqual(
       out.results.map((r) => r.trip_id),
@@ -172,7 +188,10 @@ Deno.test('a refine that stalls is given up at its budget', async () => {
     refineTimeoutMs: 20,
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { mode: 'estimates_only', results: rows });
+  assert.deepEqual(await response.json(), {
+    mode: 'estimates_only',
+    results: rows,
+  });
 });
 
 Deno.test('no row, no refine call', async () => {
@@ -243,7 +262,11 @@ Deno.test('the body is checked before any call: exactly five keys, in their shap
 
 Deno.test('method, token, size and configuration come before anything else', async () => {
   const api = fake();
-  const handler = searchTripsHandler({ config: CONFIG, fetch: api.fetcher, log: () => undefined });
+  const handler = searchTripsHandler({
+    config: CONFIG,
+    fetch: api.fetcher,
+    log: () => undefined,
+  });
   assert.equal((await handler(new Request('http://fn.test/', { method: 'GET' }))).status, 405);
   assert.equal((await handler(post(body(), {}))).status, 401);
   assert.equal((await handler(post(body(), { authorization: 'Bearer a b' }))).status, 401);
@@ -263,7 +286,146 @@ Deno.test('a log line never holds a pin, a token or a trip', async () => {
     body(),
     fake({ rows, refine: Response.json(refineAnswer([[1, 120]])) }),
   );
-  for (const line of logs)
-    for (const bad of ['33.9', '35.5', 'member.token', id(1), CAMPUS])
+  for (const line of logs) {
+    for (const bad of ['33.9', '35.5', 'member.token', id(1), CAMPUS]) {
       assert.equal(line.includes(bad), false, bad);
+    }
+  }
+});
+
+Deno.test("the two calls together fit inside the client's 7 s for the function", () => {
+  assert.ok(SEARCH_TIMEOUT_MS + REFINE_TIMEOUT_MS <= 7_000);
+});
+
+Deno.test('a refine answer with any one field wrong keeps the rows as they were', async () => {
+  const good = refineAnswer([[1, 120]]).results[0]!;
+  const rows = [row(0), row(1)];
+  const bad: Record<string, unknown>[] = [
+    { ...good, route_version: -1 },
+    { ...good, route_version: 1.5 },
+    { ...good, detour_s: '120' },
+    { ...good, detour_s: -1 },
+    { ...good, detour_min_display: 2.5 },
+    { ...good, breaks_promise: 'no' },
+    { ...good, trip_id: id(9) },
+    { ...good, trip_id: 7 },
+  ];
+  for (const one of bad) {
+    const api = fake({
+      rows,
+      refine: Response.json({ mode: 'refined', results: [one] }),
+    });
+    const { response } = await run(body(), api);
+    assert.deepEqual(
+      await response.json(),
+      {
+        mode: 'estimates_only',
+        results: rows,
+      },
+      JSON.stringify(one),
+    );
+  }
+  for (const answer of [
+    { mode: 'other', results: [] },
+    { results: [] },
+    { mode: 'refined', results: Array.from({ length: 11 }, () => good) },
+  ]) {
+    const api = fake({ rows, refine: Response.json(answer) });
+    const { response } = await run(body(), api);
+    assert.deepEqual(await response.json(), {
+      mode: 'estimates_only',
+      results: rows,
+    });
+  }
+});
+
+Deno.test('a refine that is refused keeps the rows even when its body would parse', async () => {
+  const rows = [row(0), row(1)];
+  const api = fake({
+    rows,
+    refine: new Response(JSON.stringify(refineAnswer([[1, 120]])), {
+      status: 500,
+    }),
+  });
+  const { response } = await run(body(), api);
+  assert.deepEqual(await response.json(), {
+    mode: 'estimates_only',
+    results: rows,
+  });
+});
+
+Deno.test('a row without a departure or an integer time delta is a bare 500', async () => {
+  for (const bad of [
+    { ...row(0), departure_at: undefined },
+    { ...row(0), departure_at: 5 },
+    { ...row(0), time_delta_s: 1.5 },
+    { ...row(0), time_delta_s: '0' },
+  ]) {
+    const { response } = await run(body(), fake({ rows: [bad] }));
+    assert.equal(response.status, 500);
+  }
+});
+
+Deno.test('the body size is capped with and without a content-length', async () => {
+  const big = body({ local_time: 'x'.repeat(5000) });
+  const withLength = await searchTripsHandler({
+    config: CONFIG,
+    fetch: fake().fetcher,
+    log: () => {},
+  })(post(big, { authorization: TOKEN, 'content-length': String(big.length) }));
+  assert.equal(withLength.status, 400);
+  assert.equal(
+    JSON.parse(((await withLength.json()) as { details: string }).details).rule,
+    'max_length',
+  );
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(big));
+      controller.close();
+    },
+  });
+  const chunked = await searchTripsHandler({
+    config: CONFIG,
+    fetch: fake().fetcher,
+    log: () => {},
+  })(
+    new Request('http://fn.test/search-trips', {
+      method: 'POST',
+      headers: { authorization: TOKEN },
+      body: stream,
+      // @ts-expect-error Deno needs duplex for a streamed body
+      duplex: 'half',
+    }),
+  );
+  assert.equal(chunked.status, 400);
+  assert.equal(
+    JSON.parse(((await chunked.json()) as { details: string }).details).rule,
+    'max_length',
+  );
+});
+
+Deno.test(
+  'a missing key or url is not_configured; a trailing slash on the url is dropped',
+  async () => {
+    for (const config of [
+      { supabaseUrl: 'http://api.test', publicKey: undefined },
+      { supabaseUrl: 'http://api.test', publicKey: '' },
+      { supabaseUrl: undefined, publicKey: 'k' },
+    ]) {
+      assert.equal((await run(body(), fake(), config)).response.status, 500);
+    }
+    const api = fake({ rows: [row(0)] });
+    await run(body(), api, { supabaseUrl: 'http://api.test//', publicKey: 'k' });
+    assert.deepEqual(
+      api.calls.map((c) => c.url),
+      ['http://api.test/rest/v1/rpc/search_trips', 'http://api.test/functions/v1/trip-quote'],
+    );
+  },
+);
+
+Deno.test('a campus id in capitals is sent in lower case to both calls', async () => {
+  const api = fake({ rows: [row(0)] });
+  await run(body({ campus_id: CAMPUS.toUpperCase() }), api);
+  assert.equal(api.calls[0]!.body.p_campus_id, CAMPUS);
+  assert.equal(api.calls[1]!.body.campus_id, CAMPUS);
 });

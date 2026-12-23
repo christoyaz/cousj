@@ -21,7 +21,9 @@ export interface SearchTripsOptions {
 }
 
 /** 04 §2.3: the refine's budget with the hop to trip-quote (which keeps its own 4 s for OSRM). */
-export const REFINE_TIMEOUT_MS = 5_000;
+export const REFINE_TIMEOUT_MS = 4_500;
+/** search_trips answers in about 50 ms (04 §2.8); the app gives the whole function 7 s (api-client), so 2 s + 4.5 s fit. */
+export const SEARCH_TIMEOUT_MS = 2_000;
 /** `match.refine_top_n` (03 §1.6): the rows the refine is asked about. */
 export const REFINE_TOP_N = 10;
 /** The V-1 cap: search_trips answers at most this many rows. */
@@ -287,7 +289,7 @@ export function searchTripsHandler(
           p_local_date: search.localDate,
           p_local_time: search.localTime,
         }),
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
       });
       if (!found.ok) return done(json(found.status, await errorBody(found)), 'refused');
       const rows = readRows((await found.json()) as unknown);
