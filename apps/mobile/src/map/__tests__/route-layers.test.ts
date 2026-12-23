@@ -172,7 +172,12 @@ describe('route-layers', () => {
       expect(s['cousj-stops']).toEqual({
         type: 'symbol',
         filter: ['==', ['get', 'kind'], 'stop'],
-        layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'center', ...claim },
+        layout: {
+          'icon-image': ['get', 'icon'],
+          'icon-anchor': 'center',
+          'icon-size': 1,
+          ...claim,
+        },
       });
       expect(s['cousj-departure-pin']).toEqual({
         type: 'symbol',

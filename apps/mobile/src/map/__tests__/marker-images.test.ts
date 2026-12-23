@@ -15,6 +15,7 @@ describe('MARKER_IMAGES', () => {
         MARKER_IMAGE.mine,
         MARKER_IMAGE.campus,
         MARKER_IMAGE.campusBlock,
+        ...[1, 2, 3, 4].flatMap((n) => [MARKER_IMAGE.stop(n, false), MARKER_IMAGE.stop(n, true)]),
       ].sort(),
     );
   });

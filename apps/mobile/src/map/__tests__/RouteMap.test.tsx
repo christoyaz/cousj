@@ -2,6 +2,7 @@
 // route line on its white casing, the trip's campus and the markers, as symbol layers in 07 §6.4's order.
 import { tokens } from '@cousj/design-tokens';
 import { useState } from 'react';
+import { Dimensions } from 'react-native';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../test/render';
 import type { MapLocationPorts } from '../map-location';
@@ -134,6 +135,7 @@ describe('RouteMap', () => {
         MARKER_IMAGE.mine,
         MARKER_IMAGE.campus,
         MARKER_IMAGE.campusBlock,
+        ...[1, 2, 3, 4].flatMap((n) => [MARKER_IMAGE.stop(n, false), MARKER_IMAGE.stop(n, true)]),
       ].sort(),
     );
     expect(images).toBe(MARKER_IMAGES);
@@ -170,7 +172,11 @@ describe('RouteMap', () => {
         campus={{ at: CST, code: 'CST' }}
       />,
     );
-    const styles = routeLayerStyles(tokens.color.map, tokens.size.mapRoute);
+    const styles = routeLayerStyles(
+      tokens.color.map,
+      tokens.size.mapRoute,
+      Dimensions.get('window').fontScale,
+    );
     for (const id of ROUTE_LAYER_IDS) {
       const { props } = layer(id);
       expect({ ...props, testID: undefined }).toEqual({ ...styles[id], testID: undefined });

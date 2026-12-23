@@ -20,7 +20,7 @@ import {
   type ViewPadding,
 } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
-import type { NativeSyntheticEvent } from 'react-native';
+import { useWindowDimensions, type NativeSyntheticEvent } from 'react-native';
 import { useAppTheme } from '../theme/theme';
 import { CousjMap, type LatLng } from './CousjMap';
 import { MARKER_IMAGES } from './marker-images';
@@ -164,9 +164,10 @@ export function RouteMap({
   testID = 'route-map',
 }: RouteMapProps) {
   const theme = useAppTheme();
+  const { fontScale } = useWindowDimensions();
   const styles = useMemo(
-    () => routeLayerStyles(theme.map, theme.size.mapRoute),
-    [theme.map, theme.size.mapRoute],
+    () => routeLayerStyles(theme.map, theme.size.mapRoute, fontScale),
+    [theme.map, theme.size.mapRoute, fontScale],
   );
   const requestStyles = useMemo(
     () => requestLayerStyles(theme.map, theme.size.mapRoute),

@@ -80,7 +80,7 @@ describe('the marker set', () => {
   });
 
   it('draws each number differently', () => {
-    const pixels = [1, 2, 3, 4].map((n) => file(`mk-stop-${n}@3x.png`).pixels.join());
+    const pixels = [1, 2, 3, 4].map((n) => file(`mk-stop-${String(n)}@3x.png`).pixels.join());
     expect(new Set(pixels).size).toBe(4);
   });
 
