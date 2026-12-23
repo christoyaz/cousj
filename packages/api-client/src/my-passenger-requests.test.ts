@@ -137,8 +137,8 @@ describe('listMyPassengerRequests', () => {
           local_time: '07:55',
           needed_at: '2026-12-28T05:55:00+00:00',
           note: null,
-          expires_at: '2026-12-28T05:55:00+00:00',
-          created_at: '2026-12-23T09:00:00+00:00',
+          expires_at: '2026-12-28T05:45:00+00:00',
+          created_at: '2026-12-23T09:00:00.123456+00:00',
         },
       ]),
     );

@@ -3,7 +3,6 @@
 // Fictitious data only.
 import { describe, expect, it } from 'vitest';
 import {
-  MY_PASSENGER_REQUESTS_MAX,
   parseMyPassengerRequests,
   parsePassengerRequestCancelled,
   parsePassengerRequestCreated,
@@ -26,8 +25,8 @@ const card = (over: Record<string, unknown> = {}) => ({
   local_time: '07:55',
   needed_at: '2026-12-28T05:55:00+00:00',
   note: 'I wait by the pharmacy.',
-  expires_at: '2026-12-28T05:55:00+00:00',
-  created_at: '2026-12-23T09:00:00+00:00',
+  expires_at: '2026-12-28T05:45:00+00:00',
+  created_at: '2026-12-23T09:00:00.123456+00:00',
   ...over,
 });
 
@@ -44,16 +43,16 @@ describe('parseMyPassengerRequests', () => {
       localTime: '07:55',
       neededAt: '2026-12-28T05:55:00+00:00',
       note: 'I wait by the pharmacy.',
-      expiresAt: '2026-12-28T05:55:00+00:00',
-      createdAt: '2026-12-23T09:00:00+00:00',
+      expiresAt: '2026-12-28T05:45:00+00:00',
+      createdAt: '2026-12-23T09:00:00.123456+00:00',
     });
     expect(JSON.stringify(mine)).not.toContain('33.9');
   });
 
-  it('reads an empty list, and a card with no note and no label', () => {
+  it('reads an empty list, and a card with no note', () => {
     expect(parseMyPassengerRequests([])).toEqual([]);
-    expect(parseMyPassengerRequests([card({ note: null, pin_label: null })])).toEqual([
-      expect.objectContaining({ note: null, pinLabel: null }),
+    expect(parseMyPassengerRequests([card({ note: null })])).toEqual([
+      expect.objectContaining({ note: null }),
     ]);
   });
 
@@ -73,24 +72,24 @@ describe('parseMyPassengerRequests', () => {
       card({ campus: { id: CAMPUS, code: '', short_name: 'x' } }),
       card({ local_date: '28/12/2026' }),
       card({ local_time: '25:00' }),
+      card({ pin_label: null }),
+      card({ pin_label: '' }),
       card({ expires_at: 'tomorrow' }),
     ]) {
       expect(parseMyPassengerRequests([card({ id: PIN_2 }), bad])).toBeNull();
     }
   });
 
-  it('refuses a list that is not an array, repeats a pin or is over the cap', () => {
+  it('refuses a list that is not an array or repeats a pin', () => {
     expect(parseMyPassengerRequests(null)).toBeNull();
     expect(parseMyPassengerRequests({ rows: [] })).toBeNull();
     expect(parseMyPassengerRequests([card(), card()])).toBeNull();
     expect(parseMyPassengerRequests([card(), card({ id: PIN.toUpperCase() })])).toBeNull();
-    const many = Array.from({ length: MY_PASSENGER_REQUESTS_MAX + 1 }, (_, i) =>
+    // The staff setting has no maximum, so a long list is still a good answer.
+    const many = Array.from({ length: 25 }, (_, i) =>
       card({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}` }),
     );
-    expect(parseMyPassengerRequests(many)).toBeNull();
-    expect(parseMyPassengerRequests(many.slice(0, MY_PASSENGER_REQUESTS_MAX))).toHaveLength(
-      MY_PASSENGER_REQUESTS_MAX,
-    );
+    expect(parseMyPassengerRequests(many)).toHaveLength(25);
   });
 });
 
