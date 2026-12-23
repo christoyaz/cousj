@@ -15,10 +15,6 @@ import { CALL_LIMIT_MS, useRefresh } from './ReportActions';
 
 const SCOPES = ['occurrence', 'series_future'] as const;
 type Scope = (typeof SCOPES)[number];
-const SCOPE_LABEL = {
-  occurrence: 'console.reports.safety.scopeOccurrence',
-  series_future: 'console.reports.safety.scopeSeries',
-} as const;
 
 export function ReportSafetyCancel({ d }: { d: ReportDetail }) {
   const { t } = useTranslation();
@@ -98,7 +94,7 @@ export function ReportSafetyCancel({ d }: { d: ReportDetail }) {
                   checked={scope === value}
                   onChange={() => setScope(value)}
                 />
-                {t(SCOPE_LABEL[value])}
+                {t(`console.reports.safety.scopes.${value}`)}
               </label>
             ))}
           </fieldset>
