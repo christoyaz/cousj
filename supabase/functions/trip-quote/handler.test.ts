@@ -1243,6 +1243,8 @@ Deno.test(
       [editBody({ point: { lat: 33.9, lng: 35.5 } }), 'point', 'unknown_key'],
       [editBody({ request_id: REQ }), 'request_id', 'unknown_key'],
       [editBody({ campus_id: '' }), 'campus_id', 'unknown_key'],
+      [editBody({ requested_by: ME }), 'requested_by', 'unknown_key'],
+      [editBody({ latest_arrival_at: '2026-10-06T04:10:00Z' }), 'latest_arrival_at', 'unknown_key'],
     ];
     for (const [text, field, rule] of cases) {
       const { response, calls } = await runInsert(text);
@@ -1253,6 +1255,18 @@ Deno.test(
     }
   },
 );
+
+Deno.test('the edit departure window: a day back to 31 days ahead, edges included', async () => {
+  const at = (ms: number) => editBody({ departure_at: new Date(ms).toISOString() });
+  const DAY = 86_400_000;
+  for (const [ms, status] of [
+    [NOW - DAY - 1_000, 400],
+    [NOW - DAY, 200],
+    [NOW + 31 * DAY, 200],
+    [NOW + 31 * DAY + 1_000, 400],
+  ] as const)
+    assert.equal((await runInsert(at(ms))).response.status, status, new Date(ms).toISOString());
+});
 
 Deno.test(
   'begin_edit_quote refuses: its four fields pass through, nothing else is called',
@@ -1376,5 +1390,43 @@ Deno.test(
       fakeApi({ storeEdit: Response.json({ message: 'x' }, { status: 400 }) }),
     );
     assert.equal(bad.response.status, 500);
+    // Only the route version's own staleness is a moved route: another field or rule is a fault.
+    for (const details of [
+      '{"field": "stops", "rule": "stale"}',
+      '{"field": "route_version", "rule": "mismatch"}',
+    ]) {
+      const other = await runInsert(
+        editBody(),
+        fakeApi({
+          storeEdit: Response.json(
+            { code: 'PT400', message: 'invalid_input', details, hint: 'x' },
+            { status: 400 },
+          ),
+        }),
+      );
+      assert.equal(other.response.status, 500, details);
+    }
+    const noCode = await runInsert(
+      editBody(),
+      fakeApi({ storeEdit: Response.json({ message: 'invalid_state' }, { status: 409 }) }),
+    );
+    assert.equal(noCode.response.status, 500, 'a 409 that is not the database`s PT409 is a fault');
   },
 );
+
+Deno.test('the context refusals: not_found passes through; anything else is a fault', async () => {
+  const gone = Response.json(
+    {
+      code: 'PT404',
+      message: 'not_found',
+      details: '{"field": "trip_id"}',
+      hint: 'errors.not_found',
+    },
+    { status: 404 },
+  );
+  assert.equal((await runInsert(editBody(), fakeApi({ editCtx: gone }))).response.status, 404);
+  const missing = Response.json({ code: 'PGRST202', message: 'no function' }, { status: 404 });
+  assert.equal((await runInsert(editBody(), fakeApi({ editCtx: missing }))).response.status, 500);
+  const wrongCode = Response.json({ code: 'PT400', message: 'x' }, { status: 409 });
+  assert.equal((await runInsert(editBody(), fakeApi({ editCtx: wrongCode }))).response.status, 500);
+});
