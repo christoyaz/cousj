@@ -195,6 +195,29 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+  # C07 part 2 (06 §9.7, §10, §5.6): the one write to campuses, drafted by Claude from 06 §10's row (admin only, MFA,
+  # a reason, audited). The call creates a closed campus; what it validates, refuses and logs is proved by
+  # supabase/tests/database/78-admin-upsert-campus.test.sql.
+  admin_upsert_campus: # 06 §9.7: create a closed campus or save the keys given; admin only, MFA, a reason
+    call: 'public.admin_upsert_campus(''{"code":"MXC","name":"Matrix test campus","short_name":"MXC test","address":"A fictitious street","location":{"type":"Point","coordinates":[35.6,33.9]}}''::jsonb, null, ''matrix check of the campus save'')'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden # a moderator reads the campuses list, never saves (06 §9.7)
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      stale_updated_at: version_conflict
+      code_text_point_outline_alias_rule_or_no_change: invalid_input
+      unknown_campus: not_found
+      closing_the_last_active_campus: last_active_campus
+      closing_a_campus_with_a_trip_a_series_or_a_pin: campus_in_use
+    audit: campus.create
   # B40 part 1b (03 §3.17; 06 §9.3, §10; 08 §6.7, §13.3): the two report reads, drafted by Claude from 06 §10's rows.
   # The rules rows are proven by supabase/tests/database/52-admin-report-reads.test.sql.
   admin_list_reports: # 06 §9.3: the queue, filtered and paged; moderator or admin, MFA
@@ -2144,6 +2167,12 @@ private:
     - private.export_data(uuid)
     - private.export_notification_ctx(jsonb) # a notification's context cut to the member's own ids, instants and codes
     - private.export_disputes(uuid) # the contests the member is a party to (02 §6.8.2's policy)
+    # C07 part 2 (06 §9.7; drafted by Claude from 02 §5.1's internal-helper family): the campus form's row builder
+    # and the two GeoJSON parsers admin_upsert_campus uses.
+    - private.campus_json(campuses)
+    - private.campus_diff_value(jsonb)
+    - private.campus_point(jsonb)
+    - private.campus_outline(jsonb)
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:
     - private.rls_in_ride_context(uuid)

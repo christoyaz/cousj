@@ -1226,6 +1226,17 @@ entries:
     retention_job: none
     on_account_deletion: not_personal
     tag: P1
+  - table: public.campuses
+    column: updated_at
+    purpose: "the stale-save check of the console's campus form (06 §9.7, C07)"
+    sensitivity: R
+    source: system
+    visible_to: [members (every row), admins]
+    legal_basis: membership
+    retention: while the campus is listed
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: Core
   - table: public.places
     column: id
     purpose: the place id (02 §6.2.2)
