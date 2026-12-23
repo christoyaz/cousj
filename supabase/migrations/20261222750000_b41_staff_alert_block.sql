@@ -96,3 +96,94 @@ end;
 $$;
 revoke all on function private.emit(text, uuid, jsonb, text, timestamptz, text)
   from public, anon, authenticated, service_role;
+
+-- The older low (coordinator, 23 Dec): the two contest alerts picked their recipients from user_roles alone, so a suspended
+-- or banned staff member (a sanction keeps the role row) and one whose deletion is scheduled were still sent
+-- staff.contest_new. They now pick them with private.has_role(user, 'moderator') like every staff check (an active member,
+-- no deletion scheduled, the role or admin). The two bodies below are main's (B42's open_dispute, B38c's open_late_contest)
+-- with that one condition changed; the parties stay excluded as before. The ACLs are unchanged (create or replace keeps them).
+create or replace function private.open_dispute(p_booking_id uuid, p_subject public.dispute_subject, p_opened_by uuid,
+  p_role public.dispute_opener, p_against uuid, p_reason text, p_note text, p_mark bigint, p_window timestamptz)
+returns uuid
+language plpgsql volatile set search_path = ''
+as $$
+declare
+  v_id uuid;
+  v_trip uuid;
+  v_parties uuid[];
+  v_user uuid;
+begin
+  update public.bookings as b set status_before_dispute = b.status, status = 'disputed'
+  where b.id = p_booking_id
+  returning b.trip_id, array[b.passenger_id, (select t.driver_id from public.trips as t where t.id = b.trip_id)]
+  into v_trip, v_parties;
+  update public.reliability_events as r set status = 'disputed' where r.id = p_mark;
+  insert into public.disputes (subject, trip_id, booking_id, reliability_event_id, opened_by, opened_role,
+    against_user_id, reason_code, note, window_ends_at)
+  values (p_subject, v_trip, p_booking_id, p_mark, p_opened_by, p_role, p_against, p_reason, p_note, p_window)
+  returning id into v_id;
+  -- 03 §3.12, 02 §6.5.1: the thread is kept past its purge date while a contest is open. The lock (03 §1.8, level 6½)
+  -- comes before the flag, so a report's insert and a release never pass each other.
+  perform 1 from public.conversations as c where c.booking_id = p_booking_id for update;
+  update public.conversations as c set legal_hold = true where c.booking_id = p_booking_id and not c.legal_hold;
+
+  foreach v_user in array v_parties loop
+    if v_user is not null and v_user is distinct from p_opened_by then
+      perform private.emit('contest.opened', v_user,
+        jsonb_build_object('trip_id', v_trip, 'booking_id', p_booking_id, 'dispute_id', v_id),
+        'contest.opened:' || v_id::text || ':' || v_user::text);
+    end if;
+  end loop;
+  for v_user in
+    select distinct r.user_id from public.user_roles as r
+    where private.has_role(r.user_id, 'moderator') and r.user_id <> all (array_remove(v_parties, null))
+  loop
+    perform private.emit('staff.contest_new', v_user, jsonb_build_object('dispute_id', v_id),
+      'staff.contest_new:' || v_id::text || ':' || v_user::text);
+  end loop;
+  return v_id;
+end;
+$$;
+
+create or replace function private.open_late_contest(p_uid uuid, p_now timestamptz, p_trip_id uuid, p_booking_id uuid,
+  p_reason text, p_note text) returns jsonb
+language plpgsql volatile set search_path = ''
+as $$
+declare
+  v_trip public.trips;
+  v_mark public.reliability_events;
+  v_dispute uuid;
+  v_user uuid;
+begin
+  select * into v_trip from public.trips as t where t.id = p_trip_id for update;
+  select * into v_mark from public.reliability_events as r
+  where r.trip_id = p_trip_id and r.kind = 'late_arrival' and r.role = 'driver' and r.user_id = p_uid for update;
+  if not found or v_mark.status = 'disputed' or exists (select 1 from public.disputes as d
+      where d.trip_id = p_trip_id and d.subject = 'late_arrival' and d.reliability_event_id = v_mark.id) then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('state', v_trip.status, 'mark', coalesce(v_mark.status::text, 'none'))::text,
+      hint = 'errors.invalid_state';
+  end if;
+  if v_mark.status <> 'pending' or p_now >= v_mark.contest_until then
+    raise exception using errcode = 'PT409', message = 'too_late',
+      detail = json_build_object('closed_at', coalesce(v_mark.resolved_at, v_mark.contest_until))::text,
+      hint = 'errors.too_late';
+  end if;
+
+  insert into public.arrival_events (trip_id, booking_id, kind, source, actor_id, received_at)
+  values (p_trip_id, null, 'contest_opened', 'driver_tap', p_uid, p_now);
+  update public.reliability_events as r set status = 'disputed' where r.id = v_mark.id;
+  insert into public.disputes (subject, trip_id, booking_id, reliability_event_id, opened_by, opened_role,
+    against_user_id, reason_code, note, window_ends_at)
+  values ('late_arrival', p_trip_id, null, v_mark.id, p_uid, 'driver', null, p_reason, p_note, v_mark.contest_until)
+  returning id into v_dispute;
+  for v_user in
+    select distinct r.user_id from public.user_roles as r
+    where private.has_role(r.user_id, 'moderator') and not private.is_dispute_party(r.user_id, p_uid, null, p_trip_id)
+  loop
+    perform private.emit('staff.contest_new', v_user, jsonb_build_object('dispute_id', v_dispute),
+      'staff.contest_new:' || v_dispute::text || ':' || v_user::text);
+  end loop;
+  return jsonb_build_object('dispute_id', v_dispute, 'booking_id', p_booking_id, 'status', 'disputed');
+end;
+$$;
