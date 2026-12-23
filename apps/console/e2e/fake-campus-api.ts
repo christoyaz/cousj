@@ -22,7 +22,7 @@ const campus = (n: number, over: Record<string, unknown>) => ({
   ...over,
 });
 
-// The server's order (sort, then code) is not the alphabetical one, and the closed, empty campus comes first, so a sort by the page would show.
+// The server's order (sort, then code) is not the alphabetical one, and the closed, empty campus comes first, so an open-first, busiest-first or alphabetical sort would show.
 const CAMPUSES = [
   campus(1, {
     code: 'CST',
