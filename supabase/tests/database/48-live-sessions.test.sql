@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(96);
+select plan(98);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects. Returns the jsonb it gives, or '<SQLSTATE>:<message>' with
@@ -318,6 +318,14 @@ select is(pg_temp.call_as('U-DRV', $$select public.start_live_session('a2800000-
 select is(pg_temp.detail_as('U-DRV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$),
   '{"limit": "limits.live_starts_per_trip", "max": 5}'::jsonb, 'naming the setting and its value');
 select is(pg_temp.sessions(), 5::bigint, 'and no sixth session is written');
+-- A session the server ended is not the driver's start: after a roster change (08 L-6) or the kill switch the app must
+-- start again, and a passenger blocking and unblocking could otherwise use up the trip's five.
+select pg_temp.reset($$ update public.live_sessions set end_reason = 'roster_changed' $$);
+select matches(pg_temp.call_as('U-DRV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$),
+  '"session_id"', 'after five sessions ended by roster changes the driver still starts again');
+select pg_temp.reset($$ update public.live_sessions set ended_at = now(), end_reason = 'switched_off' $$);
+select matches(pg_temp.call_as('U-DRV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$),
+  '"session_id"', 'and after the kill switch ended them');
 
 select * from finish();
 rollback;

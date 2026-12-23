@@ -1,5 +1,5 @@
-// B47: every row of design 08 §14.2 is walked by the pgTAP file 80-limits, so a new row in the design with no limit
-// built (or a changed default) turns this red. Rows whose features are not built (X1, X6) and the sign-in row
+// B47: every row of design 08 §14.2 is walked by the pgTAP file 80-limits, so a new setting key in the design with no
+// limit built turns this red. It compares keys only: the defaults are asserted by 80-limits itself. Rows whose features are not built (X1, X6) and the sign-in row
 // (GoTrue and the edge, not a setting) are named here.
 import { describe, expect, it } from 'vitest';
 import { read } from '../checks/lib/repo.ts';

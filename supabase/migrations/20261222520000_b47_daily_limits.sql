@@ -274,10 +274,12 @@ begin
       detail = json_build_object('field', 'trip', 'state', v_trip.status, 'allowed', array['in_progress'],
         'rule', 'sharing_window_over')::text, hint = 'errors.invalid_state';
   end if;
-  -- 08 §14.2: limits.live_starts_per_trip, every session the trip has had (the trip row is locked above, so two
-  -- starts cannot both be the last one). An open session was returned above and is not a new start.
+  -- 08 §14.2: limits.live_starts_per_trip (the trip row is locked above, so two starts cannot both be the last one).
+  -- An open session was returned above and is not a new start. A session the server ended (a roster change, L-6, or
+  -- the kill switch) does not count: the app must start again, and a passenger could use up the driver's starts.
   v_max := (private.setting('limits.live_starts_per_trip') #>> '{}')::integer;
-  if (select count(*) from public.live_sessions as s where s.trip_id = v_trip.id) >= v_max then
+  if (select count(*) from public.live_sessions as s where s.trip_id = v_trip.id
+      and (s.end_reason is null or s.end_reason not in ('roster_changed', 'switched_off'))) >= v_max then
     raise exception using errcode = 'PT429', message = 'rate_limited',
       detail = json_build_object('limit', 'limits.live_starts_per_trip', 'max', v_max)::text,
       hint = 'errors.rate_limited';

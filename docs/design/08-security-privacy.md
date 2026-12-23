@@ -1134,7 +1134,7 @@ All device events are POST bodies (never URLs), carry `client_event_id` for idem
 | Sign-in, sign-up, token | IP | Supabase defaults | Auth config |
 
 *As built Wed 23 Dec 2026 (B47):* contests are counted in fixed 7-day Beirut windows; a live start past its limit
-is `rate_limited` with `{limit, max}` and no `retry_after_s`; the search flag is the moderator read
+is `rate_limited` with `{limit, max}` and no `retry_after_s`; sessions ended by a roster change (L-6) or the kill switch do not count; the search flag is the moderator read
 `admin_list_search_flags` (user id, day, count), with no console page yet. The upload, top-up and withdrawal rows come
 with X1 and X6.
 
