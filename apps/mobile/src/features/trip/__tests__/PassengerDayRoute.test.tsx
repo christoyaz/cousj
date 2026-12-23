@@ -251,6 +251,37 @@ describe('TripDayRoute for a booked passenger', () => {
       mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
     };
 
+    const liveTimes = (stop: string, campus: string): LiveCarView => ({
+      marker: null,
+      line: { kind: 'live' },
+      eta: { stops: [{ seq: 1, at: at(stop).getTime() }], campusAt: at(campus).getTime() },
+    });
+
+    it('moves the pickup range with the live time of my stop', async () => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = liveTimes('07:47', '08:20');
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('07:45\u2009\u2060–\u2009\u206007:49')).toBeOnTheScreen();
+      expect(screen.getByText('On the way · live')).toBeOnTheScreen();
+    });
+
+    it('says "Running late" once the live campus time passes the promise, also after my pickup', async () => {
+      underWay();
+      mockCar = liveTimes('07:41', '08:36');
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('Running late · at CST about 08:36')).toBeOnTheScreen();
+      expect(screen.queryByText('On the way · live')).not.toBeOnTheScreen();
+    });
+
+    it('is not late at the promised minute, and no time shows before Start trip', async () => {
+      underWay();
+      mockCar = liveTimes('07:41', '08:30');
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('On the way · live')).toBeOnTheScreen();
+      expect(screen.queryByText(/Running late/)).not.toBeOnTheScreen();
+    });
+
     it('asks for the car only while the trip is under way', async () => {
       await renderWithI18n(<TripDayRoute />);
       await screen.findByText("Ride hasn't started yet");
