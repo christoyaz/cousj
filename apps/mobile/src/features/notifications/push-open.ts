@@ -2,10 +2,11 @@
 // is the inbox row's. The target comes from that row's type and ctx (notificationRoute), as for a tap in the
 // inbox, so the push's own `url` is never trusted for navigation: the newest page is read once and the row
 // found by its id. A row not on it, a malformed one or a failed read opens the inbox, where every row is.
-// A route's sheet (M32, M40) is left out, as in the inbox, until B36 and B39 present it.
+// M32 (the changes sheet) is asked for through the route (openRoute); M40's sheet is left out, as in the inbox,
+// until B39 presents it.
 import { listNotifications, type NotificationListClient } from '@cousj/api-client';
 import { isLinkId, type LinkRoute } from '../../lib/links';
-import { notificationRoute } from '../../lib/notification-route';
+import { notificationRoute, openRoute } from '../../lib/notification-route';
 
 /** The newest page's size for the lookup: the server's maximum (list_notifications, 1 to 50). */
 const PAGE = 50;
@@ -31,7 +32,7 @@ export async function pushTarget(
     const row = data.notifications.find((notification) => notification.id === id);
     if (row === undefined) return INBOX;
     const destination = notificationRoute(row.type, row.ctx);
-    return destination.kind === 'route' ? destination.route : INBOX;
+    return destination.kind === 'route' ? openRoute(destination) : INBOX;
   } catch {
     return INBOX;
   }

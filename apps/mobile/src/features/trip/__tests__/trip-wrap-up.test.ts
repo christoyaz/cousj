@@ -277,8 +277,32 @@ describe('wrapUpView late-arrival contest (M41)', () => {
       params: { n: 8 },
       tone: 'late',
     });
-    // the passenger's own line is the same as before: the mark is the driver's
-    expect(view(w, 'passenger').seats[0]?.line.key).toBe('wrapup.late.rider');
+  });
+
+  it('tells the passenger the mark is contested and under review, with the minutes, and no text of the driver', () => {
+    const w = two(late({ markStatus: 'disputed' }), late({ markStatus: 'disputed' }));
+    expect(view(w, 'passenger').seats[0]?.line).toEqual({
+      key: 'wrapup.late.riderReview',
+      params: { n: 8 },
+      tone: 'late',
+    });
+  });
+
+  it('keeps the passenger line plain while the mark is pending or once it stands, and when no mark is sent', () => {
+    for (const markStatus of ['pending', 'confirmed', null] as const) {
+      expect(
+        view(two(late({ markStatus }), late({ markStatus })), 'passenger').seats[0]?.line.key,
+      ).toBe('wrapup.late.rider');
+    }
+    // a voided mark is not sent at all: the passenger reads the plain minutes, not a mark
+    const voided = view(two(late({ mark: false, markStatus: null }), late()), 'passenger').seats[0]
+      ?.line;
+    expect(voided).toEqual({ key: 'wrapup.late.rider', params: { n: 8 }, tone: 'neutral' });
+  });
+
+  it("does not read a contest sent from the driver's phone onto a passenger line", () => {
+    const sent = view(two(), 'passenger', { lateContested: true });
+    expect(sent.seats[0]?.line.key).toBe('wrapup.late.rider');
   });
 
   it('reads it as under review at once when the contest was sent from this phone', () => {

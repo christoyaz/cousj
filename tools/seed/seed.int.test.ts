@@ -267,6 +267,21 @@ select json_build_object('n', (select count(*) from public.trips), 'only', (sele
     expect(jad).toEqual({ n: 1, only: T1 });
   });
 
+  it('lists common spots for a campus through list_places (05 M17), public places only', () => {
+    const out = seeded(
+      `set local role authenticated;
+select set_config('request.jwt.claims', '{"sub": "${KARIM}", "role": "authenticated"}', true);
+select json_build_object('cst', jsonb_array_length(public.list_places((select id from public.campuses where code = 'CST'))),
+  'csh', jsonb_array_length(public.list_places((select id from public.campuses where code = 'CSH'))),
+  'gates', (select count(*) from public.places where kind = 'campus_gate'),
+  'seeded', (select count(*) from public.places where name in ('Kaslik exit', 'Ghazir', 'Zahle, Boulevard')))`,
+    ) as { cst: number; csh: number; gates: number; seeded: number };
+    expect(out.cst).toBeGreaterThan(5);
+    expect(out.csh).toBeGreaterThan(5);
+    expect(out.gates).toBe(0);
+    expect(out.seeded).toBe(3);
+  });
+
   it('refuses a second load on a database that already holds accounts', () => {
     expect(() => seeded(`${demoSql(new Date())}\nselect 'null'::json`)).toThrow(
       /demo seed refused/,

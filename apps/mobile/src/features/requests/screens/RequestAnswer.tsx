@@ -33,6 +33,8 @@ export interface RequestAnswerProps {
   declining?: boolean;
   /** Why the last Decline was refused: shown as a refused Accept is, above the bar, until the next answer. */
   declineError?: AppError;
+  /** The name opens the other member's person card (M35). */
+  onOpenPerson?: () => void;
   quoter: InsertQuoter;
   /** The trip as the driver reads it, for the map; null while it is not read or cannot be (no map then). */
   trip?: DriverTrip | PassengerTrip | RequesterTrip | null;
@@ -49,6 +51,7 @@ export function RequestAnswer({
   onDecline,
   declining = false,
   declineError,
+  onOpenPerson,
   quoter,
   trip = null,
   onStale,
@@ -116,6 +119,7 @@ export function RequestAnswer({
       busy={accepting ? 'accept' : declining ? 'decline' : undefined}
       onAccept={onAccept}
       onDecline={onDecline}
+      onOpenPerson={onOpenPerson}
     />
   );
 }

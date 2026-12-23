@@ -166,11 +166,13 @@ select is(
   array[true, true], 'a system-opened contest is in the export of the booking''s passenger and driver, as a party, without a note');
 select is(jsonb_array_length(pg_temp.data('U-PAST') -> 'disputes'), 0, 'and not in a stranger''s');
 
--- A trip-level contest (booking_id null; a late mark's contest) follows 02 section 6.8.2's trip-participant branch:
--- the driver and the passengers still in the trip, not one who cancelled and not one blocked with the driver.
+-- A trip-level contest (booking_id null; here an interrupted trip's) follows 02 section 6.8.2's trip-participant branch:
+-- the driver and the passengers still in the trip, not one who cancelled and not one blocked with the driver. A
+-- late-arrival contest is out of that branch (B38c part 4: it holds the driver's own text, so a passenger's export
+-- has none; 76-late-contest-privacy covers it).
 insert into public.disputes (id, subject, trip_id, booking_id, opened_by, opened_role, against_user_id, reason_code,
   note, window_ends_at, status)
-values ('a3800000-0000-4000-8000-0000000000d2', 'late_arrival', 'a2800000-0000-4000-8000-000000000001', null,
+values ('a3800000-0000-4000-8000-0000000000d2', 'interrupted_trip', 'a2800000-0000-4000-8000-000000000001', null,
   pg_temp.uid('U-DRV'), 'driver', null, 'accident_or_emergency', 'my private words', now() + interval '1 day', 'open');
 select is(
   (select array_agg(c || ':' || (exists (select 1 from jsonb_array_elements(pg_temp.data(c) -> 'disputes') as d

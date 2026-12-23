@@ -1,7 +1,7 @@
 // Which screen a tap on a notification opens (design 05 §11's table, as 05 §3.2's dated amendments leave it;
 // the types are 03 §3.20's catalogue). Every id is fictitious.
 import type { LinkResult, LinkRoute, LinkSheet } from './links';
-import { NOTIFICATION_TYPES, notificationRoute } from './notification-route';
+import { NOTIFICATION_TYPES, notificationRoute, openRoute } from './notification-route';
 
 const TRIP = '20000000-0000-4000-8000-000000000001';
 const REQUEST = '20000000-0000-4000-8000-000000000002';
@@ -214,5 +214,28 @@ describe('notificationRoute', () => {
     expect(notificationRoute('export.ready', null)).toStrictEqual(
       ok({ pathname: '/privacy/export' }),
     );
+  });
+});
+
+describe('openRoute: what the app navigates to for a notification', () => {
+  const route = (result: LinkResult) => {
+    if (result.kind !== 'route') throw new Error('not a route');
+    return result;
+  };
+
+  it('puts the changes sheet beside the trip as a screen parameter, the one place a notification sets it', () => {
+    expect(openRoute(route(notificationRoute('trip.edited', IDS)))).toStrictEqual({
+      pathname: '/trip/[tripId]',
+      params: { tripId: TRIP, sheet: 'changes' },
+    });
+    expect(openRoute(route(notificationRoute('trip.route_changed', IDS)))).toStrictEqual({
+      pathname: '/trip/[tripId]',
+      params: { tripId: TRIP, sheet: 'changes' },
+    });
+  });
+
+  it('leaves a route with no sheet, and the wrap-up sheet, as the route alone', () => {
+    expect(openRoute(route(notificationRoute('trip.cancelled', IDS)))).toStrictEqual(trip);
+    expect(openRoute(route(notificationRoute('arrival.recorded', IDS)))).toStrictEqual(trip);
   });
 });

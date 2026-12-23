@@ -10,7 +10,9 @@
 # Refused unless the host's APP_ENV is staging AND the database itself says app.env = staging (tools/seed/demo-wipe.sql),
 # and never while a deploy runs. It keeps the campuses, the holiday calendar, the settings rows (feature flags, the map
 # URL; but the seed then sets the demo profile and its time windows, see the runbook), the faculties, the legal texts
-# and the places; everything else of the members is deleted, and so are the sign-in accounts (their sessions end). Keycloak's own database and the storage files are not touched.
+# and the places; everything else of the members is deleted, and so are the sign-in accounts (their sessions end). The files of the private `exports` bucket are emptied too (through the Storage API, after the commit);
+# Keycloak's own database and the other storage files are not touched. During a `reset` it stops the sign-in and API
+# services (auth, rest, functions) and starts them again on every way out.
 # The script that builds the SQL (tools/seed/seed.ts) runs in the Node image the release pins, with no network, a
 # read-only root and the release mounted read-only: the host has no Node, and the SQL is only text until psql reads it.
 # It never prints a value of the environment file.
@@ -62,8 +64,51 @@ image="$(grep -E '^node:[^ ]+@sha256:[0-9a-f]{64}$' "$release/infra/compose/imag
 [[ -n "$image" ]] || die 'infra/compose/images.lock pins no node image (node:<tag>@sha256:...): nothing was changed'
 
 work="$(mktemp -d "$COUSJ_ROOT/demo-reset.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
 chmod 700 "$work"
+
+# The sign-in and API services (GoTrue, PostgREST, the Edge functions) are stopped for a `reset` and started again on
+# EVERY way out: a good run, a failed one, a signal. A request that arrived during the wipe could otherwise write a row
+# that names a member the wipe just deleted (some tables keep member ids with no foreign key). A service that does not
+# come back is the one failure this script cannot undo: it says so loudly and ends non-zero (a deploy brings them back).
+api_services=(auth rest functions)
+api_stopped=0
+DEMO_START_SECONDS="${COUSJ_DEMO_START_SECONDS:-300}"
+# The start runs under `timeout`, which gives it its own process group: a Ctrl-C or a hang-up of the terminal does not
+# reach it (docker compose handles INT and TERM itself and would stop), and `timeout` ends it if it never finishes (the
+# health checks of these services take up to about 150 s). Its output goes to a file, so a reader that went away
+# (a closed pipe, a dropped ssh) cannot abort it; the file is printed afterwards.
+export ENV_FILE
+export -f env_get compose log die
+cleanup() {
+  local status=${1:-$?}
+  # A clean-up that must finish: no signal that ends it half way (first), no early exit on an error.
+  trap '' INT TERM HUP PIPE
+  trap - EXIT
+  set +e
+  if ((status == 143 && api_stopped)); then
+    log 'demo-reset: interrupted: the outcome of a reset is unknown (psql may have committed): run it again, it is safe to repeat'
+  fi
+  if ((api_stopped)); then
+    if timeout --kill-after=10 "$DEMO_START_SECONDS" bash -s -- "$release" up -d --wait --no-recreate \
+      "${api_services[@]}" >"$work/start.log" 2>&1 <<<'compose "$@"'; then
+      api_stopped=0
+    else
+      cat "$work/start.log" >&2
+      log "demo-reset: ${api_services[*]} did not come back: start them (command in docs/runbooks/demo-reset.md) or run a deploy NOW"
+      ((status != 0)) || status=1
+    fi
+  fi
+  rm -rf "$work"
+  exit "$status"
+}
+# A closed reader must not kill the script (bash writes "Hangup" to a closed stderr when a signal ends its child, and
+# that write would raise SIGPIPE before the clean-up): writes fail instead, and `set -e` ends the run through the
+# clean-up. A second signal must not cancel the clean-up either: it is ignored from the first one on.
+trap '' PIPE
+trap cleanup EXIT
+# The handler runs the clean-up itself rather than `exit`: a signal that arrives while the EXIT trap is already running
+# (the script ending by itself) would otherwise make `exit` abandon the clean-up, and bash never runs the EXIT trap twice.
+trap 'trap "" INT TERM HUP; cleanup 143' INT TERM HUP
 
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 log "demo-reset ($mode): building the demo SQL for $now from ${release##*/}"
@@ -103,14 +148,68 @@ fi
   fi
 } >"$work/all.sql"
 
+if [[ "$mode" == reset ]]; then
+  log "demo-reset: stopping ${api_services[*]} while the data is replaced"
+  api_stopped=1
+  compose "$release" stop "${api_services[@]}" ||
+    die "${api_services[*]} could not be stopped (they are started again now): nothing was changed"
+fi
+
 log "demo-reset ($mode): wiping the members' data and loading the demo data, in one transaction"
 # No outer time limit (compose is a shell function, which timeout cannot run): the wipe sets its own statement timeout,
 # and the demo load is a few hundred small statements that need no more than seconds (design 09 §4.6: under 30 s).
 compose "$release" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres <"$work/all.sql" ||
   die "the wipe or the load failed (the log above says why). An error of SQL leaves the database as it was (the transaction rolls back). If the message is about Docker or the connection instead, the outcome of a reset is unknown (psql may have committed): run it again, it is safe to repeat; after a failed check nothing changed"
 
+# Runs inside the storage container (its own service key, port 5000); the script is the quoted here-document.
+empty_exports() {
+  compose "$release" exec -T storage node - <<'EXPORTSJS'
+const base = 'http://127.0.0.1:5000';
+const key = process.env.SERVICE_KEY;
+if (!key) { console.error('no service key in the storage container'); process.exit(2); }
+const headers = { authorization: `Bearer ${key}`, 'content-type': 'application/json' };
+async function call(method, path, body) {
+  const response = await fetch(base + path, { method, headers, body: JSON.stringify(body) });
+  return { status: response.status, json: await response.json().catch(() => null) };
+}
+// Every file of the bucket: folders (one per member) come back as rows with no id; list them level by level.
+async function files() {
+  const found = [];
+  const queue = [''];
+  for (let visited = 0; queue.length > 0; visited += 1) {
+    if (visited > 5000) throw new Error('more than 5000 folders in the exports bucket: run the reset again');
+    const prefix = queue.shift();
+    for (let offset = 0; ; offset += 100) {
+      const page = await call('POST', '/object/list/exports', { prefix, limit: 100, offset });
+      if (page.status !== 200 || !Array.isArray(page.json)) throw new Error(`listing failed (${page.status})`);
+      for (const row of page.json) {
+        const path = prefix === '' ? row.name : `${prefix}/${row.name}`;
+        if (row.id === null) queue.push(path); else found.push(path);
+      }
+      if (page.json.length < 100) break;
+    }
+  }
+  return found;
+}
+const all = await files();
+for (let i = 0; i < all.length; i += 100) {
+  const gone = await call('DELETE', '/object/exports', { prefixes: all.slice(i, i + 100) });
+  if (gone.status !== 200) throw new Error(`delete failed (${gone.status})`);
+}
+const rest = await files();
+if (rest.length > 0) throw new Error('files are still in the exports bucket');
+console.log(`exports bucket emptied (${all.length} files)`);
+EXPORTSJS
+}
+
 if [[ "$mode" == reset ]]; then
   log 'demo-reset: the demo data is loaded'
+  # The data exports of the deleted members: files in the private exports bucket, which the database wipe cannot reach.
+  # empty_exports runs INSIDE the storage container, which already holds the service key: no key passes through here.
+  # It goes after the commit: a failed wipe must not leave export rows with no file behind them.
+  log 'demo-reset: emptying the exports bucket'
+  empty_exports ||
+    die 'the demo data is loaded, but the exports bucket could not be emptied (the log above says why): run the reset again, or empty it by hand'
 else
   log 'demo-reset check: the wipe and the load went through and were rolled back; nothing changed'
 fi

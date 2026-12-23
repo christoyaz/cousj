@@ -22,6 +22,8 @@ export interface InviteAnswerProps {
   declining?: boolean;
   /** Why the last Decline was refused: shown as a refused Accept is, above the bar. */
   declineError?: AppError;
+  /** The name opens the other member's person card (M35). */
+  onOpenPerson?: () => void;
   quoter: InviteQuoter;
   /** The trip changed under the passenger (S-STALE), for a caller that shows more of it. */
   onStale?: () => void;
@@ -36,6 +38,7 @@ export function InviteAnswer({
   onDecline,
   declining = false,
   declineError,
+  onOpenPerson,
   quoter,
   onStale,
 }: InviteAnswerProps) {
@@ -91,6 +94,7 @@ export function InviteAnswer({
       busy={accepting ? 'accept' : declining ? 'decline' : undefined}
       onAccept={onAccept}
       onDecline={onDecline}
+      onOpenPerson={onOpenPerson}
     />
   );
 }

@@ -69,13 +69,24 @@ describe('pushTarget: where a tap leads', () => {
     expect(calls).toEqual([{ name: 'list_notifications', args: { p_limit: 50 } }]);
   });
 
-  it('opens the trip itself for a type whose route carries a sheet (the sheets come with B36 and B39)', async () => {
+  it('opens the trip with the changes sheet asked for, for a trip.edited push (M32)', async () => {
     const { client: fake } = client(
       ok({ notifications: [row(ID, 'trip.edited', { trip_id: TRIP })], has_more: false }),
     );
-    const target = await pushTarget(fake, ID, signal);
-    expect(target).not.toHaveProperty('sheet');
-    expect(target.pathname).toBe('/trip/[tripId]');
+    await expect(pushTarget(fake, ID, signal)).resolves.toEqual({
+      pathname: '/trip/[tripId]',
+      params: { tripId: TRIP, sheet: 'changes' },
+    });
+  });
+
+  it('opens the trip itself for a wrap-up type, whose sheet comes with B39', async () => {
+    const { client: fake } = client(
+      ok({ notifications: [row(ID, 'arrival.recorded', { trip_id: TRIP })], has_more: false }),
+    );
+    await expect(pushTarget(fake, ID, signal)).resolves.toEqual({
+      pathname: '/trip/[tripId]',
+      params: { tripId: TRIP },
+    });
   });
 
   it('opens the inbox when the row is not on the newest page, its ctx is malformed, or the read fails', async () => {

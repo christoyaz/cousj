@@ -5,7 +5,14 @@
 // searched point and the trimmed note. After a send or a withdrawal the route reads get_trip again (onChanged). The
 // driver row opens M35 in a sheet: the name and the mark only, with no Report until B39 brings it. A trip neither
 // read knows, or one whose driver the server hides, is "no longer available".
-import type { PassengerTrip as BookedTrip, RequesterTrip } from '@cousj/api-client';
+import type {
+  PassengerTrip as BookedTrip,
+  RequesterTrip,
+  SearchAreaStop,
+  SearchPointStop,
+  SearchStop,
+  SearchTrip,
+} from '@cousj/api-client';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -17,15 +24,20 @@ import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
 import { prospectTrip, type Prospect } from '../../find';
 import { PersonCardScreen } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
+import { changeRows } from '../trip-change';
 import { useBookingCancelTerms, useCancelBooking } from '../trip-writes';
+import { useKeepSeat, useTripChange, type ChangeQuery } from '../useTripChange';
 import { PassengerCancelSheet } from './PassengerCancelSheet';
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
+import { TripChangeSheet } from './TripChangeSheet';
+import { prospectStops, type ProspectStops } from '../prospect-stops';
 import { TripDetailSheet, type TripDetailSheetProps } from './TripDetailSheet';
 
 /** The error reference of M27's and M26's refusals (05 §4.4). */
 const REF_REQUEST = 'M27';
 const REF_PAGE = 'M26';
 const REF_CANCEL = 'M31';
+const REF_CHANGES = 'M32';
 /** The refusal that means the terms shown are no longer the server's (cancel_booking, BK-9). */
 const TERMS_CHANGED = 'late_fee_not_acknowledged';
 const SECONDS_PER_MINUTE = 60;
@@ -43,6 +55,12 @@ export interface PassengerTripProps {
   now?: Date;
   /** Opens the driver's card at once (M23's driver row). */
   showDriver?: boolean;
+  /**
+   * Opens M32 at once when the seat's trip has a change to review: the route's `sheet=changes`, set by a tap on a
+   * trip.edited notice or push. Asked once, when the page first shows: a trip with no change, or one reviewed since,
+   * opens nothing, and a later edit does not open it unasked.
+   */
+  openChanges?: boolean;
 }
 
 type CardTrip = TripDetailSheetProps['trip'];
@@ -59,9 +77,20 @@ interface Shown {
   /** The caller's seat state, for a booked passenger only (B38). */
   seat: BookedTrip['myBooking']['status'] | null;
   pickup: Prospect['place'] | null;
+  /** The route as text (05 P3): for a viewer without a seat only; a booked passenger is named the riders elsewhere. */
+  stops: ProspectStops | null;
 }
 
-function fromPage(page: RequesterTrip | BookedTrip): Shown | null {
+/** The departure's old and new times of the last change, or null while it is not read or moved none. */
+function movedDeparture(query: ChangeQuery): { old: Date; new: Date } | null {
+  if (query.status !== 'ready') return null;
+  const { departure } = changeRows(query.change, 'to_campus');
+  return departure === null || departure.old === null
+    ? null
+    : { old: departure.old, new: departure.new };
+}
+
+function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown | null {
   if (page.driver === null) return null;
   const driver = {
     name: `${page.driver.firstName} ${page.driver.lastName}`,
@@ -100,6 +129,7 @@ function fromPage(page: RequesterTrip | BookedTrip): Shown | null {
         bookingId: page.myBooking.id,
         seat: page.myBooking.status,
         pickup: null,
+        stops: null,
       }
     : {
         trip,
@@ -109,10 +139,38 @@ function fromPage(page: RequesterTrip | BookedTrip): Shown | null {
         bookingId: null,
         seat: null,
         pickup: null,
+        stops: prospectStops({
+          direction: page.direction,
+          departureAt: page.departureAt,
+          latestArrivalAt: page.latestArrivalAt,
+          campus: page.campus.shortName,
+          originLabel: page.ends[0].label,
+          middle: page.stops,
+          unnamedArea,
+        }),
       };
 }
 
-function fromProspect({ trip: row, campus, place }: Prospect): Shown | null {
+const isMiddle = (stop: SearchStop): stop is SearchAreaStop | SearchPointStop =>
+  stop.type !== 'end';
+
+/** The departure's place on a search row: its origin end, or the home label the row carries. */
+function originOf(row: SearchTrip): string {
+  for (const stop of row.stops)
+    if (stop.type === 'end' && stop.kind === 'origin') return stop.label;
+  return row.homeLabel;
+}
+
+function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: string): Shown | null {
+  const stops = prospectStops({
+    direction: row.direction,
+    departureAt: row.departureAt,
+    latestArrivalAt: row.latestArrivalAt,
+    campus: campus.shortName,
+    originLabel: originOf(row),
+    middle: row.stops.filter(isMiddle),
+    unnamedArea,
+  });
   const driver = {
     name: `${row.driver.firstName} ${row.driver.lastName}`,
     verified: row.driver.verified,
@@ -132,6 +190,7 @@ function fromProspect({ trip: row, campus, place }: Prospect): Shown | null {
       bookingId: null,
       seat: null,
       pickup: place,
+      stops,
     };
   }
   if (row.latestArrivalAt === null) return null;
@@ -155,6 +214,7 @@ function fromProspect({ trip: row, campus, place }: Prospect): Shown | null {
     bookingId: null,
     seat: null,
     pickup: place,
+    stops,
   };
 }
 
@@ -164,6 +224,7 @@ export function PassengerTrip({
   onChanged,
   now = new Date(),
   showDriver = false,
+  openChanges = false,
 }: PassengerTripProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -179,9 +240,20 @@ export function PassengerTrip({
   /** "Seat cancelled…": kept at the page level, since the next read of get_trip no longer finds the seat. */
   const [cancelled, setCancelled] = useState<string | null>(null);
   const [sheetHeight, setSheetHeight] = useState(0);
+  /** M32 is open over the trip. */
+  const [reviewing, setReviewing] = useState(false);
+  /** The route's ask for M32 was seen (once). */
+  const [askedChanges, setAskedChanges] = useState(false);
+  const [keepError, setKeepError] = useState<ErrorText | null>(null);
 
   const prospect = page === null ? prospectTrip(tripId) : null;
-  const shown = page !== null ? fromPage(page) : prospect === null ? null : fromProspect(prospect);
+  const unnamedArea = t('trip.stops.area.unnamed');
+  const shown =
+    page !== null
+      ? fromPage(page, unnamedArea)
+      : prospect === null
+        ? null
+        : fromProspect(prospect, unnamedArea);
   // The route behind the sheet: the booked or requester's page, or the row M23 showed with the point the member searched.
   const map = useMemo(() => {
     if (page !== null)
@@ -194,18 +266,36 @@ export function PassengerTrip({
   const bookingId = shown?.bookingId ?? null;
   const cancelTerms = useBookingCancelTerms(bookingId ?? '', cancelling && bookingId !== null);
   const cancelBooking = useCancelBooking();
+  // M32: the driver's change the passenger has not reviewed, on a confirmed seat only (get_trip's `changed`).
+  const booked = page?.relation === 'passenger' ? page : null;
+  const changed = booked !== null && booked.myBooking.changed && shown?.seat === 'confirmed';
+  const tripChange = useTripChange(bookingId ?? '', booked?.editSeq ?? 0, changed);
+  const keepSeat = useKeepSeat();
+  // The page was opened from a notice (`openChanges`): M32 opens once, when the page first shows, and only for a seat
+  // that is still changed. A remount of this page (a failed read, then Try again) asks again.
+  if (openChanges && !askedChanges) {
+    setAskedChanges(true);
+    if (changed) setReviewing(true);
+  }
+  // A trip no longer changed (kept on another device, or the answer of a keep that timed out) closes M32, so a later
+  // edit does not open it unasked or show an old refusal.
+  if (!changed && (reviewing || keepError !== null)) {
+    setReviewing(false);
+    setKeepError(null);
+  }
 
-  // The snackbar sits above the bottom inset, over the page.
+  // The snackbar sits just above the sheet, over the map (as M28's does); with no sheet (the seat is gone) it sits at the bottom inset.
   const message = refusal === null ? (cancelled ?? '') : t(refusal.key, refusal.params);
-  const snackbar = (
+  const snackbarAt = (offset: number) => (
     <View
       pointerEvents="box-none"
+      testID="trip.snackbar-slot"
       style={{
         position: 'absolute',
         top: theme.space['0'],
         start: theme.space['0'],
         end: theme.space['0'],
-        bottom,
+        bottom: offset,
       }}
     >
       <AppSnackbar
@@ -230,7 +320,7 @@ export function PassengerTrip({
         }}
       >
         <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
-        {snackbar}
+        {snackbarAt(bottom)}
       </View>
     );
   }
@@ -251,6 +341,27 @@ export function PassengerTrip({
         setCancelError(errorText(result.error, REF_CANCEL));
         if (result.error.code === TERMS_CHANGED) cancelTerms.refetch();
       });
+  };
+
+  const onKeepSeat = () => {
+    if (bookingId === null || tripChange.query.status !== 'ready') return;
+    setKeepError(null);
+    void keepSeat.keep({ bookingId, editSeq: tripChange.query.change.editSeq }).then((result) => {
+      if (result === null) return;
+      if (result.ok) {
+        setReviewing(false);
+        onChanged();
+        return;
+      }
+      setKeepError(errorText(result.error, REF_CHANGES));
+    });
+  };
+
+  // "Cancel for free" is M31 on the server's terms, which are free after a change the passenger has not reviewed.
+  const onCancelFree = () => {
+    setReviewing(false);
+    setCancelError(null);
+    setCancelling(true);
   };
 
   const onSubmit = ({ note }: { note: string }) => {
@@ -289,6 +400,17 @@ export function PassengerTrip({
             setCancelError(null);
             setCancelling(true);
           },
+          ...(changed
+            ? {
+                change: {
+                  moved: movedDeparture(tripChange.query),
+                  onReview: () => {
+                    setKeepError(null);
+                    setReviewing(true);
+                  },
+                },
+              }
+            : {}),
         }
       : shown.requestId === null
         ? {
@@ -303,14 +425,14 @@ export function PassengerTrip({
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
-      <View onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}>
-        <TripDetailSheet
-          trip={shown.trip}
-          viewer={viewer}
-          now={now}
-          onDriverPress={() => setCard(true)}
-        />
-      </View>
+      <TripDetailSheet
+        trip={shown.trip}
+        viewer={viewer}
+        now={now}
+        onDriverPress={() => setCard(true)}
+        stops={shown.stops ?? undefined}
+        onSheetHeight={setSheetHeight}
+      />
       {shown.stop === null ? null : (
         <ModalSheet
           visible={asking}
@@ -338,6 +460,22 @@ export function PassengerTrip({
           weeklyDays={null}
         />
       </ModalSheet>
+      {booked === null || !changed ? null : (
+        <TripChangeSheet
+          visible={reviewing}
+          query={tripChange.query}
+          driverName={shown.driver.name}
+          departureAt={shown.trip.departureAt}
+          direction={booked.direction}
+          campus={booked.campus.shortName}
+          keeping={keepSeat.submitting}
+          error={keepError === null ? undefined : t(keepError.key, keepError.params)}
+          onKeep={onKeepSeat}
+          onCancelFree={onCancelFree}
+          onDismiss={() => setReviewing(false)}
+          onRetry={tripChange.refetch}
+        />
+      )}
       {bookingId === null ? null : (
         <PassengerCancelSheet
           visible={cancelling}
@@ -350,7 +488,7 @@ export function PassengerTrip({
           onRetry={cancelTerms.refetch}
         />
       )}
-      {snackbar}
+      {snackbarAt(Math.max(sheetHeight, bottom))}
     </View>
   );
 }

@@ -24,13 +24,13 @@ import { StatusChip, type StatusInk } from './StatusChip';
 export type StopStatus = 'waiting' | 'boarded' | 'no_show' | 'dropped';
 
 /** Who stops there, as the viewer may see it (05 P3, S0-34, S0-95). */
-type RiderStop =
-  /** Another rider before acceptance: an approximate area, no name. */
-  | { who: 'prospect'; area: string }
+type SeatedStop =
   /** Another rider after acceptance: the short name and the place. */
   | { who: 'rider'; name: string; place: string; status?: StopStatus }
   /** The viewer's own stop. */
   | { who: 'you'; place: string };
+
+type Placed = { kind: 'pickup' | 'dropoff'; index: number };
 
 export type StopEntry =
   | {
@@ -39,8 +39,11 @@ export type StopEntry =
       place: string;
       /** The driver's short name, after acceptance. */ name?: string;
     }
-  | ({ kind: 'pickup' | 'dropoff'; index: number; at: Date } & RiderStop)
-  | { kind: 'campus'; at: Date; /** `campuses.short_name`. */ campus: string };
+  | (Placed & { at: Date } & SeatedStop)
+  /** Another rider before acceptance: an approximate area, no name, and no time (the server gives none). */
+  | (Placed & { who: 'prospect'; area: string; at?: Date })
+  /** `campuses.short_name`; no time before acceptance (the promise line says when). */
+  | { kind: 'campus'; at?: Date; campus: string };
 
 export interface StopListProps {
   /** In route order. */
@@ -92,7 +95,7 @@ export function StopList({ stops, promise, testID = 'stop-list' }: StopListProps
   const muted = theme.colors.onSurfaceVariant;
 
   const rowOf = (stop: StopEntry) => {
-    const time = formatTime(stop.at);
+    const time = stop.at === undefined ? '' : formatTime(stop.at);
     if (stop.kind === 'origin') {
       return {
         label: stop.name ?? t('trip.stops.departure'),
@@ -109,7 +112,10 @@ export function StopList({ stops, promise, testID = 'stop-list' }: StopListProps
     if (stop.kind === 'campus') {
       return {
         label: stop.campus,
-        spoken: t('trip.stop.campus.a11y', { campus: stop.campus, time }),
+        spoken:
+          stop.at === undefined
+            ? stop.campus
+            : t('trip.stop.campus.a11y', { campus: stop.campus, time }),
       };
     }
     const kind = KIND[stop.kind];
@@ -118,7 +124,10 @@ export function StopList({ stops, promise, testID = 'stop-list' }: StopListProps
       return {
         label: t('trip.stops.approximate', { area: stop.area }),
         line: t(kind.word),
-        spoken: t('trip.stop.prospect.a11y', { ...values, area: stop.area }),
+        spoken:
+          stop.at === undefined
+            ? t('trip.stop.prospect.noTime.a11y', { index: stop.index, area: stop.area })
+            : t('trip.stop.prospect.a11y', { ...values, area: stop.area }),
       };
     }
     if (stop.who === 'you') {
@@ -198,9 +207,11 @@ export function StopList({ stops, promise, testID = 'stop-list' }: StopListProps
                 <View style={{ flex: 1, width: 2, backgroundColor: theme.colors.primary }} />
               )}
             </View>
-            <AppText role="cardTitle" style={{ fontVariant: ['tabular-nums'] }}>
-              {formatTime(stop.at)}
-            </AppText>
+            {stop.at === undefined ? null : (
+              <AppText role="cardTitle" style={{ fontVariant: ['tabular-nums'] }}>
+                {formatTime(stop.at)}
+              </AppText>
+            )}
             <View style={{ flex: 1, paddingBottom: theme.space['3'] }}>
               <AppText role="body">{row.label}</AppText>
               {row.line === undefined ? null : (
