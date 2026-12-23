@@ -9,6 +9,11 @@
 --     text is never edited, a change is a new version. p_title is added to 06 §10's arguments (the column is not null).
 --     A charter or privacy notice is always published with requires_reacceptance, which clears every member's
 --     onboarded_at (02 §5.2), the admin's own too. The other kinds are re-asked by their consent's version, or not at all.
+--     While the other of the two has no published text nothing is cleared: nobody could accept, so nobody could get
+--     back in. The very first pair therefore arrives by migration or seed, since no admin is onboarded before it.
+--     A version is <prefix>@v<1 to 6 digits>, the prefix fixed by the kind (charter, privacy, live_location,
+--     wallet_terms, licences). Publishes run one at a time; one that began before the newest text of its kind was
+--     published is refused, so it cannot clear everyone for a text that never becomes current.
 --   * The audit diff writes a version's "@" as a space: an audit diff may hold nothing that reads as an address.
 -- The audit catalogue is replaced whole, as every step does: main's newest list plus the two actions.
 
@@ -113,7 +118,7 @@ begin
 
   if p_faculty ? 'name' then
     if jsonb_typeof(p_faculty -> 'name') is distinct from 'string' or p_faculty ->> 'name' <> btrim(p_faculty ->> 'name')
-       or not private.is_clean_text(p_faculty ->> 'name', 120) then
+       or not private.is_clean_text(p_faculty ->> 'name', 120) or strpos(p_faculty ->> 'name', E'\n') > 0 then
       perform private.invalid_input('name', 'text_1_to_120');
     end if;
     v_row.name := p_faculty ->> 'name';
@@ -207,21 +212,35 @@ as $$
 declare
   v_actor constant uuid := private.require_staff('admin');
   v_reason constant text := private.require_reason(p_reason);
-  v_body constant text := replace(p_body_md, E'\r\n', E'\n');
+  -- Pasted Markdown: Windows line ends become line feeds and a tab four spaces.
+  v_body constant text := replace(replace(p_body_md, E'\r\n', E'\n'), E'\t', '    ');
+  v_prefix text;
   v_row public.legal_documents;
 begin
   if p_kind is null
      or not p_kind = any (pg_catalog.enum_range(null::public.legal_document_kind)::text[]) then
     perform private.invalid_input('kind', 'one_of');
   end if;
-  if p_version is null or char_length(p_version) > 64 or p_version !~ '^[a-z0-9_]+@v[0-9]+$' then
+  v_prefix := case p_kind when 'privacy_notice' then 'privacy' when 'live_location_notice' then 'live_location'
+    else p_kind end;
+  -- Six digits at most: a longer run reads as a phone number, which the audit diff refuses.
+  if p_version is null or p_version !~ ('^' || v_prefix || '@v[0-9]{1,6}$') then
     perform private.invalid_input('version', 'format');
   end if;
-  if p_title is null or p_title <> btrim(p_title) or not private.is_clean_text(p_title, 120) then
+  if p_title is null or p_title <> btrim(p_title) or not private.is_clean_text(p_title, 120)
+     or strpos(p_title, E'\n') > 0 then
     perform private.invalid_input('title', 'text_1_to_120');
   end if;
   if v_body is null or v_body !~ '[^[:space:]]' or not private.is_clean_text(v_body, 100000) then
     perform private.invalid_input('body_md', 'text_1_to_100000');
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('legal_publish', 0));
+  -- A text published after this call began (a scheduled one is later than the clock and does not count).
+  if exists (select 1 from public.legal_documents as d
+             where d.kind = p_kind::public.legal_document_kind and d.published_at > pg_catalog.now()
+               and d.published_at <= pg_catalog.clock_timestamp()) then
+    perform private.invalid_input('version', 'newer_published');
   end if;
 
   insert into public.legal_documents (kind, version, title, body_md, requires_reacceptance, published_at, created_by)
@@ -233,8 +252,11 @@ begin
     perform private.invalid_input('version', 'duplicate');
   end if;
 
-  if v_row.requires_reacceptance then
-    update public.profile_private as pp set onboarded_at = null where pp.onboarded_at is not null;
+  -- Every row, with no filter: an acceptance that has stamped a row but not committed is then waited for and
+  -- cleared, where a filter on the old, still empty stamp would pass it by.
+  if v_row.requires_reacceptance and private.legal_version('charter') is not null
+     and private.legal_version('privacy_notice') is not null then
+    update public.profile_private as pp set onboarded_at = null;
   end if;
   perform private.audit(v_actor, 'legal_document.publish', 'legal_document', v_row.id::text,
     jsonb_build_object('kind', v_row.kind, 'version', replace(v_row.version, '@', ' '),

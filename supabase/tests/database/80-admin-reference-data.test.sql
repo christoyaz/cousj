@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(34);
+select plan(43);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona (aal2 for ADM): its result as jsonb, or {message, detail} when it raises.
@@ -97,22 +97,49 @@ select is(pg_temp.rule(pg_temp.pub('terms', 'terms@v1')), 'invalid_input kind on
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v91', '')), 'invalid_input title text_1_to_120', 'a title');
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v91', 'T', E' \n ')), 'invalid_input body_md text_1_to_100000',
   'a body');
-select is(pg_temp.pub('licences', 'licences@v91', 'T', E'line one\r\nline two') ->> 'version', 'licences@v91',
+select is(pg_temp.pub('licences', 'licences@v91', 'T', E'line one\r\n\tline two') ->> 'version', 'licences@v91',
   'Windows line ends are taken');
-select is((select body_md from public.legal_documents where version = 'licences@v91'), E'line one\nline two',
-  'and stored as line feeds');
+select is((select body_md from public.legal_documents where version = 'licences@v91'), E'line one\n    line two',
+  'and stored with line feeds and spaces');
 select is(pg_temp.pub('licences', 'licences@v92', 'T', 'Text', 'short') ->> 'message', 'reason_required', 'a reason');
 select is(pg_temp.pub('live_location_notice', 'live_location@v90') -> 'requires_reacceptance', 'false'::jsonb,
   'the live-location notice is re-asked by its consent, not by onboarding');
 select is(private.consent_version('live_location'), 'live_location@v90', 'its consent now needs the new version');
+select is(pg_temp.rule(pg_temp.pub('charter', 'licences@v7')), 'invalid_input version format',
+  'the version prefix follows the kind');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v20261223')), 'invalid_input version format',
+  'a date-like number is refused before the audit log would');
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v93', E'Two\nlines')), 'invalid_input title text_1_to_120',
+  'a title is one line');
+select is(pg_temp.rule(pg_temp.fac('{"code":"MXFAC","name":"Two\nlines"}')), 'invalid_input name text_1_to_120',
+  'and so is a faculty name');
+
+-- One text of the pair alone can be accepted by nobody, so it clears nothing.
+savepoint pair;
+delete from public.legal_documents where kind = 'privacy_notice';
 select ok((select count(*) from public.profile_private where onboarded_at is not null) > 0, 'members are onboarded');
+create temp table before_alone on commit drop as select pg_temp.waiting() as n;
+select is(pg_temp.pub('charter', 'charter@v90') ->> 'version', 'charter@v90', 'a charter with no privacy notice');
+select is(pg_temp.waiting(), (select n from before_alone), 'locks nobody out');
+rollback to savepoint pair;
+
+savepoint later;
+insert into public.legal_documents (kind, version, title, body_md, published_at)
+values ('licences', 'licences@v95', 'Racing text', 'A fictitious text.', clock_timestamp());
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v96')), 'invalid_input version newer_published',
+  'a publish that began before the newest text is refused');
+rollback to savepoint later;
+
 select is(pg_temp.pub('charter', 'charter@v90') -> 'requires_reacceptance', 'true'::jsonb,
   'a new charter asks to be accepted again');
 select is((select count(*) from public.profile_private where onboarded_at is not null), 0::bigint,
   'every member, the admin included, must accept again');
 select is(pg_temp.run_as('ADM', 'select public.admin_list_legal_documents()') ->> 'message', 'forbidden',
   'so the console is closed to the admin until then (02 §5.2)');
-update public.profile_private set onboarded_at = now();
+select is(pg_temp.run_as('ADM', 'select public.accept_legal_document(''charter'', ''charter@v90'')') ->> 'onboarded',
+  'true', 'accepting it brings the admin back, the privacy notice being accepted already');
+select is(jsonb_typeof(pg_temp.run_as('ADM', 'select public.admin_list_faculties()')), 'array',
+  'and the console answers again');
 select is((select d - 'published_at' from jsonb_array_elements(
     pg_temp.run_as('ADM', 'select public.admin_list_legal_documents()')) as d where d ->> 'version' = 'charter@v90'),
   '{"kind":"charter","version":"charter@v90","title":"Matrix test text","requires_reacceptance":true}'::jsonb,
