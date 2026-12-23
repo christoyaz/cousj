@@ -151,6 +151,19 @@ describe('backup.sh (01 §13.2)', () => {
     expect(manifest).toContain('rows|public.trips|10|10');
   });
 
+  // 01 §11: an export file is deleted 24 hours after it is made; a snapshot keeps what it holds for 28 days. Storage's
+  // file backend writes data/storage/<GLOBAL_S3_BUCKET>/<tenant>/<bucket>/<name>/<version>, hence the two `*`
+  // (restic's `*` never crosses a `/`). The stub cannot apply the pattern: a real restic run is in the pull request.
+  it('leaves the data export files out of the snapshot, and nothing else of the storage files', () => {
+    const h = host();
+    expect(h.run('backup.sh').status).toBe(0);
+    const backup = callLines(h).find((line) => line.includes(' backup ')) ?? '';
+    expect(backup).toContain(
+      'backup --tag nightly --exclude /data/storage/*/*/exports /data/stage /data/storage',
+    );
+    expect(backup.match(/--exclude/g)).toHaveLength(1);
+  });
+
   it('records the range of a row count that changed while the dump ran, and a table seen on one side', () => {
     const h = host();
     writeFileSync(join(h.root, 'counts-after'), 'public.trips|14\nsvc.jobs|1\nsvc.late|3\n');
