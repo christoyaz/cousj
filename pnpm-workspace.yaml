@@ -30,10 +30,27 @@ trustPolicy: no-downgrade
 blockExoticSubdeps: true
 # Expo publishes its SDK 58 line with npm trusted publishing and its SDK 57 patches by hand (the same
 # maintainers), so no-downgrade would freeze us on old SDK 57 patches; Expo's own packages are trusted by
-# name. semver@6.3.1 is npm's 2023 backport, published after 7.5.2 had provenance (B04b; decisions log).
+# name, each one listed (no expo-* wildcard: a new Expo package the lockfile gains gets no exemption until a
+# pass lists it, and the pass proves the list by removing it, evidence/deps/g-f.md). semver@6.3.1 is npm's 2023 backport, published after 7.5.2 had provenance (B04b; decisions log).
 trustPolicyExclude:
   - expo
-  - expo-*
+  - expo-asset
+  - expo-build-properties
+  - expo-constants
+  - expo-crypto
+  - expo-dev-client
+  - expo-dev-launcher
+  - expo-dev-menu
+  - expo-glass-effect
+  - expo-linking
+  - expo-location
+  - expo-modules-autolinking
+  - expo-modules-core
+  - expo-modules-jsi
+  - expo-notifications
+  - expo-router
+  - expo-splash-screen
+  - expo-task-manager
   - '@expo/*'
   - babel-preset-expo
   - jest-expo
