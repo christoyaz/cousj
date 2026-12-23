@@ -293,6 +293,9 @@ export type {
 } from '@cousj/schemas';
 export { CONSENT_LIST_PURPOSES } from '@cousj/schemas';
 
+// B38b: the driver's arrival times.
+export { etaLive, type EtaLiveClient, type EtaLiveInput } from './src/eta-live.ts';
+
 // B38a: the driver's end of the live: topic.
 export {
   LIVE_ENDED_EVENT,

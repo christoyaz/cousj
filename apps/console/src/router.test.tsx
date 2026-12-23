@@ -4,6 +4,7 @@ import { AuthCallbackPage } from './pages/auth-callback/AuthCallbackPage';
 import { ContestDetailPage } from './pages/contests/ContestDetailPage';
 import { ContestsPage } from './pages/contests/ContestsPage';
 import { LoginPage } from './pages/login/LoginPage';
+import { MfaPage } from './pages/mfa/MfaPage';
 import { NoAccessPage } from './pages/no-access/NoAccessPage';
 import { OverviewPage } from './pages/overview/OverviewPage';
 import { ReportDetailPage } from './pages/reports/ReportDetailPage';
@@ -69,6 +70,7 @@ describe('createRoutes', () => {
     ['/login', LoginPage],
     ['/auth/callback', AuthCallbackPage],
     ['/no-access', NoAccessPage],
+    ['/mfa', MfaPage],
   ])('has %s outside the shell, loaded lazily', async (path, page) => {
     const route = createRoutes('local').find((candidate) => candidate.path === path);
     if (typeof route?.lazy !== 'function') throw new Error(`${path} is not a lazy route`);
