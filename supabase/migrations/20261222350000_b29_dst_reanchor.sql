@@ -232,9 +232,13 @@ begin
       jsonb_build_object('edit_seq', (v_edit ->> 'edit_seq')::integer, 'changed', v_edit ->> 'changed'));
   end loop;
 
+  -- Only the whole entries that fit the column's 1000 characters: a long list must not undo the run, and half a
+  -- trip id reads to private.no_personal_data as a phone number.
   update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_moved,
-    -- Cut to the column's 1000 characters: a long list must not undo the run.
-    error = nullif(left(array_to_string(v_errors, '; '), 1000), '')
+    error = (select string_agg(x.entry, '; ' order by x.n)
+      from (select u.entry, u.n, sum(length(u.entry) + 2) over (order by u.n) as used
+        from unnest(v_errors) with ordinality as u (entry, n)) as x
+      where x.used <= 1000)
   where r.id = v_run;
   return v_moved;
 end;

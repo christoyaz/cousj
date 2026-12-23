@@ -270,8 +270,9 @@ end;
 $$;
 create trigger refuse_august before update on public.trips for each row execute function tests.refuse_august();
 select lives_ok($$ select private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')) $$, 'thirty refusals do not fail the run');
-select is((select r.rows || ' ' || length(r.error) from private.job_runs as r where r.job = 'dst-reanchor'
-  order by r.id desc limit 1), '1 1000', 'the other trip moved, and the error is cut to fit');
+select is((select r.rows || ' ' || length(r.error) || ' ' || (r.error ~ ': P0001$')
+  from private.job_runs as r where r.job = 'dst-reanchor' order by r.id desc limit 1), '1 988 true',
+  'the other trip moved, and the error keeps the 22 whole entries that fit');
 rollback to savepoint many;
 
 -- 7. Nothing depends on the session's time zone.
