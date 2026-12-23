@@ -296,7 +296,7 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_preview_sanction_p_user_id uuid, p_action text
     reason: previews a sanction (06 §9.3); it begins with private.require_staff('moderator'), refuses the actor's own account, a banned or deleting member and a staff target for a moderator, and writes nothing, proved by supabase/tests/database/55-sanctions.test.sql (B40)
   - name: authenticated_security_definer_function_executable
-    cache_key: authenticated_security_definer_function_executable_public_admin_apply_sanction_p_user_id uuid, p_action text, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid
+    cache_key: authenticated_security_definer_function_executable_public_admin_apply_sanction_p_user_id uuid, p_action text, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid, p_reason_code text
     reason: warns or suspends a member (06 §9.3, 03 §3.17); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses the actor's own account and a staff target for a moderator, leaves an escalated report to an admin, closes the reports it names and ends what a suspension covers (trips, seats, requests, pins, series, live sharing) and writes one moderation.warn or moderation.suspend audit row, proved by supabase/tests/database/55-sanctions.test.sql and 56-sanctions-suspend.test.sql (B40)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_lift_sanction_p_moderation_action_id uuid, p_reason text, p_client_request_id uuid
