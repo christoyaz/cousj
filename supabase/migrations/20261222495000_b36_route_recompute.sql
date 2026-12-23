@@ -254,6 +254,7 @@ declare
   v_threshold constant integer := (private.setting('route.shift_notify_threshold_s') #>> '{}')::integer;
   v_arrival timestamptz;
   v_window_end timestamptz;
+  v_grows boolean;
   v_stop jsonb;
 begin
   -- 03 §1.8: the trip's lock (level 3), then its stops (level 7), each set in id order.
@@ -275,6 +276,15 @@ begin
   if v_quote.expires_at <= now() then
     return jsonb_build_object('applied', false, 'reason', 'expired');
   end if;
+  v_arrival := (v_quote.stops -> -1 ->> 'eta_at')::timestamptz;
+  -- 02: the overlap window ends 30 minutes after the promise, or after the planned arrival when there is none.
+  v_window_end := coalesce(v_trip.latest_arrival_at, v_arrival) + interval '30 minutes';
+  -- DL-18: a window that grows (a trip from a campus) must not reach into another trip of the driver, driven or
+  -- held as a seat. 03 §1.8: the driver's lock (level 4) after the trip's (3) and before the stops' (7).
+  v_grows := v_trip.latest_arrival_at is null and v_window_end > v_trip.window_end_at;
+  if v_grows then
+    perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_trip.driver_id));
+  end if;
   perform 1 from public.trip_stops as ts where ts.trip_id = p_trip_id order by ts.id for update;
   if array(select (s.x ->> 'stop_id')::uuid from jsonb_array_elements(v_quote.stops) as s (x))
     is distinct from array(select ts.id from public.trip_stops as ts
@@ -294,9 +304,9 @@ begin
     return jsonb_build_object('applied', false, 'reason', 'promise_later');
   end if;
 
-  v_arrival := (v_quote.stops -> -1 ->> 'eta_at')::timestamptz;
-  -- 02: the overlap window ends 30 minutes after the promise, or after the planned arrival when there is none.
-  v_window_end := coalesce(v_trip.latest_arrival_at, v_arrival) + interval '30 minutes';
+  if v_grows and private.user_has_overlap(v_trip.driver_id, v_trip.departure_at, v_window_end, p_trip_id) then
+    return jsonb_build_object('applied', false, 'reason', 'overlap');
+  end if;
   begin
     update public.trips as t
     set route_line = v_quote.route_line, route_distance_m = v_quote.distance_m, route_duration_s = v_quote.duration_s,
