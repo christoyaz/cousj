@@ -93,3 +93,12 @@ describe('renderRpcCatalogue (09 §9.3)', () => {
     expect(cell('a\\|b\rc')).toBe('a\\\\\\|b c');
   });
 });
+
+describe('renderRpcCatalogue, a name written twice', () => {
+  it('stops the run instead of keeping one of the two', () => {
+    const row = { call: 'x()', allow: [], others: '42501' };
+    expect(() =>
+      renderRpcCatalogue({ version: 1, rpcs: { get_home: row, 'public.get_home': row } }),
+    ).toThrow(/get_home twice/);
+  });
+});
