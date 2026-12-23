@@ -122,6 +122,12 @@ describe('the list of checks', () => {
     ]);
   });
 
+  it("audits this repository's lockfile against the public registry, whatever pnpm was told", () => {
+    // PNPM_CONFIG_LOCKFILE_DIR naming a folder with an empty lockfile passed the audit (targeted check).
+    expect(line(byName('pnpm-audit'))).toContain(' --lockfile-dir .');
+    expect(line(byName('pnpm-audit'))).toContain(' --registry https://registry.npmjs.org/');
+  });
+
   it('runs every database check on the local stack only', () => {
     // --workdir beats SUPABASE_WORKDIR: another folder's tests passed as this branch's (review round 2).
     for (const name of ['pgtap', 'db-lint']) {
@@ -347,6 +353,9 @@ describe('the helpers', () => {
       GITLEAKS_CONFIG: '/tmp/none.toml',
       SEMGREP_RULES: 'p/none',
       ZIZMOR_CONFIG: '/tmp/none.yml',
+      PNPM_CONFIG_LOCKFILE_DIR: '/tmp/other',
+      pnpm_config_registry: 'http://127.0.0.1:9',
+      NPM_CONFIG_WORKSPACE_DIR: '/tmp/other',
     };
     scrubEnv(env);
     expect(env).toEqual({ PATH: '/bin', HOME: '/home/maya', ...PINNED_ENV });
