@@ -207,6 +207,20 @@ describe('TripRoute (M26 wired)', () => {
     expect(lastPassenger()?.['page']).toMatchObject({ relation: 'requester', id: TRIP });
   });
 
+  it('asks the passenger view to open the changes sheet only when the route says sheet=changes (M32)', async () => {
+    mockRespond = () => Promise.resolve(ok(passengerPage));
+    mockParams = { tripId: TRIP, sheet: 'changes' };
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()).toMatchObject({ openChanges: true }));
+  });
+
+  it('does not ask for it with no sheet, or any other word', async () => {
+    mockRespond = () => Promise.resolve(ok(passengerPage));
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()).toMatchObject({ openChanges: false }));
+  });
+
   it("hands a booked passenger's page to the passenger's view (B38), not no page", async () => {
     mockRespond = () => Promise.resolve(ok(passengerPage));
     await renderWithI18n(<TripRoute />);

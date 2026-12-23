@@ -77,10 +77,10 @@ where s.id = 'a2900000-0000-4000-8000-000000000001';
 insert into public.passenger_requests (passenger_id, campus_id, direction, pin, pin_label, time_kind, local_date,
   local_time, needed_at, status, expires_at)
 select p.passenger_id, pg_temp.campus('CLS'), p.direction, p.pin, p.pin_label, p.time_kind, p.local_date, p.local_time,
-  p.needed_at, v.status::public.passenger_request_status, v.expires
+  p.needed_at, v.status::public.passenger_request_status,
+  case when v.expired then now() - interval '1 hour' else p.expires_at end -- the fixture pin's own expiry: it follows needed_at
 from (select * from public.passenger_requests as q where q.campus_id = pg_temp.campus('CST') limit 1) as p
-cross join (values ('open', now() + interval '1 day'), ('open', now() - interval '1 hour'),
-                   ('cancelled', now() + interval '1 day')) as v (status, expires);
+cross join (values ('open', false), ('open', true), ('cancelled', false)) as v (status, expired);
 -- Gates at CLS: two active (counted) and one closed; a landmark (no campus) and a gate of another campus are never counted.
 insert into public.places (name, kind, location, locality, district, campus_id, active)
 select v.name, v.kind::public.place_kind, 'SRID=4326;POINT(35.37 33.56)', 'Saida', 'Saida',
@@ -110,7 +110,7 @@ select is((select pg_temp.row(dto, 'CLS') -> 'geofence_kind' from mod_list), '"o
   'CLS has an outline (seeded)');
 select is((select pg_temp.row(dto, 'CFDSS') -> 'geofence_kind' from mod_list), '"fallback"'::jsonb,
   'CFDSS has none: the fallback circle applies');
-select is((select pg_temp.row(dto, 'FXTC') - 'id' - 'location' - 'address' - 'name' - 'short_name' - 'aliases' - 'sort' - 'geofence' - 'geofence_kind' - 'code' from mod_list),
+select is((select pg_temp.row(dto, 'FXTC') - 'id' - 'location' - 'address' - 'name' - 'short_name' - 'aliases' - 'sort' - 'geofence' - 'geofence_kind' - 'code' - 'updated_at' from mod_list),
   '{"active": false, "trips_next_7d": 0, "active_series": 0, "open_pins": 0, "active_gates": 0}'::jsonb,
   'the closed fixture campus is listed, closed, with zero counts');
 select is((select jsonb_typeof(pg_temp.row(dto, 'CST') -> 'geofence') from mod_list), 'object',
@@ -120,7 +120,7 @@ select is((select pg_temp.row(dto, 'CST') #>> '{location,type}' from mod_list), 
   'the reference point is GeoJSON');
 select ok((select (pg_temp.row(dto, 'CST') #>> '{location,coordinates,1}')::numeric between 33.05 and 34.70 from mod_list),
   'GeoJSON order: longitude first, latitude second');
-select is((select pg_temp.row(dto, 'CST') - 'id' - 'location' - 'geofence' - 'geofence_kind' - 'active' - 'sort' - 'trips_next_7d' - 'active_series' - 'open_pins' - 'active_gates'  from mod_list),
+select is((select pg_temp.row(dto, 'CST') - 'id' - 'location' - 'geofence' - 'geofence_kind' - 'active' - 'sort' - 'trips_next_7d' - 'active_series' - 'open_pins' - 'active_gates' - 'updated_at' from mod_list),
   (select jsonb_build_object('code', c.code, 'name', c.name, 'short_name', c.short_name, 'aliases', to_jsonb(c.aliases), 'address', c.address)
    from public.campuses as c where c.code = 'CST'),
   'the code, name, short name, aliases and address come as stored');

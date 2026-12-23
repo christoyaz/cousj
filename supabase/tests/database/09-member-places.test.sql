@@ -54,7 +54,7 @@ select is(pg_temp.columns_of('public.campuses'), array[
   'short_name text not null', 'aliases text[] not null default ''{}''::text[]', 'address text not null',
   'location geography(Point,4326) not null', 'geofence geography(Polygon,4326)',
   'timezone text not null default ''Asia/Beirut''::text', 'active boolean not null default false',
-  'sort smallint not null default 0'],
+  'sort smallint not null default 0', 'updated_at timestamp with time zone not null default now()'],
   'campuses has the columns of 02 §6.2.1 (geofence nullable, a new row closed)');
 select is(pg_temp.columns_of('public.places'), array[
   'id uuid not null default gen_random_uuid()', 'name text not null', 'kind place_kind not null',

@@ -25,7 +25,11 @@ export function TripRoute() {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const router = useRouter();
-  const { tripId = '', show } = useLocalSearchParams<{ tripId?: string; show?: string }>();
+  const {
+    tripId = '',
+    show,
+    sheet,
+  } = useLocalSearchParams<{ tripId?: string; show?: string; sheet?: string }>();
   const { query, refetch } = useTrip(tripId);
   // Only the trip's driver and a booked passenger are let into the topic (08 §6.8); the first read says which.
   const relation = query.status === 'ready' ? query.trip.relation : null;
@@ -57,6 +61,7 @@ export function TripRoute() {
       page={query.status === 'ready' && query.trip.relation !== 'driver' ? query.trip : null}
       onChanged={refetch}
       showDriver={show === 'driver'}
+      openChanges={sheet === 'changes'}
     />
   );
 }
