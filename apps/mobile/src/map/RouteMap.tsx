@@ -34,6 +34,13 @@ import {
   type PinArea,
 } from './pin-areas';
 import {
+  OTHER_LAYER_IDS,
+  otherLayers,
+  otherLineFeatures,
+  otherPointFeatures,
+  type OtherRoute,
+} from './other-layers';
+import {
   CAMPUS_LABEL_LAYER_ID,
   CHIP_LAYER_ID,
   campusChipLayer,
@@ -99,6 +106,8 @@ export interface RouteMapProps {
   car?: LiveCar;
   /** Time chips by the points they name (07 §5.3). Pass a memoized array. Left out, none is drawn. */
   chips?: readonly MapChip[];
+  /** Search results: the other drivers. Pass a memoized array. */
+  others?: readonly OtherRoute[];
   /** The trip's one campus. */
   campus: TripCampus;
   padding?: ViewPadding;
@@ -167,6 +176,7 @@ export function RouteMap({
   onSelectArea,
   car,
   chips,
+  others,
   campus,
   padding,
   attributionBottom,
@@ -215,6 +225,12 @@ export function RouteMap({
   );
   const chipStyle = useMemo(() => timeChipLayer(theme.map, fontScale), [theme.map, fontScale]);
   const labelStyle = useMemo(() => campusChipLayer(theme.map, fontScale), [theme.map, fontScale]);
+  const otherStyles = useMemo(
+    () => otherLayers(theme.map, theme.size.mapRoute, fontScale),
+    [theme.map, theme.size.mapRoute, fontScale],
+  );
+  const otherLines = useMemo(() => otherLineFeatures(others ?? []), [others]);
+  const otherPoints = useMemo(() => otherPointFeatures(others ?? []), [others]);
   const carStyle = useMemo(() => carLayerStyle(theme.map), [theme.map]);
   const carData = useMemo(() => carFeatures(car), [car]);
   const onPressArea = (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
@@ -235,6 +251,7 @@ export function RouteMap({
     ...(previewRoute ?? []),
     requestPin,
     campus.at,
+    ...(others ?? []).map((other) => other.at),
     // The corners of the disc's box, so the frame holds every disc whole.
     ...(areasBox
       ? [
@@ -258,6 +275,12 @@ export function RouteMap({
       <GeoJSONSource id="cousj-areas" data={areaData} onPress={onPressArea}>
         {areaLayersOf('cousj-areas', areaStyles)}
       </GeoJSONSource>
+      {others === undefined ? null : (
+        <GeoJSONSource id="cousj-other-routes" data={otherLines}>
+          <Layer {...(otherStyles.casing as unknown as LayerProps)} id={OTHER_LAYER_IDS.casing} />
+          <Layer {...(otherStyles.line as unknown as LayerProps)} id={OTHER_LAYER_IDS.line} />
+        </GeoJSONSource>
+      )}
       <GeoJSONSource id="cousj-route" data={routeData}>
         {layersOf('cousj-route', styles)}
       </GeoJSONSource>
@@ -283,6 +306,12 @@ export function RouteMap({
       {badgeData === null ? null : (
         <GeoJSONSource id="cousj-area-badges" data={badgeData} onPress={onPressArea}>
           {areaLayersOf('cousj-area-badges', areaStyles)}
+        </GeoJSONSource>
+      )}
+      {others === undefined ? null : (
+        <GeoJSONSource id="cousj-other-starts" data={otherPoints}>
+          <Layer {...otherStyles.starts} id={OTHER_LAYER_IDS.starts} />
+          <Layer {...(otherStyles.chips as unknown as LayerProps)} id={OTHER_LAYER_IDS.chips} />
         </GeoJSONSource>
       )}
       {chips === undefined && requestAreas.length === 0 ? null : (

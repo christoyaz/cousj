@@ -17,12 +17,15 @@ import myStop2 from '../../assets/map/markers/mk-stop-you-2.png';
 import myStop3 from '../../assets/map/markers/mk-stop-you-3.png';
 import myStop4 from '../../assets/map/markers/mk-stop-you-4.png';
 import chip from '../../assets/map/markers/mk-chip.png';
+import other from '../../assets/map/markers/mk-other.png';
 import { CHIP_IMAGE } from './chip-layers';
+import { OTHER_IMAGE } from './other-layers';
 import { MARKER_IMAGE } from './route-layers';
 
 /** One stable object, so the markers are uploaded once, not on each render. */
 export const MARKER_IMAGES: ImagesProps['images'] = {
   [CHIP_IMAGE]: chip,
+  [OTHER_IMAGE]: other,
   [MARKER_IMAGE.departure]: start,
   [MARKER_IMAGE.stop(1, false)]: stop1,
   [MARKER_IMAGE.stop(1, true)]: myStop1,
