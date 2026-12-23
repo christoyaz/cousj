@@ -4,7 +4,7 @@
 
 ## À qui s'adresse ce guide
 
-Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Aucune capture d'écran n'est encore fournie.
+Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Les chapitres 03, 04, 05 et 09 contiennent des captures d'écran faites avec des données de démonstration simulées, et non avec une connexion ni un serveur réels.
 
 **Point essentiel : la connexion à la console n'est pas terminée.** La page de connexion, la page de retour, la page « accès refusé » et la page de second facteur (MFA) existent ; la déconnexion de la barre supérieure est NON CONSTRUITE. La connexion avec un compte du personnel de démonstration est testée en local seulement, jamais sur un serveur.
 
@@ -23,7 +23,7 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 - **Personnel et rôles** : attribution et retrait ; le dernier administrateur actif ne peut pas être retiré.
 - **Règles** et **Réglages** : modification avec motif. Toutes les options supplémentaires sont désactivées et en lecture seule.
 
-Le menu ne contient que deux liens (membres, personnel). Les autres pages s'ouvrent depuis la vue d'ensemble ou par leur adresse.
+Le menu donne accès à toutes les pages ; « Personnel et rôles » et les réglages de l'application ne s'affichent que pour les administrateurs.
 
 ## Ce qui est NON CONSTRUIT
 

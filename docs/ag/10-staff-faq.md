@@ -6,7 +6,7 @@
 
 **How do I sign in?** On a local stack, with a demo staff account and a code from an authenticator app (chapter 02). Nobody has signed in on a server yet.
 
-**Why is there no menu link to Reports?** The menu has only **Members** and **Staff and roles**. Open Reports and Contests from the Overview.
+**Where are Reports and Contests?** In the menu, with a count of what waits. The Overview also links to them.
 
 **Can I read a member's chats?** No. You see only the messages captured in a report.
 
