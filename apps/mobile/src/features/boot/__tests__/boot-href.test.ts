@@ -115,6 +115,12 @@ describe('isAllowed: the guards of 05 §3.1', () => {
     }
   });
 
+  it('signedOut may also open About: the version a build shows before anyone signs in (B06)', () => {
+    expect(isAllowed(signedOut, '/settings/about')).toBe(true);
+    expect(isAllowed(signedOut, '/settings')).toBe(false);
+    expect(isAllowed(signedOut, '/settings/about/more')).toBe(false);
+  });
+
   it('updateRequired stays only on M10, for either reason', () => {
     for (const state of [updateVersion, updateMaintenance]) {
       expect(isAllowed(state, '/update-required')).toBe(true);
