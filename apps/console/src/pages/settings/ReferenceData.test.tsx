@@ -146,9 +146,9 @@ describe('ReferenceData, review round 1', () => {
     type('Code', 'MXFAC');
     type('Name', 'Other name');
     expect(screen.getByRole('alert').textContent).toBe('That code is already in the list.');
-    expect(
-      (screen.getByRole('button', { name: 'Save faculty' }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save faculty' }).disabled).toBe(
+      true,
+    );
   });
 
   it('says why a list could not be read', async () => {
@@ -163,7 +163,7 @@ describe('ReferenceData, review round 1', () => {
       call.name === 'admin_upsert_faculty' ? ok(faculty) : reads(call),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Edit MXFAC' }));
-    expect((screen.getByRole('button', { name: 'Edit MXFAC' }) as HTMLButtonElement).disabled).toBe(
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit MXFAC' }).disabled).toBe(
       true,
     );
     type('Name', 'New name ');
