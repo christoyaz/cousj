@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(25);
+select plan(24);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 

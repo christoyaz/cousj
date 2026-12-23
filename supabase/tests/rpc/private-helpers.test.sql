@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(599);
+select plan(602);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -185,6 +185,9 @@ select ok(not has_function_privilege('service_role', 'private.complete_onboardin
 select ok(not has_function_privilege('anon', 'private.is_verified(uuid)', 'execute'), 'anon may not execute private.is_verified(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_verified(uuid)', 'execute'), 'authenticated may not execute private.is_verified(uuid)');
 select ok(not has_function_privilege('service_role', 'private.is_verified(uuid)', 'execute'), 'service_role may not execute private.is_verified(uuid)');
+select ok(not has_function_privilege('anon', 'private.series_weekdays(uuid)', 'execute'), 'anon may not execute private.series_weekdays(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.series_weekdays(uuid)', 'execute'), 'authenticated may not execute private.series_weekdays(uuid)');
+select ok(not has_function_privilege('service_role', 'private.series_weekdays(uuid)', 'execute'), 'service_role may not execute private.series_weekdays(uuid)');
 select ok(not has_function_privilege('anon', 'private.status_transition()', 'execute'), 'anon may not execute private.status_transition()');
 select ok(not has_function_privilege('authenticated', 'private.status_transition()', 'execute'), 'authenticated may not execute private.status_transition()');
 select ok(not has_function_privilege('service_role', 'private.status_transition()', 'execute'), 'service_role may not execute private.status_transition()');
