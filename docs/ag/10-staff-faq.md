@@ -4,7 +4,7 @@
 
 **Draft status.** Answers follow chapters 01 to 09.
 
-**How do I sign in?** You cannot yet (chapter 02).
+**How do I sign in?** You cannot yet: the sign-in page exists, but the second-factor page does not (chapter 02).
 
 **Why is there no menu link to Reports?** The menu has only **Members** and **Staff and roles**. Open Reports and Contests from the Overview.
 

@@ -19,11 +19,11 @@ Your pickup (or drop-off) is a pin you place yourself on the map. Tap the map to
 
 > **Built on `main`:** the campus step, the pin page, the day and time fields, the search. **Not built yet:** an "Every week" switch on the search page (weekly bookings, B37) and Saved rides (an extra, off).
 >
-> **Route estimates.** The road-routing server is still being added. Until it runs, driving times, detours and arrival estimates are straight-line approximations, and the line on the map does not follow the roads. Treat them as rough.
+> **Route estimates.** The road-routing server is in the project but not switched on yet. Until it is, driving times, detours and arrival estimates are straight-line approximations, and the line on the map does not follow the roads. Treat them as rough.
 
 ## 2.2 Read the results
 
-The results read "3 drivers going to CST" (or "leaving"). They come in the order the server ranks them: the shortest detour for the driver first, then the closest time. The app never re-orders them. Each card shows the driver, the pickup range, the promised arrival time (**Arrives by**) and the seats left. Tap a card to open the trip; tap the driver's row to see their person card.
+The results read "3 drivers going to CST" (or "leaving"). They come in the order the server ranks them: the shortest detour for the driver first, then the closest time. The app never re-orders them. Each card shows the driver, the pickup range, the promised arrival time (**Arrives by**) and the seats left. Tap a card to open the trip; tap the driver's row to see their person card. For a repeating trip, the driver's card on the trip page says which days it runs ("Drives this trip every Monday", or "Mon · Wed · Fri"), before you ask and after you are booked. The card opened from the trip day, a chat or a request does not show this line.
 
 If nothing matches, the page says so and names your window ("No driver matches yet for 07:30 – 08:30 to CST.").
 

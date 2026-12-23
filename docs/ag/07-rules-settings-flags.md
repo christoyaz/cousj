@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 07); 06 §9.9–§9.10; the generated settings reference (09 §9.3); screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/settings/`, `components/VersionedSettingsForm.tsx`, `packages/i18n/en.json` (`console.settings.*`), migrations `b45_*`, `b11b_private_helpers`, `b38a_live_switch_on`.
 
-**Draft status.** The **Rules** and **App settings** pages are built. **Nobody can sign in to the console yet** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. No screenshots yet. Neither is in the menu: the addresses are `/rules` and `/settings`.
+**Draft status.** The **Rules** and **App settings** pages are built. **Console sign-in is not finished** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. No screenshots yet. Neither is in the menu: the addresses are `/rules` and `/settings`.
 
 ## The two pages
 

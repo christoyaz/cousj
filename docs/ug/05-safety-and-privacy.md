@@ -4,7 +4,7 @@
 
 This chapter says what CoUSJ does with your information, what you can control, and what to do when something goes wrong. It starts with what the app shows today and says, section by section, what is not connected yet.
 
-> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Report**, **Block**, **Blocked members**, the person card, Settings, Help & contact, and the suspended or closed account page. **Not built yet:** **My reports** (the row is on Profile but opens a "not found" page), **Delete my account** (same), and the Emergency screen. This chapter is checked again against the app at B109.
+> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Report**, **Block**, **Blocked members**, **My reports**, the person card, Settings, Help & contact, and the suspended or closed account page. **Not built yet:** **Delete my account** (the row is on Profile but opens a "not found" page), and the Emergency screen. This chapter is checked again against the app at B109.
 
 ## 5.1 What others see about you
 
@@ -97,7 +97,9 @@ Tap **Request my data**. The page says "Preparing your file. We'll notify you." 
 
 A moderator reviews every report and the member isn't told who reported. There is a daily limit. A moderator can warn, suspend or close an account.
 
-> **Built on `main`:** report, block and unblock. **Not built yet:** **My reports** (the list of your reports and their status _Received_, _Under review_, _Closed_), and reporting one particular trip or message.
+**Your reports.** Open **Profile**, **My reports**. Each report shows its category, the date you sent it and one status: _Received_, _Under review_ or _Closed_. It never shows the member you reported or what was decided.
+
+> **Built on `main`:** report, block, unblock and **My reports**. **Not built yet:** reporting one particular trip or message.
 
 ## 5.5 In danger
 

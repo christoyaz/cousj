@@ -14,7 +14,7 @@ CoUSJ est l'application de covoiturage de la communauté USJ : étudiants, ensei
 
 1. Sur **Home**, touchez **Where to?** et choisissez un campus.
 2. Placez votre point de prise en charge sur la carte, de préférence un coin de rue ou un repère proche plutôt que votre porte.
-3. Les conducteurs qui font déjà ce trajet s'affichent, classés par détour le plus court puis par heure la plus proche. Ouvrez un trajet pour voir l'itinéraire (tant que le serveur d'itinéraires n'est pas en place, temps et détours sont des estimations à vol d'oiseau), l'heure promise (**Arrives by**) et votre prise en charge, donnée en plage de quatre minutes.
+3. Les conducteurs qui font déjà ce trajet s'affichent, classés par détour le plus court puis par heure la plus proche. Ouvrez un trajet pour voir l'itinéraire (tant que le serveur d'itinéraires n'est pas activé, temps et détours sont des estimations à vol d'oiseau), l'heure promise (**Arrives by**) et votre prise en charge, donnée en plage de quatre minutes. Pour un trajet répété, la fiche du conducteur sur la page du trajet indique ses jours (« Drives this trip every Monday »).
 4. Touchez **Request a seat**, avec une note facultative (200 caractères au plus). Vous pouvez en envoyer plusieurs : dès qu'une est acceptée, les autres sont retirées. Une demande expire après 12 heures ou 15 minutes avant le départ, au premier des deux termes.
 5. Suivez la réponse dans **Requests**. À l'acceptation, une discussion s'ouvre avec le conducteur et le trajet apparaît dans **Trips**.
 6. Si aucun trajet ne convient, **Post my request** signale votre besoin : un conducteur peut vous inviter, et vous répondez **Accept** ou **Decline**.
@@ -41,7 +41,7 @@ CoUSJ est l'application de covoiturage de la communauté USJ : étudiants, ensei
 ## 5. Sécurité et vie privée
 
 - Votre nom complet n'apparaît que dans le contexte d'un trajet (résultats, demandes, discussion) ; sur les cartes et les arrêts, il est abrégé (« Maya K. »). La marque **✓ Verified** apparaît après un premier trajet terminé, ou une conduite avec au moins un passager, à condition que le passager ait été pris en charge avec le code, et reste acquise.
-- Pour **signaler** (**Report**) ou **bloquer** (**Block**) quelqu'un, ouvrez la fiche de la personne ; le menu ⋯ de la discussion permet aussi de signaler. Un modérateur examine chaque signalement ; la personne n'est pas informée de son auteur. Les membres bloqués sont dans **Profile**, **Blocked members** ; la liste de vos signalements (**My reports**) n'est pas encore disponible.
+- Pour **signaler** (**Report**) ou **bloquer** (**Block**) quelqu'un, ouvrez la fiche de la personne ; le menu ⋯ de la discussion permet aussi de signaler. Un modérateur examine chaque signalement ; la personne n'est pas informée de son auteur. Les membres bloqués sont dans **Profile**, **Blocked members** ; vos signalements et leur état (**Received**, **Under review**, **Closed**) sont dans **Profile**, **My reports**.
 - Le **Privacy centre** (dans **Profile**) permet de gérer vos consentements et de télécharger vos données (**Download my data**, un fichier par jour, disponible 24 heures). La suppression du compte (**Delete my account**) n'est pas encore disponible.
 - En cas de danger, composez le 112 (police), le 140 (Croix-Rouge) ou le 125 (Défense civile) ; l'écran **Emergency** prévu n'est pas encore disponible.
 - Le portefeuille de l'application, s'il est activé, reste en **MODE TEST** : aucune somme réelle n'y circule.

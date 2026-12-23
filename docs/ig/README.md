@@ -22,7 +22,7 @@ How a developer or evaluator installs CoUSJ and runs it locally, from `git clone
 ## Open
 
 - A transcript of a fresh clone that follows chapters 01 to 08 has not been made: it needs a session on a PC (B107). Until then, no chapter's steps are proven by a run unless it says so.
-- The console sign-in (chapter 07) and a local routing engine (chapter 04) are written up when they land.
+- The rest of the console sign-in (chapter 07) is written up when it lands.
 
 ## Sign-off
 

@@ -2,7 +2,7 @@
 
 > Sources: design 01 §14 (observability), §13 (backups); `supabase/functions/ops-health/`, `tools/ci/uptime-probe.ts`, `.github/workflows/uptime-probe.yml`, `infra/scripts/smoke.sh`, `host-audit.sh`, `backup.sh`; the runbook `docs/runbooks/uptime-probe.md`. Written at: B52 (core draft), B100 (ADD-DOC-MAINT), B108 (final). Updated Wed 23 Dec 2026 against `main`.
 
-**Draft status.** This chapter describes the monitoring as it exists for **staging**: the keyless health address, the health function `ops-health`, the smoke test that runs after each deploy, the watchdog probe on GitHub, and the logs. Parts of the design that are **not built yet** are marked: the routing check of `ops-health`, the REST and Realtime monitors of the probe, and error tracking (the project runs none). No alert has been seen to arrive on a real inbox; each such line says UNVERIFIED. For a production host STI may use the same pieces, or its own monitoring, as long as the health addresses below are watched.
+**Draft status.** This chapter describes the monitoring as it exists for **staging**: the keyless health address, the health function `ops-health`, the smoke test that runs after each deploy, the watchdog probe on GitHub, and the logs. Parts of the design that are **not built yet** are marked: the routing check of `ops-health` (in the code, but `null` while the routing service is off), the REST and Realtime monitors of the probe, and error tracking (the project runs none). No alert has been seen to arrive on a real inbox; each such line says UNVERIFIED. For a production host STI may use the same pieces, or its own monitoring, as long as the health addresses below are watched.
 
 ## What is watched, and by what
 

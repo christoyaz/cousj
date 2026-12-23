@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 09); 06 §5.7, §9.6, §9.11; RB-MFA-RESET; the configuration reference (CR); the deletion-requests runbook (08 §20); index OQ-EB-21; DG 05; 01 §8.4.1. Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `infra/scripts/bootstrap-admin.sh`, `deploy.sh`, `apps/console/src/pages/staff/`, `apps/mobile/src/features/privacy/`, migrations `b03c_audit_log`, `b09_identity_roles_hooks`, `audit_lows`, `b43_*`; `docs/runbooks/README.md`.
 
-**Draft status.** Written from the code. No step here has been run on a host for this chapter (UNVERIFIED). Console sign-in is not built (chapter 02), so the console steps cannot be used yet.
+**Draft status.** Written from the code. No step here has been run on a host for this chapter (UNVERIFIED). Console sign-in is not finished (chapter 02: no second-factor page), so the console steps cannot be used yet.
 
 ## (a) The first admin, and break-glass
 

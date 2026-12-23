@@ -46,7 +46,7 @@ The rules the design sets, so that an operator knows what to expect and what a d
 - It shows « MODE TEST » on every wallet page.
 - The API, not the console, enforces the roles: a hidden button is a convenience, not a control.
 
-**What is built.** On Wed 23 Dec 2026 `main` has the console's shell and its public-configuration gate, the sign-in logic (`AuthProvider`), and the Overview, reports, contests, sanctions (warn, suspend, lift, ban), users, staff and roles, rules and App settings pages (`apps/console/src/router.tsx`). **NOT BUILT on `main`:** the sign-in, authenticator and sign-out screens (the rest of step B19), so nobody can open the console in a browser and see data until they land. The pages for campuses, places, the calendar, the audit log, pricing and the wallet are later steps (design 06 §3). Each page the console gains is released by the routine release; nothing in this chapter changes for it.
+**What is built.** On Wed 23 Dec 2026 `main` has the console's shell and its public-configuration gate, the sign-in page `/login` and its return page `/auth/callback`, and the Overview, reports, contests, sanctions (warn, suspend, lift, ban), users, staff and roles, rules and App settings pages (`apps/console/src/router.tsx`). **NOT BUILT on `main`:** the authenticator, "No access" and sign-out screens (the rest of step B19), so with the second factor required (the default) nobody can get into the console yet. No sign-in through these pages has been run on a host (UNVERIFIED). The pages for campuses, places, the calendar, the audit log, pricing and the wallet are later steps (design 06 §3). Each page the console gains is released by the routine release; nothing in this chapter changes for it.
 
 ## The second factor: `app.staff_mfa_required`
 
@@ -60,7 +60,7 @@ Staff sign in through the IdP and then, in the console, with a one-time code fro
 
 ## The first administrator
 
-Nobody is an administrator until the host's owner makes one. The steps are in chapter 06a, "The first administrator": the person signs in once (until step B19's console sign-in has landed, that first sign-in can be made only in the app; UNVERIFIED), then `bootstrap-admin.sh` is run on the host with the person's tenant id and object id (never an e-mail address). It runs from `/opt/cousj/current/infra/scripts`, since it is not one of the host's own scripts. The same script is the break-glass when every administrator is locked out. Before the role is granted, the person has signed USJ's staff confidentiality commitment (design 08 §13.1), and that is recorded in the go-live checklist. Later roles are granted in the console by an administrator (the console's staff page; AG 09, system administration).
+Nobody is an administrator until the host's owner makes one. The steps are in chapter 06a, "The first administrator": the person signs in once (until step B19's console sign-in is finished, make that first sign-in in the app; UNVERIFIED), then `bootstrap-admin.sh` is run on the host with the person's tenant id and object id (never an e-mail address). It runs from `/opt/cousj/current/infra/scripts`, since it is not one of the host's own scripts. The same script is the break-glass when every administrator is locked out. Before the role is granted, the person has signed USJ's staff confidentiality commitment (design 08 §13.1), and that is recorded in the go-live checklist. Later roles are granted in the console by an administrator (the console's staff page; AG 09, system administration).
 
 ## The static pages
 

@@ -47,7 +47,7 @@ No. The app reads your location only while it is open, to place your pin (once, 
 CoUSJ does not monitor trips. In danger, call 112 (police), 140 (Red Cross) or 125 (Civil Defence). The Emergency screen is an extra that is not built yet (chapter 05).
 
 **How do I block or report someone?**
-From their person card, with **Block** or **Report**; a chat's **⋯** menu also has **Report**. Blocked people are listed in **Profile**, **Blocked members**. The list **My reports** is not built yet (chapter 05).
+From their person card, with **Block** or **Report**; a chat's **⋯** menu also has **Report**. Blocked people are listed in **Profile**, **Blocked members**. **Profile**, **My reports** lists the reports you sent and their status (chapter 05).
 
 **How do I get a copy of my data, or delete my account?**
 **Profile**, **Privacy centre**, **Download my data** gives you a file, once a day. **Delete my account** is not built yet (chapter 05).
