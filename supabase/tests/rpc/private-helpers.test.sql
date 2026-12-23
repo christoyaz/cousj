@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(590);
+select plan(626);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -170,6 +170,18 @@ select ok(not has_function_privilege('service_role', 'private.job_outbox_sweep(t
 select ok(not has_function_privilege('anon', 'private.job_push_receipts(timestamp with time zone)', 'execute'), 'anon may not execute private.job_push_receipts(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.job_push_receipts(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_push_receipts(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.job_push_receipts(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_push_receipts(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.job_privacy_retention(timestamp with time zone)', 'execute'), 'anon may not execute private.job_privacy_retention(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_privacy_retention(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_privacy_retention(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_privacy_retention(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_privacy_retention(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.job_retention_exports(timestamp with time zone)', 'execute'), 'anon may not execute private.job_retention_exports(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_retention_exports(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_retention_exports(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_retention_exports(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_retention_exports(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.job_purge_counters(timestamp with time zone)', 'execute'), 'anon may not execute private.job_purge_counters(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_purge_counters(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_purge_counters(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_purge_counters(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_purge_counters(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.job_export_sweep(timestamp with time zone)', 'execute'), 'anon may not execute private.job_export_sweep(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_export_sweep(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_export_sweep(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_export_sweep(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_export_sweep(timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.legal_version(legal_document_kind)', 'execute'), 'anon may not execute private.legal_version(legal_document_kind)');
 select ok(not has_function_privilege('authenticated', 'private.legal_version(legal_document_kind)', 'execute'), 'authenticated may not execute private.legal_version(legal_document_kind)');
 select ok(not has_function_privilege('service_role', 'private.legal_version(legal_document_kind)', 'execute'), 'service_role may not execute private.legal_version(legal_document_kind)');
@@ -530,6 +542,30 @@ select ok(not has_function_privilege('service_role', 'private.export_view(data_e
 select ok(not has_function_privilege('anon', 'private.export_next_allowed(uuid)', 'execute'), 'anon may not execute private.export_next_allowed(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.export_next_allowed(uuid)', 'execute'), 'authenticated may not execute private.export_next_allowed(uuid)');
 select ok(not has_function_privilege('service_role', 'private.export_next_allowed(uuid)', 'execute'), 'service_role may not execute private.export_next_allowed(uuid)');
+select ok(not has_function_privilege('anon', 'private.export_data(uuid)', 'execute'), 'anon may not execute private.export_data(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.export_data(uuid)', 'execute'), 'authenticated may not execute private.export_data(uuid)');
+select ok(not has_function_privilege('service_role', 'private.export_data(uuid)', 'execute'), 'service_role may not execute private.export_data(uuid)');
+select ok(not has_function_privilege('anon', 'private.export_notification_ctx(jsonb)', 'execute'), 'anon may not execute private.export_notification_ctx(jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.export_notification_ctx(jsonb)', 'execute'), 'authenticated may not execute private.export_notification_ctx(jsonb)');
+select ok(not has_function_privilege('service_role', 'private.export_notification_ctx(jsonb)', 'execute'), 'service_role may not execute private.export_notification_ctx(jsonb)');
+select ok(not has_function_privilege('anon', 'private.export_disputes(uuid)', 'execute'), 'anon may not execute private.export_disputes(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.export_disputes(uuid)', 'execute'), 'authenticated may not execute private.export_disputes(uuid)');
+select ok(not has_function_privilege('service_role', 'private.export_disputes(uuid)', 'execute'), 'service_role may not execute private.export_disputes(uuid)');
+select ok(not has_function_privilege('anon', 'private.campus_json(campuses)', 'execute'), 'anon may not execute private.campus_json(campuses)');
+select ok(not has_function_privilege('authenticated', 'private.campus_json(campuses)', 'execute'), 'authenticated may not execute private.campus_json(campuses)');
+select ok(not has_function_privilege('service_role', 'private.campus_json(campuses)', 'execute'), 'service_role may not execute private.campus_json(campuses)');
+select ok(not has_function_privilege('anon', 'private.place_json(places, text)', 'execute'), 'anon may not execute private.place_json(places, text)');
+select ok(not has_function_privilege('authenticated', 'private.place_json(places, text)', 'execute'), 'authenticated may not execute private.place_json(places, text)');
+select ok(not has_function_privilege('service_role', 'private.place_json(places, text)', 'execute'), 'service_role may not execute private.place_json(places, text)');
+select ok(not has_function_privilege('anon', 'private.campus_diff_value(jsonb)', 'execute'), 'anon may not execute private.campus_diff_value(jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.campus_diff_value(jsonb)', 'execute'), 'authenticated may not execute private.campus_diff_value(jsonb)');
+select ok(not has_function_privilege('service_role', 'private.campus_diff_value(jsonb)', 'execute'), 'service_role may not execute private.campus_diff_value(jsonb)');
+select ok(not has_function_privilege('anon', 'private.campus_point(jsonb)', 'execute'), 'anon may not execute private.campus_point(jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.campus_point(jsonb)', 'execute'), 'authenticated may not execute private.campus_point(jsonb)');
+select ok(not has_function_privilege('service_role', 'private.campus_point(jsonb)', 'execute'), 'service_role may not execute private.campus_point(jsonb)');
+select ok(not has_function_privilege('anon', 'private.campus_outline(jsonb)', 'execute'), 'anon may not execute private.campus_outline(jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.campus_outline(jsonb)', 'execute'), 'authenticated may not execute private.campus_outline(jsonb)');
+select ok(not has_function_privilege('service_role', 'private.campus_outline(jsonb)', 'execute'), 'service_role may not execute private.campus_outline(jsonb)');
 select ok(has_function_privilege('authenticated', 'private.rls_in_ride_context(uuid)', 'execute'), 'authenticated may execute private.rls_in_ride_context(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_in_ride_context(uuid)', 'execute'), 'anon may not execute private.rls_in_ride_context(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_in_ride_context(uuid)', 'execute'), 'service_role may not execute private.rls_in_ride_context(uuid)');

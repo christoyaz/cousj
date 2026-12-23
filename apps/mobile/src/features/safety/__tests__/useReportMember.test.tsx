@@ -87,6 +87,13 @@ describe('useReportMember', () => {
     expect(result.current.status).toBe('idle');
   });
 
+  it('files the report as coming from the profile when the person card opened it', async () => {
+    mockReport.mockResolvedValue(filed);
+    const { result } = await renderHook(() => useReportMember('profile'));
+    await send(result, submission({ includeConversation: false }));
+    expect(mockReport.mock.calls[0]?.[1]).toMatchObject({ source: 'profile' });
+  });
+
   it('leaves the conversation out when the reporter unticked it', async () => {
     const { result } = await setup();
     await send(result, submission({ includeConversation: false }));

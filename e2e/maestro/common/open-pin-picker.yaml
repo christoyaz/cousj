@@ -1,0 +1,43 @@
+# Sub-flow: from Home, signed in, to the pin picker (M17) for the campus CAMPUS_CODE names (CST Mar Roukoz by default) through "Where to?" (M22). "Where to?"
+# always starts on the campus list (FindRoute takes a campus only from a link). The route card's point row opens M17:
+# "From · pickup point" on a trip to the campus (before noon), "To · drop-off point" on a trip from it. A clean
+# install shows the map's own location explainer first; EXPLAINER_BUTTON says how to answer it: "Not now" (default,
+# so no OS prompt follows) or "Continue" (the OS prompt follows, which pin-01 answers). The default is an expression,
+# not a header `env`, which would overwrite the caller's value. UNVERIFIED: never run; ids and strings are those of
+# main on 22 Dec 2026.
+appId: app.cousj.dev
+---
+- tapOn:
+    id: 'home.whereTo'
+- extendedWaitUntil:
+    visible:
+      id: 'find.campus'
+    timeout: 30000
+- tapOn:
+    id: "find.campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
+- extendedWaitUntil:
+    visible:
+      id: 'find.route'
+    timeout: 30000
+# TO_CAMPUS=yes: after 12:00 Beirut the form opens "From campus"; one tap on the swap button turns it to the campus.
+- runFlow:
+    when:
+      true: ${typeof TO_CAMPUS !== 'undefined' && TO_CAMPUS == 'yes'}
+    commands:
+      - runFlow:
+          when:
+            visible: 'Swap the direction: to .*'
+          commands:
+            - tapOn:
+                id: 'find.route-swap'
+- tapOn: 'From · pickup point|To · drop-off point|From .*\. Change the pickup point|To .*\. Change the drop-off point'
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: "${typeof EXPLAINER_BUTTON !== 'undefined' && EXPLAINER_BUTTON || 'Not now'}"

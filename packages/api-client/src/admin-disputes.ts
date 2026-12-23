@@ -84,14 +84,16 @@ export async function adminGetDispute(
 type ResolveArgs = Database['public']['Functions']['admin_resolve_dispute']['Args'];
 
 // The generated types make every argument without a SQL default required and non-null. v1 sends no amount and the
-// message is optional, so these two are widened to null and nothing else; the marks list is the typed one.
+// message is optional, and a trip-level late-arrival contest ends no booking, so these three are widened to null
+// and nothing else; the marks list is the typed one.
 type AdminResolveArgs = Omit<
   ResolveArgs,
-  'p_driver_amount_minor' | 'p_user_message' | 'p_marks'
+  'p_driver_amount_minor' | 'p_user_message' | 'p_marks' | 'p_booking_status'
 > & {
   p_driver_amount_minor: null;
   p_user_message: string | null;
   p_marks: DisputeMarkDecision[];
+  p_booking_status: ResolveArgs['p_booking_status'] | null;
 };
 
 /** The part of a client adminResolveDispute uses; a SupabaseClient typed with the generated Database has it. */
@@ -109,12 +111,15 @@ export interface DisputeResolutionInput {
   disputeId: string;
   /** 02's `dispute_decision` (the server refuses one the contest's subject does not allow). */
   decision: ResolveArgs['p_decision'];
-  /** The booking's end state (`no_show`, `driver_no_show`, `completed`, `cancelled_by_system`). */
-  bookingStatus: ResolveArgs['p_booking_status'];
+  /**
+   * The booking's end state (`no_show`, `driver_no_show`, `completed`, `cancelled_by_system`); null, as a JSON null,
+   * for a trip-level late-arrival contest, which has no booking (the server refuses a state for it).
+   */
+  bookingStatus: ResolveArgs['p_booking_status'] | null;
   /** Every pending mark of the booking, each with its decision, exactly as `admin_get_dispute` lists them. */
   marks: readonly DisputeMarkDecision[];
   reason: string;
-  /** The optional message to both members, or null. */
+  /** The optional message to the members told of the outcome (both, or the driver alone for a late contest), or null. */
   userMessage: string | null;
   /** Made when the reason dialog opens and kept for each retry, so a repeat replays the request (03 §1.4). */
   clientRequestId: string;

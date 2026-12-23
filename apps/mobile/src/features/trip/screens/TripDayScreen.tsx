@@ -25,8 +25,10 @@ import {
   StatusStrip,
 } from '../../../ui';
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
+import { hiddenFromAccessibility } from '../../../ui/state';
 import { VerifiedBadge } from '../../../ui/VerifiedBadge';
 import { driverDay, type DayStop } from '../trip-day-driver';
+import { AbsentSheet } from './AbsentSheet';
 import { CodeEntry } from './CodeEntry';
 import type { TripDayActions } from '../useTripDayActions';
 
@@ -53,7 +55,54 @@ function pointOf(trip: DriverTrip, seq: number): LatLng | undefined {
 /** The longest one sharing session runs (04 §5.2). */
 const SHARE_LIMIT_MS = 2 * 3_600_000;
 
-export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDayScreenProps) {
+/** Absent asks first (05 M39): the sheet is drawn beside the day, which is hidden from the screen reader while it is up. */
+export function TripDayScreen(props: TripDayScreenProps) {
+  // `open` is separate from the seat so the sheet keeps its words while it slides away (it stays mounted until then).
+  const [absentFor, setAbsentFor] = useState<{ bookingId: string; name: string | null } | null>(
+    null,
+  );
+  const [open, setOpen] = useState(false);
+  const { actions } = props;
+  return (
+    <>
+      <TripDayView
+        {...props}
+        onAbsent={(bookingId, name) => {
+          setAbsentFor({ bookingId, name });
+          setOpen(true);
+        }}
+        asking={open}
+      />
+      <AbsentSheet
+        visible={open}
+        name={absentFor?.name ?? null}
+        onConfirm={() => {
+          // One tap sends: `open` is false at once, so a second tap while the sheet closes sends nothing.
+          if (open && absentFor !== null) actions.absent(absentFor.bookingId);
+          setOpen(false);
+        }}
+        onCancel={() => setOpen(false)}
+      />
+    </>
+  );
+}
+
+interface TripDayViewProps extends TripDayScreenProps {
+  /** The driver tapped Absent for this seat: the sheet asks. */
+  onAbsent: (bookingId: string, name: string | null) => void;
+  /** The sheet is up: the day behind it is not read out. */
+  asking: boolean;
+}
+
+function TripDayView({
+  trip,
+  now,
+  actions,
+  onBack,
+  onNavigate,
+  onAbsent,
+  asking,
+}: TripDayViewProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
@@ -140,7 +189,10 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
     );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+    <View
+      style={{ flex: 1, backgroundColor: theme.colors.surface }}
+      {...(asking ? hiddenFromAccessibility : {})}
+    >
       {day.campus !== null && campusAt !== undefined ? (
         <RouteMap
           route={route}
@@ -258,7 +310,10 @@ export function TripDayScreen({ trip, now, actions, onBack, onNavigate }: TripDa
                         }
                         variant="tertiary"
                         disabled={next.absent !== 'ready' || actions.busy}
-                        onPress={() => next.bookingId !== null && actions.absent(next.bookingId)}
+                        onPress={() =>
+                          next.bookingId !== null &&
+                          onAbsent(next.bookingId, next.rider?.name ?? null)
+                        }
                         testID="tripday.absent"
                       />
                     </View>

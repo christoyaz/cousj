@@ -232,6 +232,11 @@ describe('parseDisputeResolution', () => {
     expect(parseDisputeResolution(answer)).toEqual(answer);
   });
 
+  it('reads the answer to a trip-level late contest, which ends no booking (booking_status null)', () => {
+    const late = { ...answer, decision: 'uphold', booking_status: null };
+    expect(parseDisputeResolution(late)).toEqual(late);
+  });
+
   it.each([
     ['a status that is not decided', { ...answer, status: 'open' }],
     ['no decision', { ...answer, decision: null }],

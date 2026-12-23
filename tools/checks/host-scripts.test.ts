@@ -2040,6 +2040,8 @@ case "$sql" in
   # The log-settings query also names auto_explain.log_parameter_max_length, so it is matched first.
   *log_min_duration_statement*) [[ "$*" == *"-U postgres"* ]] && echo "\${FAKE_LOG_SETTINGS:-5,0}" || exit 1 ;;
   *log_parameter_max_length*) echo "\${FAKE_PARAM_LIMITS_ZERO:-2,0}" ;;
+  # The reference rows (B23): asked as postgres, the count of active campuses.
+  *"from public.campuses"*) [[ "$*" == *"-U postgres"* ]] && echo "\${FAKE_CAMPUSES:-9}" || exit 1 ;;
   *) exit 1 ;;
 esac`;
 
@@ -2134,6 +2136,27 @@ esac`;
       'smoke.sh',
     );
     expect(healthy.out).toContain('PASS Postgres logs no query parameters');
+  });
+
+  // B23 reference rows: a host with no active campus offers no trip (staging was deployed that way). The answer
+  // must be a number of at least 1; zero, an empty answer (the query failed) and anything else fail the deploy.
+  it('fails when the database has no active campus, or the count cannot be read', () => {
+    for (const count of ['0', '', 'ERR', '-1', '1; x']) {
+      const h = host(stagingEnv(), {
+        curl: healthyCurl(),
+        docker: healthyDocker.replace('"${FAKE_CAMPUSES:-9}"', `"${count}"`),
+      });
+      const { status, out } = h.run('smoke.sh');
+      expect(status).toBe(1);
+      expect(out).toContain('FAIL the database has no active campus');
+    }
+    for (const count of ['1', '9']) {
+      const { out } = host(stagingEnv(), {
+        curl: healthyCurl(),
+        docker: healthyDocker.replace('"${FAKE_CAMPUSES:-9}"', `"${count}"`),
+      }).run('smoke.sh');
+      expect(out).toContain('PASS the database has at least one active campus');
+    }
   });
 
   // 01 §14.1: slow queries from 1 s, DDL statements, session-level LOG lines and auto_explain's parameter limit

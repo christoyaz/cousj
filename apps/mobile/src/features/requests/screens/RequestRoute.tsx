@@ -190,6 +190,16 @@ export function RequestRoute() {
       </View>
     );
   }
+  const otherId = query.request.otherMember?.id;
+  const onOpenPerson =
+    otherId === undefined
+      ? undefined
+      : () => {
+          // Not while an answer is on its way or sent: the card would be pushed over this page, and the answer's
+          // own navigation (a replace) would then replace the card instead of this page.
+          if (answered.current || sending.current) return;
+          router.push({ pathname: '/person/[userId]', params: { userId: otherId } });
+        };
   const invite = toInviteToQuote(query.request);
   if (invite !== null) {
     return (
@@ -200,6 +210,7 @@ export function RequestRoute() {
         declining={declining}
         declineError={declineError}
         quoter={inviteQuoter}
+        onOpenPerson={onOpenPerson}
       />
     );
   }
@@ -215,6 +226,7 @@ export function RequestRoute() {
       quoter={quoter}
       trip={mapTrip.status === 'ready' ? mapTrip.trip : null}
       onStale={refetchTrip}
+      onOpenPerson={onOpenPerson}
     />
   );
 }

@@ -109,3 +109,12 @@ export function getSupabase(): Client {
   }
   return client;
 }
+
+/**
+ * This build's API address (the public Supabase URL): the one origin a signed link of the data export may be on
+ * (05 M60), read the same way getSupabase reads it.
+ */
+export function getApiUrl(): string {
+  const extra: Record<string, unknown> = Constants.expoConfig?.extra ?? {};
+  return getEnv(extra['appEnv'] as AppEnv).supabaseUrl;
+}

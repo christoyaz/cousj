@@ -739,7 +739,7 @@ entries:
     visible_to: [system]
     legal_basis: membership
     retention: until the session ends (the cleanup joins auth.sessions)
-    retention_job: the session_sso cleanup job (08 §5.9, Core); until then the profile cascade
+    retention_job: 'private.job_retention_exports (B43 part 7; 02 §10.1): the row of a session that has ended, once it is an hour old'
     on_account_deletion: delete
     tag: P1
   - table: private.session_sso
@@ -750,7 +750,7 @@ entries:
     visible_to: [system]
     legal_basis: membership
     retention: until the session ends (the cleanup joins auth.sessions)
-    retention_job: the session_sso cleanup job (08 §5.9, Core); until then the profile cascade
+    retention_job: 'private.job_retention_exports (B43 part 7; 02 §10.1): the row of a session that has ended, once it is an hour old'
     on_account_deletion: delete
     tag: P1
   - table: private.session_sso
@@ -761,7 +761,7 @@ entries:
     visible_to: [system]
     legal_basis: membership
     retention: until the session ends (the cleanup joins auth.sessions)
-    retention_job: the session_sso cleanup job (08 §5.9, Core); until then the profile cascade
+    retention_job: 'private.job_retention_exports (B43 part 7; 02 §10.1): the row of a session that has ended, once it is an hour old'
     on_account_deletion: delete
     tag: P1
   - table: public.user_roles
@@ -1226,6 +1226,17 @@ entries:
     retention_job: none
     on_account_deletion: not_personal
     tag: P1
+  - table: public.campuses
+    column: updated_at
+    purpose: "the stale-save check of the console's campus form (06 §9.7, C07)"
+    sensitivity: R
+    source: system
+    visible_to: [members (every row), admins]
+    legal_basis: membership
+    retention: while the campus is listed
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: Core
   - table: public.places
     column: id
     purpose: the place id (02 §6.2.2)
@@ -4516,7 +4527,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4534,7 +4545,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4552,7 +4563,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4570,7 +4581,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4588,7 +4599,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4606,7 +4617,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4624,7 +4635,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4642,7 +4653,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4660,7 +4671,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4678,7 +4689,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4696,7 +4707,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4714,7 +4725,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4732,7 +4743,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4750,7 +4761,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4779,7 +4790,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4808,7 +4819,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership
@@ -4826,7 +4837,7 @@ entries:
         the opener,
         the member it is against,
         the booking's passenger and driver,
-        the trip's participants (trip-level disputes),
+        the trip's participants (trip-level disputes other than a late arrival),
         'staff (through admin_get_dispute, from B42)',
       ]
     legal_basis: membership

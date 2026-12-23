@@ -9,3 +9,5 @@ export {
   type ConsentDestination,
   type ConsentsState,
 } from './screens/ConsentsScreen';
+export { ExportRoute } from './screens/ExportRoute';
+export { ExportScreen, type ExportScreenProps, type ExportState } from './screens/ExportScreen';
