@@ -9,7 +9,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['src/test-setup.ts'],
-    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-stack/**'],
+    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-stack/**', 'e2e-shots/**'],
     reporters: ci ? ['default', 'github-actions', 'junit'] : ['default'],
     outputFile: { junit: '../../junit/console.xml' },
     coverage: {
