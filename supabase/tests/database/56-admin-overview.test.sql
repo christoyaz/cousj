@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(36);
+select plan(37);
 set local search_path = "$user", public, extensions;
 -- The fixtures below are written by hand as the owner, past the triggers; the reads run with them on again.
 set local session_replication_role = replica;
@@ -180,6 +180,8 @@ select is((pg_temp.overview('ADM') #>> '{reports,queue_total}')::int,
   'and for ADM, who is a party to R6 (left out of both)');
 select is((select sum(((pg_temp.overview('MOD', c.code) -> 'contests') ->> 'open')::int) from public.campuses as c ), 5::bigint,
   'the per-campus contests add up to the all-campus count (every contest has a trip)');
+select is((select sum(((pg_temp.overview('MOD', c.code) -> 'reports') ->> 'queue_total')::int) from public.campuses as c ), 4::bigint,
+  'the per-campus reports add up to the reports that have a trip (RP1, R5, R7, R8); the 5 with none count under all campuses only');
 
 -- 3. Role and party (06 §5.3, R-11: a staff member never counts a report they are a party to)
 create temp table adm_all as select pg_temp.overview('ADM') as dto;

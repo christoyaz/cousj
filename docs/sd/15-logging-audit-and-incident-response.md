@@ -1,5 +1,57 @@
 # 15 · Logging, audit and incident response
 
 > Sources: 08 §24 (chapter 15); 08 §19 (RB-IR, §19.5). Written at: B51 (core), B106 (complete).
+>
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-TODO(docs): the log inventory, `audit_log`, monitoring, RB-IR.
+Design: [08 §19](../design/08-security-privacy.md). Operations detail: DG [chapter 10](../dg/10-monitoring-and-alerting.md) and [chapter 13](../dg/13-incident-response.md).
+
+## Log inventory
+
+| Source                                            | Content and masking                                                                                                                            | Kept                            | State                                                                  |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------- |
+| `private.audit_log`                               | member ids, action code, changed fields, reason                                                                                                | design: 12 months               | Built; **no purge job**                                                |
+| Caddy access log                                  | addresses masked (/16, /32), query string removed, credential headers removed (`infra/caddy/Caddyfile.tmpl`; `tools/checks/caddyfile.test.ts`) | 14 days, 10 MiB files           | Built                                                                  |
+| Edge Function logs                                | short lines: function, outcome or counts, error code                                                                                           | container rotation              | Built. The design's shared allow-list logger is not                    |
+| Sign-in hook refusals                             | rule code and provider name only                                                                                                               | container rotation              | Built                                                                  |
+| Containers (database, API, auth, Realtime, proxy) | Docker `json-file`, 10 MB x 5 per container; the database logs DDL and slow statements                                                         | about 14 days at staging volume | Built in the compose file and deploy script; host values not read back |
+| Error tracking                                    | none: no error server ([ADR 0017](../adr/0017-staging-host-and-stack.md))                                                                      |                                 | Not used                                                               |
+| `private.job_runs`                                | job name, times, row counts, SQLSTATE                                                                                                          | no purge                        | Built                                                                  |
+
+The design's test that searches all logs for e-mails, tokens and coordinates after an end-to-end run (PT-LOG-01) is **not built**. The "no personal data in logs" rule therefore rests on code review.
+
+## The audit log
+
+`supabase/migrations/20261018050000_b03c_audit_log.sql`; `supabase/tests/database/02-audit-log.test.sql`.
+
+- Append-only: update, delete and truncate are refused by triggers; no API role has any access to the table.
+- Each row carries a SHA-256 hash of the previous hash and its own content. `private.verify_audit_chain()` reports broken rows.
+- Only catalogued action codes; moderation and role actions require a reason; a check refuses changed fields or reasons shaped like a coordinate, e-mail, phone number or token.
+- Staff reads of a report, a dispute, a member page and a member search are recorded.
+
+Limits:
+
+- The chain is tamper-evident against edits of some rows. It is not proof against someone with full database ownership rewriting all of it: no checkpoint hash is kept outside the database.
+- Nothing runs the verification on a schedule.
+- There is no audit-log page or export. Administrators read it with database access; the console shows only the newest rows of a report (`admin_entity_audit`).
+
+## Monitoring
+
+- `ops-health` function: database reachable, notification backlog, stale jobs, backup age and disk use, and the map router when configured. Token-protected (`supabase/functions/ops-health/`).
+- `uptime-probe` workflow: every two hours, host reachability and certificate dates; a failed run e-mails the maintainer. It runs only when the repository variables enable it.
+- Nightly `core-invariants` job: compares seat counts and bookings and alerts administrators.
+- Hourly `export-sweep` records `files_overdue` if an export file outlives its life.
+- Not built: log-based alerting, rate-limit abuse alerts, wallet invariants.
+
+## Security events (design 08 §19.3)
+
+Recorded today: refused sign-ups and token rules (database log), role grants and revocations, consent changes, staff sessions, report views and moderation actions. A complete check against 08 §19.3's list has not been done.
+
+## Incident response (RB-IR)
+
+The runbook **is not written or walked** (B100). The draft procedure, with what each containment step can and cannot do today, is DG [chapter 13](../dg/13-incident-response.md): triage, contain, preserve, notify, recover and learn.
+
+- Lebanon's Law 81/2018 has no breach-notification duty (08 §19.5); the design adopts 72 hours to inform affected members, following the GDPR benchmark. Who sends the notice is USJ's decision.
+- Report a vulnerability privately as [`SECURITY.md`](../../SECURITY.md) says.
+
+TODO(docs): RB-IR walked on staging (B100); PT-LOG-01 result; audit retention and checkpoint (B43).

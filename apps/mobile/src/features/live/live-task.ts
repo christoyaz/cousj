@@ -4,7 +4,7 @@
 // Android runs expo-task-manager's task with a foreground service; iOS watches while the app is in front.
 // A coordinate is held for one call, then dropped: never stored, never logged, never in an error (08 L-1).
 // Wiring into Start trip (M36) and the passenger's side are later parts.
-import { openLiveChannel, type LiveChannel } from '@cousj/api-client';
+import { etaLive, openLiveChannel, type LiveChannel } from '@cousj/api-client';
 import type { LiveEnded } from '@cousj/schemas';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
@@ -12,6 +12,7 @@ import { Platform } from 'react-native';
 import { appI18n } from '../../lib/i18n';
 import { getSupabase } from '../../lib/supabase';
 import type { ArrivalDetector, ArrivalEvent } from './arrival-detector';
+import { createLiveEta } from './live-eta';
 import { buildPos, createThrottle, type Fix, type LiveEta, type Throttle } from './live-position';
 
 /** The one task name; the task is defined once, below, at module scope (04 §5.3). */
@@ -42,6 +43,10 @@ export interface LiveTaskPorts {
   /** `onEnded` is the task's listener for the live.ended the database sends on the topic (see `onLiveEnded`). */
   openChannel: (topic: string, onEnded?: (ended: LiveEnded) => void) => Promise<LiveChannel>;
   eta: () => LiveEta;
+  /** B38b: each accepted fix, so the arrival times are asked for again when due (04 §5.6). */
+  observe?: (sessionId: string, fix: Fix, moving: boolean) => void;
+  /** B38b: sharing ends: the call in flight is aborted and no position is held. */
+  stop?: () => void;
   copy: () => { title: string; body: string };
   refreshAuth?: () => Promise<void>;
 }
@@ -91,9 +96,16 @@ let generation = 0;
 let switchCount = 0;
 
 function defaultPorts(): LiveTaskPorts {
+  // one per sharing: the pace and the last answer end with it
+  const times = createLiveEta({
+    call: (input, signal) => etaLive(getSupabase(), input, signal),
+    now: () => Date.now(),
+  });
   return {
     openChannel: (topic, onEnded) => openLiveChannel(getSupabase(), topic, onEnded),
-    eta: () => ({ stops: [], src: 'model' }),
+    eta: () => times.current(),
+    observe: (sessionId, fix, moving) => times.observe(sessionId, fix, moving),
+    stop: () => times.stop(),
     copy: () => ({
       title: appI18n.t('live.service.title'),
       body: appI18n.t('live.service.body'),
@@ -132,6 +144,7 @@ async function send(current: Active, fix: Fix): Promise<void> {
       .catch(() => undefined);
     if (active !== current) return;
   }
+  ports.observe?.(current.session.sessionId, fix, fields.status === 'moving');
   const pos = buildPos({ seq: ++current.seq, ts: fix.timestamp, fields, eta: ports.eta() });
   const topic = current.session.topic;
   let used = current.channel;
@@ -270,6 +283,7 @@ export async function startLiveSharing(
     }
   } catch (error) {
     if (active === current) active = undefined;
+    ports.stop?.();
     await channel.close().catch(() => undefined);
     // a switch during the start may have joined another topic: leave that one too
     if (current.channel !== undefined && current.channel !== channel) {
@@ -318,6 +332,7 @@ export async function stopLiveSharing(): Promise<void> {
   const current = active;
   active = undefined;
   generation += 1;
+  current?.ports.stop?.(); // before any await: no position leaves after a stop
   await current?.channel?.close().catch(() => undefined);
   if (current !== undefined) await release(current);
 }

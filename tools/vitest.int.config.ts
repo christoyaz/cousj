@@ -7,6 +7,7 @@ const ci = process.env['GITHUB_ACTIONS'] === 'true';
 
 export default defineConfig({
   test: {
+    setupFiles: ['./vitest.git-env.setup.ts'],
     include: [
       'realtime/**/*.int.test.ts',
       'push/**/*.int.test.ts',

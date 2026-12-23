@@ -7,52 +7,18 @@
 alter policy messages_select on public.messages using (
   hidden_at is null and private.rls_conversation_member(conversation_id));
 
--- audit_catalogue is replaced whole: main's list (as 20261222410000 left it) plus the two actions of this file.
-create or replace function private.audit_catalogue() returns jsonb
-language sql immutable set search_path = ''
-as $$
-  select '{
-    "role.grant": {"fields": ["role"], "reason": true},
-    "role.revoke": {"fields": ["role"], "reason": true},
-    "role.bootstrap": {"fields": ["role"], "reason": true},
-    "consent.grant": {"fields": ["purpose"], "reason": false},
-    "consent.withdraw": {"fields": ["purpose"], "reason": false},
-    "trip.publish": {"fields": ["campus_id", "direction"], "reason": false},
-    "trip.edit": {"fields": ["edit_seq", "changed"], "reason": false},
-    "booking.create": {"fields": ["trip_id"], "reason": false},
-    "report.create": {"fields": ["target_kind"], "reason": false},
-    "block.system_cancel": {"fields": ["trip_id", "booking_id"], "reason": false},
-    "console.access_denied": {"fields": ["cause"], "reason": false},
-    "console.session_start": {"fields": [], "reason": false},
-    "user.search": {"fields": ["mode", "query_length", "result_ids"], "reason": false},
-    "user.view": {"fields": [], "reason": false},
-    "dispute.view": {"fields": ["subject"], "reason": false},
-    "dispute.resolve": {"fields": ["subject", "decision", "booking_status"], "reason": true},
-    "report.view": {"fields": [], "reason": false},
-    "report.assign": {"fields": ["status", "assigned_to"], "reason": false},
-    "report.dismiss": {"fields": ["status"], "reason": true},
-    "report.escalate": {"fields": ["status"], "reason": true},
-    "report.reopen": {"fields": ["status"], "reason": true},
-    "moderation.warn": {"fields": ["suggested", "reports"], "reason": true},
-    "moderation.suspend": {"fields": ["suggested", "ends_at", "trips_cancelled", "bookings_cancelled", "reports"],
-      "reason": true},
-    "moderation.ban": {"fields": ["suggested", "trips_cancelled", "bookings_cancelled", "reports"], "reason": true},
-    "moderation.lift": {"fields": ["lifts_action_id"], "reason": true},
-    "settings.update": {"fields": ["key", "old", "new", "version"], "reason": true},
-    "export.requested": {"fields": [], "reason": false},
-    "campus.create": {"fields": ["code", "name", "short_name", "aliases", "address", "active", "sort",
-      "reference_point_moved_m", "outline"], "reason": true},
-    "campus.update": {"fields": ["code", "name", "short_name", "aliases", "address", "active", "sort",
-      "reference_point_moved_m", "outline"], "reason": true},
-    "place.create": {"fields": ["name", "kind", "locality", "district", "campus"], "reason": true},
-    "place.update": {"fields": ["name", "locality", "district", "moved_m"], "reason": true},
-    "place.activate": {"fields": ["active"], "reason": true},
-    "place.deactivate": {"fields": ["active"], "reason": true},
-    "account.deletion_requested": {"fields": ["trips_cancelled", "seats_cancelled", "requests_cancelled"], "reason": false},
-    "report.conversation_view": {"fields": [], "reason": true},
-    "moderation.remove_message": {"fields": ["content_ref"], "reason": true}
-  }'::jsonb
-$$;
+-- The catalogue gains the two actions. They are appended to whatever the function holds when this runs, as
+-- 20261222610000 does, so no action that landed before is lost.
+do $migration$
+begin
+  execute format(
+    'create or replace function private.audit_catalogue() returns jsonb language sql immutable set search_path = %L as %L',
+    '', format('select %L::jsonb', (private.audit_catalogue() || '{
+      "report.conversation_view": {"fields": [], "reason": true},
+      "moderation.remove_message": {"fields": ["content_ref"], "reason": true}
+    }'::jsonb)::text));
+end;
+$migration$;
 
 -- 06 §9.3 "View full conversation": the newest 500 messages of the attached thread, oldest first, removed ones with
 -- their text and marked. A reason, 20 calls an hour (06 §6.5) and one audit row each time; a party to the report gets
