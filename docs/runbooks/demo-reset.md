@@ -94,3 +94,12 @@ series make trips by the same job as production, and the holiday break of 24 Dec
 
 There is none to run: a reset that fails with an error of SQL changes nothing in the database (the exports files are only emptied after the commit). After a reset that went through, the previous data is not kept
 by the script; the nightly backup (`cousj-backup`, 00:30 UTC) holds the day before (`backups.md`).
+
+## The DS-07 drive on the emulator
+
+`pnpm demo:drive` plays Karim's trip today, Kaslik exit to CST, into the running Android emulator (`adb emu geo
+fix`; `--serial` for another emulator, `--dry-run` to print the fixes). It parks the car at the pickup and waits: on
+the emulator, Start trip and board Maya, then press Enter. It drives for 20 seconds (`--seconds`) and then creeps
+round the campus for 90 more, so the app can confirm the arrival, which takes 30 to 45 seconds inside the campus
+circle. A drive that short is faster than any car, so the recorded arrival carries the `teleport` flag; it still
+closes the trip. Not yet run against an emulator.
