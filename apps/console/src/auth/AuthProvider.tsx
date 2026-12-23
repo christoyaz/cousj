@@ -31,7 +31,7 @@ export interface AuthClient {
   rpc: WhoamiClient['rpc'] & SessionStartClient['rpc'];
   auth: Pick<
     ConsoleClient['auth'],
-    'signInWithOAuth' | 'exchangeCodeForSession' | 'signOut' | 'onAuthStateChange'
+    'signInWithOAuth' | 'exchangeCodeForSession' | 'signOut' | 'onAuthStateChange' | 'mfa'
   >;
 }
 
@@ -44,6 +44,15 @@ export type ExchangeOutcome = 'signed_in' | 'verifier_missing' | 'failed';
 /** Where 06 §4.2 step 5 sends the member: the Overview, /no-access (two causes), /mfa, or a failed sign-in. */
 export type StaffOutcome = 'ready' | 'not_staff' | 'restricted' | 'mfa_required' | 'failed';
 
+/** What the MFA page needs to begin: a new factor to enrol (the QR code and the key), or one to answer. */
+export type MfaStart =
+  | { kind: 'enroll'; factorId: string; qrCode: string; secret: string }
+  | { kind: 'challenge'; factorId: string }
+  | { kind: 'failed' };
+
+/** A TOTP code's outcome: accepted, refused by GoTrue (wrong or stale), or any other fault. */
+export type MfaVerify = 'verified' | 'rejected' | 'failed';
+
 export interface AuthContextValue {
   /** Starts the sign-in; the browser leaves for the IdP. False when it could not start. */
   signIn: (provider: SignInProvider) => Promise<boolean>;
@@ -54,6 +63,10 @@ export interface AuthContextValue {
    * `restricted` the caller signs this tab out (06 §4.2 step 5); a call that a sign-out overtook returns `failed`.
    */
   startStaffSession: () => Promise<StaffOutcome>;
+  /** 06 §4.5: the member's verified TOTP factor to answer, else a new factor to enrol (an unverified one is removed). */
+  beginMfa: () => Promise<MfaStart>;
+  /** Challenges the factor and verifies the code; the answer's session is not read. */
+  verifyMfa: (factorId: string, code: string) => Promise<MfaVerify>;
   /** This tab's sign-out: the session, the verifiers, the query cache and who they were. */
   endLocal: () => Promise<void>;
   /** The staff member's whoami, once known and not refused. */
@@ -180,6 +193,46 @@ export function AuthProvider({
     }
   }, [client]);
 
+  const beginMfa = useCallback(async (): Promise<MfaStart> => {
+    try {
+      const listed = await client.auth.mfa.listFactors();
+      if (listed.error !== null) return { kind: 'failed' };
+      const totp = listed.data.all.filter((factor) => factor.factor_type === 'totp');
+      const verified = totp.find((factor) => factor.status === 'verified');
+      if (verified !== undefined) return { kind: 'challenge', factorId: verified.id };
+      for (const factor of totp) {
+        const removed = await client.auth.mfa.unenroll({ factorId: factor.id });
+        if (removed.error !== null) return { kind: 'failed' };
+      }
+      const enrolled = await client.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: 'CoUSJ console',
+      });
+      if (enrolled.error !== null) return { kind: 'failed' };
+      const { id, totp: key } = enrolled.data;
+      return { kind: 'enroll', factorId: id, qrCode: key.qr_code, secret: key.secret };
+    } catch {
+      return { kind: 'failed' };
+    }
+  }, [client]);
+
+  const verifyMfa = useCallback(
+    async (factorId: string, code: string): Promise<MfaVerify> => {
+      try {
+        // Only the error is read: the answer carries a new session.
+        const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
+        if (error === null) return 'verified';
+        return error.code === 'mfa_verification_failed' ||
+          error.code === 'mfa_verification_rejected'
+          ? 'rejected'
+          : 'failed';
+      } catch {
+        return 'failed';
+      }
+    },
+    [client],
+  );
+
   // The tab forgets the session before the sign-out request goes out and again when it settles: a server that
   // never answers must not leave the member's data in the cache or the staff snapshot behind.
   const endLocal = useCallback(async () => {
@@ -201,8 +254,17 @@ export function AuthProvider({
   }, [client, storage, queryClient]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ signIn, completeSignIn, startStaffSession, endLocal, staff, startedAt }),
-    [signIn, completeSignIn, startStaffSession, endLocal, staff, startedAt],
+    () => ({
+      signIn,
+      completeSignIn,
+      startStaffSession,
+      beginMfa,
+      verifyMfa,
+      endLocal,
+      staff,
+      startedAt,
+    }),
+    [signIn, completeSignIn, startStaffSession, beginMfa, verifyMfa, endLocal, staff, startedAt],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

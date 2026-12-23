@@ -44,6 +44,11 @@ const FAIL = (message: string, status = 400): Answer => ({
   status,
 });
 
+interface Factor {
+  id: string;
+  factor_type: string;
+  status: string;
+}
 type AuthListener = (event: string, session: unknown) => void;
 
 function fakeClient(answers: Record<string, Answer | Error | 'hang' | (() => Promise<Answer>)>) {
@@ -58,6 +63,31 @@ function fakeClient(answers: Record<string, Answer | Error | 'hang' | (() => Pro
       Promise.resolve({ data: { session: null }, error: null as { name: string } | null }),
     ),
     signOut: vi.fn(() => Promise.resolve({ error: null })),
+    mfa: {
+      listFactors: vi.fn(() =>
+        Promise.resolve({ data: { all: [] as Factor[] }, error: null as object | null }),
+      ),
+      unenroll: vi.fn(() => Promise.resolve({ error: null as object | null })),
+      enroll: vi.fn(() =>
+        Promise.resolve({
+          data: {
+            id: 'factor-new',
+            totp: {
+              qr_code: 'data:image/svg+xml;utf8,<svg/>',
+              secret: 'SECRET-PLACEHOLDER',
+              uri: 'otpauth://x',
+            },
+          },
+          error: null as object | null,
+        }),
+      ),
+      challengeAndVerify: vi.fn(() =>
+        Promise.resolve({
+          data: { access_token: 'token-placeholder' },
+          error: null as { code?: string } | null,
+        }),
+      ),
+    },
     onAuthStateChange: vi.fn((listener: AuthListener) => {
       listeners.push(listener);
       return { data: { subscription: { unsubscribe } } };
@@ -518,5 +548,123 @@ describe('useAuth', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => render(<Probe />)).toThrow();
     error.mockRestore();
+  });
+});
+
+describe('AuthProvider.beginMfa (06 §4.5)', () => {
+  const factor = (id: string, factor_type: string, status: string): Factor => ({
+    id,
+    factor_type,
+    status,
+  });
+
+  it('enrols a TOTP factor named "CoUSJ console" and hands over only the QR code, the secret and the id', async () => {
+    const { auth } = setup({});
+    await act(async () => {
+      expect(await latest.beginMfa()).toEqual({
+        kind: 'enroll',
+        factorId: 'factor-new',
+        qrCode: 'data:image/svg+xml;utf8,<svg/>',
+        secret: 'SECRET-PLACEHOLDER',
+      });
+    });
+    expect(auth.mfa.enroll).toHaveBeenCalledWith({
+      factorType: 'totp',
+      friendlyName: 'CoUSJ console',
+    });
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it('asks for the code of a verified TOTP factor and enrols nothing', async () => {
+    const { auth } = setup({});
+    auth.mfa.listFactors.mockResolvedValueOnce({
+      data: { all: [factor('phone-1', 'phone', 'verified'), factor('totp-1', 'totp', 'verified')] },
+      error: null,
+    });
+    await act(async () => {
+      expect(await latest.beginMfa()).toEqual({ kind: 'challenge', factorId: 'totp-1' });
+    });
+    expect(auth.mfa.enroll).not.toHaveBeenCalled();
+    expect(auth.mfa.unenroll).not.toHaveBeenCalled();
+  });
+
+  it('removes unverified TOTP factors first, and leaves other kinds alone', async () => {
+    const { auth } = setup({});
+    auth.mfa.listFactors.mockResolvedValueOnce({
+      data: {
+        all: [
+          factor('old-1', 'totp', 'unverified'),
+          factor('p-1', 'phone', 'unverified'),
+          factor('old-2', 'totp', 'unverified'),
+        ],
+      },
+      error: null,
+    });
+    await act(async () => {
+      expect((await latest.beginMfa()).kind).toBe('enroll');
+    });
+    expect(auth.mfa.unenroll.mock.calls).toEqual([
+      [{ factorId: 'old-1' }],
+      [{ factorId: 'old-2' }],
+    ]);
+  });
+
+  it.each(['listFactors', 'unenroll', 'enroll'] as const)('fails when %s fails', async (step) => {
+    const { auth } = setup({});
+    auth.mfa.listFactors.mockResolvedValue({
+      data: { all: [factor('old-1', 'totp', 'unverified')] },
+      error: null,
+    });
+    auth.mfa[step].mockResolvedValue({ error: { name: 'AuthApiError' } } as never);
+    await act(async () => {
+      expect(await latest.beginMfa()).toEqual({ kind: 'failed' });
+    });
+  });
+
+  it('fails when a call rejects', async () => {
+    const { auth } = setup({});
+    auth.mfa.listFactors.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => {
+      expect(await latest.beginMfa()).toEqual({ kind: 'failed' });
+    });
+  });
+});
+
+describe('AuthProvider.verifyMfa', () => {
+  it('verifies the code against its factor and keeps nothing of the answer', async () => {
+    const { auth } = setup({});
+    await act(async () => {
+      expect(await latest.verifyMfa('factor-1', '123456')).toBe('verified');
+    });
+    expect(auth.mfa.challengeAndVerify).toHaveBeenCalledWith({
+      factorId: 'factor-1',
+      code: '123456',
+    });
+    expect(JSON.stringify(latest)).not.toContain('token-placeholder');
+  });
+
+  it.each([
+    ['mfa_verification_failed', 'rejected'],
+    ['mfa_verification_rejected', 'rejected'],
+    ['over_request_rate_limit', 'failed'],
+    [undefined, 'failed'],
+  ])('reads the error code %s as %s', async (code, outcome) => {
+    const { auth } = setup({});
+    auth.mfa.challengeAndVerify.mockResolvedValueOnce({
+      data: { access_token: '' },
+      error: { code },
+    });
+    await act(async () => {
+      expect(await latest.verifyMfa('factor-1', '000000')).toBe(outcome);
+    });
+  });
+
+  it('fails when the call rejects', async () => {
+    const { auth } = setup({});
+    auth.mfa.challengeAndVerify.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => {
+      expect(await latest.verifyMfa('factor-1', '000000')).toBe('failed');
+    });
   });
 });
