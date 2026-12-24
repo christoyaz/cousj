@@ -275,6 +275,9 @@ services:
     expect(run(auth('environment: { GOTRUE_LOG_LEVEL: !reset error }'))).toEqual([refused]);
     expect(run(auth('environment: !reset { GOTRUE_LOG_LEVEL: error }'))).toEqual([refused]);
     expect(run(auth('environment: !override { GOTRUE_LOG_LEVEL: error }'))).toEqual([refused]);
+    // A tag on one item of the list form: Compose drops that variable, so the level is not pinned.
+    expect(run(auth('environment: [!reset GOTRUE_LOG_LEVEL=error]'))).toEqual([refused]);
+    expect(run(auth('environment: [!override GOTRUE_LOG_LEVEL=error]'))).toEqual([refused]);
     // The same name twice in a list: the last one wins, and a last one with no plain value is not warn.
     expect(
       run(auth("environment: ['GOTRUE_LOG_LEVEL=error', 'GOTRUE_LOG_LEVEL=${LEVEL:-info}']")),
