@@ -27,6 +27,16 @@ a trip linked to a series made the cascade fail on `trips_series_id_fkey`), test
 to a member and every member column without one, and fails when a table joins them unlisted: the extras (notification preferences,
 vehicles and photos, ratings) each add their own line and a case in 83.
 
+Round 2 (Opus, 24 Dec): the sign-in service's own log (`auth.audit_log_entries`, which holds the e-mail address and the network
+address and has no foreign key) was left behind, so the ids kept elsewhere could be turned back into an address; the deletion now
+removes the member's entries (by actor id, by `traits.user_id`, and by e-mail alone) in the same transaction (test 83 plants all three
+kinds and an entry of nobody here; red first, saved in `red-5b-round2.txt`). The per-conversation message counter (`<conversation>:<member>`) goes too, and a
+withdraw row is now asserted to come from the system with the granted text version. Design 08 §20.11 and 03 §3.18 say what is built (no Edge Function, no
+`deleting` status). Known and left: test 83 and 84 are single-session, so the outer lock block of `svc.delete_account` and its
+re-read under the member's lock have no two-session test (the race test covers `private.deletion_effects`); `banned_subjects.action_id`
+is not asserted; `staff.admin_granted` notifications of other admins keep the id (an id only, no name) of an admin who later deletes;
+`banned_subjects.until` rows are removed by the day-10 job of part 6, which must ship with this part's first caller.
+
 ## CHANGELOG
 
 ### Added

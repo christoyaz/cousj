@@ -5,13 +5,13 @@
 -- withdraw row for each consent still granted, deletes the profile (every
 -- cascade and every set null of 02 runs) and writes one audit row with counts only. A report's evidence snapshot is immutable
 -- (06 §9.3) and keeps the name and id as filed until the report's retention ends. The scan at the end looks for the member's id and
--- name in every row of every table. The Edge Function that removes the sign-in account comes in a later part.
+-- name in every row of every table. The sign-in account (auth.users) goes in the same transaction, with its sign-in log entries.
 -- T1 and T2 are U-DRV's trips, B1 U-ACC's seat on T1, DP1 the open contest of U-ACC against U-DRV, R1 U-INV's pin.
 -- Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(45);
+select plan(51);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -117,6 +117,20 @@ insert into public.push_tokens (user_id, token, platform, app_version)
 values ((select inv from facts), 'ExponentPushToken[b43del]', 'android', '1.0.0');
 insert into private.rate_limit_counters (action, subject, window_start, hits)
 values ('b43.del@60', (select inv::text from facts), date_trunc('minute', now()), 1);
+insert into private.rate_limit_counters (action, subject, window_start, hits)
+values ('b35.message@60', 'a3500000-0000-4000-8000-0000000000c1:' || (select inv::text from facts), date_trunc('minute', now()), 1);
+insert into private.idempotency_keys (user_id, key, rpc, args_hash, response)
+values ((select inv from facts), 'f1000000-0000-4000-8000-0000000000b1', 'fixture_rpc', repeat('0', 64), '{"ok": true}');
+-- The sign-in service's own log (auth.audit_log_entries) has no foreign key and holds the e-mail address and the network address:
+-- one entry by the member's id, one by their e-mail only (a failed sign-in), one about them by another actor, and one of nobody here.
+insert into auth.audit_log_entries (id, payload, ip_address)
+select 'f0000000-0000-4000-8000-0000000000a1', json_build_object('actor_id', inv::text, 'actor_username', 'x@net.demo.usj.test', 'action', 'login'), '203.0.113.7' from facts;
+insert into auth.audit_log_entries (id, payload, ip_address)
+select 'f0000000-0000-4000-8000-0000000000a2', json_build_object('actor_username', (select u.email from auth.users as u where u.id = inv), 'action', 'user_repeated_signup'), '203.0.113.8' from facts;
+insert into auth.audit_log_entries (id, payload, ip_address)
+select 'f0000000-0000-4000-8000-0000000000a3', json_build_object('actor_id', gen_random_uuid()::text, 'action', 'user_deleted', 'traits', json_build_object('user_id', inv::text)), '203.0.113.9' from facts;
+insert into auth.audit_log_entries (id, payload, ip_address)
+values ('f0000000-0000-4000-8000-0000000000a4', '{"actor_id": "b4300000-0000-4000-8000-0000000000aa", "actor_username": "nobody@net.demo.usj.test", "action": "login"}', '203.0.113.10');
 create temp table done_inv as select svc.delete_account((select inv from facts), now()) as answer;
 grant select on done_inv to public;
 select is((select count(*) from public.profiles as p where p.id = (select inv from facts)), 0::bigint, 'the profile is gone');
@@ -127,6 +141,13 @@ select is((select count(*) from public.passenger_requests as r where r.passenger
 select is((select count(*) from public.push_tokens as t where t.user_id = (select inv from facts)), 0::bigint, 'and the push tokens');
 select is((select count(*) from private.rate_limit_counters as c where c.subject = (select inv::text from facts)), 0::bigint, 'and the counters');
 select is((select count(*) from private.idempotency_keys as k where k.user_id = (select inv from facts)), 0::bigint, 'and the idempotency keys');
+select is((select count(*) from private.rate_limit_counters as c where c.subject like '%:' || (select inv::text from facts)), 0::bigint,
+  'and a per-conversation message counter, whose subject ends with their id');
+select is((select count(*) from auth.audit_log_entries as e where e.id = 'f0000000-0000-4000-8000-0000000000a1'), 0::bigint,
+  'and the sign-in log entries made under their id (e-mail address and network address)');
+select is((select count(*) from auth.audit_log_entries as e where e.id = 'f0000000-0000-4000-8000-0000000000a2'), 0::bigint, 'or by their e-mail address only');
+select is((select count(*) from auth.audit_log_entries as e where e.id = 'f0000000-0000-4000-8000-0000000000a3'), 0::bigint, 'or about them, made by another actor');
+select is((select count(*) from auth.audit_log_entries as e where e.id = 'f0000000-0000-4000-8000-0000000000a4'), 1::bigint, 'and no entry of anybody else');
 select is((select answer ->> 'user_id' from done_inv), (select inv::text from facts), 'the answer names the member by id only');
 select is((select a.diff from private.audit_log as a where a.action = 'account.deleted' and a.entity_id = (select inv::text from facts)),
   '{"trips_cancelled": 0, "seats_cancelled": 0, "requests_cancelled": 0}'::jsonb, 'one audit row, with counts only');
@@ -164,6 +185,11 @@ select is((select count(*) from public.reports as r where r.id = 'a3900000-0000-
 select is((select count(*) from public.consents as c where c.user_id = (select drv from facts) and c.action = 'withdraw'),
   (select count(distinct c.purpose) from public.consents as c where c.user_id = (select drv from facts) and c.action = 'grant'),
   'each purpose they had granted has a withdraw row');
+select is((select count(*) from public.consents as c where c.user_id = (select drv from facts) and c.action = 'withdraw' and c.source = 'system'
+    and c.text_version = (select g.text_version from public.consents as g where g.user_id = c.user_id and g.purpose = c.purpose and g.action = 'grant'
+      order by g.created_at desc, g.id desc limit 1)),
+  (select count(*) from public.consents as c where c.user_id = (select drv from facts) and c.action = 'withdraw'),
+  'each withdraw row comes from the system and names the text version that was granted');
 select is((select count(*) from public.profiles as p where p.id = (select acc from facts)), 1::bigint, 'nobody else is touched');
 select is((select count(*) from public.trip_series as s where s.id = 'a2900000-0000-4000-8000-000000000001'), 0::bigint, 'their weekly series is gone');
 select is((select count(*) from public.trip_series_exceptions as e where e.series_id = 'a2900000-0000-4000-8000-000000000001'), 0::bigint, 'with its skipped dates');

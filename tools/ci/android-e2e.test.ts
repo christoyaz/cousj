@@ -8,6 +8,8 @@ import { parse } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 
 interface Step {
+  name?: string;
+  'timeout-minutes'?: number;
   uses?: string;
   run?: string;
   if?: string;
@@ -78,5 +80,44 @@ describe('the run', () => {
     const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
     expect(upload?.if).toBe('always()');
     expect(upload?.with?.['path']).toContain('out/');
+  });
+});
+
+describe('a failed run', () => {
+  const step = (name: string) => steps.find((s) => s.name === name);
+
+  it('ends soon after: every command of the log step has its own limit, and so has the step', () => {
+    const logs = step('Keep the logs');
+    expect(logs?.['timeout-minutes']).toBeLessThanOrEqual(5);
+    // `adb logcat` waits for a device for ever when the emulator was never made.
+    for (const line of (logs?.run ?? '').split('\n'))
+      if (/(adb"?|docker) logs/.test(line)) expect(line).toMatch(/timeout 30 /);
+    expect(logs?.run).toMatch(/timeout 30 "\$ANDROID_HOME\/platform-tools\/adb" logcat -d/);
+  });
+
+  it('keeps what the build printed among the uploaded files, and still fails when the build does', () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    expect(build).toContain('set -euo pipefail');
+    expect(build).toContain('exec > >(tee "$GITHUB_WORKSPACE/out/logs/build.log") 2>&1');
+  });
+
+  it('tries the Gradle download again before building, since it comes from GitHub release files', () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    const retry = build.indexOf(
+      'for wait in 30 60 90; do ./gradlew --version && break; sleep "$wait"; done',
+    );
+    expect(retry).toBeGreaterThan(0);
+    expect(retry).toBeLessThan(build.indexOf('assembleDebug'));
+  });
+
+  it("guards the dependency downloads against Maven Central's rate limit, as native-guard does", () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    expect(build).toContain(
+      '--init-script "$GITHUB_WORKSPACE/tools/checks/gradle/maven-central-mirror.init.gradle"',
+    );
+    expect(build).toContain('-Dorg.gradle.internal.repository.max.tentatives=5');
   });
 });

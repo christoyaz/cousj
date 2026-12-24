@@ -495,6 +495,26 @@ describe('AuthProvider.endLocal (06 §4.4)', () => {
     expect(queryClient.getQueryCache().getAll()).toEqual([]);
   });
 
+  it('clears the query cache when the client reports a sign-out it did not start (another tab)', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['staff-only'], 1);
+    const { listeners } = setup(
+      {
+        admin_whoami: OK(whoamiAnswer()),
+        admin_session_start: OK({ started_at: '2026-12-17T08:00:00Z' }),
+      },
+      queryClient,
+    );
+    await act(async () => {
+      await latest.startStaffSession();
+    });
+    act(() => {
+      listeners[0]?.('SIGNED_OUT', null);
+    });
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
+    expect(latest.startedAt).toBeNull();
+  });
+
   it('still clears everything when the sign-out call fails', async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(['staff-only'], 1);

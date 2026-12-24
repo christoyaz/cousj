@@ -37,6 +37,7 @@ declare
   v_held text;
   v_audit bigint;
   v_admin uuid;
+  v_email text;
 begin
   if p_user_id is null or p_now is null then
     raise exception using errcode = 'PT400', message = 'invalid_input',
@@ -132,7 +133,8 @@ begin
   where n.ctx ? 'driver_name' and n.ctx ->> 'trip_id' in (select t.id::text from public.trips as t where t.driver_id = p_user_id);
 
   delete from private.idempotency_keys as k where k.user_id = p_user_id;
-  delete from private.rate_limit_counters as c where c.subject = p_user_id::text;
+  -- The counters keyed by the member's id: the plain id, and the per-conversation message counter (`<conversation id>:<member id>`).
+  delete from private.rate_limit_counters as c where c.subject = p_user_id::text or c.subject like '%:' || p_user_id::text;
   delete from private.route_quotes as q where q.requested_by = p_user_id;
   insert into public.consents (user_id, purpose, action, text_version, source)
   select l.user_id, l.purpose, 'withdraw', l.text_version, 'system'
@@ -200,8 +202,15 @@ begin
   -- The sign-in account goes in the same transaction (its sessions, refresh tokens and identities follow by the cascades of auth):
   -- no gap in which a token could still sign the member in and make a fresh, empty profile under the same id. No file of the member
   -- is owned in Storage (the exports are written by the service), so the Storage API has nothing to remove first.
+  select u.email into v_email from auth.users as u where u.id = p_user_id;
   delete from auth.users as u where u.id = p_user_id;
   delete from auth.flow_state as f where f.user_id = p_user_id; -- a sign-in left half done: no foreign key, tokens of the provider
+  -- The sign-in service's own log has no foreign key and holds the e-mail address and the network address: the entries made under the
+  -- member's id, about it (traits), or under its e-mail address alone (a failed sign-in) go with the account, so that the ids kept
+  -- elsewhere (the audit trail, the consent proof) cannot be turned back into an address (02 §6: the uuid points to nobody).
+  delete from auth.audit_log_entries as e
+  where e.payload ->> 'actor_id' = p_user_id::text or e.payload #>> '{traits,user_id}' = p_user_id::text
+     or (v_email is not null and e.payload ->> 'actor_username' = v_email);
   return jsonb_build_object('user_id', p_user_id) || v_effects;
 end;
 $$;
