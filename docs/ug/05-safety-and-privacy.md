@@ -10,7 +10,7 @@ This chapter says what CoUSJ does with your information, what you can control, a
 
 - **Your name.** Another member's full name shows in every ride context (search, requests, the trip page, chat). Only the map chips and the list of stops shorten it, for example "Maya K.".
 - **✓ Verified.** A small mark that means you completed one ride, as a passenger, or as a driver with someone on board, with the passenger boarded by the pickup code (chapter 04). It stays for good. A member without it shows nothing at all.
-- **Your faculty** is optional in your profile (the first-run **About you** page asks for it). You enter it on your own profile, and riders see it on your person card only, never on a trip card.
+- **Your faculty** is required on the first-run **About you** page, and **Edit profile** offers no "None". You enter it on your own profile, and riders see it on your person card only, never on a trip card.
 - **USJ membership** is plain text on the person card ("Signed in with a USJ account"). It is never a badge, and CoUSJ shows no role (student, teacher or staff) anywhere.
 - **Your pickup point.** People searching for a ride see only an approximate area. The driver and the people in the car see the exact point. A driver's **departure** pin is different: people searching for the trip see that exact point. Choose a nearby corner or a landmark, not your front door.
 - **Phone numbers and e-mail addresses** are never shown to other members.
@@ -61,8 +61,6 @@ Open **Profile**, then **Privacy centre**. The rows are:
    | Chats              | Read-only 7 days after the trip, deleted after 30 days unless a report holds them |
    | Live position      | Never stored; only a trip's start, end and arrival are recorded                   |
 
-_Not built yet:_ the two deletions in this table (chats after 30 days, trips losing your name after 12 months) do not run today. The app's Privacy centre states the rule; only old export files are removed automatically so far (23 Dec 2026).
-
 2. **Consents** (5.2).
 3. **Download my data** (below).
 4. **Privacy notice.** The full text, with its version and date.
@@ -71,7 +69,7 @@ _Not built yet:_ the two deletions in this table (chats after 30 days, trips los
 
 ### Download my data
 
-Tap **Request my data**. The page says "Preparing your file. We'll notify you." When it is ready ("Your file is ready", available until the date and time shown, about 24 hours), tap **Save or share**: a ZIP file opens through your phone's browser. You can ask for one file per day. If it fails or expires, the page says so and you can ask again. A suspended or closed account can use it too.
+Tap **Request my data**. The page says "Preparing your file. We'll notify you." When it is ready ("Your file is ready", available until the date and time shown, about 24 hours), tap **Save or share**: your phone's share sheet opens with a ZIP file, so you can save it or send it where you choose. CoUSJ deletes its copy from your phone once you have finished with it: at the latest when the app next starts, you open this page again, ask for the file again or sign out. You can ask for one file per day. If it fails or expires, the page says so and you can ask again. A suspended or closed account can use it too.
 
 > **Built on `main`:** the page and the server side that builds the file. Not tried on a phone.
 
@@ -85,7 +83,7 @@ Tap **Request my data**. The page says "Preparing your file. We'll notify you." 
 
 ## 5.4 Block and report
 
-**Where to find them.** A person card has **Report** and **Block** (open it from a chat's header, the driver on your trip day, or a request). The **⋯** menu of a chat has **Report** only. The card of a driver you have not asked yet has neither.
+**Where to find them.** A person card has **Report** and **Block** (open it from a chat's header, the driver on your trip day or on a trip you asked for or booked, or a request). The **⋯** menu of a chat has **Report** only. The card of a driver you have not asked yet has neither.
 
 **Block someone.** Tap **Block**. The sheet says "You won't see each other's trips, requests or messages." and lists your shared upcoming trips, which are cancelled with no penalty for either of you. Confirm with **Block**. To undo it, open **Profile**, **Blocked members**, and tap **Unblock**. Unblocking does not restore cancelled trips.
 

@@ -28,9 +28,11 @@ import {
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { VerifiedBadge } from '../../../ui/VerifiedBadge';
+import { OfflineNotice } from '../../connection';
 import { driverDay, type DayStop } from '../trip-day-driver';
 import { AbsentSheet } from './AbsentSheet';
 import { CodeEntry } from './CodeEntry';
+import { InterruptTripHost } from './InterruptTripHost';
 import type { TripDayActions } from '../useTripDayActions';
 
 export interface TripDayScreenProps {
@@ -39,6 +41,8 @@ export interface TripDayScreenProps {
   actions: TripDayActions;
   onBack: () => void;
   onNavigate: () => void;
+  /** The trip was read as changed by the day itself (Interrupt trip): the route reads it again. */
+  onChanged?: () => void;
 }
 
 const TRIP_OVER: Record<string, string> = {
@@ -64,6 +68,8 @@ export function TripDayScreen(props: TripDayScreenProps) {
     null,
   );
   const [open, setOpen] = useState(false);
+  // Interrupt trip asks first too (03 TR-7): its sheet is drawn beside the day, like Absent's.
+  const [interrupting, setInterrupting] = useState(false);
   const { actions } = props;
   return (
     <>
@@ -73,7 +79,17 @@ export function TripDayScreen(props: TripDayScreenProps) {
           setAbsentFor({ bookingId, name });
           setOpen(true);
         }}
-        asking={open}
+        onInterrupt={() => setInterrupting(true)}
+        asking={open || interrupting}
+      />
+      <InterruptTripHost
+        tripId={props.trip.id}
+        visible={interrupting}
+        onClose={() => setInterrupting(false)}
+        onDone={() => {
+          setInterrupting(false);
+          props.onChanged?.();
+        }}
       />
       <AbsentSheet
         visible={open}
@@ -92,6 +108,8 @@ export function TripDayScreen(props: TripDayScreenProps) {
 interface TripDayViewProps extends TripDayScreenProps {
   /** The driver tapped Absent for this seat: the sheet asks. */
   onAbsent: (bookingId: string, name: string | null) => void;
+  /** The driver tapped Interrupt trip: the sheet asks. */
+  onInterrupt: () => void;
   /** The sheet is up: the day behind it is not read out. */
   asking: boolean;
 }
@@ -103,6 +121,7 @@ function TripDayView({
   onBack,
   onNavigate,
   onAbsent,
+  onInterrupt,
   asking,
 }: TripDayViewProps) {
   const theme = useAppTheme();
@@ -246,6 +265,7 @@ function TripDayView({
               gap: theme.space['2'],
             }}
           >
+            <OfflineNotice />
             {over !== undefined ? <StatusStrip kind="neutral" icon="time" text={t(over)} /> : null}
             {notice === null ? null : notice.kind === 'early' ? (
               <StatusStrip
@@ -384,6 +404,15 @@ function TripDayView({
               <AppText role="body">{campusLine}</AppText>
             </View>
           )}
+          {day.bar === 'navigate' || day.bar === 'start_running' ? (
+            // A running trip can be ended (also one the clock started and the driver has not tapped yet) (03 TR-7): never beside Arrived, so a tap on it is a choice, and it asks first.
+            <AppButton
+              variant="text"
+              label={t('tripday.interrupt')}
+              onPress={onInterrupt}
+              testID="tripday.interrupt"
+            />
+          ) : null}
         </View>
       </AppBottomSheet>
     </View>
