@@ -721,7 +721,7 @@ on_exit() {
     stage_functions "$previous" || log 'the previous functions could not be staged'
     compose "$previous" build --pull=false caddy >/dev/null || log 'the previous Caddy image did not build'
     compose "$previous" up -d --wait --remove-orphans || log 'the previous release did not come back healthy'
-    compose "$previous" restart functions >/dev/null || log 'the functions runtime did not restart'
+    compose "$previous" restart rest functions >/dev/null || log 'PostgREST and the functions runtime did not restart'
     "$previous/infra/scripts/smoke.sh" || log 'the previous release fails its smoke test too: restore the dump'
   else
     log 'no previous release: the stack is stopped, its data kept'
@@ -911,12 +911,15 @@ PY
 # starts (SEED_SELF_HOST), in a deploy and outside one (a crash, a reboot, `docker restart`). So the values are not only
 # written once: a trigger on the row forces them on every insert and update, and the seed of a later start runs through
 # it (B16c; written once after the restart, a restart outside a deploy left private_only false until the next deploy).
+# PostgREST keeps its pooled database connections for up to 30 minutes (PGRST_DB_POOL_MAX_IDLETIME, compose override), and a
+# release with its own db folder recreates `db` while `rest` keeps running: its connections would be dead at the smoke
+# test, and any `alter database ... set` of this deploy would not reach its sessions. So it restarts with the others.
 # Auth and the functions runtime read their settings when they start; the functions runtime mounts its folder by path, so
 # it sees the staged folder only after a restart. On a first deploy the seeded row exists from Realtime's first start
 # until the statement below runs; there, and for up to 30 s after the statement (Realtime caches the tenant it served
 # last), the tenant is the seeded one: public channels allowed, upstream's limits. Channel data stays behind the policies
 # of realtime.messages.
-compose "$release" restart realtime auth functions >/dev/null
+compose "$release" restart realtime auth rest functions >/dev/null
 compose "$release" up -d --wait
 
 # The guard and the tenant row, after the last start of Realtime of this run. The limits are the trigger's arguments

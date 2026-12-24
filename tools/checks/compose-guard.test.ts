@@ -668,12 +668,14 @@ services:
 });
 
 describe('the repository stack (B16a)', () => {
-  it("keeps PostgREST's idle database connections for an hour, so a search never meets a cold pool (B101)", () => {
+  it("keeps PostgREST's idle database connections for 30 minutes, the most its own lifetime allows (B101)", () => {
     const text = read(OVERRIDE);
     const rest = /^ {2}rest:\n([\s\S]*?)^ {2}\S/m.exec(text)?.[1] ?? '';
-    expect(rest).toMatch(/^ {6}PGRST_DB_POOL_MAX_IDLETIME: '3600'$/m);
-    // The setting is not a secret and no value sits beside a member: nothing but this one name is added to `rest`.
-    expect(rest.match(/^ {6}PGRST_\w+:/gm)).toEqual(['      PGRST_DB_POOL_MAX_IDLETIME:']);
+    // Under the `environment:` key of `rest` itself (a renamed key or another service would leave it inactive).
+    const env = /^ {4}environment:\n((?: {6}.*\n)+)/m.exec(rest)?.[1] ?? '';
+    expect(env).toMatch(/^ {6}PGRST_DB_POOL_MAX_IDLETIME: '1800'$/m);
+    // Nothing else of PostgREST's is set here.
+    expect(env.match(/^ {6}PGRST_\w+:/gm)).toEqual(['      PGRST_DB_POOL_MAX_IDLETIME:']);
   });
 
   it('gives every waited service a health window that survives a 13-container start (deploy 50810846294)', () => {
