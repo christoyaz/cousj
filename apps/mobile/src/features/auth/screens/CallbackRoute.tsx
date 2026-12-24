@@ -10,7 +10,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { getSupabase } from '../../../lib/supabase';
 import { BOOT_TIMEOUT_MS, bootHref, useBoot } from '../../boot';
-import { completeCallback } from '../sign-in';
+import { completeCallback, isStepUpRunning } from '../sign-in';
 import { signInBuild } from '../sign-in-build';
 import { WELCOME_REFUSED } from './welcome-answer';
 import { SigningInScreen } from './SigningInScreen';
@@ -47,11 +47,24 @@ export function CallbackRoute() {
       return;
     }
     const url = callbackUrl(build.redirectTo, params);
-    void completeCallback(getSupabase().auth, url).then((result) => {
-      if (result.kind === 'signedIn') setSignedIn(true);
-      else if (result.error.code === 'not_eligible') {
+    // A step-up (M61) is waiting for this link: the member is signed in already, so whatever the answer, the route
+    // goes back to the page that asked, which reads the result of its own sign-in (B43).
+    const stepUp = isStepUpRunning();
+    // A refused or broken callback goes back to M02, unless the member is signed in: a step-up whose sign-in settled
+    // before this effect ran (a refusal needs no network) has the page that asked for it underneath.
+    const leaveAfterRefusal = async (code: string) => {
+      const { data } = await getSupabase().auth.getSession();
+      if (data.session !== null && router.canGoBack()) router.back();
+      else if (code === 'not_eligible') {
         router.dismissTo({ pathname: '/welcome', params: { answer: WELCOME_REFUSED } });
       } else router.dismissTo('/welcome');
+    };
+    void completeCallback(getSupabase().auth, url).then((result) => {
+      if (stepUp) {
+        if (router.canGoBack()) router.back();
+        else router.replace('/privacy/delete');
+      } else if (result.kind === 'signedIn') setSignedIn(true);
+      else void leaveAfterRefusal(result.error.code);
     });
   }, [params, router]);
 
