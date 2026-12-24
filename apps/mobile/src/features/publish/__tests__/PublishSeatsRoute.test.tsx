@@ -4,6 +4,7 @@ import { renderWithI18n } from '../../../test/render';
 import { PublishSeatsRoute } from '../screens/PublishSeatsRoute';
 
 const mockDispatch = jest.fn();
+let mockHeld: object | null = null;
 let mockState: object = { status: 'off' };
 
 jest.mock('expo-router', () => ({
@@ -11,7 +12,11 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
 }));
 jest.mock('../PublishDraftProvider', () => ({
-  usePublishDraft: () => ({ form: { seats: 3 }, dispatch: mockDispatch }),
+  usePublishDraft: () => ({
+    form: { seats: 3 },
+    dispatch: mockDispatch,
+    unanswered: { read: () => mockHeld, keep: jest.fn() },
+  }),
 }));
 jest.mock('../../vehicles', () => ({
   ...jest.requireActual<object>('../../vehicles'),
@@ -28,7 +33,10 @@ const car = (id: string, isDefault: boolean) => ({
 });
 
 describe('PublishSeatsRoute (M19)', () => {
-  beforeEach(() => mockDispatch.mockClear());
+  beforeEach(() => {
+    mockDispatch.mockClear();
+    mockHeld = null;
+  });
 
   it('puts the default car in the draft', async () => {
     mockState = { status: 'ready', cars: [car('a', false), car('b', true)] };
@@ -41,6 +49,13 @@ describe('PublishSeatsRoute (M19)', () => {
     await renderWithI18n(<PublishSeatsRoute />);
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'car', vehicleId: null });
     expect(screen.queryByText('Add a car')).toBeNull();
+  });
+
+  it('leaves the draft as it was sent while a publish has no answer, though the cars arrive', async () => {
+    mockHeld = { key: 'sent' };
+    mockState = { status: 'ready', cars: [car('b', true)] };
+    await renderWithI18n(<PublishSeatsRoute />);
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   it('leaves the draft as it is while the cars are not read', async () => {
