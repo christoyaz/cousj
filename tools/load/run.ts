@@ -7,6 +7,10 @@
 //   smoke  a few requests a second for 20 s: the default, small enough for the local stack.
 //   peak   design 01 §15.1: about 10 requests a second, a burst of 100; on the local stack only with --full, and
 //          against staging only with --staging --full (and Christo knowing of the run first).
+//   staging  the one small run Christo allowed on our staging host (23 Dec 2026): 20 virtual users for 5 minutes,
+//          aborted by k6 itself above 1 % errors; only with --staging, and never in the host's backup window
+//          (00:15 to 01:15 UTC) or near its nightly (03:46 UTC), see quietWindow. Stop it at once with
+//          `docker stop cousj-load-k6` (the container's name).
 import { execFileSync } from 'node:child_process';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { checkTarget } from './target-guard.ts';
@@ -15,7 +19,10 @@ import { checkTarget } from './target-guard.ts';
 export const K6_IMAGE =
   'grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276';
 
-const PROFILES = ['smoke', 'peak'] as const;
+const PROFILES = ['smoke', 'peak', 'staging'] as const;
+
+/** The container's name, so one command stops the run at once: `docker stop cousj-load-k6`. */
+export const CONTAINER_NAME = 'cousj-load-k6';
 export type Profile = (typeof PROFILES)[number];
 
 export interface Options {
@@ -56,10 +63,37 @@ export interface Plan {
   profile: Profile;
 }
 
-/** Every refusal, before Docker starts. */
-export function plan(options: Options, env: Record<string, string | undefined>): Plan {
+/**
+ * Why a run against staging may not start at this moment, or null (Christo, 23 Dec 2026: not between 00:15 and
+ * 01:15 UTC, the host's backup, and not near the 03:46 UTC nightly; each with a quarter of an hour of margin). It
+ * cannot see a deploy: whoever starts the run reads the deploy workflow first (runbook).
+ */
+export function quietWindow(now: Date): string | null {
+  const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+  if (minutes >= 0 * 60 + 10 && minutes <= 1 * 60 + 20) {
+    return "it is the staging host's backup window (00:15 to 01:15 UTC)";
+  }
+  if (minutes >= 3 * 60 + 30 && minutes <= 4 * 60 + 15) {
+    return "it is close to the staging host's nightly (03:46 UTC)";
+  }
+  return null;
+}
+
+/** Every refusal, before Docker starts. `now` is injected for the tests. */
+export function plan(
+  options: Options,
+  env: Record<string, string | undefined>,
+  now: Date = new Date(),
+): Plan {
   const checked = checkTarget(options.target, { staging: options.staging });
   if (!checked.ok) throw new Error(`target not allowed: ${checked.reason}`);
+  if (options.profile === 'staging' && !options.staging) {
+    throw new Error('the staging profile is for our staging host: it needs --staging');
+  }
+  if (options.staging) {
+    const reason = quietWindow(now);
+    if (reason !== null) throw new Error(`no run against staging now: ${reason}`);
+  }
   if (options.profile === 'peak' && !options.full) {
     throw new Error(
       'the peak profile is the design load (100 requests a second at its burst): it needs --full',
@@ -79,6 +113,8 @@ export function dockerArgs(planned: Plan, root: string): string[] {
   return [
     'run',
     '--rm',
+    '--name',
+    CONTAINER_NAME,
     '--network',
     'host',
     '-v',

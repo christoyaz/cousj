@@ -2,7 +2,9 @@
 // the script is mounted read-only, the target is checked first, the public key travels by name only (its value is
 // never on a command line), and the profile and its size are fixed names, never free text.
 import { describe, expect, it } from 'vitest';
-import { K6_IMAGE, dockerArgs, parseArgs, plan } from './run.ts';
+import { readFileSync } from 'node:fs';
+import { CONTAINER_NAME, K6_IMAGE, dockerArgs, parseArgs, plan, quietWindow } from './run.ts';
+import { repoRoot } from '../checks/lib/repo.ts';
 
 describe('parseArgs', () => {
   it('reads the target, the profile and the flags', () => {
@@ -93,5 +95,62 @@ describe('dockerArgs', () => {
     expect(args.join(' ')).not.toMatch(/public-key|COUSJ_LOAD_APIKEY=/);
     expect(args).toContain('BASE_URL=http://127.0.0.1:54321');
     expect(args).toContain('PROFILE=smoke');
+  });
+});
+
+describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes, one small run)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  const staging = ['--target', 'https://api.cousj-staging.duckdns.org', '--staging'];
+  const noon = new Date('2026-12-24T12:00:00Z');
+
+  it('is only for our staging host, and plans there at a quiet hour', () => {
+    expect(parseArgs([...staging, '--profile', 'staging']).profile).toBe('staging');
+    expect(() =>
+      plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--profile', 'staging']), env, noon),
+    ).toThrow(/needs --staging/);
+    expect(plan(parseArgs([...staging, '--profile', 'staging']), env, noon)).toMatchObject({
+      profile: 'staging',
+    });
+  });
+
+  it('refuses to start in the backup window or near the nightly, and not on the local stack', () => {
+    for (const time of ['00:10', '00:15', '00:44', '01:15', '01:20', '03:30', '03:46', '04:15']) {
+      expect(quietWindow(new Date(`2026-12-24T${time}:00Z`)), time).not.toBeNull();
+      expect(() =>
+        plan(
+          parseArgs([...staging, '--profile', 'staging']),
+          env,
+          new Date(`2026-12-24T${time}:00Z`),
+        ),
+      ).toThrow(/no run against staging now/);
+    }
+    for (const time of ['00:09', '01:21', '03:29', '04:16', '12:00', '23:59']) {
+      expect(quietWindow(new Date(`2026-12-24T${time}:00Z`)), time).toBeNull();
+    }
+    // The local stack is not the host: no window there.
+    expect(
+      plan(
+        parseArgs(['--target', 'http://127.0.0.1:54321']),
+        env,
+        new Date('2026-12-24T00:30:00Z'),
+      ),
+    ).toMatchObject({ profile: 'smoke' });
+  });
+
+  it('names the container so one command stops it', () => {
+    const args = dockerArgs({ origin: 'http://127.0.0.1:54321', profile: 'staging' }, '/repo');
+    expect(CONTAINER_NAME).toBe('cousj-load-k6');
+    expect(args.slice(args.indexOf('--name'), args.indexOf('--name') + 2)).toEqual([
+      '--name',
+      CONTAINER_NAME,
+    ]);
+    expect(args).toContain('PROFILE=staging');
+  });
+
+  it("the script keeps to Christo's limits: 20 users, 5 minutes, abort above 1 % errors", () => {
+    const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
+    expect(script).toMatch(/executor: 'constant-vus',\s+vus: 20,\s+duration: '5m'/);
+    expect(script).toMatch(/threshold: 'rate<0\.01', abortOnFail: true/);
+    expect(script).toMatch(/PROFILE === 'staging'\) sleep\(1\)/);
   });
 });

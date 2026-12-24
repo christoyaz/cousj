@@ -15,9 +15,19 @@ The runner refuses any target but the local stack and our staging host, before D
 
 ## Staging
 
-Never without Christo knowing of the run first. Then: `--target https://api.cousj-staging.duckdns.org --staging`
-(add `--profile peak --full` for the design load), from the PC's own network, never through a tunnel (01 §5.6.3).
-Record the run in `evidence/load/<date>/` (the k6 summary, the host size) and the measured profile in the STI sheet.
+Never without Christo knowing of the run first; the one small run he allowed (23 Dec 2026) is the `staging` profile: **20
+virtual users for 5 minutes, one request a second each, the public config call only** (the signed-in scenarios are
+local-only). k6 ends it by itself when more than 1 % of the requests fail. Before it starts:
+
+1. Read the deploy workflow: no `deploy-staging` run in progress (`gh api repos/christoyaz/cousj/actions/workflows/deploy-staging.yml/runs?status=in_progress`),
+   and none queued soon; the runner refuses 00:10 to 01:20 UTC (the host's backup) and 03:30 to 04:15 UTC (the nightly).
+2. Someone watches the host's free memory and stops the run under 1 GB (k6 cannot see it).
+
+Start (one command): `COUSJ_LOAD_APIKEY=<the public key> node tools/load/run.ts --target https://api.cousj-staging.duckdns.org --staging --profile staging`.
+Stop at once (one command): `docker stop cousj-load-k6`.
+Run it from the PC's own network, never through a tunnel (01 §5.6.3); the larger `--profile peak --full` needs Christo's own
+word for that size. Record the run in `evidence/load/<date>/` (the k6 summary, the host size) and the measured profile in
+the STI sheet.
 
 ## What this part does not cover yet
 
