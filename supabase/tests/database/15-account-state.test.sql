@@ -90,11 +90,11 @@ select is(pg_temp.doc('U-ACC', 'charter') ->> 'body_md', 'The second fixture cha
 
 -- get_my_account_state (02 §7.1; 05 §6.1, §7.6, M09; 08 §5.4 step 5)
 select is(pg_temp.keys(pg_temp.state('U-DRV')),
-  array['accept_invites', 'age_confirmed', 'deletion_due_at', 'deletion_requested_at', 'documents_awaiting', 'driver_attested', 'locale',
-    'onboarded', 'onboarded_at', 'roles', 'status', 'status_changed_at', 'suspended_until'],
+  array['accept_invites', 'age_confirmed', 'deletion_due_at', 'deletion_requested_at', 'documents_awaiting', 'driver_attested',
+    'locale', 'onboarded', 'onboarded_at', 'reason_code', 'roles', 'status', 'status_changed_at', 'suspended_until'],
   'get_my_account_state returns these fields only: no badge or badge_source, no IdP id, e-mail or account id');
 select is(pg_temp.state('U-NEW') - 'status_changed_at',
-  '{"status": "active", "suspended_until": null, "onboarded": false, "onboarded_at": null, "age_confirmed": false,
+  '{"status": "active", "suspended_until": null, "reason_code": null, "onboarded": false, "onboarded_at": null, "age_confirmed": false,
     "documents_awaiting": [{"kind": "charter", "version": "charter@v2"}, {"kind": "privacy_notice", "version": "privacy@v1"}],
     "driver_attested": false, "roles": [], "locale": "en", "accept_invites": true, "deletion_due_at": null, "deletion_requested_at": null}'::jsonb,
   'U-NEW: not onboarded, no 18+ attestation, both current texts awaiting, not a driver');
@@ -102,7 +102,7 @@ select is((pg_temp.state('U-NEW') ->> 'status_changed_at')::timestamptz,
   (select pp.status_changed_at from public.profile_private as pp where pp.user_id = pg_temp.uid('U-NEW')),
   'status_changed_at is the caller''s own');
 select is(pg_temp.state('U-DRV') - 'onboarded_at' - 'status_changed_at',
-  '{"status": "active", "suspended_until": null, "onboarded": true, "age_confirmed": true,
+  '{"status": "active", "suspended_until": null, "reason_code": null, "onboarded": true, "age_confirmed": true,
     "documents_awaiting": [{"kind": "charter", "version": "charter@v2"}], "driver_attested": true, "roles": [],
     "locale": "en", "accept_invites": true, "deletion_due_at": null, "deletion_requested_at": null}'::jsonb,
   'U-DRV: onboarded and a driver; charter@v2, a version it never accepted, is awaiting');
@@ -142,7 +142,7 @@ select is(pg_temp.state('U-NEW') -> 'documents_awaiting',
 select is(pg_temp.run_as('U-NEW', $$select public.accept_legal_document('privacy_notice', 'privacy@v1') -> 'onboarded'$$),
   'true'::jsonb, 'U-NEW accepts the privacy notice and is onboarded');
 select is(pg_temp.state('U-NEW') - 'onboarded_at' - 'status_changed_at' - 'locale' - 'accept_invites' - 'roles'
-    - 'deletion_requested_at' - 'deletion_due_at' - 'status' - 'suspended_until',
+    - 'deletion_requested_at' - 'deletion_due_at' - 'status' - 'suspended_until' - 'reason_code',
   '{"onboarded": true, "age_confirmed": true, "documents_awaiting": [], "driver_attested": false}'::jsonb,
   'the state now says onboarded, nothing awaiting');
 select isnt(pg_temp.state('U-NEW') -> 'onboarded_at', 'null'::jsonb, 'with its onboarded_at stamp');
