@@ -29,7 +29,7 @@ function installed(file: string): string {
 }
 
 const version = lockedVersion();
-const minor = Number(version.split('.')[1]);
+const [major = 0, minor = 0] = version.split('.').map(Number);
 
 describe('the react-native-screens fix for the cold-start crash (Android)', () => {
   it('keeps one mounting listener for the life of the process', () => {
@@ -45,15 +45,18 @@ describe('the react-native-screens fix for the cold-start crash (Android)', () =
     expect(source.match(/std::lock_guard<std::mutex> lock\(listenerMutex_\)/g)).toHaveLength(3);
   });
 
-  it.runIf(minor < 28)('comes from a patch for exactly the version the app resolves', () => {
-    const workspace = parse(read('pnpm-workspace.yaml')) as {
-      patchedDependencies?: Record<string, string>;
-    };
-    expect(workspace.patchedDependencies?.[`react-native-screens@${version}`]).toBe(
-      `patches/react-native-screens@${version}.patch`,
-    );
-    expect(read('pnpm-lock.yaml')).toMatch(
-      new RegExp(`react-native-screens@${version.replaceAll('.', '\\.')}: [0-9a-f]{64}`),
-    );
-  });
+  it.runIf(major === 4 && minor < 28)(
+    'comes from a patch for exactly the version the app resolves',
+    () => {
+      const workspace = parse(read('pnpm-workspace.yaml')) as {
+        patchedDependencies?: Record<string, string>;
+      };
+      expect(workspace.patchedDependencies?.[`react-native-screens@${version}`]).toBe(
+        `patches/react-native-screens@${version}.patch`,
+      );
+      expect(read('pnpm-lock.yaml')).toMatch(
+        new RegExp(`react-native-screens@${version.replaceAll('.', '\\.')}: [0-9a-f]{64}`),
+      );
+    },
+  );
 });
