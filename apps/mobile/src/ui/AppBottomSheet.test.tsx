@@ -237,3 +237,45 @@ describe('AppBottomSheet for a screen reader (07 §5.10; a11y annotations P7)', 
     expect(snap).toHaveBeenLastCalledWith(1);
   });
 });
+
+describe('AppBottomSheet with a screen reader on (05 §4.9: the list is the map’s text form)', () => {
+  const snap = jest.spyOn(BottomSheet.prototype, 'snapToIndex');
+  const draw = jest.spyOn(BottomSheet.prototype, 'render');
+  afterEach(() => jest.restoreAllMocks());
+
+  it('opens at full, without announcing it as a change', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    snap.mockClear();
+    draw.mockClear(); // the spy is shared with the sheets drawn before
+    const onIndexChange = jest.fn();
+    await renderWithI18n(
+      <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} onIndexChange={onIndexChange} />,
+    );
+    // The index the sheet is given, not one snap: the library drops a snap made before its layout.
+    expect(lastSheet(draw).index).toBe(2);
+    // A new sheet, full from its first draw: the library also drops an index changed before it has mounted.
+    const full = draw.mock.contexts.at(-1) as object;
+    const drawnByIt = draw.mock.contexts.filter((context) => context === full);
+    expect(drawnByIt).toHaveLength(draw.mock.contexts.length - draw.mock.contexts.indexOf(full));
+    expect(draw.mock.contexts.indexOf(full)).toBeGreaterThan(0);
+    expect(onIndexChange).toHaveBeenLastCalledWith(2, expect.any(Number));
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('stays put when the question itself fails', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockRejectedValue(new Error('no'));
+    await renderWithI18n(<AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} />);
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
+  });
+
+  it('stays at the screen’s height without one', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    snap.mockClear();
+    await renderWithI18n(<AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} />);
+    expect(snap).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
+  });
+});

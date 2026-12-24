@@ -124,6 +124,8 @@ export function AppBottomSheet({
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
   const [index, setIndex] = useState<SheetIndex>(initialIndex);
+  // The height it opens at: the screen's, or full once a screen reader is known to be on.
+  const [start, setStart] = useState<SheetIndex>(initialIndex);
   const [barHeight, setBarHeight] = useState(FIRST_BAR);
   const [peekHeight, setPeekHeight] = useState(FIRST_PEEK);
   const snapPoints = sheetSnapPoints({
@@ -157,6 +159,22 @@ export function AppBottomSheet({
     sheet.current?.snapToIndex(next);
     settle(next);
   };
+  // With a screen reader on the sheet opens at full: its list is the map's text form (05 §4.9).
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isScreenReaderEnabled().then(
+      (on) => {
+        if (!live || !on) return;
+        said.current = 2; // it opens there: no change to announce
+        setStart(2);
+        setIndex(2);
+      },
+      () => undefined, // unknown: the screen's own height stands
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
   const step = () => snapTo(((index + 1) % 3) as SheetIndex);
   const actions = [
     ...(index < 2 ? [{ name: 'showMore', label: t('sheet.expand.a11y') }] : []),
@@ -170,8 +188,10 @@ export function AppBottomSheet({
   return (
     <View testID={testID} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <BottomSheet
+        // A new sheet for a new opening height: the library drops an index changed before it has mounted.
+        key={start}
         ref={sheet}
-        index={initialIndex}
+        index={start}
         snapPoints={snapPoints}
         enableDynamicSizing={false}
         onChange={(next: number) => {
