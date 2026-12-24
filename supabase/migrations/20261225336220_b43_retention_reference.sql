@@ -1,27 +1,42 @@
--- B43 (design 08 §20.7; 01 §14.1; T-RET-01): the sign-in service's log, auth.audit_log_entries (e-mails and client
--- addresses), is kept 30 days by the nightly job. The table is GoTrue's; the migration role holds DELETE on it and
--- bypasses its row level security, so nothing is granted or changed on the table. Forward-only.
+-- B43 part 7f (design 02 §10.1; 08 §20.7): job runs after 90 days and holidays after 2 years join the nightly job.
+-- Not here: audit_log rows (none is 12 months old before late 2027; they need a chain checkpoint first), traffic use
+-- and archived vehicles (their tables do not exist yet). Forward-only.
 
-create function private.job_retention_signin_log(p_now timestamptz default now()) returns integer
+create function private.job_retention_audit(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_rows integer;
 begin
-  -- 720 hours, not '30 days': the same instant whatever the session time zone. The column allows null, and a row
-  -- with no date can never be shown to be younger than 30 days, so it goes too.
-  delete from auth.audit_log_entries as e
-  where e.created_at is null or e.created_at <= p_now - interval '720 hours';
+  -- Never this run's own row (it started after the transaction did), which a later p_now would otherwise take.
+  delete from private.job_runs as j
+  where j.started_at <= p_now - interval '2160 hours' and j.started_at < pg_catalog.now();
   get diagnostics v_rows = row_count;
   return v_rows;
 end;
 $$;
-revoke all on function private.job_retention_signin_log(timestamptz) from public, anon, authenticated, service_role;
-comment on function private.job_retention_signin_log(timestamptz) is
-  'Nightly privacy-retention step (08 §20.7): auth.audit_log_entries rows 30 days old or older, and undated ones. Returns the rows deleted.';
+revoke all on function private.job_retention_audit(timestamptz) from public, anon, authenticated, service_role;
+comment on function private.job_retention_audit(timestamptz) is
+  'Nightly privacy-retention step (02 §10.1): job_runs rows older than 90 days. The audit log purge is not built yet. Returns the rows deleted.';
 
--- From 20261225336020's text; only the new blocks are added.
--- replaces: private.job_privacy_retention 20261225336020
+create function private.job_retention_reference(p_now timestamptz default now()) returns integer
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_rows integer;
+begin
+  delete from public.holidays as h
+  where h.local_date < ((p_now at time zone 'Asia/Beirut')::date - interval '2 years')::date;
+  get diagnostics v_rows = row_count;
+  return v_rows;
+end;
+$$;
+revoke all on function private.job_retention_reference(timestamptz) from public, anon, authenticated, service_role;
+comment on function private.job_retention_reference(timestamptz) is
+  'Nightly privacy-retention step (02 §10.1): holidays more than 2 years past, by Beirut date. Returns the rows deleted.';
+
+-- From 20261225336210's text; only the new blocks are added.
+-- replaces: private.job_privacy_retention 20261225336210
 create or replace function private.job_privacy_retention(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -38,12 +53,6 @@ begin
     v_rows := v_rows + v_step;
   exception when others then
     v_error := concat_ws('; ', v_error, 'retention_exports: ' || sqlstate);
-  end;
-  begin
-    v_step := private.job_retention_signin_log(p_now);
-    v_rows := v_rows + v_step;
-  exception when others then
-    v_error := concat_ws('; ', v_error, 'retention_signin_log: ' || sqlstate);
   end;
   begin
     v_step := private.job_retention_chat(p_now);

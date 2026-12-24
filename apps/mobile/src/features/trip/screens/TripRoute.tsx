@@ -117,6 +117,8 @@ export function TripRoute() {
     refetch();
   };
   const saved = writtenOn === query;
+  // A read answered after the write: the request the passenger view sent is now the server's to say.
+  const readSinceWrite = writtenOn !== null && !saved;
   const notice = stale ? (
     <StatusStrip
       kind="error"
@@ -146,6 +148,7 @@ export function TripRoute() {
           onClosed={refetch}
           notice={notice}
           unreadWrite={stale && saved}
+          readSinceWrite={readSinceWrite}
           showDriver={show === 'driver'}
           openChanges={sheet === 'changes'}
         />

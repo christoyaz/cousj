@@ -1504,7 +1504,7 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 | `private.job_retention_reliability` | events older than 12 months |
 | `private.job_retention_audit` | `audit_log` rows older than 12 months (except money actions), after writing a checkpoint hash |
 | `private.job_purge_counters` | rate-limit counters 48 h after their window ends (amended Fri 13 Nov 2026, B11b cross-check); idempotency keys after 7 days |
-| `private.job_retention_exports` *(as built Tue 22 Dec 2026, B43 part 7; 02 §10.1)* | export files and rows (§20.10): a ready export is expired at `expires_at`, its file removed by the hourly Edge Function `export-sweep`, its row deleted 30 days after `expires_at`; `session_sso` rows of ended sessions |
+| `private.job_retention_exports` *(as built Tue 22 Dec 2026, B43 part 7; 02 §10.1)* | export files and rows (§20.10): a ready export is expired at `expires_at`, its file removed by the hourly Edge Function `export-sweep`, its row deleted 30 days after `expires_at`; a failed export's row deleted 30 days after its request (the student's decision, 23 Dec 2026); `session_sso` rows of ended sessions |
 | `private.job_retention_standing_seats` *(as built Thu 24 Dec 2026, B37 part 3c; 02 §10.1)* | the standing weekly seat (§20.10): an ended seat's `pickup_point` is removed 720 hours after `ended_at`; its row is deleted 12 Beirut calendar months after it (the bookings that named it lose `series_booking_id`); a live seat is never touched |
 | `private.job_retention_signin_log` *(Thu 24 Dec 2026, B43)* | the sign-in service's log (`auth.audit_log_entries`: names, e-mails, addresses) after 30 days (§20.14; 01 §14.1) |
 

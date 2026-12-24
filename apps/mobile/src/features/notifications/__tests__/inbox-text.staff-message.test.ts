@@ -9,9 +9,10 @@ let t: TFunction;
 beforeAll(async () => {
   t = (await createI18n(en)).t;
 });
+// The staff's words are the row's `message`, which is shown whole; the one-line description would cut them.
 const words = (type: string, ctx: Record<string, string>) => {
-  const { title, description } = inboxText(t, type, ctx, new Map());
-  return `${title} | ${description ?? ''}`;
+  const { title, message } = inboxText(t, type, ctx, new Map());
+  return `${title} | ${message ?? ''}`;
 };
 const ACTION = '00000000-0000-4000-8000-0000000000a1';
 

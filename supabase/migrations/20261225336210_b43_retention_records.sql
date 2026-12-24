@@ -62,8 +62,8 @@ end;
 $$;
 revoke all on function private.job_retention_reliability(timestamptz) from public, anon, authenticated, service_role;
 
--- From 20261225336000's text; only the new blocks are added.
--- replaces: private.job_privacy_retention 20261225336000
+-- From 20261225336200's text; only the new blocks are added.
+-- replaces: private.job_privacy_retention 20261225336200
 create or replace function private.job_privacy_retention(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
