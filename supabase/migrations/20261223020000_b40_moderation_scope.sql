@@ -264,4 +264,4 @@ $function$;
 revoke all on function public.admin_entity_audit(text, uuid) from public, anon, service_role;
 grant execute on function public.admin_entity_audit(text, uuid) to authenticated;
 comment on function public.admin_entity_audit(text, uuid) is
-  'The Audit trail of one report (06 §8.2, §10): moderator or admin with MFA; the 20 newest audit rows of the report and of the decisions that closed it, as {action, actor, at, diff, reason}, newest first, without report.view; a party to the report gets not_found; only the entity report for now (invalid_input otherwise); not audited.; a decision that also closed a report the reader is a party to is left out';
+  'The Audit trail of one report (06 §8.2, §10): moderator or admin with MFA; the 20 newest audit rows of the report and of the decisions that closed it, as {action, actor, at, diff, reason}, newest first, without report.view; a party to the report gets not_found; only the entity report for now (invalid_input otherwise); a decision that also closed a report the reader is a party to is left out; not audited.';
