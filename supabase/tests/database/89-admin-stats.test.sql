@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(27);
+select plan(34);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 
@@ -63,18 +63,32 @@ cross join (values
   ('b9500000-0000-4000-8000-000000000006', '2031-03-06 08:00', 'U-DRV', 'CST', 0, 'lapsed'),
   ('b9500000-0000-4000-8000-000000000007', '2031-03-07 08:00', 'U-SUS', 'CSM', 2, 'completed'),
   ('b9500000-0000-4000-8000-000000000008', '2031-02-28 23:59', 'U-DRV', 'CST', 4, 'completed'),
-  ('b9500000-0000-4000-8000-000000000009', '2031-03-31 23:59', 'U-DRV', 'CST', 0, 'completed')
+  ('b9500000-0000-4000-8000-000000000009', '2031-03-31 23:59', 'U-DRV', 'CST', 0, 'completed'),
+  ('b9500000-0000-4000-8000-000000000010', '2031-03-08 08:00', 'U-DRV', 'CST', 0, 'cancelled'),
+  ('b9500000-0000-4000-8000-000000000011', '2031-03-09 08:00', 'U-DRV', 'CST', 0, 'cancelled')
 ) as v (id, at, driver, campus, booked, status)
 where t.id = 'a2800000-0000-4000-8000-000000000001';
 
--- Seats: U-ACC and U-REQ ride on trip 1; U-REQ's seat on trip 2 was cancelled.
+-- Trip 10 was cancelled by the driver in good time, trip 11 by the system.
+update public.trips set late_cancel = false where id = 'b9500000-0000-4000-8000-000000000010';
+update public.trips set cancelled_by = 'system' where id = 'b9500000-0000-4000-8000-000000000011';
+-- Every account is a student, but U-SUS (PSG) and one who joins in the period (teacher).
+update public.profiles set badge = 'student';
+update public.profiles set badge = 'psg' where id = pg_temp.uid('U-SUS');
+insert into public.profiles (id, first_name, last_name, badge, created_at)
+values ('b9500000-0000-4000-8000-0000000000f1', 'Nour', 'Sample', 'teacher', '2031-03-10 10:00+02');
+insert into public.profile_private (user_id) values ('b9500000-0000-4000-8000-0000000000f1');
+
+-- Seats: U-ACC and U-REQ ride on trip 1, ADM and MOD on trip 3; U-REQ's seat on trip 2 was cancelled.
 insert into public.bookings (trip_id, passenger_id, driver_id, status, window_start_at, window_end_at, edit_seq_seen, pickup_label, cancelled_at)
 select v.trip::uuid, pg_temp.uid(v.who), pg_temp.uid('U-DRV'), v.status::public.booking_status,
   timestamptz '2031-03-01 08:00+02', timestamptz '2031-03-01 09:00+02', 1, 'Fixture stop',
   case when v.status = 'cancelled_by_passenger' then now() end
 from (values ('b9500000-0000-4000-8000-000000000001', 'U-ACC', 'completed'),
   ('b9500000-0000-4000-8000-000000000001', 'U-REQ', 'completed'),
-  ('b9500000-0000-4000-8000-000000000002', 'U-REQ', 'cancelled_by_passenger')) as v (trip, who, status);
+  ('b9500000-0000-4000-8000-000000000002', 'U-REQ', 'cancelled_by_passenger'),
+  ('b9500000-0000-4000-8000-000000000003', 'ADM', 'completed'),
+  ('b9500000-0000-4000-8000-000000000003', 'MOD', 'completed')) as v (trip, who, status);
 
 -- Requests at CST: accepted, declined, expired, withdrawn, one still pending; an invite is not a request.
 insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, status, expires_at, created_at, pickup_label, booking_id)
@@ -88,13 +102,15 @@ from (values ('request', 'b9500000-0000-4000-8000-000000000001', 'U-ACC', 'accep
   ('request', 'b9500000-0000-4000-8000-000000000009', 'U-ACC', 'pending'),
   ('invite', 'b9500000-0000-4000-8000-000000000009', 'U-REQ', 'accepted')) as v (kind, trip, who, status);
 
--- Reliability: one late cancel and one no-show that count, one voided no-show that doesn't.
-insert into public.reliability_events (user_id, role, kind, trip_id, status, created_at)
+-- Reliability: one late cancel, one no-show and one late arrival that count, one voided no-show that doesn't.
+insert into public.reliability_events (user_id, role, kind, trip_id, status, created_at, minutes_late)
 select pg_temp.uid('U-DRV'), 'driver', v.kind::public.reliability_kind, v.trip::uuid,
-  v.status::public.reliability_status, timestamptz '2031-03-05 09:00+02'
+  v.status::public.reliability_status, timestamptz '2031-03-05 09:00+02',
+  case when v.kind = 'late_arrival' then 20 end
 from (values ('late_cancel', 'confirmed', 'b9500000-0000-4000-8000-000000000005'),
   ('no_show', 'pending', 'b9500000-0000-4000-8000-000000000001'),
-  ('no_show', 'voided', 'b9500000-0000-4000-8000-000000000002')) as v (kind, status, trip);
+  ('no_show', 'voided', 'b9500000-0000-4000-8000-000000000002'),
+  ('late_arrival', 'confirmed', 'b9500000-0000-4000-8000-000000000003')) as v (kind, status, trip);
 
 -- Reports: opened in the period on a CST trip (first action after 2 hours, closed), one with no trip (first action after
 -- 4 hours), and one the moderator MOD is a party to (never counted for MOD, 06 R-11).
@@ -108,54 +124,70 @@ select v.id::uuid, pg_temp.uid(v.rp), 'member', pg_temp.uid(v.tg), v.trip::uuid,
 from (values
   ('b9500000-0000-4000-8000-0000000000a1', 'U-ACC', 'U-DRV', 'b9500000-0000-4000-8000-000000000001', 'dismissed', '2031-03-02 10:00+02'),
   ('b9500000-0000-4000-8000-0000000000a2', 'U-REQ', 'U-SUS', null, 'open', '2031-03-03 10:00+02'),
-  ('b9500000-0000-4000-8000-0000000000a3', 'MOD', 'U-SUS', null, 'open', '2031-03-03 10:00+02')
+  ('b9500000-0000-4000-8000-0000000000a3', 'MOD', 'U-SUS', 'b9500000-0000-4000-8000-000000000007', 'open',
+    '2031-03-03 10:00+02'),
+  ('b9500000-0000-4000-8000-0000000000a4', 'U-ACC', 'U-SUS', null, 'open', '2031-03-04 04:00+02')
 ) as v (id, rp, tg, trip, status, at);
--- A view is not an action.
+-- Neither a view nor the filing (by a staff member) is an action. a4's first action is the warning below.
 insert into private.audit_log (at, actor_id, actor_kind, action, entity, entity_id, prev_hash, row_hash)
 select v.at::timestamptz, pg_temp.uid('ADM'), 'admin', v.action, 'report', v.id, '\x00', '\x00'
 from (values
   ('2031-03-02 11:00+02', 'report.view', 'b9500000-0000-4000-8000-0000000000a1'),
   ('2031-03-02 12:00+02', 'report.assign', 'b9500000-0000-4000-8000-0000000000a1'),
-  ('2031-03-03 14:00+02', 'report.assign', 'b9500000-0000-4000-8000-0000000000a2')) as v (at, action, id);
+  ('2031-03-03 14:00+02', 'report.assign', 'b9500000-0000-4000-8000-0000000000a2'),
+  ('2031-03-04 04:00+02', 'report.create', 'b9500000-0000-4000-8000-0000000000a4')) as v (at, action, id);
 
 insert into public.moderation_actions (target_user_id, moderator_id, action, report_ids, reason, created_at, suspend_days, ends_at, lifts_action_id)
 select pg_temp.uid('U-SUS'), pg_temp.uid('ADM'), v.action::public.moderation_action_kind,
-  case when v.report is not null then array[v.report::uuid] else '{}' end, 'A fixture reason.',
+  v.reports::uuid[], 'A fixture reason.',
   timestamptz '2031-03-04 10:00+02', v.days, case when v.days is not null then timestamptz '2031-03-11 10:00+02' end,
   case when v.action = 'lift' then gen_random_uuid() end
-from (values ('warn', 'b9500000-0000-4000-8000-0000000000a1', null::smallint), ('suspend', null, 7::smallint),
-  ('lift', null, null)) as v (action, report, days);
+from (values
+  ('warn', '{b9500000-0000-4000-8000-0000000000a1,b9500000-0000-4000-8000-0000000000a4}', null::smallint),
+  ('suspend', '{}', 7::smallint), ('lift', '{}', null),
+  -- Names the report MOD filed: MOD is never told its outcome.
+  ('ban', '{b9500000-0000-4000-8000-0000000000a3}', null)) as v (action, reports, days);
 
 create temp table dto as select pg_temp.stats() as j;
 create temp table cst as select pg_temp.stats(p_campus => 'CST') as j;
+create temp table csm as select pg_temp.stats(p_campus => 'CSM') as j;
 
 select is((select j -> 'trips' from dto),
-  '{"published": 8, "completed": 6, "cancelled_by_driver": 1, "cancelled_late": 1}'::jsonb,
-  'trips that depart in the period, by Beirut dates, both ends included');
+  '{"published": 10, "completed": 6, "cancelled_by_driver": 2, "cancelled_late": 1}'::jsonb,
+  'trips that depart in the period, by Beirut dates, both ends included; a system cancellation is not the driver''s');
 select is((select j -> 'seats' from dto), '{"offered": 24, "booked": 8, "fill_rate": 33}'::jsonb,
   'seats of trips that were not cancelled or lapsed, and the share booked');
 select is((select j -> 'requests' from dto),
   '{"created": 5, "accepted": 1, "declined": 1, "expired": 1, "withdrawn": 1}'::jsonb,
   'requests created in the period, not invites');
-select is((select j -> 'reliability' from dto), '{"late_cancel": "<5", "no_show": "<5"}'::jsonb,
-  'a kind with 1 to 4 events shows <5; a voided event is not counted');
+select is((select j -> 'reliability' from dto), '{"late_cancel": "<5", "no_show": "<5", "late_arrival": "<5"}'::jsonb,
+  'every kind; 1 to 4 events shows <5; a voided event is not counted');
 select is((select j -> 'sanctions' from dto), '{"warn": "<5", "suspend": "<5", "ban": 0}'::jsonb,
-  'sanctions by type; a lift is not one, and none shows 0');
-select is((select j -> 'reports' from dto), '{"opened": 2, "closed": 1, "median_first_action_h": 3.0}'::jsonb,
+  'sanctions by type; a lift is not one, nor one on a report the caller filed');
+select is(pg_temp.run_as('ADM', 'select public.admin_stats(''2031-03-01'', ''2031-03-31'')') #>> '{sanctions,ban}', '<5',
+  'another staff member sees that ban counted');
+select is((select j -> 'reports' from dto), '{"opened": 3, "closed": 1, "median_first_action_h": 4.0}'::jsonb,
   'reports opened and closed, the median hours to the first action, without the one the caller is a party to');
-select is((select j #>> '{members,active}' from dto), '4', 'two drivers and two passengers with a confirmed seat');
+select is((select j #>> '{members,active}' from dto), '6', 'two drivers and four passengers with a confirmed seat');
 select is((select j #>> '{members,active_drivers}' from dto), '2', 'U-DRV and U-SUS drove');
 select is((select (j #>> '{members,total}')::int from dto),
   (select count(*)::int from public.profiles as p join public.profile_private as pp on pp.user_id = p.id
     where pp.account_status <> 'deleting' and p.created_at < timestamptz '2031-04-01 00:00+03'),
   'every account that existed at the end of the period');
-select is((select j #>> '{members,new}' from dto), '0', 'nobody joined in the period');
+select is((select j #>> '{members,new}' from dto), '1', 'one joined in the period');
+select is((select j #> '{members,by_role}' from dto),
+  '{"student": "hidden", "teacher": "<5", "psg": "<5", "unset": 0}'::jsonb,
+  'two cells adding up to less than 5 would be had from the total, so a third is hidden');
+select is(pg_temp.stats('2030-01-01', '2030-01-31') #> '{members,by_role}', (select j #> '{members,by_role}' from dto),
+  'the roles of every account do not move with the period');
 select is((select pg_temp.row(j, 'CST') - 'campus_id' - 'short_name' from dto),
-  '{"code": "CST", "active_members": "<5", "active_drivers": "<5", "published": 7, "completed": 5,
+  '{"code": "CST", "active_members": 5, "active_drivers": "<5", "published": 9, "completed": 5,
     "cancelled_by_driver": "<5", "cancelled_late": "<5", "seats_offered": 20, "seats_booked": 6, "requests_created": 5,
     "reports_opened": "<5"}'::jsonb,
   'the CST row, with every count from 1 to 4 shown as <5');
 select is((select pg_temp.row(j, 'CSM') ->> 'seats_offered' from dto), '<5', 'a small campus cell shows <5');
+select is((select pg_temp.row(j, 'CSM') ->> 'reports_opened' from dto), '0',
+  'the caller''s own report is not in the campus row either');
 select is((select pg_temp.row(j, 'FXTC') from dto), null, 'a closed campus with no trip in the period has no row');
 select is((select count(*)::int from dto, jsonb_array_elements(j -> 'by_campus') as c (e),
     jsonb_each(c.e - 'campus_id' - 'code' - 'short_name') as k
@@ -163,21 +195,21 @@ select is((select count(*)::int from dto, jsonb_array_elements(j -> 'by_campus')
   'every other active campus has a row of zeros');
 
 select is((select j -> 'trips' from cst),
-  '{"published": 7, "completed": 5, "cancelled_by_driver": "<5", "cancelled_late": "<5"}'::jsonb,
+  '{"published": 9, "completed": 5, "cancelled_by_driver": "<5", "cancelled_late": "<5"}'::jsonb,
   'one campus: its trips only, and a small count shows <5');
 select is((select j -> 'members' from cst),
-  '{"total": null, "new": null, "active": "<5", "active_drivers": "<5", "by_role": null}'::jsonb,
-  'one campus with fewer than 5 active members: no role breakdown');
+  '{"total": null, "new": null, "active": 5, "active_drivers": "<5",
+    "by_role": {"student": 5, "teacher": 0, "psg": 0, "unset": 0}}'::jsonb,
+  'one campus with 5 active members: their roles, no member total');
 select is((select jsonb_array_length(j -> 'by_campus') from cst), 1, 'one campus: one row');
 select is((select j -> 'reports' from cst), '{"opened": "<5", "closed": "<5", "median_first_action_h": null}'::jsonb,
   'the median of fewer than 5 reports is not shown for a campus');
 select is((select j -> 'sanctions' from cst), '{"warn": "<5", "suspend": 0, "ban": 0}'::jsonb,
   'a sanction with no report of a campus trip is counted only for every campus together');
-
--- The role breakdown with 5 or more.
-select ok((select jsonb_typeof(j #> '{members,by_role}') = 'object' from dto), 'every campus: members by role');
-select is((select array_agg(k order by k) from dto, jsonb_object_keys(j #> '{members,by_role}') as k),
-  array['psg', 'student', 'teacher', 'unset'], 'the roles, and members with none');
+select is((select j -> 'seats' from csm), '{"offered": "<5", "booked": "<5", "fill_rate": null}'::jsonb,
+  'a small campus: no rate that would give the hidden seats away');
+select is((select j #> '{members,by_role}' from csm), 'null'::jsonb,
+  'one campus with fewer than 5 active members: no role split');
 
 -- No field names a person.
 select ok((select j::text !~ (select string_agg(user_id::text, '|') from tests.personas) from dto), 'no member id');
@@ -189,6 +221,15 @@ select is(pg_temp.stats('2030-01-01', '2031-01-01') ->> 'message', null, '366 da
 select is(pg_temp.stats('2030-01-01', '2031-01-02') ->> 'message', 'invalid_input', '367 days are not');
 select is(pg_temp.run_as('MOD', 'select public.admin_stats(null, ''2031-03-31'')') ->> 'message', 'invalid_input',
   'a missing date');
+select is(pg_temp.run_as('MOD', 'select public.admin_stats(''2031-03-01'', ''infinity'')') ->> 'message', 'invalid_input',
+  'an infinite date');
+select is(pg_temp.run_as('MOD', 'select public.admin_stats(''2031-03-01'', ''2031-03-31'', gen_random_uuid())')
+  ->> 'message', 'invalid_input', 'a campus that does not exist');
+
+-- An account being deleted is not in the split, so it does not count towards the 5.
+update public.profile_private set account_status = 'deleting' where user_id = pg_temp.uid('U-ACC');
+select is(pg_temp.stats(p_campus => 'CST') #> '{members,by_role}', 'null'::jsonb,
+  'four members left in the split: hidden');
 
 select * from finish();
 rollback;

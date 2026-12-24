@@ -22,6 +22,8 @@ an admin with MFA. No page yet.
 | Thu 24 Dec 2026 | B95 | Decided by Claude: trip and seat figures are those of trips departing in the period (Beirut dates, both ends); requests, reliability events, reports and sanctions those created in it; fill rate leaves out cancelled and lapsed. |                  |
 | Thu 24 Dec 2026 | B95 | Decided by Claude: under one campus every figure hides 1 to 4 as "<5" (not only the breakdowns), the member total and new members are null (no campus) and the role split is that of its active members.                           |                  |
 | Thu 24 Dec 2026 | B95 | Decided by Claude: a sanction carries no trip, so it counts for a campus through a report it names; admin stats has no `features.*` flag, as the design names none.                                                                |                  |
+| Thu 24 Dec 2026 | B95 | Decided by Claude after review: a second role cell is "hidden" when subtraction would give a hidden one away; the all-campus role split ignores the period; no sanction that names a report the caller is a party to is counted.   |                  |
+| Thu 24 Dec 2026 | B95 | Accepted by Claude: trip and seat counts can be had by subtracting campus rows; narrow periods under one campus can still narrow down a role split of 5 or more; comparing the split on two days shows a new joiner's role.        |                  |
 
 ## steps-status
 

@@ -11,12 +11,16 @@
 --    every campus is counted.
 --  * An active member drove, or had a seat that was not cancelled, on a trip of the period that was not cancelled or
 --    lapsed. A member belongs to no campus, so under a campus filter "total" and "new" are null and the roles are
---    those of that campus's active members, hidden when they are fewer than 5.
---  * "First action" is the first staff audit row on the report that is not a view, or the first moderation action that
---    names it, whichever is earlier.
+--    those of that campus's active members, hidden when those are fewer than 5.
+--  * The roles of every account are those of the accounts that exist now, whatever the period, so that moving a date
+--    never isolates one member's role.
+--  * "First action" is the first assign, escalate or dismiss audit row on the report, or the first moderation action
+--    that names it, whichever is earlier. Filing a report is not an action.
 --  * 06 §9.14 small numbers: a count from 1 to 4 is "<5" in every breakdown (role, kind, campus row), and in every
---    figure once one campus is picked. The server does it, so the count never leaves the database.
--- 06 R-11: a report the caller is a party to (private.is_report_party) is never counted.
+--    figure once one campus is picked. The server does it, so the count never leaves the database. In the role split,
+--    where one hidden cell could be had by subtraction from the total, the smallest other cell is "hidden" too.
+--    Trip and seat figures are not about a person and can be subtracted from the totals (accepted).
+-- 06 R-11: a report the caller is a party to (private.is_report_party) is never counted, nor a sanction that names one.
 
 create function private.small_count(p_n bigint, p_hide boolean default true) returns jsonb
 language sql immutable set search_path = ''
@@ -36,6 +40,9 @@ declare
   v_members jsonb;
   v_active bigint;
   v_drivers bigint;
+  v_split jsonb;
+  v_in_split bigint;
+  v_second text;
   v_roles jsonb;
   v_trips jsonb;
   v_seats jsonb;
@@ -52,7 +59,11 @@ begin
   if p_to is null then
     perform private.invalid_input('p_to', 'required');
   end if;
-  if p_to < p_from or p_to - p_from > 365 then
+  -- Infinite or far dates would fail in the arithmetic below with a raw error.
+  if p_from not between date '2000-01-01' and date '2999-12-31' then
+    perform private.invalid_input('p_from', 'out_of_range');
+  end if;
+  if p_to not between date '2000-01-01' and date '2999-12-31' or p_to < p_from or p_to - p_from > 365 then
     perform private.invalid_input('p_to', 'out_of_range');
   end if;
   if v_one and not exists (select 1 from public.campuses as c where c.id = p_campus_id) then
@@ -78,27 +89,42 @@ begin
   )
   select count(*), count(*) filter (where a.drove) into v_active, v_drivers from active as a;
 
-  -- By role: every account, or the active members of the campus picked.
-  if not v_one or v_active >= 5 then
-    select jsonb_object_agg(n.role, private.small_count(n.members))
+  -- By role: every account there is now, or the active members of the campus picked in the period.
+  select jsonb_object_agg(n.role, n.members), sum(n.members)
+    into v_split, v_in_split
+    from (
+      select k.role, count(p.id) as members
+        from (values ('student'), ('teacher'), ('psg'), ('unset')) as k (role)
+        left join (
+          select p.id, coalesce(p.badge::text, 'unset') as role
+            from public.profiles as p
+            join public.profile_private as pp on pp.user_id = p.id
+           where pp.account_status <> 'deleting'
+             and (not v_one or exists (
+               select 1 from public.trips as t
+               where t.campus_id = p_campus_id and t.departure_at >= v_start and t.departure_at < v_end
+                 and t.status not in ('cancelled', 'lapsed')
+                 and (t.driver_id = p.id or exists (
+                   select 1 from public.bookings as b
+                   where b.trip_id = t.id and b.passenger_id = p.id
+                     and b.status not in ('cancelled_by_passenger', 'cancelled_by_driver', 'cancelled_by_system')))))
+        ) as p on p.role = k.role
+       group by k.role
+    ) as n;
+
+  if not v_one or v_in_split >= 5 then
+    -- One hidden cell, or several adding up to less than 5, would be had from the total: hide one more.
+    select c.key into v_second
+      from jsonb_each_text(v_split) as c,
+        (select count(*) as cells, coalesce(sum(h.value::bigint), 0) as members
+           from jsonb_each_text(v_split) as h where h.value::bigint between 1 and 4) as h
+     where (h.cells = 1 or (h.cells > 1 and h.members < 5)) and c.value::bigint >= 5
+     order by c.value::bigint, c.key
+     limit 1;
+    select jsonb_object_agg(c.key, case when c.key = v_second then pg_catalog.to_jsonb('hidden'::text)
+        else private.small_count(c.value::bigint) end)
       into v_roles
-      from (select k.role, count(p.id) as members
-      from (values ('student'), ('teacher'), ('psg'), ('unset')) as k (role)
-      left join (
-        select p.id, coalesce(p.badge::text, 'unset') as role
-          from public.profiles as p
-          join public.profile_private as pp on pp.user_id = p.id
-         where pp.account_status <> 'deleting' and p.created_at < v_end
-           and (not v_one or exists (
-             select 1 from public.trips as t
-             where t.campus_id = p_campus_id and t.departure_at >= v_start and t.departure_at < v_end
-               and t.status not in ('cancelled', 'lapsed')
-               and (t.driver_id = p.id or exists (
-                 select 1 from public.bookings as b
-                 where b.trip_id = t.id and b.passenger_id = p.id
-                   and b.status not in ('cancelled_by_passenger', 'cancelled_by_driver', 'cancelled_by_system')))))
-      ) as p on p.role = k.role
-     group by k.role) as n;
+      from jsonb_each_text(v_split) as c;
   end if;
 
   select jsonb_build_object(
@@ -147,7 +173,8 @@ begin
 
   select jsonb_build_object(
       'late_cancel', private.small_count(count(*) filter (where e.kind = 'late_cancel')),
-      'no_show', private.small_count(count(*) filter (where e.kind = 'no_show')))
+      'no_show', private.small_count(count(*) filter (where e.kind = 'no_show')),
+      'late_arrival', private.small_count(count(*) filter (where e.kind = 'late_arrival')))
     into v_reliability
     from public.reliability_events as e
     join public.trips as t on t.id = e.trip_id
@@ -163,8 +190,8 @@ begin
   ), opened as (
     select m.id, m.created_at, least(
         (select min(a.at) from private.audit_log as a
-          where a.entity = 'report' and a.entity_id = m.id::text and a.actor_kind in ('moderator', 'admin')
-            and a.action not in ('report.view', 'report.conversation_view')),
+          where a.entity = 'report' and a.entity_id = m.id::text
+            and a.action in ('report.assign', 'report.escalate', 'report.dismiss')),
         (select min(x.created_at) from public.moderation_actions as x where x.report_ids @> array[m.id])) as first_at
       from mine as m
      where m.created_at >= v_start and m.created_at < v_end
@@ -192,7 +219,12 @@ begin
      -- A sanction carries no trip (02 §6.7.3): its campus is that of a trip of a report it names.
      and (p_campus_id is null or exists (
        select 1 from public.reports as r join public.trips as t on t.id = r.trip_id
-       where r.id = any (x.report_ids) and t.campus_id = p_campus_id));
+       where r.id = any (x.report_ids) and t.campus_id = p_campus_id))
+     -- 06 §9.3, R-11: who filed a report is never told its outcome, a count included.
+     and not exists (
+       select 1 from public.reports as r
+       where r.id = any (x.report_ids)
+         and private.is_report_party(v_actor, r.reporter_id, r.target_user_id, r.trip_id));
 
   -- 06 §9.14 "By campus": active ones first, then closed ones that had trips in the period.
   select coalesce(jsonb_agg(jsonb_build_object(
