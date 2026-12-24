@@ -22,3 +22,20 @@ later request clears them once it ends), and `private.emit` (re-created once, in
 | Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                   | Recorded in full |
 | --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
 | Thu 24 Dec 2026 | B43 | Decided by Claude (technical; B43 part 1b, the coordinator's ask of 23 Dec). A member with a deletion scheduled gets no push, but a driver or passenger whose trip is running keeps them until it ends (they are still told what happens on it); the in-app notice is always stored; `svc.outbox_claim` cancels a due push at claim, with the reason `deletion` when a token still exists. | 03 §3.18, §3.20  |
+
+## Rebuilt on the newest function text (24 Dec)
+
+The two migrations are renumbered (drafts 20261225400000 and 20261225401000). Each function they re-create was compared
+with its newest earlier definition (main plus the push and export line).
+
+| Function                          | Newest source migration             | Own change re-applied                                        |
+| --------------------------------- | ----------------------------------- | ------------------------------------------------------------ |
+| `private.emit`                    | b36_emit_push_key                   | no block rule for `staff.*`; no push for a scheduled member  |
+| `private.open_dispute`            | b42_dispute_hold                    | recipients from `private.has_role`                           |
+| `private.open_late_contest`       | b38c_late_contest                   | recipients from `private.has_role`                           |
+| `private.job_core_invariants`     | b38a_live_started                   | admins from `private.has_role`                               |
+| `public.request_account_deletion` | b43_account_deletion_request        | tokens deleted and queued pushes cancelled when no trip runs |
+| `svc.outbox_claim`                | b13a_late_reminders (on B34's text) | cancel a due push of a scheduled member with no trip running |
+
+Only `svc.outbox_claim` had been built on older text (b13a_push_outbox): it dropped B34's trip time and role and the late
+and stale reminder cancel.
