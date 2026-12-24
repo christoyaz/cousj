@@ -1,3 +1,4 @@
+# Not tagged core: it takes two runs (two personas), and the driver's has to reach the trip day within ~280 s of the reset.
 # day-01 (05 §19.2, M36, M39): on the seed's TODAY trip (Karim Haddad driving, Maya Khoury riding) "Absent" is greyed
 # with its time before it opens and active after; the driver marks Maya absent; on a second run Maya's inbox has the
 # notice. The demo seed's noshow.absent_after_pickup is 1 minute, not the design's 5, and the pickup is at the departure
@@ -6,14 +7,12 @@
 # - driver: `pnpm demo:reset --target local`, then at once. It must reach the trip day before departure + 1 min, or the
 #   greyed state is already past and the run fails;
 # - passenger (MAESTRO_PERSONA_USERNAME=maya.khoury): after the driver's run, no reset.
-# The driver's run ends by clearing Chrome's data, so that Maya can sign in: it needs CLEAR_CHROME=yes (an emulator
-# only). Start it with no persona signed in
-# to Chrome; the passenger's run leaves Maya's session behind.
+# Start the driver's run with no persona signed in to Chrome. It leaves the driver's session there: clear Chrome's data by
+# hand (on an emulator) before the passenger's run.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
 appId: app.cousj.dev
 tags:
   - tripday
-  - core
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
@@ -49,7 +48,6 @@ tags:
       - assertNotVisible:
           id: 'tripday.absent'
       - takeScreenshot: day-01-marked
-      - runFlow: ../common/reset-browser.yaml
 - runFlow:
     when:
       true: ${typeof DAY_SIDE !== 'undefined' && DAY_SIDE == 'passenger'}

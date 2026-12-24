@@ -1,3 +1,4 @@
+# Not tagged core: it must tap Start trip within 220 s of the reset and runs ~27 min (the lane stops a flow after 10).
 # day-04 (05 §19.2; PLAN F33; 04 §6): the driver shares on the seed's TODAY trip, the phone's mock position goes from
 # the pickup to the CST campus point with a slow last segment and stays there, and the arrival is recorded without the
 # driver tapping Arrived: the wrap-up opens.
@@ -13,7 +14,6 @@
 appId: app.cousj.dev
 tags:
   - tripday
-  - core
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
