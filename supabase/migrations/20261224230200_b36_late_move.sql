@@ -144,6 +144,7 @@ declare
   v public.bookings;
   v_trip public.trips;
   v_late boolean;
+  v_seat public.series_bookings;
   v_ref timestamptz;
 begin
   perform private.assert_not_deleted(v_uid);
@@ -153,16 +154,32 @@ begin
   if v_response is not null then
     return v_response;
   end if;
-  perform private.check_cancel_scope(p_scope);
+  perform private.check_booking_cancel_scope(p_scope);
 
   select * into v from public.bookings as b where b.id = p_booking_id;
   if not found or not exists (select 1 from public.trips as t where t.id = v.trip_id and t.driver_id = v_uid) then
     perform private.not_found('booking_id');
   end if;
-  -- 03 §1.8: the trip (3), the passenger (4), the booking (6).
+  -- B37: the weekly scope ends the seat that renewed this booking (not_weekly when there is none). 03 §1.8: the series (level 2,
+  -- FOR NO KEY UPDATE), the trip (3), the passenger (4), the seat (6), the booking (6).
+  if p_scope = 'weekly' then
+    -- A block either way answers not_found before anything about the seat shows.
+    if private.is_blocked_between(v_uid, v.passenger_id) then
+      perform private.not_found('booking_id');
+    end if;
+    select * into v_seat from public.series_bookings as sb
+    where sb.id = v.series_booking_id and sb.status in ('active', 'paused');
+    if not found then
+      perform private.invalid_input('scope', 'not_weekly');
+    end if;
+    perform 1 from public.trip_series as s where s.id = v_seat.series_id for no key update;
+  end if;
   select * into v_trip from public.trips as t where t.id = v.trip_id for update;
   if v.passenger_id is not null then
     perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v.passenger_id));
+  end if;
+  if p_scope = 'weekly' then
+    select * into v_seat from public.series_bookings as sb where sb.id = v_seat.id for update;
   end if;
   select * into v from public.bookings as b where b.id = p_booking_id for update;
   -- Not the driver, or a block either way: not_found, as the booking reads (bookings_select), before the state.
@@ -172,6 +189,10 @@ begin
   if v.status <> 'confirmed' then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('state', v.status, 'allowed', array['confirmed'])::text, hint = 'errors.invalid_state';
+  end if;
+  if p_scope = 'weekly' and (v_seat.id is null or v_seat.status not in ('active', 'paused')
+    or v.series_booking_id is distinct from v_seat.id) then
+    perform private.invalid_input('scope', 'not_weekly');
   end if;
   if v_trip.status not in ('scheduled', 'boarding', 'in_progress') then
     raise exception using errcode = 'PT409', message = 'invalid_state',
@@ -205,10 +226,15 @@ begin
         'reason_code', case when v_late then p_reason_code end, 'reason_text', case when v_late then p_reason_text end)),
       'booking.removed_by_driver:' || v.id::text);
   end if;
+  if p_scope = 'weekly' then
+    -- SB-4: the weekly seat ends with this booking and the passenger is told (the future weeks already booked stay).
+    perform private.end_standing_seat(v_seat.id, 'ended_by_driver', v_now, true);
+  end if;
   perform private.broadcast('trip:' || v_trip.id::text, 'trip.updated',
     jsonb_build_object('trip_id', v_trip.id, 'edit_seq', v_trip.edit_seq, 'route_version', v_trip.route_version + 1));
   return private.idem_finish(v_uid, p_client_request_id,
-    jsonb_build_object('booking_id', v.id, 'status', 'cancelled_by_driver', 'late', v_late));
+    jsonb_build_object('booking_id', v.id, 'status', 'cancelled_by_driver', 'late', v_late)
+    || case when p_scope = 'weekly' then jsonb_build_object('weekly', true) else '{}'::jsonb end);
 end;
 $$;
 
@@ -224,12 +250,16 @@ declare
   v_reason text;
   v_driver boolean;
   v_live integer;
+  v_seat public.series_bookings;
 begin
   perform private.assert_not_deleted(v_uid);
   if (p_booking_id is null) = (p_trip_id is null) then
     perform private.invalid_input('booking_id', 'booking_or_trip');
   end if;
-  perform private.check_cancel_scope(p_scope);
+  perform private.check_booking_cancel_scope(p_scope);
+  if p_scope = 'weekly' and p_trip_id is not null then
+    perform private.invalid_input('scope', 'allowed');
+  end if;
 
   if p_booking_id is not null then
     select * into v from public.bookings as b where b.id = p_booking_id;
@@ -245,6 +275,13 @@ begin
     if v.status <> 'confirmed' or v_trip.status not in ('scheduled', 'boarding', 'in_progress') then
       raise exception using errcode = 'PT409', message = 'invalid_state',
         detail = json_build_object('state', v.status, 'trip_state', v_trip.status)::text, hint = 'errors.invalid_state';
+    end if;
+    if p_scope = 'weekly' then
+      select * into v_seat from public.series_bookings as sb
+      where sb.id = v.series_booking_id and sb.status in ('active', 'paused');
+      if not found then
+        perform private.invalid_input('scope', 'not_weekly');
+      end if;
     end if;
     if v_driver then
       v_reason := case when private.driver_cancel_is_late(
@@ -274,7 +311,9 @@ begin
 
   return jsonb_build_object('free', v_reason <> 'late', 'reason', v_reason, 'counts_as_late', v_reason = 'late',
     'fee_pct', null, 'fee_minor', null, 'reason_required', v_driver and v_reason = 'late',
-    'passengers_affected', case when v_driver then v_live end);
+    'passengers_affected', case when v_driver then v_live end,
+    'weekly', case when v_seat.id is not null
+      then jsonb_build_object('series_booking_id', v_seat.id, 'weekday', v_seat.weekday) end);
 end;
 $$;
 
@@ -282,9 +321,9 @@ revoke all on function public.remove_passenger(uuid, text, public.cancel_reason,
   from public, anon, service_role;
 grant execute on function public.remove_passenger(uuid, text, public.cancel_reason, text, boolean, uuid) to authenticated;
 comment on function public.remove_passenger(uuid, text, public.cancel_reason, text, boolean, uuid) is
-  'B36, 03 §4.2 BK-10: the driver removes a passenger; late under 12 h needs the ack and a reason code, except a holiday removal before the trip starts on a campus holiday.';
+  'B36, 03 §4.2 BK-10: the driver removes a passenger; late under 12 h needs the ack and a reason code, except a holiday removal before the trip starts on a campus holiday. B37: scope weekly also ends the seat that renewed it.';
 
 revoke all on function public.get_cancel_terms(uuid, uuid, text) from public, anon, service_role;
 grant execute on function public.get_cancel_terms(uuid, uuid, text) to authenticated;
 comment on function public.get_cancel_terms(uuid, uuid, text) is
-  'B36, 03 §4.6: the cancel terms (free, why, late, the reason needed) for the passenger or the driver; read only.';
+  'B36, 03 §4.6: the cancel terms (free, why, late, the reason needed) for the passenger or the driver; read only. B37: weekly adds the seat the cancel would end.';
