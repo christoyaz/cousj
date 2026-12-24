@@ -113,7 +113,7 @@ select is(pg_temp.pub('licences', 'licences@v99', 'T', 'This text is a draft tha
 -- A blank still to fill in, a TODO and a status line are a draft too; a link and a heading about drafts are not.
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'The controller is [controller name and address].')),
   'invalid_input body_md draft', 'a blank to fill in');
-select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'TODO(docs): the text.')),
+select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'TODO: the text.')),
   'invalid_input body_md draft', 'a TODO');
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', '**Status:** draft')),
   'invalid_input body_md draft', 'a status line');

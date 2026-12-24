@@ -80,6 +80,7 @@ jest.mock('../../../lib/supabase', () => ({
 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  useIsFocused: () => true,
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({ tripId: TRIP }),
 }));
@@ -264,6 +265,37 @@ describe('TripDayRoute for a booked passenger', () => {
       await renderWithI18n(<TripDayRoute />);
       expect(await screen.findByText('07:45\u2009\u2060–\u2009\u206007:49')).toBeOnTheScreen();
       expect(screen.getByText('On the way · live')).toBeOnTheScreen();
+    });
+
+    const NOTICE =
+      "The driver's position is shown to you only for this trip. Don't record or share it.";
+    const car = (kind: 'live' | 'stale', marker: boolean) => ({
+      line: kind === 'live' ? { kind } : { kind, elapsedMs: 90_000 },
+      marker: marker ? { lat: 33.9, lng: 35.5, stale: kind === 'stale' } : null,
+    });
+
+    it.each(['live', 'stale'] as const)(
+      'shows the passenger what a %s position is for, while it is on the map (08 L-10)',
+      async (kind) => {
+        mockNow = at('07:30');
+        mockTrip = page({ status: 'in_progress' });
+        mockCar = car(kind, true);
+        await renderWithI18n(<TripDayRoute />);
+        expect(await screen.findByText(NOTICE)).toBeOnTheScreen();
+      },
+    );
+
+    it.each([
+      ['before the first position', car('live', false)],
+      ['once sharing ended', { line: { kind: 'ended' as const }, marker: null }],
+      ['when not shared', { line: { kind: 'notShared' as const }, marker: null }],
+    ])('shows no notice %s (08 L-10)', async (_when, value) => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = value;
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByTestId('tripday.sheet')).toBeOnTheScreen();
+      expect(screen.queryByText(NOTICE)).not.toBeOnTheScreen();
     });
 
     /** My trip with a second rider picked up at a place of the same name, earlier on the route. */

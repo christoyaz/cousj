@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 04); 06 §9.4; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/contests/`, `packages/i18n/en.json` (`console.contests.*`), migrations `b42_*` and `b38c_late_decision`.
 
-**Draft status.** The queue, the contest page and the decision are built. **Console sign-in is not finished** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots use stand-in demo data.
+**Draft status.** The queue, the contest page and the decision are built. **Nobody has completed a console sign-in yet** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots use stand-in demo data.
 
 A contest is a member disputing a mark, for example "the passenger did not come". By default a member has 24 hours to open one (`contest.window`).
 
