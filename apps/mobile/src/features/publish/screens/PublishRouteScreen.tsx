@@ -40,7 +40,14 @@ import {
   type PublishForm,
   type PublishFormAction,
 } from '../form';
-import { beirutDate, beirutInstant, publishDays, weekdayName, type LocalDate } from '../when';
+import {
+  beirutDate,
+  beirutInstant,
+  isoWeekday,
+  publishDays,
+  weekdayName,
+  type LocalDate,
+} from '../when';
 
 /** `trip.publish_horizon` (03 §1.6): the chips offer today and the 7 days after it. */
 export const PUBLISH_HORIZON_DAYS = 7;
@@ -130,8 +137,15 @@ export function PublishRouteScreen({
   const campus = campuses.find((row) => row.id === form.campusId);
   const today = beirutDate(now);
   useEffect(() => {
-    if (form.day < today) dispatch({ type: 'day', day: today });
-  }, [form.day, today, dispatch]);
+    if (form.day >= today) return;
+    // A weekly draft keeps its weekday: the same day of the coming week, never just "today".
+    const next = form.repeat
+      ? publishDays(now, PUBLISH_HORIZON_DAYS).find(
+          (day) => isoWeekday(day) === isoWeekday(form.day),
+        )
+      : today;
+    if (next !== undefined) dispatch({ type: 'day', day: next });
+  }, [form.day, form.repeat, now, today, dispatch]);
   const openCampuses = () => {
     setChoosingCampus(true);
     onOpenCampuses?.();

@@ -16,7 +16,7 @@ Seven "Offer a ride" faults of the 24 Dec deep check on M16 (B28).
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                        | Recorded in full |
-| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Thu 24 Dec 2026 | B28 | Decided by Claude: M16's Next waits for the quote; Try again shows after network, timeout or unknown. An error names no time outside the local window or on another Beirut day. | This note.       |
-| Thu 24 Dec 2026 | B28 | Decided by Claude: with no campus in the link, M16 takes the member's newest active recent campus; a closed campus has its own sentence and the campuses are read again.        | This note.       |
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                             | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Thu 24 Dec 2026 | B28 | Decided by Claude: M16's Next waits for the quote; Try again shows after a fault that passes (network, timeout, unknown, rate_limited, edge_blocked). A weekly draft left over midnight keeps its weekday. An error names no time outside the local window or on another Beirut day. | This note.       |
+| Thu 24 Dec 2026 | B28 | Decided by Claude: with no campus in the link, M16 takes the member's newest active recent campus; a closed campus has its own sentence and the campuses are read again.                                                                                                             | This note.       |
