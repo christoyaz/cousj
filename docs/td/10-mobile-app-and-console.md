@@ -64,9 +64,9 @@ Design 05 §16 sets the targets, measured on release builds. **No device measure
 | Android download   | 35 MB                                      |
 | Trip-day memory    | 300 MB                                     |
 
-CI builds the Android bundle (`pnpm mobile:bundle` in `.github/workflows/pr-checks.yml`); `tools/checks/bundle-budget.ts` then compares its size with the baseline (`docs/perf/baseline.md`).
+CI builds the Android bundle (`pnpm mobile:bundle` in `.github/workflows/pr-checks.yml`); `tools/checks/bundle-budget.ts` then compares its size with the baseline (`docs/perf/baseline.md`). The JavaScript target is **missed**: the check only warns above 6 MB. Decided by the student on Thu 24 Dec 2026: the limit stays as a warning and is reported as missed, and no feature is removed for it.
 
-Tests: component tests with React Native Testing Library, and Maestro flows in `e2e/maestro/` run by `pnpm e2e:android` on a phone or emulator. The workflow `android-e2e.yml` runs them on an emulator against a local stack, started by hand or called by another workflow, without map tiles or a routing graph; no passing run is recorded. The iOS lane is wired for one flow (`e2e/maestro/ios-about.yaml`), with no recorded result.
+Tests: component tests with React Native Testing Library, and Maestro flows in `e2e/maestro/` run by `pnpm e2e:android` on a phone or emulator. The workflow `android-e2e.yml` runs them on an emulator against a local stack, started by hand or called by another workflow, without map tiles or a routing graph; some flows have passed on an emulator (Actions runs 51526829793 and 51526886920, Thu 24 Dec 2026, on branches); the whole set has not. The iOS lane is wired for one flow (`e2e/maestro/ios-about.yaml`), with no recorded result.
 
 ## Console
 
