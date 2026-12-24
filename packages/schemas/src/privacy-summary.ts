@@ -7,7 +7,7 @@ export interface PrivacySummary {
   tripsMonths: number;
   /** A chat turns read-only this long after its trip. */
   chatsReadOnlyHours: number;
-  /** A chat is deleted this long after its trip, unless a report holds it. */
+  /** A chat is deleted this long after its trip, unless a report or disagreement holds it. */
   chatsDeleteDays: number;
 }
 
