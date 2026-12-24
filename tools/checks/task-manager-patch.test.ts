@@ -3,8 +3,11 @@
 // Start trip ("Requested job cannot be persisted without holding android.permission.RECEIVE_BOOT_COMPLETED",
 // Android run 51509266795, 24 Dec 2026). The app blocks that permission on purpose (08 §16.2, the student's answer of
 // 9 Dec 2026), so pnpm's patch (patches/expo-task-manager@<version>.patch, ADR 0030) turns the persisted job off.
-// These tests fail if the patch is lost, stops applying, or the module's version moves past it, and if the
+// The module also ships a PREBUILT Android binary, which Gradle links unless autolinking is told to build it from
+// source: the patch only reaches the app with `expo.autolinking.android.buildFromSource` naming the module (the
+// build log of that run says `📦 expo-task-manager`, the prebuilt mark). These tests fail if the patch is lost, stops applying, or the module's version moves past it, and if the
 // permission guard is loosened instead.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -63,12 +66,9 @@ describe('the expo-task-manager patch (live location, Android)', () => {
     expect(changed.filter((line) => line.startsWith('-'))).toEqual([
       '-        .setPersisted(true)',
     ]);
-    expect(
-      changed
-        .filter((line) => line.startsWith('+'))
-        .some((l) => l.includes('.setPersisted(false)')),
-    ).toBe(true);
-    expect(patch).not.toMatch(/\+.*setPersisted\(true\)/);
+    // the added lines: comments and the one flag, nothing else
+    const added = changed.filter((line) => line.startsWith('+') && !/^\+\s*\/\//.test(line));
+    expect(added).toEqual(['+        .setPersisted(false)']);
   });
 
   it('is applied in the installed module: no job is built persisted', () => {
@@ -78,8 +78,36 @@ describe('the expo-task-manager patch (live location, Android)', () => {
   });
 
   it('is not replaced by the boot permission: app.config.ts still blocks RECEIVE_BOOT_COMPLETED', () => {
-    expect(read('apps/mobile/app.config.ts')).toContain(
-      "'android.permission.RECEIVE_BOOT_COMPLETED'",
+    const code = read('apps/mobile/app.config.ts')
+      .split('\n')
+      .filter((line) => !/^\s*\/\//.test(line));
+    expect(code.some((line) => line.includes("'android.permission.RECEIVE_BOOT_COMPLETED'"))).toBe(
+      true,
     );
+  });
+
+  it('is compiled into the app: autolinking builds the module from source, not from its prebuilt binary', () => {
+    // what Gradle's autolinking plugin is given (`expo-modules-autolinking resolve`), run for the app
+    const out = execFileSync(
+      process.execPath,
+      [
+        join(repoRoot, 'node_modules/expo-modules-autolinking/bin/expo-modules-autolinking.js'),
+        'resolve',
+        '-p',
+        'android',
+        '--json',
+      ],
+      { cwd: join(repoRoot, 'apps/mobile'), encoding: 'utf8', timeout: 60_000 },
+    );
+    const resolved = JSON.parse(out) as {
+      configuration?: { buildFromSource?: string[] };
+      modules: { packageName: string }[];
+    };
+    expect(resolved.modules.map((module) => module.packageName)).toContain('expo-task-manager');
+    // Gradle matches each entry as a whole-name regular expression against the project's name
+    const patterns = resolved.configuration?.buildFromSource ?? [];
+    expect(
+      patterns.some((pattern) => new RegExp(`^(?:${pattern})$`).test('expo-task-manager')),
+    ).toBe(true);
   });
 });

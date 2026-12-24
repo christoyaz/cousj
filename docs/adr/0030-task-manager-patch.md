@@ -19,20 +19,31 @@ ends the process. The crash repeated after reopening because the module restores
 ## Decision
 
 Patch the module with pnpm (`patches/expo-task-manager@57.0.24.patch`, registered in `pnpm-workspace.yaml`, as the
-repository already does for four other packages): `setPersisted(true)` becomes `setPersisted(false)`. Nothing else
-changes. Do **not** add `RECEIVE_BOOT_COMPLETED`, and no guard is touched.
+repository already does for four other packages): `setPersisted(true)` becomes `setPersisted(false)`. Do **not** add
+`RECEIVE_BOOT_COMPLETED`, and no guard is touched.
+
+**The patch needs a second setting to reach the app.** The module ships a prebuilt Android binary
+(`local-maven-repo/…/expo.modules.taskmanager-57.0.24.aar`, named by `publication` in its `expo-module.config.json`),
+and Expo's autolinking links that binary instead of the Java source unless the app says to build the module from
+source. The crashed run's build log showed this (`📦 expo-task-manager (57.0.24)`, the prebuilt mark), and `javap` on
+the AAR shows `setPersisted(true)` compiled in. So `apps/mobile/package.json` carries
+`expo.autolinking.android.buildFromSource: ["expo-task-manager"]`, and the next build's log must read
+`- expo-task-manager (57.0.24)` without the 📦. (Found in review round 1 of this change; without it the patch would
+have changed nothing in the APK.)
 
 - **Why a non-persisted job is enough.** The job only hands the fixes the task collected to the app's JavaScript task.
-  A non-persisted job survives while the app's process lives and is dropped by a reboot or a process death. The live
-  location is foreground only (08 L-2): after a restart nothing may resume, and the task already stops itself then
-  (`live-task.ts`: a delivery with no active session calls `stopUpdates`). Nothing in the module reads the persisted
-  flag: the job's extras, its merge near Android's job limit and its cancel by id work the same.
-- **A job left over from an earlier start** cannot exist on this app: the persisted job was refused on its first
-  schedule, in every build so far, since the permission was never in the manifest.
+  `setPersisted` concerns only a device reboot: a non-persisted job is dropped when the phone restarts, and JobScheduler
+  may still start the app for a pending one. That is harmless here, because the live location is foreground only
+  (08 L-2) and nothing may resume on its own: a delivery with no active session reaches `live-task.ts`, whose task
+  calls `stopUpdates` (and a task that is not defined is unregistered by the module). Nothing in the module reads the
+  persisted flag: the job's extras, its merge near Android's job limit and its cancel by id work the same.
+- **A job left over from an earlier start** is not expected: the persisted job was refused on its first schedule,
+  since the permission was never in the manifest of the builds that ran it.
 - **What a lost patch does:** the crash comes back. `tools/checks/task-manager-patch.test.ts` fails when the patch is
   not registered for the exact locked version, when the lockfile does not name it, when the patch changes more than that
-  one flag, when the installed module still builds a persisted job, or when the permission block in `app.config.ts`
-  is removed in its place.
+  one flag, when the installed source still builds a persisted job, when autolinking would link the prebuilt binary
+  (the test runs `expo-modules-autolinking resolve` and reads `configuration.buildFromSource`), or when the permission
+  block in `app.config.ts` is removed in its place.
 - **Updating the module** moves the version: pnpm then refuses the patch that no longer matches and the test fails;
   re-do the patch for the new version (`pnpm patch expo-task-manager@<version>`), and check upstream first: a release
   that no longer persists its jobs makes the patch unnecessary.
@@ -45,5 +56,5 @@ changes. Do **not** add `RECEIVE_BOOT_COMPLETED`, and no guard is touched.
 
 - Only an Android run on a device or emulator proves the fix; nothing here was run on one. The arrival flow of the
   next Android run is the proof.
-- The patch is compiled with the app by Gradle, so a build that installs without applying patches (a build that skips
-  `pnpm install` from the lockfile) would still crash; the guard test reads the installed source for that.
+- The module is now compiled from source in each Android build (a little more Gradle work, no other change). That
+  it compiles in our Gradle build, and that Android then accepts the job, is not proven here.
