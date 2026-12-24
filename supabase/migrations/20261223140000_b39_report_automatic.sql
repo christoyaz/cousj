@@ -1,6 +1,6 @@
 -- B39 (design 08 §9.4; 06 §9.3): a report the system filed itself has no reporter and is marked in its evidence.
 -- The two report reads now say so (`automatic`), so the console never shows it as filed by a deleted member.
--- Only that key is new in each function; `create or replace` keeps the grants and comments.
+-- Only that key is new in each function; the grants and comments are restated as they were.
 create or replace function public.admin_list_reports(
   p_filter jsonb default '{}'::jsonb,
   p_cursor text default null,
@@ -139,6 +139,10 @@ begin
     'next_cursor', v_next);
 end;
 $$;
+revoke all on function public.admin_list_reports(jsonb, text, integer) from public, anon, service_role;
+grant execute on function public.admin_list_reports(jsonb, text, integer) to authenticated;
+comment on function public.admin_list_reports(jsonb, text, integer) is
+  'The report queue (06 §9.3): moderator or admin with MFA; filtered, escalated first then oldest first, keyset cursor, limit capped at 100; labels and chips only, never the note, the evidence or an e-mail.';
 
 create or replace function public.admin_get_report(p_report_id uuid) returns jsonb
 language plpgsql security definer set search_path = ''
@@ -191,3 +195,7 @@ begin
             order by x.created_at limit 20) as o), '[]'::jsonb));
 end;
 $$;
+revoke all on function public.admin_get_report(uuid) from public, anon, service_role;
+grant execute on function public.admin_get_report(uuid) to authenticated;
+comment on function public.admin_get_report(uuid) is
+  'One report with its frozen evidence snapshot and the target''s history (06 §9.3): moderator or admin with MFA; every call is audited report.view; a party to the report gets not_found.';

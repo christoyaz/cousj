@@ -245,6 +245,7 @@ describe('the Decide panel', () => {
     const { actions, calls } = setup('in_review', ['moderator'], ME);
     await choose('Dismiss');
     const dialog = await confirmWith('Dismiss');
+    expect(within(dialog).getByText(/The reporter is told it was reviewed/)).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(dialog.isConnected).toBe(false);
     expect(actions()).toEqual([
