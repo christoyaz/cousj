@@ -465,6 +465,7 @@
   "console.reports.category.payment": "Payment",
   "console.reports.category.spam": "Spam",
   "console.reports.category.unsafe_driving": "Unsafe driving",
+  "console.reports.automatic": "Automatic",
   "console.reports.col.assignee": "Assignee",
   "console.reports.col.category": "Category",
   "console.reports.col.filed": "Filed",

@@ -140,7 +140,7 @@ select is(
     'target', jsonb_build_object('user_id', pg_temp.uid('U-DRV'), 'display_name', 'Karim Haddad'),
     'reporter', jsonb_build_object('user_id', pg_temp.uid('U-ACC'), 'display_name', 'Maya Khoury'),
     'assigned_to', jsonb_build_object('user_id', pg_temp.uid('MOD'), 'display_name', 'Lina Fares'),
-    'open_on_target', 2),
+    'open_on_target', 2, 'automatic', false),
   'a row is the id, the labels, the target, the reporter, the assignee and the open reports on the same target');
 select is(position('@' in pg_temp.queue()::text), 0, 'no e-mail address in the queue');
 select is(position('driver asked me' in pg_temp.queue()::text), 0, 'and neither the note nor the evidence');
@@ -152,7 +152,7 @@ select is(pg_temp.run_as('MOD', $$select public.admin_get_report('a3900000-0000-
   jsonb_build_object('id', 'a3900000-0000-4000-8000-000000000001', 'target_kind', 'member',
     'category', 'asked_for_cash_or_fare', 'source', 'chat', 'status', 'in_review', 'escalated', false,
     'note', 'The driver asked me for cash.', 'resolution_reason', null, 'closed_at', null, 'has_conversation', true,
-    'trip_id', 'a2800000-0000-4000-8000-000000000001',
+    'trip_id', 'a2800000-0000-4000-8000-000000000001', 'automatic', false,
     'target', jsonb_build_object('user_id', pg_temp.uid('U-DRV'), 'display_name', 'Karim Haddad'),
     'reporter', jsonb_build_object('user_id', pg_temp.uid('U-ACC'), 'display_name', 'Maya Khoury'),
     'assigned_to', jsonb_build_object('user_id', pg_temp.uid('MOD'), 'display_name', 'Lina Fares')),
