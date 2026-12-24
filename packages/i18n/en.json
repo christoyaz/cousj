@@ -284,6 +284,7 @@
   "console.contests.decide.bookingEnd": "The booking ends as",
   "console.contests.decide.button.chosen": "Decide: {{decision}}",
   "console.contests.decide.button.idle": "Decide",
+  "console.contests.decide.changed": "This contest changed while you were deciding. Check the decision below.",
   "console.contests.decide.choice": "Decision",
   "console.contests.decide.dialogTitle": "Decide this contest",
   "console.contests.decide.done": "Decision recorded.",
