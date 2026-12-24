@@ -7,7 +7,7 @@ The console's Calendar page (C08).
 ### Added
 
 - B44: the console's Calendar page: holidays and closures by month, with a campus filter; an admin adds, edits and
-  deletes dates after seeing how many trips and booked passengers the day has.
+  deletes dates after seeing how many trips and booked passengers the day has. The Audit log names calendar entries.
 
 ## AI-USAGE
 

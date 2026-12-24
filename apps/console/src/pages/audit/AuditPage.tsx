@@ -48,6 +48,7 @@ const ENTITIES = [
   'consent',
   'data_export',
   'dispute',
+  'holiday',
   'place',
   'report',
   'search',

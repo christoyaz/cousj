@@ -201,7 +201,7 @@ describe('the audit log page', () => {
   it('names a calendar entry in words, not by its code', async () => {
     setup(() => answer([row(1, { action: 'calendar.cancel_day', entity: 'holiday' })]));
     expect(await screen.findByText('Trips of a day cancelled')).toBeTruthy();
-    expect(screen.getByText('Calendar date')).toBeTruthy();
+    expect(within(table()).getByText('Calendar date')).toBeTruthy();
     expect(screen.queryByText('calendar.cancel_day')).toBeNull();
   });
 

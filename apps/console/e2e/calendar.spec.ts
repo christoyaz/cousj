@@ -20,8 +20,8 @@ test('an admin adds a date: a dry run first, then the reason', async ({ page }) 
   await page.goto('/calendar');
   await page.getByRole('button', { name: t('add') }).click();
   const form = page.getByRole('dialog', { name: t('form.add') });
-  const inTenDays = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
-  await form.getByLabel(t('form.date'), { exact: true }).fill(inTenDays);
+  const inTwentyDays = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  await form.getByLabel(t('form.date'), { exact: true }).fill(inTwentyDays);
   await form.getByLabel(t('form.name')).fill('Board holiday');
   await expectAccessible(page);
   await form.getByRole('button', { name: t('form.review') }).click();
