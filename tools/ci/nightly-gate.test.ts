@@ -155,7 +155,11 @@ describe('the nightly gate: does pr-suite run tonight?', () => {
       const red = run(
         1,
         SHA,
-        [...suite('success'), done('android-e2e / run', conclusion)],
+        [
+          ...suite('success'),
+          done('android-e2e / run (1)', 'success'),
+          done('android-e2e / run (2)', conclusion),
+        ],
         'failure',
       );
       const result = await gate(scheduled, fakeApi([red]).fetcher);
@@ -164,8 +168,9 @@ describe('the nightly gate: does pr-suite run tonight?', () => {
   );
 
   it('skips as before when the Android run passed or was switched off (B21)', async () => {
-    for (const job of [done('android-e2e / run', 'success'), done('android-e2e', 'skipped')]) {
-      const earlier = run(1, SHA, [...suite('success'), job]);
+    const passed = [1, 2].map((part) => done(`android-e2e / run (${String(part)})`, 'success'));
+    for (const jobs of [passed, [done('android-e2e', 'skipped')]]) {
+      const earlier = run(1, SHA, [...suite('success'), ...jobs]);
       expect((await gate(scheduled, fakeApi([earlier]).fetcher)).run).toBe(false);
     }
   });

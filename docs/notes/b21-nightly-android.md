@@ -7,7 +7,7 @@ The nightly run can also run the Android flows (B21).
 ### Added
 
 - B21: the nightly runs the Android flows on an emulator whenever it runs the pull request suite, once the repository
-  variable `ANDROID_NIGHTLY` is `on`. A red Android run is tried again the next night.
+  variable `ANDROID_NIGHTLY` is `on`. After a red Android run the next night runs again, on the other API level.
 
 ## AI-USAGE
 
@@ -17,6 +17,6 @@ The nightly run can also run the Android flows (B21).
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                          | Recorded in full |
-| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Thu 24 Dec 2026 | B21 | Decided by Claude (technical): the nightly's Android run waits for the variable `ANDROID_NIGHTLY`, since no run has passed yet and a red scheduled run stops the line. No console job of its own. | 09 §5.6          |
+| Date            | Id  | Decision                                                                                                                                                                                                            | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B21 | Decided by Claude (technical): the nightly's Android run waits for the variable `ANDROID_NIGHTLY`, since no full core run has passed on main yet and a red scheduled run stops the line. No console job of its own. | 09 §5.6          |
