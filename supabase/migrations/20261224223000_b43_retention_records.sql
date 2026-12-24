@@ -329,3 +329,7 @@ begin
   return jsonb_build_object('rows', v_rows, 'next_cursor', v_next);
 end;
 $function$;
+revoke all on function public.admin_list_audit(jsonb, jsonb, integer) from public, anon, service_role;
+grant execute on function public.admin_list_audit(jsonb, jsonb, integer) to authenticated;
+comment on function public.admin_list_audit(jsonb, jsonb, integer) is
+  'The audit log (06 §9.11): an admin with MFA; newest first, keyset on (at, id), at most 50 rows, filtered by Beirut date range (default 7 days, at most 366), actor, action prefix, entity and id; rows about a report, contest, block or decision the reader is a party to are left out or withheld; audited as audit.view.';
