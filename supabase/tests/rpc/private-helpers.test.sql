@@ -95,6 +95,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.schema_ok(jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.schema_ok(jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.schema_ok(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.production_guard(boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.production_guard(boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.production_guard(boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.value_matches(jsonb, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.value_matches(jsonb, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.value_matches(jsonb, jsonb)', false);

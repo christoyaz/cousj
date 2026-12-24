@@ -2341,6 +2341,7 @@ private:
     - private.forbid_update_delete()
     - private.check_transition(text, text, text)
     - private.schema_ok(jsonb)
+    - private.production_guard(boolean) # B23, 02 §14.6: the deploy checks on the host
     - private.value_matches(jsonb, jsonb)
     - private.validate_setting(text, jsonb)
     - private.audit_catalogue()
