@@ -26,6 +26,7 @@ import { looksLikePhoneNumber } from '../phone-tip';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, ChatComposer, QuickReplies, StatusStrip } from '../../../ui';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { useTopOffset } from '../../../ui/RibbonFrame';
 import { ChatHeader, type ChatTrip } from '../components/ChatHeader';
 import { MessageThread, type ChatMessage } from '../components/MessageThread';
@@ -104,6 +105,8 @@ export function ConversationScreen({
   const { bottom } = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
   useAnnounceIncoming(messages, other.name, focused);
+  // iOS has no live region, so the connection line below is announced there
+  useAnnounce(reconnecting && focused ? t('chat.reconnecting') : null);
   const follow = useFollow(messages, scroll);
 
   const codes = quickReplySet(side);

@@ -1,9 +1,9 @@
 # day-03 (05 §19.2, M36, M38): the passenger's ride status before and after the driver's Start trip, on the seed's
 # TODAY trip (Karim Haddad driving, Maya Khoury riding). One device, so one side per run, chosen by DAY_SIDE
 # (`maestro test -e DAY_SIDE=…`; `pnpm e2e:android` passes none, so it runs the driver's side):
-# - passenger-before (MAESTRO_PERSONA_USERNAME=maya.khoury): after `pnpm demo:reset`, "Ride hasn't started yet" with
+# - passenger-before (MAESTRO_PERSONA_USERNAME=maya.khoury): after `pnpm demo:reset --target local --today-in 220`, "Ride hasn't started yet" with
 #   the pickup range and "arrives by";
-# - driver (default persona karim.haddad): after a fresh `pnpm demo:reset` and at once (Start trip is offered only
+# - driver (default persona karim.haddad): after a fresh `pnpm demo:reset --target local --today-in 220` and at once (Start trip is offered only
 #   until the departure, 220 s after the reset): Start trip, the permission prompts, sharing on, no Stop control;
 # - passenger-live (maya.khoury): right after the driver's run, no reset: "On the way · live".
 # Left out: the consent inside publish (onb-01 walks it; the seeded Karim has already consented); the live car on the
