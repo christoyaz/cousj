@@ -2099,6 +2099,10 @@ export type Database = {
       admin_escalate_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_get_dispute: { Args: { p_dispute_id: string }; Returns: Json };
       admin_get_report: { Args: { p_report_id: string }; Returns: Json };
+      admin_get_report_conversation: {
+        Args: { p_reason: string; p_report_id: string };
+        Returns: Json;
+      };
       admin_get_user: { Args: { p_user_id: string }; Returns: Json };
       admin_grant_role: {
         Args: {
@@ -2142,6 +2146,15 @@ export type Database = {
           p_reason: string;
           p_title: string;
           p_version: string;
+        };
+        Returns: Json;
+      };
+      admin_remove_message: {
+        Args: {
+          p_client_request_id?: string;
+          p_message_id: number;
+          p_reason: string;
+          p_report_id: string;
         };
         Returns: Json;
       };

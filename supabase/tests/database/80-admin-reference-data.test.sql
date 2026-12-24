@@ -107,8 +107,9 @@ select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v95', 'T', 'DRAFT')), '
 -- The wording the repository's drafts carry.
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T',
   E'# Notice\n\n> **Draft, not approved and not published.** Text.')), 'invalid_input body_md draft', 'a draft banner');
-select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'This text is a draft: nobody has approved it.')),
-  'invalid_input body_md draft', 'a text that calls itself a draft');
+-- The approved demo texts say that USJ has not approved them; that is a true sentence, not a draft mark.
+select is(pg_temp.pub('licences', 'licences@v99', 'T', 'This text is a draft that USJ has not approved.') ->> 'version',
+  'licences@v99', 'a sentence about approval is published');
 -- A blank still to fill in, a TODO and a status line are a draft too; a link and a heading about drafts are not.
 select is(pg_temp.rule(pg_temp.pub('licences', 'licences@v97', 'T', 'The controller is [controller name and address].')),
   'invalid_input body_md draft', 'a blank to fill in');
