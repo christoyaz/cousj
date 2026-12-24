@@ -216,6 +216,15 @@ describe('the time-limit end (05 M36: "Sharing ended (time limit)", read from th
     expect(withSession(live, withLimit(EXPIRES), T0 + 1000)).toBe(live);
   });
 
+  it('keeps counting the silence from the first read when a restarted session shows up with no position', () => {
+    const first = withSession(INITIAL_LIVE_CAR, withLimit(EXPIRES), T0);
+    const restarted = withSession(first, withLimit(EXPIRES + 60_000), T0 + 30_000);
+    expect(liveCarView(restarted, T0 + STALE_AFTER_MS).line).toEqual({
+      kind: 'stale',
+      elapsedMs: STALE_AFTER_MS,
+    });
+  });
+
   it('never reads "time limit" for a trip that has no session ever seen', () => {
     const none = withSession(INITIAL_LIVE_CAR, NONE, T0);
     expect(liveCarView(none, T0 + NOT_SHARED_AFTER_MS).line).toEqual({ kind: 'notShared' });
