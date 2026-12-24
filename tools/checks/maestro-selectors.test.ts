@@ -6,12 +6,17 @@ const SOURCE = `
   <Sheet testID="live-consent" />;
   <Button testID={\`\${testID}-confirm\`} />;
   <Row testID={\`trips.row.\${trip.id}\`} />;
+  const title = t('home.title');
+  navigate('requests');
 `;
 const STRINGS = {
   'trip.start': 'Start trip',
   'trips.row.seat': 'Asks for a seat',
   'report.sent': 'Report sent. {{name}} is blocked.',
   'person.verified': 'Verified',
+  'card.a11y': '{{line}}.',
+  'route.line': '{{place}} to {{campus}}',
+  'console.only': 'Audit log',
 };
 
 const inputs = (flow: string, allow: Inputs['allow'] = []): Inputs => ({
@@ -53,7 +58,6 @@ describe('problems', () => {
     "- tapOn: { id: 'welcome.signIn' }",
     "- tapOn: { id: 'live-consent-confirm' }",
     "- tapOn: { id: 'trips\\.row\\..*' }",
-    "- tapOn: { id: 'welcome.signIn|gone' }",
     "- tapOn: 'start trip'",
     "- tapOn: '.*Asks for a seat.*'",
     "- tapOn: 'Report sent\\. .* is blocked\\.'",
@@ -68,8 +72,31 @@ describe('problems', () => {
     ["- tapOn: 'Begin trip'", 'Begin trip'],
     ["- tapOn: 'Start'", 'Start'],
     ["- tapOn: '.*Asks for two seats.*'", 'Asks for two seats'],
+    ["- tapOn: { id: 'welcome.signIn|gone' }", 'gone'],
+    ["- tapOn: 'Go to Home'", 'Go to Home'],
+    ["- tapOn: 'Gone words.'", 'Gone words.'],
+    ["- tapOn: { id: 'home.title' }", 'home.title'],
+    ["- tapOn: { id: 'requests' }", 'requests'],
+    ["- tapOn: 'trip.*'", 'trip.*'],
+    ["- tapOn: 'Audit log'", 'Audit log'],
+    ["- swipe: { from: { id: 'gone-zz' }, direction: LEFT }", 'gone-zz'],
+    ["- tapOn: { containsDescendants: [{ id: 'gone-zz' }] }", 'gone-zz'],
   ])('refuses %s', (flow, value) => {
     expect(problems(inputs(flow))).toEqual([expect.stringContaining(value)]);
+  });
+
+  it('checks a value a flow hands to another as its selector', () => {
+    const flows = {
+      'e2e/maestro/common/open.yaml': 'appId: x\n---\n- tapOn: { id: "${WAIT_ID}" }\n',
+      'e2e/maestro/a.yaml':
+        "appId: x\n---\n- runFlow: { file: common/open.yaml, env: { WAIT_ID: 'gone.id' } }\n",
+    };
+    expect(problems({ ...inputs(''), flows })).toEqual([expect.stringContaining('gone.id')]);
+  });
+
+  it('accepts words the flow typed, quoted or not', () => {
+    const flow = "- inputText: hello there\n- assertVisible: 'hello there'";
+    expect(problems(inputs(flow))).toEqual([]);
   });
 
   it('takes seed data from the allow list, and refuses an entry nothing needs', () => {
