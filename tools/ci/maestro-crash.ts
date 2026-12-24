@@ -77,9 +77,14 @@ async function main(): Promise<void> {
   const [file, command, ...args] = process.argv.slice(2);
   if (file === undefined || command === undefined)
     throw new Error('maestro-crash: <file> <maestro> <args…>');
-  const adb = (rest: string[]): string =>
-    spawnSync('adb', ['logcat', '-b', 'crash', ...rest], { encoding: 'utf8', timeout: 20_000 })
-      .stdout ?? '';
+  // No adb, or a hung one, reads as an empty log: the flow then ends on its own limits.
+  const adb = (rest: string[]): string => {
+    const { stdout } = spawnSync('adb', ['logcat', '-b', 'crash', ...rest], {
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+    return typeof stdout === 'string' ? stdout : '';
+  };
   // Only this flow's crashes: the buffer still holds the earlier ones.
   adb(['-c']);
   const { status, crash } = await watched(command, args, {
