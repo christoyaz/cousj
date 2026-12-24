@@ -263,6 +263,15 @@ jobs:
         with:
           persist-credentials: false
 
+      # The stack's ports (supabase/config.toml) lie inside Linux's range for outgoing connections, so any
+      # connection of the runner can hold one when the stack starts. Reserving does not take back a port already
+      # held, so what holds one is printed first.
+      - name: Keep the stack's ports free
+        run: |
+          set -euo pipefail
+          sudo ss -tanpH '( sport >= :54320 and sport <= :54329 )'
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - uses: $/.github/actions/setup-pnpm
 
       - name: Deno by version, SHA-256 checked (design 09 §5.2, §5.11; B13b)

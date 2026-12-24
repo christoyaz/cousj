@@ -158,7 +158,7 @@ begin
   -- publish_trip's lock: the overlap read and the insert see the driver's trips whole. With the standing passengers' locks the
   -- renewal needs, in one ascending pass, since accept_ride_request takes its two in ascending order and the driver's alone
   -- first would deadlock with it. The passengers cannot change under the series row. (The hourly job takes the locks of every
-  -- series it runs in one pass first, below its own change: 20261223350000's job_materialise_series.)
+  -- series it runs in one pass first, below its own change: 20261223550000's job_materialise_series.)
   for v_uid in
     select u.id from (select v_series.driver_id as id
       union select sb.passenger_id from public.series_bookings as sb
@@ -246,7 +246,7 @@ comment on function private.materialise_series(uuid, timestamptz) is
 -- level order and, within a level, ascending: the due series (skip locked, as before), then the trips a catch-up may book onto,
 -- then the user locks of every driver and standing passenger of those series, ascending. Per series, as the function above takes
 -- them, the locks would ascend only inside one series, and a second series' lower-id passenger waited for after a higher-id one
--- deadlocked with an accept of that pair. The end-date step is 20261223320000's.
+-- deadlocked with an accept of that pair. The end-date step is 20261223540000's.
 create or replace function private.job_materialise_series(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
