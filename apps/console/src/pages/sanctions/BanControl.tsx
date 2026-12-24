@@ -90,7 +90,6 @@ export function BanControl({
       release();
       readAfter.failed(error);
     },
-    onError: readAfter.failed,
   });
   const confirm = (result: ReasonResult) => {
     if (inFlight.current) return;
