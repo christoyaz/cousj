@@ -19,7 +19,13 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Drafted Wed 23 Dec 2026 from main at c746a93.
+
+- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`). (`46-console-staff`)
+- Granting and revoking roles, and listing staff, need `admin`. (`51-console-staff-list`)
+- Pages: `apps/console/src/pages/users/` and `staff/`. The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP on (`supabase/config.toml`). These pages are exercised by component tests and by Playwright against a fake staff API (`apps/console/e2e/users.spec.ts`, `staff.spec.ts`). (`users.spec.ts`, `staff.spec.ts`)
+
+Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +33,14 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+1. Search (`admin_search_users`): a whole e-mail address, or at least 3 characters of a name (at most 20 results). Audited as `user.search` with the mode, the query length and the result ids, not the query. (`51-user-reads`, `UsersPage.test.tsx`)
+2. Member page (`admin_get_user`, audited as `user.view`): profile and account state, attestations, reports received and filed, sanctions, reliability history, staff roles. Only an admin's answer holds the e-mail. The warn, suspend, lift and ban controls of [FS-20](FS-20-reports-and-moderation.md) sit here. (`51-user-reads`, `69-user-member-history`, `UserDetailPage.test.tsx`)
+3. Staff list (`admin_list_staff`): name, state, roles with who granted them, last console sign-in, whether a factor is enrolled. (`51-console-staff-list`, `StaffPage.test.tsx`)
+4. Grant or revoke a role (`admin_grant_role`, `admin_revoke_role`) with a reason; the new admin event is `staff.admin_granted`. (`46-console-staff`, `staff.spec.ts`)
+
+First admin: `infra/scripts/bootstrap-admin.sh` on the server. (`04-identity-roles`)
+
+Not built: an MFA reset page or runbook for a staff member who lost their factor. (no test)
 
 <!-- /hand:flows -->
 
@@ -35,7 +48,14 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Value |
+| --- | --- |
+| Name and e-mail searches per staff member | 30 per 10 minutes (fixed in SQL) (`51-user-reads`) |
+| Fresh sign-in to change a role | `wallet.step_up_max_age`, default 10 min (`51-console-staff-list`) |
+
+- A role goes only to an active member, never to oneself. (`04-identity-roles`)
+- The last active admin cannot be revoked or banned away. (`04-identity-roles`, `61-sanction-admin-lock`)
+- No member role (student, teacher, staff) and no coordinate is shown. (`51-user-reads`, `StaffPage.test.tsx`)
 
 <!-- /hand:rules -->
 
@@ -43,7 +63,19 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Account state shown on these pages (set by moderation; a scheduled deletion does not change it):
+
+```mermaid
+stateDiagram-v2
+  [*] --> active
+  active --> suspended: suspend
+  suspended --> active: lift or expiry
+  active --> banned: ban
+  suspended --> banned: ban
+  banned --> active: ban lifted
+```
+
+A lift returns the account to what other live sanctions still impose (`56-sanctions-suspend`, `62-sanction-ban-lift`, `57-moderation-expiry`).
 
 <!-- /hand:states -->
 
@@ -59,6 +91,18 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `forbidden` | Not staff, or not the role needed (`46-console-staff`) |
+| `mfa_required` | No second factor on the session (`46-console-staff`) |
+| `reauth_required` | The single sign-on is too old (`51-console-staff-list`) |
+| `self_action_forbidden` | Changing one's own role (`04-identity-roles`) |
+| `target_not_active` | Granting a role to a suspended or banned member (`04-identity-roles`) |
+| `already_has_role` | The role is already held (`04-identity-roles`) |
+| `last_admin` | Removing the only active admin (`04-identity-roles`) |
+| `invalid_state` | Revoking a role the member does not hold (`04-identity-roles`) |
+| `rate_limited` | Too many searches (`51-user-reads`) |
+| `not_found`, `invalid_input` | Unknown member; bad query (`51-user-reads`) |
+| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text (`04-identity-roles`) |
 
 <!-- /hand:errors -->

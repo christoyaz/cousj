@@ -6,7 +6,7 @@
 -- B09 record). The Custom Access Token hook re-checks the stored identity on every token (C1 to C3).
 -- Fictitious data only: .test domains, fake tenant ids. Rolled back.
 begin;
-select plan(32);
+select plan(41);
 
 -- Independent of the live stack: the idp suite signs the same fictitious personas in on this database, so
 -- their accounts are removed first, inside this rolled-back transaction (B09 review of the local loop).
@@ -152,6 +152,37 @@ values ('b0900000-0000-4000-8000-000000000101', 'azure', 'https://login.microsof
 select ok(pg_temp.refused(pg_temp.buc(pg_temp.entra_user())), 'B9: an identity already linked to another account is refused (08 §5.6 relink)');
 delete from auth.users where id = 'b0900000-0000-4000-8000-000000000101';
 select is(pg_temp.buc(pg_temp.entra_user()), '{}'::jsonb, 'B9: allowed again once that account is gone');
+
+-- B8 (08 §13.3): the keyed hash of a banned identity, kept after its account is deleted. The bans below are
+-- rows only (admin_apply_sanction's own writes are pgTAP 60); the action id has no foreign key.
+select pg_temp.production_profile();
+-- No ban stands, so there is nothing to look up and no key is needed (the local stack has none).
+select is((select count(*) from vault.secrets where name = 'ban_hash_key') + (select count(*) from private.banned_subjects),
+  0::bigint, 'B8 setup: no ban_hash_key in Vault and no banned subject');
+select is(pg_temp.buc(pg_temp.entra_user()), '{}'::jsonb, 'B8: with no ban standing, sign-up needs no ban_hash_key');
+select vault.create_secret('fictitious-test-key-b40-b8', 'ban_hash_key', 'B8 pgTAP only; rolled back');
+insert into private.banned_subjects (subject_hash, action_id)
+values (private.subject_hash('33333333-3333-4333-8333-333333333333', '0e000000-0000-4000-8000-000000000015'), gen_random_uuid());
+select ok(pg_temp.refused(pg_temp.buc(pg_temp.entra_user())), 'T-HOOK-BUC-08: the subject of an active ban is refused');
+select ok(pg_temp.refused(pg_temp.buc(jsonb_set(pg_temp.entra_user(), '{user_metadata,custom_claims,oid}', '"0E000000-0000-4000-8000-000000000015"'))),
+  'B8: the same object id in upper case is the same subject');
+select is(pg_temp.buc(jsonb_set(pg_temp.entra_user(), '{user_metadata,custom_claims,oid}', '"0e000000-0000-4000-8000-000000000016"')), '{}'::jsonb,
+  'B8: another person is still allowed while a ban stands');
+-- A suspension kept after an account deletion (B43, row with an end date) refuses its identity exactly as a ban does, until the row goes.
+insert into private.banned_subjects (subject_hash, action_id, until)
+values (private.subject_hash('33333333-3333-4333-8333-333333333333', '0e000000-0000-4000-8000-000000000017'), gen_random_uuid(), now() + interval '3 days');
+select ok(pg_temp.refused(pg_temp.buc(jsonb_set(pg_temp.entra_user(), '{user_metadata,custom_claims,oid}', '"0e000000-0000-4000-8000-000000000017"'))),
+  'B43: the identity of a suspension kept after a deletion is refused until it ends');
+delete from private.banned_subjects where until is not null;
+select is(pg_temp.buc(jsonb_set(pg_temp.entra_user(), '{user_metadata,custom_claims,oid}', '"0e000000-0000-4000-8000-000000000017"')), '{}'::jsonb,
+  'B43: and allowed once that row is removed');
+-- A ban stands but the key is gone: nothing can be checked, so nobody new gets in.
+delete from vault.secrets where name = 'ban_hash_key';
+select ok(pg_temp.refused(pg_temp.buc(jsonb_set(pg_temp.entra_user(), '{user_metadata,custom_claims,oid}', '"0e000000-0000-4000-8000-000000000016"'))),
+  'B8: a ban without ban_hash_key refuses every sign-up (fails closed)');
+-- A lift deletes the row (admin_lift_sanction, pgTAP 62).
+delete from private.banned_subjects;
+select is(pg_temp.buc(pg_temp.entra_user()), '{}'::jsonb, 'B8: allowed again once the ban is lifted');
 
 -- T-HOOK-BUC-11: the nested shape a single custom_claims mapper would produce.
 select pg_temp.local_profile();

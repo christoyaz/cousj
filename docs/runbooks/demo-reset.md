@@ -1,5 +1,8 @@
 # Runbook: reset staging's demo data, `demo-reset.sh` (B23)
 
+- **On staging, set the staff password first** ("The staff password", below). A reset gives the two staff personas
+  their roles back, so do not run one there until the host's `demo-reset.sh` is the version that refuses without
+  `STAFF_PERSONA_PASSWORD`.
 - **Purpose:** put the fictitious demo dataset (design 02 §14: about 40 members, their trips, seats, chats, weekly
   series and reports, dated from that moment) on staging, replacing the members' data that is there. Every demo scene
   starts from it.
@@ -42,6 +45,33 @@ This keeps a request that was already on its way from writing a row for a member
 tables keep a member id with no foreign key). If they do not come back, the script says so and ends with an error:
 start them with `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml up -d --wait --no-recreate auth rest functions`, or run a deploy.
 
+## The staff password
+
+The demo data gives two personas a staff role in the console (`joseph.chahine`, admin; `lina.fares`, moderator),
+and every persona's password is public in the repository. So on staging these two accounts have a password of the
+host's own, `STAFF_PERSONA_PASSWORD` in `/opt/cousj/.env`:
+
+1. `sudo nano /opt/cousj/.env` and add, or fill, the line `STAFF_PERSONA_PASSWORD=` with a password you made for
+   this: 16 to 128 characters, letters, digits and `. _ ~ + = -` only. Keep it in the password manager.
+2. `sudo /opt/cousj/bin/demo-reset.sh` (or `... staff-password`, which changes the two passwords and nothing else).
+
+While the value is missing, is or holds the public password, or is shorter than 16 characters, `demo-reset.sh`
+refuses every mode and changes nothing, so it gives no staff role. A deploy goes on: its preflight warns when the value
+is empty, and refuses a value that is public or short.
+
+What the script does with it, on the realm that already exists (the import at start skips it): it disables the two
+accounts, restarts Keycloak (a sign-in in progress on staging has to start again; a password-change form opened with
+the public password ends), sets the password, removes any other sign-in method in the realm, ends their Keycloak
+sessions and enables them. If a step fails, the two accounts stay disabled: run it again. The member personas keep the
+public password.
+
+- **After the value is first set, run a full `reset`.** `staff-password` changes Keycloak only: a console session
+  opened earlier, and an authenticator enrolled for the console (both are the app's, not the realm's), stay until a
+  `reset` wipes them. So a full `reset` also means setting up the console's authenticator again.
+- **A new host, or a restore onto one,** imports the realm with the public password, and a restored database can hold
+  staff roles: run `demo-reset.sh staff-password` before the console is used (`backups.md`).
+- **Give no other persona a staff role on staging:** the other personas keep the public password.
+
 ## Steps
 
 1. Be on the host as an administrator, with a release deployed (`/opt/cousj/current` exists) whose files include
@@ -56,6 +86,30 @@ start them with `sudo docker compose --project-name cousj --env-file /opt/cousj/
 3. **Reset.** `sudo /opt/cousj/bin/demo-reset.sh` (the same as `... reset`). It prints `the demo data is loaded`,
    then `exports bucket emptied (n files)`.
 4. Sign in as a demo persona (password and list: `infra/keycloak/personas.example.md`) and open Home.
+
+## Before a live demo: what to redo after the reset
+
+The reset deletes every sign-in account, the staff's two-step factor included, so do all of this after it. Run the
+reset **10 to 15 minutes before the demo starts**, counted from when you start it: that leaves time for the list.
+**Start the demo 10 to 15 minutes after the reset**: earlier or later, DS-07 does not play as written. Karim's trip
+today leaves 8 minutes after the reset, so it will have left before DS-07; Start trip is still offered then (PR 756).
+
+1. **Console (Lina Fares):** open the console, sign in as her persona with the staff password, then **set up two-step again**: on "Set up your
+   authenticator" scan the new QR code with the authenticator app (delete the old entry first, so the wrong code is
+   not typed later) and enter the 6-digit code.
+2. **Phone (Maya Khoury):** if the app still shows someone signed in, sign out; then sign in, allow notifications and
+   open Home. The phone registers for notifications at that sign-in.
+3. **Emulator (Karim Haddad):** the same: sign out if needed, sign in and open Home.
+
+At DS-07, if the car reaches the campus before about 12 minutes after the departure (20 minutes after the reset), the
+app says "This is earlier than the trip could arrive. Confirm to record it anyway." and Karim confirms. "Absent" may
+already be open by then, the trip having left.
+
+The console warns after 13 idle minutes and signs out at 15, and DS-08 starts about 14 to 19 minutes after the reset:
+**click once on the console page just before the demo starts**. If the warning already shows, press its own button to
+stay signed in; other clicks do not count then.
+
+Not yet rehearsed on a host or a device.
 
 ## Verification
 
@@ -72,6 +126,12 @@ series make trips by the same job as production, and the holiday break of 24 Dec
 - `demo-reset runs on staging only`: the host's `APP_ENV` is not `staging`. Nothing was changed. Never edit it to get
   past this on a production host.
 - `a deploy is running`: wait for it; the script takes the deploy lock.
+- `STAFF_PERSONA_PASSWORD is ...`: see "The staff password". Nothing was changed.
+- A staff account refuses the right password: wrong tries, two in quick succession included, lock an account for a minute or
+  more, and anyone can try. Wait a few minutes.
+- `the staff accounts of Keycloak could not be prepared`: the line above says why. The database was not changed; run
+  it again. `the Keycloak admin sign-in failed` means the host's `KC_BOOTSTRAP_ADMIN_PASSWORD` is not the one the
+  admin account was made with, or that account is gone: tell the builder, and give no staff role meanwhile.
 - `the demo SQL could not be built`: the Node image is missing or cannot be pulled, or the release has no seed. Nothing
   was changed.
 - `demo wipe refused: app.env is ...`: the database itself does not say staging (`deploy.sh` sets it on every deploy).
@@ -86,11 +146,26 @@ series make trips by the same job as production, and the holiday break of 24 Dec
 - `interrupted: the outcome of a reset is unknown`: you pressed Ctrl-C (or the connection dropped) during the reset. The
   services were started again; the database may or may not have the new data. Run the reset again (safe to repeat).
 - `... did not come back`: see "Sign-in and the API stop" above. The data itself is as the log says.
-- The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is off. Until the
-  student's real notice is published and the flag is on, the demo drivers hold no live-location consent and live
-  sharing (DS-07) refuses; that is not a reset fault.
+- The live-location notice (`legal_documents`) is not in the seed. The migration `20261223137000_b45_demo_legal_texts`
+  publishes it, with the charter and the privacy notice, where the database says `app.env` is `staging`; the reset keeps
+  the texts and records the demo drivers' consent at the newest notice (`features.live_location` is on since
+  `20261222100000_b38a_live_switch_on`). Demo data loaded before the notice was published holds no such consent, so
+  publishing (DS-02) asks for it first and live sharing (DS-07) refuses until the reset is run again. A brand-new database has no `app.env` while its first
+  migrations run, so it gets no texts and no consent until a later migration publishes them
+  (`private.publish_demo_legal_texts()`); T0's past trip day then has no ended live session.
 
 ## Rollback
 
 There is none to run: a reset that fails with an error of SQL changes nothing in the database (the exports files are only emptied after the commit). After a reset that went through, the previous data is not kept
 by the script; the nightly backup (`cousj-backup`, 00:30 UTC) holds the day before (`backups.md`).
+
+## The DS-07 drive on the emulator
+
+`pnpm demo:drive` plays Karim's trip today, Kaslik exit to CST, into the running Android emulator (`adb emu geo
+fix`; `--serial` for another emulator, `--dry-run` to print the fixes). It parks the car at the pickup and waits: on
+the emulator, Start trip and board Maya, then, **once the departure time has passed**, press Enter (an arrival before
+it is refused, and the detected one is not sent again). It drives for 20 seconds (`--seconds`) and then creeps round
+the campus for 90 more, so the app can detect the arrival, which takes 30 to 45 seconds inside the campus circle.
+Until about 12 minutes after the departure the app then says "This is earlier than the trip could arrive. Confirm to
+record it anyway.": Karim taps to confirm. Later than that, the arrival is recorded by itself (with the `teleport`
+flag, a drive this short being faster than any car). Not yet run against an emulator.

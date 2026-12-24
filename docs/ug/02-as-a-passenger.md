@@ -1,6 +1,6 @@
 # 02 · As a passenger
 
-> Sources: 09 §9.2 (User guide, chapter 02); 03 (the request rules and the settings named below); 05 (M11, M17, M22, M23, M26, M27, M28, M29, M31); the app on `main` on Fri 18 Dec 2026. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 02); 03 (the request rules and the settings named below); 05 (M11, M17, M22, M23, M26, M27, M28, M29, M31); the app on `main` on Wed 23 Dec 2026. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), B109 (complete).
 
 CoUSJ looks like a taxi app but works as a carpool: you join a trip a driver already makes. Nobody is sent to fetch you. A trip always has one campus and one direction: **to** a campus or **from** it.
 
@@ -17,15 +17,23 @@ CoUSJ looks like a taxi app but works as a carpool: you join a trip a driver alr
 
 Your pickup (or drop-off) is a pin you place yourself on the map. Tap the map to move the pin; the plus and minus buttons zoom, so you never need to drag. The sheet below says where you are in one sentence ("near Kaslik, 22 minutes to the campus"). **Use my location** places the pin near you once; the app keeps only the pin you confirm, never your location history. If location is off you can still tap the map or pick a common spot. Choose a nearby corner or a landmark, not your front door: your driver and the people in the car see the exact point, but people searching see only an approximate area. Tap **Confirm this point**.
 
-> **Built on `main`:** the campus step, the pin page, the day and time fields, the search. **Not built yet:** the "Every week" switch on the search page (weekly bookings, B37), Saved rides (an extra, off), and some map camera helpers (the whole-route button).
+> **Built on `main`:** the campus step, the pin page, the day and time fields, the search. **Not built yet:** an "Every week" switch on the search page (weekly bookings, B37) and Saved rides (an extra, off).
+>
+> **Route estimates.** The road-routing server is in the project but not switched on yet. Until it is, driving times, detours and arrival estimates are straight-line approximations, and the line on the map does not follow the roads. Treat them as rough.
 
 ## 2.2 Read the results
 
-The results read "3 drivers going to CST" (or "leaving"). They come in the order the server ranks them: the shortest detour for the driver first, then the closest time. The app never re-orders them. Each card shows the driver, the pickup range, the promised arrival time (**Arrives by**) and the seats left. Tap a card to open the trip; tap the driver's row to see their person card.
+The results read "3 drivers going to CST" (or "leaving"). They come in the order the server ranks them: the shortest detour for the driver first, then the closest time. The app never re-orders them. Each card shows the driver, the pickup range, the promised arrival time (**Arrives by**) and the seats left. Tap a card to open the trip; tap the driver's row to see their person card. For a repeating trip, the driver's card on the trip page says which days it runs ("Drives this trip every Monday", or "Mon · Wed · Fri"), before you ask and after you are booked. The card opened from the trip day, a chat or a request does not show this line.
 
-If nothing matches, the page says so and names your window ("No driver matches yet for 07:30 – 08:30 to CST."). **Post my request** (so a driver can invite you) is part of passenger pins and invites (B32) and is **not built yet** on the results page.
+If nothing matches, the page says so and names your window ("No driver matches yet for 07:30 – 08:30 to CST.").
 
-A **✓ Verified** mark next to a name means that member has completed a ride (as passenger, or as a driver with a passenger on board). It stays for good and is not a USJ badge. A member without the mark shows nothing at all.
+### Post my request and invites
+
+At the bottom of the results, **Post my request** tells drivers what you need. The sheet shows your route and time, takes an optional **Note to drivers**, and **Post my request** sends it; the app answers "Request posted". A matching driver sees only your area, never your exact point, and can invite you. Your posted request is in **Requests**, under **Sent** ("Your ride request", "Waiting for invites"), where **Remove my request** takes it back. You can have only a limited number of open requests, and of posts per day.
+
+An invite shows in **Requests** and on **Home**. Open it to see your pickup time range and the arrival time, then **Accept** or **Decline**. If the trip changed since the invite was sent, the invite closes and the driver can invite you again.
+
+A **✓ Verified** mark next to a name means that member has completed a ride (as a passenger, or as a driver with a passenger on board) in which the passenger was boarded with the pickup code (chapter 04). It stays for good and is not a USJ badge. A member without the mark shows nothing at all.
 
 ## 2.3 Request a seat
 
@@ -42,20 +50,20 @@ Follow it in the **Requests** tab, under **Sent**. Each request is **Pending**, 
 ## 2.4 After the driver accepts
 
 - You are **booked**: the trip shows in **Trips** (Upcoming) as _Confirmed_ (the trip page says _You're booked_) and a **chat** with the driver opens (chapter 04).
-- If the driver changes the trip later, the row says _Changed · review_ and you are told, and the design lets you cancel for free after a driver's edit (see 2.6: that button is not built yet).
+- If the driver changes the trip later, you are told and the row says _Changed · review_. On the trip page, the change opens in a sheet ("Karim Haddad changed Monday's trip", with the actual name and day) that lists the net changes since you last kept your seat: choose **Keep my seat** or **Cancel for free**.
 - On the day, the trip page turns into the trip-day view (chapter 04).
 
 ## 2.5 Notifications
 
 Push notifications and the inbox (the bell on Home) tell you when a request is accepted, declined or expired, when a trip is edited or cancelled, when you have a new message, and the reminders one hour and 15 minutes before departure.
 
-> **Built on `main`:** the inbox, its texts, and the code that registers the phone for push. **Not seen:** a real push on a phone. The push test on our test server is a step for the project owner, so do not rely on push in this draft.
+> **Built on `main`:** the inbox, its texts, and the code that registers the phone for push once notifications are on. After you send a ride request or publish a trip, while notifications are off, the app asks you to turn them on (not again for a week after Not now, and no more once you have tapped Turn on); you can also use **Profile**, **Settings**, **Notifications** to open your phone's settings. **Not seen:** a real push on a phone, so do not rely on push in this draft.
 
 ## 2.6 Cancel
 
 - **Before you are accepted:** **Withdraw** in the Requests tab, or **Withdraw request** on the trip page.
-- **After you are accepted:** cancelling your seat is free until 2 hours before departure; later it is a late cancellation, the driver is told, and (only if the wallet is switched on, in TEST MODE) half the price goes to the driver. A cancellation that is not late costs you nothing.
+- **After you are accepted:** on the trip page tap **Cancel my seat**, read the sheet and confirm (or **Keep my seat**). Less than 2 hours before departure it counts as a late cancellation and the sheet says so before you confirm; after a change by the driver that you have not yet kept, it is free. The driver is told. No money is involved while the wallet is off.
 
-> **Not built yet:** the **Cancel my seat** button on the booked passenger's trip page. The server call exists (`cancel_booking`) and the rules above are the design's (03, BK-9); there is no button for it in the app on `main` today. This section is completed when it lands.
+> **Built on `main`:** withdrawing, cancelling a seat, and keeping or cancelling after a driver's change.
 
 Next: [03 · As a driver](03-as-a-driver.md), or [04 · On the trip day](04-on-the-trip-day.md).

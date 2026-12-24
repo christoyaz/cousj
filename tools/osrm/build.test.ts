@@ -114,6 +114,7 @@ interface Service {
   ports?: unknown[];
   command: string[];
   volumes: unknown[];
+  mem_limit?: string;
   environment?: Record<string, string>;
 }
 const services = (file: string): Record<string, Service> =>
@@ -134,6 +135,11 @@ describe.each([
     },
   ],
 ])('the service of %s', (file, volume) => {
+  it('has a memory limit: the host has no swap', () => {
+    // Under design 04 §3.1's budget, and tighter since 24 Dec; the dev stack has none, so only the host file is held to it.
+    if (file.endsWith('cousj.yml')) expect(services(file)['osrm']?.mem_limit).toBe('512m');
+  });
+
   it('serves the current graph privately, quietly, from the locked image', () => {
     const osrm = services(file)['osrm'];
     expect(osrm?.image).toBe(OSRM_IMAGE);

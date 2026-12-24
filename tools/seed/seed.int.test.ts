@@ -18,12 +18,13 @@ const LEA = '5b000000-0000-4000-8000-000000000009';
 const RAMI = '5b000000-0000-4000-8000-000000000018';
 const FIND01_DRIVER = '5b000000-0000-4000-8000-000000000016';
 const TODAY = 'd2300000-0000-4000-8000-000000000003';
+const T0 = 'd2300000-0000-4000-8000-000000000014';
 const T1 = 'a2800000-0000-4000-8000-000000000001';
 const MAYA_RIDE = 'd2300000-0000-4000-8000-000000000016';
 const CSH_TRIP = 'd2300000-0000-4000-8000-000000000006';
 
 /**
- * Whether today's trip, Karim's, leaves on a Monday in Beirut. It departs a few minutes after the reset (220 s), so
+ * Whether today's trip, Karim's, leaves on a Monday in Beirut. It departs a few minutes after the reset (480 s), so
  * for a reset in the last minutes of a Sunday or a Monday it is already on the next day: the weekday is that of the
  * trip's own departure, never of the reset instant.
  */
@@ -104,13 +105,14 @@ const seriesAccounts = (
  * Runs the seed on an emptied database inside a rolled-back transaction, then `query` (one JSON value). The
  * requests, seats and trips go first: a database that already holds a demo seed (`pnpm demo:reset`) cannot lose a driver.
  */
-function seeded(query: string, now: Date = new Date()): unknown {
-  // Dated per call: today's trip departs 220 s after the reset, so a reset instant fixed at load would be stale.
+function seeded(query: string, now: Date = new Date(), before = ''): unknown {
+  // Dated per call: today's trip departs 480 s after the reset, so a reset instant fixed at load would be stale.
   const out = psql(`begin;
 delete from public.ride_requests;
 delete from public.bookings;
 delete from public.trips;
 delete from auth.users;
+${before}
 ${demoSql(now)}
 ${query};
 rollback;
@@ -288,12 +290,12 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     );
   });
 
-  it('seeds the rides: 13 seats (7 upcoming, 6 completed), 6 pending requests, one chat per seat', () => {
+  it('seeds the rides: 13 seats (7 upcoming, 6 completed), 12 pending requests, one chat per seat', () => {
     expect(
       seeded(`select json_build_object(
         'confirmed', (select count(*) from public.bookings where status = 'confirmed'),
         'completed', (select count(*) from public.bookings where status = 'completed'),
-        'pending', (select count(*) from public.ride_requests where status = 'pending'),
+        'pending', (select count(*) from public.ride_requests where status = 'pending' and kind = 'request'),
         'accepted', (select count(*) from public.ride_requests where status = 'accepted' and booking_id is not null),
         'chats', (select count(*) from public.conversations),
         'quiet', (select count(*) from public.conversations as c join public.bookings as b on b.id = c.booking_id
@@ -307,7 +309,7 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     ).toEqual({
       confirmed: 7,
       completed: 6,
-      pending: 6,
+      pending: 12,
       accepted: 17, // the 13 seats, the 2 absent passengers of IE2 and the 2 late cancellations of IE3
       chats: 17,
       quiet: 0,
@@ -318,8 +320,99 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     });
   });
 
+  it('seeds the pins and the invites: 8 pins over 3 campuses or more, 4 invites on open pins, none near a scene', () => {
+    expect(
+      seeded(`select json_build_object(
+        'pins', (select json_object_agg(status, n) from (select status, count(*) as n from public.passenger_requests
+                  group by status) as x),
+        'campuses', (select count(distinct campus_id) >= 3 from public.passenger_requests),
+        'invites', (select count(*) from public.ride_requests as r join public.passenger_requests as p
+                      on p.id = r.passenger_request_id and p.passenger_id = r.passenger_id and p.status = 'open'
+                    where r.kind = 'invite' and r.status = 'pending' and r.expires_at > now()),
+        'on_karims', (select count(*) from public.ride_requests where kind = 'invite' and driver_id = '${KARIM}'),
+        'to_maya', (select count(*) from public.ride_requests where kind = 'invite' and passenger_id = '${MAYA}'))`),
+    ).toEqual({
+      pins: { open: 6, matched: 1, expired: 1 },
+      campuses: true,
+      invites: 4,
+      on_karims: 0,
+      to_maya: 0,
+    });
+  });
+
+  it('seeds T0’s trip day: the driver’s start, one ended live session and the geofence arrival', () => {
+    expect(
+      seeded(`select json_build_object(
+        'trip', (select json_build_object('started', t.driver_started_at is not null, 'arrived', t.arrived_at is not null,
+                   'source', t.arrival_source, 'status', t.status) from public.trips as t where t.id = '${T0}'),
+        'sessions', (select count(*) from public.live_sessions),
+        'ended', (select count(*) from public.live_sessions where trip_id = '${T0}' and end_reason = 'campus_reached'
+                  and ended_at is not null and started_at < ended_at),
+        'arrivals', (select count(*) from public.arrival_events where trip_id = '${T0}' and booking_id is null
+                     and kind = 'arrived' and source = 'geofence'))`),
+    ).toEqual({
+      trip: { started: true, arrived: true, source: 'geofence', status: 'completed' },
+      sessions: 1,
+      ended: 1,
+      arrivals: 1,
+    });
+  });
+
+  it('leaves T0 as the RPCs would: started once, on time, a row per seat, the session’s own expiry', () => {
+    expect(
+      seeded(`select json_build_object(
+        'trip', (select json_build_object('one_start', t.driver_started_at = t.started_at, 'late', t.late_status,
+                   'late_by_s', t.late_by_s, 'boarded_first', t.boarding_at < t.driver_started_at,
+                   'completed_after', t.completed_at > t.arrived_at) from public.trips as t where t.id = '${T0}'),
+        'events', (select json_build_object('rows', count(*), 'events', count(distinct client_event_id),
+                     'dwell', bool_and(evidence ? 'dwell_s'),
+                     'trip_late_by_s', max(late_by_s) filter (where booking_id is null),
+                     'seat_late_by_s', count(late_by_s) filter (where booking_id is not null))
+                   from public.arrival_events where trip_id = '${T0}'),
+        'expiry', (select s.expires_at = least(t.latest_arrival_at + interval '30 minutes', s.started_at + interval '2 hours')
+                   from public.live_sessions as s join public.trips as t on t.id = s.trip_id where t.id = '${T0}'))`),
+    ).toEqual({
+      trip: {
+        one_start: true,
+        late: 'on_time',
+        late_by_s: 0,
+        boarded_first: true,
+        completed_after: true,
+      },
+      events: { rows: 3, events: 1, dwell: true, trip_late_by_s: 0, seat_late_by_s: 0 },
+      expiry: true,
+    });
+  });
+
+  it('loads where no live-location notice is published, without the live session', () => {
+    expect(
+      seeded(
+        `select json_build_object('sessions', (select count(*) from public.live_sessions),
+        'trips', (select count(*) > 20 from public.trips))`,
+        new Date(),
+        `delete from public.legal_documents where kind = 'live_location_notice';`,
+      ),
+    ).toEqual({ sessions: 0, trips: true });
+  });
+
+  it('writes an inbox row for each seeded seat and invite, a few unread, none new and unread for Karim or Maya', () => {
+    expect(
+      seeded(`select json_build_object(
+        'accepted', (select count(*) from public.notifications as n join public.bookings as b
+                       on n.dedupe_key = 'seed:request.accepted:' || b.id),
+        'seats', (select count(*) from public.bookings where ride_request_id in
+                   (select id from public.ride_requests where kind = 'request' and status = 'accepted')),
+        'invited', (select count(*) from public.notifications where type = 'invite.created'),
+        'unread_seeded', (select count(*) from public.notifications where dedupe_key like 'seed:%' and read_at is null),
+        'unread_demo', (select count(*) from public.notifications where dedupe_key like 'seed:%' and read_at is null
+                        and user_id in ('${KARIM}', '${MAYA}')),
+        'pushes', (select count(*) from private.notification_outbox as o join public.notifications as n
+                     on n.id = o.notification_id where n.dedupe_key like 'seed:%'))`),
+    ).toEqual({ accepted: 17, seats: 17, invited: 4, unread_seeded: 4, unread_demo: 0, pushes: 0 });
+  });
+
   it('DS-02 and DS-03: the demo profile, no upcoming Monday trip for Karim but today’s on a Monday, no completed drive for the find-01 driver', () => {
-    // Today's trip departs 220 s after the reset and is Karim's: on a Monday (Beirut) it is the one Monday trip he
+    // Today's trip departs 480 s after the reset and is Karim's: on a Monday (Beirut) it is the one Monday trip he
     // holds, and nothing else of his is on a Monday (T1 and T2 skip Mondays, his series run Tuesday to Friday).
     const now = new Date();
     const monday = todayLeavesOnMonday(now);
@@ -415,7 +508,7 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
       const date = new Date(day).toISOString().slice(0, 10);
       for (const hour of ['04:00', '19:00', '21:58']) {
         // 06:00, 21:00 and 23:58 in Beirut (UTC+2 in winter): before and after the 07:25 commutes, and in the last
-        // minutes of the day, when today's trip (220 s after the reset) already leaves on the next day.
+        // minutes of the day, when today's trip (480 s after the reset) already leaves on the next day.
         const now = new Date(Math.max(Date.parse(`${date}T${hour}:00Z`), Date.now()));
         for (const problem of seriesProblems(now))
           failures.push(`${now.toISOString()}: ${problem}`);
@@ -567,6 +660,46 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
       karim_marks: 0, // Léa's no-show of IE2 is on his trip but hers, and none of the new marks is his
       seats_ok: true,
       invariants: 0,
+    });
+  });
+
+  it('B46: the Overview shows the seed’s known report and contest counts, per campus too (06 §9.2)', () => {
+    const session = '5e550000-0000-4000-8000-000000000001';
+    // Lina, the seeded moderator, with a second factor and a sign-in made now (private.require_staff).
+    const out = seeded(`insert into private.session_sso (session_id, user_id, sso_at)
+select '${session}', user_id, now() from public.user_roles where role = 'moderator';
+insert into auth.sessions (id, user_id) select '${session}', user_id from public.user_roles where role = 'moderator';
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select gen_random_uuid(), user_id, 'overview check', 'totp', 'verified', now(), now() from public.user_roles where role = 'moderator';
+select set_config('request.jwt.claims', json_build_object('sub', user_id, 'role', 'authenticated', 'aal', 'aal2',
+  'session_id', '${session}')::text, true) from public.user_roles where role = 'moderator';
+set local role authenticated;
+with every as (select public.admin_overview() as dto),
+one as (select c.code, public.admin_overview(c.id) as dto from public.campuses as c where c.active)
+select json_build_object(
+  'reports', (select (dto -> 'reports') - 'oldest_open_at' from every),
+  'contests', (select dto -> 'contests' from every),
+  'reports_by_campus', (select json_object_agg(code, dto -> 'reports' -> 'queue_total') from one
+                        where dto -> 'reports' ->> 'queue_total' <> '0'),
+  'contests_by_campus', (select json_object_agg(code, dto -> 'contests' -> 'open') from one
+                         where dto -> 'contests' ->> 'open' <> '0'),
+  'campuses', (select jsonb_array_length(dto -> 'campuses') from every),
+  'rows_differing', (select count(*) from one
+                     where jsonb_array_length(one.dto -> 'campuses') <> 1 or one.dto -> 'campuses' -> 0 ->> 'code' <> one.code
+                       or not (select dto -> 'campuses' from every) @> (one.dto -> 'campuses')))`);
+    expect(out).toEqual({
+      reports: {
+        open_unassigned: 1,
+        assigned_to_me: 2,
+        escalated: 0,
+        queue_total: 3,
+        overdue: 0,
+      },
+      contests: { open: 1, overdue: 0 },
+      reports_by_campus: { CFDSS: 1, CIS: 1, CST: 1 },
+      contests_by_campus: { CFDSS: 1 },
+      campuses: 9,
+      rows_differing: 0,
     });
   });
 });

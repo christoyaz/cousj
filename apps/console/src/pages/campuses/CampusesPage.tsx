@@ -1,14 +1,17 @@
 // C07 Campuses, list view (design 06 §9.7): every row of admin_list_campuses(), closed ones included, in the
 // server's order (sort, then code): code, names, open or closed, trips in the next 7 days, active series, open
 // passenger pins, open gates, and whether the area is an outline or a fallback circle. Counts only, never a member or
-// a pin (R-8). The page is read-only for every staff role until the edit form joins it; the server's `require_staff`
+// a pin (R-8). Each code opens the campus's page; admins also get "Add campus". The server's `require_staff`
 // decides who may read.
 import { adminListCampuses, type CampusRow } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
+import { useStaff } from '../../auth/useStaff';
+import { buttonVariants } from '../../components/ui/Button';
 import { ErrorMessage } from '../../components/ErrorMessage';
 
 const COLUMNS = ['code', 'campus', 'state', 'trips', 'series', 'pins', 'gates', 'area'] as const;
@@ -16,6 +19,7 @@ const COLUMNS = ['code', 'campus', 'state', 'trips', 'series', 'pins', 'gates', 
 export function CampusesPage() {
   const { t } = useTranslation();
   const client = useConsoleClient();
+  const staff = useStaff();
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   const query = useQuery({
     queryKey: ['campuses'],
@@ -24,9 +28,7 @@ export function CampusesPage() {
 
   let body;
   if (query.data === undefined && query.isError) {
-    const code =
-      'code' in query.error && typeof query.error.code === 'string' ? query.error.code : 'unknown';
-    body = <ErrorMessage code={code} reference={reference} />;
+    body = <ErrorMessage code={errorCode(query.error)} reference={reference} />;
   } else if (query.data === undefined) {
     body = <p role="status">{t('console.campuses.loading')}</p>;
   } else if (query.data.length === 0) {
@@ -37,10 +39,22 @@ export function CampusesPage() {
   return (
     <div className="grid gap-6">
       <h1 className="text-2xl font-semibold">{t('console.campuses.title')}</h1>
+      {staff?.admin === true ? (
+        <Link to="/campuses/new" className={`${buttonVariants()} justify-self-start`}>
+          {t('console.campuses.add')}
+        </Link>
+      ) : null}
+      {/* A failed re-read is said above the list already read (07 §5.11). */}
+      {query.isError && query.data !== undefined ? (
+        <ErrorMessage code={errorCode(query.error)} reference={reference} />
+      ) : null}
       {body}
     </div>
   );
 }
+
+const errorCode = (error: Error): string =>
+  'code' in error && typeof error.code === 'string' ? error.code : 'unknown';
 
 function CampusTable({ campuses }: { campuses: CampusRow[] }) {
   const { t } = useTranslation();
@@ -61,7 +75,12 @@ function CampusTable({ campuses }: { campuses: CampusRow[] }) {
           {campuses.map((campus) => (
             <tr key={campus.id} className="border-b border-border align-top">
               <th scope="row" className="p-2 text-start font-medium">
-                {campus.code}
+                <Link
+                  to={`/campuses/${campus.id}`}
+                  className="inline-flex min-h-12 items-center underline"
+                >
+                  {campus.code}
+                </Link>
               </th>
               <td className="p-2">
                 <span className="block font-medium">{campus.short_name}</span>

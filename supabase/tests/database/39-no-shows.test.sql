@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(113);
+select plan(115);
 set local search_path = "$user", public, extensions;
 
 -- T1, its stops, bookings and request, moved so that T1 departs at p_dep (as the owner).
@@ -114,13 +114,16 @@ select matches(pg_temp.run_as('U-DRV', $$select public.mark_absent('a3300000-000
 select is((pg_temp.detail_as('U-DRV', $$select public.mark_absent('a3300000-0000-4000-8000-000000000001',
     'c3000000-0000-4000-8000-000000000001')$$) ->> 'opens_at')::timestamptz,
   (pg_temp.t1()).departure_at + interval '16 minutes', 'its detail.opens_at is the pickup + 5 min');
-select pg_temp.move_t1(now() - interval '20 minutes');
+select pg_temp.move_t1(now() - interval '15 minutes 59 seconds');
+select matches(pg_temp.run_as('U-DRV', $$select public.mark_absent('a3300000-0000-4000-8000-000000000001',
+    'c3000000-0000-4000-8000-000000000001')$$), '^PT409:too_early$', 'RU-ABS: at pickup + 4 min 59 s: too_early');
+select pg_temp.move_t1(now() - interval '16 minutes');
 select matches(pg_temp.run_as('U-ACC', $$select public.mark_absent('a3300000-0000-4000-8000-000000000001',
     'c3000000-0000-4000-8000-000000000001')$$), '^PT404:not_found$', 'the passenger cannot mark it');
 select matches(pg_temp.run_as('U-CXL', $$select public.mark_absent('a3300000-0000-4000-8000-000000000001',
     'c3000000-0000-4000-8000-000000000001')$$), '^PT404:not_found$', 'nor a co-passenger');
 select is(pg_temp.run_as('U-DRV', $$select public.mark_absent('a3300000-0000-4000-8000-000000000001',
-    'c3000000-0000-4000-8000-000000000001')$$), 'ok', 'the driver marks B1 absent');
+    'c3000000-0000-4000-8000-000000000001')$$), 'ok', 'RU-ABS: at pickup + 5 min 00 s the driver marks B1 absent');
 select is((pg_temp.b1()).status::text, 'no_show', 'BK-7: B1 is a no-show');
 select is((pg_temp.b1()).absent_marked_at, now(), 'absent_marked_at is the tap');
 select is((pg_temp.t1()).status::text, 'in_progress', 'the clock advanced T1 first (TR-3)');
@@ -165,14 +168,25 @@ select is(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-0000-40
     'passenger_no_show', 'i_was_there', null, 'c4000000-0000-4000-8000-0000000000f1')$$), 'PT429:rate_limited',
   'a contest past limits.contests_per_week: rate_limited');
 rollback to savepoint contest_cap;
+-- RU-CON (09 §4.7): 24 h from the mark. One second past is too late; a minute before the end is not.
+update public.reliability_events set contest_until = now() - interval '1 second'
+where booking_id = 'a3300000-0000-4000-8000-000000000001';
+select matches(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
+    'passenger_no_show', 'i_was_there', null, 'c4000000-0000-4000-8000-000000000009')$$), '^PT409:too_late$',
+  'RU-CON: 24 h 00 min 01 s after the mark: too_late');
+update public.reliability_events set contest_until = now() + interval '1 minute'
+where booking_id = 'a3300000-0000-4000-8000-000000000001';
 select is(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
     'passenger_no_show', 'i_was_there', 'I waited at the roundabout.', 'c4000000-0000-4000-8000-000000000001')$$),
-  'ok', 'U-ACC contests inside the window');
+  'ok', 'RU-CON: 23 h 59 min after the mark, U-ACC contests');
 select is((select count(*)::int from public.disputes where booking_id = 'a3300000-0000-4000-8000-000000000001'
     and status = 'open' and subject = 'passenger_no_show' and opened_by = pg_temp.uid('U-ACC')
     and opened_role = 'passenger' and against_user_id = pg_temp.uid('U-DRV') and reason_code = 'i_was_there'
     and reliability_event_id = (pg_temp.re1('passenger')).id
     and window_ends_at = (pg_temp.re1('passenger')).contest_until), 1, 'one open dispute, as 02 §6.8.2 lays it out');
+-- The window as the mark gave it, for the steps below.
+update public.reliability_events set contest_until = now() + interval '24 hours'
+where booking_id = 'a3300000-0000-4000-8000-000000000001';
 select is((pg_temp.b1()).status::text, 'disputed', 'BK-12: B1 is disputed');
 select is((pg_temp.b1()).status_before_dispute::text, 'no_show', 'from no_show');
 select is((pg_temp.re1('passenger')).status::text, 'disputed', 'the mark is frozen');

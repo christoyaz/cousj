@@ -62,6 +62,15 @@ export type SanctionLifted = z.infer<typeof lifted>;
 export const SANCTION_ACTIONS = ['warn', 'suspend_7d', 'suspend_30d'] as const;
 /** A step of the ladder, or `ban`: an admin's step with its own button and typed confirmation. */
 export type SanctionAction = (typeof SANCTION_ACTIONS)[number] | 'ban';
+/** The categories a suspended or banned member is shown (02 §6.7.3, S0-82); a warning has none. */
+export const SANCTION_REASON_CODES = [
+  'unsafe_driving',
+  'harassment',
+  'false_information',
+  'repeated_no_shows',
+  'other',
+] as const;
+export type SanctionReasonCode = (typeof SANCTION_REASON_CODES)[number];
 
 function parser<T>(schema: z.ZodType<T>) {
   return (answer: unknown): T | null => {

@@ -13,13 +13,16 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { settingsFor } from '../tiles/build.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
 // Every test of this file starts shell scripts (deploy.sh mapdata), so each gets 30 s, not Vitest's 5 s: CI's unit job failed on
@@ -194,9 +197,14 @@ describe('deploy.sh mapdata: a good tiles set', () => {
     // Caddy runs as another user: files are world-readable, folders world-traversable, nothing is writable by others.
     expect(statSync(join(h.tiles, `lebanon-${DATE}.pmtiles`)).mode & 0o777).toBe(0o644);
     expect(statSync(join(h.tiles, 'fonts')).mode & 0o777).toBe(0o755);
-    // The app reads the new file only once map.tiles_url names it (the settings are the console's to change).
-    expect(out).toContain(
-      `pmtiles://https://tiles.cousj-staging.duckdns.org/lebanon-${DATE}.pmtiles`,
+    // The app draws a map only once all three addresses are set (the settings are the console's to change), so the
+    // script prints each one, as tools/tiles/build.ts writes them.
+    const settings = settingsFor('https://tiles.cousj-staging.duckdns.org', DATE);
+    for (const key of ['map.tiles_url', 'map.glyphs_url', 'map.sprite_url'])
+      expect(out).toMatch(new RegExp(`${key} = ${String(settings[key]).replaceAll('.', '\\.')}\n`));
+    // The tiles address ends the log: map-data.yml's summary points the operator at the log's end for it.
+    expect(out.trimEnd().split('\n').at(-1)).toContain(
+      `map.tiles_url = ${String(settings['map.tiles_url'])}`,
     );
     expect(out).not.toContain(SECRET);
     expect(readFileSync(join(h.root, 'mapdata.log'), 'utf8')).toMatch(
@@ -594,5 +602,288 @@ describe('deploy.sh mapdata: the lists match the tiles build, and the script sta
     expect(body.length).toBeGreaterThan(500);
     expect(body).not.toMatch(/\b(curl|wget|ssh|scp|docker|oras|crane)\b/);
     expect(body).not.toMatch(/TOKEN|PASSWORD|SECRET/);
+  });
+});
+
+// `deploy.sh mapdata graph <yyyymmdd> <sha256>` (B15; design 01 §9.1): the OSRM graph, built off the host, reaches it
+// the same way. Same guards as the tiles; then the routing service starts on it, or the previous graph stays.
+const GRAPH_FILES = [
+  'cell_metrics',
+  'cells',
+  'cnbg',
+  'cnbg_to_ebg',
+  'datasource_names',
+  'ebg',
+  'ebg_nodes',
+  'edges',
+  'enw',
+  'fileIndex',
+  'geometry',
+  'icd',
+  'maneuver_overrides',
+  'mldgr',
+  'names',
+  'nbg_nodes',
+  'partition',
+  'properties',
+  'ramIndex',
+  'restrictions',
+  'timestamp',
+  'tld',
+  'tls',
+  'turn_duration_penalties',
+  'turn_penalties_index',
+  'turn_weight_penalties',
+].map((ext) => `lebanon.osrm.${ext}`);
+
+const graph = (date: string, tag = 'g'): Entry[] => [
+  ...GRAPH_FILES.map((name) => ({ name, body: `${tag}:${name}` })),
+  { name: 'dataset.txt', body: `${date}\n` },
+];
+const askGraph = (date: string, archive: Buffer): string =>
+  `mapdata graph ${date} ${sha256(archive)}`;
+
+/** A host with a deployed release; docker succeeds, answers the route check, and logs the profile and stdin. */
+function routingHost(
+  routeAnswer = '{"code":"Ok"}',
+): Host & { log: () => string; stub: (answer: string, failOn?: string) => void } {
+  const h = host();
+  const release = join(h.root, 'releases', 'abc');
+  mkdirSync(join(release, 'infra/compose'), { recursive: true });
+  writeFileSync(join(release, 'infra/compose/docker-compose.cousj.yml'), 'services:\n  osrm:\n');
+  symlinkSync(release, join(h.root, 'current'));
+  writeFileSync(
+    join(h.root, '.env'),
+    `${readFileSync(join(h.root, '.env'), 'utf8')}COMPOSE_PROFILES=core,edge\n`,
+  );
+  const stub = (answer: string, failOn = 'nothing-fails'): void => {
+    writeFileSync(
+      join(h.root, 'stubs', 'docker'),
+      `#!/usr/bin/env bash
+echo "docker profiles=\${COMPOSE_PROFILES:-} url=\${OSRM_URL:-} $*" >> "${h.root}/docker.log"
+case "$*" in
+  *"${failOn}"*) exit 1 ;;
+  *"exec -T osrm"*) echo '${answer}' ;;
+  *psql*) cat >> "${h.root}/docker.log" ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+  };
+  stub(routeAnswer);
+  return { ...h, stub, log: () => readFileSync(join(h.root, 'docker.log'), 'utf8') };
+}
+
+describe('deploy.sh mapdata graph', () => {
+  const send = (h: Host, date: string, entries = graph(date)) => {
+    const archive = tar(entries);
+    return h.run(askGraph(date, archive), archive);
+  };
+  const current = (h: Host): string => readlinkSync(join(h.data, 'osrm', 'current'));
+
+  it('installs the graph, starts routing on it, checks a route and records the dataset', () => {
+    const h = routingHost();
+    const { status, out } = send(h, '20261222');
+    expect(out).toContain('graph 20261222 installed');
+    expect(status).toBe(0);
+    expect(current(h)).toBe('20261222');
+    expect(readFileSync(join(h.data, 'osrm/current/lebanon.osrm.mldgr'), 'utf8')).toBe(
+      'g:lebanon.osrm.mldgr',
+    );
+    expect(statSync(join(h.data, 'osrm/20261222')).mode & 0o777).toBe(0o755);
+    const log = h.log();
+    expect(log).toMatch(
+      /profiles=core,edge,routing url=http:\/\/osrm:5000 .*up -d --wait --force-recreate --no-deps osrm/,
+    );
+    expect(log).toMatch(/up -d --wait --no-deps functions/);
+    expect(log).toContain('route.osrm_dataset_version');
+    // 08 §13.4: the change is audited like a console save, the date in ISO form (8 digits read as a phone).
+    expect(log).toContain('-v date=20261222 -v iso=2026-12-22');
+    expect(log).toContain("private.audit(null, 'settings.update', 'setting', key,");
+    expect(log).toContain('version = s.version + 1');
+    // An old value the audit check refuses (saved by hand in the console) is logged as withheld.
+    expect(log).toContain("case when private.diff_ok(to_jsonb(was)) then was else 'withheld' end");
+    expect(readFileSync(join(h.root, 'mapdata.log'), 'utf8')).toMatch(
+      / graph 20261222 [0-9a-f]{64} \d+\n$/,
+    );
+    expect(out).not.toContain(SECRET);
+  });
+
+  it('keeps the current and the previous graph only', () => {
+    const h = routingHost();
+    for (const date of ['20261022', '20261122', '20261222']) expect(send(h, date).status).toBe(0);
+    expect(readdirSync(join(h.data, 'osrm')).sort()).toEqual(['20261122', '20261222', 'current']);
+  });
+
+  it('puts the previous graph back when no route comes from the new one', () => {
+    const h = routingHost();
+    expect(send(h, '20261122').status).toBe(0);
+    writeFileSync(
+      join(h.root, 'stubs', 'docker'),
+      readFileSync(join(h.root, 'stubs', 'docker'), 'utf8').replace(
+        '"code":"Ok"',
+        '"code":"NoRoute"',
+      ),
+    );
+    const { status, out } = send(h, '20261222');
+    expect(status).toBe(1);
+    expect(out).toContain('previous graph');
+    expect(current(h)).toBe('20261122');
+    expect(existsSync(join(h.data, 'osrm/20261222'))).toBe(false);
+    expect(readFileSync(join(h.root, 'mapdata.log'), 'utf8')).not.toContain('20261222');
+  });
+
+  it('leaves routing off when the very first graph gives no route', () => {
+    const h = routingHost('{"code":"NoRoute"}');
+    expect(send(h, '20261222').status).toBe(1);
+    expect(existsSync(join(h.data, 'osrm/current'))).toBe(false);
+    expect(h.log()).toMatch(/--profile routing rm -sf osrm/);
+  });
+
+  it.each([
+    ['a missing file', graph('20261222').slice(1), /incomplete/],
+    [
+      'a stray file',
+      [...graph('20261222'), { name: 'lebanon.osm.pbf', body: 'x' }],
+      /not a name of a graph/,
+    ],
+    [
+      'a link',
+      [
+        ...graph('20261222').slice(1),
+        { name: GRAPH_FILES[0] ?? '', type: '2', link: '/etc/shadow' },
+      ],
+      /not a plain file/,
+    ],
+    ['another date inside', graph('20261221'), /dataset\.txt/],
+  ])('refuses %s before anything changes', (_, entries, message) => {
+    const h = routingHost();
+    const { status, out } = send(h, '20261222', entries);
+    expect(status).toBe(1);
+    expect(out).toMatch(message);
+    expect(existsSync(join(h.data, 'osrm/current'))).toBe(false);
+    expect(existsSync(join(h.root, 'docker.log'))).toBe(false);
+  });
+
+  it('refuses a release with no routing service, before anything changes', () => {
+    const h = routingHost();
+    writeFileSync(
+      join(h.root, 'releases/abc/infra/compose/docker-compose.cousj.yml'),
+      'services:\n',
+    );
+    const { status, out } = send(h, '20261222');
+    expect(status).toBe(1);
+    expect(out).toContain('no routing service');
+    expect(existsSync(join(h.data, 'osrm'))).toBe(false);
+  });
+
+  it('keeps the older graph when the current date is sent again', () => {
+    const h = routingHost();
+    for (const date of ['20261122', '20261222', '20261222']) expect(send(h, date).status).toBe(0);
+    expect(readdirSync(join(h.data, 'osrm')).sort()).toEqual(['20261122', '20261222', 'current']);
+  });
+
+  it.each(['no-deps functions', 'psql'])(
+    'puts the previous graph back when the step "%s" fails',
+    (step) => {
+      const h = routingHost();
+      expect(send(h, '20261122').status).toBe(0);
+      h.stub('{"code":"Ok"}', step);
+      const { status, out } = send(h, '20261222');
+      expect(status).toBe(1);
+      expect(out).toContain('previous graph was put back');
+      expect(current(h)).toBe('20261122');
+      expect(existsSync(join(h.data, 'osrm/20261222'))).toBe(false);
+    },
+  );
+
+  it('goes back to the last recorded graph after a run that died with a new one linked', () => {
+    const h = routingHost();
+    expect(send(h, '20261122').status).toBe(0);
+    // What a run killed between the link and the route check leaves behind.
+    mkdirSync(join(h.data, 'osrm/20261222'));
+    for (const { name, body } of graph('20261222'))
+      writeFileSync(join(h.data, 'osrm/20261222', name), body ?? '');
+    rmSync(join(h.data, 'osrm/current'));
+    symlinkSync('20261222', join(h.data, 'osrm/current'));
+    h.stub('{"code":"NoRoute"}');
+    const { status, out } = send(h, '20261222');
+    expect(status).toBe(1);
+    expect(out).toContain('previous graph was put back');
+    expect(current(h)).toBe('20261122');
+    expect(existsSync(join(h.data, 'osrm/20261222'))).toBe(false);
+  });
+
+  it('leaves a recorded graph serving when sending it again fails', () => {
+    const h = routingHost();
+    expect(send(h, '20261222').status).toBe(0);
+    h.stub('{"code":"Ok"}', 'no-deps functions');
+    const { status, out } = send(h, '20261222');
+    expect(status).toBe(1);
+    expect(out).toContain('stays');
+    expect(current(h)).toBe('20261222');
+    expect(existsSync(join(h.data, 'osrm/20261222/dataset.txt'))).toBe(true);
+  });
+
+  it('refuses a wrong digest, too large a stream and a member twice', () => {
+    const h = routingHost();
+    const archive = tar(graph('20261222'));
+    const wrong = h.run(`mapdata graph 20261222 ${'a'.repeat(64)}`, archive);
+    expect(wrong.out).toContain('digest');
+    const large = h.run(askGraph('20261222', archive), archive, { COUSJ_GRAPH_MAX_BYTES: '100' });
+    expect(large.out).toContain('larger than');
+    const twice = send(h, '20261222', [...graph('20261222'), { name: 'dataset.txt', body: 'x' }]);
+    expect(twice.out).toContain('twice');
+    expect([wrong.status, large.status, twice.status]).toEqual([1, 1, 1]);
+    expect(existsSync(join(h.data, 'osrm/current'))).toBe(false);
+  });
+});
+
+// The first deploy of this change is run by the deploy.sh already on the host, which installs the new pair for the
+// next one: the release must need nothing new from the host, and must behave as before while there is no graph.
+describe('mapdata graph: the deploy that brings it in', () => {
+  it('adds no host file and no unit beyond the names the installed scripts already allow', () => {
+    const lists = read('infra/scripts/lib/host-install.sh');
+    const names = (list: string): string[] =>
+      (new RegExp(`^${list}=\\(([^)]*)\\)`, 'm').exec(lists)?.[1] ?? '').split(' ');
+    expect(readdirSync(join(repoRoot, 'infra/scripts/lib')).sort()).toEqual(
+      [...names('HOST_LIBS'), ...names('HOST_LIBS_CHECKOUT')].sort(),
+    );
+    expect(names('HOST_LIBS')).toEqual(['common.sh', 'host-install.sh', 'backup.sh']);
+    expect(names('HOST_UNIT_NAMES')).toEqual([
+      'cousj-dns-update',
+      'cousj-backup',
+      'cousj-restore-drill',
+    ]);
+  });
+
+  it('turns routing on only once a graph is on the host', () => {
+    const h = routingHost();
+    const compose = (): void => {
+      const result = spawnSync(
+        'bash',
+        [
+          '-c',
+          '. "$1"; compose "$2" ps',
+          'x',
+          join(repoRoot, 'infra/scripts/lib/common.sh'),
+          h.root,
+        ],
+        {
+          env: {
+            ...process.env,
+            PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
+            COUSJ_ROOT: h.root,
+          },
+        },
+      );
+      expect(result.status).toBe(0);
+    };
+    compose();
+    expect(h.log()).toMatch(/^docker profiles= url= compose /);
+    mkdirSync(join(h.data, 'osrm/current'), { recursive: true });
+    writeFileSync(join(h.data, 'osrm/current/dataset.txt'), '20261222\n');
+    compose();
+    expect(h.log()).toMatch(/\ndocker profiles=core,edge,routing url=http:\/\/osrm:5000 compose /);
   });
 });

@@ -5,7 +5,16 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRoutes } from '../../router';
-import { fakeClient, ok, refused, renderPage, type Answer, type Call } from '../reports/testing';
+import {
+  asStaff,
+  fakeClient,
+  ok,
+  refused,
+  renderPage,
+  type Answer,
+  type Call,
+} from '../reports/testing';
+import { CampusDetailPage } from './CampusDetailPage';
 import { CampusesPage } from './CampusesPage';
 
 const AT = '2026-12-17T08:00:00+00:00';
@@ -63,8 +72,8 @@ const rows = [
   }),
 ];
 
-function setup(answer: (call: Call) => Answer = () => ok(rows)) {
-  const { client, calls } = fakeClient(answer);
+function setup(answer: (call: Call) => Answer = () => ok(rows), roles = ['moderator']) {
+  const { client, calls } = fakeClient(asStaff(roles, answer));
   renderPage(client, [{ path: '/campuses', element: <CampusesPage /> }], '/campuses');
   return { calls };
 }
@@ -85,7 +94,9 @@ describe('CampusesPage', () => {
     const { calls } = setup();
     await table();
     expect(screen.getByRole('heading', { level: 1, name: 'Campuses' })).toBeTruthy();
-    expect(calls.map((call) => call.name)).toEqual(['admin_list_campuses']);
+    expect(calls.filter((call) => call.name !== 'admin_whoami').map((call) => call.name)).toEqual([
+      'admin_list_campuses',
+    ]);
   });
 
   it('names its columns', async () => {
@@ -140,6 +151,22 @@ describe('CampusesPage', () => {
     ]);
   });
 
+  it('links each code to its campus page', async () => {
+    setup();
+    const link = within(await table()).getByRole('link', { name: 'CST' });
+    expect(link.getAttribute('href')).toBe('/campuses/00000000-0000-4000-8000-0000000000c1');
+  });
+
+  it('offers "Add campus" to an admin only', async () => {
+    setup(() => ok(rows), ['admin']);
+    const add = await screen.findByRole('link', { name: 'Add campus' });
+    expect(add.getAttribute('href')).toBe('/campuses/new');
+    cleanup();
+    setup();
+    await table();
+    expect(screen.queryByRole('link', { name: 'Add campus' })).toBeNull();
+  });
+
   it('says so while it loads and when there is no campus', async () => {
     setup(() => ok([]));
     expect(screen.getByRole('status').textContent).toBe('Loading the campuses');
@@ -167,5 +194,13 @@ describe('CampusesPage', () => {
     expect(typeof lazy).toBe('function');
     if (typeof lazy !== 'function') return;
     expect((await lazy()).Component).toBe(CampusesPage);
+  });
+
+  it('has the campus page on /campuses/:id', async () => {
+    const route = createRoutes('local')[0]?.children?.find((c) => c.path === 'campuses/:id');
+    const lazy = route?.lazy;
+    expect(typeof lazy).toBe('function');
+    if (typeof lazy !== 'function') return;
+    expect((await lazy()).Component).toBe(CampusDetailPage);
   });
 });

@@ -1,5 +1,5 @@
 // M20, the review (05 M20, S0-102, S0-103; the S7-Seats F1 board): the top bar ("3 of 3"), the route's map
-// when the caller has one (the map comes with B14b, so the slot is empty until then), the facts as rows (where
+// when the caller has one (PublishReviewRoute draws the quote's route), the facts as rows (where
 // the trip starts and ends, the day, the times, the seats), the visibility notice and Publish. The facts are
 // the form's, drawn as 05 M20 lists them: the driver's point and the campus, "Leave 07:25 · at CST by 08:05"
 // or "Leave CST at 17:30", the seats. While the publish runs, Publish is busy and pressed again does nothing
@@ -14,16 +14,18 @@ import { useAppTheme } from '../../../theme/theme';
 import { ActionBar, AppText } from '../../../ui';
 import { PublishTopBar } from '../components/PublishTopBar';
 import type { PublishForm } from '../form';
-import { beirutInstant, weekdayName } from '../when';
+import { beirutInstant, weekdayName, type LocalDate } from '../when';
 
 export interface PublishReviewScreenProps {
   form: PublishForm;
   /** The chosen campus's row. */
   campus: { code: string; short_name: string };
-  /** The route's small map, once B14b's map exists. */
+  /** The route's small map, when the page has one. */
   map?: ReactNode;
   /** The publish is running. */
   publishing?: boolean;
+  /** The first date shown; a weekly trip inside the lead starts a week after the chosen day. */
+  firstDay?: LocalDate;
   onBack: () => void;
   onPublish: () => void;
 }
@@ -50,6 +52,7 @@ export function PublishReviewScreen({
   campus,
   map,
   publishing = false,
+  firstDay = form.day,
   onBack,
   onPublish,
 }: PublishReviewScreenProps) {
@@ -58,7 +61,7 @@ export function PublishReviewScreen({
   const toCampus = form.direction === 'to_campus';
   const place = form.place?.label ?? '';
   const leaveAt = form.leaveAt ?? '';
-  const date = formatDate(beirutInstant(form.day, '12:00'));
+  const date = formatDate(beirutInstant(firstDay, '12:00'));
   // A weekly trip reads "Tue 15 Dec, then every Tuesday" (05 S0-103).
   const day = form.repeat ? t('publish.review.repeat', { date, day: weekdayName(form.day) }) : date;
   const times = toCampus

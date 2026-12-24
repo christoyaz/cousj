@@ -1,0 +1,102 @@
+# Not tagged core: it must tap Start trip within 220 s of the reset and runs ~27 min (the lane stops a flow after 10).
+# day-04 (05 §19.2; PLAN F33; 04 §6): the driver shares on the seed's TODAY trip, the phone's mock position goes from
+# the pickup to the CST campus point with a slow last segment and stays there, and the arrival is recorded without the
+# driver tapping Arrived: the wrap-up opens.
+# It takes about 27 minutes, because the server refuses a geofence arrival earlier than half the trip's leg after the
+# departure (about 12 min on the seed, departure 220 s after the reset), and the app's detector reports once. The
+# auto-close job closes the trip from about departure + 30 min, so the flow fails if the wrap-up comes later than
+# 28 min after Start trip (which assumes the tap came before the departure; see below).
+# State it needs: `pnpm demo:reset --target local --today-in 220`, then at once; an emulator that accepts mock positions and keeps its
+# screen on.
+# Start trip must be tapped before the departure: the flow does not check it (common/start-trip.yaml), and after a
+# late tap the auto-close can fall inside the 28 min.
+# Left out: "mock flag recorded" (not shown on the phone).
+# NOT RUN: never run on a device or an emulator. Whether repeated setLocation calls give the app fresh fixes for the
+# 60 s dwell is the first thing a run has to show. Android only.
+appId: app.cousj.dev
+tags:
+  # Not in a suite of maestro-run: see the header. Run it by hand.
+  - manual
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+# The pickup first (Kaslik exit).
+- setLocation:
+    latitude: 33.9817
+    longitude: 35.6267
+- evalScript: ${output.startedAt = Date.now()}
+- runFlow:
+    file: ../common/start-trip.yaml
+    env:
+      REQUIRE_START: 'yes'
+# No share offer means sharing did not fail to start.
+- extendedWaitUntil:
+    notVisible:
+      id: 'tripday.share'
+    timeout: 30000
+# Wait at the pickup until 17.5 min after Start trip.
+- repeat:
+    while:
+      true: ${Date.now() - output.startedAt < 1050000}
+    commands:
+      - setLocation:
+          latitude: 33.9817
+          longitude: 35.6267
+      - extendedWaitUntil:
+          visible: 'wait-only-never-shown'
+          timeout: 15000
+          optional: true
+# Not arrived yet, so what follows is what records it.
+- assertNotVisible:
+    id: 'wrapup.sheet'
+- assertVisible:
+    id: 'tripday.sheet'
+- travel:
+    points:
+      - 33.9817,35.6267
+      - 33.968,35.6125
+      - 33.956,35.5985
+      - 33.938,35.588
+      - 33.915,35.585
+      - 33.908,35.58
+      - 33.898,35.57
+      - 33.88,35.56
+      - 33.869,35.5635
+    speed: 40
+- travel:
+    points:
+      - 33.869,35.5635
+      - 33.8672,35.5635
+      - 33.8658,35.5635
+      - 33.8653638,35.5635492
+    speed: 5
+# Stopped at the campus: fresh fixes, a few metres apart, for the dwell.
+- repeat:
+    times: 20
+    while:
+      notVisible:
+        id: 'wrapup.sheet'
+    commands:
+      - setLocation:
+          latitude: 33.8653638
+          longitude: 35.5635492
+      - extendedWaitUntil:
+          visible: 'wait-only-never-shown'
+          timeout: 8000
+          optional: true
+      - setLocation:
+          latitude: 33.8653938
+          longitude: 35.5635492
+      - extendedWaitUntil:
+          visible: 'wait-only-never-shown'
+          timeout: 8000
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: 'wrapup.sheet'
+    timeout: 30000
+- assertTrue:
+    condition: ${Date.now() - output.startedAt < 1680000}
+    label: 'The wrap-up came before the auto-close could have closed the trip'
+- assertVisible: 'Arrived at CST Mar Roukoz \d\d:\d\d'
+- takeScreenshot: day-04-arrived
