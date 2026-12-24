@@ -4,7 +4,8 @@
 // member whose profile holds both skips the page at once (S0-124b). Continue saves both with update_my_profile
 // (useSaveMyProfile: the RPC writes both columns) and goes to the index; a refusal is a snackbar with its
 // sentence and the page stays. A list that cannot be read is S-ERR in its own group, a profile that cannot be
-// read S-ERR for the page; both have Try again. The server accepts the write only from a member who finished
+// read S-ERR for the page; both have Try again. With no faculty to choose from the page cannot be finished, so it
+// goes on to the index with nothing saved, by the rule Home asks with (home/about-you-required.ts). The server accepts the write only from a member who finished
 // "Before you start" (an active member), so this page comes after it and never before.
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -69,6 +70,10 @@ function AboutYouForm({ profile }: { profile: MyProfile }) {
     !fq.faculties.some(({ code }) => code === profile.faculty?.code)
       ? [{ id: profile.faculty.code, name: profile.faculty.name }]
       : [];
+  const noFaculty = fq.status === 'ready' && fq.faculties.length === 0 && profile.faculty === null;
+  useEffect(() => {
+    if (noFaculty) router.replace('/');
+  }, [noFaculty, router]);
   const facultyGroup = group(
     fq.status === 'ready'
       ? {

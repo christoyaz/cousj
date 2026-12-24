@@ -5,6 +5,13 @@
 appId: app.cousj.dev
 ---
 - openLink: "cousj-dev://trip/${typeof TRIP_ID !== 'undefined' && TRIP_ID || 'a2800000-0000-4000-8000-000000000001'}"
+# iOS asks before it opens a link; Android does not, so the step is skipped there.
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
 - extendedWaitUntil:
     visible:
       id: "${typeof WAIT_ID !== 'undefined' && WAIT_ID || 'trip.sheet'}"
