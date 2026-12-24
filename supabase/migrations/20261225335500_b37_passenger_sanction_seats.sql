@@ -1,5 +1,6 @@
 -- replaces: private.suspend_effects 20261224111000
 -- replaces: public.admin_apply_sanction 20261225328000
+-- replaces: private.trip_series_standing_seats 20261225303000
 -- B37 part 8h (design 03 §3.6 SB-4, §3.17, §1.8): a ban reaches the member's own standing weekly seats (as the passenger).
 --  * private.suspend_effects: a ban ends them, with the reason ended_by_passenger (the driver reads the reason, and it must not
 --    say why) and the driver told like for any ended seat (series_booking.ended; a ban that ended the seat with no notice would
@@ -7,16 +8,18 @@
 --    A suspension changes no seat of the passenger: a seat paused on a series that is still active would show the driver that the
 --    passenger is suspended, so the seat stays as it is and the renewal (part 8e) makes nothing for a passenger who is not an
 --    active member (SB-2 "no renewals" is met there; SB-2 as written, a paused seat, now holds for a suspended driver only, whose
---    series pause pauses the seats, and design 03 says so). Nothing is left paused by a sanction on a passenger, so nothing needs
---    a way back.
+--    series pause pauses the seats, and design 03 says so). For the same reason private.trip_series_standing_seats (part 3a's
+--    trigger on trip_series.status) now brings back, when a series resumes, the seat of a passenger who is suspended as well as one
+--    who is active (a banned or deleted passenger's seat is ended already; a block still keeps the seat paused): otherwise a
+--    driver's pause and resume during a passenger's suspension would leave that seat paused on an active series, the very sign.
 --  * Lock order (03 §1.8 level 2): the series where the member holds a live seat are locked FOR NO KEY UPDATE with the member's own
 --    series, in one ascending pass, before any trip or user lock; the seats are then locked, ascending, as the series' own hooks do.
 --  * public.admin_apply_sanction takes the same series first (the statement it already had, widened to the same predicate), before
 --    the profile row and the reports it locks: a member's deletion locks the series and then the profile, and a security cancel
 --    locks the series and then the reports, so a sanction that took the seats' series only inside suspend_effects, after those rows,
 --    could meet them in the opposite order (found in review).
--- Both functions are the newest earlier text (suspend_effects 20261224111000, admin_apply_sanction 20261225328000, both checked 25 Dec:
--- no later migration re-creates them) with the changes marked B37. Whoever lands after another migration re-creating one of them
+-- The three functions are the newest earlier text (suspend_effects 20261224111000, admin_apply_sanction 20261225328000, the trigger
+-- function 20261225303000, all checked 25 Dec: no later migration re-creates them) with the changes marked B37. Whoever lands after another migration re-creating one of them
 -- rebuilds from the first one's text.
 
 create or replace function private.suspend_effects(p_uid uuid, p_until timestamptz, p_now timestamptz) returns void
@@ -76,7 +79,13 @@ begin
       where sb.passenger_id = p_uid and sb.status in ('active', 'paused') order by sb.id for no key update of sb
     loop
       perform private.end_standing_seat(v_seat.id, 'ended_by_passenger', p_now, false);
-      perform private.tell_seat_ended(v_seat.id, v_seat.driver_id);
+      -- Sent as the other sanction notices are (private.sanction_notify clears the caller's claims for the call): through
+      -- private.emit directly, a driver who had blocked the moderator, or the moderator as the driver, would get no notice.
+      perform private.sanction_notify('series_booking.ended', v_seat.driver_id,
+        jsonb_build_object('series_booking_id', sb.id, 'series_id', sb.series_id, 'campus_id', s.campus_id, 'direction', s.direction),
+        'series_booking.ended:' || sb.id::text)
+      from public.series_bookings as sb join public.trip_series as s on s.id = sb.series_id
+      where sb.id = v_seat.id and v_seat.driver_id is not null;
     end loop;
   end if;
   -- Series: active ones pause until the day after the end (Beirut); one already paused keeps its date (the driver's own pause
@@ -272,3 +281,41 @@ revoke all on function public.admin_apply_sanction(uuid, text, text, text, uuid[
 grant execute on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) to authenticated;
 comment on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) is
   'Warns, suspends or bans a member (06 §9.3, 03 §3.17): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters, never oneself, staff only by an admin; ends what the suspension or ban covers and signs the member out, closes the reports it names, tells the member and the reporters; one audit row. A suspension or a ban may carry the reason category the member is shown (S0-82). A ban or a suspension locks the admin rows first and checks the actor''s standing again under the lock (one admin stays active).';
+
+-- private.trip_series_standing_seats, re-created with one changed condition (marked B37 part 8h); everything else is 20261225303000.
+create or replace function private.trip_series_standing_seats() returns trigger
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  -- The series row is held by the caller (FOR NO KEY UPDATE, §1.8 level 2), which serialises every writer of this series'
+  -- seats (pause, resume, end, accept, a weekly cancel, the job, the deletion of its driver). The seats are locked in one
+  -- ascending pass before any is written. No user lock is taken here: callers take theirs in their own order (the pair's
+  -- locks in a block, the driver's in the materialiser), and a lock taken late here deadlocked with them (review round 1).
+  perform 1 from public.series_bookings as sb
+  where sb.series_id = new.id and sb.status in ('active', 'paused') order by sb.id for no key update of sb;
+  if new.status = 'paused' then
+    update public.series_bookings as sb set status = 'paused' where sb.series_id = new.id and sb.status = 'active';
+  elsif new.status = 'active' and old.status = 'paused' then
+    -- Only seats whose two members are active and not blocked come back (a suspended driver's series resumes, its seats wait).
+    update public.series_bookings as sb set status = 'active'
+    where sb.series_id = new.id and sb.status = 'paused' and sb.passenger_id is not null
+      -- B37 part 8h: a suspended passenger's seat comes back too (the renewal makes nothing for them; a paused seat on an active series
+      -- would show the driver the suspension). A banned or deleted passenger's seat is ended already.
+      and (private.is_active_member(sb.passenger_id)
+        or exists (select 1 from public.profile_private as pp where pp.user_id = sb.passenger_id and pp.account_status = 'suspended'))
+      and private.is_active_member(sb.driver_id)
+      and not private.is_blocked_between(sb.driver_id, sb.passenger_id);
+  elsif new.status = 'ended' then
+    for v_id in
+      select sb.id from public.series_bookings as sb where sb.series_id = new.id and sb.status in ('active', 'paused')
+      order by sb.id
+    loop
+      perform private.end_standing_seat(v_id, 'series_ended', coalesce(new.ended_at, now()), true);
+    end loop;
+  end if;
+  return null;
+end;
+$$;
+revoke all on function private.trip_series_standing_seats() from public, anon, authenticated, service_role;
