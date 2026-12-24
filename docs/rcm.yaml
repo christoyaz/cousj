@@ -409,6 +409,7 @@ rows:
     text: '« Les solutions proposées devront privilégier des technologies, bibliothèques et services gratuits et/ou open source. » — prefer free and/or open-source technologies, libraries and services'
     status: done
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # CI: pr-checks 51667254590 (2026-12-24, merge queue, 029979fb): static, unit, db and integration jobs green
     steps: [B02, B105] # the licence check (B02, index §8 ADD-TECH line); TD 15 (B105)
     evidence:
       - tools/checks/licences.ts
@@ -468,11 +469,12 @@ rows:
   - id: S-03
     source: brief
     text: "« …et contrôle des droits d'accès selon les rôles. » — access rights controlled by role"
-    status: done
+    status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
     # CI: pr-checks 51667254590 (2026-12-24, merge queue, 029979fb): static, unit, db and integration jobs green
-    # reviews: the 24 Dec access reviews; their findings are fixed on main (#852, #860), with the inactive-author fault found after them (#970)
+    # reviews: the findings of the 24 Dec access reviews are fixed on main (#852, #860, account deletion and the console sign-out among them), with the inactive-author fault found after them (#970)
+    # open: issue 220 (B31, B33); PT-BOPLA-03 partial (B50), PT-BOPLA-04 and 05 wait for extras X1, X3 and X6 (08 BR-02.4)
     steps: [B09, B10, B11] # index §8 S2: B09–B11 and every schema step
     evidence:
       - supabase/tests/database/83-access-checks.test.sql
@@ -552,7 +554,7 @@ rows:
     text: '« …données de trajet… » — trip data protected'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: live positions checked in the logs after a full trip (B21)
+    # open: live positions checked in the logs after a full trip (B21); issue 220
     steps: [B28, B29, B33, B38a] # index §8 S5; 08 BR-05.3 (trips, trip_series, bookings), BR-05.5 (live positions)
     evidence:
       - supabase/tests/rls/public.trips.test.sql
@@ -593,7 +595,7 @@ rows:
     source: brief
     text: "« La géolocalisation ne doit être activée qu'avec le consentement explicite de l'utilisateur. » — geolocation only with explicit consent"
     status: in-progress
-    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): tripday/live-share passed (the live-location notice, then the permission prompt); pins/no-permission-no-drag passed (location denied); privacy/location-denied-works is outside the core suite and did not run
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): tripday/live-share passed (the live-location notice is required before sharing; the flow does not require the phone's own prompt); pins/no-permission-no-drag passed (location denied); privacy/location-denied-works is outside the core suite and did not run
     # open: privacy/location-denied-works run; the prompts seen on a phone (B27, B38a; phone session)
     steps: [B27, B38a] # index §8 S7
     evidence:
@@ -998,7 +1000,7 @@ rows:
     source: brief
     text: "« …de mutualiser leurs déplacements, de s'entraider au quotidien… » — pooling trips; everyday mutual help"
     status: in-progress
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): publish, search-and-request and accept flows passed, each on its own reset data
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): publish/one-day-to-campus, publish/series-and-return, find/search-request and requests/accept-with-warning passed, each on its own reset data
     # open: a device run of offer and join (phone session)
     steps: [B28, B29] # offering a seat (B28), repeating commutes (B29)
     evidence:
