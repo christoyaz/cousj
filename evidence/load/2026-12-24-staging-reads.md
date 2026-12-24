@@ -59,3 +59,28 @@ Single `search-trips` calls through the function, one at a time (no burst), to s
 | after 150 s idle, the anonymous warm-up (one POST each to search-trips and trip-quote with the publishable key: 401 and 401) 1 s before | 629 ms (one sample; the second round met the deploy and answered 503) | 152 ms            |                            |
 
 Reading: one cold search costs about 0.45 s more than a warm one right after a deploy and about 0.5 to 0.7 s more after a quiet spell. The anonymous warm-up saved about a quarter second in the one clean idle sample (n = 1; the rest of the cold cost is the member's own database path, which a call with no member cannot warm). A cold function alone therefore does not explain 1.1 to 2.9 s for 20 searches: that needs the burst itself (20 simultaneous first calls queueing on 2 CPUs: the database, the router, or `trip-quote`'s refine), which only a stepped run (5, 10, 20 at once) or a local run on 2 CPUs can separate. Not proven.
+
+## Local burst of first searches, database on 2 CPUs (Thu 24 Dec 2026, 06:50Z)
+
+Question: which part bends when 5, 10 and 20 members search for the first time at once (order of 24 Dec, before any
+new staging run). Method: the local stack's database container pinned to CPUs 0 and 1 (`docker update --cpuset-cpus`),
+`pgbench` inside it, one new connection per member (a fresh backend: the plan is compiled on its first call), each
+client calls `public.search_trips` as a different active invented member (role `authenticated`, jwt claims set first),
+rate-limit counters emptied before every run. Cold = one call per new connection, three repeats; warm = six calls per
+connection, calls 3 to 6 counted. Local data: 11 scheduled trips only. No PostgREST, no Edge Function, no OSRM in this
+test: it measures the database part alone. The load generator shares the two CPUs, so the numbers lean pessimistic.
+
+| clients at once | cold median (3 repeats) | cold max | warm median | warm max |
+| --------------- | ----------------------- | -------- | ----------- | -------- |
+| 5 on 2 CPUs     | 114 / 115 / 151 ms      | 161 ms   | 9 ms        | 26 ms    |
+| 10 on 2 CPUs    | 313 / 244 / 317 ms      | 347 ms   | 22 ms       | 40 ms    |
+| 20 on 2 CPUs    | 589 / 585 / 593 ms      | 635 ms   | 48 ms       | 107 ms   |
+| 10 on 4 CPUs    | 132 / 148 / 119 ms      | 161 ms   | 12 ms       | 35 ms    |
+| 20 on 4 CPUs    | 262 / 282 / 286 ms      | 302 ms   | 22 ms       | 53 ms    |
+
+Reading: the database part bends in proportion to the clients and the CPUs: about 30 ms of processor per first call, so
+20 first calls on 2 CPUs take about 0.6 s and halve on 4 CPUs; warm calls stay under 110 ms at 20. That is the whole of
+the database's part and it does not reach the 1.1 to 2.9 s seen on staging at 04:57:39Z. The rest (about 1.5 s or more)
+sits in what this test leaves out: the 10 or fewer PostgREST connections the 20 requests share, the Edge Function worker
+starts, and the 20 trip-quote refines (one call each, one OSRM matrix per refine). Not separated yet; it needs the
+function runtime and an OSRM answer locally, or a stepped staging run.
