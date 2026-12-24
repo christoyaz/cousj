@@ -1,14 +1,16 @@
 // The reader of IPT's "Weekly Fuel Prices" page (design 04 §7.7.1 step 1; 08 PR-8 "strict parsing"; B69). In doubt it
 // gives null, and the database keeps the last price; what it accepts is listed, not what it refuses. It knows one
 // shape: one heading "Weekly Fuel Prices DD / MM / YYYY", nothing but markup after it, then a table whose every cell
-// is known: at most one first header row of "Type" and "Price", and rows "UNL 95", "UNL 98", "Diesel" (each once) and
-// "Gas (LPG)" (passed over), each with one price ("2,845,000", with or without "L.L.") and at most one cell holding
-// only the unit. No text stands in the table outside a cell. In, around and between the heading and the table only a
-// few plain elements stand, with no inline style but a few harmless ones. Elsewhere on the page there is no other table
-// naming a fuel, no fuel name followed by a price and no other dated "Weekly Fuel Prices". HTML a browser would read
-// otherwise than this reader is refused too. Hiding by a style sheet, a class or a script is not seen. The figures
-// are not judged here: the hard checks are svc.ingest_fuel_price's. No HTML is kept or rendered; the page is read in
-// one pass, so a hostile one costs no more than its size.
+// is in a row and known: at most one first header row of "Type" and "Price", and rows "UNL 95", "UNL 98", "Diesel"
+// (each once) and "Gas (LPG)" (passed over), each with one price ("2,845,000", with or without "L.L.") and at most one
+// cell holding only the unit. No text stands in the table outside a cell. In, around and between the heading and the
+// table only a few plain elements stand, with no inline style but a few harmless ones and no colour or ground
+// attribute. The rest of the page is judged by shape: it holds no figure of a fuel price's size (millions, grouped or
+// of seven digits and more), no entity this reader cannot decode, no other table naming a fuel, no fuel name followed
+// by a price and no "fuel price" title with a figure near it. HTML a browser would read otherwise than this reader is
+// refused too. Hiding by a style sheet, a class or a script is not seen. The figures read are not judged here: the
+// hard checks are svc.ingest_fuel_price's. No HTML is kept or rendered; the page is read in one pass, so a hostile one
+// costs no more than its size.
 
 export interface FuelTable {
   /** The table's date, YYYY-MM-DD. */
@@ -89,21 +91,28 @@ function matchAt(pattern: RegExp, html: string, from: number): string {
   return pattern.exec(html)?.[0] ?? '';
 }
 
+// An element with one of these may hide its text, or paint it like its ground.
+const UNSURE = new Set(['hidden', 'aria-hidden', 'popover', 'bgcolor', 'text', 'background']);
+
 /**
- * The rest of a tag from `from`: where it ends (after its '>'), whether it may hide its element and whether it has a
- * style. Null when it never ends, or holds a quote where a browser would take it as part of a name or a value.
+ * The rest of a tag from `from`: where it ends (after its '>'), whether it may hide its element, whether it has a
+ * style, whether it asks for a shadow root and whether it closes itself ("/>"). Null when it never ends, or holds a quote where a browser would take it as part of a name or a value.
  */
 function restOfTag(
   html: string,
   from: number,
-): { end: number; hidden: boolean; styled: boolean } | null {
+): { end: number; hidden: boolean; styled: boolean; shadow: boolean; selfClosed: boolean } | null {
   let at = from;
   let hidden = false;
   let styled = false;
+  let shadow = false;
   for (;;) {
-    at += matchAt(BETWEEN, html, at).length;
+    const between = matchAt(BETWEEN, html, at);
+    at += between.length;
     if (at >= html.length) return null;
-    if (html[at] === '>') return { end: at + 1, hidden, styled };
+    if (html[at] === '>') {
+      return { end: at + 1, hidden, styled, shadow, selfClosed: between.endsWith('/') };
+    }
     const name = matchAt(ATTRIBUTE, html, at).toLowerCase();
     if (/["'<]/.test(name)) return null;
     at += name.length;
@@ -124,10 +133,49 @@ function restOfTag(
       }
     }
     styled ||= name === 'style';
-    if (['hidden', 'aria-hidden', 'popover'].includes(name)) hidden = true;
+    shadow ||= name === 'shadowrootmode' || name === 'shadowroot';
+    if (UNSURE.has(name)) hidden = true;
     if (name === 'style' && !safeStyle(value)) hidden = true;
   }
 }
+
+// HTML elements that leave <svg> or <math>, and those whose content is HTML again. Neither is followed here.
+const LEAVES_FOREIGN = new Set([
+  ...[
+    'b',
+    'big',
+    'blockquote',
+    'body',
+    'br',
+    'center',
+    'code',
+    'dd',
+    'div',
+    'dl',
+    'dt',
+    'em',
+    'embed',
+  ],
+  ...[
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
+    'head',
+    'hr',
+    'i',
+    'img',
+    'li',
+    'listing',
+    'menu',
+    'meta',
+  ],
+  ...['nobr', 'ol', 'p', 'pre', 'ruby', 's', 'small', 'span', 'strong', 'strike', 'sub', 'sup'],
+  ...['table', 'tt', 'u', 'ul', 'var'],
+  ...['foreignobject', 'desc', 'mi', 'mo', 'mn', 'ms', 'mtext', 'annotation-xml'],
+]);
 
 /** The page as tags and texts, without comments, scripts and the like; null for HTML not surely read. */
 function tokens(html: string): Token[] | null {
@@ -169,7 +217,18 @@ function tokens(html: string): Token[] | null {
     const name = (tag[2] ?? '').toLowerCase();
     const open = tag[1] === '';
     if (open && name === 'plaintext') return null;
-    if (name === 'svg' || name === 'math') foreign = Math.max(0, foreign + (open ? 1 : -1));
+    const root = name === 'svg' || name === 'math';
+    if (foreign > 0 && LEAVES_FOREIGN.has(name) && (open || name === 'p' || name === 'br')) {
+      return null;
+    }
+    // There, and only there, "<path/>" is a whole element.
+    if (open && rest.selfClosed && (root || foreign > 0)) {
+      out.push({ kind: 'open', name, hidden: rest.hidden }, { kind: 'close', name });
+      continue;
+    }
+    if (root) foreign = Math.max(0, foreign + (open ? 1 : -1));
+    // It would show what stands in the template, in place of what is read here.
+    if (name === 'template' && rest.shadow) return null;
     if (open && RAW.has(name)) {
       if (foreign > 0) return null;
       const close = new RegExp(`</${name}[\\s>/]`, 'gi');
@@ -183,9 +242,12 @@ function tokens(html: string): Token[] | null {
       if (script.includes('<!--') && /<script/i.test(script)) return null;
       const after = restOfTag(html, end.index + name.length + 2);
       if (after === null) return null;
+      // The element stays, without its content, but for the two that show it as it stands.
+      const text = name === 'textarea' || name === 'xmp' ? html.slice(at, end.index) : '';
       at = after.end;
-      // The element stays, without its content.
-      out.push({ kind: 'open', name, hidden: rest.hidden }, { kind: 'close', name });
+      out.push({ kind: 'open', name, hidden: rest.hidden });
+      if (text !== '') out.push({ kind: 'text', text });
+      out.push({ kind: 'close', name });
       continue;
     }
     const hidden = rest.hidden || (rest.styled && (name === 'col' || name === 'colgroup'));
@@ -248,6 +310,8 @@ function fuelHeadings(list: Token[]): Heading[] {
   return found;
 }
 
+const SECTIONS = new Set(['thead', 'tbody', 'tfoot', 'caption', 'colgroup']);
+
 /**
  * The table that follows `from`, with only markup before it: its rows, each the shown texts of its cells, where it
  * starts and ends; null for a shape not known.
@@ -259,6 +323,8 @@ function tableRows(
   const rows: string[][] = [];
   let start: number | null = null;
   let cell: string[] | null = null;
+  // Whether a <tr> is open: a browser makes a row for a cell without one, which is not followed here.
+  let inRow = false;
   const endCell = () => {
     // A tag parts what stands on its two sides, so it never makes a number or a name longer.
     if (cell !== null) rows.at(-1)?.push(shown(cell.join(' ')));
@@ -279,12 +345,19 @@ function tableRows(
         return { rows, start, end: index };
       }
       start = index;
-    } else if (start !== null && token.name === 'tr') {
+    } else if (token.name === 'td' || token.name === 'th') {
       endCell();
-      if (token.kind === 'open') rows.push([]);
-    } else if (start !== null && (token.name === 'td' || token.name === 'th')) {
+      if (token.kind === 'open') {
+        if (!inRow) return null;
+        cell = [];
+      }
+    } else if (token.name === 'tr') {
       endCell();
-      if (token.kind === 'open') cell = [];
+      inRow = start !== null && token.kind === 'open';
+      if (inRow) rows.push([]);
+    } else if (SECTIONS.has(token.name)) {
+      endCell();
+      inRow = false;
     }
   }
   return null;
@@ -293,7 +366,41 @@ function tableRows(
 const FUEL = /UNL ?9[58]|unleaded|diesel|mazout|gasoil|essence|benzine|octane/i;
 const FUEL_PRICE =
   /(?:UNL ?9[58]|unleaded(?: ?9[58])?|diesel)[^0-9]{0,30}[0-9]{1,3}(?:,[0-9]{3})+/i;
-const DATED_TITLE = /weekly fuel prices[^a-z0-9]{0,20}[0-9]/i;
+const DATED_TITLE = /weekly\W*fuel\W*price[^]{0,40}?\p{Nd}/iu;
+// A figure of a fuel price's size: millions grouped by commas, dots, spaces or the like, or seven digits and more.
+const MILLIONS = /\p{Nd}{1,3}(?: ?[,.'’٬ ] ?\p{Nd}{3}){2,}|\p{Nd}{7}/u;
+
+// The named entities decoded outside what is read; none of them is a digit.
+const ENTITIES: Readonly<Record<string, string>> = {
+  ...{ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ensp: ' ', emsp: ' ' },
+  ...{ thinsp: ' ', comma: ',', period: '.', copy: '©', reg: '®', trade: '™', middot: '·' },
+  ...{ bull: '•', hellip: '…', ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“' },
+  ...{ rdquo: '”', laquo: '«', raquo: '»', larr: '←', rarr: '→', times: '×', deg: '°' },
+  ...{ eacute: 'é', egrave: 'è', agrave: 'à', ccedil: 'ç' },
+};
+
+/** A text with its entities decoded; null when one of them is not surely read. */
+function decoded(text: string): string | null {
+  let unsure = false;
+  const out = text
+    // A browser reads these without their ';' too.
+    .replace(/&(?:#[xX]([0-9a-fA-F]+)|#([0-9]+)|nbsp);?/g, (_, hex?: string, decimal?: string) => {
+      if (hex === undefined && decimal === undefined) return ' ';
+      const code = hex === undefined ? Number(decimal) : parseInt(hex, 16);
+      // A browser reads 128 to 159 as other characters.
+      if (code > 0x10ffff || (code >= 128 && code <= 159)) {
+        unsure = true;
+        return '';
+      }
+      return String.fromCodePoint(code);
+    })
+    .replace(/&([a-zA-Z][a-zA-Z0-9]*);/g, (_, name: string) => {
+      const value = Object.hasOwn(ENTITIES, name) ? ENTITIES[name] : undefined;
+      unsure ||= value === undefined;
+      return value ?? '';
+    });
+  return unsure ? null : out;
+}
 
 /** The texts of every table that names a fuel; a table's own text, not that of the tables in it. */
 function fuelTables(list: Token[]): string[][] {
@@ -392,14 +499,31 @@ function plain(list: Token[], first: number, table: number, last: number): boole
   return true;
 }
 
-/** Whether another fuel price, fuel table or dated fuel title stands outside the heading and the table read. */
+/** Whether what stands outside the heading and the table read could hold another fuel price. */
 function rivals(list: Token[], heading: Heading, start: number, end: number): boolean {
-  const rest = list.filter(
-    (_, index) =>
-      (index < heading.from || index >= (heading.after ?? 0)) && (index < start || index > end),
+  // Three stretches, before, between and after what is read, so that nothing on two sides of it is taken as near.
+  const stretches: string[][] = [[]];
+  let skipped = false;
+  for (const [index, token] of list.entries()) {
+    const read =
+      (index >= heading.from && index < (heading.after ?? 0)) || (index >= start && index <= end);
+    if (read) skipped = true;
+    else if (token.kind === 'text') {
+      if (skipped) stretches.push([]);
+      skipped = false;
+      stretches.at(-1)?.push(token.text);
+    }
+  }
+  // Parted by their tags, then not: a figure or a title may be cut by one.
+  return stretches.some((texts) =>
+    [' ', ''].some((gap) => {
+      const text = decoded(texts.join(gap));
+      if (text === null) return true;
+      // Characters nobody sees, such as a soft hyphen, cut no figure.
+      const seen = shown(text.replace(/\p{Cf}/gu, ''));
+      return MILLIONS.test(seen) || FUEL_PRICE.test(seen) || DATED_TITLE.test(seen);
+    }),
   );
-  const text = shown(rest.map((token) => (token.kind === 'text' ? token.text : '')).join(' '));
-  return FUEL_PRICE.test(text) || DATED_TITLE.test(text);
 }
 
 const HEADERS = new Set(['Type', 'Price']);
