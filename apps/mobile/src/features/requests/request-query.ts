@@ -30,7 +30,7 @@ function toQuery(result: RpcResult<RideRequestDetail>): RideRequestQuery {
 }
 
 /** No answer from the server (not a refusal): a re-read in the background keeps the request already shown. */
-const NO_ANSWER = new Set<string>(['network', 'timeout', 'unknown']);
+const NO_ANSWER = new Set<string>(['network', 'timeout', 'edge_blocked', 'unknown']);
 
 export function useRideRequest(requestId: string): {
   query: RideRequestQuery;

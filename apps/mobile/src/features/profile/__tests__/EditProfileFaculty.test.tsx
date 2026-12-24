@@ -110,7 +110,7 @@ describe('EditProfileScreen: the faculty chips (07 §9.4)', () => {
     // above and below, and 16 dp between rows keeps one row's slop off the next (07 §9.4).
     await renderWithI18n(<EditProfileScreen {...ready('SFIX')} />);
     const style = StyleSheet.flatten(
-      screen.getByTestId('profile-faculty-group').props.style as ViewStyle,
+      screen.getByTestId('profile-edit-faculty-group').props.style as ViewStyle,
     );
     expect(style).toMatchObject({ paddingVertical: 8, rowGap: 16 });
   });

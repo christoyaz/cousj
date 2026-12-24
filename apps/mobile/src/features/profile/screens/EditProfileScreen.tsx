@@ -146,7 +146,7 @@ function ChoiceSection({
             <View
               accessibilityRole="radiogroup"
               accessibilityLabel={title}
-              testID="profile-faculty-group"
+              testID={`${testID}-group`}
               style={{
                 flexDirection: 'row',
                 flexWrap: 'wrap',

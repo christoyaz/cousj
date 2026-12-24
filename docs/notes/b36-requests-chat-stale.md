@@ -1,7 +1,7 @@
 # b36-requests-chat-stale
 
-Found by the stale-screens read of 24 Dec (audits/stale-screens-24dec.md, faults 4, 6 and 7). Built on step b33-lists-live
-(`useReadAgain`).
+Found by the stale-screens read of 24 Dec (audits/stale-screens-24dec.md, faults 4, 6 and 7). Adds `useReadAgain`
+(`lib/app-active.ts`).
 
 - M29 (the request page) reads again on each notification and on the return to the front, never on mount, as 05 §7.2
   already says for `['request', id]`: a request its passenger took back no longer keeps Accept. A re-read that gets no
