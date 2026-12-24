@@ -14,6 +14,7 @@ import {
   readMapConfig,
   useMapUrls,
 } from '../map-config';
+import { resetConnection, setConnection } from '../../lib/connection';
 
 const SELF: MapConfig = {
   source: 'self',
@@ -157,5 +158,46 @@ describe('useMapUrls', () => {
     const { result } = await renderHook(() => useMapUrls());
     await settle();
     expect(result.current).toBeNull();
+  });
+});
+
+describe('useMapUrls, after a failed read', () => {
+  afterEach(() => resetConnection());
+
+  // Home is a tab and never mounts again: opened offline, it kept "Map unavailable" for the whole session.
+  it('reads again when the connection comes back', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { code: '500' } });
+    const { result } = await renderHook(() => useMapUrls());
+    await settle();
+    await act(() => setConnection({ offline: true }));
+    mockRpc.mockResolvedValue({ data: ROWS, error: null });
+    await act(() => setConnection({ offline: false }));
+    await settle();
+    expect(result.current).toEqual(mapUrlsFor(SELF));
+  });
+
+  it('gives a config already read to a map opened offline', async () => {
+    mockRpc.mockResolvedValue({ data: ROWS, error: null });
+    await readMapConfig();
+    await act(() => setConnection({ offline: true }));
+    const { result } = await renderHook(() => useMapUrls());
+    await settle();
+    expect(result.current).toEqual(mapUrlsFor(SELF));
+  });
+
+  it('says there is no map to one opened offline, and to one that goes offline while reading', async () => {
+    let answer: (value: { data: unknown; error: unknown }) => void = () => undefined;
+    mockRpc.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const during = jest.fn();
+    await renderHook(() => useMapUrls(true, during));
+    await act(() => setConnection({ offline: true }));
+    answer({ data: null, error: { code: '500' } });
+    await settle();
+    expect(during).toHaveBeenCalled();
+    mockRpc.mockResolvedValue({ data: null, error: { code: '500' } });
+    const opened = jest.fn();
+    await renderHook(() => useMapUrls(true, opened));
+    await settle();
+    expect(opened).toHaveBeenCalled();
   });
 });

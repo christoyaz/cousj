@@ -6,6 +6,7 @@
 // row "OpenFreeMap public instance"). Anything else draws no map: an unset or malformed config never falls
 // back to a third-party host on its own (01 AR-6). The answer is kept for the launch; a failed read is not
 // kept, so the next map reads again. Nothing of the answer is logged.
+import { useConnection } from '../lib/connection';
 import { getMapConfig, type MapConfig, type PublicConfigClient } from '@cousj/api-client';
 import { useEffect, useRef, useState } from 'react';
 import { getSupabase } from '../lib/supabase';
@@ -70,8 +71,12 @@ export function useMapUrls(enabled = true, onNone?: () => void): MapUrls | null 
   useEffect(() => {
     none.current = onNone;
   });
+  // A map that stays mounted (Home's) reads a failed config again when the connection changes. Offline it still
+  // reads: a config already read is answered at once, and "none" is still said.
+  const { offline } = useConnection();
+  const missing = urls === null;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !missing) return;
     let live = true;
     void readMapConfig().then((config) => {
       if (!live) return;
@@ -82,6 +87,6 @@ export function useMapUrls(enabled = true, onNone?: () => void): MapUrls | null 
     return () => {
       live = false;
     };
-  }, [enabled]);
+  }, [enabled, offline, missing]);
   return urls;
 }

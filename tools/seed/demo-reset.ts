@@ -88,6 +88,16 @@ export function resetSteps(root: string, node: string): ResetStep[] {
   ];
 }
 
+/**
+ * The demo's legal texts on the local database (B43): their migrations publish nothing here, since nothing sets app.env
+ * locally, and a new member cannot finish the first run without them. The setting lasts this session only; each
+ * statement is its own transaction, so the two notices do not share a publication time.
+ */
+export const LEGAL_TEXTS_SQL = `set app.env = 'local';
+select private.publish_demo_legal_texts();
+select private.publish_demo_privacy_v2();
+`;
+
 /* v8 ignore next -- @preserve */
 async function main(): Promise<void> {
   let agoMin: number;
@@ -117,6 +127,30 @@ async function main(): Promise<void> {
     }
     console.log(`demo:reset: ${step.label} done`);
   }
+  // Before the seed: a publish clears every first-run stamp, and the seed's members are stamped after it.
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      DB_CONTAINER,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-qAt',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    {
+      input: LEGAL_TEXTS_SQL,
+      encoding: 'utf8',
+      timeout: 60_000,
+      stdio: ['pipe', 'ignore', 'inherit'],
+    },
+  );
+  console.log('demo:reset: the demo charter and privacy notice are published');
   const now = new Date(Date.now() - agoMin * 60_000);
   // The local database's container only (tools/security/db.ts), one transaction, stopped after 2 min.
   execFileSync(

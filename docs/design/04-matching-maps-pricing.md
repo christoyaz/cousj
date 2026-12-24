@@ -236,7 +236,7 @@ Indexes (section 02 creates them; listed so the plan can be checked): `trips usi
 
 ### 3.1 OSRM deployment
 - **Engine:** `ghcr.io/project-osrm/osrm-backend`, pinned by digest. OSRM now uses calendar versions; the current release is **v26.9.0 (1 Sep 2026)** [V, GitHub releases API]. BSD-2 licence [V, research 04 §3.1].
-- **Data:** the Geofabrik Lebanon extract (about 50 MB) [V, research 04 §3.2], the whole country, so every USJ campus of the list (Beirut, Mar Roukoz, Ras Maska, Saida, Zahlé, Taanaïl) is already routable: the campus update of 2 Oct 2026 needs no new extract and no second OSRM instance; car profile; `osrm-extract -p /opt/car.lua` → `osrm-partition` → `osrm-customize` → `osrm-routed --algorithm mld --max-table-size 100`. Budget 1.5 GB RAM, route p95 < 500 ms (PLAN G4).
+- **Data:** the Geofabrik Lebanon extract (about 50 MB) [V, research 04 §3.2], the whole country, so every USJ campus of the list (Beirut, Mar Roukoz, Ras Maska, Saida, Zahlé, Taanaïl) is already routable: the campus update of 2 Oct 2026 needs no new extract and no second OSRM instance; car profile; `osrm-extract -p /opt/car.lua` → `osrm-partition` → `osrm-customize` → `osrm-routed --algorithm mld --max-table-size 100`. Budget 1.5 GB RAM, route p95 < 500 ms (PLAN G4). *As built Thu 24 Dec 2026 (B15; decisions log):* the cap is 512 MiB, not 1.5 GB: the first build's graph is 286 MiB on disk and the server used 201 MiB after the build checks; the check now adds a load of routes and 61-point tables under that cap and prints both p95.
 - **Logging:** `osrm-routed` runs with request logging at warning level (`--verbosity WARNING` [I: confirm the flag with `osrm-routed --help` in step R-1]); its container log keeps 1 day; the Caddy site block in front of it has `log` disabled. Every OSRM URL carries coordinates in its path [V, research 09 §3.5], so invariant PV-2 depends on this; test T-PV2 greps the logs.
 - **Network:** every deployed environment (staging and production) is the self-hosted compose stack (section 01 AR-1), so OSRM sits on the compose network only, with no published port and no public route; Edge Functions reach it by its service name. (The earlier `X-Routing-Key` header design for a Supabase Cloud staging is dropped.)
 - **Timeouts:** 2 s per call, one retry, then the degraded paths of §2.9 and §3.7.
@@ -592,6 +592,8 @@ In every case the camera's bottom padding is the "Where to?" card's height plus 
 
 ---
 
+*As built Thu 24 Dec 2026 (B14, §4.5 rule 2):* a last known position more than 0.5° from its nearest campus is ignored (rule 3 applies): one frame cannot show both at zoom 9.
+
 ## 5. Live location (core since Thu 8 Oct 2026, S0-58; was extra 2)
 
 ### 5.1 Policy (amended Thu 8 Oct 2026, S0-58)
@@ -738,7 +740,7 @@ The student chose "Core: detected live" (S0-58): the detector, the `geofence` so
 | 2 | otherwise the driver's trip-level « Arrived » tap (a flagged geofence event falls to this level) *(as built Tue 22 Dec 2026, B38c: the driver's last « Dropped off » list that arrives the trip counts too, at its `effective_ts`, unless its events carry the `far`, `mocked` or `teleport` flag; 03 §3.10)* | `effective_ts` of the earliest such tap |
 | 3 | otherwise (passenger confirmations only, or an auto-close) | none: `late_status = 'not_measured'` (DL-12: the passenger's tap never measures lateness) |
 
-- A higher-priority event received within `late.reevaluate_window` (15 min) after the first campus arrival event replaces `A`; after that `A` is final (03).
+- A higher-priority event received within `late.reevaluate_window` (15 min) after the first campus arrival event replaces `A`; after that `A` is final (03). A recorded lateness only rises: the replacement never lowers it, nor voids or shrinks the mark.
 - `late_by_s = A − latest_arrival_at` (whole seconds).
 - **Bands** (`late.grace_s` 300, `late.full_refund_after_s` 900; APP-CONCEPT "up to 5 min: nothing; more than 5 min: 50 % back and a mark; more than 15 min: full refund"):
 

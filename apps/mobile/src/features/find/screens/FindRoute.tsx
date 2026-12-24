@@ -11,10 +11,11 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
-import { takePinResult, type PinPurpose } from '../../../lib/pin-result';
+import { takePinResult } from '../../../lib/pin-result';
 import { useAppTheme } from '../../../theme/theme';
 import { ErrorState, Skeleton } from '../../../ui';
 import { useActiveCampuses } from '../../campuses';
+import { useHomePlace } from '../../pin';
 import { FindTopBar } from '../components/FindTopBar';
 import { canSearch, findFormReducer, initialFindForm, type FindFormAction } from '../form';
 import { useRecentCampuses, useRecentPickup } from '../search-queries';
@@ -61,12 +62,17 @@ export function FindRoute() {
   }, []);
   const [choosingCampus, setChoosingCampus] = useState(false);
   const lastPoint = useRecentPickup();
-  useEffect(() => {
-    if (lastPoint !== null) dispatch({ type: 'prefill', place: lastPoint });
-  }, [lastPoint, dispatch]);
   const { query: campuses, retry } = useActiveCampuses();
   const { query: recent } = useRecentCampuses();
-  const purpose: PinPurpose = form.direction === 'to_campus' ? 'pickup' : 'dropoff';
+  const purpose = form.direction === 'to_campus' ? 'pickup' : 'dropoff';
+  // The point opens at the member's home (02 S0-124b); with none, at the last used one.
+  const home = useHomePlace(form.campusId, form.direction, purpose);
+  useEffect(() => {
+    if (home.status === 'ready') dispatch({ type: 'prefill', place: home.place });
+    else if (home.status === 'none' && lastPoint !== null) {
+      dispatch({ type: 'prefill', place: lastPoint });
+    }
+  }, [home, lastPoint, dispatch]);
   // One Search opens one results page: a second tap before M22 is focused again does nothing (search_trips is
   // rate-limited, 08 §14.2; review, Tue 15 Dec 2026).
   const leaving = useRef(false);

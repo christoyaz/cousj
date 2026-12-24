@@ -32,6 +32,7 @@ jest.mock('../../restricted', () => ({ signOutHere: () => mockSignOut() }));
 beforeEach(() => {
   mockUser = A;
   mockGetSession.mockClear();
+  mockRpc.mockReset();
   mockSignIn.mockReset().mockImplementation(() => {
     mockUser = A;
     return Promise.resolve({ kind: 'signedIn' });
@@ -118,5 +119,56 @@ describe('deleteAccountDeps().wipe', () => {
   it("is the phone's Sign out", async () => {
     await deleteAccountDeps().wipe();
     expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('deleteAccountDeps().request', () => {
+  const OK = {
+    requested_at: '2026-12-24T09:00:00+00:00',
+    due_at: '2027-01-03T09:00:00+00:00',
+    blockers: [],
+  };
+  const answer = (data: unknown, error: unknown = null) => ({
+    abortSignal: (signal: AbortSignal) => {
+      expect(signal).toBeInstanceOf(AbortSignal);
+      return Promise.resolve({ data, error, status: error === null ? 200 : 400 });
+    },
+  });
+
+  it('calls request_account_deletion with a time limit and parses the answer', async () => {
+    mockRpc.mockReturnValue(answer(OK));
+    const result = await deleteAccountDeps().request();
+    expect(mockRpc).toHaveBeenCalledWith('request_account_deletion');
+    expect(result.error).toBeNull();
+    expect(result.data).toMatchObject({ dueAt: '2027-01-03T09:00:00+00:00' });
+  });
+
+  it('turns a throw into an unknown error, and a transport answer through the same parser', async () => {
+    mockRpc.mockImplementation(() => {
+      throw new Error('boom');
+    });
+    expect(await deleteAccountDeps().request()).toEqual({
+      data: null,
+      error: { code: 'unknown', params: {}, hint: null },
+    });
+  });
+
+  it('asks nothing when the session holds another account than the one that started the flow, even after a failed step-up', async () => {
+    const deps = deleteAccountDeps();
+    mockRpc.mockReturnValue(answer(OK));
+    await deps.request();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    mockUser = B; // the step-up signed another account in, and its own check could not read the session
+    expect(await deps.request()).toMatchObject({ data: null, error: { code: 'unknown' } });
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing when there is no session', async () => {
+    mockUser = null;
+    expect(await deleteAccountDeps().request()).toMatchObject({
+      data: null,
+      error: { code: 'network' },
+    });
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 });
