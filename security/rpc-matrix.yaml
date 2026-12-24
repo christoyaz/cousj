@@ -2251,6 +2251,18 @@ rpcs:
       anon: '42501'
       svc: invalid_input
     others: '42501'
+  svc.photo_sweep_due: # B58, review-log X1-10: media-sweep's read of the object names to delete
+    call: 'svc.photo_sweep_due()'
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+  svc.photo_sweep_done:
+    call: "svc.photo_sweep_done('{}')"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
 
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
@@ -2336,6 +2348,7 @@ private:
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
+    - private.job_media_sweep(timestamp with time zone) # B58, X1-10: the wake of media-sweep
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
     # versions and the onboarding stamp the first-run RPCs share.
     - private.legal_version(legal_document_kind)

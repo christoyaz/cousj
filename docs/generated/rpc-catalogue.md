@@ -153,7 +153,7 @@ Functions: 37.
 
 ## Server functions (`svc`)
 
-Functions: 22.
+Functions: 24.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -170,6 +170,8 @@ Functions: 22.
 | `svc.ops_health` | svc | `42501`: anon | `42501` | — | — |
 | `svc.outbox_claim` | svc | `42501`: anon | `42501` | batch_outside_1_to_100: `invalid_input` | — |
 | `svc.outbox_mark` | svc | `42501`: anon | `42501` | results_not_an_array_of_at_most_100: `invalid_input`; a_result_without_an_integer_id_or_a_boolean_ok: `invalid_input`; an_error_that_is_not_a_code: `invalid_input`; a_ticket_without_a_string_id_and_token_id: `invalid_input`; a_result_without_its_claims_attempt: `invalid_input` | — |
+| `svc.photo_sweep_done` | svc | `42501`: anon | `42501` | — | — |
+| `svc.photo_sweep_due` | svc | `42501`: anon | `42501` | — | — |
 | `svc.pin_context` | svc | `42501`: anon | `42501` | campus_closed_missing_or_null: `not_found`; pin_not_lat_lng: `invalid_input`; places_only_curated_landmarks_exits_and_meeting_points_within_the_radius_and_1_to_100_km_of_the_campus: `at_most_3` | — |
 | `svc.prune_push_token` | svc | `42501`: anon | `42501` | — | — |
 | `svc.push_receipts_due` | svc | `42501`: anon | `42501` | — | — |

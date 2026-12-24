@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(722);
+select plan(725);
 
 select ok(not has_function_privilege('anon', 'private.end_user_sessions(uuid)', 'execute'), 'anon may not execute private.end_user_sessions(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.end_user_sessions(uuid)', 'execute'), 'authenticated may not execute private.end_user_sessions(uuid)');
@@ -206,6 +206,9 @@ select ok(not has_function_privilege('service_role', 'private.job_purge_counters
 select ok(not has_function_privilege('anon', 'private.job_export_sweep(timestamp with time zone)', 'execute'), 'anon may not execute private.job_export_sweep(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.job_export_sweep(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_export_sweep(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.job_export_sweep(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_export_sweep(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.job_media_sweep(timestamp with time zone)', 'execute'), 'anon may not execute private.job_media_sweep(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_media_sweep(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_media_sweep(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_media_sweep(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_media_sweep(timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.legal_version(legal_document_kind)', 'execute'), 'anon may not execute private.legal_version(legal_document_kind)');
 select ok(not has_function_privilege('authenticated', 'private.legal_version(legal_document_kind)', 'execute'), 'authenticated may not execute private.legal_version(legal_document_kind)');
 select ok(not has_function_privilege('service_role', 'private.legal_version(legal_document_kind)', 'execute'), 'service_role may not execute private.legal_version(legal_document_kind)');
