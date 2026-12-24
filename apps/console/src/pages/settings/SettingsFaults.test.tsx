@@ -241,7 +241,8 @@ describe('settings, after a save', () => {
     giveReason();
     confirmSave();
     const line = await screen.findByText(t('console.settings.saved'));
-    await waitFor(() => expect(document.activeElement).toBe(line));
+    await settled(); // and it stays there, once everything the save started is over
+    expect(document.activeElement).toBe(line);
   });
 });
 
