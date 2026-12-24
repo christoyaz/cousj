@@ -333,7 +333,12 @@ export const catalogue: Record<string, ComponentType> = {
   MapControls: () => (
     <ui.MapControls onZoomIn={noop} onZoomOut={noop} onFitRoute={noop} onLocate={noop} />
   ),
-  MapUnavailable: () => <ui.MapUnavailable />,
+  // It fills its parent (it stands where a map would), so the gallery gives it a map's place.
+  MapUnavailable: () => (
+    <View testID="gallery-map-frame" style={styles.mapFrame}>
+      <ui.MapUnavailable />
+    </View>
+  ),
   ModalSheet: () => (
     <Opens label={S.showTheSheet}>
       {(close) => (
@@ -602,4 +607,7 @@ export const catalogue: Record<string, ComponentType> = {
   WhereToCard: () => <ui.WhereToCard onWhereTo={noop} onOffer={noop} />,
 };
 
-const styles = StyleSheet.create({ stack: { gap: tokens.space[2] } });
+const styles = StyleSheet.create({
+  stack: { gap: tokens.space[2] },
+  mapFrame: { height: tokens.space[8] * 4 },
+});
