@@ -7,6 +7,7 @@ Drafts of the privacy notice and the charter (SD annexes A and B), not approved.
 | Date            | Step | What was done                                                                                         |
 | --------------- | ---- | ----------------------------------------------------------------------------------------------------- |
 | Wed 23 Dec 2026 | B51  | Cloud thread (Claude Sonnet): drafts of the privacy notice and the charter for approval; Opus critic. |
+| Thu 24 Dec 2026 | B51  | Cloud thread (Claude Sonnet): drafts of the Law 81 declaration and the store texts, not submitted.    |
 
 ## decisions-log
 
