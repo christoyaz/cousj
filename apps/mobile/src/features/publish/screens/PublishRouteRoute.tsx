@@ -10,7 +10,7 @@
 import { getMyRecentCampuses } from '@cousj/api-client';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, type AppError } from '../../../lib/errors';
 import { takePinResult, type PinPurpose } from '../../../lib/pin-result';
@@ -94,6 +94,20 @@ export function PublishRouteRoute() {
     }, [purpose, dispatch]),
   );
 
+  // Android's Back with the campus list open closes the list, not M16 and its draft. Only while M16 is focused:
+  // a page pushed over it keeps its own Back.
+  const [choosingCampus, setChoosingCampus] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!choosingCampus) return undefined;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        setChoosingCampus(false);
+        return true;
+      });
+      return () => subscription.remove();
+    }, [choosingCampus]),
+  );
+
   const onPressPlace = () => {
     if (form.campusId === null) return;
     router.push({
@@ -123,6 +137,8 @@ export function PublishRouteRoute() {
         onPressPlace={onPressPlace}
         onBack={() => router.back()}
         onNext={() => router.push('/publish/seats')}
+        choosingCampus={choosingCampus}
+        onChoosingCampus={setChoosingCampus}
       />
       <PageSnackbar
         visible={showFailure}

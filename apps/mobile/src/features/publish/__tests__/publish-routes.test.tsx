@@ -742,8 +742,9 @@ describe('M16: Android Back with the campus list open', () => {
     const add = jest
       .spyOn(BackHandler, 'addEventListener')
       .mockImplementation((_event, handler) => {
-        handlers.push(handler);
-        return { remove: () => void handlers.splice(handlers.indexOf(handler), 1) };
+        const press = handler as () => boolean;
+        handlers.push(press);
+        return { remove: () => void handlers.splice(handlers.indexOf(press), 1) };
       });
     await renderIn(<PublishRouteRoute />, filled());
     expect(handlers).toHaveLength(0);
