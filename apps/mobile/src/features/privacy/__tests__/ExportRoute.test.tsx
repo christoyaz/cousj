@@ -359,7 +359,7 @@ describe('ExportRoute (M60 wired)', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
-  it('drops a lost-answer line once a later read shows the export was made, but not a refusal', async () => {
+  it('drops a lost-answer line once a later read shows the export was made', async () => {
     const down = { data: null, error: { message: 'network' }, status: 0 };
     mockReads = [readOf(null), down, readOf('ready')];
     mockInvoke.mockResolvedValue(ready());
