@@ -1175,7 +1175,7 @@
   "privacy.delete.differentAccount": "That was a different account, so nothing was changed. Sign out, then sign in with the account you want to delete.",
   "privacy.delete.signOut": "Sign out",
   "privacy.delete.goodbye.title": "Your account is being deleted",
-  "privacy.delete.goodbye.body": "You are signed out. Your account is deleted by {{date}}, and never before the seventh day, unless a trip, a seat under a disagreement or a late arrival or no-show that can still be contested is not over yet.",
+  "privacy.delete.goodbye.body": "You are signed out. Your account is deleted by {{date}}, or later if a trip, a seat under a disagreement or a late arrival or no-show that can still be contested is not over yet. It is never deleted before the seventh day.",
   "privacy.delete.goodbye.bodyNoDate": "You are signed out. Your account is being deleted.",
   "privacy.delete.goodbye.done": "Done",
   "profile.driver.confirm": "Confirm",
