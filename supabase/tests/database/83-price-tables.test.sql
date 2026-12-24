@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(56);
+select plan(80);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as the owner in a subtransaction that is always rolled back: 'ok', or the SQLSTATE.
@@ -98,6 +98,19 @@ select is(pg_temp.ins('fx_rates', '{"rate_lbp_per_usd": 999.99}'), '23514', 'a r
 select is(pg_temp.ins('fx_rates', '{"rate_lbp_per_usd": 1000000.01}'), '23514', 'a rate over the range');
 select is(pg_temp.ins('fx_rates', '{"source_url": "http://prices.example.test"}'), '23514', 'not https');
 
+-- The CHECKs on the free texts: the length and the control characters of private.is_clean_text
+select is(pg_temp.ins('fuel_prices', jsonb_build_object('decision_no', repeat('1', 40))), 'ok',
+  'a decision number of 40 characters');
+select is(pg_temp.ins('fuel_prices', jsonb_build_object('decision_no', repeat('1', 41))), '23514',
+  'fuel_prices_decision_no_chk: 41 characters');
+select is(pg_temp.ins('fuel_prices', '{"decision_no": "12\t3"}'), '23514', 'fuel_prices_decision_no_chk: a tab');
+select is(pg_temp.ins(t, jsonb_build_object('reason', repeat('r', 500))), 'ok', t || ': a reason of 500 characters')
+from unnest(array['fuel_prices', 'electricity_prices', 'fx_rates']) as t;
+select is(pg_temp.ins(t, jsonb_build_object('reason', repeat('r', 501))), '23514', t || '_reason_chk: 501 characters')
+from unnest(array['fuel_prices', 'electricity_prices', 'fx_rates']) as t;
+select is(pg_temp.ins(t, '{"reason": ""}'), '23514', t || '_reason_chk: an empty reason')
+from unnest(array['fuel_prices', 'electricity_prices', 'fx_rates']) as t;
+
 -- 5. One price in force per day (the fixtures hold an approved row on each of these dates)
 select is(pg_temp.ins('fuel_prices', '{"effective_on": "2025-01-14"}'), '23505', 'the same table twice from one source');
 select is(pg_temp.ins('fuel_prices', '{"effective_on": "2025-01-14", "source": "news", "status": "approved",
@@ -136,11 +149,61 @@ select is(pg_temp.state('update public.fx_rates set rate_lbp_per_usd = 90001'), 
 select is(pg_temp.state(format('%s public.%I', o, t)), 'PT403', format('%s on %s is refused', o, t))
 from unnest(array['delete from', 'truncate']) as o, unnest(array['fuel_prices', 'electricity_prices', 'fx_rates']) as t;
 
+-- Every column outside the decision's, read from the catalogue so that a column added later is covered too: an update
+-- that gives it another value is refused. A type with no other value here raises, which also fails the test.
+create function pg_temp.changeable(p_table text) returns table (column_name text, state text)
+language sql as $$
+  select a.attname::text, pg_temp.state(format(
+    'update public.%I set %I = %s where id = (select min(id) from public.%I)', p_table, a.attname,
+    case
+      when a.attidentity <> '' then 'default'
+      when y.typtype = 'e' then format(
+        '(select e from unnest(enum_range(null::%s)) as e where e is distinct from %I limit 1)',
+        format_type(a.atttypid, null), a.attname)
+      when y.typname in ('int2', 'int4', 'int8', 'numeric') then format('coalesce(%I, 0) + 1', a.attname)
+      when y.typname = 'date' then format('coalesce(%I, date ''2000-01-01'') + 1', a.attname)
+      when y.typname = 'timestamptz' then
+        format('coalesce(%I, timestamptz ''2000-01-01Z'') + interval ''1 second''', a.attname)
+      when y.typname in ('text', '_text') then format('coalesce(%I || %L, %L)', a.attname,
+        case y.typname when 'text' then 'x' else '{x}' end, case y.typname when 'text' then 'x' else '{x}' end)
+      when y.typname = 'jsonb' then '''["changed"]'''
+      else 'no_test_value_for_this_type'
+    end, p_table))
+  from pg_attribute as a join pg_type as y on y.oid = a.atttypid
+  where a.attrelid = format('public.%I', p_table)::regclass and a.attnum > 0 and not a.attisdropped
+    and a.attname not in ('status', 'decided_by', 'decided_at', 'reason', 'price_lbp_per_l')
+$$;
+select is_empty(format($$select * from pg_temp.changeable(%L) where state <> 'PT403'$$, t),
+  t || ': every column outside the decision''s is refused (PT403)')
+from unnest(array['fuel_prices', 'electricity_prices', 'fx_rates']) as t;
+select cmp_ok((select count(*) from pg_temp.changeable(t)), '>=', 5::bigint, t || ': the loop saw its columns')
+from unnest(array['fuel_prices', 'electricity_prices', 'fx_rates']) as t;
+
 -- 7. Deleting the admin who decided leaves the price, without their id
 update public.fx_rates set decided_by = (select p.user_id from tests.personas as p where p.code = 'U-NEW')
 where status = 'approved' and reason = 'Fixture row.';
 select is(pg_temp.state($$delete from public.profiles where id = (select user_id from tests.personas where code = 'U-NEW')$$),
   'ok', 'a profile that decided a price can be deleted (set null)');
+
+-- And on each table the row stays, with decided_by null
+update public.fuel_prices set decided_by = (select user_id from tests.personas where code = 'U-NEW');
+update public.electricity_prices set decided_by = (select user_id from tests.personas where code = 'U-NEW');
+update public.fx_rates set decided_by = (select user_id from tests.personas where code = 'U-NEW');
+create temporary table decided as
+  select 'fuel_prices' as t, id from public.fuel_prices where decided_by is not null
+  union all select 'electricity_prices', id from public.electricity_prices where decided_by is not null
+  union all select 'fx_rates', id from public.fx_rates where decided_by is not null;
+select lives_ok($$delete from public.profiles where id = (select user_id from tests.personas where code = 'U-NEW')$$,
+  'the admin who decided prices of all three tables is deleted');
+select ok(count(*) > 0 and count(*) = count(p.id) and count(p.decided_by) = 0,
+  'fuel_prices: decided_by is null, the rows stay')
+from decided as d left join public.fuel_prices as p on p.id = d.id where d.t = 'fuel_prices';
+select ok(count(*) > 0 and count(*) = count(p.id) and count(p.decided_by) = 0,
+  'electricity_prices: decided_by is null, the rows stay')
+from decided as d left join public.electricity_prices as p on p.id = d.id where d.t = 'electricity_prices';
+select ok(count(*) > 0 and count(*) = count(p.id) and count(p.decided_by) = 0,
+  'fx_rates: decided_by is null, the rows stay')
+from decided as d left join public.fx_rates as p on p.id = d.id where d.t = 'fx_rates';
 
 -- 8. The seeded reference rows (04 §7.7.2, §7.7.3): their values and dated sources, as the design gives them
 select results_eq(
@@ -152,6 +215,19 @@ select results_eq(
 select results_eq(
   $$select rate_lbp_per_usd, effective_on, status::text from public.fx_rates where reason <> 'Fixture row.'$$,
   $$values (89500::numeric, '2024-03-28'::date, 'approved')$$, 'BDL''s official rate since 28 Mar 2024');
+
+select results_eq(
+  $$select tier::text, source_url, reason from public.electricity_prices
+    where reason <> 'Fixture row.' order by price_lbp_per_kwh$$,
+  $$select tier, 'https://www.annahar.com/lebanon/342933/',
+      'Official private-generator tariff of August 2026, published 31 Aug 2026 (Annahar).'
+    from unnest(array['urban_below_700m', 'rural_above_700m']) as tier$$,
+  'the tariff''s source and reason');
+select results_eq(
+  $$select source_url, reason from public.fx_rates where reason <> 'Fixture row.'$$,
+  $$values ('https://www.bdl.gov.lb/CB%20Com/Statistics%20And%20Research/Daily/BDL_DailyExchangeRates.xls',
+    'BDL official rate, unchanged since 28 Mar 2024 (BDL daily file read 25 Sep 2026).')$$,
+  'the rate''s source and reason');
 
 select * from finish();
 rollback;
