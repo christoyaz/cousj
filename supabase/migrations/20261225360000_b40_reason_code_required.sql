@@ -1,6 +1,7 @@
 -- B40 (S0-82): a suspension or a ban is refused without its reason category, now that the console sends one. The body is
 -- 20261225300000's with that one check added; the signature is unchanged; the grants and the comment are
 -- restated, the comment to say the category is required.
+-- replaces: public.admin_apply_sanction 20261225300000
 
 create or replace function public.admin_apply_sanction(p_user_id uuid, p_action text, p_reason text, p_user_message text default null,
   p_report_ids uuid[] default '{}', p_client_request_id uuid default null,
