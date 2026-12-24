@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(62);
+select plan(60);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.columns_of(p_table regclass) returns text[]
@@ -170,7 +170,16 @@ select is(pg_temp.sees_v1('U-DRV'), '1', 'the suspended owner still reads their 
 update public.profile_private set account_status = 'active', suspended_until = null
 where user_id = (select user_id from tests.personas where code = 'U-DRV');
 
--- 9. A deleted car leaves its trips; an archived one is deleted 12 months on (02 §10.1).
+-- 9. The member's export holds their cars, archived ones included (08 §20.10), and nobody else's.
+select results_eq(
+  $$select e.car ->> 'plate', e.car ->> 'model', e.car ->> 'colour'
+    from jsonb_array_elements(private.export_data(
+      (select user_id from tests.personas where code = 'U-DRV')) -> 'vehicles') as e (car) order by 1$$,
+  $$values ('X100001', 'Hatch', 'grey'), ('X200002', 'Hatch', 'red')$$, 'the export holds both of the owner''s cars');
+select is(private.export_data((select user_id from tests.personas where code = 'U-ACC')) -> 'vehicles', '[]'::jsonb,
+  'a passenger''s export holds no car of the driver');
+
+-- 10. A deleted car leaves its trips; an archived one is deleted 12 months on (02 §10.1).
 alter table public.trips disable trigger trips_status;
 update public.trips set vehicle_id = 'a5700000-0000-4000-8000-000000000002' where id = 'a2800000-0000-4000-8000-000000000001';
 create function pg_temp.archived_at() returns timestamptz
@@ -184,7 +193,7 @@ select is((select array_agg(plate order by plate) from public.vehicles), array['
 select is((select vehicle_id from public.trips where id = 'a2800000-0000-4000-8000-000000000001'), null,
   'its trip keeps no car');
 
--- 10. A trip that loses its driver after 12 months loses its car too (the car names the driver).
+-- 11. A trip that loses its driver after 12 months loses its car too (the car names the driver).
 update public.trips set status = 'completed', completed_at = now(), vehicle_id = 'a5700000-0000-4000-8000-000000000001'
 where id = 'a2800000-0000-4000-8000-000000000002';
 select lives_ok($$select private.job_pseudonymise_history(now() + interval '13 months')$$, 'the history job runs');
