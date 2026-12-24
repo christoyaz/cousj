@@ -1,6 +1,6 @@
 -- B40 / B41 (design 06 §9.5, S0-82): a row of admin_get_user's `sanctions` gains `reason_code`, the category the member is
 -- shown, so staff see what the member sees. It is withheld exactly where `reason` is (the caller's own page, or a decision
--- on a report the caller is a party to). The body is the current one (20261222000000) with that one key added.
+-- on a report the caller is a party to). The body is 20261224217000's (report retention) with that one key added.
 
 create or replace function public.admin_get_user(p_user_id uuid)
  RETURNS jsonb
@@ -71,14 +71,23 @@ begin
             'id', s.id, 'action', s.action, 'suspend_days', s.suspend_days, 'starts_at', s.starts_at, 'ends_at', s.ends_at,
             'created_at', s.created_at, 'lifts_action_id', s.lifts_action_id,
             'lifted', exists (select 1 from public.moderation_actions as l where l.lifts_action_id = s.id),
-            'actor', case when p.id = v_actor or exists (select 1 from public.reports as r where r.id = any (s.eff_ids)
+            'actor', case when p.id = v_actor or (s.moderator_id is distinct from v_actor
+                          and exists (select 1 from unnest(s.eff_ids) as x (id)
+                                          where not exists (select 1 from public.reports as k where k.id = x.id)))
+                        or exists (select 1 from public.reports as r where r.id = any (s.eff_ids)
                                           and private.is_report_party(v_actor, r.reporter_id, r.target_user_id, r.trip_id))
                       then null else (select jsonb_build_object('user_id', a.id, 'display_name', a.first_name || ' ' || a.last_name)
                                       from public.profiles as a where a.id = s.moderator_id) end,
-            'reason', case when p.id = v_actor or exists (select 1 from public.reports as r where r.id = any (s.eff_ids)
+            'reason', case when p.id = v_actor or (s.moderator_id is distinct from v_actor
+                          and exists (select 1 from unnest(s.eff_ids) as x (id)
+                                          where not exists (select 1 from public.reports as k where k.id = x.id)))
+                        or exists (select 1 from public.reports as r where r.id = any (s.eff_ids)
                                           and private.is_report_party(v_actor, r.reporter_id, r.target_user_id, r.trip_id))
                       then null else s.reason end,
-            'reason_code', case when p.id = v_actor or exists (select 1 from public.reports as r where r.id = any (s.eff_ids)
+            'reason_code', case when p.id = v_actor or (s.moderator_id is distinct from v_actor
+                          and exists (select 1 from unnest(s.eff_ids) as x (id)
+                                          where not exists (select 1 from public.reports as k where k.id = x.id)))
+                        or exists (select 1 from public.reports as r where r.id = any (s.eff_ids)
                                           and private.is_report_party(v_actor, r.reporter_id, r.target_user_id, r.trip_id))
                       then null else s.reason_code end)
           order by s.created_at desc, s.id)
