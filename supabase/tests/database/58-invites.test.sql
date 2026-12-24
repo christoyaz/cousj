@@ -176,7 +176,9 @@ select is((select (v ->> 'expires_at')::timestamptz from res),
 select ok((select count(*) = 1 from public.notifications as n where n.user_id = pg_temp.uid('U-PIN')
     and n.type = 'invite.created' and n.dedupe_key = 'invite.created:' || pg_temp.k('ia')::text
     and n.ctx = jsonb_build_object('request_id', pg_temp.k('ia'), 'trip_id', pg_temp.k('t1'),
-      'campus_id', (select campus_id from public.trips where id = pg_temp.k('t1')), 'direction', 'to_campus')),
+      'campus_id', (select campus_id from public.trips where id = pg_temp.k('t1')), 'direction', 'to_campus',
+      'departure_at', (select to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from public.trips as t
+      where t.id = pg_temp.k('t1')))),
   'invite.created to the passenger, with the trip, campus and direction (03 §3.20)');
 select is((select count(*)::int from public.notifications as n where n.user_id = pg_temp.uid('U-DRV')
     and n.type like 'invite.%'), 0, 'nothing to the driver');

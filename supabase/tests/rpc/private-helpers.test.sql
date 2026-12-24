@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(671);
+select plan(677);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -554,6 +554,12 @@ select ok(not has_function_privilege('service_role', 'private.sanction_involved(
 select ok(not has_function_privilege('anon', 'private.sanction_notify(text, uuid, jsonb, text)', 'execute'), 'anon may not execute private.sanction_notify(text, uuid, jsonb, text)');
 select ok(not has_function_privilege('authenticated', 'private.sanction_notify(text, uuid, jsonb, text)', 'execute'), 'authenticated may not execute private.sanction_notify(text, uuid, jsonb, text)');
 select ok(not has_function_privilege('service_role', 'private.sanction_notify(text, uuid, jsonb, text)', 'execute'), 'service_role may not execute private.sanction_notify(text, uuid, jsonb, text)');
+select ok(not has_function_privilege('anon', 'private.trip_notice_ctx(text, jsonb)', 'execute'), 'anon may not execute private.trip_notice_ctx(text, jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.trip_notice_ctx(text, jsonb)', 'execute'), 'authenticated may not execute private.trip_notice_ctx(text, jsonb)');
+select ok(not has_function_privilege('service_role', 'private.trip_notice_ctx(text, jsonb)', 'execute'), 'service_role may not execute private.trip_notice_ctx(text, jsonb)');
+select ok(not has_function_privilege('anon', 'private.scrub_driver_name()', 'execute'), 'anon may not execute private.scrub_driver_name()');
+select ok(not has_function_privilege('authenticated', 'private.scrub_driver_name()', 'execute'), 'authenticated may not execute private.scrub_driver_name()');
+select ok(not has_function_privilege('service_role', 'private.scrub_driver_name()', 'execute'), 'service_role may not execute private.scrub_driver_name()');
 select ok(not has_function_privilege('anon', 'private.is_dispute_party(uuid, uuid, uuid, uuid)', 'execute'), 'anon may not execute private.is_dispute_party(uuid, uuid, uuid, uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_dispute_party(uuid, uuid, uuid, uuid)', 'execute'), 'authenticated may not execute private.is_dispute_party(uuid, uuid, uuid, uuid)');
 select ok(not has_function_privilege('service_role', 'private.is_dispute_party(uuid, uuid, uuid, uuid)', 'execute'), 'service_role may not execute private.is_dispute_party(uuid, uuid, uuid, uuid)');

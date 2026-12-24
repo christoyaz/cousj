@@ -1,0 +1,25 @@
+# inbox-trip-ctx
+
+The inbox's trip notices name the driver, the trip and the time (demo walk A3, the inbox half of A2), and the
+moderator's message and contest outcome are shown (moved here from notification-app-fixes).
+
+## CHANGELOG
+
+### Fixed
+
+- B36: "Trip changed" and "Trip cancelled" name the driver, the trip and the time, a late cancellation shows the
+  driver's reason, and other trip notices get their trip line; the inbox shows the moderator's message and which way
+  a contest went.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                |
+| --------------- | ---- | -------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B36  | Cloud thread (Claude Sonnet 5.6): inbox trip notices filled by private.emit, pgTAP and Jest. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                          | Recorded in full                                            |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Thu 24 Dec 2026 | B36 | Decided by Claude: `private.emit`, not each emitter, fills a trip event's missing campus, direction and departure from the trip, and on trip.edited, trip.route_changed and trip.cancelled the driver's full name (and trip.edited's old and new departure). A name kept in another member's notice is removed by a trigger when the driver's profile is deleted. No `member_name` is stored yet. | `supabase/migrations/20261223370000_b36_inbox_trip_ctx.sql` |
+| Thu 24 Dec 2026 | B36 | Decided by Claude: two new titles, "{driver} cancelled {day}'s trip" and "{driver} changed {day}'s route"; a late cancellation's reason (the driver's words, else the picked reason, never "Other") leads the second line. The contest titles say "Contest accepted" or "Contest not accepted", since both parties read them.                                                                     | `apps/mobile/src/features/notifications/inbox-text.ts`      |
