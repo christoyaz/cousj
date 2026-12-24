@@ -277,7 +277,11 @@ export function localities(): Locality[] {
   });
 }
 
-/** The localities as SQL: a reference table kept by the wipe, so a row that is there is left as it is. */
+/**
+ * The localities as SQL. The staging wipe keeps `places`, so this file is what decides: a town that changed is
+ * rewritten and one that is no longer in it is removed. Rows of kind `locality` come from here only (the console
+ * cannot add or change one), and nothing refers to a place by id.
+ */
 export function localitiesSql(): string {
   const values = rows(
     localities().map((l) => [
@@ -288,13 +292,17 @@ export function localitiesSql(): string {
       lit(l.district),
     ]),
   );
+  const ids = localities().map((l) => lit(l.id));
   return `-- Town and village names, read by the place-name search only (B94).
+delete from public.places where kind = 'locality' and id <> all (array[${ids.join(', ')}]::uuid[]);
 insert into public.places (id, name, kind, location, locality, district)
 select v.id, v.name, 'locality'::public.place_kind, v.location, v.locality, v.district
 from (values
 ${values}
 ) as v (id, name, location, locality, district)
-on conflict (id) do nothing;
+on conflict (id) do update
+  set name = excluded.name, location = excluded.location, locality = excluded.locality, district = excluded.district
+  where places.kind = 'locality';
 `;
 }
 

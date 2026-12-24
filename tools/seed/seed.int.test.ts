@@ -4,7 +4,7 @@
 // transaction that is rolled back, so the local database keeps what it had.
 import { describe, expect, it } from 'vitest';
 import { psql } from '../security/db.ts';
-import { beirutClock, demoPlan, demoSql, localities } from './seed.ts';
+import { beirutClock, demoPlan, demoSql, localities, localitiesSql } from './seed.ts';
 
 // The seed is dated from the moment it runs, as `pnpm demo:reset` dates it, since the helpers read its rows
 // against the database's own clock (`now()`): a fixed date here ran out when the 7-day suspension it gives
@@ -286,6 +286,21 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     expect(out.seeded).toBe(3);
     // B94: every town name loaded once, beside a common spot of the same name.
     expect(out.towns).toBe(localities().length);
+  });
+
+  it('replaces older town rows with the file, and leaves every other place (B94)', () => {
+    const [first] = localities();
+    const out = seeded(
+      `update public.places set name = 'Old name' where id = '${first?.id ?? ''}';
+insert into public.places (id, name, kind, location, locality, district)
+values ('b9400000-0000-4000-8000-00000000aaaa', 'Gone town', 'locality', 'SRID=4326;POINT(35.6 33.9)', 'Metn', 'Metn');
+create temp table spots as select count(*) as n from public.places where kind <> 'locality';
+${localitiesSql()}
+select json_build_object('name', (select name from public.places where id = '${first?.id ?? ''}'),
+  'gone', (select count(*) from public.places where name = 'Gone town'),
+  'spots', (select count(*) from public.places where kind <> 'locality') - (select n from spots))`,
+    ) as { name: string; gone: number; spots: number };
+    expect(out).toEqual({ name: first?.name, gone: 0, spots: 0 });
   });
 
   it('refuses a second load on a database that already holds accounts', () => {

@@ -26,6 +26,24 @@ describe('the localities', () => {
     expect(file.source.attribution).toContain('OpenStreetMap contributors');
   });
 
+  it('are named in NOTICE, under their own licence', () => {
+    const notice = readFileSync(join(import.meta.dirname, '../../NOTICE'), 'utf8');
+    const start = notice.indexOf('supabase/seed/localities.json');
+    expect(start).toBeGreaterThan(-1);
+    const entry = notice.slice(notice.lastIndexOf('\n- ', start), notice.indexOf('\n- ', start));
+    expect(entry).toContain('OpenStreetMap contributors');
+    expect(entry).toContain('Overture Maps Foundation');
+    expect(entry).toContain('ODbL');
+    expect(entry).toContain('not the Apache License');
+  });
+
+  it('answer the usual names of the main towns', () => {
+    const at = (name: string) => localities().filter((l) => l.name === name);
+    for (const name of ['Saida', 'Sidon', 'Tripoli', 'Jbeil', 'Byblos', 'Naccache', 'Hamra'])
+      expect(at(name).length, name).toBeGreaterThan(0);
+    expect(at('Beirut')[0]?.point).toEqual([35.5069, 33.8954]);
+  });
+
   it('are clean names in Lebanon, each with one of the nine districts and an area', () => {
     const all = localities();
     expect(all.length).toBe(file.localities.length);
@@ -55,12 +73,14 @@ describe('the localities', () => {
     ]);
   });
 
-  it('are loaded as kind locality, never over a row that is there, after the common spots', () => {
+  it('are loaded as kind locality, in place of the older ones, after the common spots', () => {
     const sql = localitiesSql();
     expect(sql).toContain('insert into public.places');
     expect(sql).toContain("'locality'::public.place_kind");
-    expect(sql).toContain('on conflict (id) do nothing');
-    expect(sql).not.toMatch(/\bupdate\b|\bdelete\b|\btruncate\b/iu);
+    // A newer file replaces the older rows: a changed one is rewritten and one that is gone is removed, towns only.
+    expect(sql).toContain('on conflict (id) do update');
+    expect(sql).toContain("delete from public.places where kind = 'locality' and id <> all");
+    expect(sql).not.toMatch(/\btruncate\b/iu);
     expect(demoSql(new Date('2026-12-15T08:00:00.000Z'))).toContain(sql);
   });
 });

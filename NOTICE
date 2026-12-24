@@ -17,6 +17,11 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   from OpenStreetMap ways 1222228730, 286252334, 1222228733, 655199183 and 1444813408 (the ways are
   listed in that migration). © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright.
   This data is under the Open Database License 1.0, not the Apache License, Version 2.0.
+- Town and village names (B94): `supabase/seed/localities.json`, taken from Overture Maps release 2026-12-16.0,
+  theme divisions, which carries OpenStreetMap data. © OpenStreetMap contributors, Overture Maps Foundation,
+  ODbL 1.0, https://www.openstreetmap.org/copyright. Changed by CoUSJ: names and points chosen and rounded, repeats
+  and entries that are not towns dropped, Beirut's point moved to the city centre, a few usual spellings added.
+  This data is under the Open Database License 1.0, not the Apache License, Version 2.0.
 - Map style (B14a): `apps/mobile/assets/map/cousj-light.json`, built by `tools/map-style/` from its pinned
   copy `tools/map-style/liberty.upstream.json`, is adapted from OpenFreeMap's Liberty style
   (hyperknot/openfreemap-styles, MIT, Copyright (c) 2023 Zsolt Ero), a fork of OSM Liberty (maputnik/osm-liberty), itself a fork of the
@@ -31,7 +36,7 @@ In the repository only, not shipped in the app: the vendored AI-assistant skills
 Copyright (c) 2018 Callstack and Rally Health, MIT. Each folder holds its LICENSE file.
 
 Expected entries, as the design plans them:
-- Map data: OpenStreetMap contributors, Open Database License (ODbL) 1.0 (the seed's campus data, above).
+- Map data: OpenStreetMap contributors, Open Database License (ODbL) 1.0 (the seed's campus and town data, above).
 - Map style: adapted from OpenFreeMap's OSM Liberty style (CC BY 4.0), tiles in the OpenMapTiles schema.
 - Vehicle fuel-consumption data: ADEME (Licence Ouverte / Etalab 2.0) and the US EPA (public domain).
 - Icons: Material Design Icons (Apache License 2.0).
