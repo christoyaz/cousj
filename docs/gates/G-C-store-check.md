@@ -15,8 +15,9 @@ access), so the list below was built from Apple's guidelines directly.
 2. **The iOS privacy manifest declares only the device id** (`apps/mobile/app.config.ts`,
    `NSPrivacyCollectedDataTypes`). The app also collects name, e-mail, precise location (pickup and departure points),
    messages and other content. The file's own comment says each feature adds its types; they were not added.
-3. **No published moderation contact** (1.2, 1.5): the help page shows the server's setting, which has no real
-   address yet, and no response time is promised.
+3. **Moderation contact decided, not yet on `main`** (1.2, 1.5): the student set it on 24 Dec: privacy@demo.usj.test (a
+   made-up address), answered within 2 working days. Help and About say so on a branch. The help page's buttons
+   still use the server's setting, which has no address yet.
 4. **No approved privacy policy and no public address for it** (5.1.1(i)).
 5. **A demo account for App Review** (2.1(a)) needs USJ.
 
@@ -25,7 +26,7 @@ access), so the list below was built from Apple's guidelines directly.
 | Guideline                                      | What it asks                                                               | Where CoUSJ stands                                                                                                                                                                                         | State         |
 | ---------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | 1.2 User content                               | Filter, report with timely response, block, published contact              | Report and block are in the app; chat refuses listed terms, and the list ships **empty** until a moderator fills it                                                                                        | Partly        |
-| 1.5 Developer information                      | An easy way to contact you                                                 | Help page; the address is not set                                                                                                                                                                          | Open          |
+| 1.5 Developer information                      | An easy way to contact you                                                 | Help page; address decided, on a branch                                                                                                                                                                    | Open          |
 | 2.1(a) Completeness                            | Demo account and a live back end                                           | Needs an account from USJ and a running server                                                                                                                                                             | Open          |
 | 2.3.6 Age rating                               | Honest answers                                                             | Draft answers in the G-C record                                                                                                                                                                            | Open          |
 | 2.5.4 Background modes                         | Only for their purpose                                                     | The app declares no iOS location background mode; whether live sharing keeps working on an iPhone with the app off screen has not been tried                                                               | To check      |
