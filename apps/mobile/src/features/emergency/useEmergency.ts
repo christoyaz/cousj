@@ -40,12 +40,9 @@ export function useEmergency(): Emergency {
       const saved = await savedCopy();
       // A saved "on" shows at once; a saved "off" waits for the server's answer.
       if (live && saved?.enabled === true) setState(view(saved));
-      let fresh: EmergencySettings | null = null;
-      try {
-        fresh = await getEmergencySettings(getSupabase(), controller.signal);
-      } catch {
-        fresh = null;
-      }
+      // No network, or no client: the saved copy stands.
+      const fresh = await (async () =>
+        getEmergencySettings(getSupabase(), controller.signal))().catch(() => null);
       clearTimeout(timer);
       if (fresh !== null) {
         AsyncStorage.setItem(EMERGENCY_KEY, JSON.stringify(fresh)).catch(() => undefined);

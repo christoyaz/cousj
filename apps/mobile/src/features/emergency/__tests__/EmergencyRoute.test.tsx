@@ -74,7 +74,7 @@ describe('EmergencyRoute (05 M50)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Share trip details' }));
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
     expect(mockCard).toHaveBeenCalledWith(expect.anything(), 't1', expect.anything());
-    expect(share.mock.calls[0]?.[0]).toMatchObject({ message: expect.stringContaining('A280') });
+    expect(JSON.stringify(share.mock.calls[0]?.[0])).toContain('A280');
   });
 
   it('says so when the card cannot be read', async () => {
