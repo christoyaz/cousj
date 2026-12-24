@@ -535,6 +535,7 @@ rows:
     status: proven
     proof:
       - supabase/tests/database/60-sanction-ban.test.sql
+      - supabase/tests/database/86-deletion-open-report.test.sql
     note: 'A moderator cannot ban.'
   - id: PT-MOD-03
     area: Moderation
