@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure } from '../../api/read-failure';
+import { AuditTrail } from '../../components/AuditTrail';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -214,6 +215,7 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
               )}
             </Section>
           </div>
+          <AuditTrail entity="dispute" id={d.id} now={now} />
           <Section title={t('console.contests.timeline')}>
             <ol aria-label={t('console.contests.timeline')} className="grid gap-2">
               {d.timeline.map((e, index) => (
