@@ -34,6 +34,7 @@ import { pinAreas, selectedPinId } from '../find-passengers';
 import type { useInviteAction } from '../useInviteAction';
 import type { PassengerPinsQuery } from '../usePassengerPins';
 import { PassengerPinRow } from './PassengerPinRow';
+import { OfflineNotice } from '../../connection';
 
 const REF = 'M28';
 
@@ -109,6 +110,7 @@ export function FindPassengersScreen({
     <View
       style={{ paddingHorizontal: edge, paddingBottom: theme.space['3'], gap: theme.space['2'] }}
     >
+      <OfflineNotice loaded={query.status === 'ready'} />
       {query.status === 'loading' ? (
         <AppText role="body">{t('trip.passengers.loading')}</AppText>
       ) : null}
