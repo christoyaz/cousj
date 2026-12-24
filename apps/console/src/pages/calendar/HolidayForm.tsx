@@ -62,10 +62,12 @@ export interface HolidayFormProps {
   draft: Draft;
   onChange: (draft: Draft) => void;
   onReview: () => void;
-  campuses: readonly { id: string; shortName: string }[];
+  campuses: readonly { id: string; shortName: string; active: boolean }[];
   today: string;
   pending: boolean;
   refusal: ReactNode;
+  /** The campus list could not be read. */
+  campusFailure: ReactNode;
 }
 
 export function HolidayForm(props: HolidayFormProps) {
@@ -91,6 +93,7 @@ function Fields({
   today,
   pending,
   refusal,
+  campusFailure,
   onCloseAutoFocus,
 }: HolidayFormProps & { onCloseAutoFocus: (event: Event) => void }) {
   const { t } = useTranslation();
@@ -133,7 +136,9 @@ function Fields({
               <option value="">{t('console.campus.all')}</option>
               {campuses.map((campus) => (
                 <option key={campus.id} value={campus.id}>
-                  {campus.shortName}
+                  {campus.active
+                    ? campus.shortName
+                    : t('console.campus.closed', { name: campus.shortName })}
                 </option>
               ))}
             </select>
@@ -189,7 +194,6 @@ function Fields({
             />
           </label>
         </fieldset>
-        {refusal}
         <div className="flex justify-end gap-2">
           <DialogClose asChild>
             <Button variant="outline" disabled={pending}>
@@ -201,6 +205,9 @@ function Fields({
           </Button>
         </div>
       </form>
+      {/* Outside the form: a refusal for an owed code brings its own form. */}
+      {campusFailure}
+      {refusal}
     </DialogContent>
   );
 }

@@ -13,6 +13,9 @@ import {
   type Answer,
   type Call,
 } from '../reports/testing';
+import { AuthContext } from '../../auth/AuthProvider';
+import { fakeAuth } from '../../auth/test-auth';
+import { consoleI18n } from '../../i18n';
 import { CalendarPage } from './CalendarPage';
 
 const CST = '00000000-0000-4000-8000-0000000000c1';
@@ -381,5 +384,101 @@ describe('CalendarPage', () => {
     type(/^Reason/, REASON);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(box.matches(':disabled')).toBe(true));
+  });
+});
+
+describe('CalendarPage when the server cannot be read, or refuses for the sign-in', () => {
+  const t = (key: string) => consoleI18n.t(key);
+  const codeBox = { name: t('console.stepup.code') };
+  const failed = () => refused('internal', 500);
+
+  function signedIn(respond: (call: Call) => Answer) {
+    const { client, calls } = fakeClient(asStaff(['admin'], respond));
+    const element = (
+      <AuthContext.Provider value={fakeAuth()}>
+        <CalendarPage />
+      </AuthContext.Provider>
+    );
+    renderPage(client, [{ path: '/calendar', element }], '/calendar');
+    return (name: string) => calls.filter((call) => call.name === name).length;
+  }
+  const deleteDay = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Armenian Christmas' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByRole('textbox', { name: /^Reason/ }), {
+      target: { value: REASON },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+    return dialog;
+  };
+
+  it('says a failed re-read above the dates already read', async () => {
+    let lists = 0;
+    signedIn((call) =>
+      call.name === 'admin_list_holidays' && lists++ > 0 ? failed() : answer(call),
+    );
+    await deleteDay();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'January 2027' })).toBeTruthy();
+  });
+
+  it('says when the campuses cannot be read, on the page and in the form', async () => {
+    signedIn((call) => (call.name === 'admin_list_campuses' ? failed() : answer(call)));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeTruthy();
+  });
+
+  it('asks the owed code in the delete dialog, keeping the reason', async () => {
+    const sent = signedIn((call) =>
+      call.name === 'admin_delete_holiday' ? refused('mfa_required', 401) : answer(call),
+    );
+    const dialog = await deleteDay();
+    expect(await dialog.findByRole('textbox', codeBox)).toBeTruthy();
+    expect(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: /^Reason/ }).value).toBe(
+      REASON,
+    );
+    expect(sent('admin_list_holidays')).toBe(1);
+  });
+
+  it('asks the owed code in the dry run and in the save dialog', async () => {
+    let dryRefused = true;
+    signedIn((call) => {
+      if (call.name !== 'admin_upsert_holiday') return answer(call);
+      const dry = (call.args as { p_dry_run?: boolean }).p_dry_run === true;
+      return dry && !dryRefused ? answer(call) : refused('mfa_required', 401);
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
+    type('Date', '2027-02-09');
+    type('Name', 'Saint Maron');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(await screen.findByRole('textbox', codeBox)).toBeTruthy();
+    dryRefused = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    await screen.findByText('Trips already on this date: 3. Booked passengers: 2.');
+    type(/^Reason/, REASON);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('textbox', codeBox)).toBeTruthy();
+  });
+
+  it('reads the dates again when a save gets no answer', async () => {
+    const sent = signedIn((call) =>
+      call.name === 'admin_delete_holiday'
+        ? { data: null, error: { message: 'Failed to fetch' }, status: 0 }
+        : answer(call),
+    );
+    const dialog = await deleteDay();
+    await dialog.findByRole('alert');
+    await waitFor(() => expect(sent('admin_list_holidays')).toBe(2));
+  });
+
+  it('marks a closed campus in the form', async () => {
+    signedIn((call) =>
+      call.name === 'admin_list_campuses' ? ok([{ ...campus, active: false }]) : answer(call),
+    );
+    await screen.findByRole('option', { name: 'CST Mar Roukoz (closed)' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a date' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('option', { name: 'CST Mar Roukoz (closed)' })).toBeTruthy();
   });
 });

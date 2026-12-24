@@ -40,3 +40,14 @@ test('an admin adds a date: a dry run first, then the reason', async ({ page }) 
   const saves = calls.filter((call) => call.name === 'admin_upsert_holiday');
   expect(saves.map((call) => call.args['p_dry_run'])).toEqual([true, false]);
 });
+
+test('on a narrow screen the table scrolls, not the page (06 §8)', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await fakeCalendarApi(page, ['admin']);
+  await openSignedIn(page, '/calendar');
+  await expect(page.getByText('Matrix day')).toBeVisible();
+  const beyond = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(beyond).toBeLessThanOrEqual(0);
+});

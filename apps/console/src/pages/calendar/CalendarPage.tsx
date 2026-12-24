@@ -20,6 +20,7 @@ import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { CampusFilter } from '../../components/CampusFilter';
+import { DialogRefusal, isSignInRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -114,6 +115,14 @@ export function CalendarPage() {
     },
   });
 
+  // A write with no clear answer may still be stored: the dates are read again. A refusal for the sign-in wrote nothing,
+  // and a read refused the same way would take the page from under the dialog.
+  const readAgain = (error: unknown) => {
+    if (!isSignInRefusal(codeOf(error))) {
+      void queryClient.invalidateQueries({ queryKey: ['holidays'] });
+    }
+  };
+
   const save = useMutation({
     mutationFn: async ({ target, result }: { target: Review; result: ReasonResult }) => {
       const answer = await adminUpsertHoliday(
@@ -135,6 +144,7 @@ export function CalendarPage() {
       // Not awaited, and released here, not per call: opening a form resets the mutation while the list is read again.
       void queryClient.invalidateQueries({ queryKey: ['holidays'] });
     },
+    onError: readAgain,
     onSettled: () => {
       inFlight.current = false;
     },
@@ -155,6 +165,7 @@ export function CalendarPage() {
       setRemoving(null);
       void queryClient.invalidateQueries({ queryKey: ['holidays'] });
     },
+    onError: readAgain,
     onSettled: () => {
       inFlight.current = false;
     },
@@ -166,8 +177,10 @@ export function CalendarPage() {
     setDone(null);
     setEditing({ row, draft: draftOf(row) });
   };
-  const refusal = (error: unknown) =>
+  const readFailure = (error: unknown) =>
     error === null ? null : <ErrorMessage code={codeOf(error)} reference={reference} />;
+  const refusal = (error: unknown) =>
+    error === null ? null : <DialogRefusal code={codeOf(error)} reference={reference} />;
 
   // An existing row with nothing changed is saved only to cancel the booked trips of its day.
   const unchanged =
@@ -193,7 +206,7 @@ export function CalendarPage() {
 
   let body;
   if (query.data === undefined && query.isError) {
-    body = refusal(query.error);
+    body = null;
   } else if (query.data === undefined) {
     body = <p role="status">{t('console.calendar.loading')}</p>;
   } else if (months.size === 0) {
@@ -228,6 +241,10 @@ export function CalendarPage() {
           {done}
         </p>
       )}
+      {/* A failed read is said above what was already read (07 §5.11). Without the campuses, only "All
+          campuses" is offered, so that is said too. */}
+      {readFailure(query.error)}
+      {query.error === null ? readFailure(campusQuery.error) : null}
       {body}
       <HolidayForm
         open={editing !== null && review === null}
@@ -245,6 +262,7 @@ export function CalendarPage() {
         today={today}
         pending={preview.isPending}
         refusal={refusal(preview.error)}
+        campusFailure={readFailure(campusQuery.error)}
       />
       <ReasonDialog
         open={review !== null}
@@ -345,83 +363,85 @@ function Month({
   return (
     <section className="grid gap-2">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <table className="w-full max-w-5xl border-collapse text-start">
-        <caption className="sr-only">{title}</caption>
-        <thead>
-          <tr className="border-b border-border">
-            {(['date', 'name', 'kind', 'campus'] as const).map((column) => (
-              <th key={column} scope="col" className="p-2 text-start">
-                {t(`console.calendar.col.${column}`)}
-              </th>
-            ))}
-            {admin ? (
-              <th scope="col" className="p-2 text-start">
-                {t('console.calendar.col.actions')}
-              </th>
-            ) : null}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} className="border-b border-border align-top">
-              <td className="p-2">
-                <time dateTime={row.local_date}>
-                  {format(row.local_date, { weekday: 'short', day: 'numeric', month: 'short' })}
-                </time>
-              </td>
-              <th scope="row" className="p-2 text-start font-medium">
-                {row.name}
-                {row.confirmed ? null : (
-                  <span className="ms-2 rounded-md border border-border px-2 text-xs">
-                    {t('console.calendar.unconfirmed')}
-                  </span>
-                )}
-                {row.note === null ? null : (
-                  <p className="text-sm font-normal text-muted-foreground">{row.note}</p>
-                )}
-                {row.source_url === null || !/^https:\/\//.test(row.source_url) ? null : (
-                  <a
-                    className="block text-sm font-normal text-primary underline"
-                    href={row.source_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t('console.calendar.source')}
-                  </a>
-                )}
-              </th>
-              <td className="p-2">
-                {t(`console.calendar.kind.${row.kind}`, {
-                  defaultValue: t('console.calendar.kind.unknown'),
-                })}
-              </td>
-              <td className="p-2">{row.campus_short_name ?? t('console.campus.all')}</td>
+      <div className="overflow-x-auto">
+        <table className="w-full max-w-5xl border-collapse text-start">
+          <caption className="sr-only">{title}</caption>
+          <thead>
+            <tr className="border-b border-border">
+              {(['date', 'name', 'kind', 'campus'] as const).map((column) => (
+                <th key={column} scope="col" className="p-2 text-start">
+                  {t(`console.calendar.col.${column}`)}
+                </th>
+              ))}
               {admin ? (
-                <td className="p-2">
-                  {row.local_date < today ? null : (
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        aria-label={t('console.calendar.edit', { name: row.name })}
-                        onClick={() => onEdit(row)}
-                      >
-                        {t('console.calendar.editShort')}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        aria-label={t('console.calendar.delete.action', { name: row.name })}
-                        onClick={() => onDelete(row)}
-                      >
-                        {t('console.calendar.delete.confirm')}
-                      </Button>
-                    </div>
-                  )}
-                </td>
+                <th scope="col" className="p-2 text-start">
+                  {t('console.calendar.col.actions')}
+                </th>
               ) : null}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id} className="border-b border-border align-top">
+                <td className="p-2">
+                  <time dateTime={row.local_date}>
+                    {format(row.local_date, { weekday: 'short', day: 'numeric', month: 'short' })}
+                  </time>
+                </td>
+                <th scope="row" className="p-2 text-start font-medium">
+                  {row.name}
+                  {row.confirmed ? null : (
+                    <span className="ms-2 rounded-md border border-border px-2 text-xs">
+                      {t('console.calendar.unconfirmed')}
+                    </span>
+                  )}
+                  {row.note === null ? null : (
+                    <p className="text-sm font-normal text-muted-foreground">{row.note}</p>
+                  )}
+                  {row.source_url === null || !/^https:\/\//.test(row.source_url) ? null : (
+                    <a
+                      className="block text-sm font-normal text-primary underline"
+                      href={row.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t('console.calendar.source')}
+                    </a>
+                  )}
+                </th>
+                <td className="p-2">
+                  {t(`console.calendar.kind.${row.kind}`, {
+                    defaultValue: t('console.calendar.kind.unknown'),
+                  })}
+                </td>
+                <td className="p-2">{row.campus_short_name ?? t('console.campus.all')}</td>
+                {admin ? (
+                  <td className="p-2">
+                    {row.local_date < today ? null : (
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          aria-label={t('console.calendar.edit', { name: row.name })}
+                          onClick={() => onEdit(row)}
+                        >
+                          {t('console.calendar.editShort')}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          aria-label={t('console.calendar.delete.action', { name: row.name })}
+                          onClick={() => onDelete(row)}
+                        >
+                          {t('console.calendar.delete.confirm')}
+                        </Button>
+                      </div>
+                    )}
+                  </td>
+                ) : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
