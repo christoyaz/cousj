@@ -1585,6 +1585,10 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B40: the data export includes the reason category of a suspension or a ban.
 - B40: the console's member history names the reason category shown to the member.
 - B40: the console asks for a reason category when suspending or banning; the suspended or closed account page shows it.
+- B36: a driver can remove one confirmed passenger from a trip that has not started; the passenger is told.
+- B26: the About page shows the map credits and the open-source licences.
+- B26: About has a Back button, and Help offers Try again when the support address could not be read.
+- B26: Help and About say that reports go to privacy@demo.usj.test and are answered within 2 working days.
 
 ### Changed
 
@@ -2145,6 +2149,11 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B47: asking for a seat with five requests already open says to withdraw one, instead of "try again in a minute".
 - B47: a message sent to a closed chat is refused with "This chat is read-only now.".
 - Trip day: a passenger marked absent, or a driver whose « Driver didn't come » waits for a contest, can still contest after the driver interrupts the trip (with the matching server change).
+- B16c: a first install on a new server no longer stops half way through the database setup.
+- Mobile: Home keeps the loaded next ride and attention line when a re-read on focus fails (05 M11, S0-88); a first read that fails is `error` and Home then draws the card at rest.
+- Mobile: the driver's absent sheet (M39) says the server's contest window ("within 24 h", "within 3 min" in the demo) in place of a fixed "24 h"; it claims no length while the setting is not read.
+- B43: a newly built staging host gets the demo's charter and privacy notice; production still gets none.
+- Today's demo trip no longer shows as running late, or skips the early-arrival warning, after an early reset.
 
 ### Security
 
