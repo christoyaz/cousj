@@ -36,6 +36,11 @@ Not a member-callable call (admin only, `admin_*`), so the PT-BOPLA-03 sweep ski
 account is gone; it ends by its date); lifting an older ordinary ban while a departed decision stands writes its lift row and succeeds
 while the person stays refused, as the decision says.
 
+Rebuilt on 24 Dec on the newest text of each function it re-creates: `admin_get_report` from main's retention
+of reports (20261224217000), `admin_apply_sanction` from the reason category (20261225300000, seven arguments),
+`admin_lift_sanction` from the ban lift (20261220170000). Each differs from that text only by this piece's own
+lines. The earlier copy had dropped the sign-out on ban and the reason category.
+
 ## CHANGELOG
 
 ### Added

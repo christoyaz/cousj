@@ -10,7 +10,7 @@
 --    wait for turns back into a kept code (the delete trigger); audited moderation.departed_lift. No notice: the account is gone;
 --  - admin_get_report (re-created from part 4b) adds `departed` to a report with no target id: whether a code waits for it and whether a
 --    ban decided on it is in force (the console offers the decision or the lift by it);
---  - admin_lift_sanction (re-created from part B40-5) and admin_apply_sanction (from the B40 admin lock) lock the member's series first, in id
+--  - admin_lift_sanction (re-created from part B40-5) and admin_apply_sanction (from B40's reason category, S0-82) lock the member's series first, in id
 --    order, before the profile row (03 §1.8): a lift, a new sanction and a deletion no longer deadlock on the series; the ordinary lift also
 --    clears underlying_action_id of a departed ban decided over it, so the two lifts order on the code row.
 
@@ -174,9 +174,12 @@ comment on function public.admin_lift_departed_ban(uuid, text) is
   'Lifts a ban decided on a deleted member''s report (B43 part 5d): admin with a step-up, a reason of 10 to 500 characters, never a party of the report; the ban''s code is deleted (a code other open reports wait for stays as a kept one; another decision still banning the identity keeps the ban; an ordinary ban that was under it comes back); the answer says whether the identity is still banned; audited moderation.departed_lift.';
 
 -- The report read (06 §9.3): a report with no target id also carries `departed`, so the console knows whether one waits or a ban stands.
-create or replace function public.admin_get_report(p_report_id uuid) returns jsonb
-language plpgsql security definer set search_path = ''
-as $$
+CREATE OR REPLACE FUNCTION public.admin_get_report(p_report_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
 declare
   v_actor constant uuid := private.require_staff('moderator');
   v_report public.reports;
@@ -189,9 +192,21 @@ begin
   return (jsonb_build_object(
     'id', v_report.id, 'target_kind', v_report.target_kind, 'category', v_report.category, 'source', v_report.source,
     'status', v_report.status, 'escalated', v_report.status = 'escalated', 'note', v_report.note,
-    'resolution_reason', v_report.resolution_reason, 'created_at', v_report.created_at,
+    -- 06 R-11: not when the decision that closed it also closed a report the reader is a party to, unless they took it.
+    'resolution_reason', case when not exists (
+        select 1 from public.moderation_actions as m
+        join public.reports as o on o.id = any (m.report_ids)
+        where v_report.id = any (m.report_ids) and m.starts_at = v_report.closed_at
+          and m.moderator_id is distinct from v_actor
+          and private.is_report_party(v_actor, o.reporter_id, o.target_user_id, o.trip_id))
+        -- Past its 12 months (it waits for a contest or a held chat), the other reports of its decision, and the
+        -- decision's row, may be deleted: only whoever closed it still reads the reason.
+        and (v_report.closed_by is not distinct from v_actor
+          or v_report.closed_at > private.months_before(now(), 12))
+      then v_report.resolution_reason end, 'created_at', v_report.created_at,
     'updated_at', v_report.updated_at, 'closed_at', v_report.closed_at,
-    'has_conversation', v_report.conversation_id is not null, 'trip_id', v_report.trip_id,
+    'has_conversation',
+      private.report_thread_attached(v_report.conversation_id, v_report.target_kind, v_report.evidence), 'trip_id', v_report.trip_id,
     'evidence', v_report.evidence,
     'target', (select jsonb_build_object('user_id', p.id, 'display_name', p.first_name || ' ' || p.last_name)
                from public.profiles as p where p.id = v_report.target_user_id),
@@ -230,11 +245,11 @@ begin
       'ban_in_force', exists (select 1 from private.banned_subjects as b where v_report.id = any (b.decided_report_ids) and b.kind = 'ban')))
       else '{}'::jsonb end;
 end;
-$$;
+$function$;
 revoke all on function public.admin_get_report(uuid) from public, anon, service_role;
 grant execute on function public.admin_get_report(uuid) to authenticated;
 comment on function public.admin_get_report(uuid) is
-  'One report with its frozen evidence snapshot and the target''s history (06 §9.3): moderator or admin with MFA; every call is audited report.view; a party to the report gets not_found; departed (B43 part 5d) says where a deleted member''s code stands.';
+  'One report with its frozen evidence snapshot and the target''s history (06 §9.3): moderator or admin with MFA; every call is audited report.view; a party to the report gets not_found; the reason of a decision that also closed a report the reader is a party to is null.; departed (B43 part 5d) says where a deleted member''s code stands.';
 
 create or replace function public.admin_lift_sanction(p_moderation_action_id uuid, p_reason text, p_client_request_id uuid default null)
 returns jsonb
@@ -357,7 +372,8 @@ comment on function public.admin_lift_sanction(uuid, text, uuid) is
 
 -- admin_apply_sanction (B40 admin lock), re-created with one added statement: the member's series are locked first, as in the lift above.
 create or replace function public.admin_apply_sanction(p_user_id uuid, p_action text, p_reason text, p_user_message text default null,
-  p_report_ids uuid[] default '{}', p_client_request_id uuid default null) returns jsonb
+  p_report_ids uuid[] default '{}', p_client_request_id uuid default null,
+  p_reason_code text default null) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
@@ -406,11 +422,20 @@ begin
   if p_user_message is not null and not private.is_clean_text(p_user_message, 300) then
     perform private.invalid_input('user_message', 'clean_text_300');
   end if;
+  -- S0-82: the category the member is shown, the moderator's own pick. It is never read from a report.
+  if p_reason_code is not null and v_days = 0 then
+    perform private.invalid_input('reason_code', 'suspend_or_ban_only');
+  end if;
+  if p_reason_code is not null
+    and p_reason_code not in ('unsafe_driving', 'harassment', 'false_information', 'repeated_no_shows', 'other') then
+    perform private.invalid_input('reason_code', 'one_of');
+  end if;
   if cardinality(v_reports) > 20 then
     perform private.invalid_input('report_ids', 'max_20');
   end if;
   v_response := private.idem_begin(v_actor, 'admin_apply_sanction', p_client_request_id, jsonb_build_object('user_id', p_user_id,
-    'action', p_action, 'reason', v_reason, 'user_message', p_user_message, 'report_ids', v_reports));
+    'action', p_action, 'reason', v_reason, 'user_message', p_user_message, 'report_ids', v_reports)
+    || jsonb_strip_nulls(jsonb_build_object('reason_code', p_reason_code)));
   if v_response is not null then
     return v_response;
   end if;
@@ -442,13 +467,16 @@ begin
 
   v_impact := private.sanction_impact(p_user_id, case when v_ban then 'infinity'::timestamptz else v_until end);
   insert into public.moderation_actions (target_user_id, moderator_id, action, suspend_days, starts_at, ends_at, report_ids,
-    reason, user_message, client_request_id)
+    reason, user_message, client_request_id, reason_code)
   values (p_user_id, v_actor, case when v_days = 0 then 'warn' when v_ban then 'ban' else 'suspend' end::public.moderation_action_kind,
-    case when v_days > 0 then v_days end, v_now, v_until, v_reports, v_reason, p_user_message, p_client_request_id)
+    case when v_days > 0 then v_days end, v_now, v_until, v_reports, v_reason, p_user_message, p_client_request_id,
+    p_reason_code)
   returning id into v_action;
 
   if v_days <> 0 then
     perform private.suspend_effects(p_user_id, case when v_ban then 'infinity'::timestamptz else v_until end, v_now);
+    -- 08 §5.8: the member is signed out; the next refresh fails and they sign in again to the restricted state.
+    perform private.end_user_sessions(p_user_id);
   end if;
   if v_ban then
     -- 06 §9.3: staff roles go with the ban (audited as role.revoke); the keyed hash of the identity stays refused at
@@ -489,6 +517,7 @@ begin
     'reports_actioned', v_closed));
 end;
 $$;
-revoke all on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid) from public, anon, service_role;
-comment on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid) is
-  'Warns, suspends or bans a member (06 §9.3, 03 §3.17): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters, never oneself, staff only by an admin; ends what the suspension or ban covers, closes the reports it names, tells the member and the reporters; one audit row. A ban or a suspension locks the admin rows first and checks the actor''s standing again under the lock (one admin stays active).';
+revoke all on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) from public, anon, service_role;
+grant execute on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) to authenticated;
+comment on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) is
+  'Warns, suspends or bans a member (06 §9.3, 03 §3.17): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters, never oneself, staff only by an admin; ends what the suspension or ban covers and signs the member out, closes the reports it names, tells the member and the reporters; one audit row. A suspension or a ban may carry the reason category the member is shown (S0-82).';
