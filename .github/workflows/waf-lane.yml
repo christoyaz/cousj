@@ -13,6 +13,8 @@ on:
     paths:
       - .github/workflows/waf-lane.yml
       - tools/ci/waf-report.ts
+      - infra/waf/**
+      - tools/waf/**
 
 permissions:
   contents: read
@@ -35,6 +37,7 @@ jobs:
       - name: Keep the stack's ports free
         run: |
           set -euo pipefail
+          sudo ss -tanpH '( sport >= :54320 and sport <= :54329 )'
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
 
       - uses: $/.github/actions/setup-pnpm
@@ -55,13 +58,23 @@ jobs:
         run: pnpm waf:test
 
       - name: The lane in front of the local stack
+        id: lane
         run: docker compose -f infra/waf/docker-compose.waf.yml -f infra/waf/docker-compose.stack.yml --profile waf up -d --build --wait
 
       - name: The integration suite through the lane
         run: SUPABASE_API_URL=http://127.0.0.1:18090 pnpm int:test
 
+      - name: Count its calls
+        if: ${{ !cancelled() && steps.lane.outcome == 'success' }}
+        run: node tools/ci/waf-report.ts count int
+
       - name: The sign-in suite through the lane
+        if: ${{ !cancelled() && steps.lane.outcome == 'success' }}
         run: SUPABASE_API_URL=http://127.0.0.1:18090 pnpm idp:test
+
+      - name: Count its calls too
+        if: ${{ !cancelled() && steps.lane.outcome == 'success' }}
+        run: node tools/ci/waf-report.ts count idp
 
       - name: What the WAF would have blocked
         if: always()
@@ -69,6 +82,16 @@ jobs:
           curl -sS -o /dev/null 'http://127.0.0.1:18090/rest/v1/rpc/get_public_config?p_token=%3Cscript%3Ealert(1)%3C%2Fscript%3E'
           curl -fsS -o /dev/null http://127.0.0.1:18090/healthz
           node tools/ci/waf-report.ts
+
+      - name: Keycloak and GoTrue logs
+        if: failure() || cancelled()
+        run: |
+          docker compose -f infra/compose/docker-compose.dev.yml logs keycloak
+          docker logs supabase_auth_cousj
+
+      - name: Realtime logs
+        if: failure() || cancelled()
+        run: docker logs --timestamps supabase_realtime_cousj
 
       - name: Keep the report
         if: always()
