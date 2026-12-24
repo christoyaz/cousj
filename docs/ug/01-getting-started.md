@@ -57,6 +57,8 @@ When you publish (after "Before you drive", if it came up), a sheet asks for you
 
 ## 1.5 Moving around
 
+In **Profile**, **Edit profile**, under **Your rides · only you see these**, you can save a **Home** point (and **Remove home point**). It fills in your pickup when you search and your start when you offer a ride. Choose a nearby corner or landmark rather than your front door, because others see the point of a trip or request that uses it.
+
 Five tabs sit at the bottom: **Home**, **Trips**, **Requests**, **Chats**, **Profile**. A small number on a tab means something needs you: requests to answer, trips to review, unread chats. The bell on Home and on **Trips** opens your notifications.
 
 Next: [02 · As a passenger](02-as-a-passenger.md) or [03 · As a driver](03-as-a-driver.md).

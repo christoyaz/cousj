@@ -13,6 +13,8 @@ Two notifications help: one an hour before departure and one 15 minutes before. 
 When a seat is accepted, a chat opens between the driver and the passenger. It lives in the **Chats** tab (**Active**, then **Past**). Phone numbers are never shown.
 
 - Tap the box (**Message**) and type, up to 1,000 characters. A message shows **Sending**, **Sent** or **Read**; a failed one shows **Not sent** with **Retry**. **Show earlier messages** loads older ones.
+- A message still waiting for the network is sent later even if you leave the chat, as long as the app stays alive.
+- To report one message, press and hold the other member's message, or use the screen reader action **Report message** (chapter 05).
 - From the first hour before departure, **quick replies** save typing. Passengers: _On my way_, _I'm at the pickup_, _5 min late_, _10 min late_, _I'm in the car_, _I can't find you_. Drivers: _I'm at the pickup point_, _On my way_, _I can't find you_, and the same two delay replies.
 - After the trip, and after a cancellation, the chat becomes **read-only** for a while and is deleted 30 days after the trip, unless a report or contest keeps it.
 - The top of the chat opens the trip (**Show the trip**).
@@ -40,7 +42,7 @@ Booked passengers see your car on their map while you share. It uses the foregro
 
 Open the trip from **Trips**. While the driver's position is on the map, the screen reads "The driver's position is shown to you only for this trip. Don't record or share it." If a later reload gets no answer, the trip-day page keeps what it last loaded (for both driver and passenger).
 
-1. The screen shows the **Pickup** time range, **Arrives by …**, the driver and **Your pickup**. The status reads _Ride hasn't started yet_, then _On the way · live_ with the driver's car on the map. If the last position is old it says how old; it can also read _Sharing ended_ or _Live location not shared for this trip_. While the driver shares their location, the pickup range can move with the live estimate, and the screen says if the driver is running late.
+1. The screen shows the **Pickup** time range, **Arrives by …**, the driver and **Your pickup**. The status reads _Ride hasn't started yet_, then _On the way · live_ with the driver's car on the map. If the last position is old it says how old; it can also read _Sharing ended_ (with _(time limit)_ after the two-hour limit) or _Live location not shared for this trip_. While the driver shares their location, the pickup range can move with the live estimate, and the screen says if the driver is running late.
 2. **Your pickup code** shows four digits. Show them to your driver when they reach you.
 3. At the pickup, use the quick replies, or **Message** the driver. Tapping the driver's row opens their person card.
 4. When you get in the car, tap **I'm on board**.
@@ -50,7 +52,7 @@ Open the trip from **Trips**. While the driver's position is on the map, the scr
 ## 4.5 When something goes wrong
 
 - **Breakdown, accident or emergency on the way (driver):** on the trip day tap **Interrupt trip**, choose **Breakdown**, **Accident**, **Emergency** or **Other**, read what it does to the booked seats and confirm. The trip ends, your passengers are told and sharing stops.
-- **The driver cancels:** you are told, the trip shows _Cancelled by driver_, and the chat becomes read-only.
+- **The driver cancels:** you are told, the trip shows _Cancelled by driver_, and the chat becomes read-only. If the driver cancelled your seat, its page says so, with the reason if one was given, and **Back to my trips**.
 - **Contesting a mark:** open the finished trip; the wrap-up offers **Something's wrong?** (passenger, on an "Absent" mark) or **Contest the mark** (driver, on "the driver didn't come" or a late arrival). Choose a reason, add a note if you like and tap **Send** before the time shown. A moderator decides; nothing changes until then.
 - **In danger:** call the emergency services: 112 (police), 140 (Red Cross) or 125 (Civil Defence). The **Emergency** screen is an extra and is not built.
 

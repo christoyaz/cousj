@@ -1,39 +1,39 @@
 # Brief coverage of the deck
 
-> Checked Thu 24 Dec 2026 against `docs/concept/00-brief-verbatim.md` and `docs/concept/00-brief-addendum-2026-10-07.md`, and main at `4149e4ae`. "Built" means code and
+> Checked Thu 24 Dec 2026 against `docs/concept/00-brief-verbatim.md` and `docs/concept/00-brief-addendum-2026-10-07.md`, and main at `13c856a85`. "Built" means code and
 > automated tests in this repository; the test files were read, not re-run. "Open" means not built or not proven, and
 > the deck says so. Slides are numbered in the order of [deck.md](deck.md). Paths: `db/` is
 > `supabase/tests/database/`, `app/` is `apps/mobile/src/features/`.
 
 ## Functions
 
-| Brief item                        | Slide  | Proof                                                                                         | Open                                                             |
-| --------------------------------- | ------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Institutional sign-in             | 2, 9   | `tools/keycloak/gotrue.int.test.ts`, `supabase/tests/hooks/`                                  | Keycloak stands in; USJ sign-in never tried                      |
-| Publish, change, cancel a trip    | 2, 5   | `db/19-publish-trip`, `db/38-trip-edits`, `db/36-cancel`                                      | No app screen to change a departure time or pin                  |
-| Search and view trips             | 2, 6   | `db/21-search-trips`, `db/20-trip-read`, `app/find/__tests__/`                                | No phone run                                                     |
-| Handle requests to join           | 2, 5   | `db/28-accept`, `db/29-decline`, `app/requests/__tests__/`                                    | No phone run                                                     |
-| Driver and passenger messages     | 2, 5   | `db/36-send-message`, `app/chat/__tests__/`                                                   | No phone run                                                     |
-| Notifications                     | 2, 5   | `db/16-inbox`, `supabase/functions/notify-dispatch/dispatch.test.ts`                          | Push to a real phone                                             |
-| Suggested: profiles, verification | 7      | `db/32-profile`, `db/40-arrival` (Verified mark)                                              | Photo and vehicle information not built                          |
-| Suggested: ratings                | 7, 13  | none                                                                                          | Not built                                                        |
-| Suggested: report and moderation  | 7      | `db/39-reports`, `db/40-block`, `db/55-sanctions`, `apps/console/src/pages/`                  | Chat term list is empty                                          |
-| Suggested: personal data          | 8      | `db/81-retention-chat`, `db/52-export-account`, `app/privacy/__tests__/ExportScreen.test.tsx` | Account erasure, some retention rules, legal texts not published |
-| Suggested: CO2 and shared km      | 13, 14 | none                                                                                          | Not built                                                        |
-| Suggested: recurring trips        | 4      | `db/55-publish-repeat`, `db/48-materialise-series`                                            | A passenger cannot book every week                               |
-| Suggested: multi-campus           | 4, 10  | `tools/checks/campus-seed.test.ts`, `db/78-admin-upsert-campus`                               | Trips between two campuses are out of scope                      |
+| Brief item                        | Slide  | Proof                                                                                         | Open                                                                              |
+| --------------------------------- | ------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Institutional sign-in             | 2, 9   | `tools/keycloak/gotrue.int.test.ts`, `supabase/tests/hooks/`                                  | Keycloak stands in; USJ sign-in never tried                                       |
+| Publish, change, cancel a trip    | 2, 5   | `db/19-publish-trip`, `db/38-trip-edits`, `db/36-cancel`                                      | No app screen to move a published pin                                             |
+| Search and view trips             | 2, 6   | `db/21-search-trips`, `db/20-trip-read`, `app/find/__tests__/`                                | No phone run                                                                      |
+| Handle requests to join           | 2, 5   | `db/28-accept`, `db/29-decline`, `app/requests/__tests__/`                                    | No phone run                                                                      |
+| Driver and passenger messages     | 2, 5   | `db/36-send-message`, `app/chat/__tests__/`                                                   | No phone run                                                                      |
+| Notifications                     | 2, 5   | `db/16-inbox`, `supabase/functions/notify-dispatch/dispatch.test.ts`                          | Push to a real phone                                                              |
+| Suggested: profiles, verification | 7      | `db/32-profile`, `db/40-arrival` (Verified mark)                                              | Photo and vehicle information not built                                           |
+| Suggested: ratings                | 7, 13  | none                                                                                          | Not built                                                                         |
+| Suggested: report and moderation  | 7      | `db/39-reports`, `db/40-block`, `db/55-sanctions`, `apps/console/src/pages/`                  | Chat term list is empty                                                           |
+| Suggested: personal data          | 8      | `db/81-retention-chat`, `db/52-export-account`, `app/privacy/__tests__/ExportScreen.test.tsx` | No deletion screen or web page; some retention rules; legal texts are demo drafts |
+| Suggested: CO2 and shared km      | 13, 14 | none                                                                                          | Not built                                                                         |
+| Suggested: recurring trips        | 4      | `db/55-publish-repeat`, `db/48-materialise-series`                                            | A passenger cannot book every week                                                |
+| Suggested: multi-campus           | 4, 10  | `tools/checks/campus-seed.test.ts`, `db/78-admin-upsert-campus`                               | Trips between two campuses are out of scope                                       |
 
 ## Constraints and level
 
-| Brief item                             | Slide  | Proof                                                              | Open                                                        |
-| -------------------------------------- | ------ | ------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Working, demonstrable prototype        | 5, 15  | the tests above                                                    | No timed end-to-end demo on devices yet                     |
-| Architecture ready to scale and deploy | 10     | `docs/td/02-architecture.md`, `infra/compose/`                     | No load test; no production                                 |
-| Android and iOS                        | 10, 13 | `evidence/index.md` (B04d, 10 Nov 2026: an Android build starts)   | Android flows not passed on a device; iOS never run         |
-| USJ community only                     | 9      | `supabase/tests/hooks/05-hook-before-user-created.test.sql`        | Not tried with USJ's directory                              |
-| Free or open-source parts              | 11     | `tools/checks/licences.ts` (in `pr-checks`), `LICENSE`             | none                                                        |
-| Paid services avoided or justified     | 11     | `docs/adr/0014-push-notifications.md`, ADR 0017 (trial, $0 billed) | Production hosting is USJ's choice; iOS needs an Apple team |
-| Full source code given to USJ          | 11     | `LICENSE` (Apache-2.0), this repository                            | none                                                        |
+| Brief item                             | Slide  | Proof                                                              | Open                                                                   |
+| -------------------------------------- | ------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Working, demonstrable prototype        | 5, 15  | the tests above                                                    | No timed end-to-end demo on devices yet                                |
+| Architecture ready to scale and deploy | 10     | `docs/td/02-architecture.md`, `infra/compose/`                     | No load test; no production                                            |
+| Android and iOS                        | 10, 13 | `evidence/index.md` (B04d, 10 Nov 2026: an Android build starts)   | Full Android flows not passed (single suites, emulator); iOS never run |
+| USJ community only                     | 9      | `supabase/tests/hooks/05-hook-before-user-created.test.sql`        | Not tried with USJ's directory                                         |
+| Free or open-source parts              | 11     | `tools/checks/licences.ts` (in `pr-checks`), `LICENSE`             | none                                                                   |
+| Paid services avoided or justified     | 11     | `docs/adr/0014-push-notifications.md`, ADR 0017 (trial, $0 billed) | Production hosting is USJ's choice; iOS needs an Apple team            |
+| Full source code given to USJ          | 11     | `LICENSE` (Apache-2.0), this repository                            | none                                                                   |
 
 ## Security and data protection
 

@@ -57,6 +57,8 @@ In order. `deploy.sh` logs each step with a time stamp and never prints a value 
 - Realtime accepts private channels only, and `pg_net` is closed to `anon` and `authenticated`;
 - on staging, Keycloak publishes the public issuer and its admin routes are not public.
 
+It also calls `search-trips` and `trip-quote` once to load them, and prints a `WARM <function> answered <status>` line for each; these lines are not checks and never fail the run.
+
 The TLS grade (testssl) and the Realtime non-member test are not in `smoke.sh`; they run against staging in the gates (B16c and later).
 
 ## After the deployment

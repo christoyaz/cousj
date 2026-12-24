@@ -9,11 +9,11 @@ the DEP clip. Personas are fictitious. Captions say "USJ community".
 
 ## Before any recording
 
-- **Staging is not deployed yet** (B16c planned).
-- **Legal texts:** staging needs a published charter, privacy notice and live-location notice before sign-up,
-  publishing and live sharing. Only local placeholders are in the repository (`supabase/seed/local-placeholders.sql`);
-  approving legal texts is the student's call.
-- **Live location:** the migration `20261222100000` turns `features.live_location` on; DS-07 still needs the published notice.
+- **Staging** deploys from `main` (`deploy-staging.yml` run 51599773792, 24 Dec 2026); no app on a phone has been run
+  against it.
+- **Legal texts:** the demo charter, privacy notice and live-location notice the student approved are published by a
+  migration on staging and local (`20261223137000_b45_demo_legal_texts.sql`). USJ has not approved them.
+- **Live location:** the migration `20261222100000` turns `features.live_location` on; DS-07 needs the published notice.
 - **Data:** the demo seed and reset on staging (B23 part b and demo script §8 to be confirmed). Reset before each take.
 - **Push:** DS-04 (and DS-09, DS-11) need push working on staging; no device evidence yet (B25, B34).
 - **Devices:** **Phone** = the student's Android phone (Maya Khoury; Yara Rizk in DS-01). **Emulator** = Android
@@ -37,8 +37,7 @@ Extras X1–X7 are left out: none has passed its mini-gate. Add them only if the
 - Record: Sign in → demo identity page → accept terms and 18+ → About you (faculty, campus) → "How CoUSJ works" →
   Got it. 5 s insert: a non-USJ account is refused.
 - Caption: "Only USJ members can get in."
-- In code: welcome, callback, charter, about-you, Home with the How-it-works sheet. First: sign-in on staging (B16c),
-  published charter and privacy notice, Yara seeded as not onboarded.
+- In code: welcome, callback, charter, about-you, Home with the How-it-works sheet. First: sign-in on staging tried, Yara seeded as not onboarded.
 
 ### DS-02 Karim offers his Monday commute (30 s), emulator
 
@@ -84,8 +83,7 @@ Extras X1–X7 are left out: none has passed its mini-gate. Add them only if the
 - Record: past chat → ⋯ → Report → "Asked for cash or more money" → also block → send. Browser: Overview → open
   reports → Maya's report → Take → Warn with a reason.
 - Caption: "Reports are reviewed by a person, and every action is audited."
-- In code: report from the chat menu; console Overview, Reports and report detail. The audit log page is **not
-  built** (B20). First: console hosted (B18c), moderator sign-in with MFA, the seeded cash message.
+- In code: report from the chat menu; console Overview, Reports and report detail. The audit log page is built (B20), not in this shot. First: console hosted (B18c), moderator sign-in with MFA, the seeded cash message.
 
 ### Closing (10 s), title card
 
@@ -95,9 +93,9 @@ Extras X1–X7 are left out: none has passed its mini-gate. Add them only if the
 ## Clips inside the pitch (demo script §6)
 
 - **DS-01 clip (20 s), phone:** the DS-01 shot above, exported on its own.
-- **SEC (60–90 s), terminal:** run `security/demo-attacks.sh` against our own staging, each refusal printed, then the
-  `pnpm security:all` summary. Caption: "We attack our own staging; every attempt is refused." **Not built:** neither
-  the script nor `security:all` exists (B50, B111). Also needs staging. Hide hosts' keys and tokens.
+- **SEC (60–90 s), terminal:** run `security/demo-attacks.sh` against the local stack, each refusal printed, then the `pnpm security:all` summary. Demo script §6 now says the **local** stack, so: Caption: "We attack our own
+  test stack; every attempt is refused." **Not built:** the script does not exist (B50, B111); `security:all` does. Hide
+  keys and tokens.
 - **DEP (30 s), terminal and graph:** cut from B108's recording: the rebuild on a fresh VM, then the k6 morning-peak
   graph. Caption: "Rebuilt from the guide on a fresh server." **Not built:** no rehearsal or load test yet (B101,
   B108); the deployment guide is not complete.

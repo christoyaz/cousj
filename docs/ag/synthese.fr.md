@@ -16,8 +16,8 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 
 ## Ce qui existe dans la console
 
-- **Vue d'ensemble** : ce qui attend une action et les campus de la semaine. Une page séparée, `/campuses`, liste les campus ; un administrateur peut en créer, modifier, ouvrir ou fermer un.
-- **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement. Après un motif, lecture de toute la conversation signalée et retrait d’un message.
+- **Vue d'ensemble** : ce qui attend une action et les campus de la semaine. Une page séparée, `/campuses`, liste les campus ; un administrateur peut en créer, modifier, ouvrir ou fermer un, et gérer ses portes.
+- **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement. Après un motif, lecture de toute la conversation signalée et retrait d’un message (aussi parmi les messages joints au signalement).
 - **Contestations** : file et décision. Une décision est définitive.
 - **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
 - **Journal d'audit** (`/audit`) : les actions inscrites, pour les administrateurs.
@@ -28,7 +28,7 @@ Le menu a un lien pour chaque page construite : vue d'ensemble, signalements, co
 
 ## Ce qui est NON CONSTRUIT
 
-Les pages des lieux et du calendrier (les fonctions serveur des lieux existent, pas celles du calendrier) ; l'export du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
+Les pages des lieux autres que les portes de campus, et du calendrier (les fonctions serveur des lieux existent, pas celles du calendrier) ; l'export du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
 
 ## Administration du système
 

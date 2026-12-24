@@ -10,6 +10,8 @@ A signed-out visitor who asks for any other page is sent to `/login`. The top ba
 
 A member without staff access is sent to `/no-access`, which says why (not staff, or access paused while the account is restricted) and offers **Sign out**.
 
+If a decision in a report, sanction, settings, staff or campus dialog is refused because your sign-in is too old or a code is owed, the dialog stays with its text and offers the authenticator code or **Sign out and sign in again** (copy what you typed first). A notice says when the browser is offline.
+
 ## What the server already requires
 
 Every staff function (except the sign-in check `admin_whoami`) checks, in this order:

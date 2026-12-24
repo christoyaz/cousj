@@ -7,7 +7,7 @@ footer: 'DRAFT for review, not approved'
 
 <!--
 DRAFT FOR THE STUDENT TO REVIEW. NOT APPROVED, NOT REHEARSED. The single deck (B55, B112). First written Wed 23 Dec 2026;
-revised Thu 24 Dec 2026 against main at 4149e4ae, taking in the claims of the B55 core deck, which it replaces.
+revised Thu 24 Dec 2026 against main at 13c856a85, taking in the claims of the B55 core deck, which it replaces.
 Slide text is what the jury sees; notes, "Proof:" and "Picture:" are in comments. "Built" means code and automated
 tests in this repository, not a run on a phone. Proof lines name files; the tests were read, not re-run, for this draft.
 Coverage of the brief: brief-coverage.md. Format assumed (AT-7): 10-minute pitch, 5-minute live demo, Q&A.
@@ -34,7 +34,7 @@ Picture: CoUSJ wordmark on navy. USJ logo only with USJ's written OK (design 07 
 | The brief asks for                     | Built in the repository                           |
 | -------------------------------------- | ------------------------------------------------- |
 | Institutional sign-in                  | Single sign-on, with a stand-in for USJ's account |
-| Publish, change, cancel a trip         | Yes; in the app a change covers seats and note    |
+| Publish, change, cancel a trip         | Yes; in the app a change covers time, seats, note |
 | Search and view trips                  | "Where to?", ranked results, trip page            |
 | Handle requests to join                | Request, accept, decline                          |
 | Talk between driver and passenger      | One-to-one chat                                   |
@@ -84,7 +84,7 @@ Picture: a simple drawing, several cars on one road up to a campus, labelled "il
 1:40, 50 s. Notes: The map and "Where to?" are familiar; the rule underneath is not a taxi's. Drivers publish, passengers
 join. A passenger can post a pickup pin and a driver may invite them; the driver still sets the trip. This cost-sharing
 framing matters under Law 243/2012 (our reading, to be confirmed by USJ's legal service).
-Booking the same seat every week is not built (B37); what repeats today is the driver's trip. The 9 rows count Zahle's
+Booking the same seat every week is not built (B37: the database can end a standing seat, nothing creates one); what repeats today is the driver's trip. The 9 rows count Zahle's
 Hazerta and Taanayel sites separately; whether Taanayel stays its own destination is open (docs/design/campuses.md Q4).
 Proof: campuses: supabase/migrations/20261222160000_b23_reference_rows.sql, tools/checks/campus-seed.test.ts.
 Repeats and holidays: supabase/tests/database/55-publish-repeat.test.sql, 48-materialise-series.test.sql (skipped days),
@@ -100,18 +100,18 @@ Picture: phone mock-up of Home with the campus map and "Where to?", labelled "de
 Sign in → publish → search → request → accept → chat → trip day → arrival
 
 - Trip day: pickup code, the driver's live position, arrival, late and no-show marks
-- Changes: cancel a trip or a seat; edit seats and note
+- Changes: cancel a trip or a seat; edit time, seats and note
 - Trip events also land in an in-app inbox
-- A driver cannot yet change a published departure time or pin in the app
+- A driver cannot yet move a published trip's pin in the app
 
 <!--
-2:30, 60 s. Notes: Walk the line once; the demo does it live. The database and the function for a time or pin change exist;
-the screen does not. Push sending is built; delivery to a real phone is not proven.
+2:30, 60 s. Notes: Walk the line once; the demo does it live. The database and the function for a pin change exist; the screen does not (a time change is on Edit trip,
+apps/mobile/src/features/trip/__tests__/EditTripRoute.test.tsx). Push sending is built; delivery to a real phone is not proven.
 Proof: supabase/tests/database/19-publish-trip, 21-search-trips, 24-request-rpcs, 28-accept, 36-send-message,
 38-trip-day-start, 41-pickup-code, 40-arrival, 39-no-shows, 36-cancel, 38-trip-edits, 16-inbox .test.sql (who may call
 each function: supabase/tests/rpc/); screens under apps/mobile/src/features/ with __tests__;
-docs/td/17-limitations-and-roadmap.md. Push on a phone: to prove (B13c). The whole loop on a phone: to prove (no passing
-Maestro run is recorded; the android-e2e runs of 24 Dec 2026 did not pass).
+docs/td/17-limitations-and-roadmap.md. Push on a phone: to prove (B13c). The whole loop on a phone: to prove. On an Android emulator, single Maestro suites have passed (android-e2e runs
+51526886920, arrival, and 51526829793, chat: 24 Dec 2026, on step branches); the full set has not passed.
 Picture: a horizontal flow diagram of the eight steps.
 -->
 
@@ -141,7 +141,7 @@ Picture: two real screenshots side by side (results, request sheet), fictitious 
 - No phone number field: the app has its own chat
 - "✓ Verified" is earned by a first completed ride, or a first drive with a rider
 - Report, block, and staff moderation with reasons and an audit trail
-- Profile with optional faculty; no photo, car details or ratings yet
+- Profile with faculty and campus; no photo, car details or ratings yet
 
 <!--
 4:10, 50 s. Notes: "Signed in with a USJ account" is plain text, never a badge. Today the sign-in is a test server (see the
@@ -166,12 +166,12 @@ Picture: cropped person card with the mark, and the console's report page: to pr
 
 <!--
 5:00, 50 s. Notes: Be exact: a driver must accept sharing to offer rides. By design, Android keeps sharing during
-the trip behind a visible notification when the app is not in front, and iOS stops then (neither tried on a phone). Account deletion is not finished: the request
-exists, the erasure does not. Some other retention rules are not built. The database deletion job has tests; it has not
+the trip behind a visible notification when the app is not in front, and iOS stops then (neither tried on a phone). Account deletion is not finished: the server schedules and
+completes it, but the app has no screen for it and the web page is not served. Some other retention rules are not built. The database deletion job has tests; it has not
 been observed on a host.
 Proof: supabase/tests/database/48-live-sessions.test.sql (no coordinate column), tools/checks/native-guard.ts,
 supabase/tests/database/19-publish-trip.test.sql (consent required), 56-live-read-blocks.test.sql (who receives), supabase/tests/database/52-export-account.test.sql (export contents),
-81-retention-chat.test.sql; docs/data-inventory.yaml (checked by security/inventory-check.ts); docs/sd/10-live-location-and-arrival.md. Dumps and logs free of coordinates on a real trip:
+81-retention-chat.test.sql, 85-deletion-job.test.sql (erasure); docs/data-inventory.yaml (checked by security/inventory-check.ts); docs/sd/10-live-location-and-arrival.md. Dumps and logs free of coordinates on a real trip:
 to prove (PT-LIVE-05). Behaviour on a phone: to prove.
 Picture: small diagram: driver phone → private live channel → booked passengers, with "nothing stored".
 -->
@@ -221,8 +221,8 @@ no load test yet. Production would run on USJ's hosting with USJ's Microsoft sig
 configuration change, and it has not been tried.
 Proof: docs/td/02-architecture.md, docs/td/15-dependencies-licences-costs.md, supabase/, infra/compose/;
 78-admin-upsert-campus.test.sql (open and close a campus). Capacity: to prove (B101). Entra switch: to prove (a test
-registration). Android: evidence/index.md (B04d, 10 Nov 2026, start-up only). iOS: to prove (the ios-sim workflow runs on
-24 Dec 2026 were skipped; no video in evidence/index.md).
+registration). Android: evidence/index.md (B04d, 10 Nov 2026, start-up only). iOS: to prove (the ios-sim workflow has only skipped runs
+as of 24 Dec 2026; no video in evidence/index.md).
 Picture: the architecture diagram, to be drawn from docs/td/02-architecture.md (phone, console, edge, Supabase, OSRM, tiles).
 -->
 
@@ -257,7 +257,7 @@ Picture: none.
 - 4 to 6 weeks of handover support to USJ's technical teams
 
 <!--
-8:00, 30 s. Notes: The documents are drafts written against the code of 23 Dec and will be re-verified. The handover line
+8:00, 30 s. Notes: The documents are drafts written against the code of 23 and 24 Dec and will be re-verified. The handover line
 is the brief's condition for the winner, after the results. Restore drill and runbooks for incidents are not all done.
 Proof: docs/td/, docs/sd/, docs/dg/, docs/ig/, docs/ag/, docs/ug/, docs/fs/; CLAUDE.md "How work is built";
 .github/workflows/pr-checks.yml. Complete and checked documents: to prove (B114). PDFs: to prove (not generated).
@@ -271,12 +271,12 @@ Picture: a shelf of the document covers, once PDFs exist.
 - Sign-in uses a test server (Keycloak), not yet USJ's Microsoft sign-in
 - Not yet proven on phones, push included; no iOS result
 - No photos, car details, ratings, wallet, pricing or CO₂ figures
-- Account deletion not finished; no WAF on any host
+- No account-deletion screen yet; no WAF on any host
 - No penetration test of a server, no load or usability test
 
 <!--
-8:30, 40 s. Notes: Say it before the jury asks. A development build has launched once on an Android phone (10 Nov), which
-proves only that it starts. The wallet, if built, is test money only; real money needs a licensed partner, a legal
+8:30, 40 s. Notes: Say it before the jury asks. A development build has launched once on an Android phone (10 Nov), which proves only that it starts. The app's 6 MB size target is missed: the check warns, and no feature is removed for it (the
+student, 24 Dec; docs/td/10-mobile-app-and-console.md). The wallet, if built, is test money only; real money needs a licensed partner, a legal
 opinion and STI's validation. Without an Apple team iOS stays simulator only.
 Proof: docs/decisions-log.md (AT-1, Thu 17 Dec 2026: "the deck says so"); docs/td/17-limitations-and-roadmap.md;
 docs/td/11-extras.md; evidence/index.md (B04d, 10 Nov 2026); docs/concept/APP-CONCEPT.md §6.
@@ -312,11 +312,10 @@ another campus → trip day and arrival → a report, and staff decide
 9:40, 20 s, then the demo (5:00, scenes DS-02 to DS-08, docs/presentation/demo-script.md). With no extra built, use the
 "X6 off" timing (280 s, 20 s spare). The DS-01 sign-in clip and the SEC and DEP clips of the script are not recorded and
 two need things not built; this draft leaves no time for them in the 10:00: the student decides. Prices, ratings, car and
-Emergency beats of the script are skipped (not built). The script's DS-01 still names a Microsoft test directory, which
-was dropped: show the Keycloak page and say so.
-Notes: Seeded, fictitious personas only. Have a recorded fallback video. The demo host needs the live-location notice
-published (the student's text; the seed has none, docs/runbooks/demo-reset.md): without it the server refuses to
-publish a trip (live_consent_required), so the first scene and the live position both fail.
+Emergency beats of the script are skipped (not built). DS-01 shows the Keycloak page: say so.
+Notes: Seeded, fictitious personas only. Have a recorded fallback video. The demo host needs the live-location notice published: without it the server refuses to publish a trip
+(live_consent_required). A migration publishes the demo texts the student approved where app.env is staging or local
+(20261223137000_b45_demo_legal_texts.sql; docs/runbooks/demo-reset.md); check it after each reset.
 Proof: supabase/seed/demo.json, docs/runbooks/demo-reset.md. A timed full run on devices: to prove (B55, B112). Fallback
 video: to prove (B111).
 Picture: split screen of the driver's and the passenger's phones.

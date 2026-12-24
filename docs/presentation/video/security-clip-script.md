@@ -4,9 +4,8 @@ Draft for the student. 60 to 90 seconds, English with captions, recorded from a 
 `security/demo-attacks.sh` on the **local** stack. The script is not on `main` yet (step B50); the scenes below follow
 what its builder says it shows, and are checked against its real output before recording.
 
-**Differs from design 08 §25.7 and demo script §6:** both say the clip runs against our own staging and includes a
-`security:all` summary. The script runs on the local stack only, so no line or caption here says staging. Changing the
-design and the script's wording, or the script, is the student's decision before recording.
+Design 08 §25.7 and demo script §6 say the same: the recorded clip runs on the local stack, so no line or caption here
+says staging.
 
 Every attempt is made with fictitious personas, and each refusal is shown beside the rightful request that works.
 
@@ -27,4 +26,4 @@ End card: "Seven refused, each next to the request that is allowed."
 ## Before recording
 
 - `security/demo-attacks.sh` on `main`, and one full run whose output matches the table.
-- `pnpm security:all` summary: add a closing shot only when it exists and passes.
+- `pnpm security:all` summary: the command exists; add the closing shot only when a run passes.
