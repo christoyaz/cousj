@@ -344,12 +344,12 @@ function planTrip(spec: TripSpec, now: Date, today: string): PlanTrip {
 export const ISSUER_SHAPE =
   /^https?:\/\/[a-z0-9]+(?:[.-][a-z0-9]+)*(?::\d{1,5})?\/realms\/[A-Za-z0-9_-]+$/;
 
-/** The whole demo layer for a reset at `now`; `issuer` is the realm the identities belong to (default: local). */
 export interface DemoOptions {
   /** Seconds from the reset to today's departure, in place of demo.json's (the phone flows need it soon). */
   todayInS?: number;
 }
 
+/** The whole demo layer for a reset at `now`; `issuer` is the realm the identities belong to (default: local). */
 export function demoPlan(now: Date, issuer: string = ISSUER, options: DemoOptions = {}): DemoPlan {
   if (!ISSUER_SHAPE.test(issuer))
     throw new Error('seed: the issuer must look like https://host/realms/name');
