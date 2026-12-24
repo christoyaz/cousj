@@ -1,0 +1,21 @@
+# b02a-db-job-split
+
+The database job of pr-checks.yml is two jobs that run side by side, so that a pull request lands sooner.
+
+## CHANGELOG
+
+### Changed
+
+- CI: the database checks run as two jobs side by side, `db` and `integration`, both required by `ci-ok`.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                                         |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B02a | Cloud thread (Claude Sonnet): measured the database job and split it in two, with tests that pin what each half runs. |
+
+## decisions-log
+
+| Date            | Id   | Decision                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B02a | The student asked for faster landing. Decided by Claude: two jobs, not three. `integration` takes the two suites that need Keycloak (`int:test`, `idp:test`); `db` keeps the rest. Each starts its own stack, which costs about two more runner-minutes a run. Lint, splinter, the canary and the console run now see a database the integration suite has not written to. |
