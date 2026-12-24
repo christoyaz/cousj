@@ -6,7 +6,7 @@ Four sentences of the demo script now describe the taps the app really has. No s
 
 ### Changed
 
-- Demo script: the authenticator set-up after a reset, the swap tap after noon, and DS-08's console labels and
+- Demo script: the authenticator set-up after a reset, the swap tap after noon, and DS-08's console taps and
   ticked box.
 
 ## AI-USAGE

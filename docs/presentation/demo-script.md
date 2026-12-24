@@ -302,7 +302,7 @@ then screenshots.
   name, §10 #19) → "A moderator reviews every report. <full name> isn't told who reported." → **Send report**.
   The laptop: the Overview's "Needs you" list (C02, S0-135) → its open-reports row, whose link filters on open
   reports → the queue (C03), oldest first (06 §9.3): the seed's « asked me for cash » report, then Maya's new
-  one, "Asked for money" from Maya Khoury, just filed → Maya's report: on the left the header with
+  one, "Asked for cash or more money" from Maya Khoury, just filed → Maya's report: on the left the header with
   **Take**, the report and the evidence captured when it was filed, the messages drawn as a chat; on the right
   the **Decide** panel (S0-136) → **Take** (the report goes from open to in review, assigned to Lina Fares: 06
   §9.3 "open ──take──▶ in_review", 03 `admin_assign_report`) → **Warn**, a reason ("Warn this member" → reason → "Confirm warning") → the
