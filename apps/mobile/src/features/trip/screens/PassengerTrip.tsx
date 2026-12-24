@@ -462,7 +462,7 @@ export function PassengerTrip({
         setCancelError(errorText(result.error, REF_CANCEL));
         if (result.error.code === TERMS_CHANGED) cancelTerms.refetch();
         // The seat or the trip moved on under the page (05 §4.4 `invalid_state`: refetch).
-        if (result.error.code === 'invalid_state') onChanged();
+        if (result.error.code === 'invalid_state') onClosed();
       });
   };
 
