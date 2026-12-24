@@ -4,7 +4,7 @@
 // M27 in a sheet and sends create_ride_request with the searched point. After a send or a withdrawal the page asks
 // its route to read get_trip again (onChanged). The driver row opens M35 in a sheet. A trip neither read knows is
 // "no longer available". The writes are faked; the find session is the real one.
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import type { PassengerTrip as BookedTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
@@ -15,9 +15,25 @@ import { PassengerTrip } from '../screens/PassengerTrip';
 const styleOf = (el: { props: { style?: unknown } }) =>
   StyleSheet.flatten(el.props.style as object) as { bottom: number };
 
+// list_my_trips answers the member's own Trips rows (the cancelled seat's page reads them); no rows by default.
+let mockMyTrips: unknown[] | 'fail' = [];
+const mockMyTripsCalls: string[] = [];
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe: jest.fn() } } }) },
+    rpc: (name: string, args: { p_from: string; p_to: string }) => ({
+      abortSignal: () => {
+        mockMyTripsCalls.push(name);
+        if (mockMyTrips === 'fail') return Promise.reject(new Error('offline'));
+        const from = Date.parse(args.p_from);
+        const to = Date.parse(args.p_to);
+        const data = mockMyTrips.filter((r) => {
+          const at = Date.parse((r as { departs_at: string }).departs_at);
+          return at >= from && at < to;
+        });
+        return Promise.resolve({ data, error: null, status: 200 });
+      },
+    }),
   }),
 }));
 
@@ -209,6 +225,8 @@ describe('PassengerTrip (M26, a passenger)', () => {
     forgetFind();
     mockRequest.mockReset();
     mockWithdraw.mockReset();
+    mockMyTrips = [];
+    mockMyTripsCalls.length = 0;
   });
 
   it('a prospect: the trip M23 showed, then M27 sends the request with the searched point', async () => {
@@ -815,6 +833,9 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     mockCancel.mockReset();
     mockRefetch.mockReset();
     mockTerms = { status: 'ready', terms: freeTerms };
+    forgetFind();
+    mockMyTrips = [];
+    mockMyTripsCalls.length = 0;
   });
 
   it('a confirmed seat opens the sheet, and a free cancel sends the booking, tells the page and the driver was notified', async () => {
@@ -856,6 +877,106 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     expect(styleOf(slot).bottom).toBeGreaterThan(0);
   });
 
+  // The member's own row for the trip, as list_my_trips answers it, a few days after NOW's real clock is not needed:
+  // the page reads the ranges around the `now` it is given.
+  const cancelledRow = (over: Record<string, unknown> = {}) => ({
+    trip_id: TRIP,
+    departs_at: '2026-12-16T05:25:00Z',
+    latest_arrival_at: '2026-12-16T05:55:00Z',
+    direction: 'to_campus',
+    campus: { id: CAMPUS, code: 'CXA', short_name: 'CXA North Hill' },
+    trip_status: 'cancelled',
+    weekly: false,
+    side: 'riding',
+    booking_id: '4d5e6f7a-8b9c-4dae-8f10-3b4c5d6e7f8a',
+    status: 'cancelled_by_driver',
+    changed: false,
+    driver: { id: DRIVER, first_name: 'Karim', last_name: 'Haddad', verified: true },
+    pickup_eta_at: null,
+    promised_pickup_at: null,
+    cancel_reason_code: 'car_problem',
+    ...over,
+  });
+  const CANCELLED_TEXT =
+    'Cancelled by driver: car problem\nKarim Haddad cancelled your seat on the trip to CXA North Hill on Wed 16 Dec at 07:25.';
+
+  it('a trip no read knows, and no row of the member names: "no longer available"', async () => {
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(await screen.findByTestId('trip.unavailable')).toBeOnTheScreen();
+  });
+
+  it('a seat the driver cancelled: the page says so and why, not "no longer available"', async () => {
+    mockMyTrips = [cancelledRow()];
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(await screen.findByText(CANCELLED_TEXT)).toBeOnTheScreen();
+    expect(screen.queryByTestId('trip.unavailable')).toBeNull();
+  });
+
+  it('a seat the driver cancelled wins over the trip the search still remembers', async () => {
+    searched();
+    mockMyTrips = [cancelledRow()];
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(await screen.findByText(CANCELLED_TEXT)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Request a seat' })).toBeNull();
+  });
+
+  it('a real prospect keeps the page of the search, with Request a seat', async () => {
+    searched();
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(await screen.findByRole('button', { name: 'Request a seat' })).toBeOnTheScreen();
+    // The row is read behind the page; none says nothing, so the page stays.
+    await waitFor(() => expect(mockMyTripsCalls.length).toBe(2));
+    expect(screen.getByRole('button', { name: 'Request a seat' })).toBeOnTheScreen();
+  });
+
+  it('a read of the rows that gets no answer leaves the prospect page as it was', async () => {
+    searched();
+    mockMyTrips = 'fail';
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    await waitFor(() => expect(mockMyTripsCalls.length).toBe(2));
+    expect(screen.getByRole('button', { name: 'Request a seat' })).toBeOnTheScreen();
+  });
+
   it('puts "Seat cancelled" at the bottom inset once the seat is gone and there is no sheet', async () => {
     mockCancel.mockResolvedValue({ ok: true, late: false });
     function Harness() {
@@ -874,6 +995,8 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
     await fireEvent.press(lastButton('Cancel my seat'));
     expect(screen.getByTestId('trip.unavailable')).toBeOnTheScreen();
+    // The seat the member cancelled here is known: no row is read for it.
+    expect(mockMyTripsCalls).toHaveLength(0);
     expect(screen.getByText('Seat cancelled. Karim Haddad was notified.')).toBeOnTheScreen();
     expect(styleOf(screen.getByTestId('trip.snackbar-slot')).bottom).toBe(0);
   });
