@@ -440,6 +440,81 @@ describe('AuthProvider.endLocal (06 §4.4)', () => {
     expect(latest.startedAt).toBeNull();
   });
 
+  it('forgets the staff member, the cache and the verifiers before the server answers', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['staff-only'], { secret: 'x' });
+    const { auth, clearVerifiers } = setup(
+      {
+        admin_whoami: OK(whoamiAnswer()),
+        admin_session_start: OK({ started_at: '2026-12-17T08:00:00Z' }),
+      },
+      queryClient,
+    );
+    await act(async () => {
+      await latest.startStaffSession();
+    });
+    // A sign-out call that never answers: the tab must not keep what it holds meanwhile.
+    auth.signOut.mockReturnValueOnce(new Promise(() => undefined) as never);
+    await act(async () => {
+      void latest.endLocal();
+      await Promise.resolve();
+    });
+    expect(clearVerifiers).toHaveBeenCalled();
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
+    expect(screen.getByText('no staff')).toBeTruthy();
+    expect(latest.startedAt).toBeNull();
+  });
+
+  it('clears again when the sign-out settles: data cached while it was pending is gone', async () => {
+    const queryClient = new QueryClient();
+    const { auth } = setup(
+      {
+        admin_whoami: OK(whoamiAnswer()),
+        admin_session_start: OK({ started_at: '2026-12-17T08:00:00Z' }),
+      },
+      queryClient,
+    );
+    await act(async () => {
+      await latest.startStaffSession();
+    });
+    let settle: () => void = () => undefined;
+    auth.signOut.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        settle = resolve;
+      }) as never,
+    );
+    await act(async () => {
+      void latest.endLocal();
+      await Promise.resolve();
+    });
+    queryClient.setQueryData(['member'], { name: 'refetched while waiting' });
+    await act(async () => {
+      settle();
+      await Promise.resolve();
+    });
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
+  });
+
+  it('clears the query cache when the client reports a sign-out it did not start (another tab)', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['staff-only'], 1);
+    const { listeners } = setup(
+      {
+        admin_whoami: OK(whoamiAnswer()),
+        admin_session_start: OK({ started_at: '2026-12-17T08:00:00Z' }),
+      },
+      queryClient,
+    );
+    await act(async () => {
+      await latest.startStaffSession();
+    });
+    act(() => {
+      listeners[0]?.('SIGNED_OUT', null);
+    });
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
+    expect(latest.startedAt).toBeNull();
+  });
+
   it('still clears everything when the sign-out call fails', async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(['staff-only'], 1);

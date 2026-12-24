@@ -80,13 +80,24 @@ const PINNED: [path: string, name: string, body: string][] = [
   [
     'package.json',
     'mobile:bundle',
-    'node tools/expo.ts staging export --platform android --output-dir ../../node_modules/.cache/mobile-export',
+    'node tools/expo.ts staging export --platform android --output-dir ../../node_modules/.cache/mobile-export && node tools/checks/bundle-budget.ts mobile',
   ],
-  ['package.json', 'console:build', 'pnpm --filter @cousj/console build'],
+  [
+    'package.json',
+    'console:build',
+    'pnpm --filter @cousj/console build && node tools/checks/bundle-budget.ts console',
+  ],
   // B18b part 3c: the db job runs `pnpm e2e:console` (Playwright and axe behind Caddy, 09 §5.2).
   ['package.json', 'e2e:console', 'node tools/e2e-console.ts'],
   ['package.json', 'db:reset', 'supabase db reset'],
   ['package.json', 'db:test', 'supabase test db'],
+  // B21: android-e2e.yml starts the local stack and loads the demo data with these two.
+  [
+    'package.json',
+    'dev:up',
+    'node tools/dev/lan-env.ts supabase start -x vector,logflare && node tools/dev/lan-env.ts --check && node tools/dev/lan-env.ts docker compose -f infra/compose/docker-compose.dev.yml up -d --wait && node tools/dev/lan-env.ts --check && node tools/keycloak/auth-gucs.ts && node tools/realtime/tenant.ts',
+  ],
+  ['package.json', 'demo:reset', 'node tools/seed/demo-reset.ts'],
   [
     'package.json',
     'db:lint',
@@ -1193,7 +1204,9 @@ describe('the B18 console build (design 06 §7.2, §7.3; 09 §5.2)', () => {
 
   it('has console:dev and console:build at the root (09 §2.2)', () => {
     expect(scripts['console:dev']).toBe('pnpm --filter @cousj/console dev');
-    expect(scripts['console:build']).toBe('pnpm --filter @cousj/console build');
+    expect(scripts['console:build']).toBe(
+      'pnpm --filter @cousj/console build && node tools/checks/bundle-budget.ts console',
+    );
   });
 
   it('runs the console unit tests with their coverage floor through pnpm test', () => {
