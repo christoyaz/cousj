@@ -95,7 +95,7 @@ function Detail({ member }: { member: UserDetail }) {
   return (
     <>
       <h1 className="text-2xl font-semibold">{member.display_name}</h1>
-      <div className="grid gap-6 @2xl:grid-cols-[minmax(0,1fr)_22rem] @2xl:items-start">
+      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_22rem] @3xl:items-start">
         <div className="grid gap-6">
           <Block title={t('console.users.block.identity')}>
             <Row label={t('console.users.row.faculty')}>{member.faculty ?? notGiven}</Row>

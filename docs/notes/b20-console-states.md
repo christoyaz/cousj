@@ -2,7 +2,9 @@
 
 ## CHANGELOG
 
-- In the staff console, rows already shown stay when a list cannot be read again, a member search says it is running, a failed member read or sanction preview can be retried, and the member, contest and staff pages fit at 200 % text.
+### Fixed
+
+- B20: in the staff console, rows already shown stay when a list cannot be read again, a member search says it is running, a failed member read or sanction preview can be retried, and the member, contest and staff pages fit at 200 % text.
 
 ## AI-USAGE
 

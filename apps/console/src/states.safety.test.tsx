@@ -1,6 +1,7 @@
 // What a console page shows while it reads, and after a read fails (design 06 §8, 07 §5.11): rows already shown stay,
 // a failed re-read is said, a search says it runs, a failed first read can be asked again.
 import { focusManager } from '@tanstack/react-query';
+import { createQueryClient } from './api/query-client';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ComponentType } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -179,5 +180,22 @@ describe('F5 a failed first read offers Retry (07 5.11 transient)', () => {
     await screen.findByRole('heading', { name: 'Maya Khoury' });
     await screen.findByRole('alert');
     expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeNull();
+  });
+});
+
+describe('F1 rows kept after a passing fault are still dropped on a refusal (06 §6.4)', () => {
+  it('Reports queue: refused, then offline: no rows', async () => {
+    let answer = (): Answer => ok({ rows: [listRow], next_cursor: null });
+    const { client } = fakeClient(asStaff(['admin'], () => answer()));
+    const queries = createQueryClient();
+    queries.setDefaultOptions({ queries: { retry: false } });
+    renderPage(client, [{ path: '/reports', Component: ReportsPage }], '/reports', queries);
+    await screen.findByRole('link', { name: 'Harassment' });
+    answer = () => refused('forbidden', 403);
+    await refocus();
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Harassment' })).toBeNull());
+    answer = fail;
+    await refocus();
+    expect(screen.queryByRole('link', { name: 'Harassment' })).toBeNull();
   });
 });

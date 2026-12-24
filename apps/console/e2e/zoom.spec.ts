@@ -65,3 +65,28 @@ test('text 200 %: a contest page does not scroll sideways', async ({ page }) => 
   );
   expect(await sideways(page), widest.join('\n')).toBeLessThanOrEqual(0);
 });
+
+// At normal text size the decide column still sits beside what it decides.
+const beside = async (page: Page, left: string, right: string) => {
+  const x = async (name: string) =>
+    (await page.getByRole('heading', { name, exact: true }).boundingBox())?.x ?? 0;
+  return (await x(right)) - (await x(left));
+};
+
+test('normal size: the member page keeps two columns', async ({ page }) => {
+  await fakePeopleApi(page, ['admin']);
+  await openSignedIn(page, `/users/${MAYA.user_id}`);
+  await expect(page.getByRole('heading', { name: en('console.users.decide.title') })).toBeVisible();
+  expect(
+    await beside(page, en('console.users.block.identity'), en('console.users.decide.title')),
+  ).toBeGreaterThan(200);
+});
+
+test('normal size: a contest page keeps two columns', async ({ page }) => {
+  await fakeContestsApi(page);
+  await openSignedIn(page, `/contests/${NO_SHOW}`);
+  const contest = en('console.contests.section.contest');
+  const decide = en('console.contests.decide.title');
+  await expect(page.getByRole('heading', { name: decide, exact: true })).toBeVisible();
+  expect(await beside(page, contest, decide)).toBeGreaterThan(200);
+});
