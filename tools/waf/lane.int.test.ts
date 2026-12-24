@@ -318,6 +318,52 @@ describe('what the log of a matched request holds (PT-LOG-01)', () => {
     expect(log()).toContain('"blocked":true');
   });
 
+  // Without this, one small request made an audit entry of 100 MB and the next matching requests hung.
+  it('keeps answering after one request that matches many rules many times', async () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 200 }, (_, i) => [
+        `p_x${String(i)}`,
+        `1${injection} password FROM users--`,
+      ]),
+    );
+    const call = (body: Record<string, string>): Call => ({
+      name: 'many matches',
+      host: 'api',
+      method: 'POST',
+      path: '/rest/v1/rpc/echo',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const started = Date.now();
+    for (const body of [many, { p_body: `1${injection}` }, { p_body: `1${injection}` }]) {
+      expect((await send(call(body))).status).toBe(403);
+    }
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  // A line that is not a whole entry (a write split by the other output) is named, never copied.
+  it('copies nothing from a line it cannot read', () => {
+    const out = execFileSync(
+      'docker',
+      [
+        'compose',
+        '-f',
+        'infra/waf/docker-compose.waf.yml',
+        '--profile',
+        'waf',
+        'exec',
+        '-T',
+        'waf',
+      ].concat(['awk', '-f', '/etc/coraza/redact.awk']),
+      {
+        input: '"data":"Matched Data: x: Zelda Fictitious zelda@example.test 33.891234"}]}\n',
+        encoding: 'utf8',
+      },
+    );
+    expect(out).not.toMatch(/Zelda|example|33\.89/);
+    expect(out).toContain('unreadable line');
+  });
+
   it('keeps no token or query when the server behind it is down', async () => {
     docker(['stop', 'edge']);
     const answer = await send({
