@@ -55,12 +55,12 @@ interface Msg {
   body: string;
 }
 let mockStored: Msg[];
-let mockNetwork: 'up' | 'timeout';
+let mockNetwork: 'up' | 'timeout' | 'edge_blocked';
 let mockTopic: { onMessageCreated(id: number): void; onStatus(s: 'joined' | 'lost'): void };
 const mockList = jest.fn((query: { after?: number }) =>
   Promise.resolve(
-    mockNetwork === 'timeout'
-      ? { data: null, error: { code: 'timeout', params: {} } }
+    mockNetwork !== 'up'
+      ? { data: null, error: { code: mockNetwork, params: {} } }
       : {
           data: {
             conversation,
@@ -119,6 +119,19 @@ it('DS-05: the read after message.created gets no answer once, the topic stays j
   await act(() => mockTopic.onStatus('joined'));
   mockStored.push({ id: 2, body: 'I will be at the kiosk' });
   mockNetwork = 'timeout';
+  await act(() => mockTopic.onMessageCreated(2));
+  await wait(10);
+  mockNetwork = 'up';
+  await wait(60_000);
+  expect(screen.getByText('I will be at the kiosk')).toBeOnTheScreen();
+});
+
+it('a read after message.created that a filter blocked is made again', async () => {
+  await renderWithI18n(<ConversationRoute />);
+  await wait(10);
+  await act(() => mockTopic.onStatus('joined'));
+  mockStored.push({ id: 2, body: 'I will be at the kiosk' });
+  mockNetwork = 'edge_blocked';
   await act(() => mockTopic.onMessageCreated(2));
   await wait(10);
   mockNetwork = 'up';
