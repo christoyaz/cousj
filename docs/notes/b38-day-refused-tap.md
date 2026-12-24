@@ -4,8 +4,8 @@ B38, DS-07 fault 3 (`audits/break-DS-07-24dec.md` §3): a trip-day tap that the 
 
 Notes as built:
 
-- 05 §4.4 (absent and arrival rows): `invalid_state` means the trip changed meanwhile, so the day says « This was already recorded. » (new key `tripday.alreadyRecorded`) and reads the trip again. Done once in the shared hooks: driver `send` and `sendCode`, the queued taps (`useArrivalTaps`), the passenger's `send`. Start trip keeps its own generic sentence for `invalid_state` (the trip may have been cancelled, so « already recorded » would be false there); it also reads again.
-- An existing test used `invalid_state` as a stand-in refusal and pinned the old sentence (`useTripDayActions.test.tsx`, « the newest notice shows »); it now asserts the design's key. This makes that check stricter, not weaker.
+- 05 §4.4 (absent and arrival rows): `invalid_state` means the trip or the seat changed meanwhile, so every trip-day tap that the server refuses with it reads the trip again (driver `send` and `sendCode`, the queued taps in `useArrivalTaps`, the passenger's `send`), done once in the shared hooks. Only Absent, « Driver didn't come » and the arrival taps say « This was already recorded. » (new key `tripday.alreadyRecorded`), as the design row has it: for « I'm here », « I'm on board », the pickup code and Start trip a cancelled seat or trip also gives `invalid_state`, where that sentence would be false, so they keep the generic one. A refused quick reply (a closed or read-only chat) keeps the generic sentence and reads no trip (`refusedQuiet` in the tap queue). Opus round 1 found both mistakes of my first version; proofs in `usePassengerDayActions.test.tsx` and `useTripDayActions.test.tsx`.
+- An existing test used `invalid_state` as a stand-in refusal for Absent and pinned the old sentence (`useTripDayActions.test.tsx`, « the newest notice shows »); it now asserts the design's key (the same exact-key strictness, a different key).
 - Proof tests: `TripDayRefusedTap.test.tsx` (from the DS-07 audit, 3 of 3 red before, record `lanes/B38-day/red-refused-tap.txt`).
 
 ## CHANGELOG

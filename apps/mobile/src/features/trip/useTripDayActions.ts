@@ -67,14 +67,19 @@ export type DayNotice =
   { kind: 'error'; key: string; params: Record<string, string | number> } | { kind: 'early' };
 
 /**
- * A tap the server refused as `invalid_state` was about a trip that changed meanwhile (an arrival, a cancel, a mark
- * already recorded): the day reads the trip again and says so (05 §4.4), since the day has no refresh to offer.
+ * A tap the server refused as `invalid_state` was about a trip or a seat that changed meanwhile: the day reads the
+ * trip again, since it has no refresh to offer (05 §4.4).
  */
 export const staleTap = (error: { code: string }): boolean => error.code === 'invalid_state';
 
-export function noticeOf(error: AppError, generic = false): DayNotice {
+/**
+ * `recorded` is for Absent and the arrival taps, whose repeat or late tap the server refuses as `invalid_state`
+ * because the mark is already there (05 §4.4: « This was already recorded. »). Any other tap may be refused for a
+ * seat or trip that was cancelled or closed, where that sentence would be false, so it keeps the generic one.
+ */
+export function noticeOf(error: AppError, recorded = false): DayNotice {
   if (error.code === 'confirm_early_required') return { kind: 'early' };
-  if (staleTap(error) && !generic) return { kind: 'error', key: ALREADY_RECORDED, params: {} };
+  if (recorded && staleTap(error)) return { kind: 'error', key: ALREADY_RECORDED, params: {} };
   if (error.code === 'too_early') {
     const opens = error.params?.['opens_at'];
     const at = typeof opens === 'string' ? new Date(opens) : undefined;
@@ -102,9 +107,9 @@ export function useArrivalTaps(
   useEffect(() => {
     if (taps.refused === null) return;
     onRefused(null);
-    // a trip that changed meanwhile: the day reads it again (05 §4.4)
-    if (staleTap(taps.refused)) onChanged();
-  }, [taps.refused, onRefused, onChanged]);
+    // a trip that changed meanwhile: the day reads it again (05 §4.4); a refused quick reply is about the chat
+    if (staleTap(taps.refused) && !taps.refusedQuiet) onChanged();
+  }, [taps.refused, taps.refusedQuiet, onRefused, onChanged]);
   const seen = useRef(taps.delivered);
   useEffect(() => {
     if (taps.delivered > seen.current) onChanged();
@@ -112,7 +117,7 @@ export function useArrivalTaps(
   }, [taps.delivered, onChanged]);
   return {
     sending: taps.sending,
-    refused: taps.refused === null ? null : noticeOf(taps.refused),
+    refused: taps.refused === null ? null : noticeOf(taps.refused, !taps.refusedQuiet),
     waiting: taps.waiting ? { kind: 'error', key: WILL_SEND, params: {} } : null,
   };
 }
@@ -335,7 +340,7 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
       if (answer === null) return;
       if (answer.error !== null) {
         const error = appError(answer.error);
-        setNotice(noticeOf(error, asked === 'start'));
+        setNotice(noticeOf(error));
         if (staleTap(error)) onChanged();
         return;
       }

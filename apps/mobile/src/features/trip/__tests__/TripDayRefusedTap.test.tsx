@@ -273,5 +273,7 @@ describe('DS-07: a refused tap on a trip that changed meanwhile', () => {
       await fireEvent.press(screen.getByRole('button', { name: "I'm here" }));
     }, 'signal_at_pickup');
     expect(calls('get_trip').length).toBeGreaterThan(reads);
+    // the seat may have been cancelled: « already recorded » is only for Absent and the arrival taps (05 §4.4)
+    expect(screen.queryByText('This was already recorded.')).toBeNull();
   });
 });
