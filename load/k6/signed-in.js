@@ -92,6 +92,10 @@ const PEAK = {
 const rateLimited = new Counter('rate_limited');
 const searchMs = new Trend('search_ms', true);
 const searchRows = new Trend('search_rows');
+// The staging reads time each member's FIRST search apart from the later ones: a cold start shows as the first being slow.
+const searchFirstMs = new Trend('search_first_ms', true);
+const searchLaterMs = new Trend('search_later_ms', true);
+let searchesSeen = 0; // per virtual user: every VU has its own copy of the script's state
 // The other calls' time, kept apart from the searches and from the rate-limited answers (which are quick).
 const rpcMs = new Trend('rpc_ms', true);
 
@@ -222,6 +226,8 @@ function stagingTurn(data) {
     if (response.status === 200) {
       if (name === 'search_trips') {
         searchMs.add(response.timings.duration);
+        (searchesSeen === 0 ? searchFirstMs : searchLaterMs).add(response.timings.duration);
+        searchesSeen += 1;
         if (rows !== null) searchRows.add(rows.length);
       } else {
         rpcMs.add(response.timings.duration);

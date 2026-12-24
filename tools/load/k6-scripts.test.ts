@@ -548,6 +548,21 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     }
   });
 
+  it("times a member's first search apart from the later ones, so a cold start shows", async () => {
+    tokenFile = twenty;
+    const mod = await load('signed-in', env);
+    const run = mod['default'] as (data: unknown) => void;
+    const data = { ids: { CFDSS: 'c1', CIS: 'c2', CLN: 'c3' } };
+    for (const iteration of [0, 3, 6]) {
+      k6.state.exec.vu.iterationInScenario = iteration;
+      k6.state.answers.push(answer([]));
+      run(data);
+    }
+    expect(recorded('search_first_ms')).toEqual([7]);
+    expect(recorded('search_later_ms')).toEqual([7, 7]);
+    expect(recorded('search_ms')).toEqual([7, 7, 7]);
+  });
+
   it('takes the trip page from a trip the member may open: not a cancelled seat (review MEDIUM)', async () => {
     tokenFile = twenty;
     const mod = await load('signed-in', env);
