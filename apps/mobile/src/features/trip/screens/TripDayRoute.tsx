@@ -95,7 +95,7 @@ export function TripDayRoute() {
   const { t } = useTranslation();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
-  const { query, refetch } = useTrip(tripId);
+  const { query, refetch } = useTrip(tripId, { keepOnFailure: true });
   // Done on the wrap-up (M40) is kept here, so a failed read of the trip, which unmounts the day, does not open it again.
   // It names the trip it was pressed for, so another trip's day opened in this same screen shows its own.
   const [wrapUpClosedFor, setWrapUpClosedFor] = useState<string | null>(null);

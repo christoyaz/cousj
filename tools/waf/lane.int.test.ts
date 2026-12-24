@@ -5,12 +5,13 @@
 import { execFileSync } from 'node:child_process';
 import { request } from 'node:http';
 import { createClient, getMyAccountState } from '@cousj/api-client';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   ATTACK,
   CALLS,
   EXPORT_TOKEN,
   FAKE_TOKEN,
+  LINK_NOTE,
   NOTE,
   PIN_LAT,
   PIN_LNG,
@@ -33,9 +34,12 @@ function docker(args: string[], env: Record<string, string> = {}): string {
 }
 
 /** WAF_SKIP_BUILD=1 reuses images already built (a machine whose builds need extra settings). */
-function up(mode: 'DetectionOnly' | 'On'): void {
+function up(mode: 'DetectionOnly' | 'On', paranoia: '1' | '2' = '1'): void {
   const build = process.env['WAF_SKIP_BUILD'] === '1' ? [] : ['--build'];
-  docker(['up', '-d', ...build, '--force-recreate', '--wait'], { WAF_ENGINE_MODE: mode });
+  docker(['up', '-d', ...build, '--force-recreate', '--wait'], {
+    WAF_ENGINE_MODE: mode,
+    WAF_BLOCKING_PARANOIA: paranoia,
+  });
 }
 
 interface Answer {
@@ -71,8 +75,10 @@ function send(call: Call, port = WAF_PORT): Promise<Answer> {
 
 /** The CRS rule ids the WAF's audit log names, the scoring rules (949, 959, 980) aside. */
 function matchedRules(): string[] {
-  const ids = [...docker(['logs', '--no-log-prefix', 'waf']).matchAll(/\[id \\?"(\d+)\\?"\]/g)];
-  return [...new Set(ids.map((m) => m[1] ?? ''))].filter((id) => !/^(949|959|980)/.test(id)).sort();
+  const ids = [...docker(['logs', '--no-log-prefix', 'waf']).matchAll(/"rules":\[([0-9,]*)\]/g)]
+    .flatMap((m) => (m[1] ?? '').split(','))
+    .filter((id) => id !== '' && !/^(949|959|980)/.test(id));
+  return [...new Set(ids)].sort();
 }
 
 function allLogs(): string {
@@ -113,7 +119,9 @@ afterAll(() => {
 
 describe('detection mode (the lane’s default)', () => {
   beforeAll(() => {
-    up('DetectionOnly');
+    // A call that answers 2xx is logged only when its score reaches the blocking threshold, so a level 2 match
+    // shows only with level 2 counted. Nothing is blocked in this mode.
+    up('DetectionOnly', '2');
   });
 
   it('passes every normal call, and no rule matches one', async () => {
@@ -121,6 +129,30 @@ describe('detection mode (the lane’s default)', () => {
       expect((await send(call)).status, call.name).toBeLessThan(300);
     }
     expect(matchedRules()).toEqual([]);
+  });
+
+  // The level 2 rules that are excluded in one place still match the same value anywhere else.
+  const elsewhere = (path: string, body?: Record<string, string>): Call => ({
+    name: 'value elsewhere',
+    host: 'api',
+    method: body === undefined ? 'GET' : 'POST',
+    path,
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  it.each([
+    ['932240', elsewhere('/rest/v1/rpc/echo', { p_token: 'ExponentPushToken[fictitious]' })],
+    ['931130', elsewhere('/rest/v1/rpc/echo', { p_body: LINK_NOTE })],
+    ['931130', elsewhere('/auth/v1/verify?redirect_to=https%3A%2F%2Fconsole.waf.test%2Fx')],
+    ['932236', elsewhere('/rest/v1/trips?select=id,driver_id,expires_at,ended_at,end_reason')],
+    ['942150', elsewhere('/rest/v1/trips?status=in.(open,withdrawn)')],
+  ])('still matches rule %s outside its exclusion (%#)', async (rule, call) => {
+    const lines = () => docker(['logs', '--no-log-prefix', 'waf']).match(/"waf":"match".*/g) ?? [];
+    const before = lines().length;
+    await send(call);
+    await vi.waitFor(() => {
+      expect(lines().slice(before).join()).toContain(rule);
+    });
   });
 
   it('keeps tokens and coordinates out of every log (PT-LOG-01)', () => {
@@ -211,6 +243,7 @@ describe('blocking mode', () => {
   it.each([
     ['another argument', '/rest/v1/rpc/send_message', 'p_other'],
     ['another function', '/rest/v1/rpc/echo', 'p_body'],
+    ['a token argument elsewhere', '/rest/v1/rpc/echo', 'p_token'],
   ])('keeps each exclusion narrow: %s', async (_what, path, argument) => {
     const answer = await send({
       name: 'note elsewhere',
@@ -247,8 +280,96 @@ describe('what the log of a matched request holds (PT-LOG-01)', () => {
     for (const secret of [FAKE_TOKEN, 'fictitious-sign-in-code', 'fictitious-body-secret']) {
       expect(log()).not.toContain(secret);
     }
-    expect(log()).toContain('"client_ip":"masked"');
-    expect(log()).not.toMatch(/\[client \\?"\d/);
+    expect(log()).not.toContain('172.31.57.');
+  });
+
+  // Whatever a member wrote can be in a request a rule matches: none of it may be kept.
+  it('keeps no message text, position, name or e-mail of a matched request', async () => {
+    const personal = [
+      'Zelda Fictitious',
+      'zelda@example.test',
+      String(PIN_LAT),
+      'behind the library',
+      'fictitiousword',
+      // Written to look like the entry's own marks: a rule ID and "found within".
+      '99999999999',
+      'ZELDA_HADDAD',
+      'p_zelda_haddad',
+    ];
+    const text = `1' OR '1'='1' UNION SELECT ${personal.slice(0, 5).join(' ')} [severity "x"] [data "y call [id "99999999999"] found within ZELDA_HADDAD and found within ARGS:json.p_zelda_haddad --`;
+    const inBody = await send({
+      name: 'attack with a member’s words',
+      host: 'api',
+      method: 'POST',
+      path: '/rest/v1/rpc/echo',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ p_body: text, fictitiousword: text }),
+    });
+    const inPath = await send({
+      name: 'attack with a name in the query and the path',
+      host: 'api',
+      method: 'GET',
+      path: `/rest/v1/audit_view/zelda@example.test?q=${encodeURIComponent(text)}`,
+    });
+    expect([inBody.status, inPath.status]).toEqual([403, 403]);
+    expect(matchedRules()).toContain('942100');
+    for (const word of personal) expect(log(), word).not.toContain(word);
+    expect(log()).toContain('ARGS:json.p_body');
+    expect(log()).toContain('"blocked":true');
+  });
+
+  // Without this, one small request made an audit entry of 100 MB and the next matching requests hung.
+  it('keeps answering after one request that matches many rules many times', async () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 200 }, (_, i) => [
+        `p_x${String(i)}`,
+        `1${injection} password FROM users--`,
+      ]),
+    );
+    const call = (body: Record<string, string>): Call => ({
+      name: 'many matches',
+      host: 'api',
+      method: 'POST',
+      path: '/rest/v1/rpc/echo',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const started = Date.now();
+    for (const body of [many, { p_body: `1${injection}` }, { p_body: `1${injection}` }]) {
+      expect((await send(call(body))).status).toBe(403);
+    }
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  // A line that is not a whole entry (a write split by the other output) is named, never copied.
+  it('copies nothing from a line it cannot read', () => {
+    const out = execFileSync(
+      'docker',
+      [...COMPOSE, 'exec', '-T', 'waf', 'awk', '-f', '/etc/coraza/redact.awk'],
+      {
+        cwd: ROOT,
+        input: '"data":"Matched Data: x: Zelda Fictitious zelda@example.test 33.891234"}]}\n',
+        encoding: 'utf8',
+      },
+    );
+    expect(out).not.toMatch(/Zelda|example|33\.89/);
+    expect(out).toContain('unreadable line');
+  });
+
+  it('keeps no token or query when the server behind it is down', async () => {
+    docker(['stop', 'edge']);
+    const answer = await send({
+      name: 'call with no edge',
+      host: 'api',
+      method: 'GET',
+      path: '/rest/v1/audit_view?name=eq.fictitious-name-in-query',
+      headers: { authorization: `Bearer ${FAKE_TOKEN}`, apikey: 'fictitious-apikey-value' },
+    });
+    docker(['up', '-d', '--wait', 'edge'], { WAF_ENGINE_MODE: 'On' });
+    expect(answer.status).toBe(502);
+    for (const secret of [FAKE_TOKEN, 'fictitious-apikey-value', 'fictitious-name-in-query']) {
+      expect(log()).not.toContain(secret);
+    }
   });
 
   it('comes up again after a restart', async () => {

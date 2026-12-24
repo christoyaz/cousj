@@ -100,8 +100,14 @@ select is(
 
 -- Grants: select on every column for members (02 §6); home_campus_id stays outside the profiles grant.
 select ok(has_table_privilege('authenticated', t, 'select'), 'authenticated may select every column of ' || t)
-  from unnest(array['public.attestations', 'public.consents', 'public.legal_documents', 'public.blocks',
+  from unnest(array['public.attestations', 'public.consents', 'public.blocks',
     'public.campuses', 'public.places']) as t;
+-- A legal text's author is not a member's to read (the student, Thu 24 Dec 2026).
+select is((select array_agg(a.attname::text order by a.attnum) from pg_attribute as a
+    where a.attrelid = 'public.legal_documents'::regclass and a.attnum > 0 and not a.attisdropped
+      and has_column_privilege('authenticated', a.attrelid, a.attnum, 'select')),
+  array['id', 'kind', 'version', 'title', 'body_md', 'requires_reacceptance', 'published_at', 'created_at'],
+  'authenticated may select every column of public.legal_documents but created_by');
 select ok(has_column_privilege('authenticated', 'public.faculties', 'campus_id', 'select'), 'faculties.campus_id is readable (the table grant)');
 select ok(not has_column_privilege('authenticated', 'public.profiles', 'home_campus_id', 'select'), 'profiles.home_campus_id is not granted (only get_my_profile returns it)');
 
