@@ -9,6 +9,7 @@
 // change of its text (07 §5.11's countdown). A text that changes while it shows does neither. It sits 8 dp
 // from the bottom of the view the screen puts it in; the bottom inset is the screen's (8 dp above its
 // ActionBar).
+import { useScreenReader } from '../lib/useScreenReader';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, View } from 'react-native';
 import { Snackbar, TouchableRipple } from 'react-native-paper';
@@ -42,30 +43,6 @@ export interface AppSnackbarProps {
   onDismiss: () => void;
   action?: SnackbarAction;
   testID?: string;
-}
-
-/** Whether a screen reader is on, kept up to date while the app runs. */
-function useScreenReader(): boolean {
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    let live = true;
-    let heard = false; // a change heard before the first answer wins over it
-    const subscription = AccessibilityInfo.addEventListener('screenReaderChanged', (next) => {
-      heard = true;
-      setEnabled(next);
-    });
-    void AccessibilityInfo.isScreenReaderEnabled().then(
-      (next) => {
-        if (live && !heard) setEnabled(next);
-      },
-      () => undefined, // no answer: the short time stays
-    );
-    return () => {
-      live = false;
-      subscription.remove();
-    };
-  }, []);
-  return enabled;
 }
 
 /** The action: a text button in inversePrimary, as AppButton builds its own, with its focus ring. */

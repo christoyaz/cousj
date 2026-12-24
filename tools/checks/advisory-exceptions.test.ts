@@ -43,6 +43,29 @@ describe('the advisory exceptions (08 §18.4)', () => {
   });
 });
 
+// osv-scanner reads the osv-scanner.toml beside a lockfile for that lockfile alone, so this file cannot
+// hide anything in pnpm-lock.yaml. It was opened for one advisory only (the PC manager, Thu 24 Dec 2026).
+describe("the one exception for eas-cli's lockfile (tools/ci/eas-cli)", () => {
+  const toml = read('tools/ci/eas-cli/osv-scanner.toml');
+  const entries = osvExceptions(toml);
+
+  it('ignores the ts-deepmerge advisory by its id, and nothing else', () => {
+    expect(entries.map((entry) => entry.id)).toEqual(['GHSA-87mf-gv2c-c62c']);
+    expect(toml.match(/^\s*\[\[?[^\]]+\]\]?/gm)?.map((table) => table.trim())).toEqual([
+      '[[IgnoredVulns]]',
+    ]);
+    expect(osvConfigProblems(toml)).toEqual([]);
+  });
+
+  it('gives it a reason and an expiry at most 31 days away', () => {
+    const limit = Date.now() + 31 * 24 * 60 * 60 * 1000;
+    for (const entry of entries) {
+      expect(entry.reason.length).toBeGreaterThan(20);
+      expect(Date.parse(entry.ignoreUntil)).toBeLessThanOrEqual(limit);
+    }
+  });
+});
+
 // ADR 0005, install rules item 2, is the list CONTRIBUTING.md sends readers to: every pnpm override in
 // pnpm-workspace.yaml is named there, with its version and its reason (review round 2).
 describe('ADR 0005 names every override', () => {

@@ -18,8 +18,8 @@ const ADULT = "I'm 18 or older";
 const CONTINUE = 'Continue';
 const SIGN_OUT = 'Sign out';
 const TERMS: LegalText[] = [
-  { title: 'Test charter', paragraphs: ['Test point one.', 'Test point two.'] },
-  { title: 'Test privacy notice', paragraphs: ['Test privacy line.'] },
+  { title: 'Test charter', bodyMd: 'Test point one.\n\nTest point two.' },
+  { title: 'Test privacy notice', bodyMd: 'Test privacy line.' },
 ];
 
 const box = (name: string) => screen.getByRole('checkbox', { name });

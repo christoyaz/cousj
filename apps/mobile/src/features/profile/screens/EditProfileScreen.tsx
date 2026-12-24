@@ -3,7 +3,7 @@
 // screen reader skips and read as one text ("Full name, Maya Khoury"); "Your rides · only you see these",
 // the Home row, its label over the place (→ M17). No role field (S0-19) and no Verified line (S0-35: earned, never edited). The title
 // and back arrow are the route's top bar, and Save its action bar; the route reads `get_my_profile` and passes
-// the data in. Faculty (optional, S0-20, S0-36) is a group of radio chips, None first, in place of the
+// the data in. Faculty (S0-36; required, 02 S0-124b, so there is no None) is a group of radio chips, in place of the
 // dropdown 05 M44 draws (no dropdown or list sheet in `src/ui`; decisions log, B26): the member's own choice,
 // shown on the profile and the person card only. The Home row and its heading are drawn only when the caller
 // gives `onEditHome`: no home pin is stored yet, and M17 has no purpose for it. Campus, the Car row and Change
@@ -12,9 +12,18 @@ import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIcon, AppText, Avatar, ErrorState, ListRow, Skeleton, ToggleChip } from '../../../ui';
+import {
+  AppButton,
+  AppIcon,
+  AppText,
+  Avatar,
+  ErrorState,
+  ListRow,
+  Skeleton,
+  ToggleChip,
+} from '../../../ui';
 
-/** M44's Faculty (optional): not loaded yet, failed to load, or ready to choose from. */
+/** M44's Faculty: not loaded yet, failed to load, or ready to choose from. */
 export type FacultyChoice =
   | { status: 'loading' }
   | {
@@ -30,7 +39,7 @@ export type FacultyChoice =
       status: 'ready';
       /** The faculty names as the server lists them, in its order. */
       options: readonly { code: string; name: string }[];
-      /** The chosen code; null is None. */
+      /** The chosen code; null while the member has none stored. */
       selected: string | null;
       onSelect: (code: string | null) => void;
     };
@@ -44,6 +53,8 @@ export interface EditProfileScreenProps {
   homeLabel?: string | null;
   /** Opens the home pin (M17). Left out: no Home row and no "Your rides" heading. */
   onEditHome?: () => void;
+  /** Given only while a home point is saved. */
+  onRemoveHome?: () => void;
   /** Left out: no Faculty section. */
   faculty?: FacultyChoice;
 }
@@ -127,15 +138,6 @@ function FacultySection({ choice }: { choice: FacultyChoice }) {
               accessibilityLabel={title}
               style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space['2'] }}
             >
-              <ToggleChip
-                kind="radio"
-                label={t('profile.edit.faculty.none')}
-                checked={choice.selected === null}
-                onChange={(on) => {
-                  if (on) choice.onSelect(null);
-                }}
-                testID="profile-edit-faculty-none"
-              />
               {choice.options.map((option) => (
                 <ToggleChip
                   key={option.code}
@@ -161,6 +163,7 @@ export function EditProfileScreen({
   email,
   homeLabel = null,
   onEditHome,
+  onRemoveHome,
   faculty,
 }: EditProfileScreenProps) {
   const theme = useAppTheme();
@@ -186,6 +189,14 @@ export function EditProfileScreen({
             testID="profile-edit-home"
           />
         </>
+      )}
+      {onRemoveHome === undefined ? null : (
+        <AppButton
+          variant="text"
+          label={t('profile.edit.home.remove')}
+          onPress={onRemoveHome}
+          testID="profile-edit-home-remove"
+        />
       )}
     </ScrollView>
   );

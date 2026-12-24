@@ -40,7 +40,10 @@ export function MemberSearch({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = query.trim();
-    if (text !== '') setSubmitted({ mode, query: text });
+    if (text === '') return;
+    // The same search again after a failure is the same query key, which alone would send nothing.
+    if (found.isError && submitted?.mode === mode && submitted.query === text) void found.refetch();
+    else setSubmitted({ mode, query: text });
   };
 
   return (
@@ -68,15 +71,23 @@ export function MemberSearch({
         </label>
         <Button type="submit">{t('console.sanctions.search.submit')}</Button>
       </form>
+      {/* Always mounted, so a screen reader hears it (06 §13.2). */}
+      <p aria-live="polite">{found.isFetching ? t('console.sanctions.search.searching') : ''}</p>
       {found.isError ? (
         <ErrorMessage
           code={found.error instanceof ReadFailure ? found.error.code : 'unknown'}
           reference={reference}
         />
       ) : null}
-      {found.data === undefined ? null : found.data.rows.length === 0 ? (
-        <p>{t('console.sanctions.search.none')}</p>
-      ) : (
+      {/* Always mounted, so a screen reader hears the outcome of each search (06 §8.3). */}
+      <p aria-live="polite" className={found.data?.rows.length === 0 ? undefined : 'sr-only'}>
+        {found.data === undefined
+          ? ''
+          : found.data.rows.length === 0
+            ? t('console.sanctions.search.none')
+            : t('console.users.search.count', { found: found.data.rows.length })}
+      </p>
+      {found.data === undefined || found.data.rows.length === 0 ? null : (
         <>
           <ul aria-label={t('console.sanctions.search.results')} className="grid gap-2">
             {found.data.rows.map((hit) => (

@@ -1,8 +1,8 @@
 # 08 · Run the tests
 
-> Sources: design 09 §4.1 (layers and tools), §4.11 (flake policy); the root `package.json` scripts `test`, `lint`, `typecheck`, `tokens:test`, `verify:fast`, `verify`, `db:test`, `functions:test`, `int:test`, `idp:test`, `e2e:android`, `e2e:console`; `tools/vitest*.config.ts`; `tools/ci/functions-test.ts`; `tools/e2e-android.ts`; `tools/e2e-console.ts`; `apps/console/playwright.config.ts`; `e2e/maestro/launch.yaml`; `.githooks/pre-push`; `.github/workflows/pr-checks.yml` (jobs `unit`, `db`), on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete). Updated Wed 23 Dec 2026 against `main`.
+> Sources: design 09 §4.1 (layers and tools), §4.11 (flake policy); the root `package.json` scripts `test`, `lint`, `typecheck`, `tokens:test`, `verify:fast`, `verify`, `db:test`, `functions:test`, `int:test`, `idp:test`, `e2e:android`, `e2e:console`; `tools/vitest*.config.ts`; `tools/ci/functions-test.ts`; `tools/e2e-android.ts`; `tools/e2e-console.ts`; `apps/console/playwright.config.ts`; `e2e/maestro/launch.yaml`; `.githooks/pre-push`; `.github/workflows/pr-checks.yml` (jobs `unit`, `db`, `integration`), on `main`, Fri 18 Dec 2026, updated Thu 24 Dec 2026. Written at: B52 (draft), B107 (complete). Updated Wed 23 Dec 2026 against `main`.
 
-**Draft status.** Written from the scripts, their configuration and the CI workflow. **No test command was run** for this chapter, so no duration, test count or result below comes from a run. A statement that depends on a run says UNVERIFIED.
+**Draft status.** Written from the scripts, their configuration and the CI workflow; the commands of sections 8.2 to 8.4 and 8.7 were then run on a Linux cloud machine on Wed 23 Dec 2026 ([the Linux transcript](transcript-linux-cloud-2026-12-23.md)). `pnpm verify` (8.6) did not finish there, and the app end to end (8.5) was not run. A statement that still depends on a run says UNVERIFIED.
 
 ## 8.1 The layers at a glance
 
@@ -33,7 +33,7 @@ pnpm tokens:test
 
 `pnpm test` runs the `test` script of every workspace package that has one (`pnpm -r --if-present test`): Vitest for `packages/*`, `tools/` and the console, Jest for the app. The app's and the console's scripts also collect coverage, and the Vitest configuration of `tools/` fails below 90 % lines and branches (design 09 §4.12 has the floors per area).
 
-**Some `tools/` tests run the real `gitleaks` binary** (for example `tools/checks/gitleaks-rules.test.ts` and `tools/seed/seed.test.ts`) and need it on the `PATH`. On a Linux or CI machine, `node tools/ci/fetch-tool.ts gitleaks` downloads the pinned build (SHA-256 checked) into `node_modules/.cache/tools/bin`, which you then add to the `PATH`; `pnpm setup:tools` installs every pinned tool once per user instead. Chapter 01 has the platform caveat: `tools/ci/versions.json` pins gitleaks for `linux-x64` only, so on Windows or macOS you install it by hand. A test that cannot find it fails (with an error about a missing report file, not about gitleaks) (UNVERIFIED: not run for this chapter).
+**Some `tools/` tests run the real `gitleaks` binary** (for example `tools/checks/gitleaks-rules.test.ts` and `tools/seed/seed.test.ts`) and need it on the `PATH`. On a Linux or CI machine, `node tools/ci/fetch-tool.ts gitleaks` downloads the pinned build (SHA-256 checked) into `node_modules/.cache/tools/bin`, which you then add to the `PATH`; `pnpm setup:tools` installs every pinned tool once per user instead. Chapter 01 has the platform caveat: `tools/ci/versions.json` pins gitleaks for `linux-x64` only, so on Windows or macOS you install it by hand. A test that cannot find it fails with an error about a missing report file, not about gitleaks (seen in the run of Wed 23 Dec 2026).
 
 Before every push the repository's `pre-push` hook runs a scope of these checks (design 09 §2.7). Run the whole fast set yourself with:
 
@@ -45,7 +45,14 @@ It is `lint`, `typecheck`, `test` and then the repository checks: `docs:check`, 
 
 ## 8.3 With the stack: the database, the integration and the sign-in tests
 
-Start the backend first (chapter 04: `pnpm dev:up`). Then:
+These suites want a database **with no data in it**. If you loaded the demo data (chapter 05), or ran `pnpm int:test` or `pnpm idp:test` before, rebuild it first. This **deletes everything in the local database**:
+
+```text
+pnpm db:reset
+pnpm dev:up
+```
+
+Otherwise, just start the backend (chapter 04: `pnpm dev:up`). Then, in this order:
 
 ```text
 pnpm db:test
@@ -54,11 +61,11 @@ pnpm int:test
 pnpm idp:test
 ```
 
-- **`pnpm db:test`** runs every `.sql` file of `supabase/tests/` with pgTAP. `database/` and `hooks/` are written by hand, one file per step; `rls/` and `rpc/` are **generated** from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` by `pnpm rls:gen` and never edited by hand (`pnpm rls:gen --check` fails on a stale file). Each file runs in its own rolled-back transaction, so a normal run leaves the database as it was; whether the demo data of chapter 05 survives a whole run was not tried (UNVERIFIED). If you need a clean state, run `pnpm demo:reset --target local` again afterwards.
+- **`pnpm db:test`** runs every `.sql` file of `supabase/tests/` with pgTAP. `database/` and `hooks/` are written by hand, one file per step; `rls/` and `rpc/` are **generated** from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` by `pnpm rls:gen` and never edited by hand (`pnpm rls:gen --check` fails on a stale file). Each file runs in its own rolled-back transaction, so a run leaves the database as it was. But some files assume an empty database and **fail on one that holds data**. With the demo data loaded: `database/02-audit-log`, `database/04-identity-roles` and `fixtures/personas.sql` fail, the last with `violates check constraint "trips_driver_chk"`, and many files then run no test. After `pnpm idp:test` or `pnpm int:test`: `database/02-audit-log` fails at "each row links to the row before it". `pnpm int:test` (the demo seed tests) and `pnpm idp:test` also failed with the demo data loaded. On a reset database all four commands passed (15,074 pgTAP, 289 Deno, 85 integration, 81 sign-in tests; `int:test` took 3 min 30 s). Run `pnpm demo:reset --target local` afterwards if you want the demo data back.
 - **`pnpm functions:test`** needs Deno at the version `tools/ci/versions.json` pins: it refuses another version. `pnpm setup:tools` installs it (chapter 01).
 - **`pnpm int:test`** and **`pnpm idp:test`** both sign personas in through Keycloak, so the sidecar must be up. Each sets the sign-in allow-lists first (and `int:test` the Realtime tenant too) in its own set-up step, so a `pnpm db:reset` before them does no harm, and `int:test` runs one file at a time on purpose (its configuration sets `fileParallelism: false`), so the realm does not see a burst a phone would not send; the `idp:test` configuration says the same in a comment but does not set it, so its four files may run in parallel. They do need Keycloak running.
 
-CI runs the same commands in its `db` job: pgTAP, Deno, the integration suite and the sign-in tests, plus the console end-to-end run, on a fresh stack.
+CI runs the same commands in two jobs side by side, each on a fresh stack: `db` runs pgTAP, Deno, the sign-in tests and the console end-to-end run, and `integration` runs the integration suite and then the canary.
 
 ## 8.4 The console end to end
 
@@ -66,7 +73,7 @@ CI runs the same commands in its `db` job: pgTAP, Deno, the integration suite an
 pnpm e2e:console
 ```
 
-The stack must already run. The script reads only the stack's API URL and publishable key from `supabase status`, builds the console against them, serves the built files with Caddy in a container named `cousj-console-e2e` on **port 8088**, runs Playwright (`apps/console/e2e`: the response headers, the shell, and report decisions against a fake staff API) and stops the container. Port 8088 must be free: a local tile server on the same port would clash (design 01 §5.2.2 plans one; chapter 04 says it is not built). The specs check that the page sends no content-security-policy violation, run axe for accessibility, and check what the console stores in the browser (design 06 §13.3).
+The stack must already run, and Docker pulls the Caddy image the first time. The script reads only the stack's API URL and publishable key from `supabase status`, builds the console against them, serves the built files with Caddy in a container named `cousj-console-e2e` on **port 8088**, runs Playwright (`apps/console/e2e`: the response headers, the shell, and the staff pages against fake APIs) and stops the container. Port 8088 must be free: a local tile server on the same port would clash (design 01 §5.2.2 plans one; chapter 04 says it is not built). The specs check that the page sends no content-security-policy violation, run axe for accessibility, and check what the console stores in the browser (design 06 §13.3).
 
 By default only Chromium runs, as in CI pull requests; the nightly adds Firefox and WebKit through `CONSOLE_E2E_BROWSERS=chromium,firefox,webkit`. Playwright's browsers must be installed once: CI runs `pnpm --filter @cousj/console exec playwright install --with-deps <browsers>`; on a developer machine the same command without `--with-deps` is the likely form (UNVERIFIED: not run for this chapter).
 
@@ -86,11 +93,11 @@ This runs the Maestro flows of `e2e/maestro` that carry the tag you name, on the
 pnpm verify
 ```
 
-runs everything CI runs, locally: the fast layer, formatting, the PR-title check, the commands of section 8.3 (not the end-to-end runs), the security scans (Semgrep, OSV, `pnpm audit`, licences, gitleaks on the branch), the app and console builds, and the generated-file checks. It needs the full stack and the tools of chapter 01, takes much longer than `verify:fast`, and is meant to be run once per milestone or to reproduce a red `ci-ok`. The title check needs a pull-request title: `PR_TITLE="…" pnpm verify`, or `$env:PR_TITLE = '…'` in PowerShell. It was not run for this chapter.
+runs everything CI runs, locally: the fast layer, formatting, the PR-title check, the commands of section 8.3 (not the end-to-end runs), the security scans (Semgrep, OSV, `pnpm audit`, licences, gitleaks on the branch), the app and console builds, and the generated-file checks. It needs the full stack and the tools of chapter 01, takes much longer than `verify:fast`, and is meant to be run once per milestone or to reproduce a red `ci-ok`. The title check needs a pull-request title of the form `type(scope): subject`, with a scope from its own list, for example `PR_TITLE="chore(docs): local verify" pnpm verify` (in PowerShell, `$env:PR_TITLE = 'chore(docs): local verify'` first). Run it on a reset database (section 8.3). One of its checks, `native-guard`, runs Gradle: it needs **JDK 17, the Android SDK (with `ANDROID_HOME` set on Linux)** and access to Google's Maven repository (`dl.google.com`). In the run of Wed 23 Dec 2026 the machine had neither, and `pnpm verify` stopped there: it has not been seen to pass from this guide.
 
 ## 8.7 When a test fails
 
 - The deterministic layers (Vitest, Jest, pgTAP, Deno, integration) never retry: a failure is a real bug in the code or in the test (design 09 §4.11). Read the first failure, not the last.
-- Run only the failing file while you fix it: for Vitest, `pnpm --filter @cousj/tools exec vitest run <file>` (an integration file ends in `.int.test.ts`, which the default configuration leaves out: add `--config vitest.int.config.ts`, or `vitest.idp.config.ts` for the sign-in tests); for pgTAP, `pnpm db:test` runs every file, so a single file is run with `supabase test db <path>` through the pinned CLI (UNVERIFIED: not tried).
+- Run only the failing file while you fix it: for Vitest, `pnpm --filter @cousj/tools exec vitest run <file>` (an integration file ends in `.int.test.ts`, which the default configuration leaves out: add `--config vitest.int.config.ts`, or `vitest.idp.config.ts` for the sign-in tests); for pgTAP, `pnpm db:test` runs every file, so a single file is run with `pnpm exec supabase test db <path>`, for example `pnpm exec supabase test db supabase/tests/database/02-audit-log.test.sql`.
 - A `db:test` or `int:test` failure that is not about your change often means the stack is stale: `pnpm db:reset`, then `pnpm dev:up`, then the command again.
 - Chapter 09 collects the usual causes (memory, ports, name resolution).

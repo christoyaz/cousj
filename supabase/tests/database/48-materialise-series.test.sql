@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(65);
+select plan(70);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.at(p_local text) returns timestamptz
@@ -297,9 +297,42 @@ select is((select r.error from private.job_runs as r where r.job = 'materialise-
   'a2900000-0000-4000-8000-000000000004: P0001', 'the run records the series and the SQLSTATE only');
 rollback to savepoint isolation;
 
+-- 10b. job_runs.error is capped at 1000 characters (02): with 30 failing series the run still commits, keeps
+-- the good series' dates, names whole entries only and counts the rest.
+savepoint many_failures;
+insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
+  local_departure_time, local_latest_arrival_time, seats_total, starts_on)
+select ('a2900000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0'))::uuid, s.driver_id, s.campus_id, s.direction,
+  s.home_pin, s.home_label, '{1,2,3,4,5}', '17:00', '17:40', 2, s.starts_on
+from public.trip_series as s, generate_series(1, 30) as n where s.id = pg_temp.s1();
+create function tests.refuse_many_series() returns trigger language plpgsql as $$
+begin
+  if new.series_id::text like 'a2900000-0000-4000-8000-0000000001%' then
+    raise exception using errcode = 'P0001', message = 'planted';
+  end if;
+  return new;
+end;
+$$;
+create trigger refuse_many_series before insert on public.trips
+  for each row execute function tests.refuse_many_series();
+select lives_ok($q$ select private.job_materialise_series(pg_temp.at('2027-06-28 05:00')) $q$,
+  '30 failing series do not fail the run');
+select is(cardinality(pg_temp.occ(pg_temp.s1())), 4, 'the good series keeps its four dates');
+select is((select r.error from private.job_runs as r where r.job = 'materialise-series' order by r.id desc limit 1),
+  (select string_agg('a2900000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0') || ': P0001', '; ' order by n)
+    from generate_series(1, 20) as n) || '; +10 more', 'the first 20 failures are named, the rest counted');
+select is((select r.rows from private.job_runs as r where r.job = 'materialise-series' order by r.id desc limit 1),
+  4, 'and the run finishes with its count');
+rollback to savepoint many_failures;
+
 -- 11. The schedule (03 §6): hourly at :05, UTC.
 select is((select j.schedule || ' ' || j.command from cron.job as j where j.jobname = 'materialise-series'),
   '5 * * * * select private.job_materialise_series(now())', 'materialise-series runs at :05 every hour');
+
+-- 12. The job locks a series without holding back the key-share locks its trips and bookings take (issue 785).
+select ok((select p.prosrc ~ 'for no key update skip locked' from pg_catalog.pg_proc as p
+    where p.oid = 'private.job_materialise_series(timestamptz)'::regprocedure),
+  'the job takes FOR NO KEY UPDATE on the series');
 
 select * from finish();
 rollback;
