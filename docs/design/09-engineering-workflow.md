@@ -2398,7 +2398,7 @@ No new feature in Phase 5. The order puts every code-changing step before the fr
 
 #### B111 · Backup video and the SEC and DEP clips
 **Phase** 5 · **Depends on** B110
-- **Contents:** a 3–4 minute video on real devices in the student's own voice, English with captions, showing the core path and the shipped extras (iOS parts labelled as simulator unless AT-2); the SEC clip from `security/demo-attacks.sh` against staging (08 §25.7); the DEP clip cut from B108's recording.
+- **Contents:** a 3–4 minute video on real devices in the student's own voice, English with captions, showing the core path and the shipped extras (iOS parts labelled as simulator unless AT-2); the SEC clip from `security/demo-attacks.sh` on the local stack (08 §25.7, amended Thu 24 Dec 2026); the DEP clip cut from B108's recording.
 - **Done when:** the three files are in the archive with their SHA-256 in `evidence/index.md`, and each plays from a logged-out browser link.
 
 #### B112 · Deck, Q&A bank and rehearsals

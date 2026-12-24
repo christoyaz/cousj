@@ -208,7 +208,7 @@ Deno.test(
     assert.deepEqual((s.route_line as { coordinates: unknown }).coordinates, [PT.O, PT.P, PT.C]);
     for (const k of ['base_distance_m', 'base_duration_s'])
       assert.equal(k in s, false, `${k} is publish's`);
-    assert.deepEqual(osrm.calls.sort(), ['nearest P', 'route O;P;C', 'route P;C']);
+    assert.deepEqual(osrm.calls.sort(), ['nearest P', 'route O;C', 'route O;P;C', 'route P;C']);
     assert.deepEqual(q.view, {
       route_version: 1,
       detour_s: 0,
@@ -387,9 +387,19 @@ Deno.test('the winner: a full tie goes to the earliest position', async () => {
 });
 
 Deno.test('the detour is never below zero; a promise kept to the second is kept', async () => {
-  const view = async (over: Partial<InsertContext>) =>
-    (await insertQuote(empty(over), fakeOsrm(), ME)).view;
-  const v = await view({ route_distance_m: 99_000, route_duration_s: 9_999 });
+  const view = async (over: Partial<InsertContext>, road: Osrm = fakeOsrm()) =>
+    (await insertQuote(empty(over), road, ME)).view;
+  // A road where the stops as they are take longer than with the pin: the difference is negative.
+  const fake = fakeOsrm();
+  const longer: Osrm = {
+    nearest: fake.nearest,
+    route: async (points) => {
+      const r = await fake.route(points);
+      const current = points.length === 2 && points[0]!.join() === PT.O!.join();
+      return current ? { ...r, legs: [{ distanceM: 99_000, durationS: 9_999 }] } : r;
+    },
+  };
+  const v = await view({}, longer);
   assert.deepEqual([v.detour_m, v.detour_s], [0, 0]);
   const on = await view({ latest_arrival_at: '2026-10-06T04:26:00+00:00' });
   assert.deepEqual([on.breaks_promise, on.late_by_s], [false, 0]);
