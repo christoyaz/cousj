@@ -1,0 +1,52 @@
+-- B45 (the student, Thu 24 Dec 2026): the three approved demo texts, published by
+-- private.publish_demo_legal_texts() on staging and local only. Everything rolls back.
+begin;
+\set cousj_fixtures true
+\ir ../fixtures/personas.sql
+select plan(10);
+set local search_path = "$user", public, extensions;
+
+delete from public.consents;
+delete from public.legal_documents;
+
+create function pg_temp.published() returns text
+language sql stable as $$
+  select coalesce(string_agg(d.kind::text || ' ' || d.version, ', ' order by d.kind::text), '')
+  from public.legal_documents as d where d.published_at <= now()
+$$;
+
+select private.publish_demo_legal_texts() \g /dev/null
+select is(pg_temp.published(), '', 'a database that does not say where it runs gets nothing');
+set local app.env = 'production';
+select private.publish_demo_legal_texts() \g /dev/null
+select is(pg_temp.published(), '', 'production gets nothing');
+
+set local app.env = 'staging';
+select private.publish_demo_legal_texts() \g /dev/null
+select is(pg_temp.published(),
+  'charter charter@v1, live_location_notice live_location@v2, privacy_notice privacy@v1',
+  'staging gets the three texts');
+select is((select count(*)::int from public.legal_documents as d where d.body_md like '%privacy@demo.usj.test%'), 3,
+  'each names the made-up address');
+select is((select count(*)::int from private.audit_log as a where a.action = 'legal_document.publish'), 3,
+  'each publish is audited');
+select is((select d.requires_reacceptance from public.legal_documents as d where d.kind = 'charter'), true,
+  'the charter is one members accept');
+
+select private.publish_demo_legal_texts() \g /dev/null
+select is((select count(*)::int from public.legal_documents), 3, 'a second run adds nothing');
+
+delete from public.legal_documents;
+insert into public.legal_documents (kind, version, title, body_md, published_at)
+values ('live_location_notice', 'live_location@v2', 'PLACEHOLDER', 'PLACEHOLDER', now() - interval '1 day');
+set local app.env = 'local';
+select private.publish_demo_legal_texts() \g /dev/null
+select is((select d.title from public.legal_documents as d where d.kind = 'live_location_notice'), 'PLACEHOLDER',
+  'a version that is already there is left alone');
+select is((select count(*)::int from public.legal_documents), 3, 'and the other two are published, on local too');
+
+select ok(not has_function_privilege('authenticated', 'private.publish_demo_legal_texts()', 'execute'),
+  'no member can run it');
+
+select * from finish();
+rollback;
