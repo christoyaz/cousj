@@ -64,7 +64,7 @@ jest.mock('expo-router', () => ({
 }));
 
 // M35 in the trip page reads the driver's card for the faculty (get_person_card).
-const mockCard = jest.fn<unknown, [string]>();
+const mockCard = jest.fn<unknown, [string]>(() => ({ status: 'notFound' }));
 jest.mock('../../profile/profile-reads-queries', () => ({
   usePersonCard: (userId: string) => ({ query: mockCard(userId), retry: jest.fn() }),
 }));
@@ -319,7 +319,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(screen.queryByText(/approximate/)).toBeNull();
   });
 
-  it('opens the driver card from the driver row: the name, the mark, no role, no Report until B39', async () => {
+  it('opens the driver card from the driver row: the name, the mark, no role, no Report for a prospect', async () => {
     searched();
     await renderWithI18n(
       <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
