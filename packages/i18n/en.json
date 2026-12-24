@@ -1219,6 +1219,8 @@
   "request.closed.back": "Back to requests",
   "request.closed.invite.stale": "The trip changed, so this invite is no longer open. The driver can invite you again.",
   "request.closed.text": "This request is no longer open.",
+  "request.detail.accepted": "Request accepted",
+  "request.detail.accepted.invite": "Invite accepted",
   "request.detail.asksForSeat": "asks for a seat",
   "request.detail.effect": "Adds {{minutes}} min · at {{campusCode}} {{time}}, your promise {{promise}}",
   "request.detail.invitesYou": "invites you",
