@@ -13,9 +13,11 @@
 import type { ReactNode } from 'react';
 // Each rider of a seat is a PersonRow under the passengers' header (S0-110: the full name, the Verified mark only when true,
 // a button to the person card M35 through `onOpenRider`, plain text without it); the Remove row sits under its rider.
+// Under it, the pickup ("Pickup 07:41 · Stop one") when the trip still has that stop with a planned time. The rows scroll
+// when a full car, a request and the foot rows outgrow the screen (05 §1.2: landscape stays usable).
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
@@ -94,7 +96,10 @@ export function DriverTripSheet({
         ? t('trip.state.completed')
         : null;
   return (
-    <View testID="trip.driver.sheet" style={{ backgroundColor: theme.colors.surface }}>
+    <ScrollView
+      testID="trip.driver.sheet"
+      style={{ backgroundColor: theme.colors.surface, flexGrow: 0 }}
+    >
       <View
         style={{
           paddingHorizontal: tokens.layout.gutter,
@@ -128,6 +133,15 @@ export function DriverTripSheet({
         if (seat.rider === null || seat.rider === undefined) return null;
         const rider = seat.rider;
         const name = `${rider.firstName} ${rider.lastName}`;
+        // The rider's pickup: the stop and its planned time (a removed stop, or none yet, says nothing).
+        const stop = trip.stops.find((s) => s.seq === seat.pickupSeq);
+        const pickup =
+          stop === undefined || stop.etaAt === null
+            ? null
+            : t('trip.driver.rider.pickup', {
+                time: formatTime(new Date(stop.etaAt)),
+                stop: stop.label,
+              });
         return (
           <View key={seat.bookingId}>
             <PersonRow
@@ -136,6 +150,17 @@ export function DriverTripSheet({
               onPress={onOpenRider === undefined ? undefined : () => onOpenRider(rider.id)}
               testID={`trip.driver.rider.${seat.bookingId}`}
             />
+            {pickup === null ? null : (
+              <AppText
+                role="secondary"
+                style={{
+                  color: theme.colors.onSurfaceVariant,
+                  paddingHorizontal: tokens.layout.gutter,
+                }}
+              >
+                {pickup}
+              </AppText>
+            )}
             {onRemovePassenger !== undefined &&
             seat.status === 'confirmed' &&
             CANCELLABLE.has(trip.status) ? (
@@ -177,6 +202,6 @@ export function DriverTripSheet({
           testID="trip.driver.cancel"
         />
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
