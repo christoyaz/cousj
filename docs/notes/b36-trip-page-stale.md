@@ -8,6 +8,8 @@ the app was away is never replayed. The result sheet (M40) reads again on a sign
 contest is decided. One read per signal, none for one raised before the page opened, no polling.
 The test "a driver's page does not [read on a signal]" of step ds03-break-fix was a wrong expectation for the request
 row and is now "a driver's page does too".
+A re-read that gets no answer keeps the page shown (`keepOnFailure`), so a signal or a return to the front while the
+network is not back leaves the open page and the next trigger reads again.
 
 ## CHANGELOG
 
