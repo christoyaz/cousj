@@ -204,6 +204,7 @@ begin
   end if;
   if p_scope = 'series_future' then
     -- A standing seat ends here, ahead of the series' trigger, so its notice joins the action's one push (DL-17).
+    -- Its lock comes after the bookings': every writer of both holds the series row first (§1.8), so no cycle.
     for v_seat in
       select sb.id, sb.passenger_id, s.campus_id, s.direction from public.series_bookings as sb
       join public.trip_series as s on s.id = sb.series_id
