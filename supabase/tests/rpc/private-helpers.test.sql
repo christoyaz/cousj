@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(701);
+select plan(695);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -182,15 +182,6 @@ select ok(not has_function_privilege('service_role', 'private.job_retention_chat
 select ok(not has_function_privilege('anon', 'private.job_pseudonymise_history(timestamp with time zone)', 'execute'), 'anon may not execute private.job_pseudonymise_history(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.job_pseudonymise_history(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_pseudonymise_history(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.job_pseudonymise_history(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_pseudonymise_history(timestamp with time zone)');
-select ok(not has_function_privilege('anon', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', 'execute'), 'anon may not execute private.end_standing_seat(uuid, text, timestamp with time zone, boolean)');
-select ok(not has_function_privilege('authenticated', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', 'execute'), 'authenticated may not execute private.end_standing_seat(uuid, text, timestamp with time zone, boolean)');
-select ok(not has_function_privilege('service_role', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', 'execute'), 'service_role may not execute private.end_standing_seat(uuid, text, timestamp with time zone, boolean)');
-select ok(not has_function_privilege('anon', 'private.tell_seat_ended(uuid, uuid)', 'execute'), 'anon may not execute private.tell_seat_ended(uuid, uuid)');
-select ok(not has_function_privilege('authenticated', 'private.tell_seat_ended(uuid, uuid)', 'execute'), 'authenticated may not execute private.tell_seat_ended(uuid, uuid)');
-select ok(not has_function_privilege('service_role', 'private.tell_seat_ended(uuid, uuid)', 'execute'), 'service_role may not execute private.tell_seat_ended(uuid, uuid)');
-select ok(not has_function_privilege('anon', 'private.delete_member_seats()', 'execute'), 'anon may not execute private.delete_member_seats()');
-select ok(not has_function_privilege('authenticated', 'private.delete_member_seats()', 'execute'), 'authenticated may not execute private.delete_member_seats()');
-select ok(not has_function_privilege('service_role', 'private.delete_member_seats()', 'execute'), 'service_role may not execute private.delete_member_seats()');
 select ok(not has_function_privilege('anon', 'private.refix_conversations(uuid)', 'execute'), 'anon may not execute private.refix_conversations(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.refix_conversations(uuid)', 'execute'), 'authenticated may not execute private.refix_conversations(uuid)');
 select ok(not has_function_privilege('service_role', 'private.refix_conversations(uuid)', 'execute'), 'service_role may not execute private.refix_conversations(uuid)');
@@ -677,6 +668,9 @@ select ok(not has_function_privilege('service_role', 'private.rls_trip_passenger
 select ok(has_function_privilege('authenticated', 'private.rls_trip_stops_shown(uuid)', 'execute'), 'authenticated may execute private.rls_trip_stops_shown(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_trip_stops_shown(uuid)', 'execute'), 'anon may not execute private.rls_trip_stops_shown(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_trip_stops_shown(uuid)', 'execute'), 'service_role may not execute private.rls_trip_stops_shown(uuid)');
+select ok(has_function_privilege('authenticated', 'private.rls_trip_line_through_blocked(uuid)', 'execute'), 'authenticated may execute private.rls_trip_line_through_blocked(uuid)');
+select ok(not has_function_privilege('anon', 'private.rls_trip_line_through_blocked(uuid)', 'execute'), 'anon may not execute private.rls_trip_line_through_blocked(uuid)');
+select ok(not has_function_privilege('service_role', 'private.rls_trip_line_through_blocked(uuid)', 'execute'), 'service_role may not execute private.rls_trip_line_through_blocked(uuid)');
 select ok(has_function_privilege('authenticated', 'private.rls_can_watch_live(uuid)', 'execute'), 'authenticated may execute private.rls_can_watch_live(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_can_watch_live(uuid)', 'execute'), 'anon may not execute private.rls_can_watch_live(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_can_watch_live(uuid)', 'execute'), 'service_role may not execute private.rls_can_watch_live(uuid)');
