@@ -11,7 +11,7 @@ export class ReadFailure extends Error {
   }
 }
 
-/** Answers that say the caller may not read this: nothing read before is shown, and nobody asks again by itself. */
+/** Answers that say the caller may not read this: what that read returned before is dropped, and its refresh interval stops. */
 export const REFUSED: ReadonlySet<string> = new Set([
   'forbidden',
   'mfa_required',
