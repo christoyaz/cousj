@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(671);
+select plan(674);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -476,6 +476,9 @@ select ok(not has_function_privilege('service_role', 'private.broadcast_message_
 select ok(not has_function_privilege('anon', 'private.broadcast_roster_changed()', 'execute'), 'anon may not execute private.broadcast_roster_changed()');
 select ok(not has_function_privilege('authenticated', 'private.broadcast_roster_changed()', 'execute'), 'authenticated may not execute private.broadcast_roster_changed()');
 select ok(not has_function_privilege('service_role', 'private.broadcast_roster_changed()', 'execute'), 'service_role may not execute private.broadcast_roster_changed()');
+select ok(not has_function_privilege('anon', 'private.price_status_only()', 'execute'), 'anon may not execute private.price_status_only()');
+select ok(not has_function_privilege('authenticated', 'private.price_status_only()', 'execute'), 'authenticated may not execute private.price_status_only()');
+select ok(not has_function_privilege('service_role', 'private.price_status_only()', 'execute'), 'service_role may not execute private.price_status_only()');
 select ok(not has_function_privilege('anon', 'private.assert_chat_reader(uuid)', 'execute'), 'anon may not execute private.assert_chat_reader(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.assert_chat_reader(uuid)', 'execute'), 'authenticated may not execute private.assert_chat_reader(uuid)');
 select ok(not has_function_privilege('service_role', 'private.assert_chat_reader(uuid)', 'execute'), 'service_role may not execute private.assert_chat_reader(uuid)');
