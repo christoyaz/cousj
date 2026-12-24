@@ -613,7 +613,7 @@ describe('preflight.sh (01 §5.4.4)', () => {
         AUTH_ALLOWED_TIDS: `${TENANT},${TEST_DIRECTORY}`,
         AUTH_ALLOWED_EMAIL_DOMAINS: 'demo.usj.test,net.demo.usj.test,cousjtest.onmicrosoft.com',
         AZURE_ENABLED: 'true',
-        AZURE_TENANT_URL: `https://login.microsoftonline.com/${TEST_DIRECTORY}/v2.0`,
+        AZURE_TENANT_URL: `https://login.microsoftonline.com/${TEST_DIRECTORY}`,
       }),
     ).run('preflight.sh');
     expect(both.out).toContain('preflight: OK (staging');
@@ -658,7 +658,7 @@ describe('preflight.sh (01 §5.4.4)', () => {
     ).run('preflight.sh');
     expect(status).toBe(1);
     expect(out).toContain(
-      'AZURE_TENANT_URL must be https://login.microsoftonline.com/<a tenant of AUTH_ALLOWED_TIDS>/v2.0',
+      'AZURE_TENANT_URL must be https://login.microsoftonline.com/<a tenant of AUTH_ALLOWED_TIDS>',
     );
     expect(out).toContain(
       'AUTH_ALLOWED_EMAIL_DOMAINS on staging needs a domain for each enabled provider',
@@ -2574,6 +2574,7 @@ esac`;
       'email-domains',
       'redirect-urls',
       'site-url',
+      'issuer-url',
       'token-lifetime',
       'session-timebox',
       'live-settings',
@@ -2586,6 +2587,48 @@ esac`;
       expect(out.trim().split('\n')).toEqual(RULES.map((rule) => `PASS ${rule}`));
       expect(status).toBe(0);
     });
+
+    // Targeted check: a PASS here must mean the deploy's sign-in rules pass.
+    it.each([
+      [stagingEnv({ AUTH_ALLOWED_TIDS: '' }), ['list-format']],
+      [stagingEnv({ KEYCLOAK_ISSUER_URL: 'https://example.test' }), ['issuer-url']],
+      [
+        productionEnv({
+          AUTH_ALLOWED_PROVIDERS: 'keycloak,azure',
+          AUTH_PROVIDER: 'keycloak',
+          KEYCLOAK_ENABLED: 'true',
+        }),
+        ['providers', 'provider-switches'],
+      ],
+    ])('fails what the deploy would refuse (%#)', (env, rules) => {
+      const curl = healthyCurl().replace(
+        '"keycloak":true,"azure":false',
+        env['APP_ENV'] === 'production'
+          ? '"keycloak":false,"azure":true'
+          : '"keycloak":true,"azure":false',
+      );
+      const { status, out } = host(env, { curl }).run('preflight.sh', ['signin-check']);
+      expect(status).toBe(1);
+      expect(out.match(/^FAIL .*$/gm)).toEqual(rules.map((rule) => `FAIL ${rule}`));
+    });
+
+    // Auth appends /oauth2/v2.0 and /v2.0 to the tenant URL itself (GoTrue v2.199.0, provider/azure.go).
+    it.each([`https://login.microsoftonline.com/${TEST_DIRECTORY}/v2.0`, TEST_DIRECTORY])(
+      'refuses the tenant URL %s',
+      (url) => {
+        const { out } = host(
+          stagingEnv({
+            AUTH_ALLOWED_PROVIDERS: 'keycloak,azure',
+            AUTH_ALLOWED_TIDS: `${TENANT},${TEST_DIRECTORY}`,
+            AUTH_ALLOWED_EMAIL_DOMAINS: 'demo.usj.test,cousjtest.onmicrosoft.com',
+            AZURE_ENABLED: 'true',
+            AZURE_TENANT_URL: url,
+          }),
+          { curl: healthyCurl() },
+        ).run('preflight.sh', ['signin-check']);
+        expect(out).toContain('FAIL azure-tenant-url');
+      },
+    );
 
     it('marks only the rules that fail, whatever else is wrong with the file', () => {
       const { status, out } = host(
