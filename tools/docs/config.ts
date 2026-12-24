@@ -1,7 +1,7 @@
 // Configuration reference generator (CR, design 09 §9.2, §9.3): docs/generated/config-reference.md.
 // It reads the comments of every .env.example (B01b) and, from the files themselves (B16), the GUCs set by
 // deploy.sh, the compose profiles, the Caddyfile variables and the EAS profiles. Not yet read: the
-// app_settings defaults, the features.* defaults by phase and the EAS identifiers (see the page's last section).
+// app_settings defaults, the features.* defaults by phase and the EAS identifiers (see the page's introduction).
 import { parseDocument } from 'yaml';
 import { read, walk } from '../checks/lib/repo.ts';
 
