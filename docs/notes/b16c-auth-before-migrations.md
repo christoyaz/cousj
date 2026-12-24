@@ -1,6 +1,6 @@
 # b16c-auth-before-migrations
 
-A first install on an empty host stopped at a migration that reads Auth's session table (B16c).
+A first install on an empty host stopped at a migration over Auth's session table (B16c).
 
 ## CHANGELOG
 

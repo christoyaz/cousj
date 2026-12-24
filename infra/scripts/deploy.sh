@@ -860,7 +860,7 @@ fi
 
 # The same for Auth: b40_end_sessions makes a `language sql` function over auth.sessions, which Postgres checks as
 # it creates it, and only Auth's own migrations make that table. Auth runs its migrations before it listens, so a
-# healthy container has made it. Where it exists (every later deploy), nothing is started.
+# healthy container has made it. Where postgres may already delete from it (every later deploy), nothing is started.
 auth_wait="${COUSJ_AUTH_WAIT_SECONDS:-300}"
 [[ "$auth_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_AUTH_WAIT_SECONDS must be a number of seconds'
 auth_schema_ready() {
