@@ -11,9 +11,10 @@ import { quoteInsert, quoteInviteForRequest } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import type { RideRequestDetail } from '@cousj/schemas';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useReadAgain } from '../../../lib/app-active';
 import { OfflineNoticeAtTop } from '../../connection';
 import type { AppError } from '../../../lib/errors';
 import { errorText } from '../../../lib/errors';
@@ -100,7 +101,7 @@ export function RequestRoute() {
   const params = useLocalSearchParams<{ requestId?: string | string[] }>();
   // A list or no value is no id: useRideRequest answers notFound for it without a call.
   const requestId = typeof params.requestId === 'string' ? params.requestId : '';
-  const { query, retry } = useRideRequest(requestId);
+  const { query, retry, refresh } = useRideRequest(requestId);
   const { accept: sendAccept, decline: sendDecline, declining } = useAnswerRequest(requestId);
   const [outcome, setOutcome] = useState<'left' | 'closed' | 'stale' | null>(null);
   const [declineError, setDeclineError] = useState<AppError | undefined>(undefined);
@@ -108,6 +109,14 @@ export function RequestRoute() {
   const answered = useRef(false);
   /** An accept or a decline is on its way: the other cannot start in the same frame (two taps before a render). */
   const sending = useRef(false);
+  /** What this page tried to answer: a later read that finds it answered that way is my own answer arriving. */
+  const [tried, setTried] = useState<'accepted' | 'declined' | null>(null);
+  // 05 §7.2: ['request', id] is read again on a notification and on the return to the front (a withdrawn request
+  // must not keep Accept); never on mount, and not while my own answer is on its way.
+  const readAgain = useCallback(() => {
+    if (!sending.current) refresh();
+  }, [refresh]);
+  useReadAgain(readAgain);
 
   const toRequests = useCallback(() => router.replace('/requests'), [router]);
   const finish = useCallback((next: 'left' | 'closed' | 'stale', to?: () => void) => {
@@ -131,6 +140,7 @@ export function RequestRoute() {
     async (input: AcceptWithQuote): Promise<AppError | null> => {
       if (answered.current || sending.current) return null;
       sending.current = true;
+      setTried('accepted');
       setDeclineError(undefined);
       let result;
       try {
@@ -160,6 +170,7 @@ export function RequestRoute() {
   const onDecline = useCallback(() => {
     if (answered.current || sending.current) return;
     sending.current = true;
+    setTried('declined');
     setDeclineError(undefined);
     void sendDecline().then((result) => {
       sending.current = false;
@@ -170,16 +181,26 @@ export function RequestRoute() {
     });
   }, [sendDecline, finish, toRequests]);
 
+  // An answer of mine that got no answer, found made by a later read: it went through, as if it had answered.
+  const mine = query.status === 'ready' && tried !== null && query.request.status === tried;
+  useEffect(() => {
+    if (!mine || answered.current) return;
+    answered.current = true;
+    if (tried === 'accepted') router.replace(`/trip/${tripId}`);
+    else toRequests();
+  }, [mine, tried, tripId, router, toRequests]);
+
   // The closed state takes the page's place without a tap, so it is said (05 §14 4.1.3).
   const noLongerPending =
     query.status === 'ready' &&
     toInviteToQuote(query.request) === null &&
     toRequestToQuote(query.request) === null;
+  // Not my own answer arriving late: that one leaves the page.
   const isClosed =
     outcome === 'closed' ||
     outcome === 'stale' ||
     query.status === 'notFound' ||
-    (outcome !== 'left' && noLongerPending);
+    (outcome !== 'left' && !mine && noLongerPending);
   const closedText =
     outcome === 'stale' ? t('request.closed.invite.stale') : t('request.closed.text');
   useAnnounce(isClosed ? closedText : null);
@@ -198,6 +219,7 @@ export function RequestRoute() {
     </View>
   );
 
+  if (mine && outcome !== 'closed' && outcome !== 'stale') return <View style={page} />;
   if (outcome === 'closed' || outcome === 'stale' || query.status === 'notFound') return closed;
   // Answered: the route is leaving, and nothing on this page can send again.
   if (outcome === 'left') return <View style={page} />;
