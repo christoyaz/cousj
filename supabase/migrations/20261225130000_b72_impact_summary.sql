@@ -1,6 +1,6 @@
--- B72 part 2 (design 04 §8, 02 §6.11.7, §7.1; 05 M15b): the impact totals, what a member reads of them, and its
--- answer to "Without CoUSJ, how would you usually make this trip?". Both calls are off with features.pricing.
--- A figure that does not exist is null, never zero: with no real route there is no record (04 §3.7).
+-- B72 part 2b (design 04 §8, 02 §6.11.7, §7.1; 05 M15b): USJ's Impact totals of this semester, added to get_impact_summary
+-- (part 2a holds the member's own figures and its answer). Off with features.pricing. A figure that does not exist is null,
+-- never zero: with no real route there is no record (04 §3.7).
 
 create view private.impact_totals as
 select r.campus_id, pg_catalog.date_trunc('month', r.occurred_on::timestamp)::date as month,
@@ -26,74 +26,111 @@ as $$
 $$;
 revoke all on function private.semester_start(date) from public, anon, authenticated, service_role;
 
--- How far into a semester the community totals go. A live sum would give one ride away: read it, let one trip
--- complete, read it again. So the records are taken in the order they were frozen, and the totals move in steps,
--- each step only once 5 different passengers are in it.
-create function private.impact_cutoff(p_since date) returns timestamptz
-language plpgsql stable set search_path = ''
+-- The published days (the student, 24 Dec 2026: "the small table with only a semester and a day, no member"). A live sum would
+-- give one ride away: read it, let one trip complete, read it again. So the totals move in steps, each closed only once 5
+-- different passengers are in it. A step must be stored: worked out again on each read, it would move when a passenger deletes
+-- its account (the seat loses its id), and one other person's ride could then show. System only: RLS on, no policy, no grant.
+create table private.impact_steps (
+  semester date not null constraint impact_steps_semester_chk
+    check (extract(day from semester) = 1 and extract(month from semester) in (2, 9)),
+  closed_through date not null,
+  primary key (semester, closed_through),
+  constraint impact_steps_day_chk check (closed_through >= semester)
+);
+comment on table private.impact_steps is
+  'B72, 02 §6.11.7: the Beirut days through which USJ''s Impact totals are published; a semester and a day, nothing else.';
+comment on column private.impact_steps.semester is 'the first day of the semester, 1 September or 1 February';
+comment on column private.impact_steps.closed_through is 'the last Beirut day whose frozen records are in the published totals';
+alter table private.impact_steps enable row level security;
+revoke all on table private.impact_steps from public, anon, authenticated, service_role;
+
+-- The nightly job. A record belongs to the Beirut day it was frozen on (created_at, the clock of job_complete_trips), so a closed
+-- day never gains one. The hour of margin lets a run of the trip clock that began before midnight commit first.
+create function private.job_close_impact_steps(p_now timestamptz) returns integer
+language plpgsql volatile security definer set search_path = ''
 as $$
 declare
-  v_cut timestamptz;
-  v_seen uuid[] := '{}';
-  v_run record;
+  v_run bigint;
+  v_semester constant date := private.semester_start((p_now at time zone 'Asia/Beirut')::date);
+  v_day constant date := ((p_now - interval '1 hour') at time zone 'Asia/Beirut')::date - 1;
+  v_last date;
+  v_rows integer := 0;
+  v_error text;
 begin
-  for v_run in
-    select r.created_at, pg_catalog.array_agg(b.passenger_id) as passengers
-    from public.impact_records as r
-    join public.bookings as b on b.id = r.booking_id
-    where r.occurred_on >= p_since
-    group by r.created_at
-    order by r.created_at
-  loop
-    v_seen := array(select distinct x from pg_catalog.unnest(v_seen || v_run.passengers) as x where x is not null);
-    if pg_catalog.cardinality(v_seen) >= 5 then
-      v_cut := v_run.created_at;
-      v_seen := '{}';
+  insert into private.job_runs (job, started_at) values ('impact-steps', pg_catalog.clock_timestamp())
+  returning id into v_run;
+  begin
+    delete from private.impact_steps as s where s.semester < v_semester;
+    select pg_catalog.max(s.closed_through) into v_last from private.impact_steps as s where s.semester = v_semester;
+    if v_day >= v_semester and (v_last is null or v_day > v_last) and (
+      -- A deleted member's seat has no passenger, so it never counts towards the 5.
+      select pg_catalog.count(distinct b.passenger_id)
+      from public.impact_records as r
+      join public.bookings as b on b.id = r.booking_id
+      where r.occurred_on >= v_semester
+        and (r.created_at at time zone 'Asia/Beirut')::date <= v_day
+        and (v_last is null or (r.created_at at time zone 'Asia/Beirut')::date > v_last)) >= 5
+    then
+      insert into private.impact_steps (semester, closed_through) values (v_semester, v_day) on conflict do nothing;
+      get diagnostics v_rows = row_count;
     end if;
-  end loop;
-  return v_cut;
+  exception when others then
+    v_rows := 0;
+    v_error := 'impact_steps: ' || sqlstate;
+  end;
+  update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_rows, error = v_error
+  where r.id = v_run;
+  return v_rows;
 end;
 $$;
-revoke all on function private.impact_cutoff(date) from public, anon, authenticated, service_role;
+revoke all on function private.job_close_impact_steps(timestamptz) from public, anon, authenticated, service_role;
+comment on function private.job_close_impact_steps(timestamptz) is
+  'B72, 03 §6: nightly; closes the next step of USJ''s Impact totals once 5 different passengers are in it, and deletes past semesters'' days.';
+select cron.schedule('impact-steps', '25 0 * * *', 'select private.job_close_impact_steps(now())');
 
+-- USJ's totals of the semester of p_now, up to the last closed day; null before the first step.
+create function private.impact_community(p_now timestamptz) returns jsonb
+language sql stable set search_path = ''
+as $$
+  select pg_catalog.jsonb_build_object('rides', pg_catalog.count(*), 'on_board_m', pg_catalog.sum(r.on_board_m),
+      'co2_g', pg_catalog.sum(r.co2_avoided_g), 'litres_ml', pg_catalog.sum(r.litres_avoided_ml), 'money_minor',
+      case when pg_catalog.count(*) = pg_catalog.count(r.money_saved_minor) then pg_catalog.sum(r.money_saved_minor) end)
+  from public.impact_records as r
+  join (
+    select s.semester, pg_catalog.max(s.closed_through) as day from private.impact_steps as s
+    where s.semester = private.semester_start((p_now at time zone 'Asia/Beirut')::date)
+    group by s.semester) as step
+    on r.occurred_on >= step.semester and (r.created_at at time zone 'Asia/Beirut')::date <= step.day
+  having pg_catalog.count(*) > 0
+$$;
+revoke all on function private.impact_community(timestamptz) from public, anon, authenticated, service_role;
+
+-- As 20261225120000 but for the community line.
 create or replace function public.get_impact_summary() returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
   v_uid constant uuid := (select auth.uid());
-  v_since date;
   v_mine jsonb;
-  v_community jsonb;
 begin
   perform private.assert_active_member(v_uid);
   if not private.feature('pricing') then
     return pg_catalog.jsonb_build_object('mine', null, 'community', null, 'counterfactual', null);
   end if;
 
-  -- The caller's own seats, every semester. Read here and not through the row policy, which hides a row across a
-  -- block (the booking's own policy).
+  -- The caller's own seats with a record, as far back as the booking still names it (12 months, 02 §6.11.7).
+  -- Read here and not through the row policy, which hides a row across a block (the booking's own policy).
   select pg_catalog.jsonb_build_object('rides', pg_catalog.count(*), 'on_board_m', pg_catalog.sum(r.on_board_m),
-      'co2_g', pg_catalog.sum(r.co2_avoided_g), 'litres_ml', pg_catalog.sum(r.litres_avoided_ml),
-      'money_minor',
-        case when pg_catalog.count(*) = pg_catalog.count(r.money_saved_minor) then pg_catalog.sum(r.money_saved_minor) end)
+      'co2_g', pg_catalog.sum(r.co2_avoided_g), 'litres_ml', pg_catalog.sum(r.litres_avoided_ml), 'money_minor',
+      case when pg_catalog.count(*) = pg_catalog.count(r.money_saved_minor) then pg_catalog.sum(r.money_saved_minor) end)
     into v_mine
   from public.impact_records as r
   join public.bookings as b on b.id = r.booking_id
   where b.passenger_id = v_uid
   having pg_catalog.count(*) > 0;
 
-  -- All of USJ this semester, up to the last step (impact_cutoff; 02 §7.1: no group under 5).
-  v_since := private.semester_start((pg_catalog.now() at time zone 'Asia/Beirut')::date);
-  select pg_catalog.jsonb_build_object('rides', pg_catalog.count(*), 'on_board_m', pg_catalog.sum(r.on_board_m),
-      'co2_g', pg_catalog.sum(r.co2_avoided_g), 'litres_ml', pg_catalog.sum(r.litres_avoided_ml),
-      'money_minor',
-        case when pg_catalog.count(*) = pg_catalog.count(r.money_saved_minor) then pg_catalog.sum(r.money_saved_minor) end)
-    into v_community
-  from public.impact_records as r
-  where r.occurred_on >= v_since and r.created_at <= (select private.impact_cutoff(v_since))
-  having pg_catalog.count(*) > 0;
-
-  return pg_catalog.jsonb_build_object('mine', v_mine, 'community', v_community, 'counterfactual',
+  return pg_catalog.jsonb_build_object('mine', v_mine, 'community', private.impact_community(pg_catalog.now()),
+    'counterfactual',
     (select p.commute_counterfactual from public.profile_private as p where p.user_id = v_uid));
 end;
 $$;

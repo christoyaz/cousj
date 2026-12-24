@@ -2300,6 +2300,11 @@ private:
     - private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)
     - private.freeze_impact(uuid, timestamp with time zone)
     - private.drop_removed_legs()
+    # B72 part 2b, 02 §6.11.7, 05 M15b: the semester of a day, the nightly job that closes a step of USJ's totals, and the
+    # totals up to the last closed day.
+    - private.semester_start(date)
+    - private.job_close_impact_steps(timestamp with time zone)
+    - private.impact_community(timestamp with time zone)
     # B28 part 2a, 02 §6.1.7 (drafted by Claude from 02 §5.1's internal-helper family): the consent read
     # publish_trip runs (03 §4.2 step 11).
     - private.has_consent(uuid, consent_purpose, text)

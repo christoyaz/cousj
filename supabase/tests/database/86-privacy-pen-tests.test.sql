@@ -44,14 +44,15 @@ select ok((select count(*) from pg_temp.own_tables()) > 40, 'the catalogue query
 --   banned_subjects                   the one-way fingerprint of a banned identity
 --   app_settings, holidays, legal_documents  who of the staff wrote a setting or a text
 -- Not about a person: canary, job_runs, faculties, places. route_cache holds routes between curated places, with no
--- member id (04 §3.3.5).
+-- member id (04 §3.3.5); impact_steps holds a semester and a day (02 §6.11.7).
 select set_eq(
   $$ select t from pg_temp.own_tables() as t
      where pg_temp.export_source() !~ (replace(t, '.', '\.') || '\M') $$,
   array['private.session_sso', 'private.idempotency_keys', 'private.notification_outbox', 'private.route_quotes',
     'public.push_tokens', 'public.data_exports', 'private.rate_limit_counters', 'private.pickup_codes',
     'private.banned_subjects', 'public.app_settings', 'public.holidays', 'public.legal_documents',
-    'private.canary', 'private.job_runs', 'private.route_cache', 'public.faculties', 'public.places'],
+    'private.canary', 'private.job_runs', 'private.route_cache', 'private.impact_steps',
+    'public.faculties', 'public.places'],
   'PT-PRIV-01: every table of ours is read by the export or listed here; a new one must be added to one of the two');
 select ok((select count(*) from public.attestations) > 0 and (select count(*) from public.passenger_requests) > 0,
   'set-up: the fixtures hold attestations and pins');

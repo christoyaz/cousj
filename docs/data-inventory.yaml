@@ -6250,6 +6250,28 @@ entries:
     retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
     on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
     tag: X3
+  - table: private.impact_steps
+    column: semester
+    purpose: 'the first day of a semester (1 September or 1 February) with published Impact totals'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'the current semester only (02 §6.11.7)'
+    retention_job: 'private.job_close_impact_steps deletes past semesters, nightly (03 §6)'
+    on_account_deletion: 'kept: it holds no member id, and it must not move when a member leaves'
+    tag: X3
+  - table: private.impact_steps
+    column: closed_through
+    purpose: "the last day whose rides are in USJ's published Impact totals"
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'the current semester only (02 §6.11.7)'
+    retention_job: 'private.job_close_impact_steps deletes past semesters, nightly (03 §6)'
+    on_account_deletion: 'kept: it holds no member id, and it must not move when a member leaves'
+    tag: X3
   - table: public.bookings
     column: direct_distance_m
     purpose: 'metres from the passenger pin to the campus by road, for Impact USJ; never an estimate'

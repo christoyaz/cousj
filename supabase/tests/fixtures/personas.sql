@@ -425,6 +425,9 @@ join public.trip_stops as b on b.trip_id = t.id and b.kind = 'pickup' and b.stat
 join public.trip_stops as d on d.trip_id = t.id and d.kind = 'destination'
 where t.id = 'a2800000-0000-4000-8000-000000000001';
 
+-- A closed day of a past semester (B72, 02 §6.11.7), so the matrix proves nobody reads one.
+insert into private.impact_steps (semester, closed_through) values ('2026-02-01', '2026-02-10');
+
 -- B28 part 2a (03 §4.2 step 11; the student, Sat 28 Nov 2026): publishing needs the current live-location
 -- consent, so the fixtures publish a live_location@v2 notice, a PLACEHOLDER text (the real one is the
 -- student's, doc item 7), and U-DRV grants it.

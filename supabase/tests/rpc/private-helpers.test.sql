@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(716);
+select plan(725);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -254,6 +254,15 @@ select ok(not has_function_privilege('service_role', 'private.freeze_impact(uuid
 select ok(not has_function_privilege('anon', 'private.drop_removed_legs()', 'execute'), 'anon may not execute private.drop_removed_legs()');
 select ok(not has_function_privilege('authenticated', 'private.drop_removed_legs()', 'execute'), 'authenticated may not execute private.drop_removed_legs()');
 select ok(not has_function_privilege('service_role', 'private.drop_removed_legs()', 'execute'), 'service_role may not execute private.drop_removed_legs()');
+select ok(not has_function_privilege('anon', 'private.semester_start(date)', 'execute'), 'anon may not execute private.semester_start(date)');
+select ok(not has_function_privilege('authenticated', 'private.semester_start(date)', 'execute'), 'authenticated may not execute private.semester_start(date)');
+select ok(not has_function_privilege('service_role', 'private.semester_start(date)', 'execute'), 'service_role may not execute private.semester_start(date)');
+select ok(not has_function_privilege('anon', 'private.job_close_impact_steps(timestamp with time zone)', 'execute'), 'anon may not execute private.job_close_impact_steps(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_close_impact_steps(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_close_impact_steps(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_close_impact_steps(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_close_impact_steps(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.impact_community(timestamp with time zone)', 'execute'), 'anon may not execute private.impact_community(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.impact_community(timestamp with time zone)', 'execute'), 'authenticated may not execute private.impact_community(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.impact_community(timestamp with time zone)', 'execute'), 'service_role may not execute private.impact_community(timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.has_consent(uuid, consent_purpose, text)', 'execute'), 'anon may not execute private.has_consent(uuid, consent_purpose, text)');
 select ok(not has_function_privilege('authenticated', 'private.has_consent(uuid, consent_purpose, text)', 'execute'), 'authenticated may not execute private.has_consent(uuid, consent_purpose, text)');
 select ok(not has_function_privilege('service_role', 'private.has_consent(uuid, consent_purpose, text)', 'execute'), 'service_role may not execute private.has_consent(uuid, consent_purpose, text)');

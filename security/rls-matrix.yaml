@@ -365,6 +365,14 @@ tables:
       ir1: "booking_id = 'a3300000-0000-4000-8000-000000000001'" # B1, U-ACC's seat
     select:
       ir1: [U-ACC] # 02 §6.11.7: SELECT when the booking's passenger is me
+  private.impact_steps: # B72, 02 §6.11.7: system only (RLS enabled, no policy, no grants); a semester and a day, no member
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   private.route_cache: # B15 part 4a, 02 §6.2.4: system only; trip-quote reads and writes it through svc.read_route
     # and svc.store_route (the design's default: RLS on, no policy, no grant)
     rls: required
