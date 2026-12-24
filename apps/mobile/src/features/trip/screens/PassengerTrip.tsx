@@ -14,7 +14,7 @@ import type {
   SearchTrip,
 } from '@cousj/api-client';
 import { useRouter, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ import { formatWeekdays } from '../../../lib/time';
 import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
+import { useChats } from '../../chat';
 import { prospectTrip, type Prospect } from '../../find';
 import { PersonCardScreen, usePersonCard } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
@@ -54,6 +55,10 @@ export interface PassengerTripProps {
   page: RequesterTrip | BookedTrip | null;
   /** Asks the route to read get_trip again, after a request is sent or taken back. */
   onChanged: () => void;
+  /** The route's word about the page itself (05 §4.1 S-ERR), passed to the sheet's head. */
+  notice?: ReactNode;
+  /** A write on this page worked and no read has answered since. */
+  unreadWrite?: boolean;
   /** The clock, for "Today" and "Tomorrow"; the current time when left out. */
   now?: Date;
   /** Opens the driver's card at once (M23's driver row). */
@@ -234,6 +239,29 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
   };
 }
 
+/** The booked seat's chat: its id once found, or the way to read the chats again after a failed read. */
+type FoundChat = { id: string } | { retry: () => void } | null;
+
+/**
+ * Finds the booked seat's chat among the member's own (M14's read), as the trip day does. Drawn for a booked seat
+ * only, so a prospect's or a requester's page reads no chats.
+ */
+function DriverChat({ tripId, onFound }: { tripId: string; onFound: (chat: FoundChat) => void }) {
+  const { query, retry } = useChats();
+  const id =
+    query.status === 'ready'
+      ? (query.conversations.find(
+          (c) => c.trip.id.toLowerCase() === tripId.toLowerCase() && c.role === 'passenger',
+        )?.id ?? null)
+      : null;
+  const failed = query.status === 'error' && query.retrying !== true;
+  useEffect(
+    () => onFound(id !== null ? { id } : failed ? { retry } : null),
+    [id, failed, retry, onFound],
+  );
+  return null;
+}
+
 /** M35 for the trip's driver: the faculty comes from get_person_card, read only while the card is open. */
 function DriverCard({
   driver,
@@ -279,16 +307,22 @@ export function PassengerTrip({
   now = new Date(),
   showDriver = false,
   openChanges = false,
+  notice,
+  unreadWrite = false,
 }: PassengerTripProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  const router = useRouter();
+  const [chat, setChat] = useState<FoundChat>(null);
   const requestSeat = useRequestSeat();
   const withdrawRequest = useWithdrawRequest();
   const [card, setCard] = useState(showDriver);
   const [asking, setAsking] = useState(false);
   /** A request was sent from this page: the notifications question may come (S0-95). */
   const [requested, setRequested] = useState(false);
+  // The request just sent: until a read answers, it stands for the server's.
+  const [sent, setSent] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<ErrorText | null>(null);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -375,6 +409,9 @@ export function PassengerTrip({
           backgroundColor: theme.colors.surface,
         }}
       >
+        {notice === undefined ? null : (
+          <View style={{ paddingHorizontal: theme.space['4'] }}>{notice}</View>
+        )}
         <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
         {snackbarAt(bottom)}
       </View>
@@ -428,6 +465,7 @@ export function PassengerTrip({
       if (result.ok) {
         setAsking(false);
         setRequested(true);
+        setSent(result.requestId);
         onChanged();
         return;
       }
@@ -435,12 +473,15 @@ export function PassengerTrip({
     });
   };
 
+  const requestId = shown.requestId ?? (unreadWrite ? sent : null);
+
   const onWithdraw = () => {
-    if (shown.requestId === null) return;
+    if (requestId === null) return;
     setRefusal(null);
-    void withdrawRequest.withdraw(shown.requestId).then((result) => {
+    void withdrawRequest.withdraw(requestId).then((result) => {
       if (result === null) return;
       if (result.ok) {
+        setSent(null);
         onChanged();
         return;
       }
@@ -453,6 +494,16 @@ export function PassengerTrip({
       ? {
           role: 'booked',
           status: shown.seat,
+          onMessage:
+            chat === null
+              ? null
+              : 'retry' in chat
+                ? chat.retry
+                : () =>
+                    router.push({
+                      pathname: '/chat/[conversationId]',
+                      params: { conversationId: chat.id },
+                    }),
           onCancel: () => {
             setCancelError(null);
             setCancelling(true);
@@ -469,7 +520,7 @@ export function PassengerTrip({
               }
             : {}),
         }
-      : shown.requestId === null
+      : requestId === null
         ? {
             role: 'prospect',
             onRequest: () => {
@@ -482,7 +533,9 @@ export function PassengerTrip({
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
+      {shown.seat === null ? null : <DriverChat tripId={tripId} onFound={setChat} />}
       <TripDetailSheet
+        notice={notice}
         trip={shown.trip}
         viewer={viewer}
         now={now}
