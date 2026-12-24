@@ -1,6 +1,6 @@
 // The ports of M61's flow, the real file (delete-account-ports.ts; B43): the step-up asks the provider's login prompt
 // for the provider the public config names, maps a backed-out sign-in to "cancelled", and refuses a sign-in that made
-// another account the member's (05 §6.13 step 2): that session is ended on this phone and nothing is requested for
+// another account the member's (05 §6.13 step 2): that session stays on this phone (the page offers its Sign out button) and nothing is requested for
 // it. The data is fictitious.
 import { deleteAccountDeps } from '../delete-account-ports';
 

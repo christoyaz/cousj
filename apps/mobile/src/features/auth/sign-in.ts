@@ -113,20 +113,21 @@ function authFailure(error: unknown): SignInResult {
 }
 
 // A step-up (M61) is running: the member is signed in already, so the shortcut of exchangeOnce (a session exists,
-// the code was used) would swallow its code and leave the old session. Set before the first await, cleared at the end.
-let stepUpRunning = false;
+// the code was used) would swallow its code and leave the old session. Counted before the first await, released at the
+// end: two overlapping step-ups keep the mark until the last has settled.
+let stepUpsRunning = 0;
 
 /** True while a step-up sign-in is open; the callback route then goes back to the page that asked for it. */
-export const isStepUpRunning = (): boolean => stepUpRunning;
+export const isStepUpRunning = (): boolean => stepUpsRunning > 0;
 
 /** M02's Sign in: steps 3 to 5 of 05 §6.1; with STEP_UP_PROMPT, the step-up of 05 §6.13. Never throws. */
 export async function signIn(deps: SignInDeps): Promise<SignInResult> {
   const stepUp = deps.prompt === STEP_UP_PROMPT;
-  if (stepUp) stepUpRunning = true;
+  if (stepUp) stepUpsRunning += 1;
   try {
     return await signInOnce(deps);
   } finally {
-    if (stepUp) stepUpRunning = false;
+    if (stepUp) stepUpsRunning -= 1;
   }
 }
 
@@ -192,7 +193,7 @@ async function exchangeWithinLimit(auth: Auth, code: string): Promise<SignInResu
 async function exchangeOnce(auth: Auth, code: string, page: AbortSignal): Promise<SignInResult> {
   try {
     // A session already made for this attempt: a second exchange of the used code would only fail.
-    if (!stepUpRunning && (await auth.getSession()).data.session !== null)
+    if (stepUpsRunning === 0 && (await auth.getSession()).data.session !== null)
       return { kind: 'signedIn' };
     if (page.aborted) return failed('timeout');
     giveUpWith(page);

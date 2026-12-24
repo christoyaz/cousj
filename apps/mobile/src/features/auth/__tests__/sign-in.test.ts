@@ -173,6 +173,21 @@ describe('signIn as a step-up (05 §6.13; B43)', () => {
     expect(exchange).not.toHaveBeenCalled();
   });
 
+  it('keeps its mark until the last of two overlapping step-ups has settled', async () => {
+    const first = fakeAuth(true);
+    const second = fakeAuth(true);
+    let release: (value: never) => void = () => undefined;
+    browser.openAuthSessionAsync.mockImplementationOnce(
+      () => new Promise((resolve) => (release = resolve as never)),
+    );
+    const slow = signIn(deps(first.auth, STEP_UP_PROMPT));
+    expect(await signIn(deps(second.auth, STEP_UP_PROMPT))).toEqual({ kind: 'signedIn' });
+    expect(isStepUpRunning()).toBe(true);
+    release({ type: 'cancel' } as never);
+    await slow;
+    expect(isStepUpRunning()).toBe(false);
+  });
+
   it('clears its mark when the browser is cancelled', async () => {
     const { auth } = fakeAuth(true);
     browser.openAuthSessionAsync.mockResolvedValueOnce({ type: 'cancel' } as never);
