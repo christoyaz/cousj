@@ -655,6 +655,15 @@ describe('TripRoute when a later read gets no answer', () => {
     mockRespond = () => Promise.resolve(noAnswer);
     await act(() => (lastPassenger()?.['onChanged'] as () => void)());
     await waitFor(() => expect(noticeText()).toBe('Your change is saved.'));
+    expect(lastPassenger()?.['unreadWrite']).toBe(true);
+    // Once a read answers, nothing is unread any more, also when a later one fails.
+    mockRespond = () => Promise.resolve(unknown);
+    await readAgain();
+    await waitFor(() => expect(lastPassenger()?.['notice']).toBeUndefined());
+    mockRespond = () => Promise.resolve(noAnswer);
+    await readAgain();
+    await waitFor(() => expect(noticeText()).toBe("Couldn't refresh."));
+    expect(lastPassenger()?.['unreadWrite']).toBe(false);
     expect(screen.queryByTestId('trip.error')).toBeNull();
   });
 

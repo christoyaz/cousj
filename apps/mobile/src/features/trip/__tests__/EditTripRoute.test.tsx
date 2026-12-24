@@ -228,6 +228,28 @@ describe('EditTripRoute (M30)', () => {
     expect(screen.queryByText(/Here is the latest version/)).toBeNull();
   });
 
+  it('still shows another refusal while the page could not be read again', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.changeText(note(), 'Blue car now.');
+    const lost = { data: null, error: { message: 'Network request failed' }, status: 0 };
+    mockRespond = byName({
+      get_trip: () => lost,
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await fireEvent.press(save());
+    await screen.findByRole('button', { name: /Couldn't refresh\./ });
+    mockRespond = byName({ update_trip: () => raised('invalid_state', 409) });
+    await act(async () => {
+      await fireEvent.press(save());
+    });
+    expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen();
+  });
+
   it('shows another refusal and stays', async () => {
     mockRespond = byName({
       get_trip: () => ok(driverPage),

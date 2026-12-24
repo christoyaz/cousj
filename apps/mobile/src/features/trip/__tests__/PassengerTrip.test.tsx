@@ -250,14 +250,14 @@ describe('PassengerTrip (M26, a passenger)', () => {
     mockWithdraw.mockResolvedValue({ ok: true, status: 'withdrawn' });
     // The route's read fails after the send: the notice arrives and the page stays as it was.
     function Route() {
-      const [notice, setNotice] = useState<ReactNode>(undefined);
+      const [unread, setUnread] = useState(false);
       return (
         <PassengerTrip
           tripId={TRIP}
           page={null}
-          onChanged={() => setNotice(<Text>{NOTICE}</Text>)}
+          onChanged={() => setUnread(true)}
           now={NOW}
-          notice={notice}
+          unreadWrite={unread}
         />
       );
     }
@@ -267,6 +267,25 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(screen.getByText('Request pending')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
     expect(mockWithdraw.mock.calls).toEqual([[REQUEST]]);
+    expect(screen.queryByText('Request pending')).toBeNull();
+  });
+
+  // A read answered after the send: a later failure must not bring the request back (it may be declined by then).
+  it('a sent request is not brought back once a read has answered', async () => {
+    searched();
+    mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        now={NOW}
+        notice={<Text>{NOTICE}</Text>}
+        unreadWrite={false}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
     expect(screen.queryByText('Request pending')).toBeNull();
   });
 
