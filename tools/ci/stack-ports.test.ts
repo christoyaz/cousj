@@ -39,7 +39,10 @@ describe('the ports of the local stack', () => {
     expect(reserve).toBeGreaterThanOrEqual(0);
     expect(reserve).toBeLessThan(start);
     const script = scripts[reserve] ?? '';
-    const range = /ip_local_reserved_ports=(\d+)-(\d+)/.exec(script);
+    // The command itself, at the start of its line: a commented-out one does not count.
+    const range = /^\s*sudo sysctl -w net\.ipv4\.ip_local_reserved_ports=(\d+)-(\d+)\s*$/m.exec(
+      script,
+    );
     for (const port of ports) {
       expect(port).toBeGreaterThanOrEqual(Number(range?.[1]));
       expect(port).toBeLessThanOrEqual(Number(range?.[2]));
