@@ -459,10 +459,15 @@ const insertBody = (over: Record<string, unknown> = {}) =>
 const legOsrm: Osrm = {
   nearest: () => Promise.resolve(10),
   route: (points) => {
-    const legs = points.slice(1).map(() => ({ distanceM: 8_000, durationS: 800 }));
+    // The stops as they are (the origin straight to the campus) drive what the context stores.
+    const current = points.length === 2 && points[0]![0] === 35.6;
+    const leg = current
+      ? { distanceM: 15_000, durationS: 1_500 }
+      : { distanceM: 8_000, durationS: 800 };
+    const legs = points.slice(1).map(() => leg);
     return Promise.resolve({
-      distanceM: 8_000 * legs.length,
-      durationS: 800 * legs.length,
+      distanceM: leg.distanceM * legs.length,
+      durationS: leg.durationS * legs.length,
       legs,
       line: points,
     });

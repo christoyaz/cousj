@@ -28,6 +28,8 @@ CI regenerates every file and fails on any difference (the generated-docs drift 
 | FS cards (in `docs/fs/`)                                                            | `docs/features.yaml` + the settings, notification, RPC and screen catalogues + the RLS and RPC matrices + `docs/data-inventory.yaml`; the hand-written parts kept between markers                                              | `tools/docs/features.ts`         |
 | Security results (SD chapter 16)                                                    | `security/reports/<latest>/`                                                                                                                                                                                                   | `tools/docs/security-summary.ts` |
 
+Note as built: `tools/docs/rpc.ts` writes `rpc-catalogue.md` from `security/rpc-matrix.yaml` alone (no database, so no arguments or function comments), and `tools/docs/inventory.ts` writes `data-inventory.md`.
+
 The ERD needs the local database, so `pnpm docs:gen` and `docs:check` (which run without one) leave it out: `node tools/docs/erd.ts` writes it after `pnpm db:reset`, and the `db` job and `pnpm verify` run it with `--check` (B11c). The generated database types (`pnpm db:types`) are not documentation and live in `packages/api-client/src/database.types.ts`.
 
 At B01b, `tools/docs/config.ts` v1 reads only the `.env.example` files (later steps add its other sources), and `tools/docs/features.ts` builds the FS card skeletons from `docs/features.yaml` (`BUILD-STEPS.md` B01).
