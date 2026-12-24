@@ -78,12 +78,13 @@ A static single-page app (`apps/console/`): React, Vite, react-router, TanStack 
 | `/contests`, `/contests/:id`                  | contests of no-shows and late arrivals                                                              |
 | `/sanctions`                                  | warn, suspend, ban, lift                                                                            |
 | `/users`, `/users/:id`                        | member search and history                                                                           |
+| `/audit`                                      | the audit trail, filtered (admin)                                                                   |
 | `/staff`                                      | roles (admin)                                                                                       |
 | `/settings`, `/rules`                         | app settings and flags, with history                                                                |
 | `/campuses`, `/campuses/:id`, `/campuses/new` | Campus list with counts; an admin creates, edits, opens and closes a campus, a moderator only reads |
 
 `/login`, `/auth/callback`, `/no-access` and `/mfa` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
 
-Not built yet: sign-out and the test-mode banner in the shell (step B19); the gates tab and map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist); an audit log page (step B20: the database read `admin_list_audit` exists, `80-list-audit.test.sql`). See [chapter 07](07-identity-and-access.md).
+Not built yet: sign-out and the test-mode banner in the shell (step B19); the gates tab and map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist). See [chapter 07](07-identity-and-access.md).
 
 Tests: Vitest component tests, and Playwright with axe against a fake staff API (`apps/console/e2e/`), run in CI.

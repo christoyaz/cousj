@@ -34,7 +34,7 @@ Limits:
 
 - The chain is tamper-evident against edits of some rows. It is not proof against someone with full database ownership rewriting all of it: no checkpoint hash is kept outside the database.
 - Nothing runs the verification on a schedule.
-- There is no audit-log page or export: no console page calls `admin_list_audit` yet. The console shows only the newest rows of a report (`admin_entity_audit`).
+- The console's `/audit` page reads the trail through `admin_list_audit` (`apps/console/src/pages/audit/AuditPage.tsx`), and a report shows its own newest rows (`admin_entity_audit`). There is no export.
 
 ## Monitoring
 
