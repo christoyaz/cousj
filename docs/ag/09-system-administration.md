@@ -73,7 +73,7 @@ Look for: `role.grant`, `role.revoke` and `role.bootstrap` that nobody asked for
 ## (f) Privacy requests on a member's behalf
 
 - **Copy of their data:** the member does it themselves in the app (Privacy, data export), also while suspended. Staff have no function to do it for them.
-- **Account deletion:** **Not built yet.** A server function that records a member's own request exists (`request_account_deletion`), but no screen calls it, nothing completes the deletion, and there is no web deletion page or admin function; and the deletion-requests runbook is not written. Until then, keep the request and pass it to the person responsible for USJ's data protection. Do not delete rows by hand.
+- **Account deletion:** a member's request is recorded by `request_account_deletion` and completed by a job in the database between the seventh and the tenth day (some cases hold it longer: [security chapter 6](../sd/06-personal-data-protection.md)). **Not built yet:** no screen in the app makes the request, there is no web deletion page or admin function, and the deletion-requests runbook is not written. A request that reaches you another way goes to the person responsible for USJ's data protection. Do not delete rows by hand.
 - A nightly job removes expired exports and old counters, deletes chats 30 days after the trip (unless a report or contest holds them) and takes member names off trips after 12 months. The other retention rules are **Not built yet**.
 
 ## (g) Moderation service levels
