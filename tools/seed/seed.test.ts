@@ -383,8 +383,15 @@ describe('the common spots (05 M17; design 02 §6.2.2, §14.1: public places, ne
     const demo = JSON.parse(read('supabase/seed/demo.json')) as {
       points: Record<string, unknown>;
     };
-    expect(places.map((p) => p.name).sort()).toEqual(Object.keys(demo.points).sort());
-    for (const place of places) {
+    // The reference places beyond the demo layer carry their own points (supabase/seed/demo-places.json).
+    const reference = new Set(
+      (
+        JSON.parse(read('supabase/seed/demo-places.json')) as { places: { name: string }[] }
+      ).places.map((p) => p.name),
+    );
+    const layer = places.filter((p) => !reference.has(p.name));
+    expect(layer.map((p) => p.name).sort()).toEqual(Object.keys(demo.points).sort());
+    for (const place of layer) {
       expect(place.point, place.name).toEqual(pointNamed(place.name));
     }
     expect(new Set(places.map((p) => p.name)).size).toBe(places.length);

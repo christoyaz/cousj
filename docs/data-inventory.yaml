@@ -4102,6 +4102,182 @@ entries:
     retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
     on_account_deletion: "kept; the deleting member's id (passenger_id or driver_id) is set null, future bookings cancelled first (03 §3.18, 08 §20.11)"
     tag: Core
+  - table: public.series_bookings
+    column: id
+    purpose: 'the standing booking id (02 §6.4.4)'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: series_id
+    purpose: 'the weekly series the standing seat is on'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: passenger_id
+    purpose: 'the member who holds the standing seat'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: driver_id
+    purpose: 'the series driver (a copy, 02 §6.4.4)'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: weekday
+    purpose: 'the weekday of the standing seat (1 Monday to 7 Sunday): the routine of a weekly commute'
+    sensitivity: L
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: pickup_point
+    purpose: 'where the passenger is picked up every week (to the campus) or dropped off (from it)'
+    sensitivity: L
+    source: member
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'pickup_point set null 30 days after ended_at; the row deleted 12 months after it, or with its series (02 §6.4.4, §6.3.1)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: pickup_label
+    purpose: 'the name of that place'
+    sensitivity: L
+    source: member
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: pickup_offset_s
+    purpose: 'seconds after the departure the passenger is picked up, from the accepted quote'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: status
+    purpose: 'active, paused or ended (03 §3.6)'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: ended_reason
+    purpose: 'why the standing seat ended (an internal code)'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: consecutive_unfunded
+    purpose: 'how many renewals in a row the hold failed (X6; two end the seat)'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: created_from_request_id
+    purpose: 'the weekly request that made it'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: created_at
+    purpose: 'when the standing seat started'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: updated_at
+    purpose: 'when the row last changed'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.series_bookings
+    column: ended_at
+    purpose: 'when the standing seat ended'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), self (the series' driver)]
+    legal_basis: membership
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the history job also sets passenger_id and driver_id null at 12 months (02 §6.4.4)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "the row is deleted with its passenger (a before-delete trigger on profiles); a deleted driver's seats are ended and go with their series (cascade); the seat is ended at the deletion request (03 §3.18, SB-4)"
+    tag: Core
+  - table: public.bookings
+    column: series_booking_id
+    purpose: 'the standing weekly booking that renewed this seat (B37), if any'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), the trip's driver]
+    legal_basis: membership
+    retention: 'kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5)'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
+    on_account_deletion: "kept; the deleting member's id (passenger_id or driver_id) is set null, future bookings cancelled first (03 §3.18, 08 §20.11)"
+    tag: Core
   - table: private.pickup_codes
     column: booking_id
     purpose: 'the booking the code belongs to (B38, 02 §6.4.6)'
