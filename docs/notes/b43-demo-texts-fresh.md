@@ -2,6 +2,8 @@
 
 A new staging host ended with no charter and no privacy notice: the migrations run before `app.env` is set.
 
+Left, low (the student read it, 24 Dec): the check in `deploy.sh` that keeps a first text from going over a later one looks at the charter and the privacy notice, not at the live-location notice.
+
 ## CHANGELOG
 
 ### Fixed
