@@ -147,7 +147,8 @@ series make trips by the same job as production, and the holiday break of 24 Dec
   services were started again; the database may or may not have the new data. Run the reset again (safe to repeat).
 - `... did not come back`: see "Sign-in and the API stop" above. The data itself is as the log says.
 - The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is on. Until the
-  notice is published on the host, the demo drivers hold no live-location consent, so publishing a trip answers
+  notice is published on the host and the reset is run again (or the driver accepts it in the app), the demo drivers
+  hold no live-location consent, so publishing a trip answers
   `live_consent_required` and live sharing (DS-07) refuses; that is not a reset fault. T0's past trip day then has no
   ended live session.
 
