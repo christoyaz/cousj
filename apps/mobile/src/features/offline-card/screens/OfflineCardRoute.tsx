@@ -1,0 +1,75 @@
+// M70 wired: what `(app)/offline-card` shows.
+import { tokens } from '@cousj/design-tokens';
+import { useRouter } from 'expo-router';
+import { Platform, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useConnection } from '../../../lib/connection';
+import { useAppTheme } from '../../../theme/theme';
+import { AppIconButton, AppText } from '../../../ui';
+import { useTranslation } from 'react-i18next';
+import { useNextCard } from '../useNextCard';
+import { OfflineCardScreen } from './OfflineCardScreen';
+
+// 07's `AppTopBar` is not built yet: the small bar as M22 draws it. Not imported from find, whose screens would
+// come into sign-out and boot with it.
+function TopBar({ onBack, title }: { onBack: () => void; title: string }) {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
+  const { top } = useSafeAreaInsets();
+  const ios = Platform.OS === 'ios';
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.space['2'],
+        paddingTop: top,
+        paddingStart: ios ? tokens.layout.gutter : theme.space['1'],
+        paddingEnd: tokens.layout.gutter,
+        minHeight: top + theme.size.touchMin,
+        backgroundColor: theme.colors.surface,
+      }}
+    >
+      <AppIconButton
+        icon="back"
+        color={ios ? 'onSurface' : 'primary'}
+        outlined={ios}
+        accessibilityLabel={t('common.back.a11y')}
+        onPress={onBack}
+        testID="offline-card.back"
+      />
+      <AppText
+        role="screenTitle"
+        accessibilityRole="header"
+        style={{
+          flex: 1,
+          color: ios ? theme.colors.onSurface : theme.colors.primary,
+          textAlign: ios ? 'center' : 'auto',
+        }}
+      >
+        {title}
+      </AppText>
+      {/* Keeps the iPhone's title centred: as wide as the back button. */}
+      {ios ? <View style={{ width: theme.size.touchMin }} /> : null}
+    </View>
+  );
+}
+
+export function OfflineCardRoute() {
+  const router = useRouter();
+  const theme = useAppTheme();
+  const { t } = useTranslation();
+  const { offline } = useConnection();
+  const card = useNextCard(true);
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <TopBar
+        title={t('offlineCard.title')}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      />
+      <View style={{ flex: 1 }}>
+        <OfflineCardScreen card={card} offline={offline} />
+      </View>
+    </View>
+  );
+}
