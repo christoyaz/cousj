@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(126);
+select plan(127);
 set local search_path = "$user", public, extensions;
 
 -- What a statement raises, as {state, message, detail (parsed), hint}; {"state": "none"} when it raises nothing.
@@ -431,6 +431,11 @@ select is(array[(select count(*) from jsonb_array_elements(pg_temp.run_as('svc',
       where e ->> 'ticket_id' = 'tk-' || (pg_temp.outbox('b13:fifty:8')).id), private.job_push_receipts(now())::bigint],
   array[1, 2]::bigint[], 'a ticket sent 50 minutes ago is still due, and the job wakes for it');
 update private.notification_outbox set sent_at = now() - interval '5 minutes' where dedupe_key = 'b13:fifty:8';
+-- The app registered the same token again after the push: the old receipt says nothing about it any more.
+update public.push_tokens set last_seen_at = now() - interval '2 minutes' where token = 'ExponentPushToken[b13-unr]';
+select is(pg_temp.run_as('svc', $$select svc.push_receipts_due()$$), '[]',
+  'a token seen since the push was sent is not judged by that push''s receipt');
+update public.push_tokens set last_seen_at = now() - interval '1 day' where token = 'ExponentPushToken[b13-unr]';
 select is(pg_temp.run_as('svc', $$select to_jsonb(svc.prune_push_token('ExponentPushToken[b13-unr]'))$$), 'true',
   'DeviceNotRegistered prunes the token');
 select is(pg_temp.run_as('svc', $$select to_jsonb(svc.prune_push_token('ExponentPushToken[b13-unr]'))$$), 'false',
