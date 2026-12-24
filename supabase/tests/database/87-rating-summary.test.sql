@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(11);
+select plan(12);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -73,6 +73,14 @@ select is(pg_temp.summary('U-ACC') ->> 'count', '0', 'another member''s ratings 
 select ok(not has_function_privilege('authenticated', 'private.reliability_counts(uuid, timestamptz)', 'execute'),
   'no member counts another member''s marks');
 select ok(not has_function_privilege('anon', 'public.get_my_rating_summary()', 'execute'), 'not for anon');
+
+-- The window is Beirut calendar months whatever the session zone is: 12 months before 12:00 on 28 March 2027 (summer
+-- time) is 12:00 on 28 March 2026 (winter), 10:00 UTC, so a mark of 09:30 UTC that day is out.
+select set_config('timezone', 'UTC', true);
+select pg_temp.mark('U-REQ', 'passenger', 'no_show', 0, 'confirmed');
+update public.reliability_events set created_at = '2026-03-28 09:30+00' where user_id = pg_temp.uid('U-REQ');
+select is(private.reliability_counts(pg_temp.uid('U-REQ'), '2027-03-28 09:00+00') ->> 'no_shows', '0',
+  'the window starts by the Beirut calendar, not the session''s');
 
 select * from finish();
 rollback;

@@ -1341,7 +1341,7 @@ create policy moderation_actions_select on public.moderation_actions for select 
 | `created_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique nulls not distinct (kind, user_id, trip_id, booking_id)`; `(user_id, kind, created_at desc) where status = 'confirmed'` (card counts over `reliability.window`, 12 months).
-- **Counting rule** (`get_reliability_counts(user_id)`): drivers count distinct `trip_id` per kind (three passengers reporting one missed trip = 1 no-show); passengers count rows; only `confirmed` rows count.
+- **Counting rule**: drivers count distinct `trip_id` per kind (three passengers reporting one missed trip = 1 no-show); passengers count rows; only `confirmed` rows count.
 - *As built Thu 24 Dec 2026 (B76 part 1):* the rule is `private.reliability_counts(user_id, p_now)`, which no member can call; the caller's own counts come from `get_my_rating_summary()` (X4) and another member's will come inside the read models that show them. There is no `get_reliability_counts` RPC.
 - **RLS:** SELECT own rows. Others see only the counts. No DML (cancel, absent, no-show and arrival functions; `admin_resolve_dispute`; the contest-window job).
 ```sql
@@ -1408,7 +1408,7 @@ create policy disputes_select on public.disputes for select to authenticated usi
 | `created_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique (booking_id, rater_id)`; `(ratee_id) where revealed_at is not null` (average); `(window_closes_at) where revealed_at is null`.
-- **RLS:** SELECT the ratings I gave and the revealed ratings about me. Others see `get_rating_summary(user_id)` (average and tag counts after ≥ 3 revealed ratings; the aggregate is kept in `profile_private.rating_avg/rating_count`). No DML (`submit_rating`: a booking in `completed`, within the window, once).
+- **RLS:** SELECT the ratings I gave and the revealed ratings about me. A member reads their own summary with `get_my_rating_summary()`; others will see the average after ≥ 3 revealed ratings inside ride read models, a later part of B76 (there is no by-id RPC). The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once).
 ```sql
 create policy ratings_select on public.ratings for select to authenticated using (
   rater_id = (select auth.uid())

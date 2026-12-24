@@ -15,7 +15,7 @@ as $$
       + count(*) filter (where e.role = 'passenger' and e.kind = 'late_arrival'))
   from public.reliability_events as e
   where e.user_id = p_uid and e.status = 'confirmed'
-    and e.created_at >= p_now - make_interval(months => (private.setting('reliability.window') #>> '{}')::integer);
+    and e.created_at >= private.months_before(p_now, (private.setting('reliability.window') #>> '{}')::integer);
 $$;
 revoke all on function private.reliability_counts(uuid, timestamptz) from public, anon, authenticated, service_role;
 
