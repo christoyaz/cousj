@@ -422,9 +422,9 @@ begin
   perform private.audit(null, 'account.deleted', 'user', p_user_id::text, v_effects);
   -- The member's own exact locations do not stay on the rows that do (security review, 24 Dec): a block hid them from the member it
   -- named, and the block row goes with the profile while the other id on these rows becomes null, which every reader counts as "no
-  -- block". The home pin of their trips and the stops they owned lose their point (the labels, a place or locality, stay); their ride
+  -- block". The home pin of their trips (and the route line, which starts or ends at it) and the stops they owned lose their point (the labels, a place or locality, stay); their ride
   -- requests, which carry a pickup point, a label and a note, are deleted (a booking made from one only loses the link).
-  update public.trips as t set home_pin = null
+  update public.trips as t set home_pin = null, route_line = null
   where t.driver_id = p_user_id and t.status in ('arrived', 'completed', 'cancelled', 'lapsed');
   update public.trip_stops as s set point = null where s.owner_id = p_user_id;
   delete from public.ride_requests as r where r.passenger_id = p_user_id;

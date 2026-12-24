@@ -752,7 +752,7 @@ Section 02 §6.8.1 stores a mark as `kind` (`late_cancel`, `no_show`, `late_arri
 | `wallet_balance` (`available > 0`) | The member withdraws it |
 | `pending_withdrawal`, `pending_topup` | The provider confirms or fails it |
 
-*(Notes as built, B43 part 5b, Thu 24 Dec 2026: a block hides a pair's thread, seat and exact locations while its row exists; when the blocker is deleted the row goes and the other id on those rows becomes null, so the completion keeps a thread a block closed, and the seat a block ended, hidden for the blocked member, and takes the deleted member's own exact locations off the rows that stay: the pin and the origin stop of their trips, and their ride requests. Their trips' labels stay.)*
+*(Notes as built, B43 part 5b, Thu 24 Dec 2026: a block hides a pair's thread, seat and exact locations while its row exists; when the blocker is deleted the row goes and the other id on those rows becomes null, so the completion keeps a thread a block closed, and the seat a block ended, hidden for the blocked member, and takes the deleted member's own exact locations off the rows that stay: the pin and the route line of their trips, the stops they own, and the ride requests they made as the passenger. Their trips' labels stay.)*
 
 **Handled automatically at deletion:** pending requests, invites and pins (withdrawn); trips with no active booking (cancelled, no mark); series and standing bookings (ended); push tokens; blocks; consents (one withdrawal-proof row kept); vehicles and Storage objects; the member's own messages.
 

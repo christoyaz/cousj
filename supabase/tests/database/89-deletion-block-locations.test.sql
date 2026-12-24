@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(8);
+select plan(10);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -28,8 +28,20 @@ declare
   v bigint;
 begin
   perform tests.authenticate_as(p_code);
-  select count(*) into v from public.trip_stops as s where s.trip_id = 'a2800000-0000-4000-8000-000000000001' and s.point is not null
-    and s.owner_id is distinct from (select auth.uid());
+  select count(*) into v from public.trip_stops as s where s.trip_id = 'a2800000-0000-4000-8000-000000000001' and s.kind = 'origin'
+    and s.point is not null;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v;
+end;
+$$;
+-- The route the trip page draws for the persona (its first vertex is the driver's pin).
+create function pg_temp.route(p_code text) returns text language plpgsql as $$
+declare
+  v text;
+begin
+  perform tests.authenticate_as(p_code);
+  select public.get_trip('a2800000-0000-4000-8000-000000000001') ->> 'route' into v;
   perform pg_catalog.set_config('role', 'postgres', true);
   perform pg_catalog.set_config('request.jwt.claims', '', true);
   return v;
@@ -76,14 +88,15 @@ select pg_temp.flip($q$ update public.trips set status = 'completed', started_at
   where id = 'a2800000-0000-4000-8000-000000000001' $q$);
 select pg_temp.flip($q$ update public.bookings set status = 'completed' where trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'confirmed' $q$);
 select is(pg_temp.pins('U-ACC'), 1::bigint, 'before any block the passenger who rode T1 reads its home pin');
+select isnt(pg_temp.route('U-ACC'), null, 'and the route drawn from it');
 select pg_temp.block('U-DRV', pg_temp.uid('U-ACC'));
 select is(pg_temp.pins('U-ACC'), 0::bigint, 'the block hides it');
 select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '5 days'
   where user_id = (select user_id from tests.personas where code = 'U-DRV') $q$);
 select pg_temp.flip($q$ update public.reports set status = 'dismissed', closed_at = now() where target_user_id = (select user_id from tests.personas where code = 'U-DRV') $q$);
 select is(svc.delete_account(pg_temp.uid('U-DRV'), now() + interval '11 days') ->> 'user_id', pg_temp.uid('U-DRV')::text, 'the driver is deleted');
-select is(pg_temp.pins('U-ACC') + (select count(*) from public.trip_stops as s where s.trip_id = 'a2800000-0000-4000-8000-000000000001'
-  and s.kind = 'origin' and s.point is not null), 0::bigint, 'and the passenger reads no pin and no origin point');
+select is(pg_temp.pins('U-ACC') + pg_temp.stop_points('U-ACC'), 0::bigint, 'and the passenger reads no pin and no origin point');
+select is(pg_temp.route('U-ACC'), null, 'nor the route drawn from the pin');
 
 select * from finish();
 rollback;

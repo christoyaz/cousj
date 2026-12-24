@@ -46,7 +46,7 @@ price: a thread left read-only after an unblock also disappears from the remaini
 Security review (24 Dec, identification on head 12c79907): two mediums with one cause, the block row cascading away with the profile and
 the other id on kept rows becoming null (read as "no block"): a blocked passenger read the deleted driver's home pin of a finished trip,
 and a blocked driver read a deleted requester's pickup, label and note. Test 89 (red first, `red-block-locations.txt`) now passes:
-the completion nulls the pin and the owned stops' points of the member's trips (`trips_home_pin_chk` allows an arrived trip too, as
+the completion nulls the pin, the route line (which starts or ends at the pin; a second pass by Opus found it, `red-block-route.txt`) and the owned stops' points of the member's trips (`trips_home_pin_chk` allows an arrived trip too, as
 `trips_driver_chk` does) and deletes their ride requests. Decided by Claude (technical; stricter than 02 for a deleted member's own exact
 locations; the labels, a place or locality, stay). Accepted lows: threads and seats that a block hid before they were closed or finished
 by another cause (their reason is not `blocked`) come back for the blocked member after the blocker goes, with the blocker's name, id,
