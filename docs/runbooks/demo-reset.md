@@ -1,5 +1,7 @@
 # Runbook: reset staging's demo data, `demo-reset.sh` (B23)
 
+- **Do not run it on staging yet.** Nobody runs a demo reset on staging until the private staff password is live
+  there: a reset gives the two staff personas their roles back.
 - **Purpose:** put the fictitious demo dataset (design 02 §14: about 40 members, their trips, seats, chats, weekly
   series and reports, dated from that moment) on staging, replacing the members' data that is there. Every demo scene
   starts from it.
