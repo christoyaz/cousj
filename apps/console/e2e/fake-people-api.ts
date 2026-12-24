@@ -109,7 +109,7 @@ export async function fakePeopleApi(
           .map((m) => ({
             user_id: m.user_id,
             display_name: m.display_name,
-            account_status: 'active',
+            account_status: statusOf(m.user_id),
             staff_roles: m.roles,
             member_since: '2026-10',
           }));
@@ -132,7 +132,8 @@ export async function fakePeopleApi(
         const member = find(args['p_user_id']);
         const action = String(args['p_action']);
         if (member === undefined) return refuse('not_found', 404);
-        // The server's rule: a suspension names the category the member is shown.
+        // The console always sends the category the member is shown (S0-82); the server requires it from the next
+        // release (design 03), so this stand-in already refuses a suspension without one.
         if (action.startsWith('suspend_') && typeof args['p_reason_code'] !== 'string') {
           return refuse('invalid_input', 400);
         }
@@ -169,7 +170,7 @@ export async function fakePeopleApi(
             .map((m) => ({
               user_id: m.user_id,
               display_name: m.display_name,
-              account_status: 'active',
+              account_status: statusOf(m.user_id),
               roles: m.roles.map((role) => ({ role, granted_at: AT, granted_by: LINA })),
               last_sign_in_at: AT,
               mfa_enrolled: true,
