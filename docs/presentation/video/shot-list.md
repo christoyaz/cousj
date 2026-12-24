@@ -94,7 +94,7 @@ Extras X1–X7 are left out: none has passed its mini-gate. Add them only if the
 
 - **DS-01 clip (20 s), phone:** the DS-01 shot above, exported on its own.
 - **SEC (60–90 s), terminal:** run `security/demo-attacks.sh` against the local stack, each refusal printed, then the `pnpm security:all` summary. Demo script §6 now says the **local** stack, so: Caption: "We attack our own
-  test stack; every attempt is refused." **Not built:** the script does not exist (B50, B111); `security:all` does. Hide
+  test stack; every attempt is refused." The script is on `main` (B50); no run of it is recorded here yet. Hide
   keys and tokens.
 - **DEP (30 s), terminal and graph:** cut from B108's recording: the rebuild on a fresh VM, then the k6 morning-peak
   graph. Caption: "Rebuilt from the guide on a fresh server." **Not built:** no rehearsal or load test yet (B101,

@@ -6,7 +6,7 @@
 
 ## The campus list
 
-The page at `/campuses` (**Campuses** in the menu) lists every campus, closed ones included: code, names, open or closed, trips in the next 7 days, active repeating trips, open passenger requests, open gates, and whether the area is an outline or a fallback circle. It shows counts only. Each campus code opens the campus's page, where an administrator changes, opens or closes it, with a reason; **Add campus** creates one, closed at first. A move of more than 500 m also needs the typed word MOVE. A moderator only reads. Like every console page it needs a staff sign-in (chapter 02).
+The page at `/campuses` (**Campuses** in the menu) lists every campus, closed ones included: code, names, open or closed, trips in the next 7 days, active repeating trips, open passenger requests, open gates, and whether the area is an outline or a fallback circle. It shows counts only. Each campus code opens the campus's page, where an administrator changes, opens or closes it, with a reason; **Add campus** creates one, closed at first. A move of more than 500 m also needs the typed word MOVE. A moderator only reads. A campus's form also shows a read-only map preview of its point and outline (only where the map settings point to CoUSJ's own tiles; otherwise it says the preview is not available). Like every console page it needs a staff sign-in (chapter 02).
 
 ## What exists in the database
 

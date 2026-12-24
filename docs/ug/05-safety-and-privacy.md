@@ -95,7 +95,7 @@ Tap **Request my data**. The page says "Preparing your file. We'll notify you." 
 
 A moderator reviews every report and the member isn't told who reported. There is a daily limit. A moderator can warn, suspend or close an account.
 
-**Your reports.** Open **Profile**, **My reports**. Each report shows its category, the date you sent it and one status: _Received_, _Under review_ or _Closed_. It never shows the member you reported or what was decided.
+**Your reports.** Open **Profile**, **My reports**. Each report shows its category, the date you sent it and one status: _Received_, _Under review_ or _Closed_. It never shows the member you reported or what was decided. A closed report is deleted 12 months after it closes (later if a contest or a held chat still needs it).
 
 > **Built on `main`:** report, block, unblock and **My reports**. **Not built yet:** reporting one particular trip. Not seen on a phone.
 
@@ -107,12 +107,12 @@ CoUSJ does not monitor trips and has no panic button that calls anyone. If you f
 
 ## 5.6 If your account is suspended or closed
 
-Instead of the app you see **Account suspended** with the end date ("Until 12 Dec"), or **Account closed**. _Not built yet:_ the page does not show the reason. Upcoming trips and bookings were cancelled. Your sign-in is also ended, so the app may ask you to sign in again before it shows this page. The page has **Download my data**, **Delete my account**, **Help & contact** and **Sign out**. **Download my data** works; **Delete my account** opens a "not found" page (5.3).
+Instead of the app you see **Account suspended** with the end date ("Until 12 Dec"), or **Account closed**. It also names the reason's category (for example unsafe driving) when the moderator's decision has one, never the moderator's written reason. Upcoming trips and bookings were cancelled. Your sign-in is also ended, so the app may ask you to sign in again before it shows this page. The page has **Download my data**, **Delete my account**, **Help & contact** and **Sign out**. **Download my data** works; **Delete my account** opens a "not found" page (5.3).
 
 ## 5.7 Settings, help and contact
 
-- **Settings** (Profile, then Settings): **Notifications** and **Location** show the phone's state and open the phone's settings; **Navigation app** remembers your choice (chapter 03); **Language** reads "English" with "More languages later" under it; **Privacy notice**; **About** (version, build, commit and environment; the licences and map credits are not added yet).
-- **Help & contact** (Profile; the welcome page shows a **Get help** link when sign-in fails): the questions first, each opening in place (chapter 09 has the same answers), then **Contact support** and **Report a problem with the app**. Both open your mail app with the support address. The message holds your app version and a support code (such as `staging-android-abc1234`) and nothing about you: no name, e-mail, id or trip.
+- **Settings** (Profile, then Settings): **Notifications** and **Location** show the phone's state and open the phone's settings; **Navigation app** remembers your choice (chapter 03); **Language** reads "English" with "More languages later" under it; **Privacy notice**; **About** (version, build, commit and environment, the map credits and the open-source licences).
+- **Help & contact** (Profile; the welcome page shows a **Get help** link when sign-in fails): the questions first, each opening in place (chapter 09 has the same answers), then **Contact support** and **Report a problem with the app**. Both open your mail app with the support address; if the address could not be read, the page offers **Try again**. Help and About also say where to report a problem or a person: the demo address privacy@demo.usj.test, answered within 2 working days. The message holds your app version and a support code (such as `staging-android-abc1234`) and nothing about you: no name, e-mail, id or trip.
 - The **Community charter** is on Profile, and you accept it on your first run.
 
 Next: chapter 06, Extras.

@@ -41,7 +41,7 @@ _Made by `pnpm docs:screenshots` from a local stack with the fictitious demo dat
 
 ## Sanctions
 
-The page suggests a next step; you may choose any step, with your reason. Before you confirm, it shows **What this step does** (trips and bookings cancelled, passengers affected, repeating trips paused, reports closed). You may add a message to the member; they never see your reason.
+The page suggests a next step; you may choose any step, with your reason. Before you confirm, it shows **What this step does** (trips and bookings cancelled, passengers affected, repeating trips paused, reports closed). You may add a message to the member; they never see your reason. For a suspension or a ban you must also pick **Reason shown to the member** (unsafe driving, harassment, false information, repeated no-shows, or other); the member's restricted page shows that category.
 
 | Step                                 | Who                  | Effect                                                                                                                                                                            |
 | ------------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

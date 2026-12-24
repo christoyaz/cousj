@@ -89,7 +89,7 @@ Logs hold **no personal data**: a user's id, an entity id, an event name, a stat
 | Edge Functions                                      | The design's shared log helper that accepts only allowed fields is **not in the code yet** (no such file under `supabase/functions/_shared`); `ops-health` itself logs no token and no error text                                                                                                            |
 | The other services (database, REST, auth, Realtime) | The design sets their levels (design 01 §14.1). For the database, the compose file sets `log_parameter_max_length` and `log_parameter_max_length_on_error` to 0, and the deployment's smoke test fails unless "Postgres logs no query parameters". The other services' levels are UNVERIFIED in this chapter |
 
-To read a service's log on the host: `docker compose … logs <service>` from the current release, or `journalctl -u cousj-backup` for the backup job (chapter 09). Logs rotate by size and age: copy what you need during an incident before it rotates (chapter 13). Supabase's own analytics stack is not run.
+To read a service's log on the host: `docker compose … logs <service>` from the current release, or `journalctl -u cousj-backup` for the backup job (chapter 09). Envoy (the API gateway) logs no request, and Storage logs only fatal errors, so that no photo name or signed link is kept: for a request or a Storage fault, read Caddy's redacted access log and the status the caller got. Logs rotate by size and age: copy what you need during an incident before it rotates (chapter 13). Supabase's own analytics stack is not run.
 
 ## The routine
 

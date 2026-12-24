@@ -53,9 +53,10 @@ On your trip page, **Find passengers** (also **Find passengers now** right after
 Open your trip from **Trips** (the **Driving** filter). From one hour before departure it has **Open trip day** (chapter 04). The driver's page lists the passengers and seats left, a **requests waiting** row, **Find passengers**, **Edit trip** and **Cancel trip**.
 
 - **Edit trip** (only before the trip starts boarding): change **Seats** (never below the seats booked) and the **Note for passengers**, then **Save changes**. You can also change **Leave at** and, to a campus, **At <campus> by**. A new time is checked first; if you would reach the campus after your promise, the app asks **Save anyway?** Your start or end place is shown but cannot be changed in the app yet; to change it, cancel the trip and publish a new one. With passengers booked, the page says how many "will be told and can cancel for free".
+- **Remove a passenger:** until the trip is under way, each confirmed passenger has a red **Remove** row with their name. The sheet says what it means and that they will be told; if the removal counts as late, you choose a reason. Confirm with **Remove passenger**, or **Keep passenger**.
 - **Cancel trip:** the sheet says how many passengers will be told, and whether the cancellation counts as late on your record. If it is late, you must choose a reason (car problem, emergency, illness, schedule change, other) and may add a few words that passengers see. Tap **Cancel trip** to confirm or **Keep my trip**. A cancellation less than 12 hours before departure with passengers booked counts as late.
 
-> **Built on `main`:** both screens. **Not built yet:** changing the pin, and removing one passenger.
+> **Built on `main`:** both screens. **Not built yet:** changing the pin.
 
 ## 3.5 Navigate
 

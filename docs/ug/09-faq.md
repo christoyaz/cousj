@@ -53,7 +53,7 @@ From their person card, with **Block** or **Report**; a chat's **⋯** menu also
 **Profile**, **Privacy centre**, **Download my data** gives you a file, once a day. **Delete my account** is not built yet (chapter 05).
 
 **How do I reach support?**
-**Profile**, then **Help & contact**, then **Contact support** (or **Report a problem with the app**). It opens your mail app with the support address, the app version and a support code, and nothing about you.
+**Profile**, then **Help & contact**, then **Contact support** (or **Report a problem with the app**). It opens your mail app with the support address, the app version and a support code, and nothing about you. The page also gives the demo address for reporting a problem or a person, privacy@demo.usj.test (answered within 2 working days).
 
 **Can I use CoUSJ in French or Arabic?**
 Not yet. The app is in English; **Settings** shows "English" with "More languages later" under it. The French quick-start of this guide is [synthese.fr.md](synthese.fr.md).

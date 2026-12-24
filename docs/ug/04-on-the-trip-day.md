@@ -29,7 +29,7 @@ On a trip **from** a campus everyone boards at the campus, so **I'm here**, the 
 
 1. **Next stop** names the pickup and its time. About 15 minutes before it, **I'm here** opens: tap it when you reach the pickup so the passenger is told.
 2. **Pickup code.** The passenger has a four-digit code. Ask for it, type it in **Pickup code** and tap **Board by code**. Five wrong tries lock the code; **Picked up without code** boards the passenger anyway. Only a ride boarded by code earns the **✓ Verified** mark. If the passenger already tapped **I'm on board**, you can still enter the code, or choose **Not now**.
-3. If the passenger does not come, **Absent** opens five minutes after the pickup time. It asks "Mark … as absent?"; confirm with **Mark absent**. The passenger can contest it within 24 hours.
+3. If the passenger does not come, **Absent** opens five minutes after the pickup time. It asks "Mark … as absent?"; confirm with **Mark absent**. The passenger can contest it within the contest window, which the sheet names (24 hours by default).
 4. **Start trip** (from 15 minutes before departure) opens once at least one passenger has a seat. Tap it when you set off; sharing your live location starts with it.
 5. **Navigate** opens your map app (chapter 03).
 6. At the campus the app marks your arrival from your position while you share it, or you tap **Arrived** (from the departure time). Then the wrap-up opens: one line for each passenger, and a late-arrival mark if you arrived after your promise by more than the allowed margin.
@@ -53,7 +53,7 @@ Open the trip from **Trips**. While the driver's position is on the map, the scr
 
 - **Breakdown, accident or emergency on the way (driver):** on the trip day tap **Interrupt trip**, choose **Breakdown**, **Accident**, **Emergency** or **Other**, read what it does to the booked seats and confirm. The trip ends, your passengers are told and sharing stops.
 - **The driver cancels:** you are told, the trip shows _Cancelled by driver_, and the chat becomes read-only. If the driver cancelled your seat, its page says so, with the reason if one was given, and **Back to my trips**.
-- **Contesting a mark:** open the finished trip; the wrap-up offers **Something's wrong?** (passenger, on an "Absent" mark) or **Contest the mark** (driver, on "the driver didn't come" or a late arrival). Choose a reason, add a note if you like and tap **Send** before the time shown. A moderator decides; nothing changes until then.
+- **Contesting a mark:** open the finished trip; the wrap-up offers **Something's wrong?** (passenger, on an "Absent" mark) or **Contest the mark** (driver, on "the driver didn't come" or a late arrival). Choose a reason, add a note if you like and tap **Send** before the time shown. A marked seat keeps this even if the driver then interrupted the trip. A moderator decides; nothing changes until then.
 - **In danger:** call the emergency services: 112 (police), 140 (Red Cross) or 125 (Civil Defence). The **Emergency** screen is an extra and is not built.
 
 Next: [chapter 05, Safety and privacy](05-safety-and-privacy.md).
