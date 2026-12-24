@@ -403,6 +403,18 @@ describe('HomeScreen (M11)', () => {
       ]);
     });
 
+    it('offline: no T−60 line and no button, they wait for the connection (05 M11 S0-88)', async () => {
+      setConnection({ offline: true });
+      mockQuery = { status: 'ready', readAt: OPEN_AT, home: riding };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.getByTestId('home.nextRide')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+      expect(screen.queryByTestId('home.nextRide.status')).toBeNull();
+      await act(() => setConnection({ offline: false }));
+      expect(screen.getByRole('button', { name: 'Open trip day' })).toBeOnTheScreen();
+      expect(screen.getByTestId('home.nextRide.status')).toBeOnTheScreen();
+    });
+
     it('a trip driven: the button sits beside the card, which still opens M26, not inside its button', async () => {
       mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: driving };
       await renderWithI18n(<HomeScreen />);
