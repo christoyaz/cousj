@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(716);
+select plan(719);
 
 select ok(not has_function_privilege('anon', 'private.end_user_sessions(uuid)', 'execute'), 'anon may not execute private.end_user_sessions(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.end_user_sessions(uuid)', 'execute'), 'authenticated may not execute private.end_user_sessions(uuid)');
@@ -194,6 +194,9 @@ select ok(not has_function_privilege('service_role', 'private.trip_series_standi
 select ok(not has_function_privilege('anon', 'private.tell_seat_ended(uuid, uuid)', 'execute'), 'anon may not execute private.tell_seat_ended(uuid, uuid)');
 select ok(not has_function_privilege('authenticated', 'private.tell_seat_ended(uuid, uuid)', 'execute'), 'authenticated may not execute private.tell_seat_ended(uuid, uuid)');
 select ok(not has_function_privilege('service_role', 'private.tell_seat_ended(uuid, uuid)', 'execute'), 'service_role may not execute private.tell_seat_ended(uuid, uuid)');
+select ok(not has_function_privilege('anon', 'private.create_series_booking(uuid, uuid)', 'execute'), 'anon may not execute private.create_series_booking(uuid, uuid)');
+select ok(not has_function_privilege('authenticated', 'private.create_series_booking(uuid, uuid)', 'execute'), 'authenticated may not execute private.create_series_booking(uuid, uuid)');
+select ok(not has_function_privilege('service_role', 'private.create_series_booking(uuid, uuid)', 'execute'), 'service_role may not execute private.create_series_booking(uuid, uuid)');
 select ok(not has_function_privilege('anon', 'private.job_retention_standing_seats(timestamp with time zone)', 'execute'), 'anon may not execute private.job_retention_standing_seats(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.job_retention_standing_seats(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_retention_standing_seats(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.job_retention_standing_seats(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_retention_standing_seats(timestamp with time zone)');
