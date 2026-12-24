@@ -466,7 +466,7 @@ rows:
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     # staging: deploy-staging 51532349420 (2026-12-24, main 7e7c7202): deploy job with its smoke test green
-    # staging: uptime-probe 51488011341 (2026-12-24): public hosts and certificates green
+    # staging: uptime-probe 51488011341 (2026-12-24): the api and idp hosts and their certificates green
     # open: a TLS scan of the staging host (testssl, B16c); a staging-profile app build seen on a phone (phone session); production TLS (STI)
     steps: [B16, B100] # index §8 S3
     evidence:
@@ -550,10 +550,12 @@ rows:
   - id: S-11
     source: brief
     text: "« Les numéros de téléphone personnels ne doivent pas être exposés directement lorsqu'une alternative sécurisée est possible. » — no direct exposure of personal phone numbers"
-    status: done
+    status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: PT-PHONE-01 (no phone pattern in any response) is not run; the sweep that exists (PT-BOPLA-03) is partial (B50)
     steps: [B26, B35] # index §8 S6
     evidence:
+      - apps/mobile/src/features/chat/__tests__/phone-tip.test.ts
       - supabase/tests/database/32-profile.test.sql
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - tools/keycloak/gotrue.int.test.ts
@@ -563,6 +565,7 @@ rows:
     source: brief
     text: "« La géolocalisation ne doit être activée qu'avec le consentement explicite de l'utilisateur. » — geolocation only with explicit consent"
     status: in-progress
+    # open: the cited Maestro flows have never been run (their headers say so) (phone session)
     # open: the consent and permission prompts seen on a device (B27, B38a; phone session)
     steps: [B27, B38a] # index §8 S7
     evidence:
@@ -901,6 +904,7 @@ rows:
     source: brief
     text: '« …ergonomiques, … » — easy to use'
     status: in-progress
+    # open: the cited Maestro flows have never been run (their headers say so) (phone session)
     # open: usability tests and the accessibility pass (B53, B102, B103; student)
     steps: [B53, B102, B103] # usability tests (B53, B103), the accessibility pass (B102)
     evidence:
