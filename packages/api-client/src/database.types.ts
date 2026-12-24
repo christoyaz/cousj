@@ -2210,6 +2210,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_lift_departed_ban: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_lift_sanction: {
         Args: { p_client_request_id?: string; p_moderation_action_id: string; p_reason: string };
         Returns: Json;
