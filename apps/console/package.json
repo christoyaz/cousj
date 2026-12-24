@@ -22,7 +22,7 @@
     "clsx": "^2.1.1",
     "get-nonce": "1.0.1",
     "i18next": "^26.7.2",
-    "lucide-react": "^1.93.0",
+    "lucide-react": "^1.94.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-i18next": "^17.1.13",
