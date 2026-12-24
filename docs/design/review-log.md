@@ -290,7 +290,9 @@ report about the member (audited, B59). A blocked pair, a suspended caller, a su
 else gets `not_found`. The function is rate-limited per caller like `search_trips` (08 AZ-12).
 *As built, Thu 24 Dec 2026 (B58):* the database side is `public.get_photo_path`, called with the caller's own token,
 with the search limits on a counter of its own; the trip branch is `private.trip_open_to`, which `search_trips` will
-use when it gains `has_photo`; the moderator branch comes with B59. The answer is
+use when it gains `has_photo`; the moderator branch comes with B59. A refused look-up answers null, so that it is
+counted too, and the function says `not_found`. `media-upload` walks every segment of the file, refuses anything but
+one baseline frame with each component scanned once, and decodes only a file rebuilt from those segments. The answer is
 `{url (signed, 10 min), expires_at, cache_key}`. DTOs (`get_my_profile`, `get_person_card`, the trip's driver and
 co-riders) gain `has_photo boolean` only; `avatar_path` leaves 02's client grant list and 02's "avatar signed-URL
 handle" becomes `has_photo`.

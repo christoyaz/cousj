@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -24,7 +24,7 @@ declare
 begin
   perform tests.authenticate_as(p_caller);
   begin
-    v := public.get_photo_path(v_member, p_trip);
+    v := coalesce(public.get_photo_path(v_member, p_trip), 'not_found');
   exception when others then
     v := sqlerrm;
   end;
@@ -62,11 +62,31 @@ select is(pg_temp.ask('U-DRV', 'U-ACC'), 'not_found', 'a suspended caller');
 update public.profile_private set account_status = 'active', suspended_until = null
 where user_id = pg_temp.uid('U-DRV');
 
+-- What search never returns, the trip branch never opens (review, 24 Dec).
+insert into public.ride_requests
+select (jsonb_populate_record(r, jsonb_build_object('id', gen_random_uuid(), 'passenger_id', pg_temp.uid('U-UNR'),
+  'status', 'pending', 'expires_at', now() + interval '1 hour'))).*
+from public.ride_requests as r where r.trip_id = :t1 and r.passenger_id = pg_temp.uid('U-REQ');
+select is(private.trip_open_to(:t1, pg_temp.uid('U-UNR')), false, 'a trip the caller has already asked for');
+delete from public.ride_requests where passenger_id = pg_temp.uid('U-UNR');
+-- A line wholly inside a stop's circle is cut to nothing, so search leaves the trip out.
+select is(private.trip_open_to(:t1, pg_temp.uid('U-UNR')), true, 'open again');
+update public.trips as t set route_line = (
+  select extensions.st_makeline(s.point::extensions.geometry,
+    extensions.st_project(s.point, 20, 0)::extensions.geometry)::extensions.geography
+  from public.trip_stops as s
+  where s.trip_id = t.id and s.kind in ('pickup', 'dropoff') and s.status <> 'removed' limit 1)
+where t.id = :t1;
+select is(private.trip_open_to(:t1, pg_temp.uid('U-UNR')), false, 'its whole line is inside the circles');
+
 -- AZ-12: the search limits, on their own counter.
 update public.app_settings set value = '1' where key = 'limits.search_per_10min';
 delete from private.rate_limit_counters;
 select is(pg_temp.ask('U-ACC', 'U-DRV'), pg_temp.path('U-DRV'), 'within the limit');
 select is(pg_temp.ask('U-ACC', 'U-DRV'), 'rate_limited', 'and over it');
+delete from private.rate_limit_counters;
+select is(pg_temp.ask('U-UNR', 'U-DRV'), 'not_found', 'a refused look-up');
+select is(pg_temp.ask('U-UNR', 'U-DRV'), 'rate_limited', 'counts too');
 
 update public.app_settings set value = '60' where key = 'limits.search_per_10min';
 delete from private.rate_limit_counters;

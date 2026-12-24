@@ -200,3 +200,55 @@ Deno.test('the store refuses: no photo is named, and no log line holds an id', a
   assert.equal(calls.length, 2);
   assert.ok(lines.every((line) => !line.includes(UID) && !line.includes(ID)));
 });
+
+// Review, 24 Dec 2026: the decoder reads more than the first frame header, so the whole file is checked and rebuilt
+// from the validated segments before anything is decoded.
+const join = (...parts: (Uint8Array | number[])[]): Uint8Array => {
+  const out: number[] = [];
+  for (const part of parts) for (const byte of part) out.push(byte);
+  return new Uint8Array(out);
+};
+const marker = (jpeg: Uint8Array, code: number) =>
+  jpeg.findIndex((b, i) => b === 0xff && jpeg[i + 1] === code);
+
+Deno.test(
+  'a second frame, extra scans or a segment that lies about its length are refused',
+  async () => {
+    const base = picture();
+    const sof = marker(base, 0xc0);
+    const frame = base.subarray(sof, sof + 2 + ((base[sof + 2] ?? 0) << 8) + (base[sof + 3] ?? 0));
+    const progressive = frame.slice();
+    progressive[1] = 0xc2;
+    const scan = marker(base, 0xda);
+    const emptyScan = [0xff, 0xda, 0, 6, 0, 0, 63, 0];
+    const beforeScan = (extra: Uint8Array | number[]) =>
+      join(base.subarray(0, scan), extra, base.subarray(scan));
+    // A Huffman table whose 19 values run past its declared length and hide a small frame header there.
+    const counts = new Array<number>(16).fill(0);
+    counts[7] = frame.length;
+    const liar = join([0xff, 0xc4, 0, 19, 0x0f], counts, frame);
+    const big = picture(1500, 700);
+    const cases: [string, Uint8Array][] = [
+      ['two frames', beforeScan(frame)],
+      ['a progressive second frame', beforeScan(progressive)],
+      ['a scan of no component', beforeScan(emptyScan)],
+      ['the same scan twice', join(base.subarray(0, -2), base.subarray(scan))],
+      ['a number of lines after the frame', beforeScan([0xff, 0xdc, 0, 4, 0, 8])],
+      ['a hidden frame', join(big.subarray(0, 2), liar, big.subarray(2))],
+    ];
+    for (const [name, photo] of cases) {
+      const { status, calls } = await run({ photo });
+      assert.equal(status, 400, name);
+      assert.deepEqual(paths(calls), [BEGIN], name);
+    }
+  },
+);
+
+Deno.test(
+  'a picture with restart markers, fill bytes and bytes after its end is accepted',
+  async () => {
+    const base = picture();
+    const photo = join(base.subarray(0, 2), [0xff], base.subarray(2), [1, 2, 3]);
+    assert.equal((await run({ photo })).status, 200);
+  },
+);

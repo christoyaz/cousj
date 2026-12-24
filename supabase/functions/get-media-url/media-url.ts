@@ -102,6 +102,9 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
     });
     if (!found.ok) return await refusal(found);
     const path: unknown = await found.json();
+    if (path === null) {
+      return { status: 404, body: { code: 'not_found', detail: { field: 'member_id' } } };
+    }
     if (typeof path !== 'string' || !PATH.test(path)) {
       return { status: 502, body: { code: 'upstream_error' } };
     }

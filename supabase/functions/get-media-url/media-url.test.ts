@@ -75,6 +75,13 @@ Deno.test('the database says no: nothing is signed, and its code is passed on', 
   assert.equal(calls.length, 1);
 });
 
+Deno.test('no name from the database is not_found, and nothing is signed', async () => {
+  const { status, answer, calls } = await run({ found: Response.json(null) });
+  assert.equal(status, 404);
+  assert.equal(answer.code, 'not_found');
+  assert.equal(calls.length, 1);
+});
+
 Deno.test('a bad request or no token: no call at all', async () => {
   const bad: unknown[] = [
     'not json',
