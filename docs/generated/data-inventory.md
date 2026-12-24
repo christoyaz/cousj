@@ -380,7 +380,7 @@ intent: chapter 6 says which jobs run today.
 | `body_md` | the text, shown as sanitised text | R | admin | members (published rows), admins | membership | indefinite (proof of what was accepted) | none | not_personal | P1 |
 | `requires_reacceptance` | whether publishing it asks every member to accept again | R | admin | members (published rows), admins | membership | indefinite (proof of what was accepted) | none | not_personal | P1 |
 | `published_at` | when it was published; null is a draft | R | admin | members (published rows), admins | membership | indefinite (proof of what was accepted) | none | not_personal | P1 |
-| `created_by` | the admin who wrote it | X | system | members (published rows), admins | membership | indefinite; set null when the account goes | svc.delete_account (the cascade from auth.users through profiles, Core) | set_null | P1 |
+| `created_by` | the admin who wrote it | X | system | admins | membership | indefinite; set null when the account goes | svc.delete_account (the cascade from auth.users through profiles, Core) | set_null | P1 |
 | `created_at` | when the row was written | R | system | members (published rows), admins | membership | indefinite (proof of what was accepted) | none | not_personal | P1 |
 
 ## `public.live_sessions`

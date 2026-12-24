@@ -64,7 +64,7 @@ export function useHome(): HomeQuery {
   return query;
 }
 
-/** Home's bell: the unread inbox rows, 0 until the first read answers; read again each time Home regains focus. */
+/** The bell of Home and Trips: the unread inbox rows, 0 until the first read answers; read again on each return. */
 export function useHomeBell(): number {
   const client = useMemo(() => getSupabase(), []);
   const { count, refetch } = useBellCount(client);
