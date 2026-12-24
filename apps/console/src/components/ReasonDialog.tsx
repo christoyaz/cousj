@@ -86,6 +86,7 @@ function ReasonForm({
   const categoryName = useId();
   const reasonCount = useId();
   const messageCount = useId();
+  const reasonRule = useId();
 
   const trimmed = reason.trim();
   const message = userMessage.trim();
@@ -140,10 +141,13 @@ function ReasonForm({
               onChange={(event) => setReason(event.target.value)}
               autoComplete="off"
               spellCheck
-              aria-describedby={reasonCount}
+              aria-describedby={`${reasonRule} ${reasonCount}`}
               aria-invalid={reason !== '' && !reasonOk}
             />
           </label>
+          <span id={reasonRule} className="text-xs text-muted-foreground">
+            {t('console.reason.noPersonalData')}
+          </span>
           <span id={reasonCount} className="text-xs text-muted-foreground">
             {t('console.reason.counter', { count: trimmed.length, max: REASON_MAX })}
           </span>
