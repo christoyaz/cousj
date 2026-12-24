@@ -86,6 +86,22 @@ describe('sweepRuns: pnpm e2e:android -- --sweep --campuses <codes>', () => {
     }
   });
 
+  it('takes every shape of code the server does (c07 admin_upsert_campus)', () => {
+    const runs = sweepRuns(['--sweep', '--campuses', 'CST,CZB-TAA'], 'linux', env);
+    expect(runs.map((run) => run.campus)).toEqual(['CST', 'CZB-TAA']);
+  });
+
+  it('refuses a campus named twice, or a word before the codes', () => {
+    expect(() => sweepRuns(['--sweep', '--campuses', 'CST,CST'], 'linux', env)).toThrow(/twice/);
+    const early = ['--sweep', '-e', 'SEARCH_DAY=x', '--campuses', 'CST'];
+    expect(() => sweepRuns(early, 'linux', env)).toThrow(/--campuses/);
+  });
+
+  it('refuses a CAMPUS_CODE value that would override the campus of a run', () => {
+    const argv = ['--sweep', '--campuses', 'CST', '-e', 'CAMPUS_CODE=CLN'];
+    expect(() => sweepRuns(argv, 'linux', env)).toThrow(/CAMPUS_CODE/);
+  });
+
   it('takes nothing but -e NAME=value after the codes', () => {
     const argv = ['--sweep', '--campuses', 'CST', '--include-tags', 'x'];
     expect(() => sweepRuns(argv, 'linux', env)).toThrow(/-e NAME=value/);
