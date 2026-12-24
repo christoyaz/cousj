@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(5);
+select plan(6);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.summary(p_code text) returns jsonb
@@ -37,6 +37,12 @@ select is(pg_temp.summary('U-UNR') ->> 'chats_read_only_hours', '48', 'the chat 
 update public.profile_private set account_status = 'deleting'
 where user_id = (select user_id from tests.personas where code = 'U-UNR');
 select is(pg_temp.summary('U-UNR') ->> 'message', 'account_inactive', 'closed to an account being deleted');
+
+-- The 12 is a literal in two places: the job's cutoff and the answer must not part.
+select ok(
+  pg_catalog.pg_get_functiondef('private.job_pseudonymise_history(timestamptz)'::regprocedure)
+    like '%interval ''' || (pg_temp.summary('U-SUS') ->> 'trips_months') || ' months''%',
+  'the trips time is the pseudonymisation job''s cutoff');
 
 select * from finish();
 rollback;

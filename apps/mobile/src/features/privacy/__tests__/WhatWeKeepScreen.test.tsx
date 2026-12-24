@@ -26,9 +26,9 @@ describe('WhatWeKeepScreen (M58, the list)', () => {
       'Your profile',
       'While your account exists',
       'Trips and bookings',
-      'Kept without your name after 12 months',
+      'Kept without your name after 12 months, unless a report or disagreement is linked to the trip',
       'Chats',
-      'Read-only 7 days after the trip, deleted after 30 days unless a report holds them',
+      'Read-only 7 days after the trip, deleted after 30 days unless a report or disagreement holds them',
       'Live position',
       "Never stored; only a trip's start, end and arrival are recorded",
     ]);
@@ -53,10 +53,14 @@ describe('WhatWeKeepScreen (M58, the list)', () => {
         summary: { tripsMonths: 1, chatsReadOnlyHours: 36, chatsDeleteDays: 1 },
       }),
     );
-    expect(screen.getByText('Kept without your name after 1 month')).toBeOnTheScreen();
     expect(
       screen.getByText(
-        'Read-only 36 hours after the trip, deleted after 1 day unless a report holds them',
+        'Kept without your name after 1 month, unless a report or disagreement is linked to the trip',
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'Read-only 36 hours after the trip, deleted after 1 day unless a report or disagreement holds them',
       ),
     ).toBeOnTheScreen();
   });

@@ -1,5 +1,7 @@
 -- B43 (05 M58; 08 §20.7): get_privacy_summary(), the retention times "What CoUSJ keeps about you" shows. The chat
--- times are the settings the retention job reads; the 12 months is the pseudonymisation job's. Open and closed as
+-- times are the settings a conversation's dates are stamped from (conversations.purge_after is stored), so a
+-- migration that changes either setting must also restamp the open conversations. The 12 months is the
+-- pseudonymisation job's cutoff (test 84 holds the two together). Open and closed as
 -- list_my_consents is (03 §4.10): any member, suspended or banned included, not one being deleted.
 create function public.get_privacy_summary() returns jsonb
 language plpgsql stable security definer set search_path = ''
