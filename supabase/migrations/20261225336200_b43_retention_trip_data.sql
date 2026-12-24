@@ -1,7 +1,9 @@
 -- B43 part 7d (design 02 §10.1; 08 §20.4, §20.7; T-RET-01): three more steps of private.job_privacy_retention.
 -- Trip end is 02 §10.1's coalesce(completed_at, arrived_at, cancelled_at, window_end_at). Periods are counted in
 -- hours, so nothing depends on the session time zone. series_bookings (B37) has its own step, job_retention_standing_seats,
--- in B37's migration (not on main yet: that block is added to this job when it lands).
+-- which this job also runs. admin_list_audit (06 §9.11) hides a safety cancel from an admin who asked to ride or held a
+-- weekly seat by reading those rows, so a request or an ended series of a safety-cancelled trip waits until the 12-month
+-- job has taken the trip's driver off (the list then hides it from every admin but the one who cancelled).
 
 create function private.job_retention_locations(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
@@ -34,7 +36,10 @@ begin
     and not exists (select 1 from public.ride_requests as q
       where q.passenger_request_id = p.id and q.status = 'pending');
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
-  delete from public.trip_series as s where s.status = 'ended' and s.ended_at <= p_now - interval '720 hours';
+  delete from public.trip_series as s where s.status = 'ended' and s.ended_at <= p_now - interval '720 hours'
+    and not exists (select 1 from public.trips as t join private.audit_log as a
+      on a.action = 'trip.security_cancel' and a.entity_id = t.id::text
+      where t.series_id = s.id and t.driver_id is not null);
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
   return v_rows;
 end;
@@ -57,7 +62,10 @@ begin
   -- updated_at is no use here: the other steps touch these rows.
   delete from public.ride_requests as q
   where q.status in ('declined', 'withdrawn', 'expired', 'cancelled')
-    and coalesce(q.decided_at, q.expires_at) <= p_now - interval '720 hours';
+    and coalesce(q.decided_at, q.expires_at) <= p_now - interval '720 hours'
+    and not exists (select 1 from public.trips as t join private.audit_log as a
+      on a.action = 'trip.security_cancel' and a.entity_id = t.id::text
+      where t.id = q.trip_id and t.driver_id is not null);
   get diagnostics v_n = row_count;
   return v_n;
 end;
@@ -92,7 +100,7 @@ end;
 $$;
 revoke all on function private.job_retention_trip_events(timestamptz) from public, anon, authenticated, service_role;
 
--- From 20261224217000's text; only the new blocks are added.
+-- From 20261225333000's text; only the new blocks are added.
 -- replaces: private.job_privacy_retention 20261225333000
 create or replace function private.job_privacy_retention(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''

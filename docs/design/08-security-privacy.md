@@ -1511,8 +1511,6 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 *As built Thu 24 Dec 2026, B43:* `private.job_retention_moderation` keeps a report while its trip has an open contest or its held chat exists, and a sanction while an open report names it; a lifted ban's subject hashes already go at the lift. The consents of deleted members have their own step, `private.job_retention_consents`, 12 Beirut calendar months after the `account.deleted` audit row.
 
 
-*As built Thu 24 Dec 2026, B43:* `private.job_retention_moderation` keeps a report while its trip has an open contest or its held chat exists, and a sanction while an open report names it; a lifted ban's subject hashes already go at the lift. The consents of deleted members have their own step, `private.job_retention_consents`, 12 Beirut calendar months after the `account.deleted` audit row.
-
 Tests T-RET-01..10: back-dated fixtures, run the job with `p_now`, assert counts; a held item survives; a job run twice changes nothing more.
 
 This schedule goes to USJ's RSSI as CoUSJ's row in USJ's « Calendrier de conservation » (§20.14; added Wed 7 Oct 2026, ADD-SEC-DP).

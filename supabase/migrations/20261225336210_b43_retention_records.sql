@@ -154,7 +154,7 @@ end;
 $$;
 revoke all on function private.job_privacy_retention(timestamptz) from public, anon, authenticated, service_role;
 
--- A contest is now deleted too, so the audit page leaves its rows out: 20261224217000's text with that condition
+-- A contest is now deleted too, so the audit page leaves its rows out: 20261225335300's text with that condition
 -- added; nothing else changes. Grants and comment stay.
 -- replaces: public.admin_list_audit 20261225335300
 CREATE OR REPLACE FUNCTION public.admin_list_audit(p_filter jsonb DEFAULT '{}'::jsonb, p_cursor jsonb DEFAULT NULL::jsonb, p_limit integer DEFAULT 25)
