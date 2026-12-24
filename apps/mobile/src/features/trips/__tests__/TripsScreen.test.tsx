@@ -25,9 +25,12 @@ type Call = {
   signal: AbortSignal;
 };
 
+afterEach(() => resetConnection());
+
 const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
 
+import { resetConnection, setConnection } from '../../../lib/connection';
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Call['args']) => ({
@@ -119,6 +122,13 @@ describe('TripsScreen (M12) with no trip', () => {
 });
 
 describe('TripsScreen (M12) wired to list_my_trips', () => {
+  it('has the offline strip above the list while offline (S-OFF)', async () => {
+    mockRespond = answerUpcoming([drive]);
+    setConnection({ offline: true });
+    await Promise.resolve(renderTrips());
+    expect(await screen.findByText("You're offline.")).toBeOnTheScreen();
+  });
+
   it("reads Upcoming and Past for all sides, and opens a row's trip", async () => {
     mockRespond = answerUpcoming([drive]);
     const rendered = renderTrips();
