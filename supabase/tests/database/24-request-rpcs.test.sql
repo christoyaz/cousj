@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(77);
+select plan(78);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -200,6 +200,9 @@ select is(pg_temp.try('U-UNR', jsonb_build_object('p_trip_id', quote_literal((se
 create temp table at15 as select pg_temp.trip('U-INV', now() + interval '15 minutes') as id;
 select is(pg_temp.try('U-UNR', jsonb_build_object('p_trip_id', quote_literal((select id from at15)))), 'too_late',
   'exactly 15 min ahead the request closes: the expiry must be after now (round 1)');
+create temp table departed as select pg_temp.trip('U-INV', now() - interval '1 day') as id;
+select is(pg_temp.try('U-UNR', jsonb_build_object('p_trip_id', quote_literal((select id from departed)))), 'too_late',
+  'a departure already past takes no request (PT-BIZ-03)');
 
 -- 7. A seat, the pin, the pair (03 §4.5 steps 4, 6, 7).
 update public.trips set seats_booked = 3 where id = 'a2800000-0000-4000-8000-000000000002';
