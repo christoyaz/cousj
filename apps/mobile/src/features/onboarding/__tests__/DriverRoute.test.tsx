@@ -9,6 +9,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderWithI18n } from '../../../test/render';
+import { expectTouchTarget } from '../../../test/touch-target';
 import { DRIVER_WORDING_VERSION } from '../driver-wording';
 import { DriverRoute } from '../screens/DriverRoute';
 
@@ -224,6 +225,20 @@ describe('DriverRoute: M08 Confirm (05 M08, S0-81; §6.1)', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [true, 'the page that opened it'],
+    [false, 'the index, when nothing did'],
+  ])('has the back control (S0-79): canGoBack %s, to %s, with nothing sent', async (can) => {
+    mockCanGoBack = can;
+    await renderWithI18n(<DriverRoute />);
+    const back = screen.getByRole('button', { name: 'Back' });
+    expectTouchTarget(back);
+    await fireEvent.press(back);
+    expect(mockBack).toHaveBeenCalledTimes(can ? 1 : 0);
+    expect(mockReplace.mock.calls).toEqual(can ? [] : [['/']]);
+    expect(sent()).toEqual([]);
   });
 
   it('a refusal shows its sentence in a snackbar, stays on the page and unlocks the boxes', async () => {

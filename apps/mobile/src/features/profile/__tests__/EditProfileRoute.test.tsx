@@ -104,17 +104,23 @@ describe('EditProfileRoute: M44', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
-  it('None clears the faculty (a null is sent)', async () => {
+  it('offers no way to clear the faculty (02 S0-124b: it is required)', async () => {
     await renderWithI18n(<EditProfileRoute />);
-    await fireEvent.press(screen.getByRole('radio', { name: 'None' }));
-    await fireEvent.press(saveButton());
-    expect(save).toHaveBeenCalledWith({ facultyCode: null, homeCampusId: CAMPUS });
+    expect(screen.queryByRole('radio', { name: 'None' })).toBeNull();
+  });
+
+  it('a member with no faculty stored opens the page with nothing checked and can choose one', async () => {
+    mockProfile = { kind: 'ready', profile: { ...MAYA, faculty: null } };
+    await renderWithI18n(<EditProfileRoute />);
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'School of Fixtures' })).toBeOnTheScreen();
+    expect(screen.getByTestId('profile-edit-faculty-SFIX')).toBeOnTheScreen();
   });
 
   it('a member with no faculty and no campus can add one', async () => {
     mockProfile = { kind: 'ready', profile: { ...MAYA, faculty: null, homeCampusId: null } };
     await renderWithI18n(<EditProfileRoute />);
-    expect(screen.getByRole('radio', { name: 'None', checked: true })).toBeOnTheScreen();
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
     await fireEvent.press(screen.getByRole('radio', { name: 'Faculty of Testing' }));
     await fireEvent.press(saveButton());
     expect(save).toHaveBeenCalledWith({ facultyCode: 'FTEST', homeCampusId: null });

@@ -195,6 +195,53 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+  # B45 reference data (06 §9.9, §10), drafted by Claude from 06 §10's two rows and their list reads (admin only, MFA;
+  # the writes take a reason and are audited). What each does is proved by
+  # supabase/tests/database/80-admin-reference-data.test.sql.
+  admin_list_faculties: # 06 §9.9: every faculty, closed ones too; admin, MFA
+    call: 'public.admin_list_faculties()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden # a suspended member holds no staff power (02 §5.2)
+      MOD: forbidden # C10 is admin only (06 §10)
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_upsert_faculty: # 06 §10: create or change one faculty; admin only, MFA, a reason
+    call: 'public.admin_upsert_faculty(''{"code":"MXFAC","name":"Matrix test faculty","kind":"faculty"}''::jsonb, ''matrix check of the faculty save'')'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+  admin_list_legal_documents: # 06 §9.9: every version without its body; admin, MFA
+    call: 'public.admin_list_legal_documents()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_publish_legal_document: # 06 §10: publish one new version of a legal text; admin only, MFA, a reason
+    call: "public.admin_publish_legal_document('licences', 'licences@v900', 'Matrix test text', 'A fictitious text.', 'matrix check of the publish call')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
   # C07 part 2 (06 §9.7, §10, §5.6): the one write to campuses, drafted by Claude from 06 §10's row (admin only, MFA,
   # a reason, audited). The call creates a closed campus; what it validates, refuses and logs is proved by
   # supabase/tests/database/78-admin-upsert-campus.test.sql.
@@ -1761,6 +1808,7 @@ rpcs:
     rules:
       unknown_booking_or_neither_member_or_across_a_block: not_found
       no_change_or_for_a_passenger_one_before_their_seat_or_a_seat_no_longer_live: 'null'
+      a_passenger_reads_every_change_since_the_one_they_kept_merged_per_field_the_driver_the_last_alone: proven by 79-merged-trip-changes
   # B30 (05 M11 Reads, S0-86, S0-87): Home's read. The cells follow list_my_trips (B36), whose rows it reads: the
   # caller's own rows only, an active member. Proven by 38-home.test.sql.
   get_home: # the caller's first name, next occurrence within 7 days and what waits for them (05 M11)
@@ -2394,6 +2442,9 @@ private:
     - private.campus_diff_value(jsonb)
     - private.campus_point(jsonb)
     - private.campus_outline(jsonb)
+    - private.legal_document_json(legal_documents) # B45: the console list's row, no body
+    - private.legal_publish_diff(public.legal_documents)
+    - private.publish_legal_document(uuid, text, text, text, text, text) # B45: the publish, also for a migration
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:
     - private.rls_in_ride_context(uuid)
