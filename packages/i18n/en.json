@@ -1376,6 +1376,7 @@
   "trip.cancel.seat.loading": "Checking what this cancellation means…",
   "trip.cancel.seat.title": "Cancel your seat?",
   "trip.changes.arrival": "At {{campus}} by",
+  "trip.changes.back": "The trip is back to the times you agreed.",
   "trip.changes.cancelFree": "Cancel for free",
   "trip.changes.departure": "Departure",
   "trip.changes.keep": "Keep my seat",

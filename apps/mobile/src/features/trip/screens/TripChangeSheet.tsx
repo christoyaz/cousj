@@ -2,7 +2,8 @@
 // trip", then each change as the old value struck through → the new one (the departure, "At CST by"), the
 // passenger's own pickup as the new range alone (the server sends no old pickup), Keep my seat (filled) and Cancel
 // for free (outlined; the page opens M31, whose terms are the server's, 05 M32 Writes). Until the change is read
-// neither action runs; a failed read has Try again. The scrim, back and a swipe down close it, and change nothing.
+// neither action runs; a failed read has Try again. When the driver moved the trip and moved it back before it was
+// read, no field is left and one sentence says the trip is back to the agreed times. The scrim, back and a swipe down close it, and change nothing.
 // Fed by props: the page reads the change, sends "Keep my seat" and opens M31.
 import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
@@ -12,7 +13,7 @@ import { formatTime, formatTimeRange, formatWeekday, pickupRange } from '../../.
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, ModalSheet, StatusStrip } from '../../../ui';
 import type { AppIconName } from '@cousj/design-tokens/icons';
-import { changeRows, type MovedTime } from '../trip-change';
+import { changeRows, isBackToAgreed, type MovedTime } from '../trip-change';
 import type { ChangeQuery } from '../useTripChange';
 
 const REF = 'M32';
@@ -178,7 +179,9 @@ export function TripChangeSheet({
         rows.arrival === null &&
         rows.pickup === null ? (
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-            {t('trip.changes.other')}
+            {ready !== null && isBackToAgreed(ready)
+              ? t('trip.changes.back')
+              : t('trip.changes.other')}
           </AppText>
         ) : null}
         {error === undefined ? null : (
