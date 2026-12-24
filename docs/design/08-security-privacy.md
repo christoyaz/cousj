@@ -659,7 +659,7 @@ Realtime runs with **private channels only** ("allow public access" off) and RLS
 
 ### 6.9 Storage authorization (extra 1)
 - Bucket `avatars` (**private**; v1 has no car photos, so no `vehicle-photos` bucket, 01 §11 and 02 §7.3); no client `INSERT/UPDATE/DELETE` policy on `storage.objects`.
-- Uploads go through the Edge Function `media-upload` (JWT verified; a `multipart/form-data` body with one file part that has a filename, the only body form it accepts; JPEG only, the one format the app sends (05 M45), checked by magic bytes (amended Wed 7 Oct 2026, ADD-SEC-RECON: PNG dropped, one format everywhere, 01 §11); ≤ 2 MB; ≤ 2048 px; re-encoded to drop EXIF, GPS and other metadata; written with the service key to `<bucket>/<uid>/<uuid>.jpg`; the previous object deleted). ASVS 14.2.8.
+- Uploads go through the Edge Function `media-upload` (JWT verified; a `multipart/form-data` body with one file part that has a filename, the only body form it accepts; JPEG only, the one format the app sends (05 M45), checked by magic bytes (amended Wed 7 Oct 2026, ADD-SEC-RECON: PNG dropped, one format everywhere, 01 §11); ≤ 2 MB; ≤ 1024 px a side (review-log X1-8), baseline only; re-encoded to drop EXIF, GPS and other metadata; written with the service key to `<bucket>/<uid>/<uuid>.jpg`; the previous object deleted). ASVS 14.2.8.
 - Reads: the Edge Function `get-media-url` (02 §7.3) returns a signed URL valid 10 minutes, only to the owner or a member in a ride context with the owner.
 - Tests PT-STO-01..03: list the bucket, fetch another member's photo without a signed URL, upload a JPEG with GPS EXIF then download it and check that no GPS tag remains (exiftool).
 

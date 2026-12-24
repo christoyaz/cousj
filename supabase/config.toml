@@ -443,6 +443,11 @@ verify_jwt = false
 [functions.media-sweep]
 verify_jwt = false
 
+# media-upload (B58) takes the member's own token and hands it to PostgREST (public.begin_photo_upload) before the
+# picture is read, so PostgREST is the one check of it, as for trip-quote.
+[functions.media-upload]
+verify_jwt = false
+
 # trip-quote takes the member's own token and hands it to PostgREST for public.begin_trip_quote before any route
 # or service call, so PostgREST is the one check, with the stack's own signing keys (01 §4 row 3, §6.2: ES256 on
 # the self-hosted stack); before that call the function only reads the request (03 §4.3; B15).

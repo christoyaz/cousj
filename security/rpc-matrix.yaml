@@ -2237,13 +2237,16 @@ rpcs:
       anon: '42501'
       svc: '42501'
     others: account_inactive
-  svc.avatar_upload_begin: # media-upload's first call; refused while features.vehicles is off, as seeded
-    call: 'svc.avatar_upload_begin(:U-ACC)'
+  public.begin_photo_upload: # media-upload's first call, with the member's token; off, as seeded
+    call: 'public.begin_photo_upload()'
     allow: []
     deny:
       anon: '42501'
-      svc: invalid_input
-    others: '42501'
+      svc: '42501'
+      U-SUS: account_inactive
+      U-NEW: account_inactive
+      U-BAN: account_inactive
+    others: invalid_input
   svc.set_avatar:
     call: "svc.set_avatar(:U-ACC, 'x')"
     allow: []

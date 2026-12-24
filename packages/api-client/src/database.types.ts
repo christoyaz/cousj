@@ -2384,6 +2384,7 @@ export type Database = {
         Returns: Json;
       };
       begin_invite_quote_for_request: { Args: { p_request_id: string }; Returns: Json };
+      begin_photo_upload: { Args: Record<PropertyKey, never>; Returns: string };
       begin_trip_quote: {
         Args: {
           p_campus_id: string;

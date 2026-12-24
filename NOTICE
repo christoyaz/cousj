@@ -26,6 +26,9 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   (design 07 §6.3). The licence notices are in `tools/map-style/LICENSES.txt`; the
   app will show them on its open-source licences page (M66b, B26; 07 §6.1 (4)). The map's tiles are in the
   OpenMapTiles schema (© OpenMapTiles, © OpenStreetMap contributors).
+- JPEG codec (B58): `supabase/functions/_shared/vendor/jpeg-js/`, jpeg-js 0.4.4 (ADR 0031), BSD 3-Clause,
+  Copyright (c) 2014, Eugene Ware; its encoder is Copyright (c) 2008, Adobe Systems Incorporated (BSD), and its
+  decoder Copyright 2011 notmasteryet (Apache License 2.0). Each file keeps its notice; the folder holds LICENSE.
 In the repository only, not shipped in the app: the vendored AI-assistant skills in `.claude/skills`
 (B04d): `expo-router`, Copyright (c) 2025-present 650 Industries, Inc. (aka Expo), MIT; `react-native-testing`,
 Copyright (c) 2018 Callstack and Rally Health, MIT. Each folder holds its LICENSE file.

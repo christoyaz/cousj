@@ -41,23 +41,28 @@ revoke all on function private.profiles_queue_photo() from public, anon, authent
 create trigger profiles_queue_photo after update of avatar_path or delete on public.profiles
   for each row execute function private.profiles_queue_photo();
 
--- X1-8: media-upload asks before it reads the picture: the extra is on, the member active, the day's limit not met.
-create function svc.avatar_upload_begin(p_uid uuid) returns void
+-- X1-8: media-upload asks with the member's own token before it reads the picture, so PostgREST checks the token:
+-- the extra is on, the member active, the day's limit not met. Returns the member's id, the folder of the photo.
+create function public.begin_photo_upload() returns uuid
 language plpgsql volatile security definer set search_path = ''
 as $$
+declare
+  v_uid constant uuid := (select auth.uid());
 begin
-  perform private.assert_active_member(p_uid);
+  perform private.assert_active_member(v_uid);
   perform private.assert_vehicles_on();
-  perform private.rl_hit('media_upload', p_uid::text,
+  perform private.rl_hit('media_upload', v_uid::text,
     (private.setting('limits.uploads_per_day') #>> '{}')::integer, interval '1 day');
+  return v_uid;
 end;
 $$;
-revoke all on function svc.avatar_upload_begin(uuid) from public, anon, authenticated;
-grant execute on function svc.avatar_upload_begin(uuid) to service_role;
+revoke all on function public.begin_photo_upload() from public, anon, service_role;
+grant execute on function public.begin_photo_upload() to authenticated;
+comment on function public.begin_photo_upload() is 'B58, review-log X1-8: may the caller upload a photo now; its folder.';
 
 -- X1-8: the stored object becomes the member's photo: only a JPEG name in the member's own folder. The member is
 -- checked again, since the upload took time; a refusal leaves an object that the nightly sweep removes.
-create function svc.set_avatar(p_uid uuid, p_path text) returns void
+create function svc.set_avatar(p_uid uuid, p_path text) returns boolean
 language plpgsql volatile security definer set search_path = ''
 as $$
 begin
@@ -68,6 +73,7 @@ begin
     perform private.invalid_input('path', 'format');
   end if;
   update public.profiles as p set avatar_path = p_path where p.id = p_uid;
+  return true;
 end;
 $$;
 revoke all on function svc.set_avatar(uuid, text) from public, anon, authenticated;
