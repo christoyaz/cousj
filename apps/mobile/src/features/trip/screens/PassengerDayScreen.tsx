@@ -31,12 +31,12 @@ import {
   TripCard,
 } from '../../../ui';
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
-import { useAnnounce } from '../../../ui/useAnnounce';
 import { quickReplyKey, quickReplySet } from '../../chat';
 import { OfflineNotice } from '../../connection';
 import type { LiveCarView } from '../../live/live-car';
 import { passengerDay } from '../trip-day-passenger';
 import { useAnnounceChange } from '../useAnnounceChange';
+import { useSayLine } from '../useSayLine';
 import type { PassengerDayActions } from '../usePassengerDayActions';
 import type { PickupCodeView } from '../usePickupCode';
 import { PickupCodeCard } from './PickupCodeCard';
@@ -192,7 +192,8 @@ export function PassengerDayScreen({
   // not while the line counts seconds up: a reader would say it again and again
   const sayLine = liveLine.kind !== 'stale' && announce;
   // iOS has no live region, so the line is announced there
-  useAnnounce(day.status === 'live' && sayLine && focused ? lineText : null);
+  const sayNow = day.status === 'live' && liveLine.kind !== 'stale' && focused;
+  useSayLine(sayNow ? lineText : null, lateMs, ANNOUNCE_CHANGE_MS);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>

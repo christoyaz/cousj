@@ -73,7 +73,7 @@ function PassengerDayRoute({
           actions={actions}
           pickupCode={pickupCode}
           car={car}
-          focused={focused && !(up && !wrapUp.closed)}
+          focused={focused}
           onBack={() => router.back()}
           onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
           onMessage={(conversationId) =>
