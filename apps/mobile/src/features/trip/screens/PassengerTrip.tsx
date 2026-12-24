@@ -14,7 +14,7 @@ import type {
   SearchTrip,
 } from '@cousj/api-client';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +24,14 @@ import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '..
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
 import { useChats } from '../../chat';
-import { forgetProspect, prospectTrip, type Prospect } from '../../find';
+import {
+  forgetProspect,
+  heldProspect,
+  holdProspect,
+  releaseProspect,
+  prospectTrip,
+  type Prospect,
+} from '../../find';
 import { PersonCardScreen, usePersonCard } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
 import { changeRows } from '../trip-change';
@@ -336,26 +343,22 @@ export function PassengerTrip({
   const [askedChanges, setAskedChanges] = useState(false);
   const [keepError, setKeepError] = useState<ErrorText | null>(null);
 
-  const prospect = page === null ? prospectTrip(tripId) : null;
+  // A request sent here has its row set aside; only this page draws from it, and only until a read answers.
+  if (page !== null && sent !== null) setSent(null);
+  const prospect =
+    page !== null ? null : (prospectTrip(tripId) ?? (sent === null ? null : heldProspect(tripId)));
   const unnamedArea = t('trip.stops.area.unnamed');
   // With a seat, the search row is over: once the seat is gone the trip is unavailable, not offered again.
   const seated = page?.relation === 'passenger';
   useEffect(() => {
     if (seated) forgetProspect(tripId);
   }, [seated, tripId]);
-  // With a request seen or sent here, the search row goes too once the page is left (a cancel or removal notice must
-  // not offer it again); a withdrawal on this page keeps it, so the member can ask again.
+  // With a request seen or sent here the row is set aside: if the request disappears (a cancel, a removal), no page
+  // offers "Request a seat" again. A withdrawal on this page puts it back.
   const requesting = page?.relation === 'requester' || sent !== null;
-  const stale = useRef(false);
   useEffect(() => {
-    if (requesting) stale.current = true;
-  }, [requesting]);
-  useEffect(
-    () => () => {
-      if (stale.current) forgetProspect(tripId);
-    },
-    [tripId],
-  );
+    if (requesting) holdProspect(tripId);
+  }, [requesting, tripId]);
   const shown =
     page !== null
       ? fromPage(page, unnamedArea)
@@ -512,7 +515,7 @@ export function PassengerTrip({
     void withdrawRequest.withdraw(requestId).then((result) => {
       if (result === null) return;
       if (result.ok) {
-        stale.current = false;
+        releaseProspect(tripId);
         setSent(null);
         onChanged();
         return;
