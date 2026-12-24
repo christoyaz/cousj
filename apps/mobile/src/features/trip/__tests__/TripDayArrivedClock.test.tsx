@@ -8,6 +8,8 @@ import type { TripDayActions } from '../useTripDayActions';
 import { useNow } from '../useNow';
 
 jest.mock('../../../map', () => ({ RouteMap: () => null }));
+// The screen asks for the contest window with the day (useContestWindow's own tests cover the read).
+jest.mock('../useContestWindow', () => ({ useContestWindow: () => 1440 }));
 
 const START = new Date('2026-12-18T17:00:00+02:00');
 const at = (secondsFromStart: number) =>

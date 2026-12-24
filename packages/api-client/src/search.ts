@@ -60,6 +60,11 @@ export interface RecentCampusesClient {
   rpc(name: 'get_my_recent_campuses'): { abortSignal(signal: AbortSignal): Pending };
 }
 
+/** The part of a client getSearchTimeWindow uses. */
+export interface SearchTimeWindowClient {
+  rpc(name: 'get_search_time_window'): { abortSignal(signal: AbortSignal): Pending };
+}
+
 /**
  * How long the function may take before the search reads the RPC instead. The app's own limit for a whole search is
  * 10 s (find/search-queries.ts), so this leaves the RPC about 3 s; the function's own calls (search 2 s, refine 4.5 s
@@ -216,5 +221,15 @@ export async function getMyRecentCampuses(
     await client.rpc('get_my_recent_campuses').abortSignal(signal),
     signal,
     parseRecentCampuses,
+  );
+}
+
+/** The minutes each side of the asked time that a search covers (04 §2.5): a whole number of at least 1. */
+export async function getSearchTimeWindow(
+  client: SearchTimeWindowClient,
+  signal: AbortSignal,
+): Promise<RpcResult<number>> {
+  return settle(await client.rpc('get_search_time_window').abortSignal(signal), signal, (data) =>
+    typeof data === 'number' && Number.isInteger(data) && data >= 1 ? data : null,
   );
 }
