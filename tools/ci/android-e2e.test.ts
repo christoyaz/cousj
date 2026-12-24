@@ -20,7 +20,16 @@ const text = readFileSync(join(repoRoot, '.github/workflows/android-e2e.yml'), '
 const workflow = parse(text) as {
   on: Record<string, { inputs?: Record<string, { default?: string }> } | null>;
   permissions: Record<string, string>;
-  jobs: Record<string, { steps: Step[]; 'timeout-minutes': number; environment?: string }>;
+  jobs: Record<
+    string,
+    {
+      steps: Step[];
+      'timeout-minutes': number;
+      environment?: string;
+      env?: Record<string, string>;
+      strategy?: { 'fail-fast': boolean; matrix: { part: number[] } };
+    }
+  >;
 };
 const job = workflow.jobs['run'];
 const steps = job?.steps ?? [];
@@ -64,10 +73,22 @@ describe('the run', () => {
       'pnpm demo:reset --target local',
       'pnpm mobile:dev',
       'adb install',
-      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --out out',
+      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --out out',
     ].map((part) => scripts.indexOf(part));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('runs as two parts side by side, each to its end, with its own files', () => {
+    expect(job?.strategy).toEqual({ 'fail-fast': false, matrix: { part: [1, 2] } });
+    expect(job?.env?.['PART']).toBe('${{ matrix.part }}');
+    const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
+    expect(upload?.with?.['name']).toBe('android-e2e-${{ matrix.part }}');
+  });
+
+  it("hides the dev client's floating button in this build only", () => {
+    const build = steps.find((s) => s.run?.includes('assembleDebug'));
+    expect(build?.env?.['COUSJ_E2E_BUILD']).toBe('1');
   });
 
   it('names the AVD folder, gives up on a dead emulator, and warms the bundle before the flows', () => {

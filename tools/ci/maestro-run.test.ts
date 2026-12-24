@@ -11,6 +11,7 @@ import {
   flowEnv,
   parseArgs,
   parseQuarantine,
+  partFlows,
   readFlows,
   recordScript,
   runSuite,
@@ -275,5 +276,44 @@ describe('a run', () => {
     expect(() =>
       runSuite({ flows: SUITE, suite: 'nothing', retry: 0, quarantine: [], attempt: () => true }),
     ).toThrow(/no flow/);
+  });
+});
+
+describe('the two parts of a run, side by side (B21)', () => {
+  const real = readFlows(join(repoRoot, 'e2e/maestro'));
+  const core = real.filter((f) => f.tags.includes('core'));
+  const part = (n: number) => partFlows(core, { number: n, of: 2 }).map((f) => f.file);
+  const first = ['trips/edit-notifies-free-cancel.yaml', 'trips/late-passenger-cancel.yaml'];
+
+  it('runs every core flow exactly once across the two parts', () => {
+    const both = [...part(1), ...part(2)];
+    expect(both.sort()).toEqual(core.map((f) => f.file).sort());
+    expect(new Set(both).size).toBe(both.length);
+    expect(Math.abs(part(1).length - part(2).length)).toBeLessThanOrEqual(1);
+  });
+
+  it('starts each part with one of the two flows the last run never reached', () => {
+    expect([part(1)[0], part(2)[0]]).toEqual(first);
+  });
+
+  it('names the part on the command line, and runs all without it', () => {
+    expect(parseArgs(['--suite', 'core', '--part', '2/2']).part).toEqual({ number: 2, of: 2 });
+    expect(parseArgs(['--suite', 'core']).part).toBeUndefined();
+    for (const bad of ['0/2', '3/2', '1', '1/0', 'a/2'])
+      expect(() => parseArgs(['--suite', 'core', '--part', bad])).toThrow(/maestro-run/);
+  });
+
+  it('runs only the flows of its part', () => {
+    const flows = ['a.yaml', 'b.yaml', 'c.yaml'].map((file) => ({ file, tags: ['core'] }));
+    const ran: string[] = [];
+    runSuite({
+      flows,
+      suite: 'core',
+      retry: 0,
+      quarantine: [],
+      part: { number: 2, of: 2 },
+      attempt: (file) => ran.push(file) > 0,
+    });
+    expect(ran).toEqual(['b.yaml']);
   });
 });
