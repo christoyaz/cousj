@@ -27,7 +27,9 @@ import {
   type StyleProp,
   type TextStyle,
   Keyboard,
+  Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TextInput, TouchableRipple } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
@@ -104,6 +106,9 @@ export function CampusPicker({
         .slice(0, RECENT_CAMPUSES_MAX);
   const searchLabel = t('find.campus.search.placeholder');
   const [keyboard, setKeyboard] = useState(0);
+  // Android reports the keyboard's height without the navigation bar under it.
+  const { bottom } = useSafeAreaInsets();
+  const room = keyboard === 0 || Platform.OS !== 'android' ? keyboard : keyboard + bottom;
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', (event) =>
       setKeyboard(event.endCoordinates.height),
@@ -169,7 +174,7 @@ export function CampusPicker({
 
   return (
     // Room to scroll the last rows above the keyboard: an edge-to-edge window does not resize (B06).
-    <View testID={testID} style={{ paddingBottom: keyboard }}>
+    <View testID={testID} style={{ paddingBottom: room }}>
       <View style={{ paddingHorizontal: theme.space['4'], paddingTop: theme.space['2'] }}>
         <TextInput
           mode="outlined"
