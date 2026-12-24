@@ -68,7 +68,7 @@ select private.audit(null, 'role.bootstrap', 'user', p.user_id::text, '{"role": 
 from tests.personas as p where p.code = 'ADM';
 
 -- One row in every other table, so that a check that no persona reads a table is never vacuous. The fixture owns
--- the faculty list: the reference seed's rows (B23 part b2) go first, inside this test's transaction, so a check of
+-- the faculty list: the reference rows (B23's migration) go first, inside this test's transaction, so a check of
 -- list_faculties reads the fixture's rows only. No profile names a seeded faculty here.
 delete from public.faculties;
 insert into public.faculties (code, name, kind, sort) values ('FXT', 'Faculty of Fixtures', 'faculty', 1);

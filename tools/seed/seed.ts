@@ -59,7 +59,7 @@ interface DemoData {
   roles: Record<string, ('admin' | 'moderator')[]>;
   drivers: string[];
   homeCampus: Record<string, string>;
-  /** The faculty code (supabase/seed.sql) of each onboarded member; a PSG member may have none (02 §14.3). */
+  /** The faculty code (the B23 faculty migration) of each onboarded member; a PSG member may have none (02 §14.3). */
   faculty: Record<string, string>;
   blocks: [string, string][];
   campuses: Record<string, Point>;

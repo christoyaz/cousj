@@ -5,8 +5,9 @@
 --
 -- DQ-5's suggestion (the public list plus PSG services, until USJ gives its official codes). The codes and campuses
 -- are those of docs/design/campuses.json (`faculties_hosted`; tools/checks/faculty-seed.test.ts holds them to it),
--- each at the campus that hosts it first; the English names are provisional renderings of the official French ones.
--- Left out until they are confirmed: ESAR / ESAB, FdLT, ESTS, IGE, ESMOD and CPM. A PSG service names no campus
+-- each at the campus that hosts it first (FdLT's code in capitals, as the table requires); the English names are
+-- provisional renderings of the catalogue's French ones. Every teaching unit listed is here, so that no member has
+-- to choose a wrong one; the doctoral school and the centres are not teaching units. A PSG service names no campus
 -- (02 §14.3). No person and no demo data.
 insert into public.faculties (code, name, kind, campus_id, sort)
 select v.code, v.name, v.kind::public.faculty_kind, c.id, v.sort
@@ -23,27 +24,33 @@ from (values
   ('FGM', 'Faculty of Business and Management (USJ Business School)', 'faculty', 'CFDSS', 10),
   ('ISP', 'Institute of Political Science', 'institute', 'CFDSS', 11),
   ('ISEB', 'Higher Institute of Banking Studies', 'institute', 'CFDSS', 12),
-  ('FIA', 'Faculty of Engineering and Architecture', 'faculty', 'CST', 13),
-  ('FS', 'Faculty of Sciences', 'faculty', 'CST', 14),
-  ('ESIB', 'Beirut School of Engineering', 'school', 'CST', 15),
-  ('INCI', 'National Institute of Communication and Information', 'institute', 'CST', 16),
-  ('FLSH', 'Faculty of Arts and Human Sciences', 'faculty', 'CSH', 17),
-  ('FSEDU', 'Faculty of Educational Sciences', 'faculty', 'CSH', 18),
-  ('FSR', 'Faculty of Religious Sciences', 'faculty', 'CSH', 19),
-  ('ETIB', 'School of Translators and Interpreters of Beirut', 'school', 'CSH', 20),
-  ('ILO', 'Institute of Oriental Letters', 'institute', 'CSH', 21),
-  ('IESAV', 'Institute of Audiovisual and Film Studies', 'institute', 'CSH', 22),
-  ('ILE', 'Lebanese Institute of Educators', 'institute', 'CSH', 23),
-  ('ISSR', 'Higher Institute of Religious Sciences', 'institute', 'CSH', 24),
-  ('IEIC', 'Institute of Islamic-Christian Studies', 'institute', 'CSH', 25),
-  ('FSE', 'Faculty of Economics', 'faculty', 'CIS', 26),
-  ('ISO', 'Higher Institute of Speech Therapy', 'institute', 'CIS', 27),
-  ('IPM', 'Institute of Psychomotor Therapy', 'institute', 'CIS', 28),
-  ('IET', 'Institute of Occupational Therapy', 'institute', 'CIS', 29),
-  ('ESIA', 'School of Food Industry Engineering', 'school', 'CZB-TAA', 30),
-  ('ESIAM', 'School of Mediterranean Agricultural Engineering', 'school', 'CZB-TAA', 31),
-  ('STI', 'IT Services', 'service', null, 32),
-  ('FACILITIES', 'Facilities', 'service', null, 33)
+  ('IGE', 'Institute of Business Management', 'institute', 'CFDSS', 13),
+  ('ESMOD', 'ESMOD Fashion School', 'school', 'CFDSS', 14),
+  ('CPM', 'Professional Mediation Centre', 'institute', 'CFDSS', 15),
+  ('FIA', 'Faculty of Engineering and Architecture', 'faculty', 'CST', 16),
+  ('FS', 'Faculty of Sciences', 'faculty', 'CST', 17),
+  ('ESIB', 'Beirut School of Engineering', 'school', 'CST', 18),
+  ('INCI', 'National Institute of Telecommunications and Computer Science', 'institute', 'CST', 19),
+  ('ESAR', 'Beirut School of Architecture', 'school', 'CST', 20),
+  ('FLSH', 'Faculty of Arts and Human Sciences', 'faculty', 'CSH', 21),
+  ('FSEDU', 'Faculty of Educational Sciences', 'faculty', 'CSH', 22),
+  ('FSR', 'Faculty of Religious Sciences', 'faculty', 'CSH', 23),
+  ('ETIB', 'School of Translators and Interpreters of Beirut', 'school', 'CSH', 24),
+  ('ILO', 'Institute of Oriental Letters', 'institute', 'CSH', 25),
+  ('ESTS', 'School of Social Work', 'school', 'CSH', 26),
+  ('FDLT', 'Faculty of Languages and Translation', 'faculty', 'CSH', 27),
+  ('IESAV', 'Institute of Scenic, Audiovisual and Film Studies', 'institute', 'CSH', 28),
+  ('ILE', 'Lebanese Institute of Educators', 'institute', 'CSH', 29),
+  ('ISSR', 'Higher Institute of Religious Sciences', 'institute', 'CSH', 30),
+  ('IEIC', 'Institute of Islamic-Christian Studies', 'institute', 'CSH', 31),
+  ('FSE', 'Faculty of Economics', 'faculty', 'CIS', 32),
+  ('ISO', 'Higher Institute of Speech Therapy', 'institute', 'CIS', 33),
+  ('IPM', 'Institute of Psychomotor Therapy', 'institute', 'CIS', 34),
+  ('IET', 'Institute of Occupational Therapy', 'institute', 'CIS', 35),
+  ('ESIA', 'School of Food Industry Engineering', 'school', 'CZB-TAA', 36),
+  ('ESIAM', 'School of Mediterranean Agricultural Engineering', 'school', 'CZB-TAA', 37),
+  ('STI', 'IT Services', 'service', null, 38),
+  ('FACILITIES', 'Facilities', 'service', null, 39)
 ) as v (code, name, kind, campus, sort)
 left join public.campuses as c on c.code = v.campus
 on conflict (code) do nothing;
