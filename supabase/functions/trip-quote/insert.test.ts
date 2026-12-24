@@ -208,7 +208,7 @@ Deno.test(
     assert.deepEqual((s.route_line as { coordinates: unknown }).coordinates, [PT.O, PT.P, PT.C]);
     for (const k of ['base_distance_m', 'base_duration_s'])
       assert.equal(k in s, false, `${k} is publish's`);
-    assert.deepEqual(osrm.calls.sort(), ['nearest P', 'route O;P;C', 'route P;C']);
+    assert.deepEqual(osrm.calls.sort(), ['nearest P', 'route O;C', 'route O;P;C', 'route P;C']);
     assert.deepEqual(q.view, {
       route_version: 1,
       detour_s: 0,
