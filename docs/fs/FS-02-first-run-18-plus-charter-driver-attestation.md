@@ -20,7 +20,7 @@
 <!-- hand:preconditions -->
 
 - A signed-in account that is not being deleted (FS-01).
-- A charter and a privacy notice are published in `legal_documents`. The migrations publish none: only the local placeholders (`supabase/seed/local-placeholders.sql`) do. On a host without them no member can finish first run, and no RPC publishes a text.
+- A charter and a privacy notice are published in `legal_documents`. A migration (`20261223137000_b45_demo_legal_texts.sql`) publishes demo drafts only on a database whose `app.env` was already `staging` or `local` when it ran, so a new database gets none; the normal local stack gets only a placeholder live-location notice (`supabase/seed/local-placeholders.sql`). Without the texts no member can finish first run, and the first ones cannot go through `admin_publish_legal_document` (it needs an onboarded admin): they need a forward migration.
 
 <!-- /hand:preconditions -->
 
@@ -61,7 +61,7 @@ Alternative flows: a newer published charter or privacy notice is listed by `get
 | --- | --- | --- |
 | `limits.consents_per_day` | 20 | grants recorded by `record_consent` per member per Beirut day; it does not count `accept_legal_document` (`database/14-first-run.test.sql`) |
 
-Faculty is optional; no faculty or role is needed to use the app. (`database/14-first-run.test.sql`)
+The app requires a faculty: the "About you" page is not finished without one and Edit profile offers no "None". The server still accepts none: the first run finishes without a faculty, and `update_my_profile` can clear it. No role is needed to use the app. (`onboarding/__tests__/AboutYouRoute.test.tsx`, `profile/__tests__/EditProfileFaculty.test.tsx`, `database/14-first-run.test.sql`, `database/32-profile.test.sql`)
 
 <!-- /hand:rules -->
 

@@ -64,7 +64,7 @@ export function toRequestsState(
   for (const row of boxes.toAnswer) {
     if (row.otherMember !== null) {
       toAnswer.push({
-        kind: 'request',
+        kind: row.kind,
         id: row.id,
         otherMember: member(row.otherMember),
         trip: tripRef(row),
@@ -77,7 +77,7 @@ export function toRequestsState(
   for (const row of boxes.sent) {
     if (row.otherMember !== null) {
       sent.push({
-        kind: 'request',
+        kind: row.kind,
         id: row.id,
         otherMember: member(row.otherMember),
         trip: tripRef(row),

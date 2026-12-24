@@ -34,12 +34,15 @@ import {
   NoteField,
   SeatStepper,
   SEATS_MIN,
+  StatusStrip,
   TimeField,
 } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { useEditQuote, useUpdateTrip, type EditPatch } from '../trip-writes';
 import { useTrip } from '../useTrip';
 
+/** S-STALE's words promise the latest version: not said while the page could not be read again. */
+const CONFLICT = 'errors.version_conflict';
 const REF = 'M30';
 
 interface Form {
@@ -172,7 +175,7 @@ export function EditTripRoute() {
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
-  const { query, refetch } = useTrip(tripId);
+  const { query, refetch, stale: unread } = useTrip(tripId, { keepOnFailure: true });
   const save = useUpdateTrip();
   const editQuote = useEditQuote();
   const [form, setForm] = useState<Form | null>(null);
@@ -312,7 +315,7 @@ export function EditTripRoute() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={{ flex: 1, backgroundColor: theme.colors.surface }}
       testID="trip.edit"
     >
@@ -326,6 +329,15 @@ export function EditTripRoute() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: tokens.layout.gutter, gap: theme.space['3'] }}
         >
+          {unread ? (
+            <StatusStrip
+              kind="error"
+              text={t('states.refreshFailed')}
+              onPress={refetch}
+              action="retry"
+              testID="trip.edit.stale"
+            />
+          ) : null}
           <TimeField
             label={t('trip.edit.leaveAt')}
             value={shown.leaveAt}
@@ -430,12 +442,14 @@ export function EditTripRoute() {
           bottom,
         }}
       >
-        <AppSnackbar
-          visible={notice !== null}
-          message={notice === null ? '' : t(notice.key, notice.params)}
-          onDismiss={() => setNotice(null)}
-          testID="trip.edit.refusal"
-        />
+        {unread && notice?.key === CONFLICT ? null : (
+          <AppSnackbar
+            visible={notice !== null}
+            message={notice === null ? '' : t(notice.key, notice.params)}
+            onDismiss={() => setNotice(null)}
+            testID="trip.edit.refusal"
+          />
+        )}
       </View>
     </KeyboardAvoidingView>
   );

@@ -43,7 +43,7 @@ _Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a 
 
 ## (c) A lost authenticator
 
-There is no self-service reset, and the runbook **RB-MFA-RESET is not written yet**. The plan: STI deletes the person's factor with database access, records `mfa.reset` with the ticket number as the reason, and the person enrols again. One gap today: `mfa.reset` is not in the audit log's list of actions, so the normal audit function would refuse it.
+There is no self-service reset, and the runbook **RB-MFA-RESET is not written yet**. The plan: STI deletes the person's factor and the person's sessions with database access, records `mfa.reset` with the ticket number as the reason, and the person enrols again. One gap today: `mfa.reset` is not in the audit log's list of actions, so the normal audit function would refuse it.
 
 ## (d) Settings and flags
 
