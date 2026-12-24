@@ -27,6 +27,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
+import { useTopOffset } from './RibbonFrame';
 import { hiddenFromAccessibility } from './state';
 
 export type SheetIndex = 0 | 1 | 2;
@@ -121,7 +122,8 @@ export function AppBottomSheet({
 }: AppBottomSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { height: screen } = useWindowDimensions();
+  const { height: window } = useWindowDimensions();
+  const screen = window - useTopOffset(); // the ribbon's head is above the sheet's page
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
   const [index, setIndex] = useState<SheetIndex>(initialIndex);

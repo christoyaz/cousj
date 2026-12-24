@@ -8,7 +8,8 @@ import { RibbonFrame, useTopOffset } from './RibbonFrame';
 function Page() {
   const { top } = useSafeAreaInsets();
   const offset = useTopOffset();
-  return <Text testID="page">{`${String(top)}/${String(offset)}`}</Text>;
+  const seen = [top, offset].join('/');
+  return <Text testID="page">{seen}</Text>;
 }
 
 describe('RibbonFrame', () => {
