@@ -28,7 +28,10 @@ it('reads again on the next focus after a failed first read', async () => {
   mockRpc.mockReturnValueOnce(DOWN).mockReturnValue(OFF);
   const { result } = await renderHook(() => useRatingSummary());
   await waitFor(() => expect(result.current.query.status).toBe('error'));
-  await act(async () => mockFocus());
+  await act(() => {
+    mockFocus();
+    return Promise.resolve();
+  });
   await waitFor(() => expect(result.current.query.status).toBe('ready'));
 });
 
@@ -36,7 +39,10 @@ it('keeps the last answer when a re-read fails', async () => {
   mockRpc.mockReturnValueOnce(OFF).mockReturnValue(DOWN);
   const { result } = await renderHook(() => useRatingSummary());
   await waitFor(() => expect(result.current.query.status).toBe('ready'));
-  await act(async () => mockFocus());
+  await act(() => {
+    mockFocus();
+    return Promise.resolve();
+  });
   await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(2));
   expect(result.current.query.status).toBe('ready');
 });
