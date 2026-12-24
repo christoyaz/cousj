@@ -35,16 +35,32 @@ export function outsiderVerdict(answers: Answers): string[] {
   return faults;
 }
 
-/** The login page GoTrue sent us to, if it is our identity provider: a password is typed nowhere else. */
-export function loginPageFor(target: Target, location: string): string {
-  const url = URL.canParse(location) ? new URL(location) : undefined;
-  const ours =
+/** 127.0.0.1, localhost, or the stack's sslip.io name of a loopback or private address (01 §5.2.3). */
+function localHost(hostname: string): boolean {
+  if (hostname === '127.0.0.1' || hostname === 'localhost') return true;
+  const address = /(?:^|\.)((?:\d{1,3}\.){3}\d{1,3})\.sslip\.io$/.exec(hostname)?.[1] ?? '';
+  return /^(?:127|10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\./.test(address);
+}
+
+function ours(target: Target, value: string, stagingHost: string): string {
+  const url = URL.canParse(value) ? new URL(value) : undefined;
+  const ok =
     url !== undefined &&
     (target.local
-      ? ['127.0.0.1', 'localhost'].includes(url.hostname) || url.hostname.endsWith('.sslip.io')
-      : url.protocol === 'https:' && url.host === STAGING_IDP);
-  if (!ours) throw new Error('refusing: the login page is not our identity provider');
-  return location;
+      ? ['http:', 'https:'].includes(url.protocol) && localHost(url.hostname)
+      : url.protocol === 'https:' && url.host === stagingHost);
+  if (!ok) throw new Error('refusing: the sign-in leaves our own hosts');
+  return value;
+}
+
+/** The login page GoTrue sent us to, if it is our identity provider: a password is typed nowhere else. */
+export function loginPageFor(target: Target, location: string): string {
+  return ours(target, location, STAGING_IDP);
+}
+
+/** Keycloak's way back, if it is our API: the code is carried nowhere else. */
+export function callbackFor(target: Target, location: string): string {
+  return ours(target, location, new URL(target.api).host);
 }
 
 // From here: live sign-ins and joins; realtime-outsider.int.test.ts runs them against the local stack.
@@ -62,6 +78,9 @@ export async function signIn(target: Target, key: string, username: string) {
     code_challenge_method: 's256',
   });
   const start = await get(`${target.api}/auth/v1/authorize?${query.toString()}`);
+  if (start.status === 429) {
+    throw new Error(`${username}: rate limited at the edge, wait a minute and run again`);
+  }
   const page = await get(loginPageFor(target, start.headers.get('location') ?? ''));
   const cookie = page.headers
     .getSetCookie()
@@ -77,15 +96,12 @@ export async function signIn(target: Target, key: string, username: string) {
     body: new URLSearchParams({ username, password: PERSONA_PASSWORD, credentialId: '' }),
   });
   // Keycloak sends the browser back to GoTrue on the API, which redirects to the app with the code.
-  const callback = login.headers.get('location') ?? '';
-  if (!callback.startsWith(`${target.api}/`) && !target.local) {
-    throw new Error(`${username}: the sign-in did not come back to the API`);
-  }
-  const back = await get(callback);
+  const back = await get(callbackFor(target, login.headers.get('location') ?? ''));
   const code = new URL(back.headers.get('location') ?? '').searchParams.get('code');
   if (code === null) throw new Error(`${username}: no code in the redirect`);
   const token = await fetch(`${target.api}/auth/v1/token?grant_type=pkce`, {
     method: 'POST',
+    redirect: 'manual',
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { apikey: key, 'content-type': 'application/json' },
     body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
