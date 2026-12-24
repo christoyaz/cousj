@@ -16,6 +16,7 @@ import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap, ReadFailure } from '../../api/read-failure';
 import { AuditTrail } from '../../components/AuditTrail';
+import { Button } from '../../components/ui/Button';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -62,6 +63,7 @@ export function ReportDetailPage() {
     enabled: valid,
     // Each read writes a report.view audit row (06 §9.3): coming back to the tab is not a new view.
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: async ({ signal }) => unwrap(await adminGetReport(client, id, signal)),
   });
 
@@ -89,7 +91,18 @@ export function ReportDetailPage() {
   return (
     <div className="grid gap-4">
       {back}
-      {query.isError ? <ErrorMessage code={code} reference={reference} /> : null}
+      {query.isError ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <ErrorMessage code={code} reference={reference} />
+          <Button
+            variant="outline"
+            onClick={() => void query.refetch()}
+            disabled={query.isFetching}
+          >
+            {t('console.table.retry')}
+          </Button>
+        </div>
+      ) : null}
       <Detail key={query.data.id} d={query.data} now={now} />
     </div>
   );

@@ -46,13 +46,13 @@ function useRefresh(reportId: string) {
   return async () => {
     // The Audit trail (['report', id, 'audit']) is re-read too, but nothing waits for it: a slow trail must not hold a button.
     void queryClient.invalidateQueries({ queryKey: ['report', reportId, 'audit'] });
+    // The member's pages list this report: marked stale, so their next visit reads again (no audited read here).
+    for (const key of ['user', 'sanction'])
+      void queryClient.invalidateQueries({ queryKey: [key], refetchType: 'none' });
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['report', reportId], exact: true }),
       queryClient.invalidateQueries({ queryKey: ['reports'] }),
     ]);
-    // The member's pages list this report: marked stale, so their next visit reads again (no audited read here).
-    for (const key of ['user', 'sanction'])
-      void queryClient.invalidateQueries({ queryKey: [key], refetchType: 'none' });
   };
 }
 

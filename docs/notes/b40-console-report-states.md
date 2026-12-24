@@ -11,3 +11,9 @@
 | Date            | Step | What was done                                                                      |
 | --------------- | ---- | ---------------------------------------------------------------------------------- |
 | Thu 24 Dec 2026 | B40  | Claude Sonnet: fixed the console report page faults the checks found, tests first. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                             | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Thu 24 Dec 2026 | B40 | Decided by Claude: the report page no longer re-reads by itself on tab focus or reconnect (each read is audited); it offers Retry, and its two columns start at 48rem of page width. | 06 §9.3          |

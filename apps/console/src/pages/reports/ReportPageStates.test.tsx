@@ -1,7 +1,7 @@
 // The report page after its first read (design 06 §8, §9.3; 07 5.11; WCAG 1.4.4, 2.4.3): a failed re-read is said,
 // a refocus does not repeat the audited read, a decision keeps keyboard focus on the page and is seen by the member
 // page, a reopened report offers the step again, and the decide column never lies over the report.
-import { focusManager, type QueryClient } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Link } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import { ReportDetailPage } from './ReportDetailPage';
 import { asStaff, fakeClient, ok, refused, renderPage, type Answer, type Call } from './testing';
 
 const t = (key: string, options?: Record<string, unknown>) => consoleI18n.t(key, options);
+const MEMBER_LINK = 'to member';
 const RID = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const ACTION = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 const AT = '2026-12-17T08:00:00+00:00';
@@ -102,7 +103,7 @@ function start(
         element: (
           <>
             <ReportDetailPage />
-            <Link to={`/users/${UID}`}>to member</Link>
+            <Link to={`/users/${UID}`}>{MEMBER_LINK}</Link>
           </>
         ),
       },
@@ -124,15 +125,6 @@ async function decide(button: string, confirm: string) {
   });
   fireEvent.click(within(dialog).getByRole('button', { name: confirm }));
 }
-const search = (text: string) => {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Member' }), { target: { value: text } });
-  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-};
-const NO_ANSWER: Answer = {
-  data: null,
-  error: { message: 'TypeError: Failed to fetch' },
-  status: 0,
-};
 const settle = () =>
   act(async () => {
     await new Promise((r) => setTimeout(r, 50));
@@ -314,6 +306,10 @@ describe('a re-read of the report that fails', () => {
     await act(() => queries.invalidateQueries({ queryKey: ['report', RID], exact: true }));
     expect(await screen.findByRole('alert')).not.toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).not.toBeNull();
+    // The tab's focus no longer reads again, so the page offers it.
+    broken = false;
+    fireEvent.click(screen.getByRole('button', { name: t('console.table.retry') }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });
 
@@ -327,5 +323,75 @@ describe('the decide column', () => {
     expect(columns?.className).toMatch(/@3xl:grid-cols-/);
     expect(columns?.className).not.toMatch(/lg:/);
     expect(columns?.parentElement?.className).toContain('@container');
+  });
+});
+
+describe('the network coming back', () => {
+  it('does not write another report.view audit row', async () => {
+    const { named } = start(
+      { ...base, admin_get_report: () => ok(report('in_review')) },
+      `/reports/${RID}`,
+    );
+    await screen.findByRole('heading', { level: 1 });
+    await settle();
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await settle();
+    expect(named('admin_get_report')).toHaveLength(1);
+  });
+});
+
+describe('the member page while the report is still being read again', () => {
+  it('already shows the decision', async () => {
+    let status = 'in_review';
+    let reads = 0;
+    const queries = createQueryClient();
+    const { router } = start(
+      {
+        ...base,
+        admin_get_user: () =>
+          ok(
+            user({
+              reports: {
+                received: 1,
+                filed: 0,
+                filed_recent: [],
+                received_recent: [{ id: RID, category: 'harassment', status, created_at: AT }],
+              },
+            }),
+          ),
+        admin_get_report: () => {
+          reads += 1;
+          // The read after the decision never answers.
+          return reads === 1 ? ok(report(status)) : (new Promise<Answer>(() => undefined) as never);
+        },
+        admin_dismiss_report: () => {
+          status = 'dismissed';
+          return ok({
+            id: RID,
+            status,
+            escalated: false,
+            closed_at: AT,
+            updated_at: AT,
+            assigned_to: null,
+          });
+        },
+      },
+      `/users/${UID}`,
+      ['moderator'],
+      queries,
+    );
+    fireEvent.click(await screen.findByRole('link', { name: 'Harassment' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Dismiss' }));
+    await decide('Dismiss', 'Dismiss');
+    await settle();
+    await act(() => router.navigate(`/users/${UID}`));
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Harassment' }).closest('li')?.textContent).toContain(
+        'Dismissed',
+      ),
+    );
   });
 });
