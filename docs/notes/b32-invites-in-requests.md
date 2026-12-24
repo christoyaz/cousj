@@ -7,12 +7,13 @@ The Requests tab now lists ride invites, which Home already counted (B32).
 ### Fixed
 
 - B32: an invite to ride now appears under To answer for the passenger, and under Sent for the driver who sent it.
+- B30: the empty Requests and Chats screens, and an empty Sent, now have Find a ride.
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                      |
-| --------------- | ---- | -------------------------------------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B32  | Cloud thread (Claude Sonnet): check of the seat request, requests list and chat screens; this fix. |
+| Date            | Step | What was done                                                                                       |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B32  | Cloud thread (Claude Sonnet): check of the seat request, requests list and chat screens; two fixes. |
 
 ## decisions-log
 
