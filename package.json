@@ -41,6 +41,7 @@
     "mem": "node tools/checks/memory-check.ts",
     "setup:tools": "node tools/ci/setup-tools.ts",
     "docs:gen": "node tools/docs/gen.ts",
+    "www:gen": "node tools/www/build.ts",
     "docs:fold": "node tools/docs/gen.ts --fold",
     "docs:adopt": "node tools/docs/notes.ts --adopt",
     "docs:check": "node tools/docs/check.ts",
