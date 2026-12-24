@@ -58,6 +58,7 @@ export function toRequestToQuote(request: RideRequestDetail): RequestToQuote | n
       direction: trip.direction,
     },
     stopLabel: request.pickup.label,
+    ...(request.scope === 'weekly' ? { weekly: true as const } : {}),
     ...(request.pickup.point === null ? {} : { stopPoint: request.pickup.point }),
     // The promise is a to-campus line only (03): from a campus the screen never reads it.
     promiseAt: trip.latestArrivalAt ?? trip.departureAt,

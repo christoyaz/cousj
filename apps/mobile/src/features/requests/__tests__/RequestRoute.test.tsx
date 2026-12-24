@@ -215,6 +215,18 @@ function renderRequest() {
 }
 
 describe('RequestRoute (M29)', () => {
+  it('says a weekly request asks for every week, and a one-day request does not (B37)', async () => {
+    mockRespond = reads({ ...DETAIL, scope: 'weekly' }, () => ok({}));
+    await Promise.resolve(renderRequest());
+    await readyAccept();
+    expect(screen.getByText(/^Asks for every \w+day, not only this one$/)).toBeOnTheScreen();
+    await screen.unmount();
+    mockRespond = reads(DETAIL, () => ok({}));
+    await Promise.resolve(renderRequest());
+    await readyAccept();
+    expect(screen.queryByText(/Asks for every/)).toBeNull();
+  });
+
   it('accepts with the shown quote, then opens the trip page and can never send a second Accept', async () => {
     mockRespond = reads(DETAIL, () => ok({ outcome: 'accepted', booking_id: BOOKING_ID }));
     const rendered = renderRequest();

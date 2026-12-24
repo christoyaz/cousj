@@ -24,6 +24,22 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
   });
 
   // 03 §4.8 as built (B35 part 2c): send_message refuses a line of moderation.denylist with invalid_input,
+  it('says which refusals are the weekly switch, and what to do (B37)', () => {
+    const held = { code: 'booking_conflict' as const, params: { field: 'scope' } };
+    const gone = {
+      code: 'invalid_input' as const,
+      params: { field: 'scope', rule: 'not_available' },
+    };
+    expect(errorText(held, 'M27').key).toBe('errors.booking_conflict.weekly_seat');
+    expect(errorText(gone, 'M27').key).toBe('errors.invalid_input.weekly_unavailable');
+    expect(errorText({ code: 'booking_conflict', params: {} }, 'M27').key).toBe(
+      'errors.booking_conflict',
+    );
+    expect(errorText({ code: 'invalid_input', params: { field: 'scope' } }, 'M27').key).toBe(
+      'errors.invalid_input',
+    );
+  });
+
   // rule community_rules, "visibly": M42 says why (B35 part 3c). Another rule of invalid_input keeps the code's.
   it('maps invalid_input with the rule community_rules to its own sentence', () => {
     const refused = { field: 'body', rule: 'community_rules' };
@@ -99,6 +115,9 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
       errorText({ code: 'edge_blocked', params: { supportId: '1234567890' } }, REF).key,
       errorText({ code: 'unknown', params: {} }, REF).key,
       errorText({ code: 'invalid_input', params: { rule: 'community_rules' } }, REF).key,
+      errorText({ code: 'booking_conflict', params: { field: 'scope' } }, REF).key,
+      errorText({ code: 'invalid_input', params: { field: 'scope', rule: 'not_available' } }, REF)
+        .key,
     ]);
     const keys = Object.keys(catalogue).filter((key) => key.startsWith('errors.'));
     expect(keys.length).toBeGreaterThan(0);

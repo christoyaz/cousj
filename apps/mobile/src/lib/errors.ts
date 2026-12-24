@@ -90,6 +90,9 @@ const EDGE_BLOCKED_NO_ID = tk('errors.edge_blocked.no_id');
 const HORIZON_MIN_LEAD = tk('errors.horizon_exceeded.min_lead');
 const PROMISE_DRIVE = tk('errors.promise_impossible.drive');
 const COMMUNITY_RULES = tk('errors.invalid_input.community_rules');
+// B37: the two refusals of a weekly request (create_ride_request, field scope), which the switch's owner can fix.
+const WEEKLY_HELD = tk('errors.booking_conflict.weekly_seat');
+const WEEKLY_GONE = tk('errors.invalid_input.weekly_unavailable');
 
 export type ErrorKey =
   | typeof UNKNOWN
@@ -97,6 +100,8 @@ export type ErrorKey =
   | typeof HORIZON_MIN_LEAD
   | typeof PROMISE_DRIVE
   | typeof COMMUNITY_RULES
+  | typeof WEEKLY_HELD
+  | typeof WEEKLY_GONE
   | (typeof KEYS)[keyof typeof KEYS];
 
 export interface ErrorText {
@@ -124,6 +129,8 @@ export const ERROR_PARAMS: Record<ErrorKey, readonly string[]> = {
   [KEYS.edge_blocked]: ['supportId'],
   [EDGE_BLOCKED_NO_ID]: NONE,
   [COMMUNITY_RULES]: NONE,
+  [WEEKLY_HELD]: NONE,
+  [WEEKLY_GONE]: NONE,
   [PROMISE_DRIVE]: ['minutes', 'earliest'],
   [HORIZON_MIN_LEAD]: ['minutes', 'earliest'],
   [UNKNOWN]: ['ref'],
@@ -177,6 +184,16 @@ export function errorText(error: AppError, ref: string): ErrorText {
   }
   if (error.code === 'invalid_input' && params['rule'] === 'community_rules') {
     return { key: COMMUNITY_RULES, params: {} };
+  }
+  if (error.code === 'booking_conflict' && params['field'] === 'scope') {
+    return { key: WEEKLY_HELD, params: {} };
+  }
+  if (
+    error.code === 'invalid_input' &&
+    params['field'] === 'scope' &&
+    params['rule'] === 'not_available'
+  ) {
+    return { key: WEEKLY_GONE, params: {} };
   }
   if (error.code === 'promise_impossible') {
     const given = minutesAndEarliest(params);

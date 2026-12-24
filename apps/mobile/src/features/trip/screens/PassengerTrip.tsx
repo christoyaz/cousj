@@ -107,7 +107,6 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
     verified: page.driver.verified,
   };
   const weeklyDays = formatWeekdays(page.seriesWeekdays);
-  const weeklyOn = weeklyOnOf(weeklyDays, page.departureAt);
   const base = {
     campus: { shortName: page.campus.shortName, code: page.campus.code },
     driver,
@@ -137,7 +136,6 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
         trip,
         driver,
         weeklyDays,
-        weeklyOn,
         stop: null,
         requestId: null,
         bookingId: page.myBooking.id,
@@ -149,7 +147,6 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
         trip,
         driver,
         weeklyDays,
-        weeklyOn,
         stop: null,
         requestId: page.myRequest.id,
         bookingId: null,
