@@ -366,7 +366,7 @@ allow:
     reason: by design (03 §1.1, §4.2), the driver ends their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by the same pgTAP file (B29)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_impact_summary_
-    reason: by design (02 §7.1; 05 M15b), an active member reads its own impact figures and USJ's totals; SECURITY DEFINER so that a block does not hide the member's own past seat, the own part filters on auth.uid(), the totals move only in stored steps of 5 or more passengers, it returns sums only and nothing while features.pricing is off, proved by supabase/tests/database/83-impact-mine.test.sql, 83-impact-summary.test.sql and the generated matrix (B72)
+    reason: by design (02 §7.1; 05 M15b), an active member reads its own impact figures and USJ's totals; SECURITY DEFINER so that a block does not hide the member's own past seat, the own part filters on auth.uid(), the totals move only in stored steps that keep 5 or more passengers from anyone who was on one of their trips, it returns sums only and nothing while features.pricing is off, proved by supabase/tests/database/83-impact-mine.test.sql, 83-impact-summary.test.sql and the generated matrix (B72)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_set_commute_counterfactual_p_answer text
     reason: by design (04 §8.1; 02 DM-1), profile_private has no client write, so an active member stores its own commute answer here; it takes one listed value, updates auth.uid()'s row only and refuses while features.pricing is off, proved by the same pgTAP file (B72)
