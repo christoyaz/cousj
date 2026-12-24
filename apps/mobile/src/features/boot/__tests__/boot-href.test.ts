@@ -108,11 +108,17 @@ describe('isAllowed: the guards of 05 §3.1', () => {
     });
   });
 
-  it('signedOut stays only on M02', () => {
+  it('signedOut is sent away from the member and state pages', () => {
     expect(isAllowed(signedOut, '/welcome')).toBe(true);
     for (const path of ['/', '/trips', '/update-required', '/restricted', '/charter', '/driver']) {
       expect([path, isAllowed(signedOut, path)]).toEqual([path, false]);
     }
+  });
+
+  it('signedOut may also open About: the version a build shows before anyone signs in (B06)', () => {
+    expect(isAllowed(signedOut, '/settings/about')).toBe(true);
+    expect(isAllowed(signedOut, '/settings')).toBe(false);
+    expect(isAllowed(signedOut, '/settings/about/more')).toBe(false);
   });
 
   it('updateRequired stays only on M10, for either reason', () => {
