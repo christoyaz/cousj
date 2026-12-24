@@ -389,6 +389,9 @@ Exactly **one** sign-in provider is enabled in **production** (`azure`) and in l
 
 The config check runs in CI against `supabase/config.toml` and the compose `.env.example`, and on staging against the live Auth server's public `/auth/v1/settings` document (enabled providers, sign-up flags) [I: the exact fields are confirmed in S-AUTH-1]. It fails if a provider outside §5.1's list for that profile, e-mail sign-up or anonymous sign-in is on, if staging's two providers share an allowed domain, if a `.test` domain or a non-USJ tenant is allowed in the production profile, or if `wallet.provider = 'mock'` or the demo profile is set in production.
 
+*As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml` on every pull
+request.
+
 ### 5.4 Sign-in flows
 **Mobile (Expo, RFC 8252-compliant) [V, 03 §4.2]:**
 1. The first screen has one action: « Sign in with your USJ account » (staging adds the "fictitious users" label). *Amended Fri 9 Oct 2026 (S0-59):* the map of the Beirut campuses on this screen (M02) is a still picture bundled in the app (rendered by `tools/map-lab`, job `welcome-full`), not a live map, so the screen asks no map server anything before the member signs in and can read the privacy notice.
@@ -1498,6 +1501,8 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 | `private.job_purge_counters` | rate-limit counters 48 h after their window ends (amended Fri 13 Nov 2026, B11b cross-check); idempotency keys after 7 days |
 | `private.job_retention_exports` *(as built Tue 22 Dec 2026, B43 part 7; 02 §10.1)* | export files and rows (§20.10): a ready export is expired at `expires_at`, its file removed by the hourly Edge Function `export-sweep`, its row deleted 30 days after `expires_at`; a failed export's row deleted 30 days after its request (the student's decision, 23 Dec 2026); `session_sso` rows of ended sessions |
 
+*As built Thu 24 Dec 2026, B43:* `private.job_retention_moderation` keeps a report while its trip has an open contest or its held chat exists, and a sanction while an open report names it; a lifted ban's subject hashes already go at the lift. The consents of deleted members have their own step, `private.job_retention_consents`, 12 Beirut calendar months after the `account.deleted` audit row.
+
 Tests T-RET-01..10: back-dated fixtures, run the job with `p_now`, assert counts; a held item survives; a job run twice changes nothing more.
 
 This schedule goes to USJ's RSSI as CoUSJ's row in USJ's « Calendrier de conservation » (§20.14; added Wed 7 Oct 2026, ADD-SEC-DP).
@@ -1538,7 +1543,7 @@ Each text has a version id (`<key>@v1`); a new version re-asks. Consents are sto
 
 ### 20.10 Export
 - `export-my-data` Edge Function: JWT verified; 1 per 24 h; `audit_log` `export.requested`.
-- Contents: profile, attestations, consents, vehicles (X1), trip series, trips (as driver), bookings and requests (as passenger), messages of my conversations, notifications, ratings I gave and the aggregate I received (X4), my reliability events (X4), reports I filed (status only), moderation actions about me, my disputes, my wallet history (X6), and **"who accessed my data"**: the `audit_log` entries where an admin or moderator read my private data or wallet history, with the time, the staff **role** and the stated reason, never the staff member's name or id (that would expose moderators to retaliation; critic pass) (Law 81 Art. 99) [V, 05 §4.7].
+- Contents: profile, attestations, consents, vehicles (X1), trip series, trips (as driver), bookings and requests (as passenger), messages of my conversations, notifications, ratings I gave and the aggregate I received (X4), my reliability events (X4), reports I filed (status only), moderation actions about me, my disputes, my wallet history (X6), and **"who accessed my data"**: the `audit_log` entries where an admin or moderator read my private data or wallet history, with the time, the staff **role** and the stated reason, never the staff member's name or id (that would expose moderators to retaliation; critic pass) (Law 81 Art. 99) [V, 05 §4.7]. *As built Thu 24 Dec 2026, B43:* staff reads of a report the member filed are listed only while the report is kept.
 - Format: one zip (a JSON file plus a readable HTML summary), stored for 24 h in the private `exports` bucket and handed to the app as a 15-minute signed URL; the app saves it through the OS share sheet (no e-mail, no public link). Same design as 01 §11, 02 §6.1.10 and 03 §4.10.
 
 ### 20.11 Account deletion: settle first, then delete

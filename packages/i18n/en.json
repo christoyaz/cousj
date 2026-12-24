@@ -161,7 +161,7 @@
   "console.auditLog.detail.open": "Open the page",
   "console.auditLog.detail.reason": "Reason",
   "console.auditLog.detail.title": "Audit entry",
-  "console.auditLog.detail.withheld": "The actor, reason and changes are withheld because this entry concerns you.",
+  "console.auditLog.detail.withheld": "The actor, reason and changes are withheld because this entry concerns you, or its case was deleted after 12 months.",
   "console.auditLog.empty": "No entry matches these filters.",
   "console.auditLog.entity.any": "Anything",
   "console.auditLog.entity.audit_log": "Audit log",

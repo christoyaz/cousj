@@ -24,9 +24,17 @@ tags:
     file: ../common/open-trip.yaml
     env:
       TRIP_ID: 'd2300000-0000-4000-8000-000000000003'
-# The row sits at the foot of the trip sheet (S0-110), behind the bar at the peek: open the sheet first.
+# The row sits at the foot of the trip sheet (S0-110). At half height it is still under the Message bar, below "Open
+# trip day" (this trip is within the hour), and a row under the bar still counts as visible: go to full first.
 - tapOn:
     id: 'trip.sheet-handle'
+- tapOn:
+    id: 'trip.sheet-handle'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet-handle'
+      text: 'Show less'
+    timeout: 30000
 - extendedWaitUntil:
     visible:
       id: 'trip.cancelSeat'
