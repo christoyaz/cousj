@@ -1,6 +1,6 @@
 # Brief coverage of the deck
 
-> Checked Thu 24 Dec 2026 against `docs/concept/00-brief-verbatim.md` and `docs/concept/00-brief-addendum-2026-10-07.md`, and main at `13c856a85`. "Built" means code and
+> Checked Thu 24 Dec 2026 against `docs/concept/00-brief-verbatim.md` and `docs/concept/00-brief-addendum-2026-10-07.md`, and main at `1ab1902d9`. "Built" means code and
 > automated tests in this repository; the test files were read, not re-run. "Open" means not built or not proven, and
 > the deck says so. Slides are numbered in the order of [deck.md](deck.md). Paths: `db/` is
 > `supabase/tests/database/`, `app/` is `apps/mobile/src/features/`.

@@ -1,6 +1,6 @@
 # Jury questions and answers
 
-> Sources: `docs/concept/00-brief-verbatim.md`, `docs/concept/00-brief-addendum-2026-10-07.md`, 09 §9.2 (at least 20 prepared answers). Written at: B112. Drafted Thu 24 Dec 2026, updated the same day against `main` at `13c856a85`.
+> Sources: `docs/concept/00-brief-verbatim.md`, `docs/concept/00-brief-addendum-2026-10-07.md`, 09 §9.2 (at least 20 prepared answers). Written at: B112. Drafted Thu 24 Dec 2026, updated the same day against `main` at `1ab1902d9`.
 
 How to read a **Proof** line: it names a test file or a dated record that asserts the answer. A test proves the code in this repository on a developer or CI machine. It does not prove behaviour on a phone, on iOS, on the staging host or with USJ's sign-in. Documents named without a date were read on 24 Dec 2026. Re-check every answer before the presentation: the project is still moving.
 

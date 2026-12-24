@@ -7,7 +7,7 @@ footer: 'DRAFT for review, not approved'
 
 <!--
 DRAFT FOR THE STUDENT TO REVIEW. NOT APPROVED, NOT REHEARSED. The single deck (B55, B112). First written Wed 23 Dec 2026;
-revised Thu 24 Dec 2026 against main at 13c856a85, taking in the claims of the B55 core deck, which it replaces.
+revised Thu 24 Dec 2026 against main at 1ab1902d9, taking in the claims of the B55 core deck, which it replaces.
 Slide text is what the jury sees; notes, "Proof:" and "Picture:" are in comments. "Built" means code and automated
 tests in this repository, not a run on a phone. Proof lines name files; the tests were read, not re-run, for this draft.
 Coverage of the brief: brief-coverage.md. Format assumed (AT-7): 10-minute pitch, 5-minute live demo, Q&A.
@@ -199,8 +199,8 @@ rls/public.*.test.sql (no insert), tools/keycloak/gotrue.int.test.ts, supabase/t
 tools/pentest/ (run by pnpm int:test in pr-checks) with security/pt-coverage.yaml (some cases partial or not built),
 .github/workflows/pr-checks.yml (gitleaks, Semgrep, osv-scanner, zizmor), docs/sd/annex-i-waf-integration-summary.md.
 HTTPS record, 24 Dec 2026: GitHub Actions uptime-probe run 51488011341 (certificates of api and idp passed) and
-deploy-staging run 51599773792 (smoke test passed, HSTS sent). SEC clip (demo-script §6): not built
-(security/demo-attacks.sh does not exist). Penetration test: to prove (B99).
+deploy-staging run 51599773792 (smoke test passed, HSTS sent). SEC clip (demo-script §6): not recorded;
+the script security/demo-attacks.sh exists (B50), and no run of it is recorded here. Penetration test: to prove (B99).
 Picture: layered diagram: app → TLS edge → server functions → row-level security → database.
 -->
 
@@ -311,7 +311,7 @@ another campus → trip day and arrival → a report, and staff decide
 <!--
 9:40, 20 s, then the demo (5:00, scenes DS-02 to DS-08, docs/presentation/demo-script.md). With no extra built, use the
 "X6 off" timing (280 s, 20 s spare). The DS-01 sign-in clip and the SEC and DEP clips of the script are not recorded and
-two need things not built; this draft leaves no time for them in the 10:00: the student decides. Prices, ratings, car and
+the DEP clip still needs a rehearsal and a load test that do not exist yet; this draft leaves no time for them in the 10:00: the student decides. Prices, ratings, car and
 Emergency beats of the script are skipped (not built). DS-01 shows the Keycloak page: say so.
 Notes: Seeded, fictitious personas only. Have a recorded fallback video. The demo host needs the live-location notice published: without it the server refuses to publish a trip
 (live_consent_required). A migration publishes the demo texts the student approved where app.env is staging or local
