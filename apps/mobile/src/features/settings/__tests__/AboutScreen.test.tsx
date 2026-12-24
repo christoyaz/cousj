@@ -23,6 +23,11 @@ const mockInfo: {
   environment: string | null;
 } = { version: '1.0.0', build: '7', commit: 'abc1234', environment: 'development' };
 
+const mockRouter = { back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
+  useRouter: () => mockRouter,
+}));
 jest.mock('../../../lib/buildInfo', () => ({ getBuildInfo: () => mockInfo }));
 
 describe('AboutScreen: the M66b stub (version, build, commit, environment)', () => {
@@ -33,6 +38,15 @@ describe('AboutScreen: the M66b stub (version, build, commit, environment)', () 
       commit: 'abc1234',
       environment: 'development',
     });
+  });
+
+  it('has a Back button that goes back, or to the start when opened first (07 §5.12)', async () => {
+    await renderWithI18n(<AboutScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    mockRouter.canGoBack.mockReturnValueOnce(false);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
   });
 
   it('shows its title and each value under its label', async () => {
