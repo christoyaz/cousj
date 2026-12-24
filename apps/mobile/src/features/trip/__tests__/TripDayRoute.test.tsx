@@ -108,8 +108,10 @@ jest.mock('../../../lib/supabase', () => ({
     }),
   }),
 }));
+let mockFocused = true;
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  useIsFocused: () => mockFocused,
   useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true }),
   useLocalSearchParams: () => ({ tripId: TRIP }),
   Redirect: ({ href }: { href: unknown }) => {
@@ -1013,6 +1015,16 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     await screen.findByRole('button', { name: 'Arrived' });
     expect(calls('get_trip_wrap_up')).toHaveLength(0);
     expect(screen.queryByText(/^Arrived at/)).not.toBeOnTheScreen();
+  });
+
+  it('puts its sheet away while another page is over the day (a notice opens its own)', async () => {
+    over('completed');
+    serve({ get_trip_wrap_up: () => ok(wrapUp()) });
+    mockFocused = false;
+    await renderWithI18n(<TripDayRoute />);
+    await waitFor(() => expect(calls('get_trip_wrap_up')).toHaveLength(1));
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    mockFocused = true;
   });
 
   it('Done closes the sheet and leaves the trip day on screen', async () => {

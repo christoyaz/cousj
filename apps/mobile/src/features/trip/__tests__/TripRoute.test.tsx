@@ -265,7 +265,7 @@ describe('TripRoute (M26 wired)', () => {
                       arrival: null,
                       late: null,
                       no_show: {
-                        by: 'driver',
+                        by: 'passenger',
                         at: '2030-01-01T05:00:00Z',
                         contest_until: '2030-01-02T05:00:00Z',
                         status: 'pending',
@@ -279,7 +279,32 @@ describe('TripRoute (M26 wired)', () => {
     mockParams = { tripId: TRIP, sheet: 'wrapUp' };
     await renderWithI18n(<TripRoute />);
     expect(await screen.findByRole('header', { name: 'Marked as absent' })).toBeOnTheScreen();
-    expect(await screen.findByRole('button', { name: /contest/i })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: "Something's wrong?" })).toBeOnTheScreen();
+  });
+
+  it('opens it for the driver too, and Done closes it', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? { ...driverPage, status: 'completed' }
+            : call.name === 'get_trip_wrap_up'
+              ? {
+                  trip_id: TRIP,
+                  trip_status: 'completed',
+                  arrived_at: '2030-01-01T05:00:00Z',
+                  bookings: [],
+                }
+              : [],
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    const done = await screen.findByRole('button', { name: 'Done' });
+    await act(async () => {
+      fireEvent.press(done);
+    });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).toBeNull());
   });
 
   it("hands a booked passenger's page to the passenger's view (B38), not no page", async () => {

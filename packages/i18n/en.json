@@ -1440,6 +1440,7 @@
   "wrapup.title.noTime": "Arrived at {{campus}}",
   "wrapup.title.from": "Trip finished {{time}}",
   "wrapup.title.from.noTime": "Trip finished",
+  "wrapup.title.absent": "Marked as absent",
   "wrapup.loading": "Reading the result…",
   "wrapup.empty": "No passengers on this trip.",
   "wrapup.seat.dropped": "Dropped off",

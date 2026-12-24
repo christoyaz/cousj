@@ -8,7 +8,8 @@
 // topic while in view and reads again when the topic says the trip changed or joins (useTripTopic, B38; 05 §8,
 // the same refresh as the trip day's), so a booking, a cancel or an edit shows without a pull, for the driver and
 // a booked passenger only: nobody else is let into the topic (08 §6.8), so a requester joins none. With
-// `sheet=wrapUp` (a notice's tap) the wrap-up (M40, with the contest) opens over a finished trip.
+// `sheet=wrapUp` (a notice's tap) the wrap-up (M40, with the contest) opens over a finished trip, or over a trip
+// under way for the passenger marked absent on it.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -72,9 +73,11 @@ export function TripRoute() {
       />
     );
   // A notice about the arrival, a no-show or a contest asks for M40 here (05 §3.2): the driver and a booked
-  // passenger only, and only once the trip is over (get_trip_wrap_up answers no one else).
+  // passenger only, once the trip is over; a passenger marked absent also while it is under way, to contest (M41).
   const trip = query.status === 'ready' && query.trip.relation !== 'requester' ? query.trip : null;
-  if (sheet !== 'wrapUp' || trip === null || !hasWrapUp(trip.status)) return view;
+  const absent = trip?.relation === 'passenger' && trip.myBooking.status === 'no_show';
+  if (sheet !== 'wrapUp' || trip === null) return view;
+  if (!hasWrapUp(trip.status) && !(absent && trip.status === 'in_progress')) return view;
   const closed = closedFor === tripId;
   return (
     <>
@@ -88,6 +91,7 @@ export function TripRoute() {
         direction={trip.direction}
         campus={trip.campus.shortName}
         closed={closed}
+        absent={absent}
         onDone={() => setClosedFor(tripId)}
       />
     </>
