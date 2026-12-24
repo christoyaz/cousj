@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(94);
+select plan(99);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona: the answer as jsonb, or {"error": "<sqlstate>:<message>", "detail": {...}}.
@@ -94,7 +94,7 @@ select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''retired'', null)'
 select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''%%'', null)'), '[]'::jsonb, 'a wildcard is just text');
 select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''__'', null)'), '[]'::jsonb, 'so is an underscore');
 select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''ze\phyr'', null)')
-  -> 'error', null, 'and a backslash is no error');
+  , '[]'::jsonb, 'a backslash is just text too');
 select is(pg_temp.bad('U-ACC', 'public.search_vehicle_models('' z '', null)'), 'q min_length', 'under 2 characters');
 select is(pg_temp.bad('U-ACC', 'public.search_vehicle_models(null, null)'), 'q min_length', 'no text');
 select is(pg_temp.bad('U-ACC', 'public.search_vehicle_models(repeat(''a'', 61), null)'), 'q max_length', 'too long');
@@ -156,9 +156,25 @@ select is((select array_agg(plate) from public.vehicles where owner_id = pg_temp
   array['X3'], 'one default only');
 select is((select count(*)::integer from public.vehicles where owner_id = pg_temp.uid('U-DRV') and is_default
   and archived_at is null), 1, 'another member''s default is left alone');
+-- One transaction, one now(): the default is made the newest, so only the ordering on is_default puts it first.
+update public.vehicles set created_at = now() + interval '1 second' where plate = 'X3';
 select is(pg_temp.run('U-ACC', 'public.list_my_vehicles()') -> 0 ->> 'plate', 'X3', 'the default is listed first');
 select is(pg_temp.run('U-ACC', pg_temp.save('{"plate": "X4"}')),
   '{"error": "PT409:limit_reached", "detail": {"max": 3}}'::jsonb, 'no fourth car');
+
+-- A saved alias keeps its name and takes its twin's category and powertrain, as the search does.
+update public.vehicle_models set powertrain = 'hev', category = 'hybrid' where slug = 't-zephyr';
+select is((select (r ->> 'make') || ' ' || (r ->> 'powertrain') || ' ' || (r ->> 'category')
+  from (select private.vehicle_row(v.id) as r from public.vehicles as v where v.plate = 'X2') as x),
+  'Generic ice compact', 'a model of its own reads its own');
+update public.vehicles set vehicle_model_id = (select id from public.vehicle_models where slug = 't-zephyr-alias')
+where plate = 'X2';
+select is((select (r ->> 'make') || ' ' || (r ->> 'powertrain') || ' ' || (r ->> 'category')
+  from (select private.vehicle_row(v.id) as r from public.vehicles as v where v.plate = 'X2') as x),
+  'Quillon hev hybrid', 'an alias reads its twin''s');
+update public.vehicles set vehicle_model_id = (select id from public.vehicle_models where slug = 't-compact-default')
+where plate = 'X2';
+update public.vehicle_models set powertrain = 'ice', category = 'family_sedan' where slug = 't-zephyr';
 
 -- 6. Editing: the caller's own active car only; the default stays unless another is made the default.
 select is(pg_temp.err('U-ACC', pg_temp.save('{"id": "a5700000-0000-4000-8000-000000000001"}')), 'PT404:not_found',
@@ -289,6 +305,17 @@ where id = 'a5700000-0000-4000-8000-000000000001';
 select is(pg_temp.trip_car('U-ACC'), 'null'::jsonb, 'a car that is not the driver''s is never shown');
 update public.vehicles set owner_id = pg_temp.uid('U-DRV'), is_default = true
 where id = 'a5700000-0000-4000-8000-000000000001';
+-- A deleted car is hidden from everyone but its owner, once the plate's hour is over.
+update public.vehicles set archived_at = now(), is_default = false where id = 'a5700000-0000-4000-8000-000000000001';
+update public.trips set status = 'completed', arrived_at = now() - interval '30 minutes', completed_at = now()
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'a deleted car within the hour: the plate still reads');
+update public.trips set arrived_at = now() - interval '61 minutes' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.trip_car('U-ACC'), 'null'::jsonb, 'after it, a deleted car is not shown to a passenger');
+select is(pg_temp.trip_car('U-DRV') ->> 'make', 'Fixture', 'its owner still reads it');
+update public.trips set status = 'scheduled', arrived_at = null, completed_at = null
+where id = 'a2800000-0000-4000-8000-000000000001';
+update public.vehicles set archived_at = null, is_default = true where id = 'a5700000-0000-4000-8000-000000000001';
 update public.profile_private set account_status = 'suspended', suspended_until = now() - interval '1 day'
 where user_id = pg_temp.uid('U-DRV');
 select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'a suspension that has run out hides nothing');

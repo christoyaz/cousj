@@ -25,9 +25,11 @@ create function private.vehicle_row(p_id uuid) returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   select jsonb_build_object('id', v.id, 'vehicle_model_id', v.vehicle_model_id, 'make', m.make, 'model', m.model,
-    'variant', m.variant, 'category', m.category, 'powertrain', m.powertrain, 'model_year', v.model_year,
+    'variant', m.variant, 'category', f.category, 'powertrain', f.powertrain, 'model_year', v.model_year,
     'colour', v.colour, 'plate', v.plate, 'seats_max', v.seats_max, 'is_default', v.is_default)
   from public.vehicles as v join public.vehicle_models as m on m.id = v.vehicle_model_id
+    -- An alias keeps its name and answers with its twin's figures (X1-7), as the search does.
+    join public.vehicle_models as f on f.id = coalesce(m.alias_of, m.id)
   where v.id = p_id
 $$;
 revoke all on function private.vehicle_row(uuid) from public, anon, authenticated, service_role;
@@ -285,7 +287,9 @@ begin
     select jsonb_build_object('make', m.make, 'model', m.model, 'colour', v.colour,
       'plate', case when v_plate then v.plate end)
     from public.vehicles as v join public.vehicle_models as m on m.id = v.vehicle_model_id
-    where v.id = v_trip.vehicle_id and v.owner_id = v_trip.driver_id);
+    where v.id = v_trip.vehicle_id and v.owner_id = v_trip.driver_id
+      -- A deleted car is hidden from everyone but its owner once nobody may read its plate (X1-7).
+      and (v.archived_at is null or v_trip.driver_id = v_uid or v_plate));
 end;
 $$;
 revoke all on function public.get_trip_vehicle(uuid) from public, anon, service_role;
