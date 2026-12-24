@@ -430,7 +430,11 @@ export function PinPickerScreen({
             variant="secondary"
             onPress={() => {
               const locate = () =>
-                void map.current?.locate().then((outcome) => onLocated?.(outcome));
+                void map.current?.locate().then((outcome) => {
+                  // With no map no camera moves to the position: the point is set directly, as for a row.
+                  if (mapFailed && outcome.kind === 'found') onCenterChange?.(outcome.point);
+                  onLocated?.(outcome);
+                });
               const allowed = onUseMyLocation();
               if (allowed instanceof Promise) void allowed.then((yes) => yes && locate());
               else if (allowed !== false) locate();

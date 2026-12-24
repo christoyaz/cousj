@@ -1063,4 +1063,24 @@ describe('M17, when the sheet opens at full (05 M17 States and Accept)', () => {
       order.indexOf('"map-location-explainer"'),
     );
   });
+
+  it('with no map, "Use my location" still sets the point that is checked', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    Object.assign(mockLoc, { asked: true, granted: true });
+    mockLoc.position = { lat: 33.9, lng: 35.5, accuracyM: 5 };
+    await open();
+    await settle();
+    await settle();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Use my location' }));
+    await settle();
+    await settle();
+    await wait(400);
+    expect(nth(mockCalls, mockCalls.length - 1).body).toMatchObject({
+      mode: 'pin',
+      point: { lat: 33.9, lng: 35.5 },
+    });
+  });
 });
