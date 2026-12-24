@@ -64,7 +64,10 @@ export function useHome(): HomeQuery {
   return query;
 }
 
-/** Home's bell: the unread inbox rows, 0 until the first read answers; read again each time Home regains focus. */
+/**
+ * Home's bell: the unread inbox rows, 0 until the first read answers; read again each time Home regains focus and
+ * each time the app returns to the foreground with Home on top.
+ */
 export function useHomeBell(): number {
   const client = useMemo(() => getSupabase(), []);
   const { count, refetch } = useBellCount(client);
@@ -74,6 +77,10 @@ export function useHomeBell(): number {
     useCallback(() => {
       if (mounted.current) refetch();
       else mounted.current = true;
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refetch();
+      });
+      return () => subscription.remove();
     }, [refetch]),
   );
   return count ?? 0;

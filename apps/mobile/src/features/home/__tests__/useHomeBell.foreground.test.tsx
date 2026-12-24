@@ -41,15 +41,16 @@ it('reads the unread count again when the app returns to the foreground on Home'
     return { remove: jest.fn() };
   }) as never);
   const { result } = await renderHook(() => ({ home: useHome(), bell: useHomeBell() }));
-  await act(async () => {});
+  await act(() => Promise.resolve());
   expect(result.current.bell).toBe(0);
   mockUnread = 3; // came in while the app was in the background
   mockCalls.length = 0;
-  await act(async () => {
+  await act(() => {
     for (const listener of listeners) listener('background');
     for (const listener of listeners) listener('active');
+    return Promise.resolve();
   });
-  await act(async () => {});
+  await act(() => Promise.resolve());
   expect(mockCalls).toContain('get_home'); // control: Home itself reads again
   expect(result.current.bell).toBe(3);
 });

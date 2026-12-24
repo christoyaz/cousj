@@ -264,6 +264,21 @@ export function inboxText(
         description: change === plain.description ? undefined : change,
       };
     }
+    case 'moderation.warned':
+    case 'moderation.suspended':
+    case 'moderation.banned':
+      // 06 §5 p_user_message: the moderator's words to the member.
+      return { ...plain, description: text(ctx, 'user_message') };
+    case 'contest.resolved': {
+      // 06 §9.5: the outcome and the message. Both parties get it, so the title does not say "your".
+      const title =
+        ctx['outcome'] === 'accepted'
+          ? t('notifications.contest.resolved.accepted')
+          : ctx['outcome'] === 'not_accepted'
+            ? t('notifications.contest.resolved.notAccepted')
+            : plain.title;
+      return { ...plain, title, description: text(ctx, 'message') ?? plain.description };
+    }
     default:
       return plain;
   }

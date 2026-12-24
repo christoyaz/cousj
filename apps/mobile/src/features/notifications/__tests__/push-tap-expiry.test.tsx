@@ -66,7 +66,7 @@ it.each([
     { initialProps: { active: false } },
   );
   tap(tapped(Date.now()));
-  await act(async () => jest.advanceTimersByTime(minutes * 60_000));
+  await act(() => jest.advanceTimersByTimeAsync(minutes * 60_000));
   await rerender({ active: true });
   await flush();
   expect(mockPush).toHaveBeenCalledTimes(opened);
@@ -75,7 +75,10 @@ it.each([
 it('a push delivered hours ago and tapped now is opened', async () => {
   const port = expoTapPort();
   await renderHook(() => usePushOpen({ active: true, port, client }));
-  await act(async () => tap(tapped(Date.now() - 3 * 60 * 60_000)));
+  await act(() => {
+    tap(tapped(Date.now() - 3 * 60 * 60_000));
+    return Promise.resolve();
+  });
   await flush();
   expect(mockPush).toHaveBeenCalledTimes(1);
 });

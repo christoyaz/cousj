@@ -14,7 +14,7 @@ import {
 } from '../features/boot/__tests__/boot-fakes';
 
 const USER = '3c9d1e2f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
-const mockSetHandler = jest.fn();
+const mockSetHandler = jest.fn<undefined, [unknown]>();
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 5, HIGH: 6 },
   DEFAULT_ACTION_IDENTIFIER: 'default',
@@ -83,9 +83,10 @@ const settle = () =>
     await jest.advanceTimersByTimeAsync(500); // renderRouter's clock is fake
   });
 const send = async (event: string, payload: object) => {
-  await act(async () => {
+  await act(() => {
     for (const b of [...mockBound])
       if (b.event === event || b.event === '*') b.callback({ event, payload });
+    return Promise.resolve();
   });
   await settle();
 };

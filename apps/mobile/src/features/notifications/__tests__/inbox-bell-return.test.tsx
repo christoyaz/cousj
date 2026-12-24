@@ -74,7 +74,9 @@ function Home() {
   const router = useRouter();
   const bell = useHomeBell();
   return (
-    <Text testID="bell" onPress={() => router.push('/notifications')}>{`unread ${bell}`}</Text>
+    <Text testID="bell" onPress={() => router.push('/notifications')}>
+      {String(bell)}
+    </Text>
   );
 }
 const wait = (ms: number) =>
@@ -89,7 +91,7 @@ async function visit(pageDelay: number, stay: number, commit = 0) {
   mockLog.length = 0;
   await renderRouter({ index: Home, notifications: InboxRoute }, { initialUrl: '/', wrapper: All });
   await wait(50);
-  expect(screen.getByTestId('bell')).toHaveTextContent('unread 2');
+  expect(screen.getByTestId('bell')).toHaveTextContent('2');
   await fireEvent.press(screen.getByTestId('bell'));
   await wait(stay);
   await fireEvent.press(screen.getByTestId('inbox.back'));
@@ -99,11 +101,11 @@ async function visit(pageDelay: number, stay: number, commit = 0) {
 it('control: the page answered before Back, so the bell is clear', async () => {
   await visit(5, 200);
   expect(mockUnread).toBe(0);
-  expect(screen.getByTestId('bell')).toHaveTextContent('unread 0');
+  expect(screen.getByTestId('bell')).toHaveTextContent('0');
 });
 it('control: Back before the page answered, the write commits before the count is read', async () => {
   await visit(300, 50);
-  expect(screen.getByTestId('bell')).toHaveTextContent('unread 0');
+  expect(screen.getByTestId('bell')).toHaveTextContent('0');
 });
 it.each([
   ['before the page answered', 300, 50],
@@ -114,5 +116,5 @@ it.each([
   expect(mockUnread).toBe(0);
   // 10 s later on Home, nothing has read the count again
   await wait(10_000);
-  expect(screen.getByTestId('bell')).toHaveTextContent('unread 0');
+  expect(screen.getByTestId('bell')).toHaveTextContent('0');
 });

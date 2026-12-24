@@ -49,9 +49,10 @@ async function run(atBoot: PushPermission['status']) {
   await settle();
   const boot = [...calls];
   status = 'granted';
-  await act(async () => {
+  await act(() => {
     for (const listener of listeners) listener('background');
     for (const listener of listeners) listener('active');
+    return Promise.resolve();
   });
   await settle();
   return { boot, calls };
