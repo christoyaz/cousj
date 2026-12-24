@@ -8,8 +8,10 @@ const ci = process.env['GITHUB_ACTIONS'] === 'true';
 export default defineConfig({
   test: {
     environment: 'jsdom',
+    // Room for a few of the 4 s waits of src/test-setup.ts, so that a missing element fails with its own message.
+    testTimeout: 20_000,
     setupFiles: ['src/test-setup.ts'],
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-stack/**', 'e2e-shots/**'],
     reporters: ci ? ['default', 'github-actions', 'junit'] : ['default'],
     outputFile: { junit: '../../junit/console.xml' },
     coverage: {
