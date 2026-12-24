@@ -1,6 +1,6 @@
 # 06a · First deployment
 
-> Sources: design 09 §9.2 (06a), §6.2; design 01 §5.4.5; design 06 §5.7; `infra/scripts/deploy.sh`, `preflight.sh`, `smoke.sh`, `host-audit.sh`, `bootstrap-admin.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 13 to 15 and Verification); `.github/workflows/deploy-staging.yml`; ADR 0017, 0020, 0023. The first admin is design 06 §5.7, through AG 09. Written at: B52 (core draft), B108 (final; the DG rehearsal follows it).
+> Sources: design 09 §9.2 (06a), §6.2; design 01 §5.4.5; design 06 §5.7; `infra/scripts/deploy.sh`, `preflight.sh`, `smoke.sh`, `host-audit.sh`, `bootstrap-admin.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 13 to 15 and Verification); `.github/workflows/deploy-staging.yml`; ADR 0017, 0020, 0023. The first admin is design 06 §5.7, through AG 09. Written at: B52 (core draft), B108 (final; the DG rehearsal follows it). Updated Wed 23 Dec 2026 against `main`.
 
 **Draft status.** The steps below follow the scripts as merged on `main`. The staging host's first deployment (B16c) and the DG rehearsal (B108) have not run yet, so a line marked UNVERIFIED has no run behind it.
 
@@ -40,9 +40,9 @@ In order. `deploy.sh` logs each step with a time stamp and never prints a value 
 9. **Runs `smoke.sh`** against the real stack, through Caddy and the real certificate. A failed check fails the deployment.
 10. **Switches.** Only after the smoke test passes: the release's host scripts and units are installed (chapter 02 and the staging runbook, step 14), the new console goes live (the old one is saved for `console-rollback`), the link `/opt/cousj/current` points to the release, and releases beyond the five newest are removed.
 
-**If a step fails** after the database was touched, the script puts the previous release back (its functions, its stack, its host scripts, its console) and fails the run. On a first deployment there is no previous release: it stops the stack and keeps the data. Chapter 06c (still a stub at this draft's date) covers what to do next.
+**If a step fails** after the database was touched, the script puts the previous release back (its functions, its stack, its host scripts, its console) and fails the run. On a first deployment there is no previous release: it stops the stack and keeps the data. Chapter 06c covers what to do next.
 
-**The scheduled jobs.** There is no separate step: the migrations register the `pg_cron` jobs that run the product (for example `trip-tick`, `auto-close`, `outbox-sweep`, `push-receipts`, `materialise-series`, `moderation-expiry` and the nightly `core-invariants` check). Each job takes the time as an argument and business time is Asia/Beirut (design 03 §6). The backup and restore-drill timers of chapter 09 are systemd timers on the host, installed by the first deployment of a commit that carries the units.
+**The scheduled jobs.** There is no separate step: the migrations register the `pg_cron` jobs that run the product (for example `trip-tick`, `auto-close`, `outbox-sweep`, `push-receipts`, `materialise-series`, `moderation-expiry`, the hourly `export-sweep`, and the nightly `privacy-retention` and `core-invariants`). Each job takes the time as an argument and business time is Asia/Beirut (design 03 §6). The backup and restore-drill timers of chapter 09 are systemd timers on the host, installed by the first deployment of a commit that carries the units.
 
 ## What the smoke test checks
 
@@ -51,6 +51,7 @@ In order. `deploy.sh` logs each step with a time stamp and never prints a value 
 - `/healthz` answers 200 without a key, is not cached, carries HSTS and has no `Server` header;
 - the API root, Studio's routes and the pg-meta and analytics routes are not public (404), and the REST API refuses a call without a key (401);
 - PostgREST answers `get_public_config()` with the publishable key, and the functions runtime serves our functions;
+- the database has at least one active campus (the campuses and the 2026-27 holidays arrive by migration, so none of those is seeded by hand). The faculty list is **empty** on a new host and nothing fills it yet; the first-run **About you** page needs a faculty, so add the faculties before members sign in (no tool for this exists yet);
 - `ops-health` refuses a call without its token and, with it, reports this release and a database that answers;
 - Auth allows SSO only (no e-mail, phone or anonymous sign-up) and has a provider on;
 - Realtime accepts private channels only, and `pg_net` is closed to `anon` and `authenticated`;
@@ -79,7 +80,7 @@ The TLS grade (testssl) and the Realtime non-member test are not in `smoke.sh`; 
 
 Nobody is an administrator until the host's owner makes one: there is no hidden account (design 06 §5.7). This is also the break-glass when every administrator is locked out.
 
-1. **The person signs in once**, on the console (`https://console.<domain>`), so that their account and their identity link exist. They see "No access". Until step B19's console sign-in has landed (chapter 07), the console has no sign-in screen on `main`, and the first sign-in can be made only in the mobile app, which creates the same account and link (UNVERIFIED). Before the next step they have signed USJ's staff confidentiality commitment (design 08 §13.1).
+1. **The person signs in once**, on the console (`https://console.<domain>`), so that their account and their identity link exist. They see "No access". The console's sign-in, second-factor, return and "No access" pages are built, but no console sign-in has been run on a host (chapter 07), so make this first sign-in in the mobile app, which creates the same account and link (UNVERIFIED). Before the next step they have signed USJ's staff confidentiality commitment (design 08 §13.1).
 2. **Find their tenant id and object id**, both UUIDs. In production STI reads the Object ID in the Entra admin centre (Users, the person, Object ID) and the tenant id of USJ's directory. On staging, the Keycloak personas carry an `oid` attribute. **Never use an e-mail address**: it can change and is never used for authorisation (design 08 §5.2); the script refuses an argument that contains `@`.
 3. **Run the script** on the host, as `admin` (UNVERIFIED: not yet run on a host). It runs from the deployed release, since the host's own script folder holds only the deployment scripts:
 
@@ -92,7 +93,7 @@ Nobody is an administrator until the host's owner makes one: there is no hidden 
 
    The script finds the one identity link with that tenant and object id, and refuses if there is none (the person has not signed in yet), if the account is not active, or if the person is already an administrator. It writes the `admin` role and a `role.bootstrap` row in the audit log, with no actor and the reason "deployment bootstrap".
 
-4. **The person signs in again** and sees the console. Granting later roles, the last-admin guard and a lost authenticator are in AG 09 (system administration).
+4. **The person signs in again** and sees the console (UNVERIFIED: no console sign-in has been run on a host by 23 Dec 2026). Granting later roles, the last-admin guard and a lost authenticator are in AG 09 (system administration).
 
 ## Verification
 

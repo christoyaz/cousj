@@ -1,5 +1,72 @@
 # Annex J · Security test plan
 
 > Sources: 08 §24 (annexes); 08 §7, §16.6, §18, §25 (with PT-EDGE-01 and PT-WS-01). Written at: B50a (v1), B99 (final), B106 (in the dossier, with Annex I).
+>
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-TODO(docs): the scope, methods, environments, schedule, roles, entry and exit criteria, pass criteria and the rules of engagement for STI's testers (BR-12.1) of every security test (08 §7, §18, §25 with PT-EDGE-01 and PT-WS-01, the WAF lane of 08 §16.6).
+The plan for STI's testers and for the project's own self-test. The case catalogue is [08 §25.4](../design/08-security-privacy.md) and §16.6 (WAF); it is not copied here. **The plan has not been executed** (B99).
+
+## Scope
+
+- In: the project's local stack; its own staging host; the app builds (Android APK, iOS simulator build).
+- Out, never tested: USJ systems (tenant, websites, mail); Microsoft, Google, Apple and Expo services; public map servers; any traffic, fuel-price or payment provider.
+- Cases for features not on `main` (wallet, pricing, photo storage, ratings) are not applicable until built.
+
+## Rules of engagement
+
+- Written permission is required before anyone other than the maintainer tests the staging host ([`SECURITY.md`](../../SECURITY.md)).
+- Only fictitious personas; no social engineering; no destructive or denial-of-service testing outside an agreed load test on staging.
+- Stop, record and report if real personal data appears. Evidence is sanitised of tokens, keys and cookies and kept in `evidence/pentest/<date>/`.
+- Findings are reported privately, never as public issues.
+
+## Methods
+
+Persona-by-persona authorisation requests over HTTP; scanners (Semgrep, gitleaks, osv-scanner, zizmor, Splinter; ZAP, testssl, MobSF and Trivy once added); traffic inspection of the app on an emulator; MASTG tests for MAS-L1 and MAS-P.
+
+## Environments
+
+| Environment        | Use                                                 | State                     |
+| ------------------ | --------------------------------------------------- | ------------------------- |
+| Local stack and CI | authorisation, database, function and console tests | available                 |
+| Staging host       | dynamic scans, TLS, load                            | deployed; scans not built |
+| `waf-*` hostnames  | WAF cases                                           | **not built** (B50a)      |
+
+## Roles
+
+| Role                         | Who                                       |
+| ---------------------------- | ----------------------------------------- |
+| Test lead, fixes             | the student                               |
+| Test execution               | the project; STI's testers if USJ chooses |
+| Severity and risk acceptance | the student; USJ after hand-over          |
+
+## Schedule
+
+After the feature freeze (B99), with scans and the attack script (B50) before it. No date is fixed.
+
+TODO(docs): dates and tester names' roles (B99).
+
+## Entry criteria
+
+Features frozen; deployed build identified by commit; `ci-ok` green; personas seeded; permission recorded.
+
+## Exit and pass criteria
+
+- Every applicable case run, with its result and evidence.
+- No open Critical or High finding without a dated, accepted exception (times in chapter [14](14-supply-chain-and-sdlc.md)); severity by CVSS v4.0.
+- Each fix has a regression test and a retest of the original case.
+- The WAF lane green in blocking mode, or the WAF claim is not made.
+
+## Cases already covered by automated tests
+
+Partial coverage only, not a substitute for running the catalogue.
+
+| Cases                           | Covered by                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| PT-AUTHZ, PT-BOLA, PT-BFLA      | the RLS and RPC matrix tests                                                                      |
+| PT-RT                           | `tools/realtime/user-topic.int.test.ts`                                                           |
+| PT-LIVE-01 to 04, 06            | database and Realtime tests, `native-guard`, the location lint rule (`packages/config/eslint.js`) |
+| PT-CONF                         | database configuration check, Splinter                                                            |
+| PT-SC (part)                    | dependency audit and secret scan in CI; no SBOM                                                   |
+| PT-EDGE-01 (configuration only) | `tools/checks/caddyfile.test.ts`; not run against a server                                        |
+
+Not covered by any run: PT-LOG-01, PT-MOB, PT-NET, PT-WAF, PT-XSS as a test pass, PT-DL on a device.

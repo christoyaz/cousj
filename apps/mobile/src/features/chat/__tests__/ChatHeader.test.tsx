@@ -34,6 +34,12 @@ describe('ChatHeader (05 M42)', () => {
     expect(texts.indexOf('Karim Haddad')).toBeLessThan(texts.indexOf('Today · To CST 07:30'));
   });
 
+  // A member's full name shows in every ride context: it may take a second line, never lose its end at one.
+  it('gives a long name a second line', async () => {
+    await renderWithI18n(<ChatHeader {...props()} />);
+    expect(screen.getByText('Karim Haddad')).toHaveProp('numberOfLines', 2);
+  });
+
   it('is one button read with the name, the check and the spoken trip, which opens the person card', async () => {
     const onOpenPerson = jest.fn();
     await renderWithI18n(<ChatHeader {...props({ onOpenPerson })} />);

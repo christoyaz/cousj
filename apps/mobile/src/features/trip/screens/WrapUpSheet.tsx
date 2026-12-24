@@ -3,10 +3,11 @@
 // ("6 min after your promise: a late-arrival mark"); a passenger reads their own seat's result ("8 min after the
 // promise"), with no name. Done is the only way out. Fed by props: the host reads the server and holds the open
 // state. A seat the viewer may contest (M41) carries a text button, "Contest the mark" for the driver and
-// "Something's wrong?" for a passenger. Not here yet (owed): the money line (X6) and Rate (X4), each behind its own step.
+// "Something's wrong?" for a passenger; a seat the viewer's own contest holds under review carries "Withdraw the
+// contest" (M41 writes withdraw_contest). Not here yet (owed): the money line (X6) and Rate (X4), each behind its own step.
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
-import type { Ref } from 'react';
+import { useState, type Ref } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
@@ -36,6 +37,10 @@ export interface WrapUpSheetProps {
   viewer: WrapUpViewer;
   /** The link of a seat that may be contested was pressed. */
   onContest: (offer: ContestOffer) => void;
+  /** The viewer takes back a contest they opened (M41): the write runs, and what the server refused, translated. */
+  onWithdraw: (disputeId: string) => void;
+  withdrawing?: boolean;
+  withdrawError?: string | undefined;
   /** The title's header, where the host moves focus once the sheet is open. */
   titleRef?: Ref<View>;
 }
@@ -68,10 +73,15 @@ export function WrapUpSheet({
   onDone,
   viewer,
   onContest,
+  onWithdraw,
+  withdrawing = false,
+  withdrawError,
   titleRef,
 }: WrapUpSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  // The dispute whose withdrawal waits for a second tap: it cannot be undone (one contest per mark, ever).
+  const [confirming, setConfirming] = useState<string | null>(null);
   const title = view === null ? fallbackTitle : t(view.title.key, view.title.params);
   const failure = query.status === 'error' ? errorText(query.error, REF) : null;
   return (
@@ -106,6 +116,9 @@ export function WrapUpSheet({
           testID="wrapup.error"
         />
       )}
+      {withdrawError === undefined ? null : (
+        <StatusStrip kind="error" text={withdrawError} testID="wrapup.withdraw.refusal" />
+      )}
       {view !== null && view.seats.length === 0 ? (
         <AppText role="body">{t('wrapup.empty')}</AppText>
       ) : null}
@@ -139,6 +152,45 @@ export function WrapUpSheet({
               }
               onPress={() => onContest(seat.contest as ContestOffer)}
               testID="wrapup.contest"
+            />
+          )}
+          {seat.withdraw === null ? null : confirming === seat.withdraw.disputeId ? (
+            <View style={{ gap: theme.space['1'] }} testID="wrapup.withdraw.confirm.panel">
+              <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t('wrapup.withdraw.note')}
+              </AppText>
+              <AppButton
+                label={t('wrapup.withdraw.confirm')}
+                accessibilityLabel={
+                  seat.rider === null
+                    ? undefined
+                    : t('wrapup.withdraw.confirm.a11y', { name: seat.rider.name })
+                }
+                loading={withdrawing}
+                onPress={() => {
+                  if (!withdrawing && seat.withdraw !== null) onWithdraw(seat.withdraw.disputeId);
+                }}
+                testID="wrapup.withdraw.confirm"
+              />
+              <AppButton
+                variant="text"
+                label={t('wrapup.withdraw.keep')}
+                disabled={withdrawing}
+                onPress={() => setConfirming(null)}
+                testID="wrapup.withdraw.keep"
+              />
+            </View>
+          ) : (
+            <AppButton
+              variant="text"
+              label={t('wrapup.withdraw')}
+              accessibilityLabel={
+                seat.rider === null
+                  ? undefined
+                  : t('wrapup.withdraw.a11y', { name: seat.rider.name })
+              }
+              onPress={() => setConfirming(seat.withdraw?.disputeId ?? null)}
+              testID="wrapup.withdraw"
             />
           )}
         </View>

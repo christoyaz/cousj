@@ -17,7 +17,13 @@ How a developer or evaluator installs CoUSJ and runs it locally, from `git clone
 - [08 · Run the tests](08-run-the-tests.md)
 - [09 · Troubleshooting](09-troubleshooting.md)
 - [10 · Clean up](10-clean-up.md)
+- [Transcript of a Linux cloud run, Wed 23 Dec 2026](transcript-linux-cloud-2026-12-23.md) (not a PC, not the stranger test)
 - Annex: the configuration reference (CR), generated into `docs/generated/config-reference.md` (design 09 §9.2–§9.3)
+
+## Open
+
+- A fresh clone was walked through the chapters on a **Linux cloud machine** on Wed 23 Dec 2026: [the Linux transcript](transcript-linux-cloud-2026-12-23.md). It is neither a PC run nor the stranger test of B107, and it covers no phone, emulator or host. A run on a PC is still owed (B107). Outside what the transcript and the chapters record, no step is proven by a run.
+- The rest of the console sign-in (chapter 07) is written up when it lands.
 
 ## Sign-off
 
