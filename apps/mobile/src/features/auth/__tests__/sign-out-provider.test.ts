@@ -8,7 +8,8 @@ const BACK = 'cousj-dev://auth/signed-out';
 
 const mockOrder: string[] = [];
 let mockStored = new Map<string, string>();
-let mockProvider: () => Promise<{ provider: string } | null>;
+let mockSignal: AbortSignal | undefined;
+let mockProvider: (signal?: AbortSignal) => Promise<{ provider: string } | null>;
 let mockEndSessionUrl: string | undefined;
 let mockAppEnv = 'development';
 const mockBrowser = jest.fn();
@@ -26,7 +27,7 @@ jest.mock('expo-web-browser', () => ({
 }));
 jest.mock('@cousj/api-client', () => ({
   ...jest.requireActual<object>('@cousj/api-client'),
-  getPublicConfig: () => mockProvider(),
+  getPublicConfig: (_client: unknown, signal: AbortSignal) => mockProvider(signal),
 }));
 jest.mock('../../../lib/env', () => ({ getEnv: () => ({ idpEndSessionUrl: mockEndSessionUrl }) }));
 jest.mock('../../../lib/supabase', () => ({
@@ -100,14 +101,35 @@ describe('the app’s Sign out and the sign-in server’s own session', () => {
     expect(mockStored.size).toBe(0);
   });
 
-  it('a provider read that never answers does not hold the sign-out for more than its limit', async () => {
+  it('a provider read that never answers: the phone is signed out before it, and it is given up after 3 s', async () => {
     jest.useFakeTimers();
-    mockProvider = () => new Promise(() => undefined);
+    mockProvider = (signal) => {
+      mockSignal = signal;
+      return new Promise(() => undefined);
+    };
     let done = false;
     void signOutOnThisPhone().then(() => (done = true));
-    await jest.advanceTimersByTimeAsync(3_000);
+    await jest.advanceTimersByTimeAsync(2_999);
+    expect([mockStored.size, mockOrder, done]).toEqual([0, ['signed out'], false]);
+    await jest.advanceTimersByTimeAsync(1);
     expect(done).toBe(true);
-    expect(mockOrder).toEqual(['signed out']);
+    expect(mockSignal?.aborted).toBe(true);
     jest.useRealTimers();
+  });
+
+  it('the sign-out is over only when the page has been left, so the screen moves on after it', async () => {
+    let leave: () => void = () => undefined;
+    mockBrowser
+      .mockReset()
+      .mockImplementation(
+        () => new Promise((resolve) => (leave = () => resolve({ type: 'dismiss' }))),
+      );
+    let done = false;
+    const signingOut = signOutOnThisPhone().then(() => (done = true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect([mockBrowser.mock.calls.length, done]).toEqual([1, false]);
+    leave();
+    await signingOut;
+    expect(done).toBe(true);
   });
 });

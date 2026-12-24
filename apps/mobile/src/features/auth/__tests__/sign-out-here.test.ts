@@ -108,6 +108,23 @@ async function setup(options: { expired: boolean; online: boolean; hangLogout?: 
 }
 
 describe('signOutOnThisPhone', () => {
+  it('asks about the provider only once nothing is stored, so that read cannot refresh the session back', async () => {
+    const { store, events, ports, client, order } = await setup({ expired: true, online: true });
+    const seen: unknown[] = [];
+    await signOutOnThisPhone({
+      ...ports,
+      // What the config read does first in supabase-js: it asks auth-js for the session.
+      prepareProviderSignOut: async () => {
+        seen.push([...store.map.keys()].length, events.includes('SIGNED_OUT'));
+        await client.auth.getSession();
+        return null;
+      },
+    });
+    expect(seen).toEqual([0, true]);
+    expect(order.filter((step) => step.includes('/token'))).toEqual([]);
+    expect([...store.map.keys()]).toEqual([]);
+  });
+
   it('with an expired sign-in and no network: ends sharing, removes the session and says SIGNED_OUT', async () => {
     const { store, events, ports, order } = await setup({ expired: true, online: false });
     await signOutOnThisPhone(ports);
