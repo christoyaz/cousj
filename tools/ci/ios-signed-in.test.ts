@@ -1,4 +1,5 @@
-// The signed-in suite of the iOS lane (B06; DS-12): sign in, map, search and a trip page against staging. It has its
+// The signed-in suite of the iOS lane (B06; DS-12): sign in, map, search and a trip page against staging, with the
+// staging app, whose sign-in callback staging already allows. It has its
 // own Codemagic workflow, so the About run never needs the variable group, and it stops at its first step, naming
 // what is missing, before a build spends the month's minutes (09 §5.10).
 import { readFileSync, readdirSync } from 'node:fs';
@@ -8,6 +9,7 @@ import { parse } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { buildRequest } from './codemagic-trigger.ts';
 import { hostProblem, problems } from './ios-lane-env.ts';
+import { forStaging, parseArgs } from './ios-sim-run.ts';
 
 const read = (path: string): string => readFileSync(join(repoRoot, path), 'utf8');
 
@@ -66,8 +68,12 @@ describe('what the signed-in run needs before it builds', () => {
   });
 
   it('refuses while staging does not list the callback of this build', () => {
-    const said = problems(env, 'ADDITIONAL_REDIRECT_URLS=cousj-staging://auth/callback\n').join();
-    expect(said).toContain('cousj-dev://auth/callback');
+    const said = problems(env, 'ADDITIONAL_REDIRECT_URLS=https://console.example.test\n').join();
+    expect(said).toContain('cousj-staging://auth/callback');
+  });
+
+  it('is met by the repository’s staging settings as they are', () => {
+    expect(problems(env, read('infra/compose/staging.plain.env'))).toEqual([]);
   });
 });
 
@@ -90,12 +96,14 @@ describe('the lane of the signed-in suite', () => {
     expect(about?.environment.groups).toBeUndefined();
   });
 
-  it('checks the variables first, then does what the About run does, within the same cap', () => {
+  it('checks the variables first, then builds the staging app, within the same cap', () => {
     const scripts = signedIn?.scripts ?? [];
     expect(scripts[0]?.script).toBe('node tools/ci/ios-lane-env.ts');
     const names = (list: Workflow['scripts']): string[] => list.map((script) => script.name);
     expect(names(scripts.slice(1))).toEqual(names(about?.scripts ?? []));
-    expect(scripts.slice(1, 4)).toEqual(about?.scripts.slice(0, 3));
+    expect(scripts.slice(1, 3)).toEqual(about?.scripts.slice(0, 2));
+    expect(signedIn?.environment.vars['APP_ENV']).toBe('staging');
+    expect(scripts[3]?.script).toContain('node tools/expo.ts staging prebuild -p ios --clean');
     expect(signedIn?.max_build_duration).toBeLessThanOrEqual(60);
   });
 
@@ -110,10 +118,12 @@ describe('the lane of the signed-in suite', () => {
     // CocoaPods leaves frameworks unsigned when signing is not required.
     expect(build?.script).not.toContain('CODE_SIGNING_REQUIRED=NO');
     expect(build?.script).toContain('GIT_COMMIT="$CM_COMMIT" xcodebuild');
+    expect(build?.script).toContain('-workspace CoUSJStaging.xcworkspace -scheme CoUSJStaging ');
     const run = signedIn?.scripts.at(-1)?.script ?? '';
     expect(run).toContain('--devices "iPhone 17"');
     expect(run).toContain('--suite "$SUITE"');
     expect(run).toContain('--record');
+    expect(run).toContain('--variant staging');
   });
 
   it.each([
@@ -148,5 +158,30 @@ describe('the flows of the signed-in suite', () => {
       const links = text.match(/^\s*- openLink:/gm)?.length ?? 0;
       expect([file, text.match(/tapOn: 'Open'/g)?.length ?? 0]).toEqual([file, links]);
     }
+  });
+});
+
+describe('the flows on the staging app', () => {
+  it('name its identifier and scheme in place of the development ones', () => {
+    expect(forStaging("appId: app.cousj.dev\n- openLink: 'cousj-dev://trips'\n")).toBe(
+      "appId: app.cousj.staging\n- openLink: 'cousj-staging://trips'\n",
+    );
+  });
+
+  it('are asked for with --variant staging, and no other variant', () => {
+    const args = ['--app', 'x.app', '--suite', 'ios-signed-in'];
+    expect(parseArgs([...args, '--variant', 'staging'])).toMatchObject({ variant: 'staging' });
+    expect(parseArgs(args)).not.toHaveProperty('variant');
+    expect(() => parseArgs([...args, '--variant', 'prod'])).toThrow('--variant');
+  });
+
+  // Staging keeps the browser session between runs: iOS asks before it opens the page, and the form may not come.
+  it('sign in on iOS with or without the form, and still require the form on Android', () => {
+    const flow = read('e2e/maestro/common/sign-in.yaml');
+    expect(flow).toMatch(
+      /platform: Android\n\s+commands:\n\s+- extendedWaitUntil:\n\s+visible: 'Username or email'\n\s+timeout: 60000\n(?!\s+optional)/,
+    );
+    expect(flow).toContain("tapOn: 'Continue'");
+    expect(flow).toMatch(/when:\n\s+visible: 'Username or email'\n\s+commands:/);
   });
 });
