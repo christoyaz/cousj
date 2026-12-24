@@ -305,6 +305,17 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     expect(mockQuotes).toHaveLength(1);
   });
 
+  it('asks the rows not yet tried before the ones that failed, so none starves', async () => {
+    mockRespond = boxes({ to_answer: seven });
+    mockQuote = () => Promise.resolve({ data: null, error: new Error('down') });
+    await Promise.resolve(renderRequests());
+    await waitFor(() => expect(mockQuotes).toHaveLength(5));
+    await comeBack();
+    await waitFor(() => expect(mockQuotes).toHaveLength(10));
+    const asked = new Set(mockQuotes.map((q) => (q as { request_id: string }).request_id));
+    expect(asked.size).toBe(7);
+  });
+
   it('shows each box under its section; a To answer card opens its request (M29)', async () => {
     mockRespond = boxes({ to_answer: [toAnswer], sent: [sent], history: [accepted] });
     const rendered = renderRequests();
