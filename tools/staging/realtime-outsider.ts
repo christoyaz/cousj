@@ -47,12 +47,12 @@ export function loginPageFor(target: Target, location: string): string {
   return location;
 }
 
-// From here: live sign-ins and joins, run by realtime-outsider.int.test.ts.
+// From here: live sign-ins and joins; realtime-outsider.int.test.ts runs them against the local stack.
 function get(url: string): Promise<Response> {
   return fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
 }
 
-async function signIn(target: Target, key: string, username: string) {
+export async function signIn(target: Target, key: string, username: string) {
   const verifier = randomBytes(56).toString('hex');
   const query = new URLSearchParams({
     provider: 'keycloak',
@@ -149,6 +149,7 @@ export async function runOutsiderCheck(target: Target, key: string): Promise<Ans
   }
 }
 
+/* v8 ignore next -- @preserve */
 if (import.meta.main) {
   const key = process.env['SUPABASE_PUBLISHABLE_KEY'] ?? '';
   if (key === '') throw new Error('set SUPABASE_PUBLISHABLE_KEY (the public key of that stack)');
