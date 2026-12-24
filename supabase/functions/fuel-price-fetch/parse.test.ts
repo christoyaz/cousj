@@ -565,3 +565,14 @@ Deno.test('a self-closed tag in svg or math closes itself', () => {
     'a self-closed hidden div outside': before('<div hidden/>'),
   });
 });
+
+Deno.test('a rowspan, or a <font> that leaves an svg, gives no table', () => {
+  refused({
+    'a price spanning rows': syntheticPage({
+      table: table().replace('<td', '<td rowspan="3"'),
+    }),
+    'font with a colour in svg': syntheticPage({
+      heading: `<svg><font color=red><section hidden/></font></svg>${HEADING}`,
+    }),
+  });
+});
