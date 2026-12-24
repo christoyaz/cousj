@@ -95,7 +95,7 @@ iOS needs Apple's Xcode on a Mac, whichever service runs it (design 01 §16). On
 2. `APP_ENV=production npx expo prebuild -p ios`, open the `ios/` workspace in Xcode, select USJ's Apple team and the bundle `lb.edu.usj.cousj`, and archive.
 3. Distribute to App Store Connect, then use TestFlight, then submit for review.
 
-The project's own iOS lane (a Codemagic job that would build a simulator app and record a video, step B06) is **not** a store build: it would use no Apple account and sign nothing. It is merged: `codemagic.yaml` describes the job, and the workflow `ios-sim.yml` starts it when a pull request carries the label `ios-lane` (also by hand, and from the Sunday `weekly` run), with the secret `CODEMAGIC_API_TOKEN` (GitHub environment `ios-lane`) and the repository variable `CODEMAGIC_APP_ID`. UNVERIFIED in this chapter: whether it has produced a video, so no iOS behaviour is claimed.
+The project's own iOS lane (a Codemagic job that would build a simulator app and record a video, step B06) is **not** a store build: it would use no Apple account and sign nothing for a store (the signed-in run signs ad hoc, for the simulator only). It is merged: `codemagic.yaml` describes the job, and the workflow `ios-sim.yml` starts it when a pull request carries the label `ios-lane` (also by hand, and from the Sunday `weekly` run), with the secret `CODEMAGIC_API_TOKEN` (GitHub environment `ios-lane`) and the repository variable `CODEMAGIC_APP_ID`. UNVERIFIED in this chapter: whether it has produced a video, so no iOS behaviour is claimed.
 
 ### What each store asks
 

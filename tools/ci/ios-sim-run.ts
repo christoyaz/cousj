@@ -272,6 +272,13 @@ export interface Pass {
 
 const passenger = { PERSONA_USERNAME: 'maya.khoury' };
 
+/** A flow's values on a simulator: at the largest text size the flows are told the text is large. */
+export const textEnv = (
+  contentSize: string | undefined,
+  env: Record<string, string> | undefined,
+): Record<string, string> | undefined =>
+  contentSize === LARGEST_TEXT ? { ...env, LARGE_TEXT: 'yes' } : env;
+
 /**
  * The rest of the DS-12 set, one flow at a time so that each has its persona. Two runs, so that each build stays
  * under the lane's 60 minutes. The order matters in the first: the arrival needs the seed's trip of today, and the
@@ -473,7 +480,9 @@ async function runDevice(
           : plan.steps.map((step, index) => {
               const name = `${String(index + 1)}-${slug(step.flow)}`;
               const junit = files.junit.replace(/\.xml$/, `-${name}.xml`);
-              return debug(stepArgs(udid, flows, step, junit, sha), name);
+              const env = textEnv(plan.contentSize, step.env);
+              const told = env === undefined ? step : { ...step, env };
+              return debug(stepArgs(udid, flows, told, junit, sha), name);
             });
       // Every flow runs, whatever the one before it did.
       const failed = calls.filter((args) => deps.run(deps.maestro ?? 'maestro', args).status !== 0);

@@ -13,6 +13,7 @@ tags:
 # iOS asks before it opens a link; Android does not, so the step is skipped there.
 - runFlow:
     when:
+      platform: iOS
       visible: 'Open'
     commands:
       - tapOn: 'Open'

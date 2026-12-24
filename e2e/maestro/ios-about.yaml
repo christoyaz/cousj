@@ -17,6 +17,7 @@ tags:
 # iOS asks before it opens an app from a link.
 - runFlow:
     when:
+      platform: iOS
       visible: 'Open'
     commands:
       - tapOn: 'Open'
