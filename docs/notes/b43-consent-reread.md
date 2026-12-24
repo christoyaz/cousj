@@ -7,7 +7,8 @@ The consent list stays when the read after a withdrawal fails (B43).
 ### Fixed
 
 - B43: after a consent is withdrawn, a failed re-read no longer replaces the list with an error page. The row says
-  withdrawn, under "Couldn't refresh." with Try again (05 §4.1).
+  withdrawn, under "Couldn't refresh." with Try again; offline, the offline
+  strip alone shows (05 §4.1).
 
 ## AI-USAGE
 
