@@ -18,8 +18,8 @@ appId: app.cousj.dev
           visible: 'OK'
           timeout: 10000
       - tapOn: 'Switch to text input mode.*'
-      # The dialog's boxes (android.app.TimePickerDialog). Waited for, not asked for once: a run of 24 Dec typed nothing
-      # and OK kept the clock's own time.
+      # The dialog's boxes (android.app.TimePickerDialog). A run of 24 Dec published the clock's own time, not the one
+      # set; the cause is not proven. No step is skipped here, and the field is read back after OK.
       - extendedWaitUntil:
           visible:
             id: 'input_hour'

@@ -10,8 +10,9 @@ const afterPublish = readdirSync(folder, { recursive: true, encoding: 'utf8' })
   .filter((name) => /id: 'published-(done|return)'/.test(read(name)));
 
 describe('common/set-time.yaml', () => {
-  // The run published "leave 07:47": the boxes were not there yet, the typing was skipped and OK kept the clock's time.
-  it("waits for the dialog's boxes instead of skipping the typing, and reads the time back", () => {
+  // A run of 24 Dec published the clock's own time, not the one set; why is not proven. No step may be skipped, and
+  // the field is read back.
+  it("fails when the dialog's boxes are missing, and reads the time back", () => {
     const text = read('common/set-time.yaml');
     expect(text).not.toMatch(/when:\s+visible:\s+id: 'input_hour'/);
     expect(text).toMatch(/extendedWaitUntil:\s+visible:\s+id: 'input_hour'/);
@@ -30,6 +31,18 @@ describe('the Published page', () => {
     const before = text.slice(0, text.search(/id: 'published-(done|return)'/));
     expect(before).toContain('notifications-prompt-cancel');
   });
+});
+
+describe('the wait for the notifications sheet', () => {
+  // Maestro takes the time since the last tap off a wait's limit: after a slow publish it would look only once.
+  it.each(['publish/one-day-to-campus.yaml', 'publish/series-and-return.yaml'])(
+    '%s starts its clock just before the wait',
+    (name) => {
+      expect(read(name)).toMatch(
+        /- evalScript: \$\{[^\n]+\}\n(?:\s*#[^\n]*\n|- runFlow:\n(?: {4}[^\n]*\n)+)*- extendedWaitUntil:\n\s+visible:\n\s+id: 'notifications-prompt'/,
+      );
+    },
+  );
 });
 
 describe('publish/series-and-return.yaml', () => {

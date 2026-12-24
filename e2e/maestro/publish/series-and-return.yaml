@@ -2,12 +2,13 @@
 # its return trip with the same campus. Like pub-01 it picks tomorrow at 12:00 (a slot free on the seed), the campus CAMPUS_CODE names
 # (CST by default), a point by a tap on the map and an arrival the drive can meet; then it turns the switch on, publishes, reads
 # the weekly line ("..., then every ...") and taps the return trip, which opens the publish form again from the campus
-# (the other direction). Run it signed in as the driver: MAESTRO_PERSONA_USERNAME=karim.haddad. A second run the same day is
-# refused for the same reason as pub-01's (booking_conflict): it needs `pnpm demo:reset`. Android only (set-time.yaml cannot set
-# the iOS wheels). The design's "Monday 07:30" is not used: tomorrow's weekday is, because a Monday chip sits off screen in the
-# chip row (pub-01 says so). Not covered: the seeded holiday shown as skipped (needs a trip on a seeded holiday: not on this
-# slot) and publishing the return trip itself. UNVERIFIED: never run on a device; the ids were checked against the code
-# on 23 Dec. The weekly lines are the keys publish.time.repeat.on, publish.review.repeat and publish.done.summary.repeat.*.
+# (the other direction). On a seeded holiday tomorrow no trip is made and the line is "Every ..." without a date. Run it
+# signed in as the driver: MAESTRO_PERSONA_USERNAME=karim.haddad. A second run the same day is refused for the same reason
+# as pub-01's (booking_conflict): it needs `pnpm demo:reset`. Android only (set-time.yaml cannot set the iOS wheels). The
+# design's "Monday 07:30" is not used: tomorrow's weekday is, because a Monday chip sits off screen in the chip row (pub-01
+# says so). Not covered: the holiday's skipped date on the trip's pages, and publishing the return trip itself. UNVERIFIED:
+# never run on a device; the ids were checked against the code on 23 Dec. The weekly lines are the keys
+# publish.time.repeat.on, publish.review.repeat, publish.done.summary.repeat.* and publish.done.summary.every.*.
 appId: app.cousj.dev
 tags:
   - publish
