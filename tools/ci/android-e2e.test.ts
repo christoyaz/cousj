@@ -73,7 +73,7 @@ describe('the run', () => {
       'pnpm demo:reset --target local',
       'pnpm mobile:dev',
       'adb install',
-      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --out out',
+      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map openfreemap --out out',
     ].map((part) => scripts.indexOf(part));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -114,6 +114,15 @@ describe('a failed run', () => {
     for (const line of (logs?.run ?? '').split('\n'))
       if (/(adb"?|docker) logs/.test(line)) expect(line).toMatch(/timeout 30 /);
     expect(logs?.run).toMatch(/timeout 30 "\$ANDROID_HOME\/platform-tools\/adb" logcat -d/);
+  });
+
+  it('keeps the request lines of the gateway and PostgREST, cut down, never their raw logs', () => {
+    const logs = step('Keep the logs')?.run ?? '';
+    for (const name of ['supabase_kong_cousj', 'supabase_rest_cousj']) expect(logs).toContain(name);
+    expect(logs).toContain(
+      'timeout 30 docker logs "$name" 2>&1 | node tools/ci/gateway-log.ts >> out/logs/gateway.log || true',
+    );
+    expect(logs).not.toMatch(/(kong|rest)_cousj[^\n]*> "?out\/logs\/(supabase_)?(kong|rest)/);
   });
 
   it('keeps what the build printed among the uploaded files, and still fails when the build does', () => {

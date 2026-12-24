@@ -12,6 +12,7 @@ import {
   parseArgs,
   parseQuarantine,
   partFlows,
+  MAP_SETTING_ARGS,
   readFlows,
   recordScript,
   runSuite,
@@ -315,5 +316,44 @@ describe('the two parts of a run, side by side (B21)', () => {
       attempt: (file) => ran.push(file) > 0,
     });
     expect(ran).toEqual(['b.yaml']);
+  });
+
+  it('passes a part with nothing to run when the suite has fewer flows than parts, and still fails an unknown tag', () => {
+    const flows = [{ file: 'a.yaml', tags: ['smoke'] }];
+    const one = (suite: string) =>
+      runSuite({
+        flows,
+        suite,
+        retry: 0,
+        quarantine: [],
+        part: { number: 2, of: 2 },
+        attempt: () => false,
+      });
+    expect(one('smoke')).toMatchObject({ exitCode: 0, passed: [], failed: [], notRun: [] });
+    expect(() => one('nothing')).toThrow(/no flow is tagged nothing/);
+  });
+});
+
+describe('the map of a run with no tile server', () => {
+  it('is named on the command line, and only OpenFreeMap is taken', () => {
+    expect(parseArgs(['--suite', 'core', '--map', 'openfreemap']).map).toBe('openfreemap');
+    expect(parseArgs(['--suite', 'core']).map).toBeUndefined();
+    expect(() => parseArgs(['--suite', 'core', '--map', 'self'])).toThrow(/maestro-run/);
+  });
+
+  it('is set in the local database only, in the setting the app reads', () => {
+    expect(MAP_SETTING_ARGS).toEqual([
+      'exec',
+      'supabase_db_cousj',
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      `update public.app_settings set value = '"openfreemap"' where key = 'map.tiles_source'`,
+    ]);
   });
 });

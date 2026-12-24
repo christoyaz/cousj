@@ -6,7 +6,7 @@
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
-// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--out <folder>]
+// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map openfreemap] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -55,6 +55,21 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
 }
 
+/** The fallback an admin can choose (map-config.ts), in the local stack's database; a reset puts "self" back. */
+export const MAP_SETTING_ARGS = [
+  'exec',
+  'supabase_db_cousj',
+  'psql',
+  '-U',
+  'postgres',
+  '-d',
+  'postgres',
+  '-v',
+  'ON_ERROR_STOP=1',
+  '-c',
+  `update public.app_settings set value = '"openfreemap"' where key = 'map.tiles_source'`,
+];
+
 /** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
 export function recordScript(folder: string): string {
   return (
@@ -77,6 +92,8 @@ export interface Options {
   reset: boolean;
   minutes: number;
   part?: Part;
+  /** The map source to set after each reset: a run with no tile server draws no map otherwise. */
+  map?: 'openfreemap';
 }
 
 /** One of the runs that share a suite side by side: every flow is in exactly one. */
@@ -132,6 +149,7 @@ export function parseArgs(argv: string[]): Options {
     else if (name === '--out' && value !== '') options.out = value;
     else if (name === '--minutes' && /^[1-9][0-9]{0,2}$/.test(value))
       options.minutes = Number(value);
+    else if (name === '--map' && value === 'openfreemap') options.map = value;
     else if (name === '--part' && /^[1-9]\/[1-9]$/.test(value)) {
       const [number, of] = value.split('/').map(Number) as [number, number];
       if (number > of) fail(`no such part: ${value}`);
@@ -208,7 +226,8 @@ export function runSuite(input: {
 }): Outcome {
   const tagged = input.flows.filter((f) => f.tags.includes(input.suite));
   const selected = input.part === undefined ? tagged : partFlows(tagged, input.part);
-  if (selected.length === 0) fail(`no flow is tagged ${input.suite}`);
+  // A part may hold nothing (a one-flow suite in two parts); a tag no flow carries is a mistake.
+  if (tagged.length === 0) fail(`no flow is tagged ${input.suite}`);
   const outcome: Outcome = {
     exitCode: 0,
     passed: [],
@@ -289,6 +308,13 @@ async function main(): Promise<void> {
       ).status !== 0
     ) {
       console.error(`maestro-run: the demo reset before ${name} failed`);
+      return false;
+    }
+    if (
+      options.map !== undefined &&
+      spawnSync('docker', MAP_SETTING_ARGS, { stdio: 'inherit', timeout: 60_000 }).status !== 0
+    ) {
+      console.error(`maestro-run: the map setting before ${name} failed`);
       return false;
     }
     if (!adb(CLEAR_BROWSER)) {
