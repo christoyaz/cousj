@@ -567,6 +567,9 @@ declare
   v_key text;
   v_like text;
   v_ids uuid[];
+  -- First words that many places share. A close spelling is judged on what follows them.
+  v_common constant text := '^((beit|deir|dayr|ain|kfar|el|al|ed|er|es|ech) )+';
+  v_core text;
 begin
   perform private.assert_active_member(v_uid);
   if not private.feature('place_search') then
@@ -593,16 +596,18 @@ begin
       and extensions.st_y(p.location::extensions.geometry) between 33.05 and 34.70
     order by private.place_key(p.name, '') like substr(v_like, 2) desc, char_length(p.name), p.name, p.id
     limit 8);
-  -- Only when none does: a common other spelling of a name ("Jouniyeh", "Ashrafieh"), whole names compared, so
-  -- that a shared "Beit" or "Deir el" is not enough to offer another village.
+  -- Only when no name or area does: a common other spelling of a name ("Jouniyeh", "Ashrafieh"). Names are compared
+  -- whole and without their shared first words, so "Deir el Harf" does not offer "Deir el Qamar".
   if cardinality(v_ids) = 0 and char_length(v_key) >= 5 then
+    v_core := regexp_replace(v_key, v_common, '');
     v_ids := array(
       select p.id from public.places as p
-      where extensions.similarity(v_key, private.place_key(p.name, '')) >= 0.4
+      where extensions.similarity(v_core, regexp_replace(private.place_key(p.name, ''), v_common, '')) >= 0.4
         and p.active and p.kind <> 'campus_gate'
-      and extensions.st_x(p.location::extensions.geometry) between 35.10 and 36.63
-      and extensions.st_y(p.location::extensions.geometry) between 33.05 and 34.70
-      order by extensions.similarity(v_key, private.place_key(p.name, '')) desc, char_length(p.name), p.name, p.id
+        and extensions.st_x(p.location::extensions.geometry) between 35.10 and 36.63
+        and extensions.st_y(p.location::extensions.geometry) between 33.05 and 34.70
+      order by extensions.similarity(v_core, regexp_replace(private.place_key(p.name, ''), v_common, '')) desc,
+        char_length(p.name), p.name, p.id
       limit 8);
   end if;
 

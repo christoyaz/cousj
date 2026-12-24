@@ -117,7 +117,8 @@ this pass** (07 §12.6 item 4, S0-161: they had no artboard): M69 and M70, Andro
   "inside the full sheet" line is superseded.
 - `search_places(p_query)` (authenticated, rate-limited like the other read RPCs): `places` of kind `landmark`, `meeting_point`, `highway_exit` and a new `locality` (B94 adds the enum value, forward-only); never a `campus_gate` and never a campus as the point. A locality row has its own name in `name`, its wider area in `locality`, and the `district` its boundary falls in (one of the nine of 02);
   at least 2 characters; matched with accents, case, hyphens and apostrophes folded (`private.place_key`, its own
-  trigram index), and, when no name holds the words, a whole name of close spelling (five letters or more);
+  trigram index), and, when no name or area holds the words, a whole name of close spelling (five letters or more, judged without shared
+  first words such as "Deir el");
   at most 8 results, each a label and its area, never an address.
 - The localities are curated rows we seed from our own OpenStreetMap extract (the one the tiles and OSRM already
   use) at build time, with the ODbL attribution the About page already carries and a licence line for the derived

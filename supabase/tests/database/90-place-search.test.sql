@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(39);
+select plan(44);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text) returns jsonb
@@ -40,9 +40,9 @@ select v.id::uuid, v.name, v.kind::public.place_kind,
   extensions.st_setsrid(extensions.st_makepoint(v.lng, v.lat), 4326)::extensions.geography, v.locality, 'Metn',
   case when v.kind = 'campus_gate' then (select c.id from public.campuses as c where c.code = 'CST') end, v.active
 from (values
-  ('b9400000-0000-4000-8000-000000000001', 'Zeb Quarry', 'locality', 35.6001, 33.9001, 'Zeb Hills', true),
+  ('b9400000-0000-4000-8000-000000000003', 'Zeb Quarry', 'locality', 35.6001, 33.9001, 'Zeb Hills', true),
   ('b9400000-0000-4000-8000-000000000002', 'Zéb Quarry Bridge', 'landmark', 35.6002, 33.9002, 'Zeb Hills', true),
-  ('b9400000-0000-4000-8000-000000000003', 'Old Zeb Quarry', 'meeting_point', 35.6003, 33.9003, 'Zeb Hills', true),
+  ('b9400000-0000-4000-8000-000000000001', 'Old Zeb Quarry', 'meeting_point', 35.6003, 33.9003, 'Zeb Hills', true),
   ('b9400000-0000-4000-8000-000000000004', 'Zeb Quarry Gate', 'campus_gate', 35.6004, 33.9004, 'Zeb Hills', true),
   ('b9400000-0000-4000-8000-000000000005', 'Zeb Quarry Closed', 'landmark', 35.6005, 33.9005, 'Zeb Hills', false),
   ('b9400000-0000-4000-8000-000000000006', 'Qq_Pass', 'highway_exit', 35.6006, 33.9006, 'Nowhere', true),
@@ -59,7 +59,13 @@ from (values
   ('b9400000-0000-4000-8000-000000000011', 'Mmkzay Hollow', 'locality', 35.6017, 33.9017, 'Mm', true),
   ('b9400000-0000-4000-8000-000000000012', 'Pptaver', 'landmark', 35.6018, 33.9018, 'Pp', false),
   ('b9400000-0000-4000-8000-000000000013', 'Pptaver', 'campus_gate', 35.6019, 33.9019, 'Pp', true),
-  ('b9400000-0000-4000-8000-000000000014', 'Pptaver', 'landmark', 35.0000, 33.9020, 'Pp', true)
+  ('b9400000-0000-4000-8000-000000000014', 'Pptaver', 'landmark', 35.0000, 33.9020, 'Pp', true),
+  ('b9400000-0000-4000-8000-000000000015', 'Pptaver', 'landmark', 35.6021, 35.5000, 'Pp', true),
+  ('b9400000-0000-4000-8000-000000000016', 'Ttbatroun', 'locality', 35.6022, 33.9022, 'Tt', true),
+  ('b9400000-0000-4000-8000-000000000017', 'Ttbatroun Harbour', 'landmark', 35.6023, 33.9023, 'Tt', true),
+  ('b9400000-0000-4000-8000-000000000018', 'Rrom', 'locality', 35.6024, 33.9024, 'Rr', true),
+  ('b9400000-0000-4000-8000-000000000019', 'Rromy', 'locality', 35.6025, 33.9025, 'A Much Longer Area Name', true),
+  ('b9400000-0000-4000-8000-00000000001a', 'Deir el Sshmar', 'locality', 35.6026, 33.9026, 'Ss', true)
 ) as v (id, name, kind, lng, lat, locality, active);
 
 select is(pg_temp.search('zeb quarry') ->> 'message', 'invalid_input', 'refused while features.place_search is off');
@@ -69,7 +75,7 @@ select is(pg_temp.names(pg_temp.search('zeb quarry')),
   array['Zeb Quarry', 'Zéb Quarry Bridge', 'Old Zeb Quarry'],
   'accents and case folded; names that start with the words first, the shorter first; no gate, nothing closed');
 select is(pg_temp.search('  ZÉB quarry  ') #> '{0}',
-  '{"id": "b9400000-0000-4000-8000-000000000001", "name": "Zeb Quarry", "locality": "Zeb Hills", "district": "Metn",
+  '{"id": "b9400000-0000-4000-8000-000000000003", "name": "Zeb Quarry", "locality": "Zeb Hills", "district": "Metn",
     "point": {"lat": 33.9001, "lng": 35.6001}}'::jsonb, 'a label, its area and its point; no address');
 select is(jsonb_array_length(pg_temp.search('zeb hills')), 3, 'the area is searched too');
 select is(pg_temp.names(pg_temp.search('q_p')), array['Qq_Pass'], 'an underscore is a letter, not a wildcard');
@@ -89,7 +95,13 @@ select is(pg_temp.names(pg_temp.search('beit ffarak')), array['Beit Ffaraq'],
   'a close whole name is, and only the close one');
 select is(pg_temp.search('mmkz hollwo') -> 0 ->> 'name', 'Mmkzay Hollow', 'two slips in a long name');
 select is(pg_temp.search('jounx'), '[]'::jsonb, 'too little in common');
-select is(pg_temp.search('jonv'), '[]'::jsonb, 'four letters are not guessed at');
+select is(pg_temp.search('rrot'), '[]'::jsonb, 'four letters are not guessed at');
+select is(pg_temp.names(pg_temp.search('rromi')), array['Rrom', 'Rromy'],
+  'five letters are, against the name alone and not its area');
+select is(pg_temp.search('deir el xxxx'), '[]'::jsonb, 'two shared first words are not a close spelling');
+select is(pg_temp.names(pg_temp.search('deir el sshmer')), array['Deir el Sshmar'], 'what follows them is judged');
+select is(pg_temp.names(pg_temp.search('ttbatroun harbor')), array['Ttbatroun Harbour', 'Ttbatroun'],
+  'the closer spelling first, though its name is longer');
 select is(pg_temp.search('pptavar'), '[]'::jsonb, 'a close spelling finds no gate, nothing closed, nothing abroad');
 select is(pg_temp.names(pg_temp.search('o kkvo')), array['O''Kkvo Cross'], 'an apostrophe reads as a space');
 select is(pg_temp.names(pg_temp.search(U&'o\2019kkvo')), array['O''Kkvo Cross'], 'typed either way');
@@ -101,6 +113,7 @@ insert into public.places (name, kind, location, locality, district)
 select 'Yy Stop ' || n, 'meeting_point', extensions.st_setsrid(extensions.st_makepoint(35.61, 33.91), 4326)::extensions.geography,
   'Yy', 'Metn' from generate_series(1, 12) as n;
 select is(jsonb_array_length(pg_temp.search('yy stop')), 8, 'at most 8');
+select is(jsonb_array_length(pg_temp.search('yy stob 1')), 8, 'at most 8 close spellings too');
 
 -- Localities stay out of everything else. Around this spot only the locality and nothing else is within 5 km.
 insert into public.places (id, name, kind, location, locality, district)
