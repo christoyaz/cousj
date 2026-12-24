@@ -12,12 +12,14 @@ import { renderWithI18n } from '../../../test/render';
 import { forgetFind, rememberResults, startSearch, currentSearch } from '../../find';
 import { PassengerTrip } from '../screens/PassengerTrip';
 import { useBlockMember } from '../../safety/useBlockMember';
+import { useReportMember } from '../../safety/useReportMember';
 import { resetConnection, setConnection } from '../../../lib/connection';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000001-0000-4000-8000-000000000000' }));
 jest.mock('@cousj/api-client', () => ({
   ...jest.requireActual<object>('@cousj/api-client'),
   blockUser: () => Promise.resolve({ data: {}, error: null }),
+  createReport: () => Promise.resolve({ data: { reportId: 'report' }, error: null }),
 }));
 
 jest.mock('../../../lib/supabase', () => ({
@@ -239,6 +241,51 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
       <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
     );
     expect(screen.queryByText('Request a seat')).toBeNull();
+  });
+
+  it("Report with Also block: the driver's cached search row no longer opens", async () => {
+    searched();
+    const { result } = await renderHook(() => useReportMember('profile'));
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.submit(DRIVER, {
+        category: 'asked_for_cash_or_fare',
+        note: null,
+        alsoBlock: true,
+        includeConversation: false,
+      });
+    });
+    expect(outcome).toBe('sent_blocked');
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.queryByText('Request a seat')).toBeNull();
+  });
+
+  it('a pending request seen, then left: a later notice does not offer Request a seat again', async () => {
+    searched();
+    const first = await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
+    );
+    await first.unmount();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.queryByText('Request a seat')).toBeNull();
+  });
+
+  it('a request withdrawn on the page can be asked for again', async () => {
+    searched();
+    mockWithdraw.mockResolvedValue({ ok: true, status: 'withdrawn' });
+    const first = await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
+    await first.unmount();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.queryByText('Request a seat')).not.toBeNull();
   });
 
   it('a booked trip the driver cancelled (get_trip: not_found) does not offer Request a seat', async () => {
