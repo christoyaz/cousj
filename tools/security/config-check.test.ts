@@ -300,6 +300,17 @@ describe('composeAuthEnv: the auth service environment as Compose merges it', ()
 });
 
 describe('deployedAuthFindings: the staging and production auth service (08 §5.1, §5.3)', () => {
+  // Targeted check (low 4): a merge key or an alias on the service brings keys in unseen.
+  it('refuses a merge key on the auth service', () => {
+    const override = `x-more: &more\n  env_file: /opt/cousj/.env\n${OVERRIDE_AUTH.replace(
+      /^( +)environment:/m,
+      '$1<<: *more\n$1environment:',
+    )}`;
+    expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, override))).toEqual([
+      'compose auth: no env_file or extends (they pass variables this check does not see)',
+    ]);
+  });
+
   // Second review (low 3): both put variables on Auth that the environment map does not show.
   it('refuses env_file and extends on the auth service', () => {
     for (const extra of [
