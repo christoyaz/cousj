@@ -4,7 +4,8 @@
 // day's row with "Every Monday". The rows come as the read model gives them, in its order, and the chips ask
 // the caller for their filter (`list_my_trips`' role). It takes typed props and calls no server; the large
 // title and the empty screen are the tab shell's (B25). A first load draws the chips, "Upcoming" and the
-// Skeleton rows (the M12 loading boards).
+// Skeleton rows (the M12 loading boards). An empty Upcoming keeps the chips, with 07 §5.11's line and, when the
+// caller gives them, Find a ride and Offer a ride under them; Past follows.
 import type { MyTrip } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { tokens } from '@cousj/design-tokens';
@@ -13,7 +14,7 @@ import { SectionList, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { calendarDaysBetween, formatTime, formatWeekday, pickupRange } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppText, DateChips, Skeleton, TripRow, type StatusVisual } from '../../../ui';
+import { AppText, DateChips, EmptyState, Skeleton, TripRow, type StatusVisual } from '../../../ui';
 import { tripDay } from '../../trip';
 
 export type TripsFilter = 'all' | 'driving' | 'riding';
@@ -75,13 +76,13 @@ export interface TripsListProps {
   /** The caller's clock, for "Today" and "Tomorrow". */
   now: Date;
   onOpenTrip: (id: string) => void;
+  /** The empty Upcoming's actions. */
+  onFindRide?: () => void;
+  onOfferRide?: () => void;
   /** Asks for the next page. */
   onEndReached?: () => void;
   /** A first load with nothing cached: the chips, "Upcoming" and the Skeleton (05 §4.1 S-LOAD). */
   loading?: boolean;
-  /** Under the empty Upcoming line (05 M12 S-EMPTY): M22 and M16. */
-  onFindRide?: () => void;
-  onOfferRide?: () => void;
 }
 
 const FILTERS: { filter: TripsFilter; key: string }[] = [
@@ -167,10 +168,10 @@ export function TripsList({
   past,
   now,
   onOpenTrip,
-  onEndReached,
-  loading = false,
   onFindRide,
   onOfferRide,
+  onEndReached,
+  loading = false,
 }: TripsListProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -212,16 +213,17 @@ export function TripsList({
             </View>
           ) : null}
           {!loading && upcoming.length === 0 ? (
-            // Past trips only, or a chip with none: still say there is nothing coming (05 §4.1 S-EMPTY).
-            <View style={{ paddingTop: theme.space['4'], gap: theme.space['3'] }}>
-              <AppText role="body" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('trips.empty')}
-              </AppText>
-              {onFindRide === undefined ? null : (
-                <AppButton label={t('common.findRide')} onPress={onFindRide} />
-              )}
-              {onOfferRide === undefined ? null : (
-                <AppButton variant="tertiary" label={t('common.offerRide')} onPress={onOfferRide} />
+            <View style={{ paddingVertical: theme.space['6'] }}>
+              {onFindRide !== undefined && onOfferRide !== undefined ? (
+                <EmptyState
+                  icon="tab.trips"
+                  text={t('trips.empty')}
+                  testID="trips.emptyUpcoming"
+                  primary={{ label: t('common.findRide'), onPress: onFindRide }}
+                  secondary={{ label: t('common.offerRide'), onPress: onOfferRide }}
+                />
+              ) : (
+                <EmptyState icon="tab.trips" text={t('trips.empty')} testID="trips.emptyUpcoming" />
               )}
             </View>
           ) : null}

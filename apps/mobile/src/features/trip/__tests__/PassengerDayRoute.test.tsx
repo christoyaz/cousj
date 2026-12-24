@@ -436,6 +436,7 @@ describe('TripDayRoute for a booked passenger', () => {
 
     it.each([
       ['ended', 'Sharing ended'],
+      ['endedLimit', 'Sharing ended (time limit)'],
       ['notShared', 'Live location not shared for this trip'],
     ] as const)('says "%s" in words, with no car', async (kind, text) => {
       underWay();
@@ -780,6 +781,58 @@ describe('TripDayRoute for a passenger: the wrap-up sheet (M40, S0-116)', () => 
     expect(screen.queryByRole('button', { name: /^Maya Khoury/ })).not.toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
+  });
+});
+
+describe('TripDayRoute for a passenger: the wrap-up of a seat completed on an interrupted trip (TR-7)', () => {
+  const answer = {
+    trip_id: TRIP,
+    trip_status: 'cancelled',
+    arrived_at: null,
+    bookings: [
+      {
+        booking_id: BOOKING,
+        status: 'completed',
+        arrival: { at: T('08:19'), source: 'passenger_tap' },
+        late: null,
+        no_show: null,
+      },
+    ],
+  };
+  const interrupted = (seat: string) => {
+    mockNow = at('08:30');
+    mockTrip = page({ status: 'cancelled' }, { status: seat });
+  };
+
+  it('opens with my result, titled without an arrival', async () => {
+    interrupted('completed');
+    serve({ get_trip_wrap_up: () => ok(answer) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Dropped off')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Trip finished' })).toBeOnTheScreen();
+  });
+
+  it('reads nothing for a seat that did not complete', async () => {
+    interrupted('confirmed');
+    serve({ get_trip_wrap_up: () => ok(answer) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('tripday.sheet');
+    expect(calls('get_trip_wrap_up')).toHaveLength(0);
+  });
+
+  it('closes by itself when the server has no result for this cancellation', async () => {
+    interrupted('completed');
+    serve({
+      get_trip_wrap_up: () => ({
+        data: null,
+        error: { code: 'PT409', message: 'invalid_state', details: '{}' },
+        status: 409,
+      }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeOnTheScreen();
   });
 });
 

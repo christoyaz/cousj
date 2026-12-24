@@ -69,12 +69,15 @@ const base = {
 };
 const sent = { ...base, id: SENT_ID, status: 'pending', role: 'passenger', decided_at: null };
 const ok = (data: unknown) => Promise.resolve({ data, error: null, status: 200 });
-/** Each box answers its own rows. */
+/** Each box answers its own rows; I have no ride request of my own (S0-99). */
 const boxes =
-  (rows: { to_answer?: unknown[]; sent?: unknown[]; history?: unknown[] }) => (call: Call) =>
-    call.name === 'list_ride_requests'
-      ? ok(rows[(call.args as { p_box: 'to_answer' | 'sent' | 'history' }).p_box] ?? [])
-      : ok({ request_id: REQUEST_ID, status: 'withdrawn' });
+  (rows: { to_answer?: unknown[]; sent?: unknown[]; history?: unknown[] }) => (call: Call) => {
+    if (call.name === 'list_ride_requests') {
+      return ok(rows[(call.args as { p_box: 'to_answer' | 'sent' | 'history' }).p_box] ?? []);
+    }
+    if (call.name === 'list_my_passenger_requests') return ok([]);
+    return ok({ request_id: REQUEST_ID, status: 'withdrawn' });
+  };
 
 beforeEach(() => {
   mockCalls.length = 0;
@@ -105,7 +108,7 @@ describe('M13 states', () => {
   it('says why a Withdraw was refused (05 §4.4)', async () => {
     const rows = boxes({ sent: [sent] });
     mockRespond = (call) =>
-      call.name === 'list_ride_requests'
+      call.name !== 'withdraw_ride_request'
         ? rows(call)
         : Promise.resolve({
             data: null,
@@ -150,7 +153,9 @@ describe('M13 states', () => {
       router.back();
       await Promise.resolve();
     });
-    await waitFor(() => expect(mockCalls.length).toBe(6));
+    await waitFor(() =>
+      expect(mockCalls.filter((c) => c.name === 'list_ride_requests')).toHaveLength(6),
+    );
     await act(async () => {
       await Promise.resolve();
     });

@@ -41,6 +41,25 @@ describe('useTrip re-reads', () => {
     await waitFor(() => expect(result.current.stale).toBe(false));
   });
 
+  it("reload (after the member's own write) shows a read that got no answer, with a way to try again", async () => {
+    const { result } = await loaded();
+    mockGetTrip.mockResolvedValueOnce({ data: null, error: { code: 'network', params: {} } });
+    await act(async () => {
+      result.current.reload();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.query.status).toBe('error'));
+    expect(result.current.stale).toBe(false);
+    // The next background read keeps what is shown again.
+    mockGetTrip.mockResolvedValueOnce({ data: TRIP, error: null });
+    await reread(result);
+    await waitFor(() => expect(result.current.query.status).toBe('ready'));
+    mockGetTrip.mockResolvedValueOnce({ data: null, error: { code: 'network', params: {} } });
+    await reread(result);
+    await waitFor(() => expect(result.current.stale).toBe(true));
+    expect(result.current.query.status).toBe('ready');
+  });
+
   it('shows a refusal of the server, also with a trip loaded (a member suspended meanwhile)', async () => {
     const { result } = await loaded();
     mockGetTrip.mockResolvedValueOnce({
