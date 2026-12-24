@@ -19,6 +19,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
+import { DialogRefusal, isSignInRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -207,6 +208,8 @@ function CampusEditor({
       else startFrom(row);
     },
     onError: async (error) => {
+      // Refused for the sign-in: nothing was written, and a read refused the same way would leave the dialog.
+      if (error instanceof SaveFailed && isSignInRefusal(error.code)) return;
       if (base === null && unsettled.current !== null) {
         try {
           await queryClient.refetchQueries({ queryKey: ['campuses'] }, { throwOnError: true });
@@ -292,7 +295,7 @@ function CampusEditor({
           })}
         </p>
       ) : (
-        <ErrorMessage code={failed?.code ?? 'unknown'} reference={reference} />
+        <DialogRefusal code={failed?.code ?? 'unknown'} reference={reference} />
       );
   }
 

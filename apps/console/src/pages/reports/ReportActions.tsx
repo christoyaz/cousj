@@ -16,6 +16,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -230,7 +231,7 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
             <div className="grid gap-1">
               {action === null ? null : <p>{t(`console.reports.decide.consequence.${action}`)}</p>}
               {decide.error === null ? null : (
-                <ErrorMessage code={failureCode(decide.error)} reference={reference} />
+                <DialogRefusal code={failureCode(decide.error)} reference={reference} />
               )}
             </div>
           }

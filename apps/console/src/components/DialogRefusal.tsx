@@ -15,6 +15,10 @@ type Step = 'ask' | 'busy' | 'rejected' | 'failed' | 'done' | 'signIn';
 
 const CODE = /^\d{6}$/;
 
+/** A refusal about the sign-in itself: the step was not carried out. */
+export const isSignInRefusal = (code: string) =>
+  code === 'mfa_required' || code === 'reauth_required';
+
 export function DialogRefusal({ code, reference }: { code: string; reference: string }) {
   const { t } = useTranslation();
   // Absent only outside the signed-in console: then the sentence alone.
@@ -28,7 +32,7 @@ export function DialogRefusal({ code, reference }: { code: string; reference: st
   }, [step, field]);
 
   const message = <ErrorMessage code={code} reference={reference} />;
-  if (auth === null || (code !== 'mfa_required' && code !== 'reauth_required')) return message;
+  if (auth === null || !isSignInRefusal(code)) return message;
 
   if (step === 'done') return <p role="status">{t('console.stepup.done')}</p>;
 

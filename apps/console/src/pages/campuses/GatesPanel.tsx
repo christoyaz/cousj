@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
+import { DialogRefusal, isSignInRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -142,6 +143,8 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       void queryClient.invalidateQueries({ queryKey: ['campuses'] });
     },
     onError: async (error, { target }) => {
+      // Refused for the sign-in: nothing was written, and a read refused the same way would leave the dialog.
+      if (isSignInRefusal(error.message)) return;
       if (error.message === 'version_conflict') {
         setAction(null);
         setEditing(null);
@@ -325,7 +328,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
                 {t('console.campuses.gates.maybeSaved')}
               </p>
             ) : (
-              <ErrorMessage
+              <DialogRefusal
                 code={save.error instanceof SaveFailed ? save.error.message : 'unknown'}
                 reference={reference}
               />
