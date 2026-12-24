@@ -60,8 +60,9 @@ select pg_temp.mark('U-DRV', 'driver', 'late_arrival', 1, 'confirmed');
 select pg_temp.mark('U-DRV', 'driver', 'late_cancel', 0, 'pending');
 select pg_temp.mark('U-DRV', 'driver', 'late_cancel', 0, 'voided', '1 day',
   'a3300000-0000-4000-8000-000000000001');
-select pg_temp.mark('U-DRV', 'driver', 'late_cancel', 1, 'confirmed', '13 months',
+select pg_temp.mark('U-DRV', 'driver', 'late_cancel', 0, 'confirmed', '13 months',
   'a3300000-0000-4000-8000-000000000002');
+select pg_temp.mark('U-DRV', 'driver', 'late_arrival', 0, 'disputed');
 select is(pg_temp.summary('U-DRV') -> 'reliability',
   '{"late_cancellations": 1, "no_shows": 1, "late_arrivals": 1}'::jsonb, 'one missed trip is one no-show');
 select pg_temp.mark('U-ACC', 'passenger', 'no_show', 0, 'confirmed', '1 day', 'a3300000-0000-4000-8000-000000000001');
