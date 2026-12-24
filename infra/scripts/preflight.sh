@@ -401,7 +401,9 @@ if [[ "$app_env" == production ]]; then
   [[ "$(env_get AUTH_ALLOWED_TIDS)" != *11111111-1111-4111-8111-111111111111* ]] ||
     refuse 'production must not allow the demo tenant (AUTH_ALLOWED_TIDS)'
   domains="$(env_get AUTH_ALLOWED_EMAIL_DOMAINS)"
-  [[ ",${domains,,}," != *[,.\ ]demo.usj.test[,\ ]* ]] ||
+  # The pattern sits in a variable: written in the test itself, Semgrep cannot read this file.
+  demo_domain='[,. ]demo\.usj\.test[, ]'
+  [[ ! ",${domains,,}," =~ $demo_domain ]] ||
     refuse 'production must not allow a demo domain (AUTH_ALLOWED_EMAIL_DOMAINS)'
   release="$(cd "$SCRIPT_DIR/../.." && pwd)"
   ask() { compose "$release" exec -T db psql -X -At -U supabase_admin -d postgres -c "$1" 2>/dev/null; }
