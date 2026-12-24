@@ -1243,6 +1243,7 @@ return private.idem_finish(v_uid, p_client_request_id,
 | `mark_notifications_read` | `p_ids uuid[]` (null = all) | own rows | `read_at = now()` |
 
 - **Notes as built (B35 part 2b, Tue 15 Dec 2026):** `mark_conversation_read` returns `{ read_at }`, moves the marker to the message's time and never back, and answers `not_found` for a thread the caller cannot read or a message of another thread; a suspended member may call it (a read). `list_conversations()` and `list_messages(p_conversation_id, p_before, p_after, p_limit)` are the reads of 05 M14 and M42; a removed message (`hidden_at`) comes with `removed: true` and no body.
+- *As built, noted Thu 24 Dec 2026 (B35):* `list_conversations`, `list_messages` and `mark_conversation_read` admit any onboarded member whose account is `active` or `suspended` without the other checks of `assert_active_member`, so a member whose account deletion is scheduled can still read their own threads and move their read marker; §3.18 refuses only what starts something.
 
 #### `submit_rating` (client RPC, X4)
 - **Inputs:** `p_booking_id`, `p_stars smallint` (1–5), `p_tags text[]` (≤ 4, from the ratee's list, §3.14), `p_client_request_id`.
