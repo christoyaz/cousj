@@ -50,7 +50,7 @@ Follow it in the **Requests** tab, under **Sent**. Each request is **Pending**, 
 ## 2.4 After the driver accepts
 
 - You are **booked**: the trip shows in **Trips** (Upcoming) as _Confirmed_ (the trip page says _You're booked_) and a **chat** with the driver opens (chapter 04).
-- If the driver changes the trip later, you are told and the row says _Changed · review_. On the trip page, the change opens in a sheet ("Karim Haddad changed Monday's trip", with the actual name and day): choose **Keep my seat** or **Cancel for free**.
+- If the driver changes the trip later, you are told and the row says _Changed · review_. On the trip page, the change opens in a sheet ("Karim Haddad changed Monday's trip", with the actual name and day) that lists the net changes since you last kept your seat: choose **Keep my seat** or **Cancel for free**.
 - On the day, the trip page turns into the trip-day view (chapter 04).
 
 ## 2.5 Notifications

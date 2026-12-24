@@ -114,6 +114,10 @@ export interface DemoPlan {
 }
 
 const data = JSON.parse(read('supabase/seed/demo.json')) as DemoData;
+/** The reference places beyond the demo layer's points (02 §14.4): public places with their own points (ODbL). */
+const reference = JSON.parse(read('supabase/seed/demo-places.json')) as {
+  places: (PlaceSpec & { lon: number; lat: number })[];
+};
 const personaFile = JSON.parse(read('packages/test-fixtures/personas.json')) as {
   tenant: string;
   personas: Persona[];
@@ -221,10 +225,14 @@ export interface DemoPlace extends PlaceSpec {
  * motorway exits), each at the point the trips already use. Never a home, never a campus gate.
  */
 export function demoPlaces(): DemoPlace[] {
-  return data.places.map((place) => {
+  const specs: (PlaceSpec & { point: Point })[] = [
+    ...data.places.map((place) => ({ ...place, point: pointOf(place.name, data.points) })),
+    ...reference.places.map(({ lon, lat, ...place }) => ({ ...place, point: [lon, lat] as Point })),
+  ];
+  return specs.map((place) => {
     const hex = createHash('md5').update(`cousj-demo-place:${place.name}`).digest('hex');
     const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-    return { ...place, id, point: pointOf(place.name, data.points) };
+    return { ...place, id };
   });
 }
 
@@ -515,7 +523,7 @@ ${rows(
       lit(m.sub),
       `'privacy_notice'::public.consent_purpose`,
       `'grant'::public.consent_action`,
-      lit('privacy@v1'),
+      lit('privacy@v2'),
       at(-30 * DAY_MS),
     ],
   ]),
