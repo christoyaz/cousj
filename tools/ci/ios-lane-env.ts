@@ -1,6 +1,7 @@
 // The first step of the iOS lane's signed-in workflow (codemagic.yaml `ios-sim-signed-in`; B06): it stops the run,
 // in words, before anything is installed or built, while a variable of the Codemagic group `ios_lane` is missing or
-// staging would refuse this build's sign-in callback. It prints names only, never a value.
+// wrong, staging would refuse this build's sign-in callback, or the server does not answer its health check with the
+// key. It prints names only, never a value.
 // Usage: node tools/ci/ios-lane-env.ts
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,8 +12,8 @@ const NAMES = [
   'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
   'MAESTRO_PERSONA_PASSWORD',
 ];
-/** The e2e build's sign-in callback (05 §6.1 step 2; app.config.ts `scheme`). */
-const CALLBACK = 'cousj-dev://auth/callback';
+/** The staging build's sign-in callback (05 §6.1 step 2; app.config.ts `scheme`). */
+const CALLBACK = 'cousj-staging://auth/callback';
 
 function isPlainHttps(value: string): boolean {
   if (!URL.canParse(value)) return false;

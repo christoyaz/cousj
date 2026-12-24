@@ -100,7 +100,11 @@ describe('the lane of the signed-in suite', () => {
     const scripts = signedIn?.scripts ?? [];
     expect(scripts[0]?.script).toBe('node tools/ci/ios-lane-env.ts');
     const names = (list: Workflow['scripts']): string[] => list.map((script) => script.name);
-    expect(names(scripts.slice(1))).toEqual(names(about?.scripts ?? []));
+    expect(names(scripts.slice(1))).toEqual(
+      names(about?.scripts ?? []).map((name) =>
+        name.replace('the e2e profile', 'the staging profile'),
+      ),
+    );
     expect(scripts.slice(1, 3)).toEqual(about?.scripts.slice(0, 2));
     expect(signedIn?.environment.vars['APP_ENV']).toBe('staging');
     expect(scripts[3]?.script).toContain('node tools/expo.ts staging prebuild -p ios --clean');

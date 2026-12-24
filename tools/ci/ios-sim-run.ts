@@ -7,10 +7,10 @@
 // It needs macOS and Xcode; the logic is tested with a fake simctl (ios-sim-run.test.ts).
 // Usage: node tools/ci/ios-sim-run.ts --check-xcode 26.6
 //        node tools/ci/ios-sim-run.ts --app <.app or its folder> --suite <tag> [--devices "iPhone 17,small"]
-//          [--record] [--junit out/junit.xml] [--runtime 26.5]
+//          [--record] [--junit out/junit.xml] [--runtime 26.5] [--variant staging]
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
@@ -38,6 +38,8 @@ export type Options =
       junit: string;
       runtime: string;
       out: string;
+      /** `staging`: the flows are run against the staging app. */
+      variant?: 'staging';
     };
 
 type RunOptions = Extract<Options, { mode: 'run' }>;
@@ -54,7 +56,15 @@ export function parseArgs(argv: string[]): Options {
     if (arg === '--record') {
       record = true;
     } else if (
-      ['--check-xcode', '--app', '--suite', '--devices', '--junit', '--runtime'].includes(arg)
+      [
+        '--check-xcode',
+        '--app',
+        '--suite',
+        '--devices',
+        '--junit',
+        '--runtime',
+        '--variant',
+      ].includes(arg)
     ) {
       values.set(arg, argv[index + 1]);
       index += 1;
@@ -80,7 +90,19 @@ export function parseArgs(argv: string[]): Options {
   if (!/^\d+(?:\.\d+)?$/.test(runtime)) fail('the runtime must be x or x.y');
   const junit = values.get('--junit') ?? 'out/junit.xml';
   if (!junit.endsWith('.xml')) fail('--junit must end in .xml');
-  return { mode: 'run', app, suite, devices, record, junit, runtime, out: 'out/ios' };
+  const variant = values.has('--variant') ? (values.get('--variant') ?? '') : undefined;
+  if (variant !== undefined && variant !== 'staging') fail('--variant takes staging only');
+  return {
+    mode: 'run',
+    app,
+    suite,
+    devices,
+    record,
+    junit,
+    runtime,
+    out: 'out/ios',
+    ...(variant === 'staging' ? { variant } : {}),
+  };
 }
 
 /** null when `xcodebuild -version` names the asked Xcode (or one of its patch releases). */
@@ -214,12 +236,38 @@ export function shortSha(value: string | undefined): string {
   return (value ?? '').trim().toLowerCase().slice(0, 7);
 }
 
-export function maestroArgs(udid: string, suite: string, junit: string, sha: string): string[] {
+/** A flow as the staging app takes it (01 §7.3): its identifier and its scheme. The files stay as they are. */
+export const forStaging = (flow: string): string =>
+  flow
+    .replaceAll('app.cousj.dev', 'app.cousj.staging')
+    .replaceAll('cousj-dev://', 'cousj-staging://');
+
+/** e2e/maestro, or, for the staging app, a copy of it under `out` written for that app. */
+function flowsDir(variant: 'staging' | undefined, out: string): string {
+  const source = join(repoRoot, 'e2e/maestro');
+  if (variant === undefined) return source;
+  const target = join(out, 'maestro-staging');
+  cpSync(source, target, { recursive: true });
+  for (const file of readdirSync(target, { recursive: true, encoding: 'utf8' })) {
+    if (!file.endsWith('.yaml')) continue;
+    const path = join(target, file);
+    writeFileSync(path, forStaging(readFileSync(path, 'utf8')));
+  }
+  return target;
+}
+
+export function maestroArgs(
+  udid: string,
+  suite: string,
+  junit: string,
+  sha: string,
+  flows: string = join(repoRoot, 'e2e/maestro'),
+): string[] {
   return [
     '--device',
     udid,
     'test',
-    join(repoRoot, 'e2e/maestro'),
+    flows,
     '--include-tags',
     suite,
     '--format',
@@ -281,6 +329,8 @@ export interface Deps {
   log(line: string): void;
   /** The Maestro binary; `maestro` on the PATH when not given. */
   maestro?: string;
+  /** The flows' folder; e2e/maestro when not given. */
+  flows?: string;
 }
 
 interface DeviceResult {
@@ -327,7 +377,7 @@ async function runDevice(
     try {
       const maestro = deps.run(
         deps.maestro ?? 'maestro',
-        maestroArgs(udid, options.suite, files.junit, sha),
+        maestroArgs(udid, options.suite, files.junit, sha, deps.flows),
       );
       result.maestro = maestro.status === 0 ? 'passed' : 'failed';
       result.junit = files.junit;
@@ -430,6 +480,7 @@ async function main(): Promise<void> {
   const env = maestroEnv(process.env);
   const deps: Deps = {
     maestro: bin,
+    flows: flowsDir(options.variant, options.out),
     run(command, args) {
       const result = spawnSync(command, args, {
         encoding: 'utf8',

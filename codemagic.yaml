@@ -5,7 +5,7 @@
 # Codemagic builds API (tools/ci/codemagic-trigger.ts), or the student starts it by hand. 250 free macOS M2
 # minutes a month on the student's personal account (09 §5.10; Codemagic's pricing page, 500 when read on 21 Sep
 # 2026). Two workflows: the About run needs no server and takes no variable group (its EXPO_PUBLIC_* values are
-# placeholders); the signed-in run takes the group `ios_lane` of 09 §5.5 and signs the simulator app ad hoc.
+# placeholders); the signed-in run builds the staging app, takes the group `ios_lane` of 09 §5.5 and signs ad hoc.
 workflows:
   ios-sim-lane:
     name: iOS simulator lane
@@ -36,8 +36,7 @@ workflows:
       - &install
         name: Install
         script: corepack enable && pnpm install --frozen-lockfile
-      - &prebuild
-        name: Prebuild the e2e profile
+      - name: Prebuild the e2e profile
         script: GIT_COMMIT="$CM_COMMIT" node tools/expo.ts e2e prebuild -p ios --clean
       - name: Build for the simulator
         # GIT_COMMIT here too: expo-constants' script phase reads app.config.ts again during xcodebuild, and
@@ -60,8 +59,8 @@ workflows:
   # The signed-in suite (DS-12): sign in, map, search and a trip page against staging, so it takes the secure group
   # `ios_lane` (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and MAESTRO_PERSONA_PASSWORD of a
   # member persona, never a staff one). It sets none of them here. A workflow of its own, so the About run above
-  # needs no group; codemagic-trigger.ts picks it for the suite `ios-signed-in`. Before a run: add
-  # cousj-dev://auth/callback to staging's allowed callbacks, and reset the demo data. Not run yet.
+  # needs no group; codemagic-trigger.ts picks it for the suite `ios-signed-in`. Before a run: reset the demo data.
+  # Not run yet.
   ios-sim-signed-in:
     name: iOS simulator lane, signed in
     instance_type: mac_mini_m2
@@ -71,7 +70,7 @@ workflows:
       xcode: 26.6
       node: 24
       vars:
-        APP_ENV: e2e
+        APP_ENV: staging
         SUITE: ios-signed-in
     cache: *ios_cache
     triggering: *ios_never
@@ -80,17 +79,19 @@ workflows:
         script: node tools/ci/ios-lane-env.ts
       - *assert_xcode
       - *install
-      - *prebuild
+      # The staging app (app.cousj.staging, cousj-staging://): staging allows its sign-in callback already.
+      - name: Prebuild the staging profile
+        script: GIT_COMMIT="$CM_COMMIT" node tools/expo.ts staging prebuild -p ios --clean
       # Signed ad hoc (no Apple account): the Keychain, which holds the sign-in's key, refuses an unsigned app.
       - name: Build for the simulator
         script: |
           cd apps/mobile/ios
-          GIT_COMMIT="$CM_COMMIT" xcodebuild -workspace CoUSJE2E.xcworkspace -scheme CoUSJE2E -configuration Release \
+          GIT_COMMIT="$CM_COMMIT" xcodebuild -workspace CoUSJStaging.xcworkspace -scheme CoUSJStaging -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES
       # One simulator until a first green run: the small one doubles the test minutes.
       - name: Privacy manifest, boot, install, test, record
         script: >-
           node tools/ci/ios-sim-run.ts --app apps/mobile/ios/build/Build/Products/Release-iphonesimulator
-          --suite "$SUITE" --devices "iPhone 17" --record --junit out/junit.xml
+          --suite "$SUITE" --variant staging --devices "iPhone 17" --record --junit out/junit.xml
     artifacts: *ios_artifacts
