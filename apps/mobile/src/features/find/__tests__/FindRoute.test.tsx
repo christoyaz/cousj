@@ -66,6 +66,32 @@ jest.mock('../search-queries', () => ({
 
 const POINT = { label: 'Zouk Mosbeh, main road', lat: 33.96512, lng: 35.61234 };
 
+// Wed 16 Dec 2026, 06:00 in Beirut, before the times the tests pick: a past time is refused (03 §4.4).
+const MORNING = new Date('2026-12-16T04:00:00Z');
+
+/** Only the date is faked: the render and its promises keep running. */
+function fakeDate(now: Date) {
+  jest.useFakeTimers({
+    now,
+    doNotFake: [
+      'nextTick',
+      'setImmediate',
+      'clearImmediate',
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'hrtime',
+      'performance',
+    ],
+  });
+}
+
 async function setTime(iso: string) {
   const [field] = screen
     .getAllByRole('button')
@@ -79,7 +105,9 @@ async function setTime(iso: string) {
 }
 
 describe('FindRoute (M22 wired)', () => {
+  afterEach(() => jest.useRealTimers());
   beforeEach(() => {
+    fakeDate(MORNING);
     mockPush.mockClear();
     mockParams = {};
     mockFocus = null;
@@ -258,7 +286,9 @@ describe('FindRoute: the direction of the session (demo gap 9, DS-03 and DS-06)'
 // row for it yet), so the newest recent point is the pickup: DS-03 and DS-06 start from Maya's "Kaslik exit".
 describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
   const KASLIK = { label: 'Kaslik exit', lat: 33.9795, lng: 35.6191 };
+  afterEach(() => jest.useRealTimers());
   beforeEach(() => {
+    fakeDate(MORNING);
     mockParams = {};
     mockPickup = null;
     forgetFind();
