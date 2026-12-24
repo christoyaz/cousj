@@ -559,3 +559,87 @@ describe('TripRoute (M26 wired)', () => {
     });
   });
 });
+
+// 05 §4.1 S-ERR: "with data loaded earlier, the data stays" under an acting error strip with Try again.
+describe('TripRoute when a later read gets no answer', () => {
+  const cancelTerms = {
+    free: true,
+    reason: 'window',
+    counts_as_late: false,
+    fee_minor: null,
+    reason_required: false,
+    passengers_affected: 1,
+  };
+  async function readAgain() {
+    await act(() => mockFocus?.());
+    await act(() => mockFocus?.());
+  }
+
+  it("keeps the driver's sheet and says it could not refresh; Try again reads and clears it", async () => {
+    await renderWithI18n(<TripRoute />);
+    await screen.findByRole('button', { name: 'Edit trip' });
+    mockRespond = () => Promise.resolve(noAnswer);
+    await readAgain();
+    const retry = await screen.findByRole('button', { name: /Couldn't refresh\..*Try again/ });
+    expect(screen.getByText('This may not show your latest change.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Edit trip' })).toBeOnTheScreen();
+    mockRespond = () => Promise.resolve(ok(driverPage));
+    await fireEvent.press(retry);
+    await waitFor(() => expect(screen.queryByText("Couldn't refresh.")).toBeNull());
+  });
+
+  it('says nothing of a refresh while the reads are answered', async () => {
+    await renderWithI18n(<TripRoute />);
+    await screen.findByRole('button', { name: 'Edit trip' });
+    await readAgain();
+    expect(screen.queryByText("Couldn't refresh.")).toBeNull();
+  });
+
+  it("still shows the server's refusal of a later read", async () => {
+    await renderWithI18n(<TripRoute />);
+    await screen.findByRole('button', { name: 'Edit trip' });
+    mockRespond = () => Promise.resolve(raised('account_restricted', 403));
+    await readAgain();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit trip' })).toBeNull());
+  });
+
+  it("hands the passenger's view the same strip", async () => {
+    mockRespond = () => Promise.resolve(ok(passengerPage));
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()).toMatchObject({ page: { id: TRIP } }));
+    expect(lastPassenger()?.['notice']).toBeUndefined();
+    mockRespond = () => Promise.resolve(noAnswer);
+    await readAgain();
+    await waitFor(() => expect(lastPassenger()?.['notice']).toBeDefined());
+    expect(lastPassenger()).toMatchObject({ page: { id: TRIP } });
+  });
+
+  it('a cancel that worked, then a read with no answer, says it is saved', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(ok(call.name === 'get_trip' ? driverPage : cancelTerms));
+    await renderWithI18n(<TripRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel trip' }));
+    const confirm = await screen.findByRole('button', { name: /^Cancel trip: / });
+    mockRespond = (call) =>
+      Promise.resolve(
+        call.name === 'cancel_trip'
+          ? ok({ cancelled_trip_ids: [TRIP], late: false, refunded_bookings: 0 })
+          : noAnswer,
+      );
+    await fireEvent.press(confirm);
+    expect(
+      await screen.findByRole('button', { name: /Your change is saved\..*Try again/ }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Cancel your trip?' })).toBeNull();
+    // The trip read again is the server's own, so nothing is left to say.
+    mockRespond = () => Promise.resolve(ok({ ...driverPage, status: 'cancelled', edit_seq: 2 }));
+    await fireEvent.press(screen.getByRole('button', { name: /Your change is saved/ }));
+    expect(await screen.findByText('Cancelled')).toBeOnTheScreen();
+    expect(screen.queryByText('Your change is saved.')).toBeNull();
+    // A later failure is not about that change any more.
+    mockRespond = () => Promise.resolve(noAnswer);
+    await readAgain();
+    expect(await screen.findByText("Couldn't refresh.")).toBeOnTheScreen();
+    expect(screen.queryByText('Your change is saved.')).toBeNull();
+  });
+});

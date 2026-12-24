@@ -207,6 +207,26 @@ describe('EditTripRoute (M30)', () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
+  it('keeps the form and says so when the read after version_conflict gets no answer', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.changeText(note(), 'Blue car now.');
+    const lost = { data: null, error: { message: 'Network request failed' }, status: 0 };
+    mockRespond = byName({
+      get_trip: () => lost,
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await fireEvent.press(save());
+    expect(
+      await screen.findByRole('button', { name: /Couldn't refresh\..*Try again/ }),
+    ).toBeOnTheScreen();
+    expect(note()).toHaveDisplayValue('Blue car now.');
+  });
+
   it('shows another refusal and stays', async () => {
     mockRespond = byName({
       get_trip: () => ok(driverPage),
