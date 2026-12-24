@@ -29,11 +29,14 @@ import {
   NoteField,
   SeatStepper,
   SEATS_MIN,
+  StatusStrip,
 } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { useUpdateTrip, type SeatsNotePatch } from '../trip-writes';
 import { useTrip } from '../useTrip';
 
+/** S-STALE's words promise the latest version: not said while the page could not be read again. */
+const CONFLICT = 'errors.version_conflict';
 const REF = 'M30';
 
 interface Form {
@@ -120,7 +123,7 @@ export function EditTripRoute() {
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
-  const { query, refetch } = useTrip(tripId);
+  const { query, refetch, stale } = useTrip(tripId, { keepOnFailure: true });
   const save = useUpdateTrip();
   const [form, setForm] = useState<Form | null>(null);
   const [notice, setNotice] = useState<ErrorText | null>(null);
@@ -204,6 +207,15 @@ export function EditTripRoute() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: tokens.layout.gutter, gap: theme.space['3'] }}
       >
+        {stale ? (
+          <StatusStrip
+            kind="error"
+            text={t('states.refreshFailed')}
+            onPress={refetch}
+            action="retry"
+            testID="trip.edit.stale"
+          />
+        ) : null}
         <ShownRow name={t('trip.edit.leaveAt')} value={formatTime(new Date(trip.departureAt))} />
         {trip.direction === 'to_campus' && trip.latestArrivalAt !== null ? (
           <ShownRow
@@ -273,12 +285,14 @@ export function EditTripRoute() {
           bottom,
         }}
       >
-        <AppSnackbar
-          visible={notice !== null}
-          message={notice === null ? '' : t(notice.key, notice.params)}
-          onDismiss={() => setNotice(null)}
-          testID="trip.edit.refusal"
-        />
+        {stale && notice?.key === CONFLICT ? null : (
+          <AppSnackbar
+            visible={notice !== null}
+            message={notice === null ? '' : t(notice.key, notice.params)}
+            onDismiss={() => setNotice(null)}
+            testID="trip.edit.refusal"
+          />
+        )}
       </View>
     </KeyboardAvoidingView>
   );

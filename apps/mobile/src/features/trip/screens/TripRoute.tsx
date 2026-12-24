@@ -17,7 +17,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { ErrorState } from '../../../ui';
+import { ErrorState, StatusStrip } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { useRequesterRefresh } from '../useRequesterRefresh';
 import { useTrip } from '../useTrip';
@@ -37,7 +37,10 @@ export function TripRoute() {
     show,
     sheet,
   } = useLocalSearchParams<{ tripId?: string; show?: string; sheet?: string }>();
-  const { query, refetch } = useTrip(tripId);
+  // A later read with no answer keeps the page and says so (05 §4.1 S-ERR).
+  const { query, refetch, stale } = useTrip(tripId, { keepOnFailure: true });
+  // The page as it was when a write worked: while it is still the one shown, the strip says the change is saved.
+  const [writtenOn, setWrittenOn] = useState<object | null>(null);
   // Only the trip's driver and a booked passenger are let into the topic (08 §6.8); the first read says which.
   const relation = query.status === 'ready' ? query.trip.relation : null;
   useTripTopic(tripId, refetch, relation === 'driver' || relation === 'passenger');
@@ -62,15 +65,32 @@ export function TripRoute() {
       </View>
     );
   }
+  const onChanged = () => {
+    setWrittenOn(query);
+    refetch();
+  };
+  const saved = writtenOn === query;
+  const notice = stale ? (
+    <StatusStrip
+      kind="error"
+      text={saved ? t('trip.stale.saved') : t('states.refreshFailed')}
+      detail={saved ? t('states.refreshFailed') : t('trip.stale.detail')}
+      onPress={refetch}
+      action="retry"
+      testID="trip.stale"
+    />
+  ) : undefined;
   const page = query.status === 'ready' && query.trip.relation !== 'driver' ? query.trip : null;
   const view =
     query.status === 'ready' && query.trip.relation === 'driver' ? (
-      <DriverTripPage trip={query.trip} now={new Date()} onChanged={refetch} />
+      <DriverTripPage trip={query.trip} now={new Date()} onChanged={onChanged} notice={notice} />
     ) : (
       <PassengerTrip
         tripId={tripId}
         page={page}
-        onChanged={refetch}
+        onChanged={onChanged}
+        notice={notice}
+        unreadWrite={stale && saved}
         showDriver={show === 'driver'}
         openChanges={sheet === 'changes'}
       />
