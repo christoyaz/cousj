@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(14);
+select plan(16);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.campus(p_code text) returns uuid
@@ -81,6 +81,10 @@ select is(pg_temp.added(pg_temp.active_sql(true)), 'place.activate place', 'an a
 -- Legal documents: each kind, the two that ask members to accept again included.
 select is(pg_temp.added(pg_temp.publish_sql('licences', 'licences@v90')), 'legal_document.publish legal_document',
   'published licences: one row');
+select is(pg_temp.added(pg_temp.publish_sql('live_location_notice', 'live_location@v90')),
+  'legal_document.publish legal_document', 'a published live-location notice: one row');
+select is(pg_temp.added(pg_temp.publish_sql('wallet_terms', 'wallet_terms@v90')), 'legal_document.publish legal_document',
+  'published wallet terms: one row');
 select is(pg_temp.added(pg_temp.publish_sql('charter', 'charter@v90')), 'legal_document.publish legal_document',
   'a published charter: one row');
 -- A charter asks every member to accept again, the admin included: the admin is onboarded again, as after accepting.
