@@ -29,8 +29,10 @@
    the app carries), given to the container by name through `COUSJ_LOAD_APIKEY`, never on a command line. The
    signed-in scenarios (part 2) use the demo's fictitious personas: `tools/load/tokens.ts` signs them in on the local
    stack and writes their tokens to a 0600 file outside the repository, which the runner mounts read-only. Those
-   scenarios (signed-in reads, Realtime connections, live-location fan-out) run on the local stack only: the runner and
-   each script refuse every other target, staging included, until Christo says a staging run may go ahead.
+   scenarios run on the local stack; the signed-in reads also run on our own staging host (`https://api.cousj-staging.duckdns.org`,
+   compared whole) for the staging profile only, Christo's small runs (at most 20 members, 5 minutes, reads only, stop above
+   1 % errors, never in the backup or nightly windows); the Realtime and live scenarios refuse every target but the local
+   stack, in the runner and again in each script. Every staging run waits for Christo's go.
 5. **Why not another tool.** The design names k6 and a JavaScript scenario fits our TypeScript habit; Artillery and
    Locust need a Node or Python install in the repository; `autocannon` has no scenarios or thresholds.
 
@@ -46,6 +48,6 @@ nothing of it. Cost row: $0 (a local container; staging runs use the host we alr
 ## What is not proven
 
 The runner and a 20-second smoke run passed against the local stack (cloud VM, 23 Dec): 100 requests, none failed,
-p95 4 ms. No run against staging. Part 2's local runs (signed-in reads, 2,000 Realtime sockets, the live-location fan-out, the
+p95 4 ms. Staging read runs (24 Dec 2026, Christo's small runs) and the local tests of the same day are in `evidence/load/2026-12-24-staging-reads.md`. Part 2's local runs (signed-in reads, 2,000 Realtime sockets, the live-location fan-out, the
 accept-and-chat write path, the search plan) are in `evidence/load/2026-12-23-local-run.md`, with the machine they ran on
 (4 vCPU, not the 2 vCPU staging host) and what they do not prove.

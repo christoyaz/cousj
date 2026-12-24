@@ -26,5 +26,5 @@ B101, part 1: the load test's runner, its target guard and the public-config smo
 steps:
   B101:
     status: in-progress
-    notes: 'parts 1 and 2 built: the k6 runner with public, signed-in, Realtime and live scenarios, local runs and the small staging read runs recorded; open: the stepped first-search run on staging (5, 10, 20; waits for Christo), the live-location fan-out at the design rate (Realtime drops positions near 30-40 a second), create_ride_request and the real quote, plans of the chat reads at scale'
+    notes: 'parts 1 and 2 built: the k6 runner with public, signed-in, Realtime and live scenarios, local runs and the small staging read runs recorded; open: the stepped first-search run on staging (5, 10, 20; waits for Christo), the Realtime events limit for a design-rate load test on staging (its own branch), create_ride_request and the real quote, plans of the chat reads at scale'
 ```

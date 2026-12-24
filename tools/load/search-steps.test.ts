@@ -77,6 +77,8 @@ describe('planSearchSteps: what it refuses', () => {
     expect(() => plan(args, env, noon, foreign)).toThrow(/not an invented member/);
     const same = Array.from({ length: 20 }, () => rows[0]);
     expect(() => plan(args, env, noon, same)).toThrow(/20 different members/);
+    const sameUser = [...rows.slice(0, 19), { user: names[0] ?? '', token: jwt(98) }];
+    expect(() => plan(args, env, noon, sameUser)).toThrow(/20 different members/);
     const badToken = [...rows.slice(0, 19), { user: names[19], token: 'tok\nSECRET' }];
     expect(() => plan(args, env, noon, badToken)).toThrow(/token file/);
     expect(() => plan(args, { ...env, COUSJ_LOAD_APIKEY: 'k\ney' })).toThrow(/COUSJ_LOAD_APIKEY/);
@@ -278,11 +280,33 @@ describe('cli: what a person sees and the exit code (review M3)', () => {
   });
 
   it('prints only fixed text for an error it did not raise itself, never its message', async () => {
-    const boom: Fetcher = () => Promise.reject(new Error(`Bearer ${jwt(0)} public-key leaked`));
-    const r = await run(boom);
+    const { fetcher } = fakeFetcher(okAnswer);
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await cli(args, env, {
+      fetcher,
+      sleep: noSleep,
+      readFile: file(rows),
+      now: () => {
+        throw new Error(`Bearer ${jwt(0)} public-key leaked`);
+      },
+      out: (t) => out.push(t),
+      err: (t) => err.push(t),
+    });
+    expect(code).toBe(1);
+    expect(err.join('\n')).not.toMatch(/aaa\d|public-key|leaked/);
+    expect(err.join('\n')).toMatch(/search-steps: failed \(Error\)/);
+  });
+
+  it('shows a failing request as a count, never its message', async () => {
+    const boom = fakeFetcher((url) => {
+      if (url.includes('/campuses')) return okAnswer(url);
+      throw new Error(`Bearer ${jwt(0)} public-key leaked`);
+    });
+    const r = await run(boom.fetcher);
     expect(r.code).toBe(1);
-    expect(r.err).not.toMatch(/aaa\d|public-key|leaked/);
-    expect(r.err).toMatch(/search-steps: failed/);
+    expect(r.out + r.err).not.toMatch(/aaa\d|public-key|leaked/);
+    expect(r.out).toContain('0:Error');
   });
 
   it('knows its own refusals by type', () => {
@@ -295,9 +319,7 @@ describe('realFetcher: the one way a request leaves', () => {
     vi.unstubAllGlobals();
   });
   it('follows no redirect and bounds every request', async () => {
-    const stub = vi.fn((_url: string, _init: RequestInit) =>
-      Promise.resolve(new Response('{}', { status: 200 })),
-    );
+    const stub = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
     vi.stubGlobal('fetch', stub);
     await realFetcher()(`${API}/x`, { method: 'GET', headers: {} });
     const init = stub.mock.calls[0]?.[1];

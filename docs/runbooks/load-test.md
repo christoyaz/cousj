@@ -60,11 +60,12 @@ Christo allows that size and the runner is changed.
 
 What it answers: how much a member's first search costs when 5, 10 and then 20 members search at once, and which part of the
 host bends. `tools/load/search-steps.ts`: 5 members search at once, 150 s of quiet, 10 at once, 150 s of quiet, 20 at once, 10 s,
-the same 20 again (the warm reading); about 8 minutes. One search per member per step, to the `search-trips` function as the
+the same 20 again (the warm reading); about 5 and a half minutes. One search per member per step, to the `search-trips` function as the
 app does. It refuses anything but `https://api.cousj-staging.duckdns.org`, the backup and nightly windows, a token file inside
 the repository, fewer than 20 members and any member who is not an invented demo persona, and it needs `COUSJ_STEPS_GO=yes`
-(set only after the coordinator and Christo said go, with the start time told to Christo first). It stops after a step in which
-more than 1 % of 10 or more answers were not a 200, follows no redirect, and prints times and counts only.
+(set only after the coordinator and Christo said go, with the start time told to Christo first). It looks at the clock before every step and halts if a quiet window has begun, refuses a start whose end would reach
+one, stops when more than 1 % of the answers of the run so far (from 10 answers) were not a good 200, or at once when a whole
+step failed, follows no redirect, and prints times and counts only (never a message from a server or a library).
 
 1. The same "before it starts" list as above (no deploy in any of the five states, free memory watched).
 2. `node tools/load/tokens.ts --api https://api.cousj-staging.duckdns.org --out /tmp/lt/staging-tokens.json --count 20`
@@ -81,10 +82,16 @@ On the host, four windows, started before step 1; the markers are the step start
   `select calls, round(mean_exec_time) mean_ms, round(max_exec_time) max_ms from pg_stat_statements where query ilike '%search_trips%' order by calls desc limit 3;`
   and, the moment a step starts, `select state, count(*) from pg_stat_activity where application_name ilike '%postgrest%' group by 1;`.
 
+Method limits: the members are the first 5, 10 and 20 of one file, so 5 of the 10 in step 2 and 10 of the 20 in step 3 have
+searched before; the pool's idle time on staging is far above the 150 s of quiet, so PostgREST's connections stay open.
+Step 3 is therefore not 20 cold first searches: compare it with step 1 for the size of a burst, with run 3 for the cold
+cost only with that in mind. The script prints each step as it starts and ends; stop it with Ctrl-C (or `kill`) and nothing
+else is running on the host side.
+
 Reading: a client maximum far above the database's max_ms means the wait is in the pool, the function or the gateway (the
 first two windows say which); step 3 slower than step 1 by about the number of members is a queue on 2 CPUs; a fast step 4 is
 first-call cost (plan, worker, connection). The local reference, the whole stack on 2 CPUs, is in
-`evidence/load/2026-12-24-staging-reads.md`: 20 cold searches took 0.44 to 0.92 s there, against 0.76 to 2.9 s on staging at 04:57Z.
+`evidence/load/2026-12-24-staging-reads.md`: 20 first searches took a median of 0.44 to 0.77 s (largest 0.92 s) there, against 1.14 to 2.85 s as the client saw them on staging at 04:57Z (0.76 to 2.9 s in the server's log).
 
 ## The signed-in scenarios (local stack; on staging only the small run above)
 
@@ -117,5 +124,5 @@ What was measured, on what machine, and what it does not prove: `evidence/load/2
 
 ## What this part does not cover yet
 
-`create_ride_request` and the real route quote (they need OSRM), the Edge Functions, a run on staging or on a machine of
-staging's size, and the `EXPLAIN` plans of the chat and notification reads on a large data set.
+`create_ride_request` and the real route quote (they need OSRM), the Edge Functions other than the `search-trips` reads of
+the 24 Dec staging runs, any staging run beyond the small read run, and the `EXPLAIN` plans of the chat and notification reads on a large data set.

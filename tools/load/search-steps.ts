@@ -13,6 +13,9 @@ import { assertOutsideRepository } from './paths.ts';
 import { beirutTomorrow, quietWindow } from './run.ts';
 import { STAGING_API, personaNames } from './tokens.ts';
 
+/** A refusal this tool raises itself: its text is fixed and safe to print (nothing from a file, a header or a server). */
+export class RunRefused extends Error {}
+
 /** Members searching at once in each step; the last step repeats the 20 for the warm reading. */
 export const STEP_SIZES = [5, 10, 20, 20] as const;
 const LABELS = [
@@ -25,6 +28,10 @@ const LABELS = [
 export const IDLE_SECONDS = 150;
 const REPEAT_GAP_SECONDS = 10;
 const REQUEST_TIMEOUT_MS = 10_000;
+/** Slack for the requests themselves and the clock, on top of the planned waits, when checking the run's end. */
+const RUN_MARGIN_SECONDS = 40;
+const TOKEN_FORMAT = /^[\w-]+\.[\w-]+\.[\w-]+$/;
+const KEY_FORMAT = /^[\w.-]+$/;
 
 export interface SearchArgs {
   api: string;
@@ -44,12 +51,12 @@ export function parseSearchArgs(argv: readonly string[]): SearchArgs {
       const typed = argv[(i += 1)] ?? '';
       idle = /^\d{2,3}$/.test(typed) ? Number(typed) : 0;
       if (idle < 30 || idle > 300)
-        throw new Error('--idle is a whole number of seconds from 30 to 300');
-    } else throw new Error(`unknown argument ${String(arg)}`);
+        throw new RunRefused('--idle is a whole number of seconds from 30 to 300');
+    } else throw new RunRefused(`unknown argument ${String(arg)}`);
   }
-  if (api === undefined) throw new Error('--api is required (our staging API)');
+  if (api === undefined) throw new RunRefused('--api is required (our staging API)');
   if (tokens === undefined)
-    throw new Error('--tokens <file> is required (node tools/load/tokens.ts)');
+    throw new RunRefused('--tokens <file> is required (node tools/load/tokens.ts)');
   return { api, tokens, idle };
 }
 
@@ -61,6 +68,11 @@ export interface SearchPlan {
   idleSeconds: number;
 }
 
+/** Seconds the run takes at the most: the waits between its steps plus a margin for the requests. */
+export function runSeconds(idleSeconds: number): number {
+  return 2 * idleSeconds + REPEAT_GAP_SECONDS + RUN_MARGIN_SECONDS;
+}
+
 export function planSearchSteps(
   options: SearchArgs,
   env: Record<string, string | undefined>,
@@ -68,30 +80,47 @@ export function planSearchSteps(
   readFile: (path: string) => string = (path) => readFileSync(path, 'utf8'),
 ): SearchPlan {
   if (env['COUSJ_STEPS_GO'] !== 'yes')
-    throw new Error(
+    throw new RunRefused(
       'COUSJ_STEPS_GO=yes is required (set only after the coordinator and Christo said go)',
     );
   const key = env['COUSJ_LOAD_APIKEY'];
-  if (key === undefined || key === '')
-    throw new Error('COUSJ_LOAD_APIKEY is not set (the public key)');
-  if (options.api !== STAGING_API) throw new Error('--api must be our staging API, exactly');
+  if (key === undefined || !KEY_FORMAT.test(key))
+    throw new RunRefused('COUSJ_LOAD_APIKEY is not set, or is not the public key as one word');
+  if (options.api !== STAGING_API) throw new RunRefused('--api must be our staging API, exactly');
   const quiet = quietWindow(now);
-  if (quiet !== null) throw new Error(`no run against staging now: ${quiet}`);
+  if (quiet !== null) throw new RunRefused(`no run against staging now: ${quiet}`);
+  // The run lasts minutes: its end must be outside the windows too, or it would slide into one.
+  const reaching = quietWindow(new Date(now.getTime() + runSeconds(options.idle) * 1000));
+  if (reaching !== null)
+    throw new RunRefused(
+      `the run would reach a window where staging must be left alone: ${reaching}`,
+    );
   const path = assertOutsideRepository(options.tokens, 'the token file');
-  const rows = JSON.parse(readFile(path)) as unknown;
-  if (
-    !Array.isArray(rows) ||
-    rows.length < 20 ||
-    !rows.every((r: unknown) => {
-      const row = r as { user?: unknown; token?: unknown };
-      return typeof row.user === 'string' && typeof row.token === 'string';
-    })
-  )
-    throw new Error('the token file needs 20 members (node tools/load/tokens.ts --count 20)');
+  let rows: unknown;
+  try {
+    rows = JSON.parse(readFile(path));
+  } catch {
+    throw new RunRefused('the token file could not be read or is not valid JSON');
+  }
+  const valid = (r: unknown): r is { user: string; token: string } => {
+    const row = r as { user?: unknown; token?: unknown };
+    return (
+      typeof row.user === 'string' && typeof row.token === 'string' && TOKEN_FORMAT.test(row.token)
+    );
+  };
+  if (!Array.isArray(rows) || rows.length < 20 || !rows.every(valid))
+    throw new RunRefused(
+      'the token file needs 20 members with tokens (node tools/load/tokens.ts --count 20)',
+    );
   const members = (rows as { user: string; token: string }[]).slice(0, 20);
+  if (
+    new Set(members.map((m) => m.user)).size !== 20 ||
+    new Set(members.map((m) => m.token)).size !== 20
+  )
+    throw new RunRefused('the token file needs 20 different members');
   const invented = personaNames(40);
   if (!members.every((m) => invented.includes(m.user)))
-    throw new Error('a member in the token file is not an invented member of the demo');
+    throw new RunRefused('a member in the token file is not an invented member of the demo');
   return {
     api: options.api,
     key,
@@ -120,26 +149,38 @@ export interface Deps {
   fetcher: Fetcher;
   now: () => Date;
   sleep: (seconds: number) => Promise<void>;
+  log: (text: string) => void;
+}
+
+export interface RunOutcome {
+  steps: StepResult[];
+  /** Why the run did not go on (a quiet window began), or null. */
+  halted: string | null;
 }
 
 const clockOf = (d: Date): string => `${d.toISOString().slice(11, 23)}Z`;
 
-export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<StepResult[]> {
+export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<RunOutcome> {
   const headers = (token: string): Record<string, string> => ({
     apikey: planned.key,
     authorization: `Bearer ${token}`,
     'content-type': 'application/json',
   });
   const first = planned.members[0];
-  if (first === undefined) throw new Error('no members');
-  const campuses = (await (
-    await deps.fetcher(`${planned.api}/rest/v1/campuses?select=id,code`, {
-      method: 'GET',
-      headers: headers(first.token),
-    })
-  ).json()) as { id: string; code: string }[];
-  const campus = campuses.find((c) => c.code === 'CFDSS');
-  if (campus === undefined) throw new Error('the campus list has no CFDSS');
+  if (first === undefined) throw new RunRefused('no members');
+  let campuses: { id: string; code: string }[];
+  try {
+    campuses = (await (
+      await deps.fetcher(`${planned.api}/rest/v1/campuses?select=id,code`, {
+        method: 'GET',
+        headers: headers(first.token),
+      })
+    ).json()) as { id: string; code: string }[];
+  } catch {
+    throw new RunRefused('the campus list could not be read');
+  }
+  const campus = Array.isArray(campuses) ? campuses.find((c) => c.code === 'CFDSS') : undefined;
+  if (campus === undefined) throw new RunRefused('the campus list has no CFDSS');
   const body = JSON.stringify({
     direction: 'to_campus',
     campus_id: campus.id,
@@ -147,9 +188,20 @@ export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<S
     local_date: planned.searchDate,
     local_time: '07:50',
   });
-  const results: StepResult[] = [];
+  const steps: StepResult[] = [];
+  let answered = 0;
+  let wrongTotal = 0;
   for (const [index, n] of STEP_SIZES.entries()) {
+    const label = LABELS[index] ?? `step ${String(index + 1)}`;
+    // The windows are looked at before every step, not only at the start.
+    const quiet = quietWindow(deps.now());
+    if (quiet !== null) {
+      const halted = `no run against staging now: ${quiet}`;
+      deps.log(`${label.padEnd(20)} not started: ${halted}`);
+      return { steps, halted };
+    }
     const start = clockOf(deps.now());
+    deps.log(`${label.padEnd(20)} starting ${start}`);
     const answers = await Promise.all(
       planned.members.slice(0, n).map(async (member) => {
         const t0 = performance.now();
@@ -159,78 +211,107 @@ export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<S
             headers: headers(member.token),
             body,
           });
-          const parsed = (await response.json().catch(() => ({}))) as {
-            mode?: string;
-            code?: string;
-          };
+          let parsed: { mode?: string; code?: string } | null;
+          try {
+            parsed = (await response.json()) as { mode?: string; code?: string };
+          } catch {
+            parsed = null;
+          }
+          const good = response.status === 200 && parsed !== null;
           return {
             ms: Math.round(performance.now() - t0),
-            status: response.status,
-            note: parsed.mode ?? parsed.code ?? '',
+            good,
+            key: `${String(response.status)}:${parsed === null ? 'unreadable' : (parsed.mode ?? parsed.code ?? '')}`.replace(
+              /:$/,
+              '',
+            ),
           };
         } catch (error) {
           return {
             ms: Math.round(performance.now() - t0),
-            status: 0,
-            note: error instanceof Error ? error.name : 'error',
+            good: false,
+            key: `0:${error instanceof Error ? error.name : 'error'}`,
           };
         }
       }),
     );
     const end = clockOf(deps.now());
     const by: Record<string, number> = {};
-    for (const a of answers) {
-      const k = `${String(a.status)}${a.note === '' ? '' : `:${a.note}`}`;
-      by[k] = (by[k] ?? 0) + 1;
-    }
-    const wrong = answers.filter((a) => a.status !== 200).length;
-    const stopped = n >= 10 && wrong / n > 0.01;
-    results.push({
-      label: LABELS[index] ?? `step ${String(index + 1)}`,
+    for (const a of answers) by[a.key] = (by[a.key] ?? 0) + 1;
+    const wrong = answers.filter((a) => !a.good).length;
+    answered += n;
+    wrongTotal += wrong;
+    // Christo's stop rule over the run so far (from 10 answers), and at once when a whole step failed.
+    const stopped = (answered >= 10 && wrongTotal / answered > 0.01) || wrong === n;
+    const result: StepResult = {
+      label,
       n,
       start,
       end,
       ms: answers.map((a) => a.ms).sort((a, b) => a - b),
       by,
       stopped,
-    });
+    };
+    steps.push(result);
+    deps.log(formatStep(result));
     if (stopped || index === STEP_SIZES.length - 1) break;
     await deps.sleep(index < 2 ? planned.idleSeconds : REPEAT_GAP_SECONDS);
   }
-  return results;
+  return { steps, halted: null };
 }
 
 export function formatStep(s: StepResult): string {
   const mid = s.ms[Math.floor(s.n / 2)] ?? 0;
   return (
     `${s.label.padEnd(20)} start ${s.start} end ${s.end} n=${String(s.n)} min ${String(s.ms[0])} median ${String(mid)} ` +
-    `max ${String(s.ms[s.n - 1])} ${JSON.stringify(s.by)}${s.stopped ? ' STOPPED: more than 1 % not a 200' : ''}\n` +
+    `max ${String(s.ms[s.n - 1])} ${JSON.stringify(s.by)}${s.stopped ? ' STOPPED: more than 1 % of the run was not a good answer' : ''}\n` +
     `  all ms: ${s.ms.join(' ')}`
   );
 }
 
-async function main(): Promise<void> {
+/** The one way a request leaves: no redirect followed, every request bounded. */
+export function realFetcher(): Fetcher {
+  return (url, init) =>
+    fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+}
+
+export interface CliDeps extends Omit<Deps, 'log'> {
+  readFile?: (path: string) => string;
+  out: (text: string) => void;
+  err: (text: string) => void;
+}
+
+/** What a person sees and the exit code. Only this tool's own refusals print their text; anything else prints a fixed line. */
+export async function cli(
+  argv: readonly string[],
+  env: Record<string, string | undefined>,
+  deps: CliDeps,
+): Promise<number> {
   try {
-    const planned = planSearchSteps(
-      parseSearchArgs(process.argv.slice(2)),
-      process.env,
-      new Date(),
-    );
-    const fetcher: Fetcher = (url, init) =>
-      fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-    const out = await runSearchSteps(planned, {
-      fetcher,
-      now: () => new Date(),
-      sleep: (s) => new Promise((resolve) => setTimeout(resolve, s * 1000)),
+    const planned = planSearchSteps(parseSearchArgs(argv), env, deps.now(), deps.readFile);
+    const outcome = await runSearchSteps(planned, {
+      ...deps,
+      log: (t) => {
+        deps.out(t);
+      },
     });
-    for (const step of out) process.stdout.write(`${formatStep(step)}\n`);
-    if (out.some((s) => s.stopped)) process.exitCode = 1;
+    return outcome.halted !== null || outcome.steps.some((s) => s.stopped) ? 1 : 0;
   } catch (error) {
-    process.stderr.write(
-      `search-steps: ${error instanceof Error ? error.message : String(error)}\n`,
+    deps.err(
+      error instanceof RunRefused
+        ? `search-steps: ${error.message}`
+        : `search-steps: failed (${error instanceof Error ? error.name : 'error'})`,
     );
-    process.exitCode = 1;
+    return 1;
   }
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) {
+  process.exitCode = await cli(process.argv.slice(2), process.env, {
+    fetcher: realFetcher(),
+    now: () => new Date(),
+    sleep: (s) => new Promise((resolve) => setTimeout(resolve, s * 1000)),
+    out: (t) => process.stdout.write(`${t}\n`),
+    err: (t) => process.stderr.write(`${t}\n`),
+  });
+}

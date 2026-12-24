@@ -1,6 +1,6 @@
 # Staging read run, Thu 24 Dec 2026
 
-**Both runs below searched through the direct `search_trips` RPC only; the app has used the `search-trips` Edge Function (with the RPC as fallback) since #784 landed at 01:41Z, so neither run measured the function.** One small run on our own staging host (design 09 §4.13, 08 §25.2), allowed by the student: 20 invented members (never a staff one) signed in once through the app's own flow, then 20 virtual users for 5 minutes, each member making one read every 4 seconds in turn (search, My trips, trip detail); reads only; k6 2.4.0 in its container from a cloud session about 115 ms from the host. The student watched the host's memory and processor over SSH.
+**Runs 1 and 2 below searched through the direct `search_trips` RPC only; the app has used the `search-trips` Edge Function (with the RPC as fallback) since #784 landed at 01:41Z, so those two runs did not measure the function. Run 3 did.** One small run on our own staging host (design 09 §4.13, 08 §25.2), allowed by the student: 20 invented members (never a staff one) signed in once through the app's own flow, then 20 virtual users for 5 minutes, each member making one read every 4 seconds in turn (search, My trips, trip detail); reads only; k6 2.4.0 in its container from a cloud session about 115 ms from the host. The student watched the host's memory and processor over SSH.
 
 Sign-in: all 20 members signed in on staging both times (01:20 to 01:21:44Z and 01:55Z), the first real sign-in on staging.
 
@@ -58,7 +58,7 @@ Single `search-trips` calls through the function, one at a time (no burst), to s
 | after 150 s idle, no warm-up call                                                                                                       | 883 ms and 664 ms                                                     |                   |                            |
 | after 150 s idle, the anonymous warm-up (one POST each to search-trips and trip-quote with the publishable key: 401 and 401) 1 s before | 629 ms (one sample; the second round met the deploy and answered 503) | 152 ms            |                            |
 
-Reading: one cold search costs about 0.45 s more than a warm one right after a deploy and about 0.5 to 0.7 s more after a quiet spell. The anonymous warm-up saved about a quarter second in the one clean idle sample (n = 1; the rest of the cold cost is the member's own database path, which a call with no member cannot warm). A cold function alone therefore does not explain 1.1 to 2.9 s for 20 searches: that needs the burst itself (20 simultaneous first calls queueing on 2 CPUs: the database, the router, or `trip-quote`'s refine), which only a stepped run (5, 10, 20 at once) or a local run on 2 CPUs can separate. Not proven.
+Reading: one cold search costs about 0.45 s more than a warm one right after a deploy and about 0.5 to 0.7 s more after a quiet spell. The anonymous warm-up saved about a quarter second against the first idle sample (883 ms, 629 ms with the warm-up) but only about 35 ms against the other (664 ms), so one sample cannot say more than "some tens to a few hundred ms" (n = 1 each; the rest of the cold cost is the member's own database path, which a call with no member cannot warm). A cold function alone therefore does not explain 1.1 to 2.9 s for 20 searches: that needs the burst itself (20 simultaneous first calls queueing on 2 CPUs: the database, the router, or `trip-quote`'s refine), which only a stepped run (5, 10, 20 at once) or a local run on 2 CPUs can separate. Not proven.
 
 ## Local burst of first searches, database on 2 CPUs (Thu 24 Dec 2026, 06:50Z)
 
@@ -78,8 +78,8 @@ test: it measures the database part alone. The load generator shares the two CPU
 | 10 on 4 CPUs    | 132 / 148 / 119 ms      | 161 ms   | 12 ms       | 35 ms    |
 | 20 on 4 CPUs    | 262 / 282 / 286 ms      | 302 ms   | 22 ms       | 53 ms    |
 
-Reading: the database part bends in proportion to the clients and the CPUs: about 30 ms of processor per first call, so
-20 first calls on 2 CPUs take about 0.6 s and halve on 4 CPUs; warm calls stay under 110 ms at 20. That is the whole of
+Reading: the database part bends in proportion to the clients and the CPUs: about 60 ms of processor per first call
+(the added wall time per client on 2 CPUs is about 30 ms), so 20 first calls on 2 CPUs take about 0.6 s and halve on 4 CPUs; warm calls stay under 110 ms at 20. That is the whole of
 the database's part and it does not reach the 1.1 to 2.9 s seen on staging at 04:57:39Z. The rest (about 1.5 s or more)
 sits in what this test leaves out: the 10 or fewer PostgREST connections the 20 requests share, the Edge Function worker
 starts, and the 20 trip-quote refines (one call each, one OSRM matrix per refine). Not separated yet; it needs the
@@ -110,5 +110,6 @@ router's JWT check, the host's slower shared CPUs, PostgREST v14.18 (staging) in
 other containers on that host. Only a stepped staging run can show those.
 
 Rerun with PostgREST v14.18 (the version staging runs), the same stack, 3 cold repeats: 5 clients 436 / 491 / 575 ms,
-10 clients 726 / 477 / 600 ms, 20 clients 439 / 492 / 533 ms (max 637 ms), warm 20 clients 216 ms. The same range as v16.6:
-the PostgREST version is not the difference between this test and the staging burst either.
+10 clients 726 / 477 / 600 ms, 20 clients 439 / 492 / 533 ms (max 637 ms), warm 20 clients 216 ms. Not slower than v16.6 (at 20 clients
+about a third faster, 0.44 to 0.53 s against 0.75 to 0.77 s; a single sample each, so no more than "not worse"):
+the PostgREST version is not what makes staging slower than this test.
