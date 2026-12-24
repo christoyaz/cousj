@@ -15,6 +15,7 @@
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                             | Recorded in full |
-| --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Thu 24 Dec 2026 | B58 | Decided by Claude: every replaced, removed or deleted photo is queued by one trigger on profiles; Remove photo works with the extra off; no photo consent record while the student has not answered. | review-log X1-10 |
+| Date            | Id  | Decision                                                                                                                                                                                                                            | Recorded in full |
+| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B58 | Decided by Claude: every replaced, removed or deleted photo is queued by one trigger on profiles; Remove photo works with the extra off; no photo consent record.                                                                   | review-log X1-10 |
+| Thu 24 Dec 2026 | B58 | The student, Thu 24 Dec 2026: profile photos go ahead with the drafted privacy-notice paragraph and no consent switch; the paragraph is published only once all it promises is built and tested and the backup period is confirmed. | 08 §20.9         |
