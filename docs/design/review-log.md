@@ -61,6 +61,11 @@ this pass** (07 §12.6 item 4, S0-161: they had no artboard): M69 and M70, Andro
 - Push: the lock screen stays generic (`push.trip_update`; APP-CONCEPT §2 ranks above S0-91's sample text, which
   names a campus). The inbox row reads "A ride matches your saved ride" with the trip line, and opens
   `/find/results?saved=<id>`.
+  *As built Thu 24 Dec 2026 (B91 database part; decisions log):* matching is its own job,
+  `saved-search-match`, every 5 minutes, not a step inside publishing: it looks at trips made since the ride was
+  saved and in the last 24 h, and runs `search_trips` as the member, so search's rules are the ones applied; the
+  search's own block is undone, so none of the member's searches are spent. A trip is therefore told within about
+  5 minutes. `delete_saved_search` works with the flag off; saving the same ride again answers the saved one.
 
 **X7-3 · Group chat (B92; M71, M14, M42; 02 §6.5; 03 §3.15, §3.17).**
 - Beside, not instead: each booking keeps its 1:1 chat (`unique (booking_id)` unchanged); the trip also has one

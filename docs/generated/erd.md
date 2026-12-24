@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-42 tables in the schemas `public`, `private`, `svc` and `wallet`, 75 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+43 tables in the schemas `public`, `private`, `svc` and `wallet`, 77 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -490,6 +490,19 @@ erDiagram
     uuid passenger_request_id FK "nullable"
     uuid invite_quote_id "nullable"
   }
+  public_saved_searches {
+    uuid id PK
+    uuid member_id FK
+    uuid campus_id FK
+    trip_direction direction
+    geography pin
+    text point_label
+    int2 weekdays
+    time window_start
+    time window_end
+    timestamptz created_at
+    timestamptz last_match_at "nullable"
+  }
   public_trip_changes {
     int8 id PK
     uuid trip_id FK, UK
@@ -666,6 +679,8 @@ erDiagram
   public_profiles |o--o{ public_ride_requests : "ride_requests_passenger_id_fkey"
   public_passenger_requests |o--o{ public_ride_requests : "ride_requests_passenger_request_id_fkey"
   public_trips ||--o{ public_ride_requests : "ride_requests_trip_id_fkey"
+  public_campuses ||--o{ public_saved_searches : "saved_searches_campus_id_fkey"
+  public_profiles ||--o{ public_saved_searches : "saved_searches_member_id_fkey"
   public_trips ||--o{ public_trip_changes : "trip_changes_trip_id_fkey"
   public_campuses ||--o{ public_trip_series : "trip_series_campus_id_fkey"
   public_profiles ||--o{ public_trip_series : "trip_series_driver_id_fkey"

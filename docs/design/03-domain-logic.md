@@ -138,6 +138,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `deletion_blocked` | 409 | `detail = {"blockers": [...]}` (§3.18) |
 | `idempotency_key_reused` | 422 | The same `client_request_id` with different arguments |
 | `rate_limited` | 429 | `detail = {"limit": ..., "retry_after_s": ...}` |
+| `limit_reached` | 409 | A member already holds as many as the limit allows; `detail = {"max": ...}`. *Added Thu 24 Dec 2026 with B91 (saved rides, 5 per member; X1-7 names the same code for cars)* |
 | (Postgres `40P01` deadlock, `40001`) | 500 | The client retries with the **same** `client_request_id`; the lock order (§1.8) makes this rare |
 | (Postgres `23P01` exclusion violation) | — | Never reaches the client: every RPC that inserts or moves a `trips` or `bookings` window catches `exclusion_violation` from the overlap constraints (02 §6.3.3, §6.4.5) and re-raises `booking_conflict` (409). Critic pass |
 

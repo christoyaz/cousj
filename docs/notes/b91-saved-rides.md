@@ -1,0 +1,30 @@
+# b91-saved-rides
+
+B91, database part (X7): saved rides behind `features.saved_searches`, off.
+
+## CHANGELOG
+
+### Added
+
+- B91: the server keeps up to five saved rides per member and tells them when a new trip their search would show serves one, at most once a day per saved ride (behind a flag, off).
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                 |
+| --------------- | ---- | --------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B91  | Cloud thread (Claude Sonnet): saved rides table, three calls, the matching job and its tests. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                             | Recorded in full |
+| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B91 | Decided by Claude: saved rides are matched by their own job every 5 minutes, which runs `search_trips` as the member and undoes its counters, rather than a second copy of search's rules or work inside publishing. |                  |
+
+## steps-status
+
+```yaml
+steps:
+  B91:
+    status: in-progress
+    notes: 'database part on step/b91-saved-rides; the M69 screens are next'
+```

@@ -340,3 +340,12 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_deletion_blockers_
     reason: by design (03 §4.10), the member reads what stands in the way of their own deletion; it reads only auth.uid()'s trips, seats and disputes, returns ids and an action word (no name, no text) and refuses an account being deleted, proved by supabase/tests/database/80-account-deletion-request.test.sql (B43)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_save_search_p_campus_id uuid, p_direction text, p_pin_lat double precision, p_pin_lng double precision, p_point_label text, p_weekdays integer, p_window_start time without time zone, p_window_end time without time zone
+    reason: by design (03 §1.1, review-log X7-2), this SECURITY DEFINER RPC keeps one of the caller's own saved rides, since saved_searches has no client write; the caller is auth.uid() and an active member, proved by supabase/tests/database/88-saved-searches.test.sql (B91)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_saved_searches_
+    reason: by design (03 §1.1, review-log X7-2), this SECURITY DEFINER RPC lists the caller's own saved rides; the caller is auth.uid() and an active member, proved by supabase/tests/database/88-saved-searches.test.sql (B91)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_delete_saved_search_p_id uuid
+    reason: by design (03 §1.1, review-log X7-2), this SECURITY DEFINER RPC removes one of the caller's own saved rides, since saved_searches has no client write; the caller is auth.uid() and an active member, proved by supabase/tests/database/88-saved-searches.test.sql (B91)

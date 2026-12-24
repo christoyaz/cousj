@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(665);
+select plan(671);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -155,6 +155,12 @@ select ok(not has_function_privilege('service_role', 'private.hhmm_seconds(jsonb
 select ok(not has_function_privilege('anon', 'private.broadcast(text, text, jsonb)', 'execute'), 'anon may not execute private.broadcast(text, text, jsonb)');
 select ok(not has_function_privilege('authenticated', 'private.broadcast(text, text, jsonb)', 'execute'), 'authenticated may not execute private.broadcast(text, text, jsonb)');
 select ok(not has_function_privilege('service_role', 'private.broadcast(text, text, jsonb)', 'execute'), 'service_role may not execute private.broadcast(text, text, jsonb)');
+select ok(not has_function_privilege('anon', 'private.saved_search_json(public.saved_searches)', 'execute'), 'anon may not execute private.saved_search_json(public.saved_searches)');
+select ok(not has_function_privilege('authenticated', 'private.saved_search_json(public.saved_searches)', 'execute'), 'authenticated may not execute private.saved_search_json(public.saved_searches)');
+select ok(not has_function_privilege('service_role', 'private.saved_search_json(public.saved_searches)', 'execute'), 'service_role may not execute private.saved_search_json(public.saved_searches)');
+select ok(not has_function_privilege('anon', 'private.job_saved_search_match(timestamp with time zone)', 'execute'), 'anon may not execute private.job_saved_search_match(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_saved_search_match(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_saved_search_match(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_saved_search_match(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_saved_search_match(timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.push_catalogue(text)', 'execute'), 'anon may not execute private.push_catalogue(text)');
 select ok(not has_function_privilege('authenticated', 'private.push_catalogue(text)', 'execute'), 'authenticated may not execute private.push_catalogue(text)');
 select ok(not has_function_privilege('service_role', 'private.push_catalogue(text)', 'execute'), 'service_role may not execute private.push_catalogue(text)');
