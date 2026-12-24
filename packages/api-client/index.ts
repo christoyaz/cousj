@@ -200,6 +200,7 @@ export type {
   TripStatus,
   TripStop,
 } from '@cousj/schemas';
+export { getContestWindow } from './src/contest-window.ts';
 export {
   getTrip,
   listCampuses,

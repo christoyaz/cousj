@@ -1,14 +1,6 @@
-// M26's route wired (05 M26, §3.2 `(app)/trip/[tripId]/index.tsx`; B28 part 4, B31): it reads get_trip under
-// 05 §4.4's 10 s and shows the driver's sheet for the driver relation; any other answer is the passenger's page
-// (B31's PassengerTrip): the requester's page for a member with a request, null for not_found (a prospect, or a
-// trip the member may not see) and for an id that is not a UUID (no call). Another failure is an ErrorState
-// with Try again. The requests row opens the Requests tab; PassengerTrip's onChanged reads the trip again; the
-// link's `show=driver` reaches it. The Supabase client is a fake that answers as postgrest-js does;
-// PassengerTrip is a probe (B31's own tests cover it). Queried by role and name. B36 part 4c: the driver's
-// Edit trip row opens M30; Cancel trip opens M31's sheet with the server's terms and sends cancel_trip, then the
-// trip is read again; the page reads the trip again when it comes back into view (after M30).
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+// M26 for the requester and the booked passenger (05 §4.9, S0-66): the real passenger page sits under the route's
+// Back, so a member who came by a link can leave the page. The Supabase client is a fake. Queried by role and name.
+import { screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripRoute } from '../screens/TripRoute';
 
@@ -20,7 +12,6 @@ let mockRespond: (call: Call) => Promise<Answer>;
 const mockPush = jest.fn<undefined, [unknown]>();
 let mockParams: Record<string, string> = {};
 const mockPassenger = jest.fn<null, [Record<string, unknown>]>(() => null);
-let mockFocus: (() => void) | undefined;
 let mockKeys = 0;
 
 jest.mock('expo-crypto', () => ({
@@ -54,10 +45,7 @@ jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => mockParams,
-  // The page reads the trip again when it comes back into view: the tests focus it by hand.
-  useFocusEffect: (effect: () => void) => {
-    mockFocus = effect;
-  },
+  useFocusEffect: () => undefined,
 }));
 
 const TRIP = '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f';
@@ -138,17 +126,6 @@ const passengerPage = {
 };
 
 const ok = (data: unknown): Answer => ({ data, error: null, status: 200 });
-const raised = (code: string, status: number, detail: object = {}): Answer => ({
-  data: null,
-  error: { code: `PT${String(status)}`, message: code, details: JSON.stringify(detail) },
-  status,
-});
-const noAnswer: Answer = {
-  data: null,
-  error: { message: 'TypeError: Network request failed' },
-  status: 0,
-};
-const lastPassenger = () => mockPassenger.mock.lastCall?.[0];
 
 beforeEach(() => {
   mockCalls.length = 0;
@@ -156,7 +133,6 @@ beforeEach(() => {
   mockPush.mockClear();
   mockPassenger.mockClear();
   mockParams = { tripId: TRIP };
-  mockFocus = undefined;
   mockKeys = 0;
   mockSubscribe.mockReset();
   mockSubscribe.mockReturnValue({ unsubscribe: jest.fn() });

@@ -2,7 +2,7 @@
 // useHomeBell: the bell's unread count, read again each time Home regains focus (05 M11; B25's note).
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { useHome, useHomeBell } from '../home-queries';
+import { useHome } from '../home-queries';
 
 const mockGetHome = jest.fn<Promise<unknown>, [unknown, AbortSignal]>();
 jest.mock('@cousj/api-client', () => ({
@@ -21,7 +21,7 @@ jest.mock('expo-router', () => {
   };
 });
 const mockRefetch = jest.fn();
-let mockBellCount: number | null = null;
+const mockBellCount: number | null = null;
 jest.mock('../../notifications', () => ({
   useBellCount: () => ({ count: mockBellCount, refetch: mockRefetch }),
 }));

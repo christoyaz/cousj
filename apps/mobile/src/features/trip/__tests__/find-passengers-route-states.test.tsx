@@ -107,10 +107,10 @@ describe('M28 states', () => {
     mockTrip = { status: 'loading' };
     const first = await renderWithI18n(<FindPassengersRoute />);
     expect(screen.queryByRole('button', { name: 'Back' })).not.toBeNull();
-    first.unmount();
+    await first.unmount();
     mockTrip = { status: 'error', error: { code: 'network', params: {} }, retrying: false };
     await renderWithI18n(<FindPassengersRoute />);
-    fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });
