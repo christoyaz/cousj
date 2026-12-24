@@ -3535,7 +3535,7 @@ entries:
     tag: Core
   - table: public.holidays
     column: created_by
-    purpose: 'the admin who added it; null for the seed'
+    purpose: 'left null since B44: every member reads the table; the audit log names the admin who added a row'
     sensitivity: X
     source: system
     visible_to: [members, admins]

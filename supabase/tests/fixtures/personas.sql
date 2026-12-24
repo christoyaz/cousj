@@ -121,6 +121,9 @@ insert into public.places (name, kind, location, locality, district, active) val
 insert into public.holidays (local_date, campus_id, name, kind) values ('2027-06-30', null, 'Fixture day off', 'usj');
 insert into public.holidays (local_date, campus_id, name, kind)
 select '2027-06-29', c.id, 'Fixture closure', 'closure' from public.campuses as c where c.code = 'FXTC';
+-- B44: a day far ahead that never passes, for the matrix's delete call.
+insert into public.holidays (local_date, campus_id, name, kind)
+select current_date + 3100, c.id, 'Matrix fixture day', 'closure' from public.campuses as c where c.code = 'FXTC';
 
 -- B11b (02 §6.13.1, §6.13.2): a finished idempotency key of U-DRV and a rate-limit counter.
 insert into private.idempotency_keys (user_id, key, rpc, args_hash, response)
