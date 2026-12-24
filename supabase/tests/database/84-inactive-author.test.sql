@@ -1,7 +1,7 @@
 -- B47: private.refuse_inactive_author on each table it guards, and for both sides of a ride request. A BEFORE
 -- INSERT trigger runs before the NOT NULL checks, so one column is enough: the author's own insert is refused by the
--- trigger, and any other insert gets past it and fails on the missing columns (23502). The calls' races are in
--- tools/races. Fictitious people only; everything rolls back.
+-- trigger, and any other insert gets past it and fails on the missing columns (23502). The races of a ride request, a
+-- pin and a one-off publish are in tools/races. Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
