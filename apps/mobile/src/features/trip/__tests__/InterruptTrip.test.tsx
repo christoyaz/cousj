@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { renderWithI18n } from '../../../test/render';
 import { InterruptTripHost } from '../screens/InterruptTripHost';
+import { clearTapQueue, queueTap } from '../tap-queue';
 
 type Answer = { data: unknown; error: unknown; status: number };
 
@@ -46,6 +47,8 @@ jest.mock('../../../lib/supabase', () => ({
     }),
   }),
 }));
+
+jest.mock('../../live/live-account', () => ({ watchSignedIn: () => ({ stop: () => undefined }) }));
 
 const TRIP = '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f';
 const BOOKING = '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c';
@@ -213,5 +216,50 @@ describe('InterruptTripHost (M36, the driver ends a running trip)', () => {
     await fireEvent.press(confirm());
     await waitFor(() => expect(sent()).toHaveLength(2));
     expect(sent()[1]?.args.p_note).toBeNull();
+  });
+
+  describe('an arrival tap still waiting (05 §9.1): it goes first', () => {
+    afterEach(() => clearTapQueue());
+
+    /** An Absent kept from a moment without network. */
+    const keepTap = async (answers: (null | { code: string })[]) => {
+      await act(async () => {
+        queueTap({
+          key: `${TRIP}:absent`,
+          tripId: TRIP,
+          send: () => {
+            mockCalls.push({ name: 'mark_absent', args: {} });
+            const error = answers.length > 1 ? answers.shift() : answers[0];
+            return Promise.resolve({ data: null, error: error ?? null, status: 0 } as never);
+          },
+        });
+        await Promise.resolve();
+      });
+    };
+    const interruptFor = async (reason: string) => {
+      await fireEvent.press(screen.getByRole('radio', { name: reason }));
+      await fireEvent.press(confirm());
+    };
+
+    it('sends it before the interruption', async () => {
+      await renderHost();
+      await keepTap([{ code: 'network' }, null]);
+      await interruptFor('Other');
+      await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+      expect(mockCalls.map((call) => call.name)).toEqual([
+        'mark_absent',
+        'mark_absent',
+        'interrupt_trip',
+      ]);
+    });
+
+    it('that still cannot go: nothing is sent and the sheet says there is no connection', async () => {
+      await renderHost();
+      await keepTap([{ code: 'network' }]);
+      await interruptFor('Other');
+      expect(await screen.findByTestId('tripday.interrupt.refusal')).toBeOnTheScreen();
+      expect(sent()).toHaveLength(0);
+      expect(onDone).not.toHaveBeenCalled();
+    });
   });
 });

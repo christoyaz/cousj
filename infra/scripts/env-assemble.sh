@@ -27,9 +27,10 @@ PLAIN="$REPO_ROOT/infra/compose/staging.plain.env"
 LOCK="$REPO_ROOT/infra/compose/images.lock"
 UPSTREAM="$REPO_ROOT/infra/supabase-docker"
 
-# The names only the student has: a token, the project's e-mail address, and the backup storage (B17). The
+# The names only the student has: a token, the project's e-mail address, the staff personas' password (they type it
+# into the console's sign-in page) and the backup storage (B17). The
 # backup password is generated (lib/gen-values.sh); the SAS and the account key are alternatives, one is typed.
-HAND_NAMES=(DUCKDNS_TOKEN EXPO_ACCESS_TOKEN ACME_EMAIL RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY)
+HAND_NAMES=(DUCKDNS_TOKEN EXPO_ACCESS_TOKEN ACME_EMAIL STAFF_PERSONA_PASSWORD RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY)
 # Names that stay empty by rule (preflight refuses a value); kept here, not in staging.plain.env, because a secret
 # scanner flags any `*_API_KEY=` line.
 EMPTY_NAMES=(OPENAI_API_KEY)
