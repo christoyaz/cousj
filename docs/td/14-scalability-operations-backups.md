@@ -18,13 +18,13 @@ Acceptance targets for the load test: search p95 under 300 ms, publish p95 under
 
 ## What scales how
 
-| Part                                                            | Today                                                                                                                                                                            | Next step (documented, not built)                       |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| PostgreSQL                                                      | one container beside the other services                                                                                                                                          | a second VM for the database; a read replica for search |
-| Stateless services (PostgREST, GoTrue, Storage, Edge Functions) | one of each                                                                                                                                                                      | replicas behind the gateway                             |
-| Realtime                                                        | one instance; limits per environment in [`infra/realtime/tenant.json`](../../infra/realtime/tenant.json) (500 concurrent users on staging, 2,000 planned for a production pilot) | raise the limits; cluster                               |
-| Static files and map tiles                                      | served by Caddy from disk                                                                                                                                                        | a cache or CDN in front                                 |
-| Routing (OSRM)                                                  | in both compose files behind the `routing` profile; optional locally; **not running on staging**, not in CI (step B15)                                                           | one instance per application VM                         |
+| Part                                                            | Today                                                                                                                                                                                      | Next step (documented, not built)                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| PostgreSQL                                                      | one container beside the other services                                                                                                                                                    | a second VM for the database; a read replica for search |
+| Stateless services (PostgREST, GoTrue, Storage, Edge Functions) | one of each                                                                                                                                                                                | replicas behind the gateway                             |
+| Realtime                                                        | one instance; limits per environment in [`infra/realtime/tenant.json`](../../infra/realtime/tenant.json) (500 concurrent users on staging, 2,000 planned for a production pilot)           | raise the limits; cluster                               |
+| Static files and map tiles                                      | served by Caddy from disk                                                                                                                                                                  | a cache or CDN in front                                 |
+| Routing (OSRM)                                                  | in both compose files behind the `routing` profile; optional locally; on a host only once a graph is installed (`deploy.sh mapdata graph`), none recorded on staging; not in CI (step B15) | one instance per application VM                         |
 
 Search uses a route corridor in PostGIS with spatial indexes ([chapter 09](09-matching-maps-routing.md)). No `EXPLAIN ANALYZE` record exists yet (B101). Production sizing is in the [deployment guide, chapter 01](../dg/01-target-architecture.md).
 
@@ -59,7 +59,7 @@ The logging rules (what a log line may contain) are in design 01 §14.1 and §14
 
 | Item                    | As built                                                                                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| What                    | nightly `pg_dump` and roles file, plus storage files (`infra/scripts/backup.sh`)                                             |
+| What                    | nightly `pg_dump` and roles file, plus storage files except the data export files (`infra/scripts/backup.sh`)                |
 | Encryption and place    | restic, client-side encrypted, to Azure Blob storage set up by the project owner ([ADR 0021](../adr/0021-restic-backups.md)) |
 | Schedule                | systemd timer at 00:30 UTC; a restore drill on the 1st of each month (`infra/systemd/`)                                      |
 | Retention               | 7 daily and 4 weekly snapshots                                                                                               |

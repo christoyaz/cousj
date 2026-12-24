@@ -253,4 +253,25 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('radio', { name: 'Campus One' })).toBeOnTheScreen();
   });
+
+  it('no faculty to choose from: goes on to the index with nothing saved, never a dead end', async () => {
+    const answers = served(profile(null, null));
+    mockRespond = (call) =>
+      call.name === 'list_faculties' ? Promise.resolve(ok([])) : answers(call);
+    await renderWithI18n(<AboutYouRoute />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(writes()).toEqual([]);
+  });
+
+  it('no faculty to choose from, but the member holds one: stays, and the campus can be saved', async () => {
+    const answers = served(profile({ code: 'FOLD', name: 'Faculty Kept' }, null));
+    mockRespond = (call) =>
+      call.name === 'list_faculties' ? Promise.resolve(ok([])) : answers(call);
+    await renderWithI18n(<AboutYouRoute />);
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Campus One' }));
+    expect(radio('Faculty Kept', true)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: CONTINUE })).toBeEnabled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
 });

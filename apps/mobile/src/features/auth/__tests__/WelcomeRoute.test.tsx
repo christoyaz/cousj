@@ -5,7 +5,7 @@
 // until the answer and a second tap is ignored; the answer becomes M02's state (cancelled, refused, offline,
 // S-ERR); signed in, M03's "Signing you in…" shows until the gate moves on. Offline, the page checks again
 // every 10 s and when the app comes back to the front. The codes and URLs are fictitious.
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { BootState } from '../../boot/boot-machine';
 import { renderWithI18n } from '../../../test/render';
@@ -51,9 +51,12 @@ jest.mock('expo-constants', () => ({
 }));
 
 const mockPush = jest.fn();
+const mockSetParams = jest.fn();
+let mockParams: Record<string, string | string[]> = {};
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, setParams: mockSetParams }),
+  useLocalSearchParams: () => mockParams,
 }));
 
 let mockBoot: BootState | null = null;
@@ -77,6 +80,8 @@ const signedOut = (over: Partial<Extract<BootState, { kind: 'signedOut' }>> = {}
 beforeEach(() => {
   mockBoot = signedOut();
   mockBuild.appEnv = 'development';
+  mockParams = {};
+  mockSetParams.mockClear();
   mockOpen.mockReset();
   mockRetry.mockClear();
   mockAuth.signInWithOAuth.mockClear();
@@ -141,6 +146,74 @@ describe('WelcomeRoute: M02 wired to the sign-in (05 §6.1)', () => {
     expect(await screen.findByText('Signing you in…')).toBeOnTheScreen();
     expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledWith('fixture-code-1');
     expect(screen.queryByRole('button', { name: BUTTON })).toBeNull();
+  });
+
+  it('back from the browser, "Signing you in…" shows while the code is exchanged, once (S0-73)', async () => {
+    let finish: () => void = () => undefined;
+    mockOpen.mockResolvedValue({ type: 'success', url: `${REDIRECT}?code=fixture-code-slow` });
+    mockAuth.exchangeCodeForSession.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () =>
+            resolve({
+              data: { session: { access_token: 'a', refresh_token: 'r' } },
+              error: null,
+            });
+        }),
+    );
+    await renderWithI18n(<WelcomeRoute />);
+    await fireEvent.press(button());
+    await waitFor(() => expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Signing you in…')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: BUTTON })).toBeNull();
+    await act(async () => {
+      finish();
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Signing you in…')).toBeOnTheScreen();
+    expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
+  });
+
+  describe("the callback route's answer (05 M03, S0-74)", () => {
+    const REFUSED = "This account can't use CoUSJ.";
+
+    it('refused shows the red box, and Sign in clears it from the page', async () => {
+      mockParams = { answer: 'refused' };
+      mockOpen.mockResolvedValue({ type: 'cancel' });
+      await renderWithI18n(<WelcomeRoute />);
+      expect(screen.getByText(REFUSED)).toBeOnTheScreen();
+      expect(button()).toBeEnabled();
+      await fireEvent.press(button());
+      expect(mockSetParams).toHaveBeenCalledWith({ answer: undefined });
+    });
+
+    it('stands over the cancelled line, when the browser only says that it closed', async () => {
+      mockOpen.mockImplementation(() => {
+        mockParams = { answer: 'refused' };
+        return Promise.resolve({ type: 'dismiss' });
+      });
+      await renderWithI18n(<WelcomeRoute />);
+      await fireEvent.press(button());
+      expect(await screen.findByText(REFUSED)).toBeOnTheScreen();
+    });
+
+    it.each([['not_eligible'], ['Refused'], ['<b>fixture</b>'], [['refused', 'refused']]])(
+      'any other value (%j) changes nothing and is never shown',
+      async (answer) => {
+        mockParams = { answer };
+        await renderWithI18n(<WelcomeRoute />);
+        expect(screen.queryByText(REFUSED)).toBeNull();
+        expect(screen.queryByText(/fixture/)).toBeNull();
+        expect(screen.getByText('Only USJ members can see and offer rides.')).toBeOnTheScreen();
+      },
+    );
+
+    it('a signed-in member who opens such a link sees no red box while the gate moves them on', async () => {
+      mockParams = { answer: 'refused' };
+      mockBoot = { kind: 'active', offline: false };
+      await renderWithI18n(<WelcomeRoute />);
+      expect(screen.queryByText(REFUSED)).toBeNull();
+    });
   });
 
   it('an IdP or Auth error has Get help, which opens M67 (B26)', async () => {
