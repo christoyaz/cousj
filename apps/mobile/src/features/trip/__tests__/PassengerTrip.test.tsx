@@ -920,6 +920,7 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
   it('cancels nothing before it knows whether the seat renews', async () => {
     mockWeekly = { status: 'loading' };
     await openSheet();
+    expect(screen.getByText('Checking what this cancellation means…')).toBeOnTheScreen();
     await fireEvent.press(lastButton('Cancel my seat'));
     expect(mockCancel).not.toHaveBeenCalled();
   });

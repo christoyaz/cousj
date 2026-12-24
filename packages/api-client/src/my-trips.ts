@@ -89,8 +89,8 @@ export async function getCancelTerms(
 }
 
 /**
- * The standing weekly seat this booking belongs to. A seat that does not renew answers a refusal (`not_weekly`), so
- * an error here only means there is no weekly stop to offer.
+ * The standing weekly seat this booking belongs to. A seat that does not renew answers a refusal
+ * (`invalid_input`); any other failure leaves it unknown.
  */
 export async function getWeeklySeat(
   client: MyTripsClient,
