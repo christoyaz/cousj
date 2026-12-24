@@ -8,11 +8,19 @@
 // trip's page (M26) and Add the return trip starts M16 again from the campus to the same point, the time
 // empty. The Supabase client is a fake that answers as postgrest-js does; the quote, the campus list and the
 // notice are fakes; the persona's point and the campus are fixtures. Queried by role and name. Then what goes
-// wrong (B28 fixes): a refused or failed quote, no
+// wrong (B28 fixes): a publish whose answer was lost, a campus closed meanwhile, a refused or failed quote, no
 // campus yet and a campus list that cannot be read.
 import type { Campus, LegalDocument } from '@cousj/api-client';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import {
+  createElement,
+  Fragment,
+  useEffect,
+  useImperativeHandle,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { putPinResult, takePinResult } from '../../../lib/pin-result';
 import { renderWithI18n } from '../../../test/render';
 import { initialPublishForm, type PublishForm } from '../form';
@@ -37,6 +45,8 @@ type Call = { name: string; args: unknown; signal: AbortSignal };
 
 const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
+/** The keys Publish takes, when a test tells them apart; else the one below. */
+let mockKeys: string[] = [];
 const mockRetryCampuses = jest.fn();
 let mockCampuses: object;
 const mockPush = jest.fn<undefined, [unknown]>();
@@ -96,7 +106,7 @@ jest.mock('../../../map', () => ({
 }));
 jest.mock('expo-crypto', () => ({
   ...jest.requireActual<object>('expo-crypto'),
-  randomUUID: () => '7f9c2b1e-4a3d-4e5f-8a6b-9c0d1e2f3a4b',
+  randomUUID: () => mockKeys.shift() ?? '7f9c2b1e-4a3d-4e5f-8a6b-9c0d1e2f3a4b',
 }));
 // The real expo-router (the theme uses it), with a router whose moves the tests read; a focus effect runs
 // as the page is drawn.
@@ -123,6 +133,7 @@ jest.mock('expo-router', () => ({
 }));
 
 const IDEMPOTENCY = '7f9c2b1e-4a3d-4e5f-8a6b-9c0d1e2f3a4b';
+const KEYS = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
 const TRIP_ID = '3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a9f';
 const QUOTE_ID = '5e4d3c2b-1a09-4f8e-8d7c-6b5a4e3d2c1b';
 const mockCampus: Campus = {
@@ -198,6 +209,7 @@ function renderIn(page: ReactNode, initialForm?: PublishForm) {
 const sent = () => mockCalls.map(({ name, args }) => ({ name, args }));
 
 beforeEach(() => {
+  mockKeys = [];
   mockRetryCampuses.mockClear();
   mockCampuses = { status: 'ready', campuses: [mockCampus] };
   mockCalls.length = 0;
@@ -629,9 +641,159 @@ describe('M21 wired', () => {
   });
 });
 
+/**
+ * publish_trip as the database runs it (idem_begin, 03 §1.4, and step 8): the same key and arguments replay, the
+ * same key with others is idempotency_key_reused, another key at the same time is booking_conflict. The first
+ * answer is lost on the way back, after the trip was made.
+ */
+function lossyServer() {
+  let made: { key: string; hash: string } | null = null;
+  mockRespond = ({ name, args }) => {
+    if (name !== 'publish_trip') return Promise.resolve(ok([]));
+    const { p_client_request_id: key, ...rest } = args as { p_client_request_id: string };
+    const hash = JSON.stringify(rest);
+    if (made === null) {
+      made = { key, hash };
+      return Promise.resolve({
+        data: null,
+        error: { message: 'TypeError: Network request failed', details: '', hint: '', code: '' },
+        status: 0,
+      });
+    }
+    if (made.key !== key) return Promise.resolve(raised('booking_conflict', 409));
+    return Promise.resolve(made.hash === hash ? published : raised('idempotency_key_reused', 422));
+  };
+}
+const quoteOf = (quoteId: string, ttlMs: number) => ({
+  data: {
+    quoteId,
+    durationS: 22 * 60,
+    expiresAt: new Date(Date.now() + ttlMs).toISOString(),
+    route: null,
+  },
+  error: null,
+});
 const button = (name: string) => screen.getByRole('button', { name });
 /** Lets the 500 ms quote wait and its answer pass. */
 const settleQuote = () => act(() => new Promise<void>((done) => setTimeout(done, 700)));
+
+describe('M20: a publish whose answer was lost', () => {
+  it('Publish again after the 10 min quote ran out finds the trip', async () => {
+    lossyServer();
+    mockKeys = [...KEYS];
+    quoter
+      .mockResolvedValueOnce(quoteOf(QUOTE_ID, 1_500))
+      .mockResolvedValue(quoteOf(TRIP_ID, 600_000));
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(button('Publish'));
+    await screen.findByText('No connection. Check your network and try again.');
+    await act(() => new Promise<void>((done) => setTimeout(done, 1_600)));
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockCalls).toHaveLength(2));
+    await act(() => Promise.resolve());
+    expect(screen.queryByText(/already sent with different details/)).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith('/publish/done');
+  });
+
+  it('Back, Next and Publish again with the same draft finds the trip', async () => {
+    lossyServer();
+    mockKeys = [...KEYS];
+    let show: (page: ReactNode) => void = () => undefined;
+    function Pages() {
+      const [page, setPage] = useState<ReactNode>(<PublishReviewRoute key="first" />);
+      useEffect(() => {
+        show = setPage;
+      }, []);
+      return page;
+    }
+    await renderIn(<Pages />, filled());
+    await fireEvent.press(button('Publish'));
+    await screen.findByText('No connection. Check your network and try again.');
+    await act(() => show(<PublishSeatsRoute />));
+    await act(() => show(<PublishReviewRoute key="second" />));
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockCalls).toHaveLength(2));
+    await act(() => Promise.resolve());
+    expect(
+      screen.queryByText('This clashes with another trip or ride at the same time.'),
+    ).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith('/publish/done');
+  });
+});
+
+describe('M20: what is kept of an unanswered publish', () => {
+  const sentArgs = () =>
+    mockCalls
+      .filter(({ name }) => name === 'publish_trip')
+      .map(({ args }) => args as Record<string, unknown>);
+
+  it('sends a weekly publish again with the same key and quote', async () => {
+    const lost = {
+      data: null,
+      error: { message: 'TypeError: Network request failed', details: '', hint: '', code: '' },
+      status: 0,
+    };
+    let calls = 0;
+    mockRespond = () =>
+      Promise.resolve(
+        (calls += 1) === 1
+          ? lost
+          : ok({ series_id: SERIES_ID, trip_ids: [TRIP_ID], first_departure_at: DEPARTURE }),
+      );
+    quoter
+      .mockResolvedValueOnce(quoteOf(QUOTE_ID, 1_500))
+      .mockResolvedValue(quoteOf(TRIP_ID, 600_000));
+    await renderIn(<PublishReviewRoute />, filled({ repeat: true }));
+    await fireEvent.press(button('Publish'));
+    await screen.findByText('No connection. Check your network and try again.');
+    await act(() => new Promise<void>((done) => setTimeout(done, 1_600)));
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/publish/done'));
+    const [first, second] = sentArgs();
+    expect(second).toEqual(first);
+  });
+
+  it('takes a new key once the form changed', async () => {
+    lossyServer();
+    mockKeys = [...KEYS];
+    let back: () => void = () => undefined;
+    function Pages() {
+      const { dispatch } = usePublishDraft();
+      const [page, setPage] = useState('first');
+      useEffect(() => {
+        back = () => {
+          dispatch({ type: 'seats', seats: 2 });
+          setPage('second');
+        };
+      }, [dispatch]);
+      return <PublishReviewRoute key={page} />;
+    }
+    await renderIn(<Pages />, filled());
+    await fireEvent.press(button('Publish'));
+    await screen.findByText('No connection. Check your network and try again.');
+    await act(() => back());
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockCalls).toHaveLength(2));
+    const [first, second] = sentArgs();
+    expect(second?.['p_client_request_id']).not.toBe(first?.['p_client_request_id']);
+    expect(second?.['p_seats']).toBe(2);
+  });
+});
+
+describe('M20: a campus closed while the trip was written', () => {
+  it('says the campus is closed, reads the campuses again and stays up without it', async () => {
+    mockRespond = () => Promise.resolve(raised('not_found', 404, { field: 'campus_id' }));
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockCalls).toHaveLength(1));
+    await act(() => Promise.resolve());
+    expect(
+      screen.getByText('This campus is closed for new trips. Choose another campus.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText("This trip isn't available.")).toBeNull();
+    expect(mockRetryCampuses).toHaveBeenCalled();
+  });
+});
 
 describe('M16: the point, the campus and the quote', () => {
   it('with no campus yet, the point row leads somewhere', async () => {
