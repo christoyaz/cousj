@@ -55,6 +55,8 @@ export const ALLOW: Allow[] = [
     'a spoken line with a campus of the seed inside',
     'min · at CST',
     'Arrived at CST Mar Roukoz',
+    'To CST',
+    'From CST',
   ),
   ...because(
     'words that must never show (asserted as absent)',

@@ -6,7 +6,8 @@ before an 80-minute phone run.
 Notes as built:
 
 - `tools/checks/maestro-selectors.ts` (run by `pnpm test`, or `node tools/checks/maestro-selectors.ts`): ids against
-  the string and template literals of the app's source, texts against `packages/i18n/en.json`. It proves a selector
+  literals written where an id is (an attribute, property or binding named like one), texts against `packages/i18n/en.json`. It does not check the
+  value of an enum inside a templated id. It proves a selector
   can exist, not that it is on screen at that step.
 - `tools/checks/maestro-selectors.allow.ts`: what the app does not hold (Android, Keycloak, the seed), each with a
   reason; an entry nothing needs fails.

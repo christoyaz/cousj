@@ -67,6 +67,9 @@ function entries(flow: string): [string, unknown][] {
   return out;
 }
 
+/** A selector that is one variable: `${NAME}`, or with a default. */
+const VARIABLE = /^\$\{(?:typeof (\w+) [^}]*|(\w+))\}$/;
+
 /** What a flow types itself: a later selector may look for it. */
 export function typed(flow: string): string[] {
   return entries(flow).flatMap(([key, value]) =>
@@ -119,9 +122,27 @@ export function catalogue(sources: string[], strings: Record<string, string>): C
   };
   for (const source of sources)
     visit(ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
-  // The console's strings are no phone's words.
+  // The console's strings are no phone's words. A count is a hole that only digits fill.
   const shown = Object.entries(strings).filter(([key]) => !key.startsWith('console.'));
-  return { ids, texts: shown.map(([, value]) => value.split(/\{\{[^}]*\}\}/)) };
+  return {
+    ids,
+    texts: shown.map(([, value]) => value.replaceAll('{{count}}', COUNT).split(/\{\{[^}]*\}\}/)),
+  };
+}
+
+/** Where a string holds `{{count}}`. */
+const COUNT = '\u0001';
+
+/** Each choice of a plain group `(a|b)`, so that no choice hides behind another. */
+function expanded(pattern: string): string[] {
+  const group = /(?<!\\)\((?!\?)((?:\\.|[^()\\|])*(?:\|(?:\\.|[^()\\|])*)+)\)(?![?*+{])/.exec(
+    pattern,
+  );
+  if (group === null) return [pattern];
+  const [whole = '', inner = ''] = group;
+  const before = pattern.slice(0, group.index);
+  const after = pattern.slice(group.index + whole.length);
+  return inner.split('|').flatMap((choice) => expanded(before + choice + after));
 }
 
 /** A flow's own `${...}`: its default where it has one, else anything. */
@@ -210,9 +231,15 @@ function textFound(pattern: string, texts: Parts[], allowed: (piece: string) => 
   const exact = literal(pattern);
   const matched = texts.some((parts) => {
     if (parts.length === 1) return regex?.test(parts[0] ?? '') ?? false;
-    // A template of mostly holes (`{{line}}.`, `{{place}} to {{campus}}`) would accept any sentence.
-    if (exact === undefined || parts.join('').replace(/[^\p{L}]/gu, '').length < 4) return false;
-    return new RegExp(`^${parts.map(escape).join('.+')}$`, 'i').test(exact);
+    if (exact === undefined) return false;
+    // A template of mostly holes (`{{line}}.`, `From {{campus}}`) would accept any sentence: it needs two fixed
+    // words, or one beside a count.
+    const fixedText = parts.join(' ').replaceAll(COUNT, ' ');
+    const words = fixedText.match(/\p{L}{2,}/gu) ?? [];
+    const counts = parts.some((part) => part.includes(COUNT));
+    if (words.length < (counts ? 1 : 2)) return false;
+    const source = parts.map((part) => part.split(COUNT).map(escape).join('\\d+')).join('.+');
+    return new RegExp(`^${source}$`, 'i').test(exact);
   });
   if (matched) return true;
   // Split the escaped dots apart from the wildcard dots before cutting.
@@ -220,7 +247,7 @@ function textFound(pattern: string, texts: Parts[], allowed: (piece: string) => 
     piece.replaceAll('\u0000', '.').trim(),
   );
   if (found.length === 0) return exact === undefined && regex !== undefined;
-  const fixed = texts.map((parts) => parts.join(' ').toLowerCase());
+  const fixed = texts.map((parts) => parts.join(' ').replaceAll(COUNT, ' ').trim().toLowerCase());
   // Unless the pattern opens with a wildcard, its first piece opens a string or a part of a spoken label.
   const anchored = !/^(\(\?[a-z]+\))?(\.|\\d|\[)/.test(pattern);
   const open = exact === undefined;
@@ -259,14 +286,18 @@ export function problems({ flows, catalogue: held, allow }: Inputs): string[] {
         typeof value !== 'string' || value.includes('${')
           ? []
           : all
-              .filter((s) => s.value === '${' + name + '}')
+              .filter((s) => VARIABLE.exec(s.value)?.slice(1).includes(name))
               .map(({ kind }) => ({ path, kind, value })),
       ),
   );
   for (const [path, flow] of Object.entries(flows)) {
     const own = handed.filter((s) => s.path === path);
     for (const { kind, value } of [...selectors(flow), ...own]) {
-      const found = alternatives(withDefaults(value)).map((pattern) =>
+      const written = withDefaults(value);
+      const choices = allowed(literal(written) ?? written)
+        ? []
+        : alternatives(written).flatMap(expanded);
+      const found = choices.map((pattern) =>
         kind === 'id'
           ? idFound(pattern, held.ids) || allowed(exactId(pattern) ?? pattern)
           : allowed(literal(pattern) ?? pattern) || textFound(pattern, held.texts, allowed),

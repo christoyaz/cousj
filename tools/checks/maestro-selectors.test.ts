@@ -100,7 +100,7 @@ describe('problems', () => {
   });
 
   it('checks a value handed to a variable that has a default', () => {
-    const open = `- tapOn:\n    id: "\\\${typeof WAIT_ID !== 'undefined' && WAIT_ID || 'welcome.signIn'}"`;
+    const open = `- tapOn:\n    id: "\${typeof WAIT_ID !== 'undefined' && WAIT_ID || 'welcome.signIn'}"`;
     const flows = {
       'e2e/maestro/common/open.yaml': `appId: x\n---\n${open}\n`,
       'e2e/maestro/a.yaml':
