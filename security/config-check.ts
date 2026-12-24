@@ -11,12 +11,17 @@ import {
   databaseFindings,
   deployedSqlFiles,
   localAuthFindings,
+  shadowConfigFindings,
   staticFindings,
 } from '../tools/security/config-check.ts';
 
 function main(argv: string[]): number {
   const files = deployedSqlFiles();
-  const findings = [...staticFindings(files), ...localAuthFindings(read('supabase/config.toml'))];
+  const findings = [
+    ...staticFindings(files),
+    ...shadowConfigFindings(),
+    ...localAuthFindings(read('supabase/config.toml')),
+  ];
   let checked = `${String(files.length)} migration and seed files, the auth settings of config.toml`;
   if (argv.includes('--db')) {
     const state = psqlJson(STATE_SQL) as { schemas: string[]; extensions: string[] };

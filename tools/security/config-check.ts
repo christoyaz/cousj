@@ -135,7 +135,8 @@ export function parseToml(text: string, unreadable: string[] = []): Toml {
     }
     pending = pending === '' ? line : `${pending} ${line}`;
     // A multi-line array goes on until the line that closes it.
-    if (/=\s*\[/.test(pending) && !pending.endsWith(']')) continue;
+    // Only a value that starts with `[` is an array: `=[` inside a string must not swallow the next header.
+    if (/^[^=]*=\s*\[/.test(pending) && !pending.endsWith(']')) continue;
     const at = pending.indexOf('=');
     const key = at > 0 ? pending.slice(0, at).trim() : '';
     // A quoted or dotted key, an inline table, a line with no `=`: reported, never guessed.
@@ -161,6 +162,19 @@ const HOOKS = {
 } as const;
 /** A redirect entry GoTrue matches as a glob (`*`, `**`, `?`, `[...]`, `{...}`) is not an exact entry. */
 const GLOB = /[*?[\]{}]/;
+
+/** A site URL is also a redirect permission: GoTrue accepts any path on it. */
+const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/;
+
+/** The CLI prefers these to config.toml, and would leave this check reading a file nothing uses. */
+export function shadowConfigFindings(root: string = repoRoot): string[] {
+  return ['supabase/config.json', 'supabase/config.jsonc']
+    .filter((name) => existsSync(join(root, name)))
+    .map(
+      (name) =>
+        `${name}: the CLI reads it instead of config.toml, which is the file this check judges`,
+    );
+}
 
 /** supabase/config.toml: the local and CI profile, where keycloak is the one provider (08 §5.1). */
 export function localAuthFindings(text: string): string[] {
@@ -229,6 +243,10 @@ export function localAuthFindings(text: string): string[] {
   ];
   for (const [key, value] of expected) {
     if (auth[key] !== value) findings.push(`${where}: [auth] ${key} must be ${String(value)}`);
+  }
+  const site = auth['site_url'];
+  if (site !== undefined && !(typeof site === 'string' && LOOPBACK.test(site))) {
+    findings.push(`${where}: [auth] site_url must be an address of this machine`);
   }
   // The CLI also takes one comma-separated string, or env(...): only a list of literal entries can be judged.
   const redirects = auth['additional_redirect_urls'] ?? [];
