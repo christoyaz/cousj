@@ -9,7 +9,7 @@ import { RUNS } from './ios-sim-run.ts';
 
 export const WORKFLOW_ID = 'ios-sim-lane';
 /**
- * The signed-in suites have their own workflow, the only one that takes the variable group `ios_lane`. A `ios-ds12`
+ * The signed-in suites have their own workflow (the staging app, signed ad hoc). A `ios-ds12`
  * name that is no run is refused: built as the About run it could never sign in, and costs the minutes.
  */
 export const workflowFor = (suite: string): string => {

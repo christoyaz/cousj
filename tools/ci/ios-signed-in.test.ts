@@ -1,6 +1,6 @@
 // The signed-in suite of the iOS lane (B06; DS-12): sign in, map, search and a trip page against staging, with the
 // staging app, whose sign-in callback staging already allows. It has its
-// own Codemagic workflow, so the About run never needs the variable group, and it stops at its first step, naming
+// own Codemagic workflow, and it stops at its first step, naming
 // what is missing, before a build spends the month's minutes (09 §5.10).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';

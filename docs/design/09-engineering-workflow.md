@@ -1203,7 +1203,7 @@ The host and service secrets are 01 §6.3's inventory. CI holds only these:
 | `OPS_HEALTH_TOKEN` (same value) | environment `staging-probe` | `uptime-probe` (01 §14.4; amended Thu 17 Dec 2026, B17) |
 | `STAGING_SECRET_KEY` | environment `staging-e2e` | the ZAP API scan's OpenAPI fetch (08 §18.1) |
 | `CODEMAGIC_API_TOKEN`, `CODEMAGIC_APP_ID` (variable) | repository (*amended Wed 11 Nov 2026, B06: the token only in the environment `ios-lane`, never a repository secret, no reviewer, every branch, which the `trigger` job reads, 08 P1.8; the variable stays repository-wide*) | `ios-sim.yml` |
-| `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_IDP_END_SESSION_URL` (optional; none is secret) | the Codemagic app's variable group `ios_lane` (added Thu 24 Dec 2026, B06) | `codemagic.yaml` |
+| `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_IDP_END_SESSION_URL` (optional; none of these three is secret), and for the signed-in run `MAESTRO_PERSONA_PASSWORD` (a member persona) | the Codemagic app's variable group `ios_lane` (added Thu 24 Dec 2026, B06) | `codemagic.yaml` |
 | `EXPO_TOKEN` | environment `eas-build` (*amended Thu 24 Dec 2026*) | `eas-android-build.yml` (and `ios-fallback.yml` if written) |
 | `ANDROID_UPLOAD_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | environment `release` | `release.yml` |
 
