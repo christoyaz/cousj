@@ -2,7 +2,8 @@
 // runs them (B30 part 2, #784). The 24 Dec 2026 staging load run (04:57Z) had 3 of its 20 simultaneous first searches answered by
 // the function with 500 {"message":"internal"} after 2.25 to 2.32 s (3 of the 20; the other 17 answered 200); these tests prove, with the real hook and the
 // real api-client, what a member sees then: the rows come from the RPC, how long the wait is at most, and that a
-// spent search limit is the one thing that stops the fall-back (it is shown, never retried).
+// spent search limit and the function's own 504 upstream_timeout stop the fall-back (each is shown,
+// never retried).
 // lib/supabase is a fake client with both a `functions.invoke` and an `rpc`; the persona and ids are fixtures.
 import type { SearchTripsClient, SearchTripsQuery } from '@cousj/api-client';
 import { act, renderHook } from '@testing-library/react-native';
