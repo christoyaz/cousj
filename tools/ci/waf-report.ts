@@ -84,8 +84,10 @@ export function summarise(
     }
     before = counts[suite] ?? before;
   }
+  const suiteCalls = requests.filter((line) => !line.includes(`"uri":"${PROBE_PATH}?`));
   for (const service of SERVICES) {
-    if (!requests.some((line) => line.includes(`"uri":"${service}`))) {
+    // Not the probe's own line: the workflow makes that REST call itself.
+    if (!suiteCalls.some((line) => line.includes(`"uri":"${service}`))) {
       findings.push(`no call to ${service} went through the lane`);
     }
   }

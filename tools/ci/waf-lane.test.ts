@@ -159,6 +159,12 @@ describe('the report', () => {
     expect(summarise(log, access(requests), marks).findings.join('\n')).toContain(message);
   });
 
+  // The workflow's own probe is a REST call: it must not stand in for a suite's.
+  it('does not count the probe as a call to a service', () => {
+    const log = `${access(1200, ['/auth/v1/token', '/realtime/v1/y'])}\n${line(`${PROBE_PATH}?redacted`)}`;
+    expect(summarise(probe, log, counts).findings.join('\n')).toContain('/rest/v1/');
+  });
+
   it('fails when a whole service never went through', () => {
     const log = access(1200, ['/auth/v1/token', '/rest/v1/x']);
     expect(summarise(probe, log, counts).findings.join('\n')).toContain('/realtime/v1/');
