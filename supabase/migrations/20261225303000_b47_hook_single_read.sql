@@ -1,5 +1,6 @@
 -- B47: the Custom Access Token hook reads auth.identities once for rule C1 instead of counting and then reading
 -- (B01b retro review of #80). Every rule, refusal and log line is otherwise 20261222430000's.
+-- replaces: private.hook_custom_access_token 20261222430000
 
 create or replace function private.hook_custom_access_token(event jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
