@@ -252,12 +252,12 @@ describe('M29: the bar, Decline beside Accept', () => {
 });
 
 describe('RequestDetailScreen: the name opens the person card (05 M29, DS-04, DS-10)', () => {
-  it('pressing the header calls onOpenPerson, and the header says it opens the card', async () => {
+  it('pressing the name calls onOpenPerson, and the button says it opens the card', async () => {
     const onOpenPerson = jest.fn();
     await renderWithI18n(<RequestDetailScreen {...props(MAYA)} onOpenPerson={onOpenPerson} />);
-    const header = screen.getByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' });
-    expect(header).toHaveProp('accessibilityHint', 'Opens the person card');
-    await fireEvent.press(header);
+    const name = screen.getByRole('button', { name: 'Maya Khoury, Verified, asks for a seat' });
+    expect(name).toHaveProp('accessibilityHint', 'Opens the person card');
+    await fireEvent.press(name);
     expect(onOpenPerson).toHaveBeenCalledTimes(1);
   });
 
@@ -267,7 +267,7 @@ describe('RequestDetailScreen: the name opens the person card (05 M29, DS-04, DS
       <RequestDetailScreen {...props(KARIM)} onOpenPerson={onOpenPerson} />,
     );
     await fireEvent.press(
-      screen.getByRole('header', { name: 'Karim Haddad, Verified, invites you' }),
+      screen.getByRole('button', { name: 'Karim Haddad, Verified, invites you' }),
     );
     expect(onOpenPerson).toHaveBeenCalledTimes(1);
     await unmount();

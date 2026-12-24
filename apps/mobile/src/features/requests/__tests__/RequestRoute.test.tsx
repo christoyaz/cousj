@@ -337,7 +337,7 @@ describe('RequestRoute (M29)', () => {
     const rendered = renderRequest();
     await Promise.resolve(rendered);
     await fireEvent.press(
-      await screen.findByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' }),
+      await screen.findByRole('button', { name: 'Maya Khoury, Verified, asks for a seat' }),
     );
     await waitFor(() => expect(rendered.getPathname()).toBe(`/person/${MAYA.id}`));
     expect(await screen.findByTestId('person-stub')).toBeOnTheScreen();
@@ -360,7 +360,7 @@ describe('RequestRoute (M29)', () => {
     await fireEvent.press(await readyAccept());
     await waitFor(() => expect(release).toBeDefined());
     await fireEvent.press(
-      screen.getByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' }),
+      screen.getByRole('button', { name: 'Maya Khoury, Verified, asks for a seat' }),
     );
     expect(rendered.getPathname()).toBe(`/request/${REQUEST_ID}`);
     await act(async () => {
@@ -460,7 +460,7 @@ describe('RequestRoute (M29)', () => {
     mockRespond = reads(DETAIL);
     await fireEvent.press(retry);
     expect(
-      await screen.findByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' }),
+      await screen.findByRole('button', { name: 'Maya Khoury, Verified, asks for a seat' }),
     ).toBeOnTheScreen();
   });
 
@@ -489,7 +489,7 @@ describe('RequestRoute (M29)', () => {
       mockRespond = reads(INVITE);
       const rendered = renderRequest();
       await Promise.resolve(rendered);
-      await fireEvent.press(await screen.findByRole('header', { name: 'Maya Khoury invites you' }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'Maya Khoury invites you' }));
       await waitFor(() => expect(rendered.getPathname()).toBe(`/person/${MAYA.id}`));
     });
 
@@ -498,7 +498,7 @@ describe('RequestRoute (M29)', () => {
       const rendered = renderRequest();
       await Promise.resolve(rendered);
       expect(
-        await screen.findByRole('header', { name: 'Maya Khoury invites you' }),
+        await screen.findByRole('button', { name: 'Maya Khoury invites you' }),
       ).toBeOnTheScreen();
       const accept = await readyAccept();
       expect(mockQuotes).toHaveLength(1);

@@ -1,6 +1,5 @@
 // B102, the full accessibility pass without a phone (07 §9; 05 §14): what a screen reader hears and reaches,
 // as far as component tests show it. iOS has no live regions, so words that appear are announced there.
-import BottomSheet from '@gorhom/bottom-sheet';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
   createElement,
@@ -23,21 +22,21 @@ import { BlockSheet } from '../features/safety/components/BlockSheet';
 import { ReportSheet } from '../features/safety/components/ReportSheet';
 import { renderWithI18n } from '../test/render';
 import { SeatStepper } from '../ui';
-import { MapUnavailable } from '../ui/MapUnavailable';
 
 function MockModal({ ref, children }: { ref?: Ref<unknown>; children?: ReactNode }) {
   useImperativeHandle(ref, () => ({ present: jest.fn(), dismiss: jest.fn() }));
   return createElement(Fragment, null, children);
 }
-jest.mock('@gorhom/bottom-sheet', () => ({
-  ...jest.requireActual<Record<string, unknown>>('@gorhom/bottom-sheet/mock'),
-  BottomSheetModal: MockModal,
-}));
+jest.mock('@gorhom/bottom-sheet', () => {
+  const mock = jest.requireActual<Record<string, unknown>>('@gorhom/bottom-sheet/mock');
+  // The spread alone loses the default export, the sheet the map screens use.
+  return { ...mock, __esModule: true, default: mock['default'], BottomSheetModal: MockModal };
+});
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('../lib/supabase', () => ({ getSupabase: jest.fn() }));
-const mockEaseTo = jest.fn();
+const mockEaseTo = jest.fn<undefined, [{ center: [number, number] }]>();
 jest.mock('@maplibre/maplibre-react-native', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const { useImperativeHandle: useHandle } = jest.requireActual<typeof import('react')>('react');
@@ -55,7 +54,6 @@ jest.mock('@maplibre/maplibre-react-native', () => {
 const said: string[] = [];
 beforeEach(() => {
   said.length = 0;
-  jest.spyOn(BottomSheet.prototype, 'render');
   jest
     .spyOn(AccessibilityInfo, 'announceForAccessibility')
     .mockImplementation((words) => void said.push(words));
@@ -157,7 +155,7 @@ const pin = (check: PinCheck) => (
     onCenterChange={onCenter}
     onConfirm={jest.fn()}
     onBack={jest.fn()}
-    onOpenPrivacy={jest.fn()}
+    onUseMyLocation={jest.fn()}
   />
 );
 
@@ -199,9 +197,14 @@ describe('words that appear are said', () => {
     expect(inLiveRegion(screen.getByTestId('pin-peek'))).toBe(true);
   });
 
-  it('a map that cannot be drawn, on iPhone', async () => {
+  it('M17 on iPhone: a map that cannot be drawn', async () => {
     onIos();
-    await renderWithI18n(<MapUnavailable />);
+    await renderWithI18n(pin(READY));
+    said.length = 0;
+    await fireEvent(
+      screen.getByTestId('maplibre-map', { includeHiddenElements: true }),
+      'didFailLoadingMap',
+    );
     expect(said).toContain('Map unavailable');
   });
 
@@ -259,7 +262,8 @@ describe('words that appear are said', () => {
       jest.replaceProperty(Platform, 'OS', platform);
       function Seats() {
         const [seats, setSeats] = useState(2);
-        return <SeatStepper label="Seats" value={seats} onChange={setSeats} />;
+        const label = 'Seats';
+        return <SeatStepper label={label} value={seats} onChange={setSeats} />;
       }
       await renderWithI18n(<Seats />);
       said.length = 0;
@@ -298,11 +302,11 @@ describe('controls and names', () => {
       'Move west',
     ]);
     await fireEvent(placed, 'accessibilityAction', {
-      nativeEvent: { actionName: actions[0]!.name },
+      nativeEvent: { actionName: actions.map((action) => action.name)[0] },
     });
-    const moved = mockEaseTo.mock.calls.at(-1)?.[0] as { center: [number, number] };
-    expect(moved.center[0]).toBeCloseTo(35.62, 5);
-    expect(moved.center[1]).toBeGreaterThan(33.98);
+    const moved = mockEaseTo.mock.lastCall?.[0];
+    expect(moved?.center[0]).toBeCloseTo(35.62, 5);
+    expect(moved?.center[1]).toBeGreaterThan(33.98);
   });
 
   it('M13: a history card is one stop', async () => {
@@ -374,11 +378,14 @@ describe('controls and names', () => {
       />,
     );
     await fireEvent.press(screen.getByTestId('report-category-harassment'));
-    const [first, second] = screen.getAllByRole('checkbox');
+    const [bottom = 0, top = 0] = screen
+      .getAllByRole('checkbox')
+      .map(
+        (box, index) =>
+          (box.props['hitSlop'] as { top: number; bottom: number })[index === 0 ? 'bottom' : 'top'],
+      );
     const group = screen.getByTestId('report-options').props['style'] as object;
     const { gap } = StyleSheet.flatten(group) as { gap: number };
-    const bottom = (first!.props['hitSlop'] as { bottom: number }).bottom;
-    const top = (second!.props['hitSlop'] as { top: number }).top;
     // Siblings: where the two slops overlap, the later one takes the touch.
     expect(gap).toBeGreaterThanOrEqual(bottom + top);
   });

@@ -19,6 +19,7 @@ import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import {
   ActionBar,
   AppButton,
@@ -175,6 +176,9 @@ export function PublishRouteScreen({
   // No campus, or one that left the list: M17 has nowhere to start from.
   const noCampus = form.campusId === null || (campuses.length > 0 && campus === undefined);
 
+  const issues = routeStepIssues(form, now, rules, usualDurationS);
+  // iOS has no live regions: the line under the route card is said when it appears (07 §9.2).
+  useAnnounce(quoteProblem === undefined || issues.length > 0 ? null : quoteProblem.text);
   if (choosingCampus) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
@@ -206,7 +210,6 @@ export function PublishRouteScreen({
     );
   }
 
-  const issues = routeStepIssues(form, now, rules, usualDurationS);
   const toCampus = form.direction === 'to_campus';
   // Every fault says why under its field; the drive line hides beside one.
   const departureError = fieldError(

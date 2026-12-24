@@ -15,6 +15,7 @@ import type { BlockEffect, BlockEffectsStatus, BlockStatus } from '../types';
 import { SheetTitle } from '../../../ui/SheetTitle';
 import { useConnection } from '../../../lib/connection';
 import { OfflineReason } from '../../connection';
+import { useAnnounce } from '../../../ui/useAnnounce';
 
 export interface BlockSheetProps {
   /** The member's full name. */
@@ -45,6 +46,9 @@ export function BlockSheet({
   const { offline } = useConnection();
   const blocking = status === 'blocking';
   const title = t('block.title', { name: personName });
+  // The trips arrive after the sheet has opened and been read (07 §9.2).
+  useAnnounce(effectsStatus === 'ready' && effects.length > 0 ? t('block.effects.intro') : null);
+
   return (
     <View
       testID="block-sheet"
@@ -77,7 +81,11 @@ export function BlockSheet({
         )
       ) : effects.length === 0 ? null : (
         <View style={{ gap: theme.space['2'] }}>
-          <AppText role="body" style={{ color: theme.colors.onSurface }}>
+          <AppText
+            role="body"
+            accessibilityLiveRegion="polite"
+            style={{ color: theme.colors.onSurface }}
+          >
             {t('block.effects.intro')}
           </AppText>
           <View accessibilityRole="list" style={{ gap: theme.space['1'] }}>

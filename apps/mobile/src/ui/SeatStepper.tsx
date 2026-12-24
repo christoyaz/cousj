@@ -2,7 +2,7 @@
 // reader it is one adjustable control, named by its label, with increment and decrement actions and its
 // value read as "2 seats"; − and + are 48 dp AppIconButtons for touch, − disabled at 1 and + at 4. M30 raises
 // the floor to the seats already booked (`min`; B36).
-import { View } from 'react-native';
+import { AccessibilityInfo, Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
 import { AppIconButton } from './AppIconButton';
@@ -33,6 +33,16 @@ export function SeatStepper({
     const next = value + by;
     if (next >= min && next <= SEATS_MAX) onChange(next);
   };
+  // A press of − or + moves nothing the screen reader is on: iOS is told, Android has the live region.
+  // (The adjustable actions read the new value by themselves.)
+  const press = (by: number) => {
+    const next = value + by;
+    if (next < min || next > SEATS_MAX) return;
+    step(by);
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(t('common.seats.value', { count: next }));
+    }
+  };
   return (
     <View
       testID={testID}
@@ -58,11 +68,12 @@ export function SeatStepper({
         outlined
         accessibilityLabel={t('common.seats.decrease.a11y')}
         disabled={value <= min}
-        onPress={() => step(-1)}
+        onPress={() => press(-1)}
         testID={`${testID}-decrease`}
       />
       <AppText
         role="body"
+        accessibilityLiveRegion="polite"
         style={{ minWidth: theme.space['7'], textAlign: 'center', color: theme.colors.onSurface }}
       >
         {String(value)}
@@ -73,7 +84,7 @@ export function SeatStepper({
         outlined
         accessibilityLabel={t('common.seats.increase.a11y')}
         disabled={value >= SEATS_MAX}
-        onPress={() => step(1)}
+        onPress={() => press(1)}
         testID={`${testID}-increase`}
       />
     </View>
