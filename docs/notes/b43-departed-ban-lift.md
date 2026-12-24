@@ -27,8 +27,9 @@ B43 part 5d (the coordinator's ask, 24 Dec 2026). A ban decided on a deleted mem
   lift and a new suspension would have deadlocked (Opus review, M1), so it takes the series first too, for a suspension or ban only. The test checks the order on the suspension path (a wrapper of `private.sanction_target` reads the
   row lock mode at that moment, for the lift and for a new suspension); the ban path shares the one lock statement placed before both branches (read, not separately observable
   in a single session);
-- a suspension that was running when a ban was decided is not given back by the lift (part 5c nulls `until` on a ban, and its test
-  stays as it is): accepted, since the account is gone and a suspension lasts at most thirty days.
+- a suspension that was running when a ban was decided is not given back by the lift (part 5c nulls `until` on a ban), so
+  the identity can sign up again before the suspension would have ended. Rated low by the security review: only an admin's
+  own lift does it, and a suspension lasts at most thirty days. Keeping the end would need a new stored field.
 
 Bans decided by part 5c between its landing and this migration carry no mark (`decided_report_ids` empty) and cannot be lifted with this call; none is expected on staging (the deploy of 861 was red), checked at deploy time.
 
