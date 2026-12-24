@@ -149,16 +149,27 @@ describe('useHomeFocus', () => {
 
 describe('useHomeFocus, a member outside Lebanon', () => {
   // A frame that holds Paris and a Beirut campus is clamped to the closest zoom out (9) and shows neither.
-  it('ignores a last position far from every campus: the camera frames the campuses', async () => {
+  it.each([
+    ['Paris', { lat: 48.85, lng: 2.35 }],
+    ['Larnaca, across the water', { lat: 34.92, lng: 33.62 }],
+  ])('ignores a last position in %s: the camera frames the campuses', async (_name, last) => {
+    const { result } = await renderHook(() =>
+      useHomeFocus(POINTS, readers({ position: () => Promise.resolve({ granted: true, last }) })),
+    );
+    await settle();
+    expect(result.current).toEqual({ status: 'ready', focus: null, position: true });
+  });
+
+  it('keeps a position in the south of Lebanon, beside its nearest campus', async () => {
     const { result } = await renderHook(() =>
       useHomeFocus(
         POINTS,
         readers({
-          position: () => Promise.resolve({ granted: true, last: { lat: 48.85, lng: 2.35 } }),
+          position: () => Promise.resolve({ granted: true, last: { lat: 33.56, lng: 35.37 } }),
         }),
       ),
     );
     await settle();
-    expect(result.current).toEqual({ status: 'ready', focus: null, position: true });
+    expect(result.current).toMatchObject({ focus: { campus: CSM.at } });
   });
 });

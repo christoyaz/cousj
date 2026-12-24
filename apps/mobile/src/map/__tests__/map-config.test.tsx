@@ -175,4 +175,29 @@ describe('useMapUrls, after a failed read', () => {
     await settle();
     expect(result.current).toEqual(mapUrlsFor(SELF));
   });
+
+  it('gives a config already read to a map opened offline', async () => {
+    mockRpc.mockResolvedValue({ data: ROWS, error: null });
+    await readMapConfig();
+    await act(() => setConnection({ offline: true }));
+    const { result } = await renderHook(() => useMapUrls());
+    await settle();
+    expect(result.current).toEqual(mapUrlsFor(SELF));
+  });
+
+  it('says there is no map to one opened offline, and to one that goes offline while reading', async () => {
+    let answer: (value: { data: unknown; error: unknown }) => void = () => undefined;
+    mockRpc.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const during = jest.fn();
+    await renderHook(() => useMapUrls(true, during));
+    await act(() => setConnection({ offline: true }));
+    answer({ data: null, error: { code: '500' } });
+    await settle();
+    expect(during).toHaveBeenCalled();
+    mockRpc.mockResolvedValue({ data: null, error: { code: '500' } });
+    const opened = jest.fn();
+    await renderHook(() => useMapUrls(true, opened));
+    await settle();
+    expect(opened).toHaveBeenCalled();
+  });
 });
