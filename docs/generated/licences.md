@@ -14,16 +14,16 @@ checks those of the npm workspaces in every pull request).
 | Licence | Packages |
 | --- | --- |
 | (BSD-3-Clause OR GPL-2.0) | 1 |
-| (MIT OR Apache-2.0) | 1 |
+| (MIT OR Apache-2.0) | 2 |
 | (MIT OR CC0-1.0) | 1 |
 | 0BSD | 2 |
 | Apache-2.0 | 10 |
 | BlueOak-1.0.0 | 7 |
-| BSD-2-Clause | 5 |
-| BSD-3-Clause | 12 |
+| BSD-2-Clause | 6 |
+| BSD-3-Clause | 16 |
 | CC-BY-4.0 | 1 |
-| ISC | 31 |
-| MIT | 537 |
+| ISC | 36 |
+| MIT | 545 |
 | MIT AND Apache-2.0 | 1 |
 | MPL-2.0 | 2 |
 | OFL-1.1 | 1 |
@@ -195,10 +195,17 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `@jridgewell/source-map` | 0.3.11 | MIT | mobile, console |
 | `@jridgewell/sourcemap-codec` | 1.6.0 | MIT | mobile, console |
 | `@jridgewell/trace-mapping` | 0.3.31 | MIT | mobile, console |
-| `@mapbox/jsonlint-lines-primitives` | 2.0.3 | MIT | mobile |
-| `@mapbox/unitbezier` | 1.0.0 | BSD-2-Clause | mobile |
+| `@mapbox/jsonlint-lines-primitives` | 2.0.3 | MIT | mobile, console |
+| `@mapbox/point-geometry` | 1.1.0 | ISC | console |
+| `@mapbox/tiny-sdf` | 2.3.0 | BSD-2-Clause | console |
+| `@mapbox/unitbezier` | 1.0.0 | BSD-2-Clause | mobile, console |
+| `@mapbox/vector-tile` | 3.0.0 | BSD-3-Clause | console |
+| `@maplibre/geojson-vt` | 7.1.1 | ISC | console |
 | `@maplibre/maplibre-gl-style-spec` | 26.2.1 | ISC | mobile |
+| `@maplibre/maplibre-gl-style-spec` | 27.6.0 | ISC | console |
 | `@maplibre/maplibre-react-native` | 11.4.0 | MIT | mobile |
+| `@maplibre/mlt` | 1.6.1 | (MIT OR Apache-2.0) | console |
+| `@maplibre/vt-pbf` | 4.3.5 | MIT | console |
 | `@radix-ui/primitive` | 1.1.7 | MIT | mobile |
 | `@radix-ui/react-collection` | 1.1.16 | MIT | mobile |
 | `@radix-ui/react-collection` | 1.2.3 | MIT | console |
@@ -264,8 +271,8 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `@supabase/realtime-js` | 2.118.0 | MIT | mobile, console |
 | `@supabase/storage-js` | 2.118.0 | MIT | mobile, console |
 | `@supabase/supabase-js` | 2.118.0 | MIT | mobile, console |
-| `@tanstack/query-core` | 5.108.7 | MIT | console |
-| `@tanstack/react-query` | 5.108.7 | MIT | console |
+| `@tanstack/query-core` | 5.108.8 | MIT | console |
+| `@tanstack/react-query` | 5.108.8 | MIT | console |
 | `@turf/distance` | 7.5.1 | MIT | mobile |
 | `@turf/helpers` | 7.5.1 | MIT | mobile |
 | `@turf/invariant` | 7.5.1 | MIT | mobile |
@@ -276,7 +283,7 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `@types/babel__generator` | 7.27.0 | MIT | mobile, console |
 | `@types/babel__template` | 7.4.4 | MIT | mobile, console |
 | `@types/babel__traverse` | 7.28.0 | MIT | mobile, console |
-| `@types/geojson` | 7946.0.16 | MIT | mobile |
+| `@types/geojson` | 7946.0.16 | MIT | mobile, console |
 | `@types/graceful-fs` | 4.1.9 | MIT | mobile, console |
 | `@types/hammerjs` | 2.0.46 | MIT | mobile |
 | `@types/istanbul-lib-coverage` | 2.0.6 | MIT | mobile, console |
@@ -326,10 +333,11 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `balanced-match` | 1.0.2, 4.0.4 | MIT | mobile, console |
 | `base64-js` | 1.5.1 | MIT | mobile, console |
 | `baseline-browser-mapping` | 2.11.28 | Apache-2.0 | mobile, console |
+| `bidi-js` | 1.1.0 | MIT | console |
 | `big-integer` | 1.6.52 | Unlicense | mobile |
 | `bplist-creator` | 0.1.0 | MIT | mobile |
 | `bplist-parser` | 0.3.1, 0.3.2 | MIT | mobile |
-| `brace-expansion` | 1.1.21, 5.1.5 | MIT | mobile, console |
+| `brace-expansion` | 1.1.21, 5.1.6 | MIT | mobile, console |
 | `braces` | 3.0.3 | MIT | mobile, console |
 | `browserslist` | 4.29.3 | MIT | mobile, console |
 | `bser` | 2.1.2 | MIT | mobile, console |
@@ -377,6 +385,7 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `detect-libc` | 2.1.2 | Apache-2.0 | mobile |
 | `detect-node-es` | 1.1.0 | MIT | mobile, console |
 | `dnssd-advertise` | 1.1.6 | MIT | mobile |
+| `earcut` | 3.2.5 | ISC | console |
 | `ee-first` | 1.1.1 | MIT | mobile, console |
 | `electron-to-chromium` | 1.5.452 | ISC | mobile, console |
 | `emoji-regex` | 8.0.0 | MIT | mobile, console |
@@ -431,6 +440,7 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `fb-watchman` | 2.0.4 | MIT | mobile, console |
 | `fdir` | 6.5.0 | MIT | mobile, console |
 | `fetch-nodeshim` | 0.4.10 | MIT | mobile |
+| `fflate` | 0.8.4 | MIT | console |
 | `fill-range` | 7.1.1 | MIT | mobile, console |
 | `filter-obj` | 1.1.0 | MIT | mobile |
 | `finalhandler` | 1.1.2 | MIT | mobile, console |
@@ -444,6 +454,7 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `get-nonce` | 1.0.1 | MIT | mobile, console |
 | `get-package-type` | 0.1.0 | MIT | mobile, console |
 | `getenv` | 2.0.0 | MIT | mobile |
+| `gl-matrix` | 3.4.4 | MIT | console |
 | `glob` | 14.0.6 | BlueOak-1.0.0 | mobile, console |
 | `graceful-fs` | 4.2.11 | ISC | mobile, console |
 | `has-flag` | 3.0.0 | MIT | mobile |
@@ -491,8 +502,9 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `js-yaml` | 4.3.2 | MIT | mobile |
 | `jsc-safe-url` | 0.2.4 | 0BSD | mobile, console |
 | `jsesc` | 3.1.0 | MIT | mobile, console |
-| `json-stringify-pretty-compact` | 4.0.0 | MIT | mobile |
+| `json-stringify-pretty-compact` | 4.0.0 | MIT | mobile, console |
 | `json5` | 2.2.3 | MIT | mobile, console |
+| `kdbush` | 4.1.0 | ISC | console |
 | `kleur` | 3.0.3 | MIT | mobile |
 | `lan-network` | 0.2.1 | MIT | mobile |
 | `leven` | 3.1.0 | MIT | mobile, console |
@@ -507,8 +519,9 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `lru-cache` | 11.5.3 | BlueOak-1.0.0 | mobile, console |
 | `lru-cache` | 5.1.1 | ISC | mobile, console |
 | `lru-cache` | 10.4.3 | ISC | mobile |
-| `lucide-react` | 1.93.0 | ISC | console |
+| `lucide-react` | 1.94.0 | ISC | console |
 | `makeerror` | 1.0.12 | BSD-3-Clause | mobile, console |
+| `maplibre-gl` | 6.22.0 | BSD-3-Clause | console |
 | `marky` | 1.3.0 | Apache-2.0 | mobile, console |
 | `memoize-one` | 5.2.1 | MIT | mobile, console |
 | `merge-options` | 3.0.4 | MIT | mobile |
@@ -550,11 +563,12 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `mimic-fn` | 1.2.0 | MIT | mobile |
 | `minimatch` | 11.0.10 | BlueOak-1.0.0 | mobile, console |
 | `minimatch` | 3.1.5 | ISC | mobile, console |
-| `minimist` | 1.2.8 | MIT | mobile |
+| `minimist` | 1.2.8 | MIT | mobile, console |
 | `minipass` | 7.1.3 | BlueOak-1.0.0 | mobile, console |
 | `mkdirp` | 1.0.4 | MIT | mobile, console |
 | `ms` | 2.0.0, 2.1.3 | MIT | mobile, console |
 | `multitars` | 1.0.2 | MIT | mobile |
+| `murmurhash-js` | 1.0.0 | MIT | console |
 | `nanoid` | 3.3.20 | MIT | mobile |
 | `negotiator` | 0.6.3, 0.6.4 | MIT | mobile |
 | `negotiator` | 1.1.0 | MIT | mobile, console |
@@ -580,19 +594,23 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `path-key` | 3.1.1 | MIT | mobile, console |
 | `path-parse` | 1.0.7 | MIT | mobile, console |
 | `path-scurry` | 3.0.0 | BlueOak-1.0.0 | mobile, console |
+| `pbf` | 5.2.1 | BSD-3-Clause | console |
 | `picocolors` | 1.1.1 | ISC | mobile, console |
 | `picomatch` | 2.3.2, 4.0.7 | MIT | mobile, console |
 | `pirates` | 4.0.7 | MIT | mobile, console |
 | `plist` | 5.0.1 | MIT | mobile |
+| `pmtiles` | 4.5.0 | BSD-3-Clause | console |
 | `pngjs` | 3.4.0 | MIT | mobile |
 | `postcss` | 8.5.29 | MIT | mobile |
+| `potpack` | 2.1.0 | ISC | console |
 | `pretty-format` | 29.7.0 | MIT | mobile, console |
 | `proc-log` | 4.2.0 | ISC | mobile |
 | `progress` | 2.0.3 | MIT | mobile |
 | `promise` | 8.3.0 | MIT | mobile, console |
 | `prompts` | 2.4.2 | MIT | mobile |
+| `protocol-buffers-schema` | 3.6.1 | MIT | console |
 | `query-string` | 7.1.3 | MIT | mobile |
-| `quickselect` | 3.0.0 | ISC | mobile |
+| `quickselect` | 3.0.0 | ISC | mobile, console |
 | `range-parser` | 1.2.1 | MIT | mobile, console |
 | `react` | 19.2.3 | MIT | mobile, console |
 | `react-devtools-core` | 6.1.5 | MIT | mobile, console |
@@ -624,6 +642,7 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `regjsgen` | 0.8.0 | MIT | mobile, console |
 | `regjsparser` | 0.13.4 | BSD-2-Clause | mobile, console |
 | `require-directory` | 2.1.1 | MIT | mobile, console |
+| `require-from-string` | 2.0.2 | MIT | console |
 | `resolve` | 1.22.13 | MIT | mobile, console |
 | `resolve-from` | 5.0.0 | MIT | mobile, console |
 | `resolve-workspace-root` | 2.0.1 | MIT | mobile |
@@ -676,7 +695,7 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `test-exclude` | 6.0.0 | ISC | mobile, console |
 | `throat` | 5.0.0 | MIT | mobile, console |
 | `tinyglobby` | 0.2.17 | MIT | mobile, console |
-| `tinyqueue` | 3.0.0 | ISC | mobile |
+| `tinyqueue` | 3.0.0 | ISC | mobile, console |
 | `tmpl` | 1.0.5 | BSD-3-Clause | mobile, console |
 | `to-regex-range` | 5.0.1 | MIT | mobile, console |
 | `toidentifier` | 1.0.1 | MIT | mobile, console |
@@ -722,3 +741,4 @@ either one depends on; "neither" is a production dependency of other workspaces 
 | `yargs` | 17.7.3 | MIT | mobile, console |
 | `yargs-parser` | 21.1.1 | ISC | mobile, console |
 | `zod` | 4.6.7 | MIT | mobile, console |
+| `zustand` | 5.1.0 | MIT | console |
