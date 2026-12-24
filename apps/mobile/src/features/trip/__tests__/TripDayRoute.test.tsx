@@ -1498,6 +1498,14 @@ describe('TripDayRoute: interrupting a running trip (03 TR-7; B38 leftovers)', (
     expect(await screen.findByRole('button', { name: 'Interrupt trip' })).toBeOnTheScreen();
   });
 
+  it('offers "Interrupt trip" on a trip the clock started and the driver has not tapped yet', async () => {
+    // the server started the trip at departure: Start trip stays the primary (start_running), a breakdown still ends it
+    mockNow = new Date('2026-12-18T07:40:00+02:00');
+    current = page({ status: 'in_progress', started_at: T('07:25'), driver_started_at: null });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: 'Interrupt trip' })).toBeOnTheScreen();
+  });
+
   it('asks first, sends interrupt_trip once, and reads the trip again', async () => {
     running();
     let interrupted = false;

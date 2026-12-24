@@ -402,8 +402,8 @@ function TripDayView({
               <AppText role="body">{campusLine}</AppText>
             </View>
           )}
-          {day.bar === 'navigate' ? (
-            // A running trip can be ended (03 TR-7): never beside Arrived, so a tap on it is a choice, and it asks first.
+          {day.bar === 'navigate' || day.bar === 'start_running' ? (
+            // A running trip can be ended (also one the clock started and the driver has not tapped yet) (03 TR-7): never beside Arrived, so a tap on it is a choice, and it asks first.
             <AppButton
               variant="text"
               label={t('tripday.interrupt')}
