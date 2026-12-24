@@ -99,12 +99,17 @@ export interface PinPickerScreenProps {
   focus?: LatLng & { seq: number };
   /** The map asks for the position when it opens (CousjMap's explainer, Q8b). */
   askLocation?: boolean;
+  /** Draw no position dot, whatever was granted earlier (a withdrawn consent). */
+  hidePosition?: boolean;
   /** The OS grant was just given (once): the route records the consent. */
   onLocationGranted?: () => void;
   locating?: boolean;
   locationNotice?: LocationNotice | null;
-  /** The button was pressed; the map then reads the position and centres on it (CousjMap's `locate`). */
-  onUseMyLocation: () => void;
+  /**
+   * The button was pressed; the map then reads the position and centres on it (CousjMap's `locate`). An answer
+   * of false, given at once or later, means the position must not be read (the consent was withdrawn).
+   */
+  onUseMyLocation: () => void | boolean | Promise<boolean>;
   /** What the read came to, for the notice (the point itself stays with the map). */
   onLocated?: (outcome: LocateOutcome) => void;
   /** Asks the check again (the strip's Try again). */
@@ -205,6 +210,7 @@ export function PinPickerScreen({
   onPickSpot,
   focus,
   askLocation = false,
+  hidePosition,
   onLocationGranted,
   locating = false,
   locationNotice = null,
@@ -267,6 +273,7 @@ export function PinPickerScreen({
         zoom={15}
         urls={mapUrls}
         askLocation={askLocation}
+        hidePosition={hidePosition}
         onLocationGranted={onLocationGranted}
         attributionBottom={sheetHeight + ABOVE_SHEET}
         onPress={(point) => map.current?.easeTo(point)}
@@ -402,8 +409,11 @@ export function PinPickerScreen({
             icon="locate"
             variant="secondary"
             onPress={() => {
-              onUseMyLocation();
-              void map.current?.locate().then((outcome) => onLocated?.(outcome));
+              const locate = () =>
+                void map.current?.locate().then((outcome) => onLocated?.(outcome));
+              const allowed = onUseMyLocation();
+              if (allowed instanceof Promise) void allowed.then((yes) => yes && locate());
+              else if (allowed !== false) locate();
             }}
             disabled={locating}
             testID="pin-use-my-location"

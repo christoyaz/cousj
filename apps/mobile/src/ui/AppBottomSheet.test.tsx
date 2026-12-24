@@ -3,7 +3,7 @@
 // chevron, S0-93), so the sheet is resized with a single tap and never needs a drag (WCAG 2.5.7).
 import BottomSheet from '@gorhom/bottom-sheet';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { AccessibilityInfo, Platform, Text } from 'react-native';
 import { expectTouchTarget } from '../test/touch-target';
 import { renderWithI18n } from '../test/render';
 import { AppBottomSheet, SheetFlatList, sheetSnapPoints } from './AppBottomSheet';
@@ -36,6 +36,13 @@ describe('sheetSnapPoints', () => {
     expect(peek).toBe(452);
     expect(half).toBeGreaterThan(peek);
     expect(full).toBeGreaterThan(half);
+    expect(full).toBeLessThanOrEqual(640);
+  });
+
+  it('stays in order when the peek alone is taller than the window', () => {
+    const [peek, half, full] = sheetSnapPoints({ screen: 640, insetTop: 0, bar: 104, peek: 500 });
+    expect(peek).toBeLessThan(half);
+    expect(half).toBeLessThan(full);
     expect(full).toBeLessThanOrEqual(640);
   });
 });
@@ -162,5 +169,71 @@ describe('AppBottomSheet', () => {
     expect(screen.getByTestId('row-b')).toBeOnTheScreen();
     const style = screen.getByTestId('the-list').props.contentContainerStyle as unknown;
     expect(JSON.stringify(style)).toContain('"paddingBottom":104'); // the bar's first guess, until it is measured
+  });
+});
+
+describe('AppBottomSheet for a screen reader (07 §5.10; a11y annotations P7)', () => {
+  let announce: jest.SpyInstance;
+  beforeEach(() => {
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+  });
+  const draw = jest.spyOn(BottomSheet.prototype, 'render');
+  const snap = jest.spyOn(BottomSheet.prototype, 'snapToIndex');
+  const handle = () => screen.getByRole('button', { name: /^Show (more|less)$/ });
+  const open = (name?: string) =>
+    renderWithI18n(<AppBottomSheet name={name} peek={<Text>{PEEK}</Text>} bar={null} />);
+  const act_ = (actionName: string) =>
+    fireEvent(handle(), 'accessibilityAction', { nativeEvent: { actionName } });
+
+  it('says nothing as it opens, then the new height after each step', async () => {
+    await open();
+    expect(announce).not.toHaveBeenCalled();
+    await fireEvent.press(handle());
+    await fireEvent.press(handle());
+    await fireEvent.press(handle());
+    expect(announce.mock.calls).toEqual([
+      ['Details, half height'],
+      ['Details, full height'],
+      ['Details, small height'],
+    ]);
+  });
+
+  it('names the sheet with the screen’s name for it, and says a dragged height once', async () => {
+    await open('Trip details');
+    await act(() => lastSheet(draw).onChange(1));
+    await act(() => lastSheet(draw).onChange(1));
+    expect(announce.mock.calls).toEqual([['Trip details, half height']]);
+  });
+
+  // Android would add its own expand and collapse actions for the state, which never reach the sheet.
+  it('on Android gives no expanded state', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    await open();
+    const state = handle().props.accessibilityState as { expanded?: boolean } | undefined;
+    expect(state?.expanded).toBeUndefined();
+    os.restore();
+  });
+
+  it('on iOS tells whether it is expanded', async () => {
+    await open();
+    expect(handle()).toBeCollapsed();
+    await fireEvent.press(handle());
+    expect(handle()).toBeExpanded();
+  });
+
+  // Not "expand" and "collapse": Android takes those for its own, and keeps the state they set.
+  it('offers the steps as actions, only the ones that can move it', async () => {
+    await open();
+    const names = () =>
+      (handle().props.accessibilityActions as { name: string }[]).map((action) => action.name);
+    expect(names()).toEqual(['showMore']);
+    await act_('showMore');
+    expect(snap).toHaveBeenLastCalledWith(1);
+    expect(names()).toEqual(['showMore', 'showLess']);
+    await act_('showMore');
+    expect(names()).toEqual(['showLess']);
+    await act_('showLess');
+    expect(snap).toHaveBeenLastCalledWith(1);
   });
 });

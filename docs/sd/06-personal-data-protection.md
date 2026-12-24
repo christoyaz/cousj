@@ -5,7 +5,7 @@
 
 This chapter is not legal advice. It gives USJ's legal service what it needs to decide. The design is [08 §20](../design/08-security-privacy.md); this chapter says what the code does today.
 
-**Summary of the gaps.** Access and export are built. Account deletion can only be requested in the database, not completed (B43), most retention periods have no job yet (B43), and no legal text is published. All data used so far is fictitious (08 §22).
+**Summary of the gaps.** Access and export are built. Account deletion can only be requested in the database, not completed (B43), several retention periods have no job yet (B43), and no legal text is published. All data used so far is fictitious (08 §22).
 
 ## Roles and law
 
@@ -34,7 +34,7 @@ The design lists USJ's data-protection-by-design policy (18 Oct 2022), its reten
 
 ## GDPR benchmark
 
-The article-by-article design is 08 §20.3. Built today: purpose per column in the inventory, export (Art. 15, 20), profile correction (Art. 16), consent withdrawal (Art. 7(3)), private-by-default choices such as no phone number and live positions never stored (Art. 25). Not built: erasure (Art. 17), most storage-limitation jobs (Art. 5(1)(e)), a breach runbook (Art. 33; see [chapter 15](15-logging-audit-and-incident-response.md)), a signed DPIA (Art. 35).
+The article-by-article design is 08 §20.3. Built today: purpose per column in the inventory, export (Art. 15, 20), profile correction (Art. 16), consent withdrawal (Art. 7(3)), private-by-default choices such as no phone number and live positions never stored (Art. 25). Not built: erasure (Art. 17), several storage-limitation jobs (Art. 5(1)(e)), a breach runbook (Art. 33; see [chapter 15](15-logging-audit-and-incident-response.md)), a signed DPIA (Art. 35).
 
 ## Data inventory
 
@@ -48,34 +48,34 @@ Date of birth, national ID, licence or insurance documents or numbers (attestati
 
 ## Third parties
 
-| Recipient                                         | What it gets                                                    | State on main                                                                                                                     |
-| ------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Expo Push, then FCM or APNs                       | Push token; a generic text with no name, place or message; ids  | Built (`supabase/functions/_shared/push-text.ts`). APNs not tried.                                                                |
-| Google Maps or Waze (« Naviguer »)                | Stop coordinates, from the driver's phone, when the driver taps | Built (`apps/mobile/src/features/trip/navigate.ts`)                                                                               |
-| Map tiles                                         | The phone's IP address and the area viewed                      | Self-hosted by default (`map.tiles_source = self`). An admin can switch to the public OpenFreeMap tiles, which then receive both. |
-| Traffic provider                                  | Rounded stop coordinates, no member id                          | Not built; the code always uses `none`                                                                                            |
-| Backup storage (Azure, the student's own account) | An encrypted copy of the database and stored files              | Scripts built (`infra/scripts/backup.sh`); no run on a host is recorded                                                           |
-| Staging host (cloud VM)                           | Fictitious data only                                            | ADR 0017                                                                                                                          |
-| E-money partner                                   | None                                                            | Not built (X6)                                                                                                                    |
+| Recipient                                         | What it gets                                                                      | State on main                                                                                                                     |
+| ------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Expo Push, then FCM or APNs                       | Push token; a generic text with no name, place or message; ids                    | Built (`supabase/functions/_shared/push-text.ts`). APNs not tried.                                                                |
+| Google Maps or Waze (« Naviguer »)                | Stop coordinates, from the driver's phone, when the driver taps                   | Built (`apps/mobile/src/features/trip/navigate.ts`)                                                                               |
+| Map tiles                                         | The phone's IP address and the area viewed                                        | Self-hosted by default (`map.tiles_source = self`). An admin can switch to the public OpenFreeMap tiles, which then receive both. |
+| Traffic provider                                  | Rounded stop coordinates, no member id                                            | Not built; the code always uses `none`                                                                                            |
+| Backup storage (Azure, the student's own account) | An encrypted copy of the database and stored files, without the data export files | Scripts built (`infra/scripts/backup.sh`); no run on a host is recorded                                                           |
+| Staging host (cloud VM)                           | Fictitious data only                                                              | ADR 0017                                                                                                                          |
+| E-money partner                                   | None                                                                              | Not built (X6)                                                                                                                    |
 
 ## Retention
 
 `private.job_privacy_retention` runs nightly at 00:15 UTC (migration `20261222230000_b43_privacy_retention.sql`).
 
-| Data                                                   | Period                                                                                                          | State                                                                                |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Data exports                                           | File 24 h (removed hourly by `export-sweep`); row 30 days after expiry; failed exports 30 days (decided 23 Dec) | Built (`78-privacy-retention.test.sql`), except failed rows, which are never deleted |
-| Rate-limit counters, idempotency keys                  | 48 h after the window; 7 days                                                                                   | Built                                                                                |
-| Sign-in records of ended sessions                      | Deleted by the nightly job                                                                                      | Built                                                                                |
-| Chat messages                                          | Read-only 7 days after the trip; deleted at 30 days                                                             | Read-only and hiding of purged threads built; **deletion not built** (B43)           |
-| Exact coordinates of past trips and pins               | Removed 30 days after the trip                                                                                  | Not built (B43)                                                                      |
-| Closed ride requests; live sessions and arrival events | 30 days                                                                                                         | Not built (B43)                                                                      |
-| Trips and bookings                                     | Member ids replaced after 12 months                                                                             | Not built (B43)                                                                      |
-| Notifications, reports, reliability events, audit log  | 90 days to 12 months                                                                                            | Not built (B43)                                                                      |
-| Database backups                                       | 7 daily and 4 weekly snapshots                                                                                  | Scripted; no run recorded                                                            |
-| Pre-deploy dumps on the host                           | The last 5 deploys, no time limit                                                                               | Scripted (`infra/scripts/deploy.sh`), not encrypted                                  |
+| Data                                                   | Period                                                                                                                                                                       | State                                                                                |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Data exports                                           | File 24 h (removed hourly by `export-sweep`); row 30 days after expiry; failed exports 30 days (decided 23 Dec)                                                              | Built (`78-privacy-retention.test.sql`), except failed rows, which are never deleted |
+| Rate-limit counters, idempotency keys                  | 48 h after the window; 7 days                                                                                                                                                | Built                                                                                |
+| Sign-in records of ended sessions                      | Deleted by the nightly job                                                                                                                                                   | Built                                                                                |
+| Chat messages                                          | Read-only 7 days after the trip; deleted at 30 days, kept while an open report or contest holds the thread, and a reported thread until 30 days after its last report closes | Built (`private.job_retention_chat`, `81-retention-chat.test.sql`)                   |
+| Exact coordinates of past trips and pins               | Removed 30 days after the trip                                                                                                                                               | Not built (B43)                                                                      |
+| Closed ride requests; live sessions and arrival events | 30 days                                                                                                                                                                      | Not built (B43)                                                                      |
+| Trips and bookings                                     | Member ids removed after 12 months, with the stops and change history; a trip with any report or contest row is left whole                                                   | Built (`private.job_pseudonymise_history`, `82-retention-history.test.sql`)          |
+| Notifications, reports, reliability events, audit log  | 90 days to 12 months                                                                                                                                                         | Not built (B43)                                                                      |
+| Database backups                                       | 7 daily and 4 weekly snapshots                                                                                                                                               | Scripted; no run recorded                                                            |
+| Pre-deploy dumps on the host                           | The last 5 deploys, no time limit                                                                                                                                            | Scripted (`infra/scripts/deploy.sh`), not encrypted                                  |
 
-The in-app page "What CoUSJ keeps about you" states the chat and 12-month periods as if they applied. Until those jobs exist, that text describes the target.
+The in-app page "What CoUSJ keeps about you" states the chat and 12-month periods. Both jobs are on main, with two differences: an open contest also holds a chat (and a reported chat stays 30 days after its last report closes), and a trip with a report or contest row keeps its member ids after 12 months.
 
 ## Consents and attestations
 
