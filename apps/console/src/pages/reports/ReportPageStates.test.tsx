@@ -395,3 +395,39 @@ describe('the member page while the report is still being read again', () => {
     );
   });
 });
+
+describe('a first read that fails', () => {
+  it('offers Retry, and puts focus on the report once it reads', async () => {
+    let broken = true;
+    const queries = createQueryClient();
+    queries.setDefaultOptions({ queries: { retry: false } });
+    start(
+      {
+        ...base,
+        admin_get_report: () => (broken ? refused('internal', 500) : ok(report('in_review'))),
+      },
+      `/reports/${RID}`,
+      ['moderator'],
+      queries,
+    );
+    const retry = await screen.findByRole('button', { name: t('console.table.retry') });
+    broken = false;
+    retry.focus();
+    fireEvent.click(retry);
+    const title = await screen.findByRole('heading', { level: 1 });
+    await waitFor(() => expect(document.activeElement).toBe(title));
+  });
+
+  it('offers no Retry for a report that is not there', async () => {
+    const queries = createQueryClient();
+    queries.setDefaultOptions({ queries: { retry: false } });
+    start(
+      { ...base, admin_get_report: () => refused('not_found', 404) },
+      `/reports/${RID}`,
+      ['moderator'],
+      queries,
+    );
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: t('console.table.retry') })).toBeNull();
+  });
+});

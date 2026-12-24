@@ -10,7 +10,7 @@
 // `require_staff` decide who may open it.
 import { adminGetReport, type ReportDetail } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
@@ -67,42 +67,48 @@ export function ReportDetailPage() {
     queryFn: async ({ signal }) => unwrap(await adminGetReport(client, id, signal)),
   });
 
-  const back = (
-    <Link to="/reports" className={LINK}>
-      {t('console.reports.back')}
-    </Link>
-  );
   const code = !valid
     ? 'not_found'
     : query.error instanceof ReadFailure
       ? query.error.code
       : 'unknown';
+  const page = useRef<HTMLDivElement>(null);
+  // The Retry button goes once the read works: focus moves to the report's title, not to the page body (2.4.3).
+  const retry = () =>
+    void query.refetch().then((read) => {
+      if (!read.isError) setTimeout(() => page.current?.querySelector('h1')?.focus());
+    });
+  const failure = (
+    <div className="flex flex-wrap items-center gap-3">
+      <ErrorMessage code={code} reference={reference} />
+      {code === 'not_found' ? null : (
+        <Button variant="outline" onClick={retry} disabled={query.isFetching}>
+          {t('console.table.retry')}
+        </Button>
+      )}
+    </div>
+  );
+
+  const back = (
+    <Link to="/reports" className={LINK}>
+      {t('console.reports.back')}
+    </Link>
+  );
   // A failed re-read keeps the report already shown, with the error above it (07 5.11): only a failed first read is
   // an error page.
   if (!valid || (query.isError && query.data === undefined)) {
     return (
       <div className="grid gap-4">
         {back}
-        <ErrorMessage code={code} reference={reference} />
+        {failure}
       </div>
     );
   }
   if (query.data === undefined) return <p role="status">{t('console.reports.loading')}</p>;
   return (
-    <div className="grid gap-4">
+    <div ref={page} className="grid gap-4">
       {back}
-      {query.isError ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <ErrorMessage code={code} reference={reference} />
-          <Button
-            variant="outline"
-            onClick={() => void query.refetch()}
-            disabled={query.isFetching}
-          >
-            {t('console.table.retry')}
-          </Button>
-        </div>
-      ) : null}
+      {query.isError ? failure : null}
       <Detail key={query.data.id} d={query.data} now={now} />
     </div>
   );
@@ -112,7 +118,9 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
   const { t } = useTranslation();
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t(`console.reports.category.${d.category}`)}</h1>
+      <h1 tabIndex={-1} className="text-2xl font-semibold">
+        {t(`console.reports.category.${d.category}`)}
+      </h1>
       <TakeRelease d={d} />
       {/* Two columns by the width the page has, not the window's: at 200 % text the window stays wide (1.4.4). */}
       <div className="@container">
