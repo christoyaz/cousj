@@ -2,6 +2,7 @@
 // screen (S0-73), as pure screens: each state draws what the boards draw, by role and name; the sign-in
 // button is the one way in; every word is the catalogue's; USJ membership is plain text, never a badge.
 import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet, type ImageStyle } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { cousjTheme } from '../../../theme/theme';
@@ -27,7 +28,21 @@ const button = () => screen.getByRole('button', { name: BUTTON });
 /** The words on screen: the icons' glyphs (private-use characters of the icon font) are left out. */
 const words = (): string[] => visibleTexts().filter((text) => !/^[-󰀀-󿿽]+$/u.test(text));
 
+/**
+ * The box a logo is drawn in: React Native's Image puts the picture's own size (1024 by 408) under the style, and
+ * Yoga then lets an aspectRatio derive the width from that height, so the style must pin both sides itself.
+ */
+const drawn = (logo: { props: { style?: unknown } }) =>
+  StyleSheet.flatten([{ width: 1024, height: 408 }, logo.props.style as ImageStyle]);
+
 describe('WelcomeScreen (M02)', () => {
+  it('draws the logo 200 wide on the device, not at the picture’s own size', async () => {
+    await draw({ kind: 'ready' });
+    const box = drawn(screen.getByRole('image', { name: 'Université Saint-Joseph de Beyrouth' }));
+    expect(box.aspectRatio).toBeUndefined();
+    expect(box).toMatchObject({ width: 200, height: (200 * 408) / 1024 });
+  });
+
   it('ready: the logo, the headline, the button that opens the browser and the members line, in that order', async () => {
     const onSignIn = await draw({ kind: 'ready' });
     expect(
@@ -159,6 +174,9 @@ describe('SigningInScreen (M03, S0-73)', () => {
       screen.getByTestId('auth.signingIn.logo', { includeHiddenElements: true }),
     ).toBeOnTheScreen();
     expect(words()).toEqual(['Signing you in…']);
+    const box = drawn(screen.getByTestId('auth.signingIn.logo', { includeHiddenElements: true }));
+    expect(box.aspectRatio).toBeUndefined();
+    expect(box).toMatchObject({ width: 160, height: (160 * 408) / 1024 });
     expect(screen.getByTestId('app-progress', { includeHiddenElements: true })).toBeOnTheScreen();
     expect(screen.queryByRole('button')).toBeNull();
   });
