@@ -49,5 +49,5 @@ access), so the list below was built from Apple's guidelines directly.
 The skill `play-policy-insights` was **not** run (it is in Google's Android skills repository, which this session may not
 read). The Play side was checked by hand, from the generated Android manifest, the linked libraries' manifests, the code
 and Google's own help pages: see [G-C-play-check.md](G-C-play-check.md). Its main findings: no background location and no
-sensitive permission left in the release manifest; the foreground-service declaration needs two more sentences and a video; the
+permission beyond the foreground location in the release manifest; the foreground-service declaration needs two more sentences and a video; the
 Data safety draft holds; **account deletion (in the app and on a web link) is the open Play gap**, as it is Apple's. The Data safety and foreground-service drafts are in the G-C record.
