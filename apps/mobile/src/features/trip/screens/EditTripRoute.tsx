@@ -283,12 +283,14 @@ export function EditTripRoute() {
           bottom,
         }}
       >
-        <AppSnackbar
-          visible={notice !== null}
-          message={notice === null ? '' : t(notice.key, notice.params)}
-          onDismiss={() => setNotice(null)}
-          testID="trip.edit.refusal"
-        />
+        {stale ? null : (
+          <AppSnackbar
+            visible={notice !== null}
+            message={notice === null ? '' : t(notice.key, notice.params)}
+            onDismiss={() => setNotice(null)}
+            testID="trip.edit.refusal"
+          />
+        )}
       </View>
     </KeyboardAvoidingView>
   );

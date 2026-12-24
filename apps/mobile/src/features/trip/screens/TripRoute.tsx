@@ -63,10 +63,10 @@ export function TripRoute() {
     );
   }
   const onChanged = () => {
-    if (query.status === 'ready') setWrittenOn(query.trip);
+    setWrittenOn(query);
     refetch();
   };
-  const saved = query.status === 'ready' && writtenOn === query.trip;
+  const saved = writtenOn === query;
   const notice = stale ? (
     <StatusStrip
       kind="error"

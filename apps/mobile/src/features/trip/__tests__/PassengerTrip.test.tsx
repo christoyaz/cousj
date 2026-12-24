@@ -248,13 +248,22 @@ describe('PassengerTrip (M26, a passenger)', () => {
     searched();
     mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
     mockWithdraw.mockResolvedValue({ ok: true, status: 'withdrawn' });
-    const view = (notice?: ReactNode) => (
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} notice={notice} />
-    );
-    await renderWithI18n(view());
+    // The route's read fails after the send: the notice arrives and the page stays as it was.
+    function Route() {
+      const [notice, setNotice] = useState<ReactNode>(undefined);
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={null}
+          onChanged={() => setNotice(<Text>{NOTICE}</Text>)}
+          now={NOW}
+          notice={notice}
+        />
+      );
+    }
+    await renderWithI18n(<Route />);
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
     await fireEvent.press(screen.getByTestId('trip.request.submit'));
-    await screen.rerender(view(<Text>{NOTICE}</Text>));
     expect(screen.getByText('Request pending')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
     expect(mockWithdraw.mock.calls).toEqual([[REQUEST]]);

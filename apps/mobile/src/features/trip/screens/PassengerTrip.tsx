@@ -247,6 +247,8 @@ export function PassengerTrip({
   const [asking, setAsking] = useState(false);
   /** A request was sent from this page: the notifications question may come (S0-95). */
   const [requested, setRequested] = useState(false);
+  // The request just sent: while the page could not be read again (the notice), it stands for the server's.
+  const [sent, setSent] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<ErrorText | null>(null);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -333,6 +335,9 @@ export function PassengerTrip({
           backgroundColor: theme.colors.surface,
         }}
       >
+        {notice === undefined ? null : (
+          <View style={{ paddingHorizontal: theme.space['4'] }}>{notice}</View>
+        )}
         <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
         {snackbarAt(bottom)}
       </View>
@@ -386,6 +391,7 @@ export function PassengerTrip({
       if (result.ok) {
         setAsking(false);
         setRequested(true);
+        setSent(result.requestId);
         onChanged();
         return;
       }
@@ -393,12 +399,15 @@ export function PassengerTrip({
     });
   };
 
+  const requestId = shown.requestId ?? (notice === undefined ? null : sent);
+
   const onWithdraw = () => {
-    if (shown.requestId === null) return;
+    if (requestId === null) return;
     setRefusal(null);
-    void withdrawRequest.withdraw(shown.requestId).then((result) => {
+    void withdrawRequest.withdraw(requestId).then((result) => {
       if (result === null) return;
       if (result.ok) {
+        setSent(null);
         onChanged();
         return;
       }
@@ -427,7 +436,7 @@ export function PassengerTrip({
               }
             : {}),
         }
-      : shown.requestId === null
+      : requestId === null
         ? {
             role: 'prospect',
             onRequest: () => {
