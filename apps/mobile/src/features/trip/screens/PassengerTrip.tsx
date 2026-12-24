@@ -376,8 +376,13 @@ export function PassengerTrip({
   // A request the server now holds (a first answer that was lost, or asked on another phone) closes M27, so it does
   // not open again unasked once that request is taken back.
   if (page !== null && asking) setAsking(false);
+  // A trip that went takes M27 and the driver's card with it, so neither opens unasked if the trip comes back.
+  if (shown === null && asking) setAsking(false);
+  if (shown === null && card) setCard(false);
 
   const bookingId = shown?.bookingId ?? null;
+  // A seat that went takes M31 with it, so a later seat does not open it unasked.
+  if (bookingId === null && cancelling) setCancelling(false);
   const cancelTerms = useBookingCancelTerms(bookingId ?? '', cancelling && bookingId !== null);
   const cancelBooking = useCancelBooking();
   // M32: the driver's change the passenger has not reviewed, on a confirmed seat only (get_trip's `changed`).
