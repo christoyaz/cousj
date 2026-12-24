@@ -54,6 +54,7 @@
   "auth.welcome.button": "Sign in with your USJ account",
   "auth.welcome.button.a11yHint": "Opens your browser",
   "auth.welcome.headline": "Carpool with the USJ community",
+  "auth.welcome.help": "Help",
   "auth.welcome.membersOnly": "Only USJ members can see and offer rides.",
   "auth.welcome.offline.reason": "Sign-in needs an internet connection.",
   "boot.starting": "Starting…",

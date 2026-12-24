@@ -469,6 +469,25 @@ rpcs:
       a_ban_with_a_stale_sign_in: reauth_required
       a_report_no_code_waits_for: not_found
     audit: moderation.departed
+  admin_security_cancel: # 06 §9.3: a moderator cancels a trip, or a series' coming trips, for safety
+    call: "public.admin_security_cancel('a2800000-0000-4000-8000-000000000001', 'occurrence', 'matrix check of the safety cancel')"
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      unknown_scope_or_series_scope_without_a_series_or_long_message: invalid_input
+      unknown_trip_or_report: not_found
+      the_moderator_drives_the_trip: self_action_forbidden
+      the_moderator_rides_or_asked_to_ride_reported_the_driver_or_trip_or_rode_with_the_driver_lately: involved_party
+      a_moderator_on_a_staff_drivers_trip_or_an_escalated_report: forbidden
+      trip_started_or_cancelled_or_report_not_taken: invalid_state
+    audit: trip.security_cancel
   admin_dismiss_report: # in_review (or escalated, admin) to dismissed; the reporter is told
     call: "public.admin_dismiss_report('a3900000-0000-4000-8000-000000000001', 'matrix check of the dismissal')"
     allow: [MOD, ADM]
@@ -2322,6 +2341,7 @@ private:
     - private.forbid_update_delete()
     - private.check_transition(text, text, text)
     - private.schema_ok(jsonb)
+    - private.production_guard(boolean) # B23, 02 §14.6: the deploy checks on the host
     - private.value_matches(jsonb, jsonb)
     - private.validate_setting(text, jsonb)
     - private.audit_catalogue()
@@ -2593,6 +2613,7 @@ private:
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
     - private.sanction_involved(uuid, uuid, timestamp with time zone) # 06 §5.3: a report filed or a trip shared with the target
     - private.sanction_notify(text, uuid, jsonb, text) # a notice sent as the system's own (no acting member)
+    - private.security_cancel_notify(text, uuid, jsonb, text) # DL-17: one push per safety cancel
     - private.trip_notice_ctx(text, jsonb) # B36: private.emit's fill of a trip notice's ctx (campus, departure, driver)
     - private.scrub_driver_name() # B36: trigger, a deleted driver's name leaves other members' notices
     - private.is_dispute_party(uuid, uuid, uuid, uuid) # audit L2, 06 R-11: the contester, the other side, the driver or a passenger of the trip
