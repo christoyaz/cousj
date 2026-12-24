@@ -61,7 +61,7 @@ describe('AboutYouScreen (M06b)', () => {
   it('gives every chip 48 dp to touch: room around each group and between its rows (07 §9.4)', async () => {
     await renderWithI18n(<AboutYouScreen {...props()} />);
     for (const name of ['Faculty', 'Campus']) {
-      const group = screen.getByTestId(`aboutYou-${name.toLowerCase()}-group`);
+      const group = screen.getByTestId(`about-you-${name.toLowerCase()}-group`);
       expect(StyleSheet.flatten(group.props.style as ViewStyle)).toMatchObject({
         paddingVertical: 8,
         rowGap: 16,

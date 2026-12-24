@@ -101,7 +101,7 @@ export function SearchResultsScreen({
   };
 
   const count = state.status === 'ready' ? state.results.length : null;
-  // Said on iPhone when the answer arrives (07 §9.2); Android reads the live heading and the empty state.
+  // Said on iPhone when the answer arrives (07 §9.2); Android reads the live heading and the live empty line.
   useAnnounce(
     count === null
       ? null
@@ -145,6 +145,7 @@ export function SearchResultsScreen({
             ? t('find.results.empty.to.a11y', between)
             : t('find.results.empty.from.a11y', between)
         }
+        announce
         testID="results.empty"
       />
     );

@@ -176,7 +176,7 @@ export function CampusPicker({
   // Said on iPhone as it appears (07 §9.2); Android reads the live line.
   const none =
     all.length === 0 && searching ? t('find.campus.empty', { query: query.trim() }) : null;
-  useAnnounce(none);
+  useAnnounce(none, { after: 800 }); // once the typing pauses
 
   return (
     // Room to scroll the last rows above the keyboard: an edge-to-edge window does not resize (B06).

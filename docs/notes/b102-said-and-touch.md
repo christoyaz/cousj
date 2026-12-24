@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- B102: on iPhone, search results and "No campus matches" are now said by the screen reader, and the navigation app and faculty chips have 48 dp of touch area. Not heard or felt on a device.
+- B102: on iPhone, search results and "No campus matches" are now said by the screen reader, and the navigation app, faculty and About you chips have 48 dp of touch area. Not heard or felt on a device.
 
 ## AI-USAGE
 

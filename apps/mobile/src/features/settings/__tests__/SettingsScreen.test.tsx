@@ -1,8 +1,8 @@
-import type { ViewStyle } from 'react-native';
-import { StyleSheet } from 'react-native';
 // M64 Settings (05 M64 as amended by S0-125; B26): two groups, "On this phone" (Notifications and Location with
 // the phone's state, Navigation app, Language) and "About CoUSJ" (Privacy notice, About). Emergency numbers is
 // X5's and stays out while its flag is off. Queried by role and name.
+import type { ViewStyle } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { SettingsScreen, type SettingsScreenProps } from '../screens/SettingsScreen';

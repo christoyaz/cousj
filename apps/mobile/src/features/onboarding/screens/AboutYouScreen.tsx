@@ -82,7 +82,15 @@ function Group({ title, hint, loadingScreen, group, locked, testID }: GroupProps
           <View
             accessibilityRole="radiogroup"
             accessibilityLabel={title}
-            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space['2'] }}
+            testID={`${testID}-group`}
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              columnGap: theme.space['2'],
+              // 8 dp around and 16 dp between rows: each 32 dp chip has its 48 dp of touch (07 §9.4).
+              rowGap: theme.space['4'],
+              paddingVertical: theme.space['2'],
+            }}
           >
             {group.options.map((option) => (
               <ToggleChip
