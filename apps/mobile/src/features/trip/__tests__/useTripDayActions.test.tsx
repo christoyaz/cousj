@@ -120,6 +120,42 @@ describe('useTripDayActions', () => {
     ]);
   });
 
+  // DS-07, 05 §4.4: invalid_state means the trip or the seat changed meanwhile: the day reads it again; only the
+  // arrival taps say « already recorded » (a cancelled trip or seat would make that false for these).
+  it('Arrived refused as invalid_state says it was already recorded and reads the trip again', async () => {
+    mockRespond = () => raised('invalid_state', { state: 'arrived' });
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(result.current.notice).toEqual({
+      kind: 'error',
+      key: 'tripday.alreadyRecorded',
+      params: {},
+    });
+  });
+
+  it('Start trip refused as invalid_state reads the trip again with the generic sentence', async () => {
+    mockRespond = () => raised('invalid_state', { state: 'cancelled' });
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.start();
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(result.current.notice).toEqual(expect.objectContaining({ key: 'errors.invalid_state' }));
+  });
+
+  it('a pickup code refused as invalid_state reads the trip again with the generic sentence', async () => {
+    mockRespond = () => raised('invalid_state', { state: 'cancelled' });
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.code(BOOKING, '1234');
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(result.current.notice).toEqual(expect.objectContaining({ key: 'errors.invalid_state' }));
+  });
+
   it('too_early comes back with the time it opens, and reads nothing again', async () => {
     mockRespond = () => raised('too_early', { opens_at: '2026-12-18T07:10:00+02:00' });
     const { onChanged, result } = await setup();
@@ -300,7 +336,7 @@ describe('useTripDayActions', () => {
       });
       await waitFor(() =>
         expect(result.current.notice).toEqual(
-          expect.objectContaining({ key: 'errors.invalid_state' }),
+          expect.objectContaining({ key: 'tripday.alreadyRecorded' }),
         ),
       );
       await act(() => {

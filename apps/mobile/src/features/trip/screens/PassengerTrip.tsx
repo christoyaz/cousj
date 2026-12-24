@@ -261,6 +261,7 @@ function DriverCard({
       verified={driver.verified}
       faculty={query.status === 'ready' ? (query.card.faculty?.name ?? null) : null}
       weeklyDays={weeklyDays}
+      onClose={onLeave}
       {...(driverId === null
         ? {}
         : {
@@ -503,6 +504,7 @@ export function PassengerTrip({
             stop={shown.stop}
             now={now}
             onSubmit={onSubmit}
+            onClose={() => setAsking(false)}
             submitting={requestSeat.submitting}
             error={requestError === null ? undefined : t(requestError.key, requestError.params)}
           />
