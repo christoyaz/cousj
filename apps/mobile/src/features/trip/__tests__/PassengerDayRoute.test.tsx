@@ -3,6 +3,7 @@
 // didn't come and I've arrived each send one fresh event id; the quick replies go to the trip's conversation.
 // get_trip is read through useTrip (a fake here; its page goes through the real parsePassengerTrip); every other
 // call goes to a fake Supabase client.
+import { AccessibilityInfo, Platform } from 'react-native';
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
@@ -19,6 +20,7 @@ let mockRespond: (call: Call) => Promise<Answer>;
 const mockPush = jest.fn<undefined, [unknown]>();
 const mockRefetch = jest.fn();
 let mockKeys = 0;
+let mockFocused = true;
 let mockNow = new Date('2026-12-18T07:00:00+02:00');
 let mockTrip: unknown;
 
@@ -82,7 +84,7 @@ jest.mock('../../../lib/supabase', () => ({
 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused,
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({ tripId: TRIP }),
 }));
@@ -219,6 +221,7 @@ beforeEach(() => {
   mockCar = null;
   mockCarCalls.length = 0;
   mockMapProps = {};
+  mockFocused = true;
   serve();
 });
 
@@ -1010,5 +1013,97 @@ describe('TripDayRoute for a passenger: what the status line says (05 M36, 04 §
     mockCar = late('08:38');
     await act(() => mockTopicChanged?.());
     expect(region(await screen.findByText('Running late · at CST about 08:38'))).toBe('polite');
+  });
+});
+
+// The status line is a live region, which only Android has.
+describe('TripDayRoute for a passenger on iOS: the status line is said (05 M36 A11y)', () => {
+  let said: string[];
+  beforeEach(() => {
+    said = [];
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+    mockNow = at('07:50');
+    mockTrip = page({ status: 'in_progress' });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const become = async (car: LiveCarView) => {
+    mockCar = car;
+    await act(() => mockTopicChanged?.());
+  };
+  const late = (hhmm: string): LiveCarView => ({
+    marker: null,
+    line: { kind: 'live' },
+    eta: { stops: [], campusAt: at(hhmm).getTime() },
+  });
+
+  it.each([
+    ['ended', 'Sharing ended'],
+    ['notShared', 'Live location not shared for this trip'],
+  ] as const)('when it becomes %s', async (kind, words) => {
+    mockCar = { marker: null, line: { kind: 'live' } };
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('On the way · live');
+    said.length = 0;
+    await become({ marker: null, line: { kind } });
+    await screen.findByText(words);
+    expect(said).toEqual([words]);
+  });
+
+  it('when the late time moves by 2 min or more, not by less', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    await become(late('08:36'));
+    expect(said).toEqual([]);
+    await become(late('08:38'));
+    expect(said).toEqual(['Running late · at CST about 08:38']);
+  });
+
+  it('not again when the same late time comes back after a gap in the positions', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    await become({ ...late('08:35'), line: { kind: 'stale', elapsedMs: 60_000 } });
+    await become(late('08:35'));
+    expect(said).toEqual([]);
+  });
+
+  it('not again on the way back to the screen, but a time that moved meanwhile is said', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    mockFocused = false;
+    await become(late('08:35'));
+    mockFocused = true;
+    await become(late('08:35'));
+    expect(said).toEqual([]);
+    mockFocused = false;
+    await become(late('08:40'));
+    await become(late('08:41'));
+    mockFocused = true;
+    await become(late('08:41'));
+    expect(said).toEqual(['Running late · at CST about 08:41']);
+  });
+
+  it('not while the line counts how old the position is', async () => {
+    mockCar = { marker: null, line: { kind: 'stale', elapsedMs: 30_000 } };
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText(/30 s/);
+    expect(said).toEqual([]);
+  });
+
+  it('not while another screen covers the trip day', async () => {
+    mockFocused = false;
+    mockCar = { marker: null, line: { kind: 'ended' } };
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('tripday.sheet', { includeHiddenElements: true });
+    expect(said).toEqual([]);
   });
 });

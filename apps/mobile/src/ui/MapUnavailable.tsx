@@ -33,7 +33,9 @@ export function MapUnavailable({
         backgroundColor: theme.colors.background,
       }}
     >
-      <EmptyState icon="mapOff" text={t('map.unavailable')} testID={`${testID}-line`} />
+      <View accessibilityLiveRegion="polite" testID={`${testID}-live`}>
+        <EmptyState icon="mapOff" text={t('map.unavailable')} testID={`${testID}-line`} />
+      </View>
     </View>
   );
 }
