@@ -21,6 +21,7 @@ import { usePostRequest } from '../usePostRequest';
 import { currentSearch, rememberResults, type FindSearch } from '../session';
 import { FindTopBar } from '../components/FindTopBar';
 import { PostRequestSheet } from './PostRequestSheet';
+import { FIND_HORIZON_DAYS } from './WhereToScreen';
 import {
   SearchResultsScreen,
   type SearchResult,
@@ -59,7 +60,7 @@ function Results({ search }: { search: FindSearch }) {
   if (query.status === 'loading') {
     state = { status: 'loading' };
   } else if (query.status === 'error') {
-    const shown = errorText(query.error, REF);
+    const shown = findErrorText(query.error, REF);
     state = { status: 'error', message: t(shown.key, shown.params), retrying: query.retrying };
   } else {
     const results = query.trips.map(toResult).filter((row) => row !== null);
@@ -171,7 +172,23 @@ function postErrorText(error: AppError) {
       ? { key: tk('find.post.error.tooManyOpen'), params: {} }
       : { key: tk('find.post.error.tooManyToday'), params: {} };
   }
-  return errorText(error, REF_POST);
+  return findErrorText(error, REF_POST);
+}
+
+/** errors.horizon_exceeded is the driver's sentence ("Trips can be published…"): a passenger's search and post
+ * get their own. A time already passed keeps errorText's. */
+function findErrorText(error: AppError, ref: string) {
+  if (error.code === 'horizon_exceeded' && error.params?.['rule'] !== 'past') {
+    const days = error.params?.['days'];
+    return {
+      key: tk('find.error.tooFar'),
+      params: { days: typeof days === 'number' ? days : FIND_HORIZON_DAYS } as Record<
+        string,
+        string | number
+      >,
+    };
+  }
+  return errorText(error, ref);
 }
 
 /** A search row as the card shows it, in the asked direction; a to-campus row with no promise is dropped (03

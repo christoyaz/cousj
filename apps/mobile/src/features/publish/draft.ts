@@ -36,11 +36,14 @@ export type DraftTimeIssue =
       minutes: number;
       earliest: Date;
     }
+  | { field: 'departure'; code: 'horizon_exceeded'; rule: 'horizon'; latest: Date }
   | { field: DraftTimeField; code: 'invalid_input'; rule: 'local_time_window' }
   | { field: 'latestArrival'; code: 'invalid_input'; rule: 'max_promise_span' }
   | { field: 'latestArrival'; code: 'promise_impossible'; minutes: number; earliest: Date };
 
 const MINUTE_MS = 60_000;
+/** `trip.publish_horizon` (03 §1.6, §4.2): 7 days of 24 h from now, as the server counts it. */
+const HORIZON_MS = 7 * 24 * 60 * MINUTE_MS;
 /** The minute of the day in Beirut, 0 to 1439, read through lib/time.ts's one Beirut clock. */
 function beirutMinute(at: Date): number {
   return minuteOf(formatTime(at));
@@ -79,6 +82,15 @@ export function validateDraftTimes(
       rule: 'min_lead',
       minutes: rules.minLeadMinutes,
       earliest: nextMinute(now.getTime() + rules.minLeadMinutes * MINUTE_MS),
+    });
+  }
+  // The last day's chip also holds times past the horizon: said here, not after Publish.
+  if (departure > now.getTime() + HORIZON_MS) {
+    issues.push({
+      field: 'departure',
+      code: 'horizon_exceeded',
+      rule: 'horizon',
+      latest: new Date(now.getTime() + HORIZON_MS),
     });
   }
   if (outsideWindow(draft.departureAt, rules.localTimeWindow)) {

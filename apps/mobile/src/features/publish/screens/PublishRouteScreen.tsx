@@ -66,6 +66,9 @@ function fieldError(
 ): string | undefined {
   for (const issue of issues) {
     if (issue.field !== field) continue;
+    if (issue.code === 'horizon_exceeded' && issue.rule === 'horizon') {
+      return t('publish.time.latest', { time: formatTime(issue.latest) });
+    }
     if (issue.code === 'horizon_exceeded') {
       return t('errors.horizon_exceeded.min_lead', {
         minutes: issue.minutes,
