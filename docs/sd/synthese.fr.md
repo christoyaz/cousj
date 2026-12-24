@@ -45,7 +45,7 @@ Le design 08 (§4.3) les nomme et dit pourquoi on les accepte ; le dossier les r
 
 ## Ce que cette synthèse ne dit pas
 
-- **Aucun comportement sur un appareil réel ni sur iOS** n'est revendiqué : ils seront constatés lors des sessions sur téléphone avant le gel des fonctionnalités (31 décembre 2026) et, pour iOS, sur simulateur dans le cloud.
+- **Aucun comportement sur un appareil réel ni sur iOS** n'est revendiqué : ils seront constatés lors des sessions sur téléphone avant le gel des fonctionnalités (4 janvier 2027) et, pour iOS, sur simulateur dans le cloud.
 - **Aucun test d'intrusion n'a encore eu lieu** : l'auto-test (B99) et les analyses de la préproduction (B50) sont prévus ; leurs résultats seront dans le chapitre 16.
 - **Aucun hébergement final n'est annoncé** : l'USJ (STI) le choisit.
 - Le brief précise que l'USJ valide la sécurité de la solution avant toute mise en production.
