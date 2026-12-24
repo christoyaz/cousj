@@ -234,7 +234,11 @@ describe('PassengerTrip (M26, a passenger)', () => {
 
   it('offers no weekly seat on a trip moved to a day its weekly trip does not run (B37)', async () => {
     searched({ ...row, seriesWeekdays: [1] });
-    await fireEvent.press(screen.getByRole('button', { name: 'Request a seat' }));
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    expect(screen.getByTestId('trip.request.submit')).toBeOnTheScreen();
     expect(screen.queryByRole('switch')).toBeNull();
   });
 
