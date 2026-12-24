@@ -1,0 +1,39 @@
+# compose-smoke (design 01 §5.3, 09 §5.4): every week, the production compose installed on an empty runner by the
+# host's own deploy.sh, a second deploy, and the edge's per-client limits (tools/ci/compose-smoke.ts). It also runs
+# on a pull request that changes it, since a schedule runs only what is already on main. It holds no secret: every
+# password and key of the stack is made for the run and thrown away with the runner. Its own file, not weekly.yml:
+# that one starts at 04:00 UTC, and this run keeps away from the nightly, the backups and the monthly jobs.
+name: compose-smoke
+
+on:
+  schedule:
+    - cron: '17 9 * * 6' # Saturday 09:17 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/compose-smoke.yml
+      - tools/ci/compose-smoke.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compose-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install the stack twice and check the edge (01 §5.3)
+        run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_TEMP "$(command -v node)" tools/ci/compose-smoke.ts
