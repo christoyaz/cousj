@@ -679,6 +679,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Shows** 5–7 key points first (cost sharing only, no cash, respect, no harassment, chat stays in the app, report problems, the driver's position is shown only for the trip), "Read the full charter" and "Read the privacy notice" (M66), checkbox "I accept the community charter", **Continue**. *Amended Fri 9 Oct 2026 (S0-59):* no illustration (the hill-road illustration is retired, §4.11); the screen keeps its Inter headline (`font.brand.headline` 28/36) and all its content.
 - **States** a new charter version after an update re-opens this screen at boot (the boot state becomes `needsOnboarding`).
 - **Accept** Continue records both versions; M58/M59 later list them with dates.
+- **As built (Thu 24 Dec 2026, B24)** while Sign out runs it is busy, a second press is ignored, and the tick boxes and Continue are locked.
 
 #### M07 · Notifications pre-prompt · Core · *retired from the first run Sun 11 Oct 2026 (S0-78)*
 - **Decision (S0-78, Sun 11 Oct 2026)** M07 is no longer a first-run page: its question and its two buttons come the first time the member sends a ride request (M27) or publishes a trip (M21), as a small sheet. The lines below still describe its content and rules.
