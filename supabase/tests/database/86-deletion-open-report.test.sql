@@ -192,8 +192,8 @@ select pg_temp.flip($q$ insert into public.reports (id, reporter_id, target_kind
 do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
 select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
 select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'suspend_7d');
-select is((select b.kind || ':' || coalesce(b.until::text, 'none') from private.banned_subjects as b where b.subject_hash = (select h from code)), 'ban:none',
-  'a moderator''s suspension on the other report does not give the ban an end');
+select is((select b.kind || ':' || (b.until > now() + interval '6 days')::text from private.banned_subjects as b where b.subject_hash = (select h from code)), 'ban:true',
+  'a moderator''s suspension on the other report stays a ban (the suspension''s end is kept for the ban''s lift)');
 select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'warn');
 rollback to savepoint c11b;
 
@@ -213,7 +213,7 @@ rollback to savepoint c12b;
 
 savepoint c13;
 -- 13. The reporter may not decide their own report; a report no code waits for is not found; a longer suspension is not shortened;
--- a ban takes the end away; the reporter is told.
+-- a ban keeps the suspension's end for its lift; the reporter is told.
 select pg_temp.flip($q$ update public.reports set reporter_id = pg_temp.uid('MOD') where id = 'a3900000-0000-4000-8000-000000000001' $q$);
 do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
 select is(pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000001', 'warn') ->> 'message', 'involved_party', 'a party to the report is refused');

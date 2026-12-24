@@ -9,6 +9,7 @@
 --    on it is in force (the console offers the decision or the lift by it).
 
 alter table private.banned_subjects add column decided_report_ids uuid[] not null default '{}';
+comment on column private.banned_subjects.until is 'when a suspension kept after an account deletion ends; on a departed ban it is the end of a suspension to give back when the ban is lifted, and the job ignores it while the code is a ban (B43)';
 comment on column private.banned_subjects.decided_report_ids is 'the reports whose decisions made this a ban after an account deletion; empty for every other code (B43 part 5d)';
 
 do $migration$
@@ -75,7 +76,8 @@ begin
       where b.subject_hash = v_hash;
     elsif v_days > 0 then
       -- The code stays until the suspension ends (or a later end it already had); closing the report releases the report's id only.
-      update private.banned_subjects as b set until = greatest(coalesce(b.until, v_until), v_until) where b.subject_hash = v_hash and b.kind = 'kept';
+      update private.banned_subjects as b set until = greatest(coalesce(b.until, v_until), v_until)
+      where b.subject_hash = v_hash and (b.kind = 'kept' or cardinality(b.decided_report_ids) > 0); -- a departed ban keeps it for its lift
     end if;
   end loop;
   v_audit := private.audit(v_actor, 'moderation.departed', 'report', p_report_id::text,

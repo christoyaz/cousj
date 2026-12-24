@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(33);
+select plan(35);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -156,6 +156,19 @@ select pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001');
 select is((select b.kind || ':' || (b.until > now() + interval '19 days')::text from private.banned_subjects as b where b.subject_hash = (select h from code)),
   'kept:true', 'lifting the ban leaves a kept code that ends with the suspension');
 rollback to savepoint l6;
+
+savepoint l5b;
+-- The suspension is decided on the second report after the ban on the first: lifting the ban gives the suspension back.
+select pg_temp.second_report();
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
+select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'suspend_30d');
+select is((select b.kind || ':' || (b.until > now() + interval '29 days')::text from private.banned_subjects as b where b.subject_hash = (select h from code)),
+  'ban:true', 'a suspension decided after the ban is kept on the code');
+select pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001');
+select is((select b.kind || ':' || (b.until > now() + interval '29 days')::text from private.banned_subjects as b where b.subject_hash = (select h from code)),
+  'kept:true', 'and the lift gives it back, not freedom');
+rollback to savepoint l5b;
 
 savepoint l7;
 -- The report was purged after its retention: the ban is still lifted by the id the code remembers.
