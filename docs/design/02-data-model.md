@@ -644,6 +644,7 @@ create policy profile_private_select on public.profile_private for select to aut
 | `action_id` | uuid | no | — | the `moderation_actions` row of the ban, or of the suspension kept after a deletion (no FK) |
 | `banned_at` | timestamptz | no | now() | |
 | `until` | timestamptz | yes | — | *(B43 part 5b)* the end of a suspension kept after an account deletion (the member waits up to ten days for a suspension to end; one that outlasts them leaves this code, so they cannot return as a fresh, active account); null for a ban. The hourly deletion job deletes the row once the date has passed |
+| `report_ids` | uuid[] | no | `'{}'` | *(B43 part 5c)* the open reports a code kept after an account deletion waits for: a report that closes leaves the list (trigger on `public.reports`), and a code with no end date that waits for nothing else is deleted; always empty for a ban |
 
 - **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands; a row with an `until` goes when the date has passed. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
 

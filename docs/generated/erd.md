@@ -27,6 +27,7 @@ erDiagram
     uuid action_id
     timestamptz banned_at
     timestamptz until "nullable"
+    uuid[] report_ids
   }
   private_idempotency_keys {
     uuid user_id PK

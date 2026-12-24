@@ -5836,6 +5836,17 @@ entries:
     retention_job: 'private.job_complete_deletions (B43 part 6)'
     on_account_deletion: 'kept until the suspension ends, at most the length of the suspension (a keyed hash, not an identifier; disclosed in the privacy notice)'
     tag: Core
+  - table: private.banned_subjects
+    column: report_ids
+    purpose: 'the open reports a code kept after an account deletion waits for; a closed report leaves the list, and a code that waits for nothing else is deleted (the member cannot return as a fresh account before the matter is over)'
+    sensitivity: S
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "each id leaves when its report is closed (trigger on reports, B43 part 5c); empty for a ban's code (02 §6.1.11; 08 §13.3)"
+    retention_job: 'trigger private.release_report_code on public.reports (B43 part 5c)'
+    on_account_deletion: "kept until the report is closed, then the code goes, or stays until the end of the suspension or as a ban's does (ids of reports, no name; disclosed in the privacy notice)"
+    tag: Core
   - table: public.live_sessions
     column: id
     purpose: "the session's key and the suffix of its live: topic (unguessable)"

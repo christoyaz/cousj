@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(671);
+select plan(674);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -539,6 +539,9 @@ select ok(not has_function_privilege('service_role', 'private.deletion_effects(u
 select ok(not has_function_privilege('anon', 'private.deletion_held(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_held(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.deletion_held(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_held(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.deletion_held(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_held(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.release_report_code()', 'execute'), 'anon may not execute private.release_report_code()');
+select ok(not has_function_privilege('authenticated', 'private.release_report_code()', 'execute'), 'authenticated may not execute private.release_report_code()');
+select ok(not has_function_privilege('service_role', 'private.release_report_code()', 'execute'), 'service_role may not execute private.release_report_code()');
 select ok(not has_function_privilege('anon', 'private.deletion_marks_open(uuid)', 'execute'), 'anon may not execute private.deletion_marks_open(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.deletion_marks_open(uuid)', 'execute'), 'authenticated may not execute private.deletion_marks_open(uuid)');
 select ok(not has_function_privilege('service_role', 'private.deletion_marks_open(uuid)', 'execute'), 'service_role may not execute private.deletion_marks_open(uuid)');

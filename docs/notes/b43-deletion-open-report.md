@@ -1,0 +1,36 @@
+# B43 part 5c: a report still open keeps only the one-way code
+
+Builds on part 5b. On the day a deletion completes, a report still open about the member keeps the one-way code of their identity
+(`private.banned_subjects`, the ban's keyed hash: no name, no e-mail) until the report is closed, or until the suspension it leads to
+ends. A ban it leads to keeps the code as any ban's does: the design (02 §6.1.11, 08 §13.3) gives a ban's code no end, so none is added.
+
+What is built: `banned_subjects.report_ids`; `svc.delete_account` locks the open reports and keeps the code for them (and still fails
+closed when the member has no identity on file); a trigger on `public.reports` releases a closed report's id and deletes a code that
+waits for nothing else; `public.admin_sanction_departed(report, action, reason)` decides a report whose member is gone (warn, 7- or
+30-day suspension, ban by an admin with a fresh sign-in), because `admin_apply_sanction` needs the member's profile. Audit action
+`moderation.departed`.
+
+Known limits, said here and not hidden: a ban decided this way has no moderation action row (a row needs a target member), so it cannot
+be lifted by `admin_lift_sanction` (it has no end in the design either); a report reopened after the code is gone does not bring it back;
+the console has no control for `admin_sanction_departed` yet (owed to the console thread); the expiry of the codes with a date is done by
+the hourly deletion job (part 6).
+
+Red output: `/mnt/project-files/lanes/B43-deletion/part-5b/red-5c.txt`.
+
+## CHANGELOG
+
+### Added
+
+- B43 part 5c: a report still open about a deleted member keeps only a one-way code until it is closed; staff can decide such a report.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                                                            |
+| --------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B43  | Sonnet built the open-report code (trigger, `admin_sanction_departed`, tests 86); Opus critique and rounds recorded on the pull request. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                       | Recorded in full   |
+| --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Thu 24 Dec 2026 | B43 | Decided by the PC manager on the student's delegation (24 Dec 00:11Z): an open report is covered by the no-return rule: the deletion completes by day 10, and only the one-way code is kept until the report is closed, or until the sanction it leads to ends; a ban's code keeps to the design (no end). Built as `report_ids` on the code, a release trigger and `admin_sanction_departed`. | Part 5c, this note |
