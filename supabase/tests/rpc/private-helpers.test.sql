@@ -185,6 +185,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_pseudonymise_history(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_pseudonymise_history(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_pseudonymise_history(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.check_booking_cancel_scope(text)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.check_booking_cancel_scope(text)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.check_booking_cancel_scope(text)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', false);
