@@ -31,7 +31,7 @@ import { RIPPLE } from '../../../ui/state';
 import { MemberName } from '../components/parts';
 import type { InviteToQuote, RequestDetail, RequestToQuote } from '../types';
 import { useConnection } from '../../../lib/connection';
-import { OfflineReason } from '../../connection';
+import { OfflineNotice, OfflineReason } from '../../connection';
 
 /** A request on my trip before its insert quote is in, or after it was refused. */
 export type QuotePending = { status: 'loading' } | { status: 'error'; error: AppError };
@@ -207,6 +207,7 @@ export function RequestDetailScreen({
             gap: theme.space['3'],
           }}
         >
+          <OfflineNotice />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
             <Avatar name={otherMember.name} />
             <View style={{ flex: 1, gap: theme.space['1'] }}>
