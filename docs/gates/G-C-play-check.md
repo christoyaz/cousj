@@ -120,15 +120,15 @@ The draft table is in the G-C record. Checks against the code:
 
 ## Other Play items
 
-| Item                        | What the app does                                                                                                                                                                               | State         |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| User-generated content      | In-app report and block on a member, from the 1:1 chat (reporting one message is PR 909); chat refuses listed terms (the list ships empty); the help page's contact setting ships empty         | Partly        |
-| App access (login required) | Production signs in with USJ's Microsoft accounts only, so Play's reviewer needs working credentials (page 9799150 says they must not have expired); needs an account from USJ                  | Open (USJ)    |
-| Privacy policy              | Page 9799150: an active URL (no PDF), linked on the store listing and in the app, specifically covering user privacy. No approved text; draft pages are in `www/`, not seen on a public address | Open          |
-| Financial features          | `features.wallet` off in store builds, MockWallet only, no card field: declare "no financial features"                                                                                          | Met by design |
-| Target audience and content | Members confirm they are 18 or older; USJ community only; not for children (draft answers in the G-C record)                                                                                    | Draft answers |
-| Ads / in-app purchases      | None                                                                                                                                                                                            | Met           |
-| Target API level            | 36 by reading; the level Play requires at submission was not read here                                                                                                                          | [U]           |
+| Item                        | What the app does                                                                                                                                                                                                            | State         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| User-generated content      | In-app report and block on a member, from the 1:1 chat, the person card and the driver card (reporting one message is PR 909); chat refuses listed terms (the list ships empty); the help page's contact setting ships empty | Partly        |
+| App access (login required) | Production signs in with USJ's Microsoft accounts only, so Play's reviewer needs working credentials (page 9799150 says they must not have expired); needs an account from USJ                                               | Open (USJ)    |
+| Privacy policy              | Page 9799150: an active URL (no PDF), linked on the store listing and in the app, specifically covering user privacy. No approved text; draft pages are in `www/`, not seen on a public address                              | Open          |
+| Financial features          | `features.wallet` off in store builds, MockWallet only, no card field: declare "no financial features"                                                                                                                       | Met by design |
+| Target audience and content | Members confirm they are 18 or older; USJ community only; not for children (draft answers in the G-C record)                                                                                                                 | Draft answers |
+| Ads / in-app purchases      | None                                                                                                                                                                                                                         | Met           |
+| Target API level            | 36 by reading; the level Play requires at submission was not read here                                                                                                                                                       | [U]           |
 
 ## Sources and dates (stored copies read Thu 24 Dec 2026)
 

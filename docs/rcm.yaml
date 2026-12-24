@@ -342,7 +342,7 @@ rows:
     text: '« Les dépendances à des services commerciaux payants devront être évitées ou clairement justifiées. » — avoid paid commercial services, or justify them clearly'
     status: in-progress
     steps: [B64, B105] # index §8 open-source line (B64, B105)
-    # Missing: the paid-service chapter is not final (B105); the price extra is not built (B64).
+    # Missing: the paid-service chapter is not final (B105); the traffic-provider adapter, the paid service it would justify, is not built (B64).
     evidence:
       - docs/td/15-dependencies-licences-costs.md
   - id: C-10
