@@ -225,8 +225,8 @@ describe('NavigateRoute (M37)', () => {
 
   it('goes back once however many times the way out is taken (a second back would pop the trip day too)', async () => {
     // Fault of the full Android run of 24 Dec 2026 (tripday/navigate): after Close the app was on Home, not on the
-    // trip day, so two pages had gone. The sheet may report a dismiss after a close, the button may be tapped
-    // twice, Android's back may follow it: every way out together pops one page.
+    // trip day, as if two pages had gone. The sheet may report a dismiss after a close, the button may be tapped
+    // twice, the sheet's back handler may follow it: these ways out together pop one page.
     const handlers: (() => unknown)[] = [];
     jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
       handlers.push(handler as () => unknown);
