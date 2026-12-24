@@ -122,3 +122,22 @@ compose() {
       --env-file "$ENV_FILE" -f "$release/infra/compose/docker-compose.yml" "$@"
   )
 }
+
+# signin_live_ok APP_ENV: reads Auth's public /auth/v1/settings on stdin; true when only this environment's providers
+# are on and there is no other way in (08 §5.3, B16a part 5). Used by smoke.sh and `preflight.sh signin-check`.
+signin_live_ok() {
+  APP_ENV="$1" python3 -I -c '
+import json, os, sys
+s = json.loads(sys.stdin.read())
+external = s["external"]
+# A field that is missing proves nothing: an Auth that renames one must fail here.
+for way in ("email", "phone", "anonymous_users"):
+    assert external[way] is False
+on = {name for name, value in external.items() if value is not False}
+allowed = {"azure"} if os.environ["APP_ENV"] == "production" else {"keycloak", "azure"}
+required = "azure" if os.environ["APP_ENV"] == "production" else "keycloak"
+assert required in on and on <= allowed
+for flag in ("saml_enabled", "mailer_autoconfirm", "phone_autoconfirm", "passkeys_enabled"):
+    assert s[flag] is False
+' 2>/dev/null
+}

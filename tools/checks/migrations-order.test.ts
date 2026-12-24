@@ -207,6 +207,44 @@ describe('checkOrder: versions are unique and only grow', { timeout: GIT_CASE_MS
   });
 });
 
+describe(
+  'checkOrder: a re-created function names the newest text',
+  { timeout: GIT_CASE_MS },
+  () => {
+    const fn =
+      'create or replace function private.f() returns int language sql as $$ select 1 $$;\n';
+    const BASE_FN = 'supabase/migrations/20270101000000_b02_first.sql';
+    const MAIN_FN = 'supabase/migrations/20270102000000_b02_main.sql';
+    const MINE = 'supabase/migrations/20270103000000_b02_branch.sql';
+
+    /** A branch copied the first text; main then got a newer one that the branch has not merged. */
+    function behindMain(): string {
+      write(BASE_FN, fn);
+      commit('feat(db): the function');
+      git('checkout', '--quiet', '-b', 'step');
+      write(MINE, `-- replaces: private.f 20270101000000\n${fn}`);
+      commit('feat(db): the branch copy');
+      git('checkout', '--quiet', 'main');
+      write(MAIN_FN, `-- replaces: private.f 20270101000000\n${fn}`);
+      const main = commit('feat(db): main changes the function');
+      git('checkout', '--quiet', 'step');
+      return main;
+    }
+
+    const refusal = `${MINE}: private.f is copied from 20270101000000, but the newest earlier definition is 20270102000000: take its text (the live definition, if that one only patches, comments on, alters or drops it), re-apply your change, and write "-- replaces: private.f 20270102000000"`;
+
+    it('refuses a committed head that is behind the base’s newer text', () => {
+      const main = behindMain();
+      expect(checkOrder(root, main, 'HEAD').violations).toEqual([refusal]);
+    });
+
+    it('refuses the same in the working tree', () => {
+      const main = behindMain();
+      expect(checkOrder(root, main).violations).toEqual([refusal]);
+    });
+  },
+);
+
 describe('report', () => {
   it('says ok with the counts', () => {
     expect(report({ base: 'abcdef1234567890', files: 3, violations: [] })).toBe(
