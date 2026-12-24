@@ -1,0 +1,115 @@
+// eas-android-build.yml (Christo, Thu 24 Dec 2026): Android builds in Expo started from GitHub Actions. By hand, on
+// main, in a protected environment, never a paid build class and never the production app; the token is seen by the
+// one step that starts the build.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { repoRoot } from '../checks/lib/repo.ts';
+import { PROFILES, buildFindings } from './eas-check.ts';
+
+interface Step {
+  uses?: string;
+  run?: string;
+  env?: Record<string, string>;
+  with?: Record<string, unknown>;
+}
+const text = readFileSync(join(repoRoot, '.github/workflows/eas-android-build.yml'), 'utf8');
+const workflow = parse(text) as {
+  on: { workflow_dispatch: { inputs: { profile: { type: string; options: string[] } } } };
+  permissions: Record<string, string>;
+  jobs: Record<
+    string,
+    { if: string; environment: string; 'timeout-minutes': number; steps: Step[] }
+  >;
+};
+const job = workflow.jobs['build'];
+const steps = job?.steps ?? [];
+
+describe('when and where it runs', () => {
+  it('starts by hand only, on main of this repository, in the environment eas-build', () => {
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
+    expect(job?.environment).toBe('eas-build');
+    expect(job?.if).toBe(
+      "github.repository == 'christoyaz/cousj' && github.ref == 'refs/heads/main'",
+    );
+    expect(job?.['timeout-minutes']).toBeLessThanOrEqual(30);
+    expect(workflow.permissions).toEqual({ contents: 'read' });
+  });
+
+  it('offers the student’s own profiles, never production', () => {
+    expect(workflow.on.workflow_dispatch.inputs.profile).toMatchObject({
+      type: 'choice',
+      options: [...PROFILES],
+    });
+    expect(PROFILES).toEqual(['development', 'e2e', 'staging']);
+  });
+});
+
+describe('the token', () => {
+  const holders = steps.filter((s) => JSON.stringify(s).includes('EXPO_TOKEN'));
+
+  it('is given to one step, after everything that installs or checks', () => {
+    expect(holders).toHaveLength(1);
+    expect(holders[0]).toBe(steps.at(-1));
+    expect(holders[0]?.env?.['EXPO_TOKEN']).toBe('${{ secrets.EXPO_TOKEN }}');
+    expect(text.match(/secrets\./g)).toHaveLength(1);
+  });
+
+  it('is never printed: no trace, no echo of it, no expression in a script', () => {
+    for (const s of steps) {
+      expect(s.run ?? '').not.toMatch(/\$\{\{|set -[a-z]*x|printenv|\benv\b\s*$/m);
+      expect(s.run ?? '').not.toMatch(/echo[^\n]*\$\{?EXPO_TOKEN/);
+      if (s.uses !== undefined) expect(s.uses).toMatch(/^(\$\/|\.\/)|@[0-9a-f]{40}$/);
+    }
+  });
+});
+
+describe('the build', () => {
+  const scripts = steps.map((s) => s.run ?? '').join('\n');
+
+  it('installs the pinned eas-cli without its scripts, as of a fixed day, and checks its bytes', () => {
+    expect(scripts).toContain('--ignore-scripts --before=2026-12-17');
+    expect(scripts).toContain('eas-cli@28.2.0');
+    expect(scripts).toContain(
+      'sha512-kIee7JFvGiYG1jy2NIg82RR/L/1+4iK/PhOqbHbGYqS7nU7loxEh1H975zrY/i4/XgM+aJdHIjYEAFWiJUtXNQ==',
+    );
+  });
+
+  it('checks eas.json first, then starts one Android build without waiting or touching credentials', () => {
+    const check = scripts.indexOf('node tools/ci/eas-check.ts "$PROFILE"');
+    const build = scripts.indexOf('build --platform android --profile "$PROFILE"');
+    expect(check).toBeGreaterThan(-1);
+    expect(build).toBeGreaterThan(check);
+    expect(scripts).toContain('--non-interactive --freeze-credentials --no-wait');
+    expect(text).not.toMatch(/eas (update|submit)|--resource-class|--auto-submit|@latest/);
+  });
+});
+
+describe('what eas.json may ask of Expo', () => {
+  const real = readFileSync(join(repoRoot, 'apps/mobile/eas.json'), 'utf8');
+
+  it('passes as it is on main', () => {
+    for (const profile of PROFILES) expect(buildFindings(real, profile)).toEqual([]);
+  });
+
+  it.each(['large', 'm-large', 'medium'])(
+    'refuses the build class %s anywhere',
+    (resourceClass) => {
+      for (const json of [
+        { build: { staging: { resourceClass } } },
+        { build: { staging: {}, e2e: { android: { resourceClass } } } },
+      ])
+        expect(buildFindings(JSON.stringify(json), 'staging')).not.toEqual([]);
+    },
+  );
+
+  it('refuses production, an unknown profile, one that is missing and one that submits', () => {
+    expect(buildFindings(real, 'production')).not.toEqual([]);
+    expect(buildFindings(real, 'nope')).not.toEqual([]);
+    expect(buildFindings('{"build":{}}', 'staging')).not.toEqual([]);
+    expect(buildFindings('{"build":{"staging":{"extends":"production"}}}', 'staging')).not.toEqual(
+      [],
+    );
+  });
+});
