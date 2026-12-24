@@ -103,6 +103,14 @@ services:
   rest:
     image: postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf
     profiles: [core]
+    environment:
+      # PostgREST closes a pooled database connection after 30 s idle (its default), and a new connection compiles the
+      # search RPC and loads its catalogs again: on the local stack 20 searches at once after 45 s idle took 187 to
+      # 265 ms each against 20 to 50 ms with the connections kept. 1800 s is the most that helps: PostgREST retires every
+      # connection after db-pool-max-lifetime, 1800 s, whatever the idle time. No call, no member, nothing written; the
+      # cost is at most the pool's 10 idle backends. deploy.sh restarts `rest` after the database, since a release's
+      # own db folder recreates `db` and the kept connections would be dead. Delete the line to go back to 30 s.
+      PGRST_DB_POOL_MAX_IDLETIME: '1800'
     # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
     # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
     # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,

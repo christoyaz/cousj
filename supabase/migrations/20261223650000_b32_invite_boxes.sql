@@ -42,3 +42,5 @@ end;
 $$;
 comment on function public.list_ride_requests(text) is
   'B31, B32, 05 M13: the caller''s Requests boxes, seat requests and invites: to answer, sent and history (7 days).';
+revoke all on function public.list_ride_requests(text) from public, anon, service_role;
+grant execute on function public.list_ride_requests(text) to authenticated;
