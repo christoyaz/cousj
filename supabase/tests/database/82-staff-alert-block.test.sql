@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(10);
+select plan(12);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -66,6 +66,14 @@ select pg_temp.emit_by('U-BLK', t, 'U-DRV', 'b41gap:all:' || t)
     'staff.core_invariants_red']) as t;
 select is((select count(*) from public.notifications as n where n.dedupe_key like 'b41gap:all:staff.%'), 8::bigint,
   'all eight staff alert types of the catalogue reach a recipient who blocked the actor');
+
+-- Both rules together (B43 part 1b): a staff member whose deletion is scheduled (no trip of theirs running) still gets the alert in
+-- the inbox, whoever they blocked, but no push; before the request the same alert did queue a push.
+select is(pg_temp.pushes('b41gap:report_new'), 1::bigint, 'before the request the alert queued a push');
+update public.profile_private set deletion_requested_at = now() where user_id = pg_temp.uid('U-DRV');
+select pg_temp.emit_by('U-BLK', 'staff.report_new', 'U-DRV', 'b41gap:scheduled');
+select is(pg_temp.inbox('b41gap:scheduled') || ':' || pg_temp.pushes('b41gap:scheduled'), '1:0',
+  'with a deletion scheduled the alert is in the inbox, even from a member they blocked, and sends no push');
 
 select * from finish();
 rollback;

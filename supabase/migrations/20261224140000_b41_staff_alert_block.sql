@@ -3,8 +3,9 @@
 -- runs with the member's own claims: staff.contest_new (a dispute opened) and staff.admin_granted (a role granted).
 -- The report alerts already got through, since their callers clear the claims and send them as the system's own
 -- notice. A staff alert is never muted, so the block rule now applies to every event but staff.*. Nothing else
--- changes: the body is B36 part 3c's (push key) apart from that one condition, and the actor still never hears about
--- their own action. The same signature, so create or replace keeps the owner-only grants; they are stated again below.
+-- changes: the body is B36 part 3c's (push key) apart from that one condition and the push stop of a member with a deletion
+-- scheduled (B43 part 1b: no push to them unless a trip of theirs runs; the in-app notice is still stored), and the actor still
+-- never hears about their own action. The same signature, so create or replace keeps the owner-only grants; they are stated again below.
 
 create or replace function private.emit(
   p_event_type text, p_recipient_id uuid, p_ctx jsonb, p_dedupe_key text, p_not_before timestamptz default now(),
@@ -71,8 +72,13 @@ begin
   perform private.broadcast('user:' || p_recipient_id::text, 'notification.created',
     jsonb_build_object('notification_id', v_id));
 
+  -- No push to a member who asked to delete their account (B43, 03 §3.18): they are signed out, and the in-app notice above is
+  -- all that is stored, unless a trip of theirs is running (then the driver is still told what happens on it).
   if not (v_entry ->> 'push')::boolean
-    or not exists (select 1 from public.push_tokens as t where t.user_id = p_recipient_id) then
+    or not exists (select 1 from public.push_tokens as t where t.user_id = p_recipient_id)
+    or (exists (select 1 from public.profile_private as pp
+                where pp.user_id = p_recipient_id and pp.deletion_requested_at is not null)
+        and not exists (select 1 from private.running_trips(p_recipient_id))) then
     return;
   end if;
   if v_entry ->> 'priority' = 'low' then
