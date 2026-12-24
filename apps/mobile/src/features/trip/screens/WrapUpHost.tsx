@@ -50,11 +50,20 @@ export interface WrapUpHostProps {
   onDone: () => void;
   /** A passenger marked absent reads and contests it while the trip is still under way (M41). */
   absent?: boolean;
+  /**
+   * The viewer's own part is over, or marked, while the trip still runs for others (a passenger dropped off, a
+   * driver whose « Driver didn't come » waits for a contest): the sheet opens for it too, with the same result.
+   */
+  early?: boolean;
 }
 
 /** The sheet opens for a trip that has arrived; a cancelled or lapsed trip has no wrap-up. */
 export const hasWrapUp = (status: string): boolean =>
   status === 'arrived' || status === 'completed';
+
+/** Whether the sheet is up for this trip: it has arrived, or it runs and the viewer's part is marked or over. */
+export const opensWrapUp = (status: string, underWay: boolean): boolean =>
+  hasWrapUp(status) || (underWay && status === 'in_progress');
 
 export function WrapUpHost({
   tripId,
@@ -65,9 +74,10 @@ export function WrapUpHost({
   closed,
   onDone,
   absent = false,
+  early = false,
 }: WrapUpHostProps) {
   const { t } = useTranslation();
-  const underWay = absent && status === 'in_progress';
+  const underWay = (absent || early) && status === 'in_progress';
   const over = hasWrapUp(status) || underWay;
   const { query, refetch } = useWrapUp(tripId, over ? status : null);
   const title = useRef<View>(null);
@@ -247,7 +257,7 @@ export function WrapUpHost({
           view={view}
           query={query}
           fallbackTitle={
-            underWay
+            underWay && absent
               ? t(TITLE_ABSENT)
               : t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })
           }

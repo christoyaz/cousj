@@ -27,7 +27,7 @@ import { usePickupCode } from '../usePickupCode';
 import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen';
 import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
-import { hasWrapUp, WrapUpHost } from './WrapUpHost';
+import { hasWrapUp, opensWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M36';
 
@@ -58,12 +58,14 @@ function PassengerDayRoute({
     passengerDay(trip, now).status === 'live' &&
     (trip.myBooking.status === 'confirmed' || trip.myBooking.status === 'boarded');
   const car = useLiveCar(tripId, live, trip);
+  // My mark or my result is read here while the trip still runs for the others (05 M39 Accept, M40, §6.8): a seat
+  // marked absent (or under review) reads and contests it, a seat dropped off shows its result.
+  const absent = trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed';
+  const early = trip.myBooking.status === 'completed';
+  const up = opensWrapUp(trip.status, absent || early);
   return (
     <>
-      <View
-        style={{ flex: 1 }}
-        {...(hasWrapUp(trip.status) && !wrapUp.closed ? hiddenFromAccessibility : {})}
-      >
+      <View style={{ flex: 1 }} {...(up && !wrapUp.closed ? hiddenFromAccessibility : {})}>
         <PassengerDayScreen
           trip={trip}
           now={now}
@@ -83,6 +85,8 @@ function PassengerDayRoute({
         viewer="passenger"
         direction={trip.direction}
         campus={trip.campus.shortName}
+        absent={absent}
+        early={early}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
       />
