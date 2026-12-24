@@ -63,6 +63,30 @@ describe('the published texts the pages follow', () => {
   });
 });
 
+// The extraction above reads the usual form of a publication. Any other way a text could reach the database (named
+// arguments, a space before the bracket, a direct insert, a comment that confuses a reader) is caught here instead:
+// a migration that mentions the legal texts and is not on this list stops the build until someone has read it and
+// either taught tools/www/build.ts its form or added it here (then run `pnpm www:gen`).
+const MIGRATIONS_ABOUT_LEGAL_TEXTS = [
+  '20261113090000_b11a_member_tables.sql',
+  '20261128090000_b24a_first_run.sql',
+  '20261128100000_b24b_account_state.sql',
+  '20261223135000_b45_reference_data.sql',
+  '20261223137000_b45_demo_legal_texts.sql',
+];
+
+describe('no unread migration touches the legal texts', () => {
+  it('lists exactly the migrations that mention them', () => {
+    const mentioning = readdirSync(MIGRATIONS)
+      .filter((name) => name.endsWith('.sql'))
+      .filter((name) =>
+        /publish_legal_document|legal_documents/iu.test(readFileSync(join(MIGRATIONS, name), 'utf8')),
+      )
+      .sort();
+    expect(mentioning).toEqual(MIGRATIONS_ABOUT_LEGAL_TEXTS);
+  });
+});
+
 describe('www/ holds exactly the public pages', () => {
   it('has the index, the style sheet, the privacy notice and the charter and nothing else', () => {
     const found = files(WWW)
@@ -145,7 +169,14 @@ describe("the account-deletion page is not reachable (the wording is the student
     }
   });
 
-  it('has a frame outside www/ with no wording of its own', () => {
+  it('keeps www-pending/ to the frames and nothing else', () => {
+    const pending = files(join(ROOT, 'www-pending')).map((file) =>
+      relative(ROOT, file).split('\\').join('/'),
+    );
+    expect(pending).toEqual(FRAME_PAGES.map((frame) => frame.path));
+  });
+
+  it('has a frame outside www/ with a placeholder line and no wording of its own', () => {
     expect(FRAME_PAGES).toEqual([{ path: 'www-pending/delete-account/index.html' }]);
     const frame = join(ROOT, FRAME_PAGES[0].path);
     expect(statSync(frame).isFile()).toBe(true);

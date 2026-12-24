@@ -2,7 +2,7 @@
 
 ### Added
 
-- B43: the public pages exist in the repository. `www/` holds a front page, the privacy notice and the charter as static HTML, made by `pnpm www:gen` from the latest published text of each (the migrations' `publish_legal_document` calls), word for word. A test reads every word back and turns red when a published text changes until the pages are generated again. The pages have no script, frame, form, image or inline style, one same-origin style sheet that takes its colours from the design tokens, and escape all text. The account-deletion page has only a frame under `www-pending/`, outside the folder a deploy copies, with a placeholder line and no wording of its own. Nothing serves these files yet: the deploy step that copies them is a separate change.
+- B43: the public pages exist in the repository. `www/` holds a front page, the privacy notice and the charter as static HTML, made by `pnpm www:gen` from the latest published text of each (the migrations' `publish_legal_document` calls), word for word. A test reads every word back and turns red when a published text changes until the pages are generated again, and a pinned list of the migrations that mention the legal texts turns it red for any new one (a new form of publication cannot slip past unread). The pages have no script, frame, form, image or inline style, one same-origin style sheet that takes its colours from the design tokens, and escape all text. The account-deletion page has only a frame under `www-pending/`, outside the folder a deploy copies, with a placeholder line and no wording of its own. Nothing serves these files yet: the deploy step that copies them is a separate change.
 
 ## AI-USAGE
 

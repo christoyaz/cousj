@@ -33,7 +33,8 @@ const LEGAL_BODY = /\$legal\$([\s\S]*?)\$legal\$/gu;
 const CALL =
   /publish_legal_document\(\s*(?:[^,()]|\((?:[^()]|\([^()]*\))*\))+,\s*'([a-z_]+)',\s*'([^']+)',\s*'((?:[^']|'')*)',\s*@@BODY(\d+)@@/gu;
 // Any call that names its kind as a quoted word, which is how a text is published (the admin function passes a
-// variable). A call that this reader could not parse must stop the build, not be skipped.
+// variable). A call of this form that could not be parsed stops the build; every other way a text could reach the
+// database is caught by the list of migrations in build.test.ts, which stops the build for any migration not on it.
 const LITERAL_CALL = /publish_legal_document\(\s*(?:[^,()]|\((?:[^()]|\([^()]*\))*\))+,\s*'/gu;
 
 /** The published texts of some migrations, given in order: a later call of a kind replaces an earlier one. */
