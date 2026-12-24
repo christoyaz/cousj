@@ -90,7 +90,8 @@ public password.
 ## Before a live demo: what to redo after the reset
 
 The reset deletes every sign-in account, the staff's two-step factor included, so do all of this after it. Run the
-reset **10 to 15 minutes before the demo starts**, counted from when you start it: that leaves time for the list. Karim's trip today leaves 8 minutes
+reset **10 to 15 minutes before the demo starts**, counted from when you start it.
+**Start the demo 10 to 15 minutes after the reset**: earlier or later, DS-07 does not play as written: that leaves time for the list. Karim's trip today leaves 8 minutes
 after the reset, so it will have left before DS-07; Start trip is still offered then (PR 756).
 
 1. **Console (Lina Fares):** open the console, sign in as her persona with the staff password, then **set up two-step again**: on "Set up your
