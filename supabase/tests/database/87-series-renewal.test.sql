@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(57);
+select plan(53);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.at(p_local text) returns timestamptz
@@ -214,7 +214,7 @@ select is((select b.free_cancel_until from public.bookings as b where b.trip_id 
   'a seat renewed with its new occurrence follows the normal cancel terms');
 
 -- 8b. The same need: a confirmed seat that day to the same campus (another driver, 14:00) is enough; the standing seat is skipped.
--- With a pending request of the passenger for that need and an open pin, a renewal withdraws the request and matches the pin.
+-- With a pending request of the passenger for that need and an open pin, a renewal leaves the request and matches the pin.
 create function pg_temp.afternoon_trip() returns void
 language plpgsql as $$
 begin
@@ -250,9 +250,8 @@ select 'a3200000-0000-4000-8000-0000000000e1', pg_temp.uid('U-ACC'), c.id, 'to_c
 from public.campuses as c where c.code = 'CST';
 select pg_temp.run();
 select is(pg_temp.bk(), array['2027-06-28 U-ACC confirmed'], 'set-up: the standing seat is renewed');
-select is((select r.status || ' ' || r.closed_reason from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-0000000000e1'),
-  'withdrawn sibling_accepted', 'the passenger''s other pending request for that need is withdrawn');
-select is(pg_temp.inbox('U-CXL', 'request.auto_withdrawn'), 1::bigint, 'and its driver told');
+select is((select r.status::text from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-0000000000e1'), 'pending',
+  'the passenger''s other pending request for that need is left alone (it fails at its accept: same need)');
 select is((select p.status || ' ' || (p.matched_booking_id = (select b.id from public.bookings as b where b.trip_id = pg_temp.mon()))
   from public.passenger_requests as p where p.id = 'a3200000-0000-4000-8000-0000000000e1'), 'matched true',
   'the passenger''s open pin for that need is matched to the renewed booking');
@@ -392,47 +391,6 @@ select ok(exists (select 1 from series_modes as m where m.series_id = pg_temp.s1
     and not exists (select 1 from series_modes as m where m.modes && array['For Update']),
   'and the series row is held FOR NO KEY UPDATE, not FOR UPDATE (a driver''s cancel of a trip needs KEY SHARE on its series)');
 rollback to savepoint single_series;
-
--- 9c. Level 5 (review round 2): the standing passengers' pending requests are held, ascending, before a renewal withdraws one;
--- a request for another day is not withdrawn, yet it is locked by the run.
-savepoint request_locks;
-select pg_temp.reset();
-create extension if not exists pgrowlocks with schema extensions;
-select pg_temp.copy_trip('a2800000-0000-4000-8000-000000000001', jsonb_build_object(
-  'id', 'a2800000-0000-4000-8000-0000000000e3', 'driver_id', pg_temp.uid('U-CXL'),
-  'departure_at', pg_temp.at('2027-06-29 14:00'), 'latest_arrival_at', pg_temp.at('2027-06-29 14:30'),
-  'planned_arrival_at', pg_temp.at('2027-06-29 14:22'), 'window_end_at', pg_temp.at('2027-06-29 15:00'),
-  'series_id', null, 'occurrence_date', date '2027-06-29', 'seats_booked', 0));
-insert into public.ride_requests (id, kind, trip_id, passenger_id, driver_id, scope, pickup_point, pickup_label, status, expires_at)
-values ('a3100000-0000-4000-8000-0000000000e3', 'request', 'a2800000-0000-4000-8000-0000000000e3', pg_temp.uid('U-ACC'),
-  pg_temp.uid('U-CXL'), 'occurrence', 'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit', 'pending', pg_temp.at('2027-06-29 13:00'));
--- The driver's attestation is withdrawn, so materialise_series returns before taking any lock itself: what is held is the job's.
-update public.attestations set withdrawn_at = now() where user_id = pg_temp.uid('U-DRV') and kind = 'driver_licence_insurance';
-select pg_temp.run();
-select is((select r.status::text from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-0000000000e3'), 'pending',
-  'a pending request for another day is left alone');
-select ok(exists (select 1 from extensions.pgrowlocks('public.ride_requests') as k
-    join public.ride_requests as r on r.ctid = k.locked_row
-  where r.id = 'a3100000-0000-4000-8000-0000000000e3' and k.modes && array['For Update']),
-  'but the job holds it FOR UPDATE, as the level before the renewals');
-rollback to savepoint request_locks;
-savepoint request_locks_single;
-create extension if not exists pgrowlocks with schema extensions;
-select pg_temp.copy_trip('a2800000-0000-4000-8000-000000000001', jsonb_build_object(
-  'id', 'a2800000-0000-4000-8000-0000000000e3', 'driver_id', pg_temp.uid('U-CXL'),
-  'departure_at', pg_temp.at('2027-06-29 14:00'), 'latest_arrival_at', pg_temp.at('2027-06-29 14:30'),
-  'planned_arrival_at', pg_temp.at('2027-06-29 14:22'), 'window_end_at', pg_temp.at('2027-06-29 15:00'),
-  'series_id', null, 'occurrence_date', date '2027-06-29', 'seats_booked', 0));
-insert into public.ride_requests (id, kind, trip_id, passenger_id, driver_id, scope, pickup_point, pickup_label, status, expires_at)
-values ('a3100000-0000-4000-8000-0000000000e3', 'request', 'a2800000-0000-4000-8000-0000000000e3', pg_temp.uid('U-ACC'),
-  pg_temp.uid('U-CXL'), 'occurrence', 'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit', 'pending', pg_temp.at('2027-06-29 13:00'));
-select pg_temp.reset();
-select private.materialise_series(pg_temp.s1(), pg_temp.at('2027-06-28 05:00'));
-select ok(exists (select 1 from extensions.pgrowlocks('public.ride_requests') as k
-    join public.ride_requests as r on r.ctid = k.locked_row
-  where r.id = 'a3100000-0000-4000-8000-0000000000e3' and k.modes && array['For Update']),
-  'and so does a run for one series alone');
-rollback to savepoint request_locks_single;
 
 -- 9d. Cancel terms: a seat renewed inside the late-cancel window (2 h) is free to cancel until the departure; outside it, normal.
 savepoint late_window;

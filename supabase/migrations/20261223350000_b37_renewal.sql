@@ -28,9 +28,6 @@ declare
   v_leg integer;
   v_series public.trip_series;
   v_date date;
-  v_req uuid;
-  v_req_row public.ride_requests;
-  v_sib public.trips;
 begin
   select * into v_t from public.trips as t where t.id = p_trip;
   if not found or v_t.series_id is null or v_t.detached or v_t.status <> 'scheduled' or v_t.departure_at <= p_now then
@@ -64,23 +61,9 @@ begin
     v_leg := case when v_to then greatest(0, extract(epoch from v_t.planned_arrival_at - v_eta)::integer)
       else v_sb.pickup_offset_s end;
     begin
-      -- As accept_ride_request does (§1.8 level 5, before the booking): the passenger's other pending requests for the same
-      -- need are withdrawn and their drivers told; the passenger's open pin for it is matched below.
-      for v_req in
-        select r.id from public.ride_requests as r join public.trips as t on t.id = r.trip_id
-        where r.passenger_id = v_sb.passenger_id and r.status = 'pending' and t.direction = v_t.direction
-          and (t.departure_at at time zone 'Asia/Beirut')::date = v_date
-        order by r.id for update of r
-      loop
-        update public.ride_requests as r set status = 'withdrawn', closed_reason = 'sibling_accepted', decided_at = p_now
-        where r.id = v_req and r.status = 'pending' returning * into v_req_row;
-        if found and v_req_row.driver_id is not null then
-          select * into v_sib from public.trips as t where t.id = v_req_row.trip_id;
-          perform private.emit('request.auto_withdrawn', v_req_row.driver_id,
-            jsonb_build_object('request_id', v_req_row.id, 'trip_id', v_req_row.trip_id, 'campus_id', v_sib.campus_id,
-              'direction', v_sib.direction), 'request.auto_withdrawn:' || v_req_row.id::text, p_now);
-        end if;
-      end loop;
+      -- A pending request of the passenger for the same need is left alone (it fails at its accept with booking_conflict, which
+      -- checks the same need): withdrawing it here would lock requests across trips in an order a driver's deletion or suspension,
+      -- which cancel trip by trip, can cross (review round 3). The passenger's open pin for the need is matched below.
       insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, pickup_offset_s, window_start_at,
         window_end_at, confirmed_at, edit_seq_seen, leg_duration_s, rules_snapshot, series_booking_id, free_cancel_until)
       values (p_trip, v_sb.passenger_id, v_t.driver_id, 'confirmed', v_sb.pickup_label, v_sb.pickup_offset_s, v_t.departure_at,
@@ -184,12 +167,6 @@ begin
   loop
     perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_uid));
   end loop;
-  -- §1.8 level 5, review round 2: the standing passengers' pending requests, ascending, before any renewal withdraws one (a
-  -- driver's cancel_trip locks a trip's pending requests ascending without the requesters' user locks).
-  perform 1 from public.ride_requests as r
-  where r.status = 'pending' and r.passenger_id in (select sb.passenger_id from public.series_bookings as sb
-    where sb.series_id = v_series.id and sb.status = 'active')
-  order by r.id for update of r;
   v_horizon := private.publish_horizon_end(p_now);
   v_from := greatest(v_series.starts_on, (p_now at time zone v_series.tz)::date);
   v_to := least(coalesce(v_series.ends_on, 'infinity'::date), (v_horizon at time zone v_series.tz)::date);
@@ -318,11 +295,6 @@ begin
   loop
     perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_uid));
   end loop;
-  -- Level 5: the pending requests of those standing passengers, ascending over all the series (review round 2).
-  perform 1 from public.ride_requests as r
-  where r.status = 'pending' and r.passenger_id in (select sb.passenger_id from public.series_bookings as sb
-    where sb.series_id = any (v_ids) and sb.status in ('active', 'paused'))
-  order by r.id for update of r;
 
   for v_series in
     select * from public.trip_series as s where s.id = any (v_ids) order by s.driver_id, s.id
