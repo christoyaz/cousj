@@ -1,7 +1,8 @@
 # Sub-flow: from Home, signed in as the driver (karim.haddad), to the seed's TODAY trip day, started (Start trip,
-# the permission prompts, then Navigate). Home offers the day from T-60. Start trip exists only until the departure,
-# 220 s after `pnpm demo:reset`: with REQUIRE_START=yes the flow fails if it is no longer offered (a flow that needs the
-# live share, which only this tap starts). Without it a trip the job has already started goes straight to Navigate.
+# the permission prompts, then Navigate). Home offers the day from T-60. Start trip is still offered after the departure
+# (220 s after `pnpm demo:reset`) on a trip the clock started and the driver did not: REQUIRE_START=yes only fails a
+# run where it is no longer offered at all, and does not prove the tap came before the departure. Without it a trip
+# already started by the driver goes straight to Navigate.
 # NOT RUN: never run on a device or an emulator. Android only (the permission dialogs).
 appId: app.cousj.dev
 ---

@@ -8,6 +8,8 @@
 # 28 min after Start trip (departure is never before that tap).
 # State it needs: `pnpm demo:reset --target local`, then at once; an emulator that accepts mock positions and keeps its
 # screen on.
+# Start trip must be tapped before the departure: the flow does not check it (common/start-trip.yaml), and after a
+# late tap the auto-close can fall inside the 28 min.
 # Left out: "mock flag recorded" (not shown on the phone).
 # NOT RUN: never run on a device or an emulator. Whether repeated setLocation calls give the app fresh fixes for the
 # 60 s dwell is the first thing a run has to show. Android only.
