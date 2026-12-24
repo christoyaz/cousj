@@ -1,0 +1,21 @@
+# late-arrival-replacement
+
+B38c: the 15-minute replacement of the arrival instant (03 §3.10, T-LATE-5).
+
+## CHANGELOG
+
+### Fixed
+
+- B38c: a better arrival evidence within 15 minutes now replaces the first one (a campus geofence after the driver's tap; the driver's « Arrived » after a passenger's tap or the auto-close).
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                    |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------ |
+| Thu 24 Dec 2026 | B38c | Cloud thread (Claude Sonnet): T-LATE-5 built test first in `report_arrival` and `evaluate_late`. |
+
+## decisions-log
+
+| Date            | Id   | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Affects  |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| Thu 24 Dec 2026 | B38c | Decided by Claude (technical): the 15 minutes of T-LATE-5 run from `trips.arrived_at`. Only a trip-level call on an arrived `to_campus` trip that outranks what `A` came from is taken; the same or a lower priority stays `invalid_state`. A mark that is disputed or decided freezes the figures. The trip's status, `arrived_at` and `arrival_source` do not change. A seat its passenger completed by their own tap stays unmeasured (no figure, mark or notice), as `57-late-marks` already pins. | 03 §3.10 |

@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(39);
+select plan(43);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -192,17 +192,17 @@ select is(pg_temp.geo('{"dist_bucket": "le2000", "dwell_s": 60}'), 'PT409:invali
 select pg_temp.fresh(600);
 select is(pg_temp.passenger(), 'ok', 'control: the passenger taps first');
 select is(pg_temp.tap(), 'ok', 'the driver''s Arrived a moment later is taken');
-select is(pg_temp.figures(), 'half:600:600', 'and the late trip is measured');
-select is(pg_temp.mark() || ' ' || pg_temp.notes('U-ACC'), 'pending:10 1', 'with its mark and one notice');
+select is(pg_temp.figures(), 'half:600:null', 'and the late trip is measured');
+select is(pg_temp.mark() || ' ' || pg_temp.notes('U-ACC'), 'none 0',
+  'the seat its passenger completed stays unmeasured: no mark, no notice (as 57-late-marks has it)');
 select is((pg_temp.t1()).arrival_source::text || ':' || ((pg_temp.t1()).arrived_at = now())::text,
   'passenger_tap:true', 'how and when the trip arrived is unchanged');
 select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'ok', 'then the geofence');
-select is(pg_temp.figures() || ' ' || pg_temp.mark() || ' ' || pg_temp.notes('U-ACC'), 'half:540:540 pending:9 1',
-  'replaces the tap''s A');
+select is(pg_temp.figures() || ' ' || pg_temp.mark(), 'half:540:null none', 'replaces the tap''s A');
 select pg_temp.fresh(600);
 select is(pg_temp.passenger(), 'ok', 'control');
 select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'ok', 'a geofence straight after the passenger''s tap');
-select is(pg_temp.figures(), 'half:540:540', 'measures the trip');
+select is(pg_temp.figures(), 'half:540:null', 'measures the trip');
 
 -- 6. After the auto-close too.
 select pg_temp.fresh(600);
@@ -210,6 +210,8 @@ select is(private.job_auto_close((pg_temp.t1()).planned_arrival_at + interval '3
 select pg_temp.aged(interval '1 minute');
 select is(pg_temp.tap(), 'ok', 'the driver''s tap within 15 min is taken');
 select is((pg_temp.t1()).late_status::text, 'half', 'and measures the trip');
+select is((pg_temp.b1()).late_by_s is not null and pg_temp.mark() like 'pending:%' and pg_temp.notes('U-ACC') = 1, true,
+  'the seat the auto-close completed carries the figure, with the mark and one notice');
 
 -- 7. A contested mark is staff's: its figures no longer move.
 select pg_temp.fresh(600);
@@ -219,7 +221,15 @@ select is(pg_temp.run_as('U-DRV', $$select public.open_contest('a3300000-0000-40
 select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'PT409:invalid_state', 'no replacement under a contest');
 select is(pg_temp.figures() || ' ' || pg_temp.mark(), 'half:600:600 disputed:10', 'the contested figures stay');
 
--- 8. A from_campus trip has no A to replace.
+-- 8. Seats dropped off by list, then the geofence: the seats already measured follow.
+select pg_temp.fresh(600);
+select is(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001',
+    array['a3300000-0000-4000-8000-000000000001']::uuid[], 'driver_tap', 'c6000000-0000-4000-8000-0000000000e5',
+    null)$$), 'ok', 'control: the list arrives the trip');
+select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'ok', 'then the geofence');
+select is(pg_temp.figures() || ' ' || pg_temp.mark(), 'half:540:540 pending:9', 'the listed seat and the mark follow');
+
+-- 9. A from_campus trip has no A to replace.
 select pg_temp.fresh(600);
 set local session_replication_role = replica;
 update public.trips set direction = 'from_campus', latest_arrival_at = null
