@@ -74,5 +74,10 @@
     "jest-junit": "^17.0.0",
     "test-renderer": "~1.2.0",
     "typescript": "~6.0.3"
+  },
+  "reanimated": {
+    "staticFeatureFlags": {
+      "FORCE_REACT_RENDER_FOR_SETTLED_ANIMATIONS": false
+    }
   }
 }
