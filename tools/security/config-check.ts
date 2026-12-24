@@ -265,7 +265,7 @@ function serviceEnv(text: string, service: string): Record<string, string> {
   // `<<` or an alias on the service would bring either one in where hasIn cannot see it.
   const merged =
     isAlias(node) ||
-    (isMap(node) && node.items.some((pair) => isScalar(pair.key) && pair.key.value === '<<'));
+    (isMap(node) && node.items.some((pair) => isScalar(pair.key) && pair.key.source === '<<'));
   if (merged || ['env_file', 'extends'].some((key) => document.hasIn(['services', service, key]))) {
     out[OTHER_SOURCE] = 'true';
   }
