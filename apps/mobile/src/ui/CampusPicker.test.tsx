@@ -3,7 +3,7 @@
 // campus matches" line. The rows are fictitious, so nothing here can come from a hard-coded campus.
 import { tokens } from '@cousj/design-tokens';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Keyboard, Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { Keyboard, Platform, StyleSheet, type ViewStyle, AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import safeArea from 'react-native-safe-area-context/jest/mock';
 import { useState } from 'react';
@@ -365,4 +365,26 @@ describe('CampusPicker with the keyboard up (edge-to-edge: the window does not r
       Platform.OS = before;
     },
   );
+});
+
+describe('CampusPicker, said on iPhone (07 §9.2)', () => {
+  const said = () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    return jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation(() => undefined);
+  };
+  beforeEach(() => jest.clearAllMocks());
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says that no campus matches once, when the typing pauses', async () => {
+    const announce = said();
+    jest.useFakeTimers();
+    await renderWithI18n(<Picker />);
+    for (const query of ['x', 'xy', 'xyz']) await fireEvent.changeText(search(), query);
+    expect(announce).not.toHaveBeenCalled();
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(announce.mock.calls).toEqual([["No campus matches 'xyz'.", { queue: true }]]);
+    jest.useRealTimers();
+  });
 });
