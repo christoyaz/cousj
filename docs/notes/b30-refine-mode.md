@@ -9,6 +9,7 @@ Notes as built:
 - The answer is `{mode, results}` and each result `{trip_id, route_version, detour_s, detour_min_display, breaks_promise}` through part 1b-i's `toMemberView`: the detour in whole `match.detour_bucket_s`, nothing that places a stop (08 V-9). 04 §2.5 is amended (bucketed answer, public points, one matrix). The log line is `trip-quote: ok 200` (or `ok_estimates_only`).
 - OSRM unconfigured, unreachable, slow (the OSRM call has a 4 s budget, counted after the two reads, 04 §2.3; a stalled call is not aborted but is no longer waited for) or answering a wrong shape is `{mode: "estimates_only", results: []}` with status 200: the search keeps today's estimate and order (part 2 tests that). Anything else is a 500 that says nothing of it.
 - The parser of the body is `refine-parse.ts` (kept apart so the computation stays pure). The old handler test that used `refine` as an example of an unknown mode now uses `sideways`.
+- search-trips asks for no refine while routing is off (`OSRM_URL` unset, as on staging until a graph is installed): the answer is the same `estimates_only`, one call sooner (24 Dec: the failing second call cost about 0.1 s under load).
 - Needs part 1a deployed first (the function reads `svc.refine_context`); until then a refine call is a 500 and the search keeps its estimates.
 
 ## AI-USAGE
