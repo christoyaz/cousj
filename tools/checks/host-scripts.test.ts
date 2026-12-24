@@ -1368,6 +1368,19 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(stdin).toContain('set log_min_error_statement = panic;');
   });
 
+  it('asks for the demo legal texts once app.env is set, never over a text that is there (B43)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    expect(h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir }).status).toBe(0);
+    const stdin = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    const first = stdin.indexOf(
+      "select private.publish_demo_legal_texts()\n  where not exists (select 1 from public.legal_documents as d where d.kind in ('charter', 'privacy_notice'));",
+    );
+    expect(first).toBeGreaterThan(stdin.indexOf('alter database postgres set app.env'));
+    expect(stdin.indexOf('select private.publish_demo_privacy_v2();')).toBeGreaterThan(first);
+  });
+
   it('asks about the ban list before the first migration (B40)', () => {
     const repo = origin();
     const a = repo.commit('A');

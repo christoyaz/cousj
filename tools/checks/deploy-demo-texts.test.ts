@@ -6,7 +6,7 @@ import { read } from './lib/repo.ts';
 
 const deploy = read('infra/scripts/deploy.sh');
 const CALLS = [
-  'select private.publish_demo_legal_texts();',
+  'select private.publish_demo_legal_texts()',
   'select private.publish_demo_privacy_v2();',
 ];
 
