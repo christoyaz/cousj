@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(31);
+select plan(37);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -154,9 +154,27 @@ select 'a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-CXL'), pg_temp.uid
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'ok', 'another member''s standing seat on the weekday does not stop this request');
 rollback to savepoint others_seat;
+savepoint other_day_seat;
+insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+select 'a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-PIN'), pg_temp.uid('U-DRV'),
+  (extract(isodow from t.departure_at at time zone 'Asia/Beirut')::int % 7 + 1)::smallint, 'Elsewhere', 60
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'ok', 'a standing seat of the caller on another weekday does not stop this request');
+rollback to savepoint other_day_seat;
+savepoint other_series_seat;
+insert into public.trip_series select (jsonb_populate_record(null::public.trip_series,
+  to_jsonb(s) || '{"id": "a2900000-0000-4000-8000-0000000000f1"}'::jsonb)).* from public.trip_series as s
+  where s.id = 'a2900000-0000-4000-8000-000000000001';
+insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+select 'a2900000-0000-4000-8000-0000000000f1', pg_temp.uid('U-PIN'), pg_temp.uid('U-DRV'),
+  extract(isodow from t.departure_at at time zone 'Asia/Beirut')::smallint, 'Elsewhere', 60
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'ok', 'a standing seat of the caller on another series does not stop this request');
+rollback to savepoint other_series_seat;
 
 -- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1.
-update public.ride_requests set scope = 'weekly' where id = 'a3100000-0000-4000-8000-000000000001';
+update public.ride_requests set scope = 'weekly', weekly_weekday = extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::smallint
+  where id = 'a3100000-0000-4000-8000-000000000001';
 
 -- The weekly request's own row keeps its scope (the call is kept in a savepoint, then rolled back).
 savepoint keep_weekly;
@@ -168,10 +186,12 @@ select is((select r.scope::text || ' ' || r.status::text from public.ride_reques
 rollback to savepoint keep_weekly;
 
 -- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1.
-update public.ride_requests set scope = 'weekly' where id = 'a3100000-0000-4000-8000-000000000001';
+update public.ride_requests set scope = 'weekly', weekly_weekday = extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::smallint
+  where id = 'a3100000-0000-4000-8000-000000000001';
 
 -- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1 by U-DRV.
-update public.ride_requests set scope = 'weekly' where id = 'a3100000-0000-4000-8000-000000000001';
+update public.ride_requests set scope = 'weekly', weekly_weekday = extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::smallint
+  where id = 'a3100000-0000-4000-8000-000000000001';
 create function pg_temp.acc(p_probe text default 'select null::jsonb') returns jsonb
 language sql as $$
   select pg_temp.accept('U-DRV', 'a3100000-0000-4000-8000-000000000001', 'a1500000-0000-4000-8000-000000000002', false, null, p_probe)
@@ -181,7 +201,7 @@ create temp table acc1 as select pg_temp.acc($p$
     'sb', (select jsonb_build_object('n', count(*), 'status', min(sb.status::text), 'driver', bool_and(sb.driver_id = pg_temp.uid('U-DRV')),
         'series', bool_and(sb.series_id = 'a2900000-0000-4000-8000-000000000001'),
         'weekday', bool_and(sb.weekday = extract(isodow from t.departure_at at time zone 'Asia/Beirut')),
-        'label', min(sb.pickup_label), 'offset', min(sb.pickup_offset_s), 'point', bool_and(sb.pickup_point is not null),
+        'label', min(sb.pickup_label), 'offset', min(sb.pickup_offset_s), 'point', bool_and(sb.pickup_point::extensions.geometry operator(extensions.~=) (select r.pickup_point::extensions.geometry from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-000000000001')),
         'from_request', bool_and(sb.created_from_request_id = 'a3100000-0000-4000-8000-000000000001'),
         'unfunded', min(sb.consecutive_unfunded))
       from public.series_bookings as sb, public.trips as t
@@ -200,12 +220,17 @@ select is((select v #>> '{probe,sb,offset}' from acc1), (select v #>> '{probe,bo
 select is((select v #> '{probe,linked}' from acc1), 'true'::jsonb, 'the seat is linked to the standing booking');
 select is((select v #>> '{probe,sb1}' from acc1), 'active', 'another passenger''s standing seat is untouched');
 
+-- The set-up differs where the mutant would copy the wrong pin from: the request's pickup is not the trip's home pin.
+select isnt((select r.pickup_point::extensions.geometry from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-000000000001'),
+  (select t.home_pin::extensions.geometry from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'),
+  'set-up: the request''s pickup is not the trip''s home pin');
 -- An occurrence request makes none.
-update public.ride_requests set scope = 'occurrence' where id = 'a3100000-0000-4000-8000-000000000001';
+update public.ride_requests set scope = 'occurrence', weekly_weekday = null where id = 'a3100000-0000-4000-8000-000000000001';
 select is((select pg_temp.acc($p$select jsonb_build_object('n', (select count(*) from public.series_bookings where passenger_id = pg_temp.uid('U-REQ')),
   'linked', (select b.series_booking_id from public.bookings as b where b.ride_request_id = 'a3100000-0000-4000-8000-000000000001'))$p$) #> '{probe}'),
   '{"n": 0, "linked": null}'::jsonb, 'an occurrence request makes no standing seat and links none');
-update public.ride_requests set scope = 'weekly' where id = 'a3100000-0000-4000-8000-000000000001';
+update public.ride_requests set scope = 'weekly', weekly_weekday = extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::smallint
+  where id = 'a3100000-0000-4000-8000-000000000001';
 
 -- A standing seat of the passenger on that weekday already: refused as a conflict, nothing written.
 savepoint twice;
@@ -233,6 +258,33 @@ savepoint trip_detached;
 update public.trips set detached = true where id = 'a2800000-0000-4000-8000-000000000001';
 select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'nor on a trip detached since');
 rollback to savepoint trip_detached;
+
+-- The occurrence moved to another day since the request: refused, never a seat on a day nobody asked for (round 2).
+savepoint moved_day;
+update public.ride_requests set weekly_weekday = (weekly_weekday % 7 + 1)::smallint where id = 'a3100000-0000-4000-8000-000000000001';
+select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'a weekly request whose occurrence is on another day than asked cannot be accepted');
+rollback to savepoint moved_day;
+select is((select r.weekly_weekday from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-000000000001')::int,
+  extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::int,
+  'the request keeps the weekday it asked for');
+-- The accept holds the series row FOR NO KEY UPDATE (not FOR UPDATE) when the standing seat is written (03 §1.8).
+savepoint lock_mode;
+create extension pgrowlocks with schema extensions;
+create temp table sb_lock_modes (modes text[]);
+grant all on sb_lock_modes to public;
+create function pg_temp.log_sb_lock() returns trigger language plpgsql security definer set search_path = '' as $f$
+begin
+  insert into pg_temp.sb_lock_modes
+  select l.modes from extensions.pgrowlocks('public.trip_series') as l
+    join public.trip_series as s on s.ctid = l.locked_row where s.id = 'a2900000-0000-4000-8000-000000000001';
+  return new;
+end;
+$f$;
+create trigger log_sb_lock before insert on public.series_bookings for each row execute function pg_temp.log_sb_lock();
+select pg_temp.accept('U-DRV', 'a3100000-0000-4000-8000-000000000001', 'a1500000-0000-4000-8000-000000000002', false, null, 'select null::jsonb', true);
+select ok((select modes @> array['For No Key Update'] and not modes && array['For Update'] from sb_lock_modes limit 1),
+  'the accept holds the series row FOR NO KEY UPDATE, not FOR UPDATE, when it writes the standing seat');
+rollback to savepoint lock_mode;
 
 -- 3. deletion_effects (03 §3.18, SB-4): standing seats end with the member.
 create function pg_temp.sbs(p_where text) returns text

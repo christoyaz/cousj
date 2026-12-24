@@ -11,6 +11,14 @@
 -- Each function is main's newest text (create_ride_request 20261221140000, accept_ride_request 20261221100000, deletion_effects
 -- 20261222650000, written when this was drafted) with the changes marked B37.
 
+-- The weekday a weekly request asked for (ISO 1..7, the Beirut date of the occurrence when it was made), so an accept after the
+-- driver moved the occurrence to another day cannot turn it into a standing seat on a day the passenger never asked for
+-- (round 2). Null for every other request. A derived day number, no new kind of data about a person.
+alter table public.ride_requests add column weekly_weekday smallint
+  constraint ride_requests_weekly_weekday_check check (weekly_weekday is null or (weekly_weekday between 1 and 7 and scope = 'weekly'));
+-- The table's select grant is per column (02 §6.4.3): the two members of the request read the weekday like the scope.
+grant select (weekly_weekday) on public.ride_requests to authenticated;
+
 -- SB-1: the standing seat that goes with a weekly request's first booking. The caller holds the series (FOR NO KEY UPDATE),
 -- the trip and the member locks. The weekday is the occurrence's Beirut date's; the pickup is the request's; the offset is the
 -- booking's (the accepted quote's). A series that is no longer active, a trip that left it, or a weekday outside the series'
@@ -32,7 +40,8 @@ begin
   select * into v_r from public.ride_requests as r where r.id = p_request;
   select * into v_s from public.trip_series as s where s.id = v_t.series_id;
   v_weekday := extract(isodow from v_t.departure_at at time zone 'Asia/Beirut')::smallint;
-  if v_t.series_id is null or v_t.detached or v_s.id is null or v_s.status <> 'active' or not (v_weekday = any (v_s.weekdays)) then
+  if v_t.series_id is null or v_t.detached or v_s.id is null or v_s.status <> 'active' or not (v_weekday = any (v_s.weekdays))
+     or v_r.weekly_weekday is distinct from v_weekday then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('field', 'series', 'state', coalesce(v_s.status::text, 'none'), 'allowed', array['active'])::text,
       hint = 'errors.invalid_state';
@@ -268,8 +277,9 @@ begin
   -- RQ-1: the pending request; the driver is told (03 §3.20: request.created, a push).
   begin
     insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, scope, pickup_point, pickup_label, note,
-      status, expires_at)
-    values ('request', v_trip.id, v_uid, v_trip.driver_id, p_scope::public.request_scope, v_pin, v_label, v_note, 'pending', v_expires)
+      status, expires_at, weekly_weekday)
+    values ('request', v_trip.id, v_uid, v_trip.driver_id, p_scope::public.request_scope, v_pin, v_label, v_note, 'pending', v_expires,
+      case when p_scope = 'weekly' then extract(isodow from v_trip.departure_at at time zone 'Asia/Beirut')::smallint end)
     returning id into v_id;
   exception
     when unique_violation then

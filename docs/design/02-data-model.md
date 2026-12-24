@@ -989,6 +989,7 @@ create policy passenger_requests_select on public.passenger_requests for select 
 | `detour_m`, `detour_s` | integer | yes | null | from the latest quote (shown to the driver) |
 | `pickup_eta_at`, `campus_eta_at` | timestamptz | yes | null | |
 | `breaks_promise` | boolean | no | false | |
+| `weekly_weekday` | smallint | yes | null | *(as built Thu 24 Dec 2026, B37 part 2, round 2)* ISO weekday 1..7 of the occurrence's Beirut date when a `weekly` request was made; set only with `scope = 'weekly'` (CHECK); the accept refuses a weekly request whose occurrence has since moved to another day |
 | `price_seen_minor` | bigint | yes | null | **X3**; never raised (section 03 §2) |
 | `booking_id` | uuid | yes | null | FK → `bookings(id)` (set null); unique; CHECK `status <> 'accepted' or booking_id is not null` |
 | `decided_at` | timestamptz | yes | null | |
