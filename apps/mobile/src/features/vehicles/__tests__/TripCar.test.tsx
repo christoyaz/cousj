@@ -19,7 +19,7 @@ describe('TripCar (M26)', () => {
   it('says the car and its plate to a passenger the server gives it to', async () => {
     answer({ car });
     await renderWithI18n(<TripCar tripId="t1" />);
-    expect(await screen.findByText('Grey Zephyrine Moulin · X424242')).toBeOnTheScreen();
+    expect(await screen.findByText('Grey Zephyrine Moulin · X 424242')).toBeOnTheScreen();
   });
 
   it('says the car without a plate before the seat is confirmed', async () => {

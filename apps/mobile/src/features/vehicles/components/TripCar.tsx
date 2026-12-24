@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
 import { AppText } from '../../../ui';
-import { carName } from '../car';
+import { carName, formatPlate } from '../car';
 import { COLOUR_KEYS } from '../keys';
 import { READ_TIMEOUT_MS } from '../useMyVehicles';
 
@@ -46,7 +46,7 @@ export function TripCar({ tripId }: { tripId: string }) {
       role="secondary"
       style={{ color: theme.colors.onSurfaceVariant, paddingHorizontal: tokens.layout.gutter }}
     >
-      {car.plate === null ? name : `${name} · ${car.plate}`}
+      {car.plate === null ? name : `${name} · ${formatPlate(car.plate)}`}
     </AppText>
   );
 }

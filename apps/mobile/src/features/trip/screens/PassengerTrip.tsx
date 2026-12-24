@@ -541,7 +541,8 @@ export function PassengerTrip({
         viewer={viewer}
         now={now}
         onDriverPress={() => setCard(true)}
-        car={<TripCar tripId={tripId} />}
+        // Read again when the seat changes: the plate is the server's to give or to hold back (X1-2).
+        car={<TripCar key={`${page?.relation ?? 'none'}:${shown.seat ?? ''}`} tripId={tripId} />}
         stops={shown.stops ?? undefined}
         onSheetHeight={setSheetHeight}
       />

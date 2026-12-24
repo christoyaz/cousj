@@ -92,6 +92,18 @@ jest.mock('../../chat', () => ({
   }),
 }));
 
+// The car line reads once when it is mounted; what it shows is TripCar's own test.
+const mockCarRead = jest.fn();
+function MockCarLine() {
+  useState(() => mockCarRead() as unknown);
+  return null;
+}
+jest.mock('../../vehicles', () => ({
+  get TripCar() {
+    return MockCarLine;
+  },
+}));
+
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const CAMPUS = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const REQUEST = '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c';
@@ -934,5 +946,23 @@ describe('PassengerTrip: the chats cannot be read', () => {
     await fireEvent.press(button);
     expect(mockChatsRetry).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('PassengerTrip (M26): the car line follows the seat (B57; X1-2)', () => {
+  it('reads the car again once the seat is confirmed, so its plate shows', async () => {
+    let show: (next: BookedTrip | RequesterTrip) => void = () => undefined;
+    function Harness() {
+      const [shown, set] = useState<BookedTrip | RequesterTrip>(page);
+      show = set;
+      return <PassengerTrip tripId={TRIP} page={shown} onChanged={jest.fn()} now={NOW} />;
+    }
+    mockCarRead.mockClear();
+    await renderWithI18n(<Harness />);
+    expect(mockCarRead).toHaveBeenCalledTimes(1);
+    await act(() => show(booked));
+    expect(mockCarRead).toHaveBeenCalledTimes(2);
+    await act(() => show(page));
+    expect(mockCarRead).toHaveBeenCalledTimes(3);
   });
 });
