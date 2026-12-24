@@ -1606,6 +1606,8 @@
   "trip.driver.passengers.full": "Passengers · Full",
   "trip.driver.passengers_one": "Passengers · {{count}} seat left",
   "trip.driver.passengers_other": "Passengers · {{count}} seats left",
+  "trip.driver.rider.dropoff": "Drop-off {{time}} · {{stop}}",
+  "trip.driver.rider.pickup": "Pickup {{time}} · {{stop}}",
   "trip.driver.seat.remove": "Remove {{name}}",
   "trip.driver.requests_one": "{{count}} request waiting",
   "trip.driver.requests_other": "{{count}} requests waiting",

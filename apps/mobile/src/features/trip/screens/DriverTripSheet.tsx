@@ -10,14 +10,19 @@
 // screen gives its action. Under the header, each confirmed passenger has a red "Remove {{name}}" row while the trip is
 // scheduled or boarding (B36, 03 §4.2 remove_passenger: 05 draws no such row, decisions log); it hands the booking
 // and the full name to `onRemovePassenger`.
+// Each rider of a seat is a PersonRow under the passengers' header (S0-110: the full name, the Verified mark only when true,
+// a button to the person card M35 through `onOpenRider`, plain text without it); the Remove row sits under its rider.
+// Under it, the pickup ("Pickup 07:41 · Stop one"; from a campus the drop-off, "Drop-off 17:52 · Stop two") when the trip
+// still has that stop with a planned time. The rows scroll when a full car, a request and the foot rows outgrow the
+// screen (05 §1.2: landscape stays usable).
 import type { ReactNode } from 'react';
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, ListRow, SectionHeader, StatusStrip } from '../../../ui';
+import { AppText, ListRow, PersonRow, SectionHeader, StatusStrip } from '../../../ui';
 import { tripDay } from '../trip-day';
 
 export interface DriverTripSheetProps {
@@ -36,6 +41,8 @@ export interface DriverTripSheetProps {
   onCancel?: () => void;
   /** The route's word about the page itself (05 §4.1 S-ERR), in the sheet's head. */
   notice?: ReactNode;
+  /** Opens the person card (M35) of one rider; without it the rider's name is plain text. */
+  onOpenRider?: (userId: string) => void;
   /** Opens M31's sheet for one passenger. */
   onRemovePassenger?: (seat: { bookingId: string; name: string }) => void;
 }
@@ -52,6 +59,7 @@ export function DriverTripSheet({
   onEdit,
   onCancel,
   notice,
+  onOpenRider,
   onRemovePassenger,
 }: DriverTripSheetProps) {
   const theme = useAppTheme();
@@ -89,7 +97,10 @@ export function DriverTripSheet({
         ? t('trip.state.completed')
         : null;
   return (
-    <View testID="trip.driver.sheet" style={{ backgroundColor: theme.colors.surface }}>
+    <ScrollView
+      testID="trip.driver.sheet"
+      style={{ backgroundColor: theme.colors.surface, flexGrow: 0 }}
+    >
       <View
         style={{
           paddingHorizontal: tokens.layout.gutter,
@@ -118,22 +129,55 @@ export function DriverTripSheet({
         }
         testID="trip.driver.passengers"
       />
-      {onRemovePassenger !== undefined && CANCELLABLE.has(trip.status)
-        ? trip.seats.map((seat) => {
-            if (seat.status !== 'confirmed' || seat.rider === null || seat.rider === undefined)
-              return null;
-            const name = `${seat.rider.firstName} ${seat.rider.lastName}`;
-            return (
+      {trip.seats.map((seat) => {
+        // Every seat the read model gives (it holds no cancelled booking) with the rider it names.
+        if (seat.rider === null || seat.rider === undefined) return null;
+        const rider = seat.rider;
+        const name = `${rider.firstName} ${rider.lastName}`;
+        // The rider's stop and its planned time: the pickup, or from a campus the drop-off (everyone boards at the campus, so the
+        // server stores a seat's stop on its drop-off there); a removed stop, or none yet, says nothing.
+        const stop = trip.stops.find((s) => s.seq === seat.pickupSeq);
+        const when =
+          stop === undefined || stop.etaAt === null ? null : formatTime(new Date(stop.etaAt));
+        let pickup: string | null = null;
+        if (stop !== undefined && when !== null) {
+          pickup =
+            stop.kind === 'dropoff'
+              ? t('trip.driver.rider.dropoff', { time: when, stop: stop.label })
+              : t('trip.driver.rider.pickup', { time: when, stop: stop.label });
+        }
+        return (
+          <View key={seat.bookingId}>
+            <PersonRow
+              name={name}
+              verified={rider.verified}
+              onPress={onOpenRider === undefined ? undefined : () => onOpenRider(rider.id)}
+              testID={`trip.driver.rider.${seat.bookingId}`}
+            />
+            {pickup === null ? null : (
+              <AppText
+                role="secondary"
+                style={{
+                  color: theme.colors.onSurfaceVariant,
+                  paddingHorizontal: tokens.layout.gutter,
+                }}
+              >
+                {pickup}
+              </AppText>
+            )}
+            {onRemovePassenger !== undefined &&
+            seat.status === 'confirmed' &&
+            CANCELLABLE.has(trip.status) ? (
               <ListRow
-                key={seat.bookingId}
                 title={t('trip.driver.seat.remove', { name })}
                 destructive
                 onPress={() => onRemovePassenger({ bookingId: seat.bookingId, name })}
                 testID={`trip.driver.seat.${seat.bookingId}`}
               />
-            );
-          })
-        : null}
+            ) : null}
+          </View>
+        );
+      })}
       {onFindPassengers !== undefined && trip.status === 'scheduled' && trip.seatsLeft > 0 ? (
         <ListRow
           title={t('trip.driver.findPassengers')}
@@ -162,6 +206,6 @@ export function DriverTripSheet({
           testID="trip.driver.cancel"
         />
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
