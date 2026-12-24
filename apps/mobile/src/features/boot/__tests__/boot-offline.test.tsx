@@ -14,6 +14,13 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 jest.mock('../../../lib/buildInfo', () => ({ getBuildInfo: () => ({ version: '1.0.0' }) }));
 
+/** GoTrue's refusal of a refresh token it does not know. */
+const REFUSED = JSON.stringify({
+  code: 400,
+  error_code: 'refresh_token_not_found',
+  msg: 'fixture',
+});
+
 let seen: (BootState | null)[] = [];
 function Probe() {
   seen.push(useBoot().state);
@@ -47,12 +54,20 @@ async function coldStartOffline(expiresIn: number) {
     driver_attested: false,
     checked_at: '2026-12-20T10:00:00.000Z',
   });
+  let network = false;
   const client = createSupabase(
     {
       supabaseUrl: 'http://api.127.0.0.1.sslip.io:54321',
       supabasePublishableKey: 'sb_publishable_0000000000000000',
     },
-    { storage, fetch: watchFetch(() => Promise.reject(new TypeError('Network request failed'))) },
+    {
+      storage,
+      fetch: watchFetch(() =>
+        network
+          ? Promise.resolve(new Response(REFUSED, { status: 400 }))
+          : Promise.reject(new TypeError('Network request failed')),
+      ),
+    },
   );
   const watch = startConnectionWatch({
     probe: () => Promise.resolve(false),
@@ -72,6 +87,9 @@ async function coldStartOffline(expiresIn: number) {
   resetConnection();
   // Nothing was lost: the session and the cache are both still there.
   expect([kept.has(SESSION_STORAGE_KEY), map.has('account_state_cache')]).toEqual([true, true]);
+  // The server answers again, so auth-js ends its retries here and not after the test.
+  network = true;
+  await client.auth.getSession();
   return first;
 }
 

@@ -123,9 +123,9 @@ beforeEach(() => {
   };
 });
 let dropAfterLast = false;
-afterEach(() => {
+afterEach(async () => {
   dropAfterLast = false;
-  setConnection({ offline: false });
+  await act(() => setConnection({ offline: false }));
 });
 
 const press = async (role: 'checkbox' | 'button', name: string) => {

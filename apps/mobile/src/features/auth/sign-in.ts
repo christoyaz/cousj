@@ -136,9 +136,25 @@ export function completeCallback(auth: Auth, url: unknown): Promise<SignInResult
   const { code } = callback;
   const existing = running.get(code);
   if (existing !== undefined) return existing;
-  const attempt = exchangeOnce(auth, code).finally(() => running.delete(code));
+  const attempt = exchangeWithinLimit(auth, code).finally(() => running.delete(code));
   running.set(code, attempt);
   return attempt;
+}
+
+/** 05 §9.1's fetch timeout. auth-js takes no signal, so a late answer still signs in, through SIGNED_IN. */
+const EXCHANGE_TIMEOUT_MS = 15_000;
+
+/** The exchange, or `timeout` when it has not answered in time: the page is never busy for good. */
+async function exchangeWithinLimit(auth: Auth, code: string): Promise<SignInResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<SignInResult>((resolve) => {
+    timer = setTimeout(() => resolve(failed('timeout')), EXCHANGE_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([exchangeOnce(auth, code), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function exchangeOnce(auth: Auth, code: string): Promise<SignInResult> {

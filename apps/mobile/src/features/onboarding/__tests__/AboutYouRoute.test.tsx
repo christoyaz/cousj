@@ -127,7 +127,9 @@ beforeEach(() => {
 });
 
 describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
-  afterEach(() => setConnection({ offline: false }));
+  afterEach(async () => {
+    await act(() => setConnection({ offline: false }));
+  });
 
   it('a member with neither: shows both lists with nothing chosen and Continue grey', async () => {
     await renderWithI18n(<AboutYouRoute />);

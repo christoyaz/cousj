@@ -245,9 +245,9 @@ describe('WelcomeRoute: M02 wired to the sign-in (05 §6.1)', () => {
 
   describe('offline', () => {
     beforeEach(() => jest.useFakeTimers());
-    afterEach(() => {
+    afterEach(async () => {
       jest.useRealTimers();
-      setConnection({ offline: false });
+      await act(() => setConnection({ offline: false }));
     });
 
     it('no network on Sign in: the offline strip and the greyed button, enabled again 10 s later', async () => {
@@ -284,31 +284,6 @@ describe('WelcomeRoute: M02 wired to the sign-in (05 §6.1)', () => {
       expect(screen.getByText(/contact help with code M02/)).toBeOnTheScreen();
     });
 
-    it('the gate found no network (no provider): the page asks the gate again every 10 s and on return to the front', async () => {
-      mockBoot = signedOut({ provider: null, offline: true });
-      let change: ((status: AppStateStatus) => void) | undefined;
-      const listen = jest
-        .spyOn(AppState, 'addEventListener')
-        .mockImplementation((_type, handler) => {
-          change = handler;
-          return { remove: jest.fn() };
-        });
-      await renderWithI18n(<WelcomeRoute />);
-      expect(screen.getByText("You're offline.")).toBeOnTheScreen();
-      expect(button()).toBeDisabled();
-      await act(async () => {
-        jest.advanceTimersByTime(10_000);
-        await Promise.resolve();
-      });
-      expect(mockRetry).toHaveBeenCalledTimes(1);
-      await act(async () => {
-        change?.('active');
-        await Promise.resolve();
-      });
-      expect(mockRetry).toHaveBeenCalledTimes(2);
-      listen.mockRestore();
-    });
-
     it('the app learns it is offline while the page is up: the strip, the greyed button and the reason', async () => {
       await renderWithI18n(<WelcomeRoute />);
       expect(button()).toBeEnabled();
@@ -340,6 +315,31 @@ describe('WelcomeRoute: M02 wired to the sign-in (05 §6.1)', () => {
         await jest.advanceTimersByTimeAsync(10_000);
       });
       expect(button()).toBeEnabled();
+    });
+
+    it('the gate found no network (no provider): the page asks the gate again every 10 s and on return to the front', async () => {
+      mockBoot = signedOut({ provider: null, offline: true });
+      let change: ((status: AppStateStatus) => void) | undefined;
+      const listen = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockImplementation((_type, handler) => {
+          change = handler;
+          return { remove: jest.fn() };
+        });
+      await renderWithI18n(<WelcomeRoute />);
+      expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+      expect(button()).toBeDisabled();
+      await act(async () => {
+        jest.advanceTimersByTime(10_000);
+        await Promise.resolve();
+      });
+      expect(mockRetry).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        change?.('active');
+        await Promise.resolve();
+      });
+      expect(mockRetry).toHaveBeenCalledTimes(2);
+      listen.mockRestore();
     });
   });
 });
