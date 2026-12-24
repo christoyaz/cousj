@@ -355,7 +355,7 @@ A new occurrence appears **as soon as its departure is within 7 days** (APP-CONC
 
 **Materialisation algorithm** (`private.job_materialise_series(p_now)`, hourly, plus inline at SE-1 and SE-3):
 
-*As built (Thu 24 Dec 2026, issue #785): `materialise_series` locks the series row `FOR NO KEY UPDATE`, so a driver's cancel, which takes `FOR KEY SHARE` on the series, never waits on a run.*
+*As built (Thu 24 Dec 2026, issue #785): `materialise_series` itself locks the series row `FOR NO KEY UPDATE`, so its own lock never blocks a driver's cancel (`FOR KEY SHARE`). The hourly job's cursor still takes `FOR UPDATE` until its own change lands.*
 ```sql
 for s in select * from public.trip_series
           where status = 'active'

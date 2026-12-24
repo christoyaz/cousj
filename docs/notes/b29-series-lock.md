@@ -7,8 +7,8 @@ The hourly job's own series lock is the other half, in step/b29-materialise-erro
 
 ### Fixed
 
-- B29: a driver who cancels a weekly trip while the calendar refills the series no longer gets an error from a
-  database deadlock.
+- B29: filling one weekly series no longer blocks a driver's cancel with a database deadlock (the hourly job's
+  own lock follows).
 
 ## AI-USAGE
 
@@ -18,6 +18,6 @@ The hourly job's own series lock is the other half, in step/b29-materialise-erro
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                                                |     |
-| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| Thu 24 Dec 2026 | B29 | Decided by Claude (technical). `materialise_series` locks its series FOR NO KEY UPDATE, not FOR UPDATE, so a driver's cancel (which needs KEY SHARE on the series) does not wait on it; runs and series edits still do. |     |
+| Date            | Id  | Decision                                                                                                                                                                                                                                          |     |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Thu 24 Dec 2026 | B29 | Decided by Claude (technical). `materialise_series` locks its series FOR NO KEY UPDATE, not FOR UPDATE, so a driver's cancel (which needs KEY SHARE on the series) does not wait on it; runs and series edits still do. The job's cursor follows. |     |
