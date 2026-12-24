@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 80.
+Functions: 81.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -52,6 +52,7 @@ Functions: 80.
 | `get_passenger_request` | U-PIN | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_person_card` | U-DRV, U-REQ, U-ACC, U-CXL | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_member: `not_found` | — |
 | `get_pickup_code` | U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | seat_not_confirmed_or_boarded: `invalid_state`; used_or_locked: `ok` | — |
+| `get_privacy_summary` | members | `42501`: anon, svc | `42501` | — | — |
 | `get_public_config` | anon, members | `42501`: svc | `42501` | — | — |
 | `get_ride_request` | U-DRV, U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_request: `not_found`; a_block_between_the_two: `not_found` | — |
 | `get_trip` | U-DRV, U-ACC, U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_trip: `not_found`; a_block_between_the_requester_and_the_driver: `not_found`; a_block_between_the_passenger_and_the_driver: `not_found`; a_cancelled_seat: `not_found`; the_drivers_seat_names_its_rider: `person_fields_only`; a_block_or_a_barred_rider_on_a_seat: `rider_null`; a_one_off_detached_or_inactive_series: `series_weekdays_null`; the_trips_own_active_series: `series_weekdays_only` | — |

@@ -62,10 +62,11 @@ describe('WhatWeKeepScreen (M58, the list)', () => {
   });
 
   it('shows no time until the server has sent them, and offers to try again when it cannot', async () => {
-    const { rerender } = await renderWithI18n(screenOf({ status: 'loading' }));
+    const loading = await renderWithI18n(screenOf({ status: 'loading' }));
     expect(screen.queryByText('Your profile')).not.toBeOnTheScreen();
+    await loading.unmount();
     const onRetry = jest.fn();
-    await rerender(screenOf({ status: 'error', text: 'No connection.' }, jest.fn(), onRetry));
+    await renderWithI18n(screenOf({ status: 'error', text: 'No connection.' }, jest.fn(), onRetry));
     expect(screen.getByText('No connection.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);

@@ -39,6 +39,8 @@ function mockAnswer(name: string): Answer {
       );
     case 'list_my_consents':
       return ok([]);
+    case 'get_privacy_summary':
+      return ok({ trips_months: 12, chats_read_only_hours: 168, chats_delete_days: 30 });
     default:
       throw new Error(`unexpected ${name}`);
   }
