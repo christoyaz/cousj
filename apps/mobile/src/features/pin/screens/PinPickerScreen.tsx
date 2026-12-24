@@ -35,6 +35,8 @@ import { AppText } from '../../../ui/AppText';
 import { ListRow } from '../../../ui/ListRow';
 import { MapControls } from '../../../ui/MapControls';
 import { PermissionState } from '../../../ui/PermissionState';
+import { useScreenReader } from '../../../lib/useScreenReader';
+import { MapUnavailable } from '../../../ui/MapUnavailable';
 import { StatusStrip } from '../../../ui/StatusStrip';
 import { hiddenFromAccessibility } from '../../../ui/state';
 
@@ -230,21 +232,38 @@ export function PinPickerScreen({
   confirming = false,
   onConfirm,
   onBack,
-  sheetOpensAt = 0,
+  sheetOpensAt: asked = 0,
 }: PinPickerScreenProps) {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const map = useRef<CousjMapHandle>(null);
+  // 05 M17: at full with a screen reader on, and when the map cannot load ("Map unavailable", the lists still usable).
+  const screenReader = useScreenReader();
+  const [mapFailed, setMapFailed] = useState(false);
+  const sheetOpensAt: SheetIndex = screenReader || mapFailed ? 2 : asked;
   const [sheetIndex, setSheetIndex] = useState<SheetIndex>(sheetOpensAt);
+  const [openedAt, setOpenedAt] = useState(sheetOpensAt);
+  if (openedAt !== sheetOpensAt) {
+    setOpenedAt(sheetOpensAt);
+    setSheetIndex(sheetOpensAt);
+  }
   const [sheetHeight, setSheetHeight] = useState(FIRST_SHEET);
   const driver = isDriverPoint(purpose);
 
-  // Use my location: centre on the point the route found, each time it gives a new one.
+  // Use my location: centre on the point the route found, each time it gives a new one. With no map no camera moves
+  // and nothing comes to rest, so the point is set directly; a map already moved away from it keeps its own place.
   const focusSeq = focus?.seq;
+  const restedSince = useRef(false);
   useEffect(() => {
+    restedSince.current = false;
     if (focus !== undefined) map.current?.easeTo({ lat: focus.lat, lng: focus.lng });
   }, [focusSeq]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (mapFailed && focus !== undefined && !restedSince.current) {
+      onCenterChange?.({ lat: focus.lat, lng: focus.lng });
+    }
+  }, [focusSeq, mapFailed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hint = driver ? tk('pin.departure_hint') : tk('pin.search_pickup_hint');
   const minutes =
@@ -279,9 +298,14 @@ export function PinPickerScreen({
         onLocationGranted={onLocationGranted}
         attributionBottom={sheetHeight + ABOVE_SHEET}
         onPress={(point) => map.current?.easeTo(point)}
-        onMoveEnd={onCenterChange}
+        onMoveEnd={(at) => {
+          restedSince.current = true;
+          onCenterChange?.(at);
+        }}
+        onLoadState={(state) => setMapFailed(state === 'failed')}
+        cover={mapFailed ? <MapUnavailable bottomInset={sheetHeight} /> : null}
       />
-      <PinPlacer driver={driver} />
+      {mapFailed ? null : <PinPlacer driver={driver} />}
       <View
         style={{
           position: 'absolute',
@@ -308,12 +332,13 @@ export function PinPickerScreen({
         pointerEvents="box-none"
       >
         <MapControls
-          hidden={sheetIndex === 2}
+          hidden={mapFailed || sheetIndex === 2}
           onZoomIn={() => map.current?.zoomBy(1)}
           onZoomOut={() => map.current?.zoomBy(-1)}
         />
       </View>
       <AppBottomSheet
+        key={sheetOpensAt}
         initialIndex={sheetOpensAt}
         onIndexChange={(index, height) => {
           setSheetIndex(index);
@@ -412,7 +437,11 @@ export function PinPickerScreen({
             variant="secondary"
             onPress={() => {
               const locate = () =>
-                void map.current?.locate().then((outcome) => onLocated?.(outcome));
+                void map.current?.locate().then((outcome) => {
+                  // With no map no camera moves to the position: the point is set directly, as for a row.
+                  if (mapFailed && outcome.kind === 'found') onCenterChange?.(outcome.point);
+                  onLocated?.(outcome);
+                });
               const allowed = onUseMyLocation();
               if (allowed instanceof Promise) void allowed.then((yes) => yes && locate());
               else if (allowed !== false) locate();
