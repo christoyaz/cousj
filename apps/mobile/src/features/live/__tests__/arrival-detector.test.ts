@@ -258,6 +258,7 @@ describe('createArrivalDetector (04 §6.1)', () => {
 describe('the detector’s report as the server receives it', () => {
   it('carries every piece of evidence a replacing geofence needs', async () => {
     const event = run([fix(100, 0), fix(105, 62)]).events[0];
+    if (event === undefined) throw new Error('the detector gave no event');
     const sent: unknown[] = [];
     const client = {
       rpc: (_name: string, args: unknown) => {
@@ -266,12 +267,12 @@ describe('the detector’s report as the server receives it', () => {
       },
     };
     await reportGeofenceArrival(
-      client as never,
+      client,
       {
         tripId: '11111111-1111-4111-8111-111111111111',
         clientEventId: '22222222-2222-4222-8222-222222222222',
-        clientTs: new Date(event!.confirmedAtMs).toISOString(),
-        evidence: event!.evidence,
+        clientTs: new Date(event.confirmedAtMs).toISOString(),
+        evidence: event.evidence,
       },
       new AbortController().signal,
     );
