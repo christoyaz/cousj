@@ -108,7 +108,7 @@ select is(pg_temp.refusal(format('select svc.delete_account(%L, now() + interval
   'PT409:invalid_state:trip_in_progress', 'and the service refuses it');
 select pg_temp.flip($q$ update public.trips set status = 'completed', started_at = now(), arrived_at = now(), completed_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
 select is(private.deletion_ready((select drv from facts), now()), false, 'one with an open dispute is not ready before the tenth day');
-select is(pg_temp.refusal(format('select svc.delete_account(%L, now())', (select drv from facts))), 'PT409:invalid_state:blockers',
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now() + interval ''8 days'')', (select drv from facts))), 'PT409:invalid_state:blockers',
   'the service refuses it, for the dispute');
 select is(private.deletion_ready((select drv from facts),
     (select pp.deletion_requested_at from public.profile_private as pp where pp.user_id = (select drv from facts)) + interval '10 days'),
@@ -137,7 +137,7 @@ insert into auth.audit_log_entries (id, payload, ip_address)
 select 'f0000000-0000-4000-8000-0000000000a3', json_build_object('actor_id', gen_random_uuid()::text, 'action', 'user_deleted', 'traits', json_build_object('user_id', inv::text)), '203.0.113.9' from facts;
 insert into auth.audit_log_entries (id, payload, ip_address)
 values ('f0000000-0000-4000-8000-0000000000a4', '{"actor_id": "b4300000-0000-4000-8000-0000000000aa", "actor_username": "nobody@net.demo.usj.test", "action": "login"}', '203.0.113.10');
-create temp table done_inv as select svc.delete_account((select inv from facts), now()) as answer;
+create temp table done_inv as select svc.delete_account((select inv from facts), now() + interval '7 days') as answer;
 grant select on done_inv to public;
 select is((select count(*) from public.profiles as p where p.id = (select inv from facts)), 0::bigint, 'the profile is gone');
 select is((select count(*) from public.profile_private as p where p.user_id = (select inv from facts)), 0::bigint, 'and its private part');
