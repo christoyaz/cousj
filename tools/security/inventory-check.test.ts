@@ -184,3 +184,11 @@ describe('inventoryFindings (T-INV-01)', () => {
     expect(inventoryFindings(own, committed)).toEqual([]);
   });
 });
+
+describe('INVENTORY_CATALOG_SQL', () => {
+  it("lists the sign-in service's log, which holds e-mails and client addresses (01 §14.1)", () => {
+    expect(INVENTORY_CATALOG_SQL).toContain(
+      "(n.nspname = 'auth' and c.relname = 'audit_log_entries')",
+    );
+  });
+});

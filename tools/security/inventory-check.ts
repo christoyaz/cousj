@@ -1,6 +1,6 @@
 // The inventory check, T-INV-01 (design 02 §11, DM-14; 08 P1.5, BR-04.1; 09 §2.3, §4; B11c): every column of
 // every table in a schema we own has one docs/data-inventory.yaml entry, and every entry names a column that
-// exists. It also applies 02 §11's two rules (a P, L, S or F column names its retention job; a column that
+// exists. The one table of another owner it covers is GoTrue's auth.audit_log_entries (01 §14.1). It also applies 02 §11's two rules (a P, L, S or F column names its retention job; a column that
 // `authenticated` may select is not marked visible to the system only) and checks each entry's shape. Runs on
 // the local database after `supabase db reset`. The launcher is security/inventory-check.ts.
 export const INVENTORY_FILE = 'docs/data-inventory.yaml';
@@ -19,7 +19,9 @@ select pg_catalog.json_build_object('columns', coalesce((
   from pg_catalog.pg_class as c
   join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
   join pg_catalog.pg_attribute as a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-  where n.nspname in ('public', 'private', 'svc', 'wallet') and c.relkind in ('r', 'p')
+  where (n.nspname in ('public', 'private', 'svc', 'wallet')
+      or (n.nspname = 'auth' and c.relname = 'audit_log_entries'))
+    and c.relkind in ('r', 'p')
     and not exists (select 1 from pg_catalog.pg_depend as d
       where d.classid = 'pg_catalog.pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')), '[]'))
 `;

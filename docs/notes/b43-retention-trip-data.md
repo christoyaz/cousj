@@ -1,0 +1,23 @@
+# b43-retention-trip-data
+
+The nightly job deletes old places, requests and trip-day records (B43 part 7d).
+
+## CHANGELOG
+
+### Added
+
+- B43: exact places are removed 30 days after a trip, saved route calculations after a day, ride requests that came
+  to nothing and trip-day records after 30 days.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                        |
+| --------------- | ---- | ------------------------------------------------------------------------------------ |
+| Wed 23 Dec 2026 | B43  | Cloud thread (Claude Sonnet): the location, request and trip-event steps of the job. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                             |     |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| Wed 23 Dec 2026 | B43 | Decided by Claude: a ride request is dated from `decided_at`, else `expires_at`; trip events wait while a trip is boarding or in progress; a passenger request waits while a pending invite names it.                                |     |
+| Wed 23 Dec 2026 | B43 | Decided by Claude: a trip still `arrived` loses its stop and pickup points and route at 30 days and keeps the driver's pin until it completes. Owed low: `export_data` writes `[null, null]`, not `null`, for a removed start point. |     |
