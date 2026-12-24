@@ -493,3 +493,99 @@ describe('CampusDetailPage', () => {
     expect(screen.queryByRole('tab')).toBeNull();
   });
 });
+
+describe('CampusDetailPage, a creation whose answer is lost', () => {
+  const created = '00000000-0000-4000-8000-0000000000c9';
+  const lost: Answer = {
+    data: null,
+    error: { code: '', message: 'TypeError: Failed to fetch', details: null, hint: null },
+    status: 0,
+  };
+
+  async function create({ down = 0 } = {}) {
+    const stored: unknown[] = [];
+    let failing = 0;
+    const { client, calls } = fakeClient(
+      asStaff(['admin'], (call) => {
+        if (call.name === 'admin_list_campuses') return failing-- > 0 ? lost : ok([...stored]);
+        const sent = (call.args as { p_campus: Record<string, unknown> }).p_campus;
+        const plain = { aliases: [], geofence: null, geofence_kind: 'fallback', active: false };
+        stored.push({ ...row, ...plain, ...sent, id: created });
+        failing = down;
+        return lost;
+      }),
+    );
+    const router = renderPage(
+      client,
+      [{ path: '/campuses/:id', element: <CampusDetailPage /> }],
+      '/campuses/new',
+    );
+    await type('Code', 'NEW');
+    await type('Name', 'A new campus');
+    await type('Short name', 'New');
+    await type('Address', 'Somewhere');
+    await type('Latitude', '33.8');
+    await type('Longitude', '35.5');
+    await press('Create campus');
+    await confirm('Save campus');
+    const writes = () => calls.filter((call) => call.name === 'admin_upsert_campus');
+    const reads = () => calls.filter((call) => call.name === 'admin_list_campuses');
+    return { router, writes, reads };
+  }
+
+  it('finds the campus that was created, and opens it', async () => {
+    const { router, writes } = await create();
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/campuses/${created}`));
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('looks for it before sending it again, when the list could not be read', async () => {
+    const { router, writes, reads } = await create({ down: 1 });
+    await waitFor(() => expect(reads().length).toBeGreaterThanOrEqual(2));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Save campus' }).hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    await confirm('Save campus');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/campuses/${created}`));
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('never calls changed fields saved: it says the campus is there', async () => {
+    const { router, writes, reads } = await create({ down: 1 });
+    await waitFor(() => expect(reads().length).toBeGreaterThanOrEqual(2));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Save campus' }).hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await type('Address', 'Elsewhere');
+    await press('Create campus');
+    await confirm('Save campus');
+    expect(await screen.findByText(/Your earlier save went through/)).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/campuses/new');
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('never calls a corrected code saved', async () => {
+    const { writes, reads } = await create({ down: 1 });
+    await waitFor(() => expect(reads().length).toBeGreaterThanOrEqual(2));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Save campus' }).hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await type('Code', 'OTHER');
+    await press('Create campus');
+    await confirm('Save campus');
+    expect(await screen.findByText(/Your earlier save went through/)).toBeTruthy();
+    expect(screen.queryByText('The campus was saved.')).toBeNull();
+    expect(writes()).toHaveLength(1);
+  });
+});

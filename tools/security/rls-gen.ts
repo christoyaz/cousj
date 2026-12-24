@@ -29,11 +29,15 @@ const ROLES = ['anon', 'authenticated', 'service_role'];
 
 const literal = (text: string): string => `'${text.replace(/'/g, "''")}'`;
 
-function wrap(lines: string[], covers: string[] = []): string {
+function wrap(
+  lines: string[],
+  covers: string[] = [],
+  plan = `select plan(${String(lines.length)});`,
+): string {
   const head = covers.map((name) => `-- covers: ${name}\n`).join('');
   return (
     `${GENERATED_HEADER}${head}begin;\n\\set cousj_fixtures true\n\\ir ../fixtures/personas.sql\n` +
-    `select plan(${String(lines.length)});\n\n${lines.join('\n')}\n\nselect * from finish();\nrollback;\n`
+    `${plan}\n\n${lines.join('\n')}\n\nselect * from finish();\nrollback;\n`
   );
 }
 
@@ -189,10 +193,12 @@ function rpcLines(name: string, row: RpcRow, personas: MatrixPersona[]): string[
   return lines;
 }
 
+// One row per checked right, and a plan counted from the rows: a written-out count would clash whenever two
+// branches add helpers.
 function privateLines(rpc: RpcMatrix): string[] {
   const lines: string[] = [];
   const may = (role: string, fn: string, yes: boolean): string =>
-    `select ok(${yes ? '' : 'not '}has_function_privilege('${role}', ${literal(fn)}, 'execute'), '${role} may ${yes ? '' : 'not '}execute ${fn}');`;
+    `insert into expected_execute (role, fn, allowed) values ('${role}', ${literal(fn)}, ${String(yes)});`;
   for (const fn of rpc.private?.owner_only ?? []) {
     for (const role of ROLES) lines.push(may(role, fn, false));
   }
@@ -208,6 +214,20 @@ function privateLines(rpc: RpcMatrix): string[] {
     for (const role of ROLES) lines.push(may(role, fn, false));
   }
   return lines;
+}
+
+// The plan comes after the rows, since it counts them.
+function privateFile(rows: string[]): string {
+  return wrap(
+    [
+      ...rows,
+      '',
+      'select plan((select count(*)::int from expected_execute));',
+      "select ok(has_function_privilege(role, fn, 'execute') = allowed, role || case when allowed then ' may ' else ' may not ' end || 'execute ' || fn) from expected_execute order by n;",
+    ],
+    [],
+    'create temporary table expected_execute (n int generated always as identity, role text not null, fn text not null, allowed boolean not null) on commit drop;',
+  );
 }
 
 export function generate(
@@ -229,7 +249,7 @@ export function generate(
       wrap(rpcLines(name, row, personas), [qualified(name)]), // pass 2, F5: svc.x covers svc.x
     );
   }
-  files.set('supabase/tests/rpc/private-helpers.test.sql', wrap(privateLines(rpc)));
+  files.set('supabase/tests/rpc/private-helpers.test.sql', privateFile(privateLines(rpc)));
   return files;
 }
 

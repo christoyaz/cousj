@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BADGE_PERMISSIONS, introspect } from './cleartext-guard.ts';
+import { IOS_DATA_TYPES } from './ios-data-types.ts';
 import { cmdArgs } from './lib/windows.ts';
 import {
   androidProblems,
@@ -428,7 +429,7 @@ describe('the app as it stands (expo prebuild, staging and production)', () => {
 });
 
 describe('the iOS declarations in app.config.ts (05 §18.2; research 13; ADR 0006)', () => {
-  it('declares the Required Reason APIs of the linked packages, no tracking, and the device id push collects', () => {
+  it('declares the Required Reason APIs of the linked packages, no tracking, and the collected data types', () => {
     const config = introspect('production') as {
       ios?: {
         privacyManifests?: {
@@ -444,16 +445,16 @@ describe('the iOS declarations in app.config.ts (05 §18.2; research 13; ADR 000
     };
     const manifest = config.ios?.privacyManifests;
     expect(manifest?.NSPrivacyTracking).toBe(false);
-    // ADR 0006: each data type joins with the feature that collects it; the push token is the DeviceID (B25),
-    // linked to the member for sending them their notifications, never tracking.
-    expect(manifest?.NSPrivacyCollectedDataTypes).toEqual([
-      {
-        NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeDeviceID',
+    // ADR 0006: the types of ios-data-types.ts (ios-data-types.test.ts ties them to the data inventory), each
+    // linked to the member for making the app work, never tracking; the push token is the DeviceID (B25).
+    expect(manifest?.NSPrivacyCollectedDataTypes).toEqual(
+      Object.keys(IOS_DATA_TYPES).map((type) => ({
+        NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
         NSPrivacyCollectedDataTypeLinked: true,
         NSPrivacyCollectedDataTypeTracking: false,
         NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
-      },
-    ]);
+      })),
+    );
     expect(
       Object.fromEntries(
         (manifest?.NSPrivacyAccessedAPITypes ?? []).map((entry) => [

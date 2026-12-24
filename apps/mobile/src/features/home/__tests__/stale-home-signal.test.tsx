@@ -25,6 +25,10 @@ jest.mock('../../profile', () => ({
   useMyProfile: () => ({ state: { kind: 'loading' }, retry: jest.fn() }),
   useFaculties: () => ({ query: { status: 'loading' }, retry: jest.fn() }),
 }));
+// The boot gate (about-you-required.test.ts, AboutYouRoute.test.tsx): the member is in the app.
+jest.mock('../../boot', () => ({
+  useBoot: () => ({ state: { kind: 'active', offline: false }, retry: jest.fn() }),
+}));
 jest.mock('../../campuses', () => ({ useCampusPoints: () => ({ status: 'loading' }) }));
 jest.mock('../home-focus', () => ({
   useHomeFocus: () => ({ status: 'ready', focus: null, position: false }),
