@@ -23,6 +23,11 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
     expect(errorText({ code }, REF)).toEqual({ key, params: {} });
   });
 
+  it('says a weekly request can no longer be accepted when its weekly trip is gone (B37)', () => {
+    const ended = { code: 'invalid_state' as const, params: { field: 'series' } };
+    expect(errorText(ended, 'M29').key).toBe('errors.invalid_state.weekly_gone');
+  });
+
   it('says the pending-request cap in its own words, not "try again in a minute" (05 §4.4)', () => {
     const params = { limit: 'request.max_pending_per_passenger', max: 5 };
     expect(errorText({ code: 'rate_limited', params }, REF)).toEqual({
@@ -119,6 +124,7 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
       errorText({ code: 'edge_blocked', params: { supportId: '1234567890' } }, REF).key,
       errorText({ code: 'unknown', params: {} }, REF).key,
       errorText({ code: 'invalid_input', params: { rule: 'community_rules' } }, REF).key,
+      errorText({ code: 'invalid_state', params: { field: 'series' } }, REF).key,
       errorText({ code: 'invalid_state', params: { reason: 'read_only' } }, REF).key,
       errorText(
         { code: 'rate_limited', params: { limit: 'request.max_pending_per_passenger' } },
