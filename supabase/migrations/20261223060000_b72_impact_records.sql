@@ -244,6 +244,7 @@ begin
   return v_rows;
 end;
 $$;
+revoke all on function private.job_complete_trips(timestamptz) from public, anon, authenticated, service_role;
 
 -- 08 §20.10: the export holds the new answer and figures (the latest definition, 20261222630000, plus those two).
 create or replace function private.export_data(p_uid uuid) returns jsonb

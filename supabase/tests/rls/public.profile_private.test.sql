@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(112);
+select plan(128);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.profile_private'::regclass), 'RLS is enabled on public.profile_private');
 select tests.check_select('anon', 'public.profile_private', 'true', false, 'anon reads no row of public.profile_private');
@@ -68,6 +68,22 @@ select matches(tests.call_as('U-BAN', $$select badge_source from public.profile_
 select matches(tests.call_as('MOD', $$select badge_source from public.profile_private where false$$), '^42501:', 'MOD may not select public.profile_private.badge_source');
 select matches(tests.call_as('ADM', $$select badge_source from public.profile_private where false$$), '^42501:', 'ADM may not select public.profile_private.badge_source');
 select matches(tests.call_as('svc', $$select badge_source from public.profile_private where false$$), '^42501:', 'svc may not select public.profile_private.badge_source');
+select matches(tests.call_as('anon', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'anon may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-DRV', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-DRV may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-ACC', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-ACC may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-REQ', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-REQ may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-INV', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-INV may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-PIN', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-PIN may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-UNR', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-UNR may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-BLK', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-BLK may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-SUS', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-SUS may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-PAST', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-PAST may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-CXL', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-CXL may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-NEW', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-NEW may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('U-BAN', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-BAN may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('MOD', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'MOD may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('ADM', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'ADM may not select public.profile_private.commute_counterfactual');
+select matches(tests.call_as('svc', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'svc may not select public.profile_private.commute_counterfactual');
 select ok(tests.no_write_privilege('public.profile_private'), 'anon, authenticated and service_role hold no write privilege on public.profile_private, truncate and column grants included (02 DM-1)');
 select matches(tests.call_as('anon', tests.write_sql('insert', 'public.profile_private')), '^42501:', 'anon may not insert on public.profile_private');
 select matches(tests.call_as('U-DRV', tests.write_sql('insert', 'public.profile_private')), '^42501:', 'U-DRV may not insert on public.profile_private');

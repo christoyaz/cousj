@@ -93,6 +93,7 @@ tables:
       another_member: []
     columns:
       badge_source: { select: [] } # never granted (S0-19)
+      commute_counterfactual: { select: [] } # B72, 04 §8.1: no column grant; get_impact_summary reads it
   private.identity_links: # B09, 02 §6.1.3
     rls: required
     policies: none
