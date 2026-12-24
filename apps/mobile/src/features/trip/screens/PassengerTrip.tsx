@@ -229,19 +229,26 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
   };
 }
 
+/** The booked seat's chat: its id once found, or the way to read the chats again after a failed read. */
+type FoundChat = { id: string } | { retry: () => void } | null;
+
 /**
  * Finds the booked seat's chat among the member's own (M14's read), as the trip day does. Drawn for a booked seat
  * only, so a prospect's or a requester's page reads no chats.
  */
-function DriverChat({ tripId, onFound }: { tripId: string; onFound: (id: string | null) => void }) {
-  const { query } = useChats();
+function DriverChat({ tripId, onFound }: { tripId: string; onFound: (chat: FoundChat) => void }) {
+  const { query, retry } = useChats();
   const id =
     query.status === 'ready'
       ? (query.conversations.find(
           (c) => c.trip.id.toLowerCase() === tripId.toLowerCase() && c.role === 'passenger',
         )?.id ?? null)
       : null;
-  useEffect(() => onFound(id), [id, onFound]);
+  const failed = query.status === 'error' && query.retrying !== true;
+  useEffect(
+    () => onFound(id !== null ? { id } : failed ? { retry } : null),
+    [id, failed, retry, onFound],
+  );
   return null;
 }
 
@@ -257,7 +264,7 @@ export function PassengerTrip({
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const router = useRouter();
-  const [chatId, setChatId] = useState<string | null>(null);
+  const [chat, setChat] = useState<FoundChat>(null);
   const requestSeat = useRequestSeat();
   const withdrawRequest = useWithdrawRequest();
   const [card, setCard] = useState(showDriver);
@@ -429,13 +436,15 @@ export function PassengerTrip({
           role: 'booked',
           status: shown.seat,
           onMessage:
-            chatId === null
+            chat === null
               ? null
-              : () =>
-                  router.push({
-                    pathname: '/chat/[conversationId]',
-                    params: { conversationId: chatId },
-                  }),
+              : 'retry' in chat
+                ? chat.retry
+                : () =>
+                    router.push({
+                      pathname: '/chat/[conversationId]',
+                      params: { conversationId: chat.id },
+                    }),
           onCancel: () => {
             setCancelError(null);
             setCancelling(true);
@@ -465,7 +474,7 @@ export function PassengerTrip({
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
-      {shown.seat === null ? null : <DriverChat tripId={tripId} onFound={setChatId} />}
+      {shown.seat === null ? null : <DriverChat tripId={tripId} onFound={setChat} />}
       <TripDetailSheet
         trip={shown.trip}
         viewer={viewer}
