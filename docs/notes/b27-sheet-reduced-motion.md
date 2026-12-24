@@ -6,8 +6,8 @@ With animations removed, the map sheet of the pin page vanished when the point's
 
 ### Fixed
 
-- B27: with animations removed on the phone, a sheet could vanish when its content changed; every sheet now snaps
-  in 1 ms through the sheet library's normal path.
+- B27: a change against a sheet vanishing with animations removed on the phone: every sheet now snaps in 1 ms
+  through the sheet library's normal path.
 
 ## AI-USAGE
 
