@@ -2,7 +2,8 @@
 -- not FOR UPDATE. A driver's cancel of a weekly trip holds the trip row and needs KEY SHARE on its series, so a FOR
 -- UPDATE on the series (taken first, trips second) deadlocks with it, as account deletion did (81-deletion-lock-order).
 -- private.lock_key and, for the delete, private.materialise_series are replaced inside this rolled-back transaction:
--- each records the series rows' lock mode, read with pgrowlocks (created and rolled back here).
+-- each records the series rows' lock mode, read with pgrowlocks (created and rolled back here). The delete part
+-- checks only the delete's own lock: the real materialise_series still takes FOR UPDATE (issue #785).
 -- Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
@@ -53,7 +54,7 @@ select is((select count(*) from series_modes as m where m.call = 'save' and m.mo
   'and not FOR UPDATE, which would deadlock with a driver''s cancel of a weekly trip');
 select ok(exists (select 1 from series_modes as m where m.call = 'delete'
     and m.modes && array['For No Key Update', 'No Key Update']),
-  'the delete holds the series rows FOR NO KEY UPDATE when it makes the date again');
+  'the delete''s own series lock is FOR NO KEY UPDATE');
 select is((select count(*) from series_modes as m where m.call = 'delete' and m.modes @> array['For Update']), 0::bigint,
   'and not FOR UPDATE');
 
