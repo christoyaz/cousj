@@ -573,7 +573,7 @@ Where provisioning should live (C3 in the hook, or a trigger on `auth.identities
 | `identity_links` (new) | private | none | hooks only | `tid`, `oid`, SSO timestamps |
 | `user_roles` | public | self (to show "Moderator" in the menu) | admin console RPC | writes: `admin_grant_role` / `admin_revoke_role` only |
 | `attestations` | public | self | none | — |
-| `vehicles` | public | owner (all columns); ride context: `model_id`, `colour` (not `plate`) | `get_trip_vehicle(trip_id)`: plate masked (`••• 456`) until the caller's booking is accepted, full from acceptance to trip end + 1 h | extra 1 |
+| `vehicles` | public | owner, and ride context for a car not archived: `id`, `owner_id`, `vehicle_model_id`, `model_year`, `colour` (never `plate` or `plate_hint`; B57, review-log X1-2) | `get_trip_vehicle(trip_id)`: the full plate to the driver and each confirmed or boarded passenger, from then to trip end + 1 h; model and colour before (X1-2) | extra 1 |
 | `vehicle_models`, `campuses`, `places` | public | all authenticated | — | reference data |
 | `trip_series` | public | its driver; standing passengers of that series (summary only) | never in search *(the table; amended Wed 23 Dec 2026: `get_trip` and `search_trips` carry `series_weekdays` of the trip's own active series through `private.series_weekdays`)* | the weekly rule reveals a routine |
 | `trips` | public | participants; members with a pending or accepted `ride_request` on the trip | `search_trips` (published, future, within the horizon, driver active, not blocked either way) | no direct read for anyone else, so trips cannot be paged |
@@ -734,7 +734,7 @@ tables:
     select:
       V1: [U-DRV, U-ACC, U-REQ, U-INV]
     columns:
-      plate: {select: [U-DRV]}                      # others: permission denied on the column
+      plate: {select: []}                           # no client role; the owner reads it by RPC (X1-2)
   public.messages:
     select:
       C1: [U-DRV, U-ACC]

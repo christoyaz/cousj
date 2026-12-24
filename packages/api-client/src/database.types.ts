@@ -1668,6 +1668,7 @@ export type Database = {
           status: Database['public']['Enums']['series_status'];
           tz: string;
           updated_at: string;
+          vehicle_id: string | null;
           weekdays: number[];
         };
         ComputedFields: never;
@@ -1696,6 +1697,7 @@ export type Database = {
           status?: Database['public']['Enums']['series_status'];
           tz?: string;
           updated_at?: string;
+          vehicle_id?: string | null;
           weekdays: number[];
         };
         Update: {
@@ -1723,6 +1725,7 @@ export type Database = {
           status?: Database['public']['Enums']['series_status'];
           tz?: string;
           updated_at?: string;
+          vehicle_id?: string | null;
           weekdays?: number[];
         };
         Relationships: [
@@ -1738,6 +1741,13 @@ export type Database = {
             columns: ['driver_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'trip_series_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
             referencedColumns: ['id'];
           },
         ];
@@ -1906,6 +1916,7 @@ export type Database = {
           started_at: string | null;
           status: Database['public']['Enums']['trip_status'];
           updated_at: string;
+          vehicle_id: string | null;
           window_end_at: string;
         };
         ComputedFields: never;
@@ -1952,6 +1963,7 @@ export type Database = {
           started_at?: string | null;
           status?: Database['public']['Enums']['trip_status'];
           updated_at?: string;
+          vehicle_id?: string | null;
           window_end_at: string;
         };
         Update: {
@@ -1997,6 +2009,7 @@ export type Database = {
           started_at?: string | null;
           status?: Database['public']['Enums']['trip_status'];
           updated_at?: string;
+          vehicle_id?: string | null;
           window_end_at?: string;
         };
         Relationships: [
@@ -2019,6 +2032,13 @@ export type Database = {
             columns: ['series_id'];
             isOneToOne: false;
             referencedRelation: 'trip_series';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'trips_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
             referencedColumns: ['id'];
           },
         ];
@@ -2059,6 +2079,154 @@ export type Database = {
             columns: ['user_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      vehicle_models: {
+        Row: {
+          active: boolean;
+          alias_of: number | null;
+          category: Database['public']['Enums']['vehicle_category'];
+          co2_g_per_km: number | null;
+          consumption_source: Database['public']['Enums']['consumption_source'];
+          dataset_version: string;
+          fuel_grade: Database['public']['Enums']['fuel_grade'] | null;
+          id: number;
+          is_category_default: boolean;
+          kwh_per_100km: number | null;
+          l_per_100km: number | null;
+          licence_note: string;
+          make: string;
+          model: string;
+          model_year_from: number;
+          model_year_to: number;
+          powertrain: Database['public']['Enums']['vehicle_powertrain'];
+          real_world_factor: number;
+          slug: string;
+          source_cycle: string;
+          source_ref: string | null;
+          source_value: number | null;
+          variant: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          alias_of?: number | null;
+          category: Database['public']['Enums']['vehicle_category'];
+          co2_g_per_km?: number | null;
+          consumption_source: Database['public']['Enums']['consumption_source'];
+          dataset_version: string;
+          fuel_grade?: Database['public']['Enums']['fuel_grade'] | null;
+          id?: number;
+          is_category_default?: boolean;
+          kwh_per_100km?: number | null;
+          l_per_100km?: number | null;
+          licence_note: string;
+          make: string;
+          model: string;
+          model_year_from: number;
+          model_year_to: number;
+          powertrain: Database['public']['Enums']['vehicle_powertrain'];
+          real_world_factor?: number;
+          slug: string;
+          source_cycle: string;
+          source_ref?: string | null;
+          source_value?: number | null;
+          variant?: string | null;
+        };
+        Update: {
+          active?: boolean;
+          alias_of?: number | null;
+          category?: Database['public']['Enums']['vehicle_category'];
+          co2_g_per_km?: number | null;
+          consumption_source?: Database['public']['Enums']['consumption_source'];
+          dataset_version?: string;
+          fuel_grade?: Database['public']['Enums']['fuel_grade'] | null;
+          id?: number;
+          is_category_default?: boolean;
+          kwh_per_100km?: number | null;
+          l_per_100km?: number | null;
+          licence_note?: string;
+          make?: string;
+          model?: string;
+          model_year_from?: number;
+          model_year_to?: number;
+          powertrain?: Database['public']['Enums']['vehicle_powertrain'];
+          real_world_factor?: number;
+          slug?: string;
+          source_cycle?: string;
+          source_ref?: string | null;
+          source_value?: number | null;
+          variant?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'vehicle_models_alias_of_fkey';
+            columns: ['alias_of'];
+            isOneToOne: false;
+            referencedRelation: 'vehicle_models';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      vehicles: {
+        Row: {
+          archived_at: string | null;
+          colour: string;
+          created_at: string;
+          id: string;
+          is_default: boolean;
+          model_year: number;
+          owner_id: string;
+          plate: string;
+          plate_hint: string;
+          seats_max: number;
+          updated_at: string;
+          vehicle_model_id: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          archived_at?: string | null;
+          colour: string;
+          created_at?: string;
+          id?: string;
+          is_default?: boolean;
+          model_year: number;
+          owner_id: string;
+          plate: string;
+          plate_hint?: never;
+          seats_max?: number;
+          updated_at?: string;
+          vehicle_model_id: number;
+        };
+        Update: {
+          archived_at?: string | null;
+          colour?: string;
+          created_at?: string;
+          id?: string;
+          is_default?: boolean;
+          model_year?: number;
+          owner_id?: string;
+          plate?: string;
+          plate_hint?: never;
+          seats_max?: number;
+          updated_at?: string;
+          vehicle_model_id?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'vehicles_owner_id_fkey';
+            columns: ['owner_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'vehicles_vehicle_model_id_fkey';
+            columns: ['vehicle_model_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicle_models';
             referencedColumns: ['id'];
           },
         ];
@@ -2515,6 +2683,7 @@ export type Database = {
         | 'live_location'
         | 'notifications'
         | 'wallet_terms';
+      consumption_source: 'epa' | 'ademe' | 'category';
       device_platform: 'android' | 'ios';
       dispute_decision: 'uphold' | 'void' | 'passenger_absent' | 'driver_absent' | 'both_void';
       dispute_opener: 'passenger' | 'driver' | 'system';
@@ -2527,6 +2696,7 @@ export type Database = {
         | 'late_arrival';
       export_status: 'requested' | 'building' | 'ready' | 'expired' | 'failed';
       faculty_kind: 'faculty' | 'school' | 'institute' | 'service';
+      fuel_grade: 'ron95' | 'ron98' | 'diesel';
       holiday_kind: 'public' | 'usj' | 'closure';
       late_status: 'on_time' | 'half' | 'full' | 'not_measured';
       legal_document_kind:
@@ -2582,6 +2752,16 @@ export type Database = {
       trip_role: 'driver' | 'passenger';
       trip_status:
         'scheduled' | 'boarding' | 'in_progress' | 'arrived' | 'completed' | 'cancelled' | 'lapsed';
+      vehicle_category:
+        | 'small_city'
+        | 'compact'
+        | 'family_sedan'
+        | 'compact_suv'
+        | 'pickup'
+        | 'large_suv'
+        | 'hybrid'
+        | 'electric';
+      vehicle_powertrain: 'ice' | 'hev' | 'phev' | 'bev';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -2738,6 +2918,7 @@ export const Constants = {
         'notifications',
         'wallet_terms',
       ],
+      consumption_source: ['epa', 'ademe', 'category'],
       device_platform: ['android', 'ios'],
       dispute_decision: ['uphold', 'void', 'passenger_absent', 'driver_absent', 'both_void'],
       dispute_opener: ['passenger', 'driver', 'system'],
@@ -2751,6 +2932,7 @@ export const Constants = {
       ],
       export_status: ['requested', 'building', 'ready', 'expired', 'failed'],
       faculty_kind: ['faculty', 'school', 'institute', 'service'],
+      fuel_grade: ['ron95', 'ron98', 'diesel'],
       holiday_kind: ['public', 'usj', 'closure'],
       late_status: ['on_time', 'half', 'full', 'not_measured'],
       legal_document_kind: [
@@ -2825,6 +3007,17 @@ export const Constants = {
         'cancelled',
         'lapsed',
       ],
+      vehicle_category: [
+        'small_city',
+        'compact',
+        'family_sedan',
+        'compact_suv',
+        'pickup',
+        'large_suv',
+        'hybrid',
+        'electric',
+      ],
+      vehicle_powertrain: ['ice', 'hev', 'phev', 'bev'],
     },
   },
 } as const;
