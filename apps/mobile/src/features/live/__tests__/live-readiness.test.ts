@@ -87,6 +87,25 @@ describe('locationPromptDue (05 §10.4, 08 live.disclosure: before the phone ask
     loc.getForegroundPermissionsAsync.mockResolvedValue(permission as never);
     await expect(locationPromptDue()).resolves.toBe(due);
   });
+  it('is due again for an approximate grant on Android: the phone asks for the precise one', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    loc.getForegroundPermissionsAsync.mockResolvedValue({
+      granted: true,
+      status: 'granted',
+      canAskAgain: true,
+      android: { accuracy: 'coarse' },
+    } as never);
+    await expect(locationPromptDue()).resolves.toBe(true);
+  });
+  it('is not due for a precise grant', async () => {
+    loc.getForegroundPermissionsAsync.mockResolvedValue({
+      granted: true,
+      status: 'granted',
+      canAskAgain: true,
+      android: { accuracy: 'fine' },
+    } as never);
+    await expect(locationPromptDue()).resolves.toBe(false);
+  });
   it('is not due when the phone cannot say', async () => {
     loc.getForegroundPermissionsAsync.mockRejectedValue(new Error('no'));
     await expect(locationPromptDue()).resolves.toBe(false);
