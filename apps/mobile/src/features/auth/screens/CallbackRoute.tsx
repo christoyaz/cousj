@@ -53,8 +53,12 @@ export function CallbackRoute() {
     // A refused or broken callback goes back to M02, unless the member is signed in: a step-up whose sign-in settled
     // before this effect ran (a refusal needs no network) has the page that asked for it underneath.
     const leaveAfterRefusal = async (code: string) => {
-      const { data } = await getSupabase().auth.getSession();
-      if (data.session !== null && router.canGoBack()) router.back();
+      // A session that cannot be read counts as none: the member leaves for the welcome page, never stays on the splash.
+      const session = await getSupabase()
+        .auth.getSession()
+        .then(({ data }) => data.session)
+        .catch(() => null);
+      if (session !== null && router.canGoBack()) router.back();
       else if (code === 'not_eligible') {
         router.dismissTo({ pathname: '/welcome', params: { answer: WELCOME_REFUSED } });
       } else router.dismissTo('/welcome');
