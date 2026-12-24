@@ -1,16 +1,19 @@
 # find-01 (05 §19.2; demo scenes DS-03, DS-06, DS-11): a passenger searches a campus's trips, reads the ranked rows, opens
-# a driver's person card, and asks for a seat with a note. Run it signed in as the passenger: MAESTRO_PERSONA_USERNAME=
-# maya.khoury (the sign-in sub-flow defaults to the driver). The knobs below are given with `maestro test -e NAME=value`
-# (`pnpm e2e:android` passes none): SEARCH_DAY (REQUIRED: the day chip's text, e.g. "Mon 28 Dec"), SEARCH_HOUR and
-# SEARCH_MINUTE (default 08:05, DS-03's "arrive by"), CAMPUS_CODE (CST; the DS-06 run sets CSH, 09 §4.5), DRIVER_NAME
-# ("Karim Haddad"). State it needs: `pnpm demo:reset`, then Karim's trip on SEARCH_DAY (DS-02 publishes his Monday trip;
-# on the bare seed Maya already holds a seat on his today and T1 trips, and a search leaves those out, so the day has
-# to be one where Karim has a trip she has not booked). The search is run TO the campus (the form opens "From campus"
+# a driver's person card, and asks for a seat with a note. Run it signed in as a passenger with no seat on the trip:
+# MAESTRO_PERSONA_USERNAME=rana.nassar (the sign-in sub-flow defaults to the driver; Maya, DS-03's persona, already
+# holds a seat on the seed's trip). The knobs below are given with `maestro test -e NAME=value` (`pnpm e2e:android`
+# passes persona and day, tools/ci/maestro-run.ts): SEARCH_DAY (REQUIRED: the day chip's text, "Tomorrow" or e.g.
+# "Tue 29 Dec"), SEARCH_HOUR and SEARCH_MINUTE (default 08:05, DS-03's "arrive by"), CAMPUS_CODE (CST; the DS-06 run
+# sets CSH, 09 §4.5), DRIVER_NAME ("Karim Haddad"). State it needs: `pnpm demo:reset`, then a trip of Karim's on
+# SEARCH_DAY that the passenger has not booked: on the bare seed, his T1 trip on the first day after today that is
+# not a Monday. The point is a tap on the map near where the picker opens (the passenger's newest recent pin; Rana's
+# is on T1's way): from a pin elsewhere the list can be empty.
+# The search is run TO the campus (the form opens "From campus"
 # after 12:00 Beirut and is swapped back). A second run needs `pnpm demo:reset` again: a pending request hides its trip
 # from the search. UNVERIFIED: never run on a device. Android only for the time (set-time.yaml). Not asserted, and so
 # not covered: row 1's detour not above row 2's, the "Pickup" range and "Arrives by" times, prospect stops without
 # names, and DS-03's "Drives this trip every Monday" line (the card passes weeklyDays null on main). The seed has no
-# `places` rows, so the point is a tap on the map, and DS-11's common spot cannot be shown.
+# `places` rows, so DS-11's common spot cannot be shown.
 appId: app.cousj.dev
 tags:
   - find
