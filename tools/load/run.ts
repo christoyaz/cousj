@@ -246,7 +246,12 @@ export function plan(
 }
 
 /** The `docker` arguments: the pinned image, the script mounted read-only, the key by name, no shell. */
-export function dockerArgs(planned: Plan, root: string, user: string | null = null): string[] {
+export function dockerArgs(
+  planned: Plan,
+  root: string,
+  user: string | null = null,
+  caFile: string | null = null,
+): string[] {
   return [
     'run',
     '--rm',
@@ -259,6 +264,9 @@ export function dockerArgs(planned: Plan, root: string, user: string | null = nu
     '-v',
     `${root}/load/k6:/scripts:ro`,
     ...(planned.tokens === null ? [] : ['-v', `${planned.tokens}:/tokens/tokens.json:ro`]),
+    // Only where the network puts its own certificate authority in the path (a cloud session's proxy): the file
+    // is added to the container's trust, verification stays on.
+    ...(caFile === null ? [] : ['-v', `${caFile}:/ca/ca.pem:ro`, '-e', 'SSL_CERT_FILE=/ca/ca.pem']),
     ...(planned.live === null ? [] : ['-v', `${planned.live}:/tokens/live.json:ro`]),
     '-e',
     'COUSJ_LOAD_APIKEY',
@@ -277,6 +285,15 @@ export function dockerArgs(planned: Plan, root: string, user: string | null = nu
   ];
 }
 
+/** COUSJ_LOAD_CA_FILE: an absolute path to a PEM file of certificate authorities to trust in the container, or none. */
+export function caFileFrom(env: Record<string, string | undefined>): string | null {
+  const file = env['COUSJ_LOAD_CA_FILE'];
+  if (file === undefined || file === '') return null;
+  if (!/^\/[\w./-]+$/.test(file))
+    throw new Error('COUSJ_LOAD_CA_FILE: an absolute path (letters, digits, . _ - /)');
+  return file;
+}
+
 function main(): void {
   try {
     const planned = plan(parseArgs(process.argv.slice(2)), process.env);
@@ -286,6 +303,7 @@ function main(): void {
         planned,
         repoRoot.replace(/\/$/, ''),
         `${String(process.getuid?.())}:${String(process.getgid?.())}`,
+        caFileFrom(process.env),
       ),
       {
         stdio: 'inherit',

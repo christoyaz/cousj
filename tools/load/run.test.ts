@@ -8,6 +8,7 @@ import {
   CONTAINER_NAME,
   K6_IMAGE,
   beirutTomorrow,
+  caFileFrom,
   dockerArgs,
   parseArgs,
   plan,
@@ -608,5 +609,36 @@ describe('the staging profile with signed-in members (Christo, 23 Dec 2026)', ()
         ),
       ).toThrow(/local stack|--connections|--live/);
     }
+  });
+});
+
+describe('the certificate authority file of a network with its own', () => {
+  const planned = {
+    origin: 'https://api.cousj-staging.duckdns.org',
+    profile: 'staging' as const,
+    scenario: 'signed-in' as const,
+    tokens: '/tmp/t.json',
+    searchDate: null,
+    connections: null,
+    live: null,
+    rate: null,
+  };
+
+  it('is added to the container as a read-only file the TLS library trusts, verification staying on', () => {
+    const args = dockerArgs(planned, '/repo', '1:1', '/root/.ccr/ca-bundle.crt');
+    expect(args).toContain('/root/.ccr/ca-bundle.crt:/ca/ca.pem:ro');
+    expect(args).toContain('SSL_CERT_FILE=/ca/ca.pem');
+    expect(args.join(' ')).not.toMatch(/insecure|skip.?verify/i);
+    expect(dockerArgs(planned, '/repo', '1:1')).not.toContain('SSL_CERT_FILE=/ca/ca.pem');
+  });
+
+  it('comes from COUSJ_LOAD_CA_FILE, an absolute plain path, or nothing', () => {
+    expect(caFileFrom({})).toBeNull();
+    expect(caFileFrom({ COUSJ_LOAD_CA_FILE: '' })).toBeNull();
+    expect(caFileFrom({ COUSJ_LOAD_CA_FILE: '/root/.ccr/ca-bundle.crt' })).toBe(
+      '/root/.ccr/ca-bundle.crt',
+    );
+    expect(() => caFileFrom({ COUSJ_LOAD_CA_FILE: 'ca.pem' })).toThrow(/absolute/);
+    expect(() => caFileFrom({ COUSJ_LOAD_CA_FILE: '/a:/b' })).toThrow(/absolute/);
   });
 });

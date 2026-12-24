@@ -29,7 +29,9 @@ before its first 10 s; a request that gets no answer fails after 5 s, so a hung 
 watching the host's memory also stops it. The runner accepts no other profile on staging.
 
 Before it starts: (1) read the deploy workflow, no `deploy-staging` run in progress
-(`gh api repos/christoyaz/cousj/actions/workflows/deploy-staging.yml/runs?status=in_progress`) and none queued soon; the
+(ask for each of `status=in_progress`, `queued`, `pending`, `waiting`, `requested` at `repos/christoyaz/cousj/actions/workflows/deploy-staging.yml/runs`:
+a deploy that is only `pending` starts within seconds, and a deploy overlapping the run turns its numbers into a deploy's, as the
+first run of 24 Dec 2026 showed: the host's load rose from 2.8 to 7.4 on 2 processors and 16 searches failed) and none waiting; the
 runner refuses 00:00 to 01:20 UTC (the host's backup, with room for the run's 5 and a half minutes) and 03:30 to 04:45 UTC
 (the nightly); (2) someone watches the host's free memory and says stop under 1 GB (k6 cannot see it); (3) the staging public
 key (public by design: the staging console's `/config.js` carries it) is in a file outside the repository, mode 0600.
@@ -41,6 +43,11 @@ Steps (the key stays in the environment, never on a command line):
    (the minter's every hop stays on our staging API and identity provider; the sign-in is the app's own PKCE flow)
 3. Start, in the background: `node tools/load/run.ts --target https://api.cousj-staging.duckdns.org --staging --profile staging --scenario signed-in --tokens /tmp/lt/staging-tokens.json`
 4. Stop at once: `docker stop cousj-load-k6`.
+
+In a cloud session whose network puts its own certificate authority in the path, k6's container does not trust it
+(`x509: certificate signed by unknown authority`): set `COUSJ_LOAD_CA_FILE` to the absolute path of that authority's PEM
+file; the runner adds it to the container's trust, and verification stays on. A failed answer is written to k6's log with its
+status and the first 120 characters of its error body.
 
 Run it from a machine that is not the host, never through a tunnel (01 §5.6.3). Record the run in `evidence/load/<date>/` (the
 k6 summary, the host size) and the measured profile in the STI sheet. The runner refuses `--profile peak` on staging until

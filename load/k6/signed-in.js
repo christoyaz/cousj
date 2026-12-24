@@ -233,6 +233,12 @@ function stagingTurn(data) {
       );
       lastTrip = row === undefined ? null : row.trip_id;
     }
+    // A failed answer says what it was (status, then the first 120 characters of its error body): the run's log is
+    // all there is to find a cause with. Error bodies carry a code and a message, never the member's token.
+    if (response.status !== 200)
+      console.error(
+        `${name} answered ${String(response.status)}: ${String(response.body).slice(0, 120)}`,
+      );
     // ONE check a turn: a 200 whose body is not what the call returns (a list, or the trip page object) fails it just
     // like a 4xx or 5xx, so the 1 % stop of the owner's rule counts it once.
     check(response, {

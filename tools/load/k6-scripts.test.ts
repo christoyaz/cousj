@@ -16,7 +16,12 @@ const k6 = vi.hoisted(() => {
     }[],
     sleeps: [] as number[],
     checks: [] as { name: string; ok: boolean }[],
-    answers: [] as { status: number; timings: { duration: number }; json: () => unknown }[],
+    answers: [] as {
+      status: number;
+      body?: string;
+      timings: { duration: number };
+      json: () => unknown;
+    }[],
     metrics: new Map<string, unknown[]>(),
     sockets: [] as {
       url: string;
@@ -514,6 +519,33 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     run(data);
     expect(k6.state.sleeps).toEqual([4]);
     expect(k6.state.checks.every((c) => c.ok)).toBe(true);
+  });
+
+  it('logs the status and the first 120 characters of a failed answer, and nothing of a good one', async () => {
+    tokenFile = twenty;
+    const mod = await load('signed-in', env);
+    const run = mod['default'] as (data: unknown) => void;
+    const data = { ids: { CFDSS: 'c1' } };
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      k6.state.exec.vu.iterationInScenario = 0;
+      k6.state.answers.push({
+        status: 500,
+        body: `{"code":"XX000","message":"${'m'.repeat(300)}"}`,
+        timings: { duration: 1 },
+        json: () => ({}),
+      });
+      run(data);
+      expect(log).toHaveBeenCalledTimes(1);
+      const line = String(log.mock.calls[0]?.[0]);
+      expect(line).toMatch(/^search_trips answered 500: \{"code":"XX000"/);
+      expect(line.length).toBeLessThan(160);
+      k6.state.answers.push(answer([]));
+      run(data);
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('takes the trip page from a trip the member may open: not a cancelled seat (review MEDIUM)', async () => {
