@@ -33,10 +33,28 @@ describe('the Published page', () => {
 });
 
 describe('publish/series-and-return.yaml', () => {
-  // With every date of the next seven days a holiday, the weekly line names no first date.
-  it('accepts both weekly lines of the Published page', () => {
-    expect(read('publish/series-and-return.yaml')).toContain(
-      "assertVisible: '.*then every .*|Every .* · To .*'",
+  const flow = (): string => read('publish/series-and-return.yaml');
+  const migration = (): string =>
+    readFileSync(
+      resolve(folder, '../../supabase/migrations/20261222160000_b23_reference_rows.sql'),
+      'utf8',
     );
+  const dates = (text: string): string[] => text.match(/'20\d\d-\d\d-\d\d'/g) ?? [];
+
+  // The weekly trip starts tomorrow and only that date is inside the 7-day horizon: no date on a holiday.
+  it('asks for the dated line unless tomorrow is a seeded holiday', () => {
+    expect(flow()).toMatch(
+      /indexOf\(output\.tomorrow\) < 0\}\n\s+commands:\n\s+- assertVisible: '\.\*then every \.\*'/,
+    );
+    expect(flow()).toMatch(
+      /indexOf\(output\.tomorrow\) >= 0\}\n\s+commands:\n\s+- assertVisible: 'Every \.\* · To \.\*'\n\s+- assertNotVisible: '\.\*then every \.\*'/,
+    );
+    expect(flow()).not.toContain('.*then every .*|');
+  });
+
+  it('lists the holidays of the migration, no more and no fewer', () => {
+    const seeded = dates(migration());
+    expect(seeded.length).toBeGreaterThan(0);
+    expect(dates(flow())).toEqual([...seeded, ...seeded]);
   });
 });
