@@ -131,7 +131,8 @@ rollback to savepoint trip_detached;
 -- The occurrence moved to another day since the request: refused, never a seat on a day nobody asked for (round 2).
 savepoint moved_day;
 update public.ride_requests set weekly_weekday = (weekly_weekday % 7 + 1)::smallint where id = 'a3100000-0000-4000-8000-000000000001';
-select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'a weekly request whose occurrence is on another day than asked cannot be accepted');
+select is((select pg_temp.accept('U-DRV', 'a3100000-0000-4000-8000-000000000001', 'a1500000-0000-4000-8000-000000000002', false, null,
+  'select null::jsonb', true) ->> 'message'), 'invalid_state', 'a weekly request whose occurrence is on another day than asked cannot be accepted');
 select is((select r.status::text from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-000000000001'), 'pending',
   'and the refused request stays pending');
 rollback to savepoint moved_day;
