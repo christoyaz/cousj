@@ -90,6 +90,15 @@ describe('the proof flows', () => {
   it.each(proofs)('%s has no optional step and hides no keyboard', (name) => {
     expect(read(name)).not.toMatch(/optional:|hideKeyboard/);
   });
+
+  // The list keeps its old rows until the new answer arrives: absence counts only once the list is back.
+  it('reads that the declined row is gone only after the list is back', () => {
+    const after = read('requests/declined.yaml').split("id: 'action-bar-start'\n- ")[1] ?? '';
+    const back = after.search(/visible: 'Léa Azar, Verified, Asks for a seat\.\*'/);
+    const gone = after.indexOf("notVisible: 'Jad Tannous, Asks for a seat.*'");
+    expect(back).toBeGreaterThanOrEqual(0);
+    expect(gone).toBeGreaterThan(back);
+  });
 });
 
 describe('demo scene DS-10', () => {
