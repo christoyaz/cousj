@@ -1108,12 +1108,14 @@ describe('the B03a db job, its static checks and the local stack', () => {
     const urls = configSections().get('auth')?.get('additional_redirect_urls') ?? '';
     const list = [...urls.matchAll(/"([^"]*)"/g)].map((match) => match[1]);
     // The whole list, so a new entry (a wildcard, another host) turns this red and is a decision.
-    expect(list).toEqual([
-      'https://127.0.0.1:3000',
-      'cousj-dev://auth/callback',
-      'http://localhost:5173/auth/callback',
-      'http://localhost:8088/auth/callback',
-    ]);
+    expect([...list].sort()).toEqual(
+      [
+        'https://127.0.0.1:3000',
+        'cousj-dev://auth/callback',
+        'http://localhost:5173/auth/callback',
+        'http://localhost:8088/auth/callback',
+      ].sort(),
+    );
   });
 
   it("turns on the authenticator-app factor on the local stack, so the console's /mfa can enrol (06 §4.2)", () => {

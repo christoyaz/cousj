@@ -3,7 +3,7 @@
 // (driver-wording.ts, 08 §20.8) through useAttestDriver, and while it runs Confirm is busy and the boxes are
 // locked. Once recorded the page goes back to the trip being written (05 M08: "then back to the trip being
 // written"), or to the index when nothing pushed it; a refusal is a snackbar with its sentence, as on M06's
-// route, and the boxes unlock as they were. A page left before the answer drops it. Nothing opens this page
+// route, and the boxes unlock as they were. Back leaves the same way with nothing recorded. A page left before the answer drops it. Nothing opens this page
 // yet: the publish flow pushes '/driver' on driver_attestation_required.
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -29,13 +29,16 @@ export function DriverRoute() {
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const [refused, setRefused] = useState(false);
 
+  const leave = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
   const onConfirm = () => {
     setRefused(false);
     void attest().then((result) => {
       if (result === null) return;
       if (result.ok) {
-        if (router.canGoBack()) router.back();
-        else router.replace('/');
+        leave();
         return;
       }
       setRefusal(errorText(result.error, REF));
@@ -45,7 +48,7 @@ export function DriverRoute() {
 
   return (
     <View style={{ flex: 1 }}>
-      <DriverAttestationScreen onConfirm={onConfirm} submitting={submitting} />
+      <DriverAttestationScreen onConfirm={onConfirm} onBack={leave} submitting={submitting} />
       {/* The snackbar sits above the bottom inset, over the page. */}
       <View
         pointerEvents="box-none"

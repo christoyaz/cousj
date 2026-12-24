@@ -39,6 +39,10 @@ appId: app.cousj.dev
     timeout: 60000
 - tapOn: 'Username or email'
 - inputText: "${typeof PERSONA_USERNAME !== 'undefined' && PERSONA_USERNAME || typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'karim.haddad'}"
+# At double text size (a11y-01) the keyboard covers this field: scroll to it, which does nothing when it shows.
+- scrollUntilVisible:
+    element: 'Password'
+    direction: DOWN
 - tapOn: 'Password'
 - inputText: "${typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || MAESTRO_PERSONA_PASSWORD}"
 # Enter sends the form; the keyboard may hide the button, and Android's hideKeyboard is the Back key, which
