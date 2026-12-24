@@ -46,7 +46,15 @@ export function keepWaiting(
   sends: readonly PendingSend[],
   since: number,
 ): void {
-  if (since === epoch && sends.length > 0) held.set(conversationId, sends);
+  if (since !== epoch || sends.length === 0) return;
+  // Two screens of one chat can each leave some behind: both are kept, in the order written.
+  const byId = new Map(
+    [...(held.get(conversationId) ?? []), ...sends].map((p) => [p.clientMsgId, p]),
+  );
+  held.set(
+    conversationId,
+    [...byId.values()].sort((a, b) => a.at.localeCompare(b.at)),
+  );
 }
 
 /** Gives a chat's messages back to the screen that opens it. */
@@ -79,7 +87,8 @@ async function flushOne(id: string): Promise<void> {
   const read = await timed((signal) => listMessages(getSupabase(), id, { limit: 1 }, signal));
   if (held.get(id) !== sends || read === null) return;
   if (read.error !== null) {
-    if (!unanswered(read.error.code)) held.set(id, failAll(sends));
+    // Only a chat that is not there is final; a server fault or a rate limit is tried again.
+    if (read.error.code === 'not_found') held.set(id, failAll(sends));
     return;
   }
   if (read.data.conversation.state !== 'open') {

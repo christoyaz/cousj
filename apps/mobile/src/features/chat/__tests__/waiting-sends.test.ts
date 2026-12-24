@@ -3,7 +3,13 @@
 import type { Conversation, Message, MessagePage } from '@cousj/schemas';
 import { act, renderHook } from '@testing-library/react-native';
 import { useConversation } from '../conversation-queries';
-import { clearWaitingSends, flushWaiting } from '../waiting-sends';
+import {
+  clearWaitingSends,
+  flushWaiting,
+  keepWaiting,
+  takeWaiting,
+  waitingEpoch,
+} from '../waiting-sends';
 
 type Result<T> =
   { data: T; error: null } | { data: null; error: { code: string; params?: object } };
@@ -252,5 +258,39 @@ describe('a message waiting for the network, after the member leaves the chat (0
     await act(() => flushed);
     await act(() => flushWaiting());
     expect(clientIds()).toHaveLength(2);
+  });
+
+  it('is tried again after a server fault on the read before it', async () => {
+    await leftWaiting();
+    const flushed = flushWaiting();
+    await answer(mockList.calls[1], fail('internal'));
+    await act(() => flushed);
+    const again = flushWaiting();
+    await answer(mockList.calls[2], page([msg(1)]));
+    expect(clientIds()).toHaveLength(2);
+    await answer(mockSend.calls[1], fail('network'));
+    await act(() => again);
+  });
+
+  it('is not tried again in a chat that is no longer there', async () => {
+    await leftWaiting();
+    const flushed = flushWaiting();
+    await answer(mockList.calls[1], fail('not_found'));
+    await act(() => flushed);
+    await act(() => flushWaiting());
+    expect(mockList.calls).toHaveLength(2);
+  });
+
+  it('keeps what two screens of one chat each left, oldest first', () => {
+    const send = (n: number) => ({
+      clientMsgId: `00000000-0000-4000-8000-00000000010${String(n)}`,
+      content: { body: `n${String(n)}` },
+      at: `2026-12-16T08:0${String(n)}:00Z`,
+      failed: false,
+      waiting: true,
+    });
+    keepWaiting(ID, [send(2)], waitingEpoch());
+    keepWaiting(ID, [send(1)], waitingEpoch());
+    expect(takeWaiting(ID).map((p) => p.content.body)).toEqual(['n1', 'n2']);
   });
 });
