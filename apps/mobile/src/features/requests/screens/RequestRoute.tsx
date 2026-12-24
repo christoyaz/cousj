@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useReadAgain } from '../../../lib/app-active';
 import type { AppError } from '../../../lib/errors';
 import { errorText } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
@@ -97,7 +98,10 @@ export function RequestRoute() {
   const params = useLocalSearchParams<{ requestId?: string | string[] }>();
   // A list or no value is no id: useRideRequest answers notFound for it without a call.
   const requestId = typeof params.requestId === 'string' ? params.requestId : '';
-  const { query, retry } = useRideRequest(requestId);
+  const { query, retry, refresh } = useRideRequest(requestId);
+  // 05 §7.2: ['request', id] is read again on a notification and on the return to the front (a withdrawn request
+  // must not keep Accept); never on mount.
+  useReadAgain(refresh);
   const { accept: sendAccept, decline: sendDecline, declining } = useAnswerRequest(requestId);
   const [outcome, setOutcome] = useState<'left' | 'closed' | 'stale' | null>(null);
   const [declineError, setDeclineError] = useState<AppError | undefined>(undefined);
