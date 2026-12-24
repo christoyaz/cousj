@@ -28,6 +28,7 @@ comment on function private.clear_member_route_quotes() is
 create trigger profiles_clear_member_route_quotes before delete on public.profiles
   for each row execute function private.clear_member_route_quotes();
 
+-- replaces: private.apply_insertion_quote 20261128234000
 -- private.apply_insertion_quote: the text of 20261128234000_b33_accept.sql (its only definition on main) with the not-found
 -- check after the quote read. Without it a vanished quote ended as a not-null violation whose detail is the failing row.
 create or replace function private.apply_insertion_quote(
