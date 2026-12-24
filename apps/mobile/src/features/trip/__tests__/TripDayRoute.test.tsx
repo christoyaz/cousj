@@ -4,6 +4,7 @@ import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref 
 import { BackHandler, Dimensions } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { TripDayRoute } from '../screens/TripDayRoute';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -1543,5 +1544,19 @@ describe('TripDayRoute: interrupting a running trip (03 TR-7; B38 leftovers)', (
     await waitFor(() => expect(calls('interrupt_trip')).toHaveLength(1));
     expect(calls('interrupt_trip')[0]?.args).toMatchObject({ p_trip_id: TRIP, p_reason: 'other' });
     await waitFor(() => expect(calls('get_trip').length).toBeGreaterThan(1));
+  });
+});
+
+describe('TripDayRoute: without network (05 §4.1 S-OFF, S0-70)', () => {
+  it("says offline on the driver's day, with the loaded trip kept", async () => {
+    current = page();
+    setConnection({ offline: true });
+    try {
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText(/You're offline/)).toBeOnTheScreen();
+      expect(screen.getByText('Jdeideh bridge')).toBeOnTheScreen();
+    } finally {
+      resetConnection();
+    }
   });
 });

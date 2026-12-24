@@ -5,8 +5,10 @@
 // call goes to a fake Supabase client.
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { ReactTestInstance } from 'react-test-renderer';
 import { renderWithI18n } from '../../../test/render';
 import type { LiveCarView } from '../../live/live-car';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { TripDayRoute } from '../screens/TripDayRoute';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -872,5 +874,58 @@ describe('TripDayRoute for a passenger: my mark or my result while the trip stil
     await renderWithI18n(<TripDayRoute />);
     await screen.findByTestId('tripday.sheet');
     expect(calls('get_trip_wrap_up')).toHaveLength(0);
+  });
+});
+
+describe('TripDayRoute for a passenger: what the status line says (05 M36, 04 §5.1, §4.1)', () => {
+  it.each(['no_show', 'driver_no_show', 'disputed'])(
+    'a %s seat, which may not watch the car, does not read "On the way · live"',
+    async (status) => {
+      mockNow = at('08:00');
+      mockTrip = page({ status: 'in_progress' }, { status });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByTestId('tripday.sheet', { includeHiddenElements: true });
+      expect(
+        screen.queryByText('On the way · live', { includeHiddenElements: true }),
+      ).not.toBeOnTheScreen();
+    },
+  );
+
+  it('says offline on the trip day, with the loaded trip kept (S-OFF, S0-70)', async () => {
+    mockNow = at('07:30');
+    mockTrip = page({ status: 'in_progress' });
+    setConnection({ offline: true });
+    try {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByTestId('tripday.sheet');
+      expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+      expect(screen.getByText('Jdeideh bridge')).toBeOnTheScreen();
+    } finally {
+      resetConnection();
+    }
+  });
+
+  it('does not announce a change of the late line smaller than 2 min, and announces a bigger one (M36 A11y)', async () => {
+    const late = (hhmm: string): LiveCarView => ({
+      marker: null,
+      line: { kind: 'live' },
+      eta: { stops: [], campusAt: at(hhmm).getTime() },
+    });
+    const region = (node: ReactTestInstance | null) => {
+      let up = node;
+      while (up !== null && up.props['accessibilityLiveRegion'] === undefined) up = up.parent;
+      return up?.props['accessibilityLiveRegion'] as string | undefined;
+    };
+    mockNow = at('07:50');
+    mockTrip = page({ status: 'in_progress' });
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    expect(region(await screen.findByText('Running late · at CST about 08:35'))).toBe('polite');
+    mockCar = late('08:36');
+    await act(() => mockTopicChanged?.());
+    expect(region(await screen.findByText('Running late · at CST about 08:36'))).toBe('none');
+    mockCar = late('08:38');
+    await act(() => mockTopicChanged?.());
+    expect(region(await screen.findByText('Running late · at CST about 08:38'))).toBe('polite');
   });
 });

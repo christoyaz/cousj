@@ -76,9 +76,18 @@ describe('liveCarView', () => {
     });
   });
 
-  it('never says "last position" before any position arrived, however long the session is silent', () => {
+  // 04 §5.7: no message for 45 s is stale, also when none ever came (the coordinator's decision of 24 Dec 2026: the design wins)
+  it('reads stale after 45 s without a position, also when none ever arrived', () => {
     const state = withSession(INITIAL_LIVE_CAR, ACTIVE, T0);
-    expect(liveCarView(state, T0 + 600_000).line).toEqual({ kind: 'live' });
+    expect(liveCarView(state, T0 + 44_999).line).toEqual({ kind: 'live' });
+    expect(liveCarView(state, T0 + 45_000).line).toEqual({ kind: 'stale', elapsedMs: 45_000 });
+    expect(liveCarView(state, T0 + 600_000).line).toEqual({ kind: 'stale', elapsedMs: 600_000 });
+    expect(liveCarView(state, T0 + 600_000).marker).toBeNull();
+  });
+
+  it('counts the silence from the first position once one came, not from the session', () => {
+    const state = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0 + 100_000);
+    expect(liveCarView(state, T0 + 120_000).line).toEqual({ kind: 'live' });
   });
 
   // the thresholds are the design's own numbers (04 §5.7: 45 s; a roster change's restart takes up to 15 s), pinned here
