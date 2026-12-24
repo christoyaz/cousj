@@ -24,7 +24,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { ConsoleClient } from '../api/client';
-import type { ConsoleAuthStorage } from './consoleAuthStorage';
+import { AUTH_STORAGE_KEY, type ConsoleAuthStorage } from './consoleAuthStorage';
 
 /** The part of the console's client the provider uses. */
 export interface AuthClient {
@@ -233,17 +233,38 @@ export function AuthProvider({
     [client],
   );
 
+  // The tab forgets the session before the sign-out request goes out and again when it settles: a server that
+  // never answers must not leave the member's data in the cache or the staff snapshot behind. supabase-js keeps
+  // the session when its own sign-out stops early (an expired token whose refresh cannot reach the server, or a
+  // call that never answers), and it would refresh that session once the network is back. So the stored session
+  // is removed here as well, after the request had its turn (it needs the token to revoke) but never later than
+  // the staff calls' limit.
   const endLocal = useCallback(async () => {
     generation.current += 1;
-    try {
-      await client.auth.signOut({ scope: 'local' });
-    } catch {
-      // The tab forgets the session below whatever the server said.
-    } finally {
+    const forget = () => {
       storage.clearVerifiers();
+      storage.removeItem(AUTH_STORAGE_KEY);
       queryClient.clear();
       setStaff(null);
       setStartedAt(null);
+    };
+    storage.clearVerifiers();
+    queryClient.clear();
+    setStaff(null);
+    setStartedAt(null);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        client.auth.signOut({ scope: 'local' }),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, STAFF_CALL_TIMEOUT_MS);
+        }),
+      ]);
+    } catch {
+      // The tab has forgotten the session whatever the server said.
+    } finally {
+      clearTimeout(timer);
+      forget();
     }
   }, [client, storage, queryClient]);
 
