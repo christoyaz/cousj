@@ -6,7 +6,7 @@ import { Image, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import logo from '../../../../assets/brand/splash-usj.png';
 import { useAppTheme } from '../../../theme/theme';
-import { AppProgress, AppText } from '../../../ui';
+import { AppProgress, AppText, useAnnounce } from '../../../ui';
 
 const LOGO_WIDTH = 160; // S0-73, S0-82: the logo as drawn on "Signing you in…" and the launch problems
 const LOGO_RATIO = 1024 / 408; // the picture's own width over its height
@@ -22,6 +22,7 @@ export interface SplashProps {
 export function Splash({ text, busy = false, testID = 'splash' }: SplashProps) {
   const theme = useAppTheme();
   const { top, bottom } = useSafeAreaInsets();
+  useAnnounce(text);
   return (
     <ScrollView
       testID={testID}
