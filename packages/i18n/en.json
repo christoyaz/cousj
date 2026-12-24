@@ -890,6 +890,7 @@
   "errors.last_active_campus": "At least one campus must stay open.",
   "errors.last_admin": "CoUSJ must keep at least one admin.",
   "errors.vehicle_in_use": "This car is used by a ride that isn't over yet. You can remove it after that ride.",
+  "errors.vehicle_in_use.identity": "This car is used by a ride that isn't over yet. You can change its plate or model after that ride.",
   "errors.version_conflict": "This trip changed while you were looking. Here is the latest version.",
   "errors.late_fee_not_acknowledged": "This counts as a late cancellation. Confirm to cancel anyway.",
   "errors.late_risk_not_acknowledged": "Adding this stop may make the trip late. Confirm to accept it anyway.",

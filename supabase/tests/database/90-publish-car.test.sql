@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(12);
+select plan(17);
 set local search_path = "$user", public, extensions;
 
 -- The reference holidays could fall inside the week these tests publish; each test names its own.
@@ -217,7 +217,27 @@ select is((select array_agg(distinct t.vehicle_id) from public.trips as t
   where t.series_id = (select (r #>> '{ok,series_id}')::uuid from many)),
   array['c5700000-0000-4000-8000-000000000001'::uuid], 'every trip made from the series holds it');
 
--- 3. A deleted member's cars, and so their plates, go with the profile.
+-- 3. A car on a coming ride keeps its plate and its model for that ride; the rest of it may change.
+create function pg_temp.edit(p_plate text, p_model bigint default null, p_colour text default 'grey') returns text
+language sql as $$
+  select pg_temp.out(pg_temp.call('U-DRV', format(
+    'select public.upsert_vehicle(p_id => %L, p_vehicle_model_id => %s, p_model_year => %s, p_colour => %L, p_plate => %L)',
+    v.id, coalesce(p_model, v.vehicle_model_id), v.model_year, p_colour, p_plate), true))
+  from public.vehicles as v where v.id = 'c5700000-0000-4000-8000-000000000001'
+$$;
+select is(pg_temp.edit('X999'), 'vehicle_in_use identity', 'its plate cannot change');
+select is(pg_temp.edit('X571', (select m.id from public.vehicle_models as m, public.vehicles as v
+  where v.id = 'c5700000-0000-4000-8000-000000000001' and m.is_category_default and m.active
+    and m.id <> v.vehicle_model_id and v.model_year between m.model_year_from and m.model_year_to
+  order by m.id limit 1)), 'vehicle_in_use identity', 'nor its model');
+select is(pg_temp.edit('X571', null, 'blue'), 'ok', 'its colour can');
+update public.trip_series set status = 'ended', ended_at = now() where vehicle_id = 'c5700000-0000-4000-8000-000000000001';
+select is(pg_temp.edit('X999'), 'vehicle_in_use identity', 'a ride already made still holds it');
+update public.trips set status = 'cancelled', cancelled_at = now(), cancel_reason_code = 'schedule_change'
+where vehicle_id = 'c5700000-0000-4000-8000-000000000001';
+select is(pg_temp.edit('X999'), 'ok', 'once no ride is coming, it can');
+
+-- 4. A deleted member's cars, and so their plates, go with the profile.
 select pg_temp.car('c5700000-0000-4000-8000-000000000004', 'U-NEW', 'X574');
 delete from public.profiles where id = pg_temp.uid('U-NEW');
 select is((select count(*)::int from public.vehicles where plate = 'X574'), 0, 'the car goes with its owner');

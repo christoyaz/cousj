@@ -170,6 +170,16 @@ begin
     perform private.invalid_input('plate', 'format');
   end if;
 
+  -- A car a coming ride or a series not ended uses keeps its model and plate: riders were told them.
+  if p_id is not null and exists (
+    select 1 from public.vehicles as v where v.id = p_id and (v.vehicle_model_id, v.plate) is distinct from (v_model.id, v_plate))
+    and (exists (select 1 from public.trips as t
+        where t.vehicle_id = p_id and t.status in ('scheduled', 'boarding', 'in_progress'))
+      or exists (select 1 from public.trip_series as s where s.vehicle_id = p_id and s.status <> 'ended')) then
+    raise exception using errcode = 'PT409', message = 'vehicle_in_use',
+      detail = json_build_object('rule', 'identity')::text, hint = 'errors.vehicle_in_use';
+  end if;
+
   select count(*) into v_count from public.vehicles as v where v.owner_id = v_uid and v.archived_at is null;
   if p_id is null and v_count >= 3 then
     raise exception using errcode = 'PT409', message = 'limit_reached',

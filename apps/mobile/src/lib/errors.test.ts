@@ -46,6 +46,13 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
     );
   });
 
+  it('says what an edit of a car in use may not change', () => {
+    expect(errorText({ code: 'vehicle_in_use', params: { rule: 'identity' } }, REF)).toEqual({
+      key: 'errors.vehicle_in_use.identity',
+      params: {},
+    });
+  });
+
   it('says a closed chat is read-only, not "refresh and try again" (05 §4.4)', () => {
     expect(errorText({ code: 'invalid_state', params: { reason: 'read_only' } }, REF)).toEqual({
       key: 'errors.invalid_state.read_only',
@@ -132,6 +139,7 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
       errorText({ code: 'unknown', params: {} }, REF).key,
       errorText({ code: 'invalid_input', params: { rule: 'community_rules' } }, REF).key,
       errorText({ code: 'invalid_state', params: { reason: 'read_only' } }, REF).key,
+      errorText({ code: 'vehicle_in_use', params: { rule: 'identity' } }, REF).key,
       errorText(
         { code: 'rate_limited', params: { limit: 'request.max_pending_per_passenger' } },
         REF,
@@ -326,6 +334,10 @@ describe('the sentences of the design (05 §4.4, S0-73, S0-76; docs/design/copy/
       'You have too many open requests. Withdraw one first.',
     ],
     ['errors.invalid_state.read_only', 'This chat is read-only now.'],
+    [
+      'errors.vehicle_in_use.identity',
+      "This car is used by a ride that isn't over yet. You can change its plate or model after that ride.",
+    ],
     ['errors.booking_conflict.drive', 'You already drive at {{time}} that day.'],
   ])('%s reads as designed', (key, sentence) => {
     expect(catalogue[key]).toBe(sentence);
