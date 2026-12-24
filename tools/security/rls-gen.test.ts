@@ -121,7 +121,12 @@ describe('generate: the file layout', () => {
       expect(text, path).toContain(
         '\nbegin;\n\\set cousj_fixtures true\n\\ir ../fixtures/personas.sql\n',
       );
-      expect(text, path).toContain(`select plan(${String(assertions(text))});`);
+      // The private helpers count their own list, so two branches that add helpers merge cleanly.
+      expect(text, path).toContain(
+        path.endsWith('/private-helpers.test.sql')
+          ? '\nselect plan((select count(*)::int from expected_execute));\n'
+          : `select plan(${String(assertions(text))});`,
+      );
       expect(text.endsWith('select * from finish();\nrollback;\n'), path).toBe(true);
     }
   });
@@ -266,13 +271,15 @@ describe('generate: an RPC file (08 §7.4; rpc-matrix.yaml)', () => {
   it('checks who may execute each private helper', () => {
     const helpers = 'supabase/tests/rpc/private-helpers.test.sql';
     expect(lines(helpers, 'private.has_role(uuid, staff_role)')).toHaveLength(3);
-    expect(
-      lines(helpers, "has_function_privilege('authenticated', 'private.rls_in_ride_context(uuid)'"),
-    ).toEqual([
-      "select ok(has_function_privilege('authenticated', 'private.rls_in_ride_context(uuid)', 'execute'), 'authenticated may execute private.rls_in_ride_context(uuid)');",
+    expect(lines(helpers, "('authenticated', 'private.rls_in_ride_context(uuid)'")).toEqual([
+      "insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.rls_in_ride_context(uuid)', true);",
     ]);
-    expect(lines(helpers, "has_function_privilege('supabase_auth_admin', ")).toHaveLength(1);
+    expect(lines(helpers, "('supabase_auth_admin', ")).toHaveLength(1);
     expect(lines(helpers, 'private.hook_custom_access_token(jsonb)')).toHaveLength(4);
+    // Every listed row is checked, against the database, and names what it expects.
+    expect(files.get(helpers)).toContain(
+      "\nselect ok(has_function_privilege(role, fn, 'execute') = allowed, role || case when allowed then ' may ' else ' may not ' end || 'execute ' || fn) from expected_execute order by n;\n",
+    );
   });
 });
 
@@ -414,7 +421,9 @@ describe('generate: the optional parts of a row', () => {
     expect(text).toContain(
       "select matches(tests.call_as('anon', $$select name from public.faculties where false$$), '^42501:', 'anon may not select public.faculties.name');",
     );
-    expect(out.get('supabase/tests/rpc/private-helpers.test.sql')).toContain('select plan(0);');
+    const emptyHelpers = out.get('supabase/tests/rpc/private-helpers.test.sql') ?? '';
+    expect(emptyHelpers).toContain('select plan((select count(*)::int from expected_execute));');
+    expect(emptyHelpers).not.toContain('insert into expected_execute');
   });
 });
 

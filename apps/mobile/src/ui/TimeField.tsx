@@ -8,7 +8,7 @@
 // standing helper text, so the 05:00 – 22:59 window of 07 §5.2 is not shown. With no time, the value is the
 // empty text, never left out (the device run of B28: Android read an emptied field's old time).
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { TouchableRipple } from 'react-native-paper';
 import { formatTime } from '../lib/time';
@@ -43,9 +43,24 @@ export function TimeField({
   // The iOS wheels send a time only when they turn, so an empty field takes the time they show when they
   // close unturned: the start, as it is then (review, Tue 8 Dec 2026). A field that holds a time keeps it.
   const turned = useRef(false);
+  // Android opens its dialog again, and resets the dial, whenever the picker's value or callbacks change: both
+  // stay as they were at the opening while the page renders again.
+  const [startedAt, setStartedAt] = useState(pickerStart);
+  const changed = useRef(onChange);
+  useEffect(() => {
+    changed.current = onChange;
+  });
+  const onPicked = useCallback((_event: unknown, picked: Date) => {
+    // Android's dialog closes itself on a choice; the iOS wheels stay until the field is pressed.
+    if (Platform.OS !== 'ios') setOpen(false);
+    turned.current = true;
+    changed.current(formatTime(picked));
+  }, []);
+  const onClosed = useCallback(() => setOpen(false), []);
   const press = () => {
     if (!open) {
       turned.current = false;
+      setStartedAt(pickerStart);
       setOpen(true);
       return;
     }
@@ -87,14 +102,10 @@ export function TimeField({
           locale={Platform.OS === 'ios' ? 'en-GB' : undefined}
           timeZoneName="Asia/Beirut"
           display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-          value={pickerStart}
-          onValueChange={(_event, picked) => {
-            // Android's dialog closes itself on a choice; the iOS wheels stay until the field is pressed.
-            if (Platform.OS !== 'ios') setOpen(false);
-            turned.current = true;
-            onChange(formatTime(picked));
-          }}
-          onDismiss={() => setOpen(false)}
+          // The iOS wheels follow the start: they take it at closing.
+          value={Platform.OS === 'ios' ? pickerStart : startedAt}
+          onValueChange={onPicked}
+          onDismiss={onClosed}
           testID={`${testID}-picker`}
         />
       ) : null}

@@ -35,7 +35,7 @@ export interface ReasonDialogProps {
   confirmWord?: string;
   /** True while the mutation runs: Confirm is disabled (06 §5.5). */
   pending?: boolean;
-  /** True when there is nothing to do yet: Confirm is disabled. */
+  /** True while Confirm must wait for something else, such as the consequences; Cancel still works. */
   blocked?: boolean;
 }
 

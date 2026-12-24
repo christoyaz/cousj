@@ -15,7 +15,6 @@ import { useEffect, useRef } from 'react';
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   View,
   type NativeScrollEvent,
@@ -23,6 +22,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { looksLikePhoneNumber } from '../phone-tip';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, ChatComposer, QuickReplies, StatusStrip } from '../../../ui';
@@ -112,7 +112,7 @@ export function ConversationScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={{ flex: 1, backgroundColor: theme.colors.surface }}
       testID="conversation-screen"
     >
@@ -190,6 +190,16 @@ export function ConversationScreen({
               <StatusStrip kind="error" text={refusal} testID="chat-refusal" />
             </View>
           )}
+          {looksLikePhoneNumber(draft) ? (
+            <View style={{ paddingHorizontal: theme.space['4'], paddingTop: theme.space['2'] }}>
+              <StatusStrip
+                kind="neutral"
+                icon="status.info"
+                text={t('chat.composer.phoneTip')}
+                testID="chat-phone-tip"
+              />
+            </View>
+          ) : null}
           {quickReplies ? (
             <QuickReplies
               replies={replies}

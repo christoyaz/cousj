@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
+import { ReadFailure } from '../../api/read-failure';
 import { DataTable, type DataTableColumn } from '../../components/DataTable';
 import { DateTime } from '../../components/DateTime';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
@@ -172,6 +173,7 @@ export function ContestsPage() {
         />
       </div>
       <DataTable
+        refetchInterval={60_000}
         caption={t('console.contests.caption')}
         queryKey={['contests', status, subject, decision]}
         columns={columns}
@@ -180,7 +182,7 @@ export function ContestsPage() {
         fetchPage={async ({ cursor, limit, signal }) => {
           const result = await adminListDisputes(client, { filter, cursor, limit }, signal);
           setNow(new Date()); // the ages count from this load, also after a refetch on focus
-          if (result.error !== null) throw new Error(result.error.code);
+          if (result.error !== null) throw new ReadFailure(result.error.code);
           return { rows: result.data.rows, nextCursor: result.data.nextCursor };
         }}
       />
