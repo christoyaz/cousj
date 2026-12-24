@@ -199,3 +199,11 @@ describe('F1 rows kept after a passing fault are still dropped on a refusal (06 
     expect(screen.queryByRole('link', { name: 'Harassment' })).toBeNull();
   });
 });
+
+describe('F5 a member that is not found offers no Retry', () => {
+  it('sanctions member', async () => {
+    mount(SanctionsPage, '/sanctions', `/sanctions?user=${ID}`, () => refused('not_found', 404));
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+  });
+});
