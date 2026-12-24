@@ -537,6 +537,68 @@ rollback_console() {
   log 'the previous console is back (a second console-rollback goes forward again)'
 }
 
+# --- The public pages (B43): the release's www/, copied into Caddy's www folder on staging only ---
+# The pages are made from the migrations' published texts (pnpm www:gen), and each text's page names the version it
+# shows. The demo texts are staging's own: production is given none, so nothing is copied there. Before a copy the
+# database is asked for the latest published version of the two texts, and pages that show an older one are not
+# installed (a text published on the console after the pages were made would otherwise be shown stale). The list
+# below is the whole of www/ (tools/checks/host-scripts.test.ts holds it to the folder): the account-deletion page is
+# not in it, and a file outside it refuses the deploy.
+WWW_FILES=(charter/index.html index.html privacy/index.html site.css)
+
+# www_stage: checks the release's www/ and copies it to $COUSJ_ROOT/www-incoming. Returns 1, with the reason logged,
+# when the pages are not to be installed; dies on a release whose www/ holds more than WWW_FILES or a link.
+www_stage() {
+  local src="$release/www" incoming="$COUSJ_ROOT/www-incoming" got want answer pair kind page version
+  if [[ "$app_env" != staging ]]; then
+    log "public pages: not installed (APP_ENV=$app_env)"
+    return 1
+  fi
+  if [[ ! -d "$src" ]]; then
+    log 'public pages: this release has none'
+    return 1
+  fi
+  [[ -z "$(find "$src" -mindepth 1 ! -type f ! -type d -print -quit)" ]] ||
+    die 'the public pages folder holds something that is neither a file nor a folder'
+  got="$(cd "$src" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
+  want="$(printf '%s\n' "${WWW_FILES[@]}" | LC_ALL=C sort)"
+  [[ "$got" == "$want" ]] || die "the public pages folder holds files other than the allowed ones (${WWW_FILES[*]})"
+  answer="$(psql_as postgres -At -c "select distinct on (kind) kind::text || ' ' || version from public.legal_documents where kind in ('privacy_notice', 'charter') and published_at <= now() order by kind, published_at desc")" ||
+    die 'the published texts could not be read from the database'
+  for pair in 'privacy_notice privacy/index.html' 'charter charter/index.html'; do
+    kind="${pair%% *}"
+    page="${pair#* }"
+    version="$(sed -n 's/^<meta name="cousj-legal-version" content="\([a-z0-9_]*@v[0-9]*\)">$/\1/p' "$src/$page")"
+    if ! grep -qx "$kind $version" <<<"$answer"; then
+      log "public pages: not installed: the database's latest $kind is not the one the page shows (${version:-none})"
+      return 1
+    fi
+  done
+  rm -rf "$incoming"
+  mkdir -p "$incoming"
+  cp -a "$src/." "$incoming/" || die 'the public pages could not be copied'
+  chown -R 0:0 "$incoming" 2>/dev/null || true
+  chmod -R u+rwX,go+rX,go-w,a-s,a-t "$incoming"
+}
+
+# www_swap: the live folder's contents go to www-previous, the staged pages take their place. Caddy mounts the folder
+# itself, so it is emptied and refilled in place, as the console's is.
+www_swap() {
+  local live="$data_dir/www" prev="$COUSJ_ROOT/www-previous" incoming="$COUSJ_ROOT/www-incoming"
+  mkdir -p "$live"
+  rm -rf "$prev.new"
+  mkdir -p "$prev.new"
+  cp -a "$live/." "$prev.new/" || die 'the live public pages could not be saved: nothing was changed'
+  if ! console_fill "$incoming" "$live"; then
+    find "$live" -mindepth 1 -delete || true
+    cp -a "$prev.new/." "$live/" || die "the public pages could not be installed and the previous ones could not be put back: copy $prev.new/. to $live/ by hand"
+    rm -rf "$prev.new"
+    die 'the public pages could not be installed; the previous ones are back'
+  fi
+  rm -rf "$prev"
+  mv -T "$prev.new" "$prev"
+}
+
 # --- 1. The release: only a commit of main, fetched by its full sha over HTTPS (the repository is public) ---
 fetch_release() {
   local repo="$COUSJ_ROOT/repo.git" dir="$COUSJ_ROOT/releases/$sha"
@@ -705,6 +767,7 @@ stage_functions() {
 }
 
 console_installed=0
+www_installed=0
 # From here on, a failure of any kind rolls back (the EXIT trap; `die` and a failed command alike).
 on_exit() {
   local status=$?
@@ -715,6 +778,9 @@ on_exit() {
   host_restore || log 'the previous host scripts and timers could not all be restored'
   if [[ "$console_installed" == 1 ]]; then
     (console_swap "$COUSJ_ROOT/console-previous") || log 'the previous console could not be put back: run console-rollback'
+  fi
+  if [[ "$www_installed" == 1 ]]; then
+    (console_fill "$COUSJ_ROOT/www-previous" "$data_dir/www") || log "the previous public pages could not be put back: copy $COUSJ_ROOT/www-previous/. to $data_dir/www/ by hand"
   fi
   if [[ -n "$previous" ]]; then
     log "rolling back to $(basename "$previous")"
@@ -1001,6 +1067,11 @@ SQL
 host_install
 console_swap "$COUSJ_ROOT/console-incoming" new
 console_installed=1
+if www_stage; then
+  www_swap
+  www_installed=1
+  log 'public pages installed'
+fi
 ln -sfn "$release" "$COUSJ_ROOT/current.next"
 mv -T "$COUSJ_ROOT/current.next" "$COUSJ_ROOT/current"
 trap - EXIT
