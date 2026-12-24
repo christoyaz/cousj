@@ -170,6 +170,16 @@ else
   fail 'app.env does not match APP_ENV'
 fi
 
+# 02 §14.6: production holds no demo data and no demo setting. Anything but 'none' fails, a query error included.
+if [[ "$app_env" == production ]]; then
+  demo="$(sql "select coalesce(string_agg(rule || ':' || found, ' '), 'none') from private.production_guard()")"
+  if [[ "$demo" == none ]]; then
+    pass 'no demo data or demo setting in the production database'
+  else
+    fail "the production database holds demo data or a demo setting (${demo:-no answer})"
+  fi
+fi
+
 # 01 §14.1, AR-7: both parameter limits are 0 in the running server (pg_settings reports the base unit, so a
 # value of 0 reads "0"), so no slow-query or error line prints a bind value such as a coordinate or a name; and
 # no role or database overrides either limit (a limit is settable per role and per database, which this session's

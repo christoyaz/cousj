@@ -1,0 +1,92 @@
+# find-01 on iPhone (DS-12; B06): the passenger searches FROM the campus tomorrow at the time the wheels show, opens the
+# driver's person card and asks for a seat. It finds the trip publish/ios-from-campus.yaml published a few minutes
+# before (same campus, same tap on the map, a time inside the search window); find-01 itself sets the day and time.
+# Run it as the passenger (PERSONA_USERNAME=maya.khoury). A second run needs a demo reset. UNVERIFIED: never run.
+appId: app.cousj.dev
+tags:
+  - ios-ds12
+  - scene:DS-12
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- tapOn:
+    id: 'home.whereTo'
+- extendedWaitUntil:
+    visible:
+      id: 'find.campus'
+    timeout: 30000
+- tapOn:
+    id: 'find.campus.CST'
+- extendedWaitUntil:
+    visible:
+      id: 'find.route'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Swap the direction: from .*'
+    commands:
+      - tapOn:
+          id: 'find.route-swap'
+- tapOn: 'To · drop-off point|To .*\. Change the drop-off point'
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: 'Not now'
+# The picker jumps to the member's latest point once it has loaded: let it settle before the tap.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    point: '50%,30%'
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- tapOn: 'Tomorrow'
+- tapOn:
+    id: 'find.time'
+- tapOn:
+    id: 'find.time'
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+- takeScreenshot: find-01-ios-results
+- tapOn: 'Karim Haddad.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
+- assertVisible: 'Signed in with a USJ account'
+- takeScreenshot: find-01-ios-person-card
+# Closing the card shows the trip itself: a tap on the scrim above the sheet.
+- tapOn:
+    point: '50%,8%'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet'
+    timeout: 30000
+- tapOn:
+    id: 'trip.action'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.request.sheet'
+    timeout: 30000
+- tapOn:
+    id: 'trip.request.submit'
+- extendedWaitUntil:
+    visible: 'Request pending'
+    timeout: 30000
+- takeScreenshot: find-01-ios-pending

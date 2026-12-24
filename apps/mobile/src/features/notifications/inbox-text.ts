@@ -24,6 +24,8 @@ export interface InboxText {
   title: string;
   description?: string;
   descriptionSpoken?: string;
+  /** What staff wrote to everyone on the trip; the row shows it whole. */
+  message?: string;
 }
 
 function text(ctx: NotificationCtx, name: string): string | undefined {
@@ -298,11 +300,12 @@ export function inboxText(
         description: change === plain.description ? undefined : change,
       };
     }
+    case 'trip.security_cancelled':
     case 'moderation.warned':
     case 'moderation.suspended':
     case 'moderation.banned':
-      // 06 §5 p_user_message: the moderator's words to the member.
-      return { ...plain, description: text(ctx, 'user_message') };
+      // 06 §9.3 and §5 p_user_message: the moderator's words to the member.
+      return { ...plain, message: text(ctx, 'user_message') };
     case 'contest.resolved': {
       // 06 §9.5: the outcome and the message. Both parties get it, so the title does not say "your".
       const title =
@@ -311,7 +314,7 @@ export function inboxText(
           : ctx['outcome'] === 'not_accepted'
             ? t('notifications.contest.resolved.notAccepted')
             : plain.title;
-      return { ...plain, title, description: text(ctx, 'message') ?? plain.description };
+      return { ...plain, title, message: text(ctx, 'message') };
     }
     default:
       return plain;

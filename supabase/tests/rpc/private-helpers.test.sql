@@ -95,6 +95,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.schema_ok(jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.schema_ok(jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.schema_ok(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.production_guard(boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.production_guard(boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.production_guard(boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.value_matches(jsonb, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.value_matches(jsonb, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.value_matches(jsonb, jsonb)', false);
@@ -395,6 +398,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.lock_own_series(uuid, uuid, series_status[])', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.lock_own_series(uuid, uuid, series_status[])', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.lock_own_series(uuid, uuid, series_status[])', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.check_series_date(trip_series, date, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.check_series_date(trip_series, date, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.check_series_date(trip_series, date, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.check_driver_reason(cancel_reason, text, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.check_driver_reason(cancel_reason, text, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.check_driver_reason(cancel_reason, text, boolean)', false);
@@ -623,6 +629,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.sanction_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.sanction_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.sanction_notify(text, uuid, jsonb, text)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.security_cancel_notify(text, uuid, jsonb, text)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.security_cancel_notify(text, uuid, jsonb, text)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.security_cancel_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.trip_notice_ctx(text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trip_notice_ctx(text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trip_notice_ctx(text, jsonb)', false);
