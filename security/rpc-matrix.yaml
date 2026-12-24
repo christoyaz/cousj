@@ -1499,6 +1499,16 @@ rpcs:
       U-SUS: account_inactive
       U-BAN: account_inactive
     others: not_found
+  get_my_rating_summary: # B76 part 1, 05 M49: the caller's own summary
+    call: 'public.get_my_rating_summary()'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: not_found
   # by supabase/tests/database/40-arrival.test.sql.
   report_arrival: # 03 §4.7: the trip's driver, from the departure; a suspended driver may still finish a trip
     call: "public.report_arrival('a2800000-0000-4000-8000-000000000001', null, 'driver_tap',
