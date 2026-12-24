@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './checks/lib/repo.ts';
-import { maestroCommand, maestroExit } from './e2e-android.ts';
+import { maestroCommand, maestroExit, sweepRuns } from './e2e-android.ts';
 
 const FLOWS = join(repoRoot, 'e2e/maestro');
 
@@ -56,5 +56,38 @@ describe('maestroExit: what pnpm e2e:android exits with and says', () => {
       code: 1,
       message: 'e2e:android: Maestro was stopped before it finished',
     });
+  });
+});
+
+// B47's campus sweep (09 §4.5, §4.8): find-01 once per active campus. The codes are given, never written in a file.
+describe('sweepRuns: pnpm e2e:android -- --sweep --campuses <codes>', () => {
+  const flow = join(FLOWS, 'find/search-request.yaml');
+  const env = { MAESTRO_BIN: '/opt/maestro' };
+
+  it('runs find-01 once for each campus, passing the other -e values on', () => {
+    const runs = sweepRuns(
+      ['--sweep', '--campuses', 'CST,CSH', '-e', 'SEARCH_DAY=Mon 28 Dec'],
+      'linux',
+      env,
+    );
+    expect(runs).toEqual(
+      ['CST', 'CSH'].map((code) => ({
+        campus: code,
+        command: '/opt/maestro',
+        args: ['test', flow, '-e', `CAMPUS_CODE=${code}`, '-e', 'SEARCH_DAY=Mon 28 Dec'],
+      })),
+    );
+  });
+
+  it('refuses to run with no campus, or with a code that is not one', () => {
+    for (const codes of [undefined, '', 'CST,', 'CST&calc', 'cst']) {
+      const argv = codes === undefined ? ['--sweep'] : ['--sweep', '--campuses', codes];
+      expect(() => sweepRuns(argv, 'linux', env), String(codes)).toThrow(/--campuses/);
+    }
+  });
+
+  it('takes nothing but -e NAME=value after the codes', () => {
+    const argv = ['--sweep', '--campuses', 'CST', '--include-tags', 'x'];
+    expect(() => sweepRuns(argv, 'linux', env)).toThrow(/-e NAME=value/);
   });
 });
