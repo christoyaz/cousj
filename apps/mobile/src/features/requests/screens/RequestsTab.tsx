@@ -8,9 +8,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { quoteInsert } from '@cousj/api-client';
+import { useConnection } from '../../../lib/connection';
 import { getSupabase } from '../../../lib/supabase';
 import { AppSnackbar, ConfirmSheet } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
+import { OfflineReason } from '../../connection';
 import { useWithdrawRequest } from '../../trip';
 import { useRideRequests } from '../requests-queries';
 import { useRemoveRideRequest } from '../useRemoveRideRequest';
@@ -28,15 +30,21 @@ export function RequestsTab() {
   const { submitting, withdraw } = useWithdrawRequest();
   const [withdrawing, setWithdrawing] = useState<string | undefined>(undefined);
   const removal = useRemoveRideRequest();
+  const { offline } = useConnection();
   /** The ride request the sheet asks about; null when it is closed. */
   const [asking, setAsking] = useState<string | null>(null);
   const [notice, setNotice] = useState<'removed' | 'failed' | null>(null);
+  // The words stay while the snackbar closes, so a failure never turns into "removed" as it goes.
+  const [said, setSaid] = useState<'removed' | 'failed'>('removed');
   const confirmRemove = () => {
     if (asking === null) return;
     void removal.remove(asking).then((result) => {
       if (result === null) return;
       setAsking(null);
-      if (result !== 'gone') setNotice(result);
+      if (result !== 'gone') {
+        setSaid(result);
+        setNotice(result);
+      }
       refetch();
     });
   };
@@ -76,14 +84,16 @@ export function RequestsTab() {
           onPress: confirmRemove,
           destructive: true,
           busy: removal.submitting,
+          disabled: offline,
         }}
+        content={<OfflineReason />}
         cancelLabel={t('common.cancel')}
         onCancel={() => setAsking(null)}
         testID="requests.remove"
       />
       <AppSnackbar
         visible={notice !== null}
-        message={notice === 'failed' ? t('requests.remove.failed') : t('requests.remove.done')}
+        message={said === 'failed' ? t('requests.remove.failed') : t('requests.remove.done')}
         onDismiss={() => setNotice(null)}
         testID="requests.remove.notice"
       />
