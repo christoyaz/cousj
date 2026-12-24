@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(26);
+select plan(33);
 set local search_path = "$user", public, extensions;
 
 -- T1, its stops, bookings and request, moved so that T1 departs at p_dep (as the owner).
@@ -258,6 +258,25 @@ select is((pg_temp.t1()).status::text || ':' || (pg_temp.b1()).status::text, 'in
   'the trip is not cancelled under a completed seat');
 select is(pg_temp.run_as('U-ACC', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$), 'ok',
   'the passenger still reads the wrap-up');
+
+-- With a second seat still on board the driver can interrupt (TR-7): that seat ends, the completed one stands, and its
+-- passenger and the driver still read the wrap-up of the cancelled trip.
+select pg_temp.road('boarded');
+select pg_temp.add_b2('boarded');
+select pg_temp.by_code('a3300000-0000-4000-8000-000000000001');
+select is(pg_temp.confirm(92), 'ok', 'control: one of two seats completes');
+select is(pg_temp.run_as('U-DRV', $$select public.interrupt_trip('a2800000-0000-4000-8000-000000000001', 'other',
+  null, 'c6000000-0000-4000-8000-0000000000ac')$$), 'ok', 'the other seat is still on board: interrupted');
+select is(array[(pg_temp.t1()).status::text, (pg_temp.b1()).status::text, (pg_temp.b2()).status::text],
+  array['cancelled', 'completed', 'cancelled_by_driver'], 'only the seat on board is cancelled');
+select is(pg_temp.run_as('U-ACC', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$), 'ok',
+  'the completed passenger still reads the wrap-up');
+select is(pg_temp.result_as('U-ACC', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$)
+    #>> '{bookings,0,status}', 'completed', 'it shows their completed seat');
+select is(pg_temp.run_as('U-DRV', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$), 'ok',
+  'so does the driver');
+select is(pg_temp.run_as('U-INV', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$),
+  'PT404:not_found', 'the cancelled seat''s passenger reads nothing, as on any cancelled trip');
 
 select * from finish();
 rollback;
