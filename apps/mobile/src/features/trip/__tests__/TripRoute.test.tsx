@@ -472,11 +472,11 @@ describe('TripRoute (M26 wired)', () => {
       await waitFor(() => expect(mockCalls).toHaveLength(2));
     });
 
-    it("a driver's page does not: its trip topic says when it changed", async () => {
+    it("a driver's page does too: a new request reaches the user: topic alone, the trip topic says nothing of it", async () => {
       await renderWithI18n(<TripRoute />);
       await screen.findByRole('button', { name: 'Edit trip' });
       await act(() => signalNotification());
-      expect(mockCalls).toHaveLength(1);
+      await waitFor(() => expect(mockCalls).toHaveLength(2));
     });
 
     /** A get_trip whose answer the test gives. */
