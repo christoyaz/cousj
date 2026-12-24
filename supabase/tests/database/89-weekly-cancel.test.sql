@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(64);
+select plan(74);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -214,6 +214,32 @@ select is((select r ->> 'message' from w4), 'late_fee_not_acknowledged', 'a late
 select is((select r -> 'detail' from w4), '{"fee_minor": null, "counts_as_late": true}'::jsonb, 'with the same detail');
 rollback to savepoint late;
 select is(pg_temp.seat(), 'active,,false', 'nothing of the failed calls stayed');
+savepoint lateack;
+update public.trips set departure_at = now() + interval '70 minutes', planned_arrival_at = now() + interval '85 minutes',
+  latest_arrival_at = now() + interval '100 minutes', window_end_at = now() + interval '130 minutes' where id = pg_temp.t1();
+create temp table w5 as select pg_temp.call('U-ACC', pg_temp.cb('weekly', true), pg_temp.probe()
+  || ' || jsonb_build_object(''late_events'', (select count(*) from public.reliability_events as e where e.booking_id = '
+  || quote_literal(pg_temp.b1()) || '))') as r;
+select is((select r #>> '{probe,seat}' from w5), 'ended,ended_by_passenger,true', 'a late weekly cancel with the ack ends the seat');
+select is((select r #>> '{ok,late}' from w5), 'true', 'and is a late cancel');
+select is((select r #>> '{probe,late_events}' from w5), '1', 'with one reliability event');
+rollback to savepoint lateack;
+-- a replay with the same key answers the same and tells the driver once
+create temp table w6 as select pg_temp.call('U-ACC', format(
+  'select jsonb_build_object(%L, public.cancel_booking(%L, %L, false, %L), %L, public.cancel_booking(%L, %L, false, %L))',
+  'a', pg_temp.b1(), 'weekly', '4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a', 'b', pg_temp.b1(), 'weekly', '4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'),
+  pg_temp.probe()) as r;
+select is((select r #> '{ok,a}' from w6), (select r #> '{ok,b}' from w6), 'a replay of a weekly cancel with the same key answers the same');
+select is((select r #> '{probe,told}' from w6), jsonb_build_array(pg_temp.uid('U-DRV')), 'and tells the driver once');
+-- a null scope is refused by each call, and the trip cancel has no weekly scope
+select is(pg_temp.call('U-ACC', pg_temp.cb(null)) #>> '{detail,rule}', 'allowed', 'cancel_booking refuses a null scope');
+select is(pg_temp.call('U-DRV', pg_temp.rp(null)) #>> '{detail,rule}', 'allowed', 'remove_passenger refuses a null scope');
+select is(pg_temp.call('U-ACC', format('select public.get_cancel_terms(%L, null, null)', pg_temp.b1())) #>> '{detail,rule}', 'allowed',
+  'get_cancel_terms refuses a null scope');
+create temp table ct as select pg_temp.call('U-DRV', format('select public.cancel_trip(%L, %L)', pg_temp.t1(), 'weekly')) as r;
+select is((select r #>> '{detail,rule}' from ct), 'not_available', 'cancel_trip has no weekly scope');
+select is(pg_temp.call('U-DRV', format('select public.cancel_trip(%L, null)', pg_temp.t1())) #>> '{detail,rule}', 'allowed',
+  'and refuses a null scope');
 
 -- 4. remove_passenger, weekly
 create temp table r1 as select pg_temp.call('U-DRV', pg_temp.rp('weekly'), pg_temp.probe()) as r;

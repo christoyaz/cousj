@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(698);
+select plan(701);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -188,6 +188,9 @@ select ok(not has_function_privilege('service_role', 'private.job_retention_stan
 select ok(not has_function_privilege('anon', 'private.tell_seat_ended(uuid, uuid)', 'execute'), 'anon may not execute private.tell_seat_ended(uuid, uuid)');
 select ok(not has_function_privilege('authenticated', 'private.tell_seat_ended(uuid, uuid)', 'execute'), 'authenticated may not execute private.tell_seat_ended(uuid, uuid)');
 select ok(not has_function_privilege('service_role', 'private.tell_seat_ended(uuid, uuid)', 'execute'), 'service_role may not execute private.tell_seat_ended(uuid, uuid)');
+select ok(not has_function_privilege('anon', 'private.check_booking_cancel_scope(text)', 'execute'), 'anon may not execute private.check_booking_cancel_scope(text)');
+select ok(not has_function_privilege('authenticated', 'private.check_booking_cancel_scope(text)', 'execute'), 'authenticated may not execute private.check_booking_cancel_scope(text)');
+select ok(not has_function_privilege('service_role', 'private.check_booking_cancel_scope(text)', 'execute'), 'service_role may not execute private.check_booking_cancel_scope(text)');
 select ok(not has_function_privilege('anon', 'private.refix_conversations(uuid)', 'execute'), 'anon may not execute private.refix_conversations(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.refix_conversations(uuid)', 'execute'), 'authenticated may not execute private.refix_conversations(uuid)');
 select ok(not has_function_privilege('service_role', 'private.refix_conversations(uuid)', 'execute'), 'service_role may not execute private.refix_conversations(uuid)');

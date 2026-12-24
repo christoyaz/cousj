@@ -5,20 +5,24 @@
 --  * public.cancel_booking and public.remove_passenger with p_scope = 'weekly': the booking is cancelled as before and the
 --    seat that renewed it ends with it (the booked future weeks stay). A booking with no live seat: invalid_input not_weekly.
 --  * public.get_cancel_terms(p_booking_id, null, 'weekly'): the same terms plus weekly {series_booking_id, weekday}.
---  * private.check_cancel_scope lets 'weekly' through (series_future still waits for B29); private.tell_seat_ended.
+--  * private.check_booking_cancel_scope lets 'weekly' through for these three (series_future still waits for B29; cancel_trip keeps
+--    private.check_cancel_scope, occurrence only); private.tell_seat_ended.
 -- cancel_booking, get_cancel_terms are 20261216001000's and remove_passenger 20261222660000's, each with only the lines marked
 -- B37 added. Lock order (03 §1.8): the series FOR NO KEY UPDATE (level 1) before the trip (3), the user (4), the seat (6) and the
 -- booking (6). Whoever lands after another migration re-creating one of these functions rebuilds from the first one's text.
 
-create or replace function private.check_cancel_scope(p_scope text) returns void
+-- The scope check of the three weekly-aware calls; private.check_cancel_scope stays as it was (occurrence only) for cancel_trip.
+-- A null scope is refused, as before.
+create function private.check_booking_cancel_scope(p_scope text) returns void
 language plpgsql stable set search_path = ''
 as $$
 begin
-  if p_scope not in ('occurrence', 'weekly') then
+  if p_scope is null or p_scope not in ('occurrence', 'weekly') then
     perform private.invalid_input('scope', case when p_scope = 'series_future' then 'not_available' else 'allowed' end);
   end if;
 end;
 $$;
+revoke all on function private.check_booking_cancel_scope(text) from public, anon, authenticated, service_role;
 
 -- Tells one side that a seat ended, once per seat (the dedupe key is the seat's, as the series' trigger's).
 create function private.tell_seat_ended(p_seat uuid, p_to uuid) returns void
@@ -55,7 +59,7 @@ begin
   if v_response is not null then
     return v_response;
   end if;
-  perform private.check_cancel_scope(p_scope);
+  perform private.check_booking_cancel_scope(p_scope);
 
   -- The passenger only; anyone else gets not_found before any lock, and again under the locks.
   select * into v from public.bookings as b where b.id = p_booking_id;
@@ -150,7 +154,7 @@ begin
   if v_response is not null then
     return v_response;
   end if;
-  perform private.check_cancel_scope(p_scope);
+  perform private.check_booking_cancel_scope(p_scope);
 
   select * into v from public.bookings as b where b.id = p_booking_id;
   if not found or not exists (select 1 from public.trips as t where t.id = v.trip_id and t.driver_id = v_uid) then
@@ -250,7 +254,7 @@ begin
   if (p_booking_id is null) = (p_trip_id is null) then
     perform private.invalid_input('booking_id', 'booking_or_trip');
   end if;
-  perform private.check_cancel_scope(p_scope);
+  perform private.check_booking_cancel_scope(p_scope);
   if p_scope = 'weekly' and p_trip_id is not null then
     perform private.invalid_input('scope', 'allowed');
   end if;

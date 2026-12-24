@@ -2235,6 +2235,7 @@ private:
     - private.job_retention_standing_seats(timestamp with time zone)
     # B37 part 4, 03 SB-4: tells one side that a seat ended (the dedupe key is the seat's).
     - private.tell_seat_ended(uuid, uuid)
+    - private.check_booking_cancel_scope(text)
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
