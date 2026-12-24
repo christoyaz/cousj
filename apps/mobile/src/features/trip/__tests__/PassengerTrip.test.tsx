@@ -1236,7 +1236,13 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
 describe('PassengerTrip, a booked seat messages the driver', () => {
   it('Message in the bar opens the chat of this trip', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Message Karim Haddad' }));
     expect(mockPush).toHaveBeenCalledWith({
@@ -1256,7 +1262,13 @@ describe('PassengerTrip: the chats cannot be read', () => {
     mockChatsFailed = true;
     mockPush.mockClear();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     const button = screen.getByRole('button', { name: 'Message Karim Haddad' });
     expect(button).toBeEnabled();
