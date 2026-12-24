@@ -47,7 +47,7 @@ export function loginPageFor(target: Target, location: string): string {
   return location;
 }
 
-/* v8 ignore start -- @preserve: live sign-ins and joins, run by realtime-outsider.int.test.ts */
+// From here: live sign-ins and joins, run by realtime-outsider.int.test.ts.
 function get(url: string): Promise<Response> {
   return fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
 }
@@ -158,4 +158,3 @@ if (import.meta.main) {
   );
   process.exitCode = faults.length === 0 ? 0 : 1;
 }
-/* v8 ignore stop -- @preserve */

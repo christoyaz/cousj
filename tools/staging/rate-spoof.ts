@@ -64,7 +64,7 @@ export async function spoofedRun(options: { api: string; limit: number }): Promi
   return { ok: reason === '', sent, firstRefused, reason };
 }
 
-/* v8 ignore start -- @preserve */
+/* v8 ignore next -- @preserve */
 if (import.meta.main) {
   const limit = authLimitOf(read('infra/compose/staging.plain.env'));
   const result = await spoofedRun({ api: process.argv[2] ?? '', limit });
@@ -73,4 +73,3 @@ if (import.meta.main) {
   );
   process.exitCode = result.ok ? 0 : 1;
 }
-/* v8 ignore stop -- @preserve */
