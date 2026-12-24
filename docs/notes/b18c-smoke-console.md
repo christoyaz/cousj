@@ -14,7 +14,7 @@ it would let one bad file block every deploy. Checking the new build after it is
 
 ### Added
 
-- B18c: a deploy fails when the console's page does not answer, or its HSTS or content security policy is weakened.
+- B18c: a deploy fails when the console's page does not answer 200, sends no HSTS, or has a CSP that is missing or allows an unsafe source or framing.
 
 ## AI-USAGE
 
