@@ -289,6 +289,14 @@ services:
     expect(
       run(auth('environment: { GOTRUE_LOG_LEVEL: error }\n    entrypoint: [sh, -c, "exec auth"]')),
     ).toEqual(['auth: an entrypoint on Auth could set its log level (01 §12, 08 §19)']);
+    // The image has no entrypoint of its own, so a command is run as it is: `sh -c` could set the level too.
+    expect(
+      run(
+        auth(
+          'environment: { GOTRUE_LOG_LEVEL: error }\n    command: [sh, -c, "GOTRUE_LOG_LEVEL=info exec auth"]',
+        ),
+      ),
+    ).toEqual(['auth: a command on Auth could set its log level (01 §12, 08 §19)']);
   });
 
   it('refuses a db that does not switch parameter logging off (01 §14.1, AR-7)', () => {
