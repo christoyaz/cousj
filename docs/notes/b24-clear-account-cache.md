@@ -1,7 +1,6 @@
 # b24-clear-account-cache
 
-The cached account state (05 §7.6) is now removed whenever a boot finds no session, so a second member on the same
-phone never enters on the first one's state when their own first read finds no network.
+The cached account state (05 §7.6) is removed whenever a boot finds no session.
 
 ## CHANGELOG
 

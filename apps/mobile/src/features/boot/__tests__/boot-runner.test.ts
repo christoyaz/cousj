@@ -143,7 +143,7 @@ describe('runBoot (05 §6.1)', () => {
     ['none', false],
     ['expired', true],
   ] as const)(
-    'forgets the last member’s state when the session is %s (online: %s), so the next one never enters on it',
+    'removes the cached account state when the session is %s (online: %s)',
     async (session, online) => {
       const { map, store } = memoryStore(cached);
       const { client } = fakeClient({ get_public_config: () => Promise.resolve(ok(config)) });
