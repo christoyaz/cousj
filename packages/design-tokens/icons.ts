@@ -102,6 +102,7 @@ export const icons = {
   edit: { mdi: 'pencil-outline', lucide: 'pencil', mirrorInRtl: false },
   cancel: { mdi: 'close-circle-outline', lucide: 'circle-x', mirrorInRtl: false },
   delete: { mdi: 'delete-outline', lucide: 'trash-2', mirrorInRtl: false },
+  bookmark: { mdi: 'bookmark-outline', lucide: 'bookmark', mirrorInRtl: false },
   absent: { mdi: 'account-off-outline', lucide: 'user-x', mirrorInRtl: false },
   arrived: { mdi: 'flag-checkered', lucide: 'flag', mirrorInRtl: false },
   'status.pending': { mdi: 'timer-sand', lucide: 'hourglass', mirrorInRtl: false },

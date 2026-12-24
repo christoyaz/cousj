@@ -27,3 +27,4 @@ export {
   type FindSearch,
   type Prospect,
 } from './session';
+export { SavedRidesRoute } from './screens/SavedRidesRoute';

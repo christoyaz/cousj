@@ -619,3 +619,14 @@ export {
   type GetUserClient,
   type SearchUsersClient,
 } from './src/admin-users.ts';
+// B91: the saved rides.
+export type { SavedSearch } from '@cousj/schemas';
+export {
+  deleteSavedSearch,
+  listSavedSearches,
+  saveSearch,
+  type DeleteSavedSearchClient,
+  type ListSavedSearchesClient,
+  type SaveSearchClient,
+  type SaveSearchInput,
+} from './src/saved-searches.ts';

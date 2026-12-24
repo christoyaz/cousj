@@ -15,6 +15,7 @@ export {
   type MyReportsState,
 } from './screens/MyReportsScreen';
 export { BlockedMembersRoute } from './screens/BlockedMembersRoute';
+export { ListPageFrame, type ListPageFrameProps } from './components/ListPageFrame';
 export { BlockRoute } from './screens/BlockRoute';
 export { MyReportsRoute } from './screens/MyReportsRoute';
 export { ReportRoute } from './screens/ReportRoute';
