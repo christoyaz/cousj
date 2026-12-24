@@ -114,6 +114,7 @@ export function ReportSafetyCancel({ d }: { d: ReportDetail }) {
             title={t('console.reports.safety.button')}
             confirmLabel={t('console.reports.safety.button')}
             allowUserMessage
+            userMessageLabel={t('console.reports.safety.userMessage')}
             pending={cancel.isPending}
             consequence={
               <div className="grid gap-1">

@@ -31,6 +31,8 @@ export interface ReasonDialogProps {
   /** Ready-made reasons (already translated) that fill the reason box. */
   templates?: readonly string[];
   allowUserMessage?: boolean;
+  /** The message box's label, when more than the one member reads it. */
+  userMessageLabel?: string;
   /** A word the staff member types before Confirm (a ban, the kill switch, a role grant). */
   confirmWord?: string;
   /** True while the mutation runs: Confirm is disabled (06 §5.5). */
@@ -65,6 +67,7 @@ function ReasonForm({
   consequence,
   templates = [],
   allowUserMessage = false,
+  userMessageLabel,
   confirmWord,
   pending = false,
   blocked = false,
@@ -142,7 +145,7 @@ function ReasonForm({
         {allowUserMessage ? (
           <div className="grid gap-1">
             <label className="grid gap-1 text-sm font-medium">
-              {t('console.reason.userMessage')}
+              {userMessageLabel ?? t('console.reason.userMessage')}
               <Textarea
                 value={userMessage}
                 onChange={(event) => setUserMessage(event.target.value)}

@@ -120,6 +120,17 @@ describe('cancel a trip for safety', () => {
     });
   });
 
+  it('says who will read the message before it is written', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: BUTTON }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('textbox', {
+        name: /message to everyone on the trip \(driver, passengers and requesters\)/i,
+      }),
+    ).toBeTruthy();
+  });
+
   it('keeps the dialog and shows the refusal', async () => {
     setup({ cancel: () => refused('involved_party', 403) });
     fireEvent.click(await screen.findByRole('button', { name: BUTTON }));

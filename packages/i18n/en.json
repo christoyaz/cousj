@@ -591,6 +591,7 @@
   "console.reports.safety.scopes.occurrence": "This trip only",
   "console.reports.safety.scopes.series_future": "Its whole series (repeating trips only)",
   "console.reports.safety.title": "Safety",
+  "console.reports.safety.userMessage": "Message to everyone on the trip (driver, passengers and requesters), optional, up to 300 characters",
   "console.reports.sanction.ban": "Ban",
   "console.reports.sanction.done": "Step recorded. This report is closed as actioned.",
   "console.reports.sanction.loading": "Reading the member…",

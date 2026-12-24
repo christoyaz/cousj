@@ -264,6 +264,12 @@ export function inboxText(
         description: change === plain.description ? undefined : change,
       };
     }
+    case 'trip.security_cancelled': {
+      // 06 §9.3: the moderator may write to everyone on the trip.
+      const written = text(ctx, 'user_message');
+      if (written === undefined) return plain;
+      return { ...plain, description: [plain.description, written].filter(Boolean).join(' · ') };
+    }
     default:
       return plain;
   }
