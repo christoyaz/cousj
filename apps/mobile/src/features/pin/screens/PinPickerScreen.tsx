@@ -162,6 +162,7 @@ function PinPlacer({
     >
       <View
         accessible
+        accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityActions={MOVES.map((move) => ({ name: move.name, label: t(move.label) }))}
         onAccessibilityAction={(event) => {
@@ -281,14 +282,17 @@ export function PinPickerScreen({
   const driver = isDriverPoint(purpose);
   // Where the pin is now: the move actions step from here, and repeat before the camera has come to rest.
   const at = useRef(center);
+  const goTo = (point: LatLng) => {
+    at.current = point;
+    map.current?.easeTo(point);
+  };
   const move = (north: number, east: number) => {
     const { lat, lng } = at.current;
     const step = MOVE_M / METRES_PER_DEGREE;
-    at.current = {
+    goTo({
       lat: lat + north * step,
       lng: lng + (east * step) / Math.cos((lat * Math.PI) / 180),
-    };
-    map.current?.easeTo(at.current);
+    });
   };
 
   // Use my location: centre on the point the route found, each time it gives a new one. With no map no camera moves
@@ -297,7 +301,7 @@ export function PinPickerScreen({
   const restedSince = useRef(false);
   useEffect(() => {
     restedSince.current = false;
-    if (focus !== undefined) map.current?.easeTo({ lat: focus.lat, lng: focus.lng });
+    if (focus !== undefined) goTo({ lat: focus.lat, lng: focus.lng });
   }, [focusSeq]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (mapFailed && focus !== undefined && !restedSince.current) {
@@ -345,7 +349,7 @@ export function PinPickerScreen({
         hidePosition={hidePosition}
         onLocationGranted={onLocationGranted}
         attributionBottom={sheetHeight + ABOVE_SHEET}
-        onPress={(point) => map.current?.easeTo(point)}
+        onPress={goTo}
         onMoveEnd={(point) => {
           restedSince.current = true;
           at.current = point;

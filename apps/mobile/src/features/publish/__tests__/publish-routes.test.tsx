@@ -934,6 +934,8 @@ describe('M16: the point, the campus and the quote', () => {
       const said = jest
         .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
         .mockImplementation(() => undefined);
+      // The spy of the case before is the same one: its calls are not this case's.
+      said.mockClear();
       quoter.mockResolvedValueOnce({
         data: null,
         error: { code: 'network', params: {}, hint: null, status: 0 },

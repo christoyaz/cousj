@@ -169,26 +169,28 @@ export function ReportSheet({
         )}
       </View>
       {/* 16 dp apart: each checkbox's touch area reaches 8 dp beyond its chip. */}
-      <View testID="report-options" style={{ gap: theme.space['4'] }}>
-        {canAttachConversation ? (
-          <ToggleChip
-            label={t('report.attachConversation', { name: subjectName })}
-            checked={attach}
-            onChange={setAttach}
-            disabled={sending}
-            testID="report-attach-conversation"
-          />
-        ) : null}
-        {canBlock ? (
-          <ToggleChip
-            label={t('report.alsoBlock', { name: subjectName })}
-            checked={alsoBlock}
-            onChange={setAlsoBlock}
-            disabled={sending}
-            testID="report-also-block"
-          />
-        ) : null}
-      </View>
+      {canAttachConversation || canBlock ? (
+        <View testID="report-options" style={{ gap: theme.space['4'] }}>
+          {canAttachConversation ? (
+            <ToggleChip
+              label={t('report.attachConversation', { name: subjectName })}
+              checked={attach}
+              onChange={setAttach}
+              disabled={sending}
+              testID="report-attach-conversation"
+            />
+          ) : null}
+          {canBlock ? (
+            <ToggleChip
+              label={t('report.alsoBlock', { name: subjectName })}
+              checked={alsoBlock}
+              onChange={setAlsoBlock}
+              disabled={sending}
+              testID="report-also-block"
+            />
+          ) : null}
+        </View>
+      ) : null}
       <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
         {t('report.moderatorNote', { name: subjectName })}
       </AppText>

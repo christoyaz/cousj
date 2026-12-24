@@ -68,6 +68,8 @@ export interface PublishRouteScreenProps {
   quotePending?: boolean;
   /** Why there is no quote, already translated; `onRetry` where asking again can help. */
   quoteProblem?: { text: string; onRetry?: () => void };
+  /** False while the next page covers this one, which then says the quote's failure itself. */
+  focused?: boolean;
   /** The campus list is being opened. */
   onOpenCampuses?: () => void;
   onPressPlace: () => void;
@@ -145,6 +147,7 @@ export function PublishRouteScreen({
   usualDurationS,
   quotePending = false,
   quoteProblem,
+  focused = true,
   onOpenCampuses,
   onPressPlace,
   onBack,
@@ -178,7 +181,9 @@ export function PublishRouteScreen({
 
   const issues = routeStepIssues(form, now, rules, usualDurationS);
   // iOS has no live regions: the line under the route card is said when it appears (07 §9.2).
-  useAnnounce(quoteProblem === undefined || issues.length > 0 ? null : quoteProblem.text);
+  useAnnounce(
+    !focused || quoteProblem === undefined || issues.length > 0 ? null : quoteProblem.text,
+  );
   if (choosingCampus) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
