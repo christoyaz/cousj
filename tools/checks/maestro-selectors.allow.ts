@@ -16,9 +16,15 @@ export const ALLOW: Allow[] = [
   ),
   ...because("the Expo development client's launcher", 'DEVELOPMENT SERVERS'),
   ...because("Chrome's first-run screens", 'Use without an account', 'No thanks'),
-  ...because("Keycloak's sign-in and sign-out pages", 'Username or email', 'Password', 'Logout'),
   ...because(
-    'a fictitious persona of the seed (supabase/seed/demo.json)',
+    "Keycloak's sign-in and sign-out pages",
+    'Username or email',
+    'Password',
+    'Logout',
+    'Do you want to log out?',
+  ),
+  ...because(
+    'the display name of a fictitious persona of the seed',
     'Maya Khoury',
     'Elie Karam',
     'Karim Haddad',

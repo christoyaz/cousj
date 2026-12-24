@@ -48,11 +48,30 @@ const SELECTOR_KEYS = new Set([
   'rightOf',
   'childOf',
   'containsChild',
+  'containsDescendants',
+  'from',
 ]);
+
+/** Every key and value of a flow, at any depth. */
+function entries(flow: string): [string, unknown][] {
+  const out: [string, unknown][] = [];
+  const go = (node: unknown) => {
+    if (Array.isArray(node)) node.forEach(go);
+    else if (node !== null && typeof node === 'object')
+      for (const [key, value] of Object.entries(node)) {
+        out.push([key, value]);
+        go(value);
+      }
+  };
+  for (const document of parseAllDocuments(flow)) go(document.toJS());
+  return out;
+}
 
 /** What a flow types itself: a later selector may look for it. */
 export function typed(flow: string): string[] {
-  return [...flow.matchAll(/^\s*-\s*inputText:\s*(['"])(.*)\1\s*$/gm)].map((m) => m[2] ?? '');
+  return entries(flow).flatMap(([key, value]) =>
+    key === 'inputText' && typeof value === 'string' ? [value] : [],
+  );
 }
 
 export function selectors(flow: string): Selector[] {
@@ -65,30 +84,44 @@ export function selectors(flow: string): Selector[] {
       if (typeof text === 'string') out.push({ kind: 'text', value: text });
     }
   };
-  const go = (node: unknown) => {
-    if (Array.isArray(node)) node.forEach(go);
-    else if (node !== null && typeof node === 'object')
-      for (const [key, value] of Object.entries(node)) {
-        if (SELECTOR_KEYS.has(key)) take(value);
-        go(value);
-      }
-  };
-  for (const document of parseAllDocuments(flow)) go(document.toJS());
+  for (const [key, value] of entries(flow))
+    if (SELECTOR_KEYS.has(key)) for (const one of [value].flat()) take(one);
   return out;
+}
+
+const ID_NAME = /(testid|id|ids|prefix)$/i;
+
+/** Whether a literal is written where an id is: an attribute, property or binding named like one. */
+function namesAnId(node: ts.Node): boolean {
+  for (let at = node.parent; !ts.isSourceFile(at); at = at.parent) {
+    if (
+      ts.isJsxAttribute(at) ||
+      ts.isPropertyAssignment(at) ||
+      ts.isVariableDeclaration(at) ||
+      ts.isBindingElement(at) ||
+      ts.isParameter(at)
+    )
+      return ID_NAME.test(at.name.getText());
+    if (ts.isCallExpression(at) || ts.isBlock(at)) return false;
+  }
+  return false;
 }
 
 /** The literals of the sources (templates keep their holes) and the strings ({{name}} is a hole). */
 export function catalogue(sources: string[], strings: Record<string, string>): Catalogue {
   const ids: Parts[] = [];
   const visit = (node: ts.Node) => {
-    if (ts.isStringLiteralLike(node)) ids.push([node.text]);
-    else if (ts.isTemplateExpression(node))
+    if (ts.isStringLiteralLike(node)) {
+      if (namesAnId(node)) ids.push([node.text]);
+    } else if (ts.isTemplateExpression(node) && namesAnId(node))
       ids.push([node.head.text, ...node.templateSpans.map((span) => span.literal.text)]);
     ts.forEachChild(node, visit);
   };
   for (const source of sources)
-    visit(ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX));
-  return { ids, texts: Object.values(strings).map((value) => value.split(/\{\{[^}]*\}\}/)) };
+    visit(ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+  // The console's strings are no phone's words.
+  const shown = Object.entries(strings).filter(([key]) => !key.startsWith('console.'));
+  return { ids, texts: shown.map(([, value]) => value.split(/\{\{[^}]*\}\}/)) };
 }
 
 /** A flow's own `${...}`: its default where it has one, else anything. */
@@ -177,7 +210,8 @@ function textFound(pattern: string, texts: Parts[], allowed: (piece: string) => 
   const exact = literal(pattern);
   const matched = texts.some((parts) => {
     if (parts.length === 1) return regex?.test(parts[0] ?? '') ?? false;
-    if (exact === undefined || parts.join('').trim() === '') return false;
+    // A template of mostly holes (`{{line}}.`, `{{place}} to {{campus}}`) would accept any sentence.
+    if (exact === undefined || parts.join('').replace(/[^\p{L}]/gu, '').length < 4) return false;
     return new RegExp(`^${parts.map(escape).join('.+')}$`, 'i').test(exact);
   });
   if (matched) return true;
@@ -186,34 +220,58 @@ function textFound(pattern: string, texts: Parts[], allowed: (piece: string) => 
     piece.replaceAll('\u0000', '.').trim(),
   );
   if (found.length === 0) return exact === undefined && regex !== undefined;
-  const fixed = texts.flat().map((part) => part.toLowerCase());
+  const fixed = texts.map((parts) => parts.join(' ').toLowerCase());
+  // Unless the pattern opens with a wildcard, its first piece opens a string or a part of a spoken label.
+  const anchored = !/^(\(\?[a-z]+\))?(\.|\\d|\[)/.test(pattern);
   const open = exact === undefined;
   return found
-    .map(
-      (piece) =>
-        allowed(piece) || (open && fixed.some((part) => part.includes(piece.toLowerCase()))),
-    )
+    .map((piece, index) => {
+      const want = piece.toLowerCase();
+      return (
+        allowed(piece) ||
+        (open &&
+          fixed.some((text) =>
+            anchored && index === 0 ? text.startsWith(want) : text.includes(want),
+          ))
+      );
+    })
     .every(Boolean);
 }
 
 export function problems({ flows, catalogue: held, allow }: Inputs): string[] {
   const used = new Set<Allow>();
-  const own = new Set(Object.values(flows).flatMap(typed));
+  const typedWords = new Set(Object.values(flows).flatMap(typed));
   const allowed = (piece: string): boolean => {
-    if ([...own].some((text) => text === piece || text.split(/, |: /).includes(piece))) return true;
+    if ([...typedWords].some((text) => text === piece || text.split(/, |: /).includes(piece)))
+      return true;
     const entries = allow.filter((e) => e.value.toLowerCase() === piece.toLowerCase());
     for (const entry of entries) used.add(entry);
     return entries.length > 0;
   };
   const out: string[] = [];
+  // A selector that is only a variable takes what another flow hands over under that name.
+  const all = Object.values(flows).flatMap(selectors);
+  const handed = Object.entries(flows).flatMap(([path, flow]) =>
+    entries(flow)
+      .filter(([key]) => key === 'env')
+      .flatMap(([, env]) => Object.entries(env as Record<string, unknown>))
+      .flatMap(([name, value]) =>
+        typeof value !== 'string' || value.includes('${')
+          ? []
+          : all
+              .filter((s) => s.value === '${' + name + '}')
+              .map(({ kind }) => ({ path, kind, value })),
+      ),
+  );
   for (const [path, flow] of Object.entries(flows)) {
-    for (const { kind, value } of selectors(flow)) {
+    const own = handed.filter((s) => s.path === path);
+    for (const { kind, value } of [...selectors(flow), ...own]) {
       const found = alternatives(withDefaults(value)).map((pattern) =>
         kind === 'id'
           ? idFound(pattern, held.ids) || allowed(exactId(pattern) ?? pattern)
           : allowed(literal(pattern) ?? pattern) || textFound(pattern, held.texts, allowed),
       );
-      if (!found.some(Boolean)) out.push(`${path}: no ${kind} "${value}" in the app`);
+      if (!found.every(Boolean)) out.push(`${path}: no ${kind} "${value}" in the app`);
     }
   }
   for (const entry of allow) {
