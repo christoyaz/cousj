@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -117,5 +118,41 @@ describe('writePrivate keeps the tokens from other readers (review L4)', () => {
     symlinkSync(target, join(dir, 'link.json'));
     writePrivate(join(dir, 'link.json'), 'tokens');
     expect(readFileSync(target, 'utf8')).toBe('keep');
+  });
+});
+
+describe('links that lead into the repository by a second route (round 2)', () => {
+  it('counts a link that sits in the repository as inside, whatever it points at: the write would replace the link', () => {
+    const link = `${repoRoot}tools/load/.link-test-${String(process.pid)}.json`;
+    const target = join(scratch(), 'elsewhere.json');
+    try {
+      symlinkSync(target, link);
+      expect(isInsideRepository(link)).toBe(true);
+      expect(() => assertOutsideRepository(link, 'the token file')).toThrow(
+        /outside the repository/,
+      );
+      writeFileSync(target, 'x');
+      expect(isInsideRepository(link)).toBe(true);
+    } finally {
+      rmSync(link, { force: true });
+    }
+  });
+
+  it('resolves a relative link against the real directory it sits in, not against the name it was reached by', () => {
+    const base = scratch();
+    mkdirSync(join(base, 'work', 'x'), { recursive: true });
+    symlinkSync(repoRoot.replace(/\/$/, ''), join(base, 'work', 'repo'));
+    symlinkSync('../repo', join(base, 'work', 'x', 'cur'));
+    symlinkSync('work/x', join(base, 'lnk'));
+    expect(isInsideRepository(join(base, 'lnk', 'cur', 'leak-t.json'))).toBe(true);
+  });
+
+  it('removes its temporary file when the move fails', () => {
+    const dir = scratch();
+    mkdirSync(join(dir, 'isdir'));
+    expect(() => {
+      writePrivate(join(dir, 'isdir'), 'tokens');
+    }).toThrow();
+    expect(readdirSync(dir)).toEqual(['isdir']);
   });
 });
