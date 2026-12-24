@@ -6,9 +6,9 @@
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                                                                                                                         |
-| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B52  | Fixed the deployment guide (the deployment guide chapters and the French synthesis) after a reader check. Each claimed gap was re-read against the scripts and the workflows before the text changed. |
+| Date            | Step | What was done                                                                                                                                                                                                                                     |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B52  | Fixed the deployment guide (its chapters, the WAF page and the French synthesis) and the installation guide's demo-data chapter after a reader check. Each claimed gap was re-read against the scripts and the workflows before the text changed. |
 
 ## decisions-log
 
