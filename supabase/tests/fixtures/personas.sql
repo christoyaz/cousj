@@ -53,7 +53,7 @@ insert into private.identity_links (user_id, provider, issuer, tid, oid, email)
 select p.user_id, 'keycloak', 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev', p.tid, p.oid, p.email
 from tests.personas as p where p.user_id is not null;
 -- Each of those sessions stands in GoTrue's table, and the staff personas have a verified authenticator
--- (06 §4.5): the staff guard and the step-up read both.
+-- (06 §4.5): the staff guard reads both.
 insert into auth.sessions (id, user_id, created_at, updated_at, aal)
 select p.session_id, p.user_id, now(), now(), case when p.code in ('MOD', 'ADM') then 'aal2' else 'aal1' end::auth.aal_level
 from tests.personas as p where p.session_id is not null

@@ -1,8 +1,8 @@
--- The staff guard and the step-up read what still stands, not only what the token says (06 §4.2 step 6, §4.4; 08 §5.9).
+-- The staff guard reads what still stands, not only what the token says (06 §4.2 step 6, §4.4; 08 §5.9).
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(10);
+select plan(12);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text, p_aal1 boolean default false) returns text language plpgsql as $$
@@ -39,6 +39,14 @@ select is(pg_temp.run_as('MOD', 'select public.admin_overview()'), 'passed', 'co
 delete from auth.sessions where user_id in (select user_id from tests.personas where code in ('ADM', 'MOD'));
 select is(pg_temp.run_as('MOD', 'select public.admin_overview()'), 'reauth_required', 'F2: a signed-out moderator session is refused');
 select is(pg_temp.run_as('ADM', 'select public.admin_list_audit()'), 'reauth_required', 'F2: a signed-out admin session is refused');
-select is(pg_temp.run_as('ADM', pg_temp.grant_sql('U-DRV')), 'reauth_required', 'F2: a signed-out session does not pass the step-up');
+select is(pg_temp.run_as('ADM', pg_temp.grant_sql('U-DRV')), 'reauth_required', 'F2: a signed-out session grants no role');
+-- The token's session must be the caller's own, and the check holds where the MFA setting is off.
+insert into auth.sessions (id, user_id, created_at, updated_at)
+select m.session_id, a.user_id, now(), now() from tests.personas as m, tests.personas as a
+where m.code = 'MOD' and a.code = 'ADM';
+select is(pg_temp.run_as('MOD', 'select public.admin_overview()'), 'reauth_required', 'another member''s session row does not count');
+delete from auth.sessions where id = (select session_id from tests.personas where code = 'MOD');
+select set_config('app.staff_mfa_required', 'off', true);
+select is(pg_temp.run_as('MOD', 'select public.admin_overview()'), 'reauth_required', 'with MFA off, a signed-out session is still refused');
 select * from finish();
 rollback;
