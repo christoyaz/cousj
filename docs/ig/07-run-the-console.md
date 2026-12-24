@@ -1,16 +1,16 @@
 # 07 · Run the console
 
-> Sources: design 06 §3 (stack), §4 (sign-in, MFA), §6.2 (the Caddy headers), §7.1 to §7.3 (environments, build, CI) and §9 (pages); the root `package.json` scripts `console:dev`, `console:build` and `e2e:console`; `apps/console/package.json`, `vite.config.ts`, `.env.example`, `public/config.js`, `src/router.tsx`, `src/config.ts`, `src/boot/PublicConfigGate.tsx`; `infra/caddy/console-local.Caddyfile` and `sites/console.caddy`; `tools/e2e-console.ts`; `supabase/seed/demo.json`; `supabase/config.toml`, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete). Updated Wed 23 Dec 2026 against `main`, with the sign-in pages.
+> Sources: design 06 §3 (stack), §4 (sign-in, MFA), §6.2 (the Caddy headers), §7.1 to §7.3 (environments, build, CI) and §9 (pages); the root `package.json` scripts `console:dev`, `console:build` and `e2e:console`; `apps/console/package.json`, `vite.config.ts`, `.env.example`, `public/config.js`, `src/router.tsx`, `src/config.ts`, `src/boot/PublicConfigGate.tsx`; `infra/caddy/console-local.Caddyfile` and `sites/console.caddy`; `tools/e2e-console.ts`; `supabase/seed/demo.json`; `supabase/config.toml`, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete). Updated Thu 24 Dec 2026 against `main`, with the second-factor page, Sign out and the local sign-in steps of section 7.5.
 
 **Draft status.** Written from the code and the scripts; `pnpm console:dev`, `pnpm console:build`, the console tests and `pnpm e2e:console` were then run on a Linux cloud machine on Wed 23 Dec 2026, with a headless Chromium ([the Linux transcript](transcript-linux-cloud-2026-12-23.md)). Statements that still depend on a run say UNVERIFIED; what the code does not do yet says NOT BUILT.
 
-**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser and see its shell, its environment badge and the pages that exist, including the sign-in page `/login`. You **cannot get signed in on the local stack** yet (section 7.5): the second-factor screen and the top bar's Sign out are NOT BUILT (the rest of step B19). The pages behind the shell read staff-only data through `admin_*` calls, so without a sign-in they have nothing to show.
+**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser and see its shell, its environment badge and the pages that exist, including the sign-in pages. To **get signed in on the local stack** you first make two changes to your own `supabase/config.toml` that you do not commit (section 7.5). The pages behind the shell read staff-only data through `admin_*` calls, so without a sign-in they have nothing to show.
 
 ## 7.1 What the console is
 
 The CoUSJ staff console is a web application for moderators and administrators (design 06 §1.1): reports, contests, users, sanctions, staff, rules and settings. It is React 19 with Vite, in `apps/console`. It never writes to a table directly: it calls the server's `admin_*` functions only, and keeps no token or personal data in browser storage (design 06 §2). Members never use it; the app (chapter 06) is their side.
 
-The pages that exist in the code today are the shell (top bar, environment badge, a "Menu" button under 1024 px wide), the Overview at `/`, Reports (`/reports`, `/reports/:id`), Contests (`/contests`, `/contests/:id`), Rules (`/rules`), App settings (`/settings`), Sanctions (`/sanctions`), Staff (`/staff`), a read-only campus list (`/campuses`) and Users (`/users`, `/users/:id`), the sign-in pages (`/login`, `/auth/callback`, outside the shell), and a "Page not found" for everything else (`apps/console/src/router.tsx`). The sidebar links Overview, Reports, Contests, Members, Sanctions, Campuses, Rules and, for a caller known to be an administrator, Staff and roles and App settings. The staff member's name and Sign out are NOT BUILT. Changing campuses and places has its database calls (`admin_upsert_campus`, `admin_list_places`, `admin_upsert_place`, `admin_set_place_active`) but no screen; the calendar, audit log, pricing and wallet pages of design 06 §9 are not written either (NOT BUILT).
+The pages that exist in the code today are the shell (top bar, environment badge, a "Menu" button under 1024 px wide), the Overview at `/`, Reports (`/reports`, `/reports/:id`), Contests (`/contests`, `/contests/:id`), Rules (`/rules`), App settings (`/settings`), Sanctions (`/sanctions`), Staff (`/staff`), a read-only campus list (`/campuses`) and Users (`/users`, `/users/:id`), the sign-in pages (`/login`, `/auth/callback`, `/mfa`, `/no-access`, outside the shell), and a "Page not found" for everything else (`apps/console/src/router.tsx`). The sidebar links Overview, Reports, Contests, Members, Sanctions, Campuses, Rules and, for a caller known to be an administrator, Staff and roles and App settings. The top bar shows the staff member's name and a Sign out button. Changing campuses and places has its database calls (`admin_upsert_campus`, `admin_list_places`, `admin_upsert_place`, `admin_set_place_active`) but no screen; the calendar, audit log, pricing and wallet pages of design 06 §9 are not written either (NOT BUILT).
 
 ## 7.2 Before you start
 
@@ -74,17 +74,27 @@ Two things to know before you try it:
 
 No script keeps the Caddy-served console running for you to browse: the test removes it when it ends (NOT BUILT; a person who wants to click through the production headers needs a staging host, deployment guide chapter 07).
 
-## 7.5 Signing in: not finished
+## 7.5 Signing in
 
-Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin_whoami()` decides between the console, `/no-access` and `/mfa`. `/login`, `/auth/callback` and `/no-access` are built. **`/mfa` is not** (NOT BUILT): it shows "Page not found". The session lives in memory only (`consoleAuthStorage`); only the PKCE verifier uses `sessionStorage`. Without a sign-in, the staff pages cannot load their data: signed out, the Overview showed "Something went wrong. Try again, or contact help with code …" (seen in the run of Wed 23 Dec 2026).
+The flow of design 06 §4: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin_whoami()` decides between the console, `/no-access` and `/mfa`. The session lives in memory only (`consoleAuthStorage`), so reloading the page signs you out; only the PKCE verifier uses `sessionStorage`.
 
-What is already prepared on the database side:
+**Before the first sign-in.** `supabase/config.toml` as committed does not yet allow the console to finish a sign-in: its `additional_redirect_urls` lacks the console's return address (design 06 §4.1), and authenticator codes are off (`[auth.mfa.totp]`). Change both **on your machine only, and do not commit the file**:
 
-- The demo data gives two **staff** accounts, both fictitious (`supabase/seed/demo.json`, `packages/test-fixtures/personas.json`): `lina.fares@demo.usj.test`, a **moderator**, and `joseph.chahine@demo.usj.test`, an **administrator**. They exist only after `pnpm demo:reset --target local` (chapter 05). Their password in the local Keycloak realm is the one all demo personas share, `cousj-demo`, which is fictitious and works only against your own stack (`tools/keycloak/realm.ts`).
-- **MFA.** Staff calls need a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`; a missing setting counts as on (design 06 §4.5). The enrolment page is NOT BUILT and authenticator codes are off locally (`[auth.mfa.totp]`), so a local staff member could not pass it today.
-- **The redirect allow-list.** Design 06 §4.1 says the local stack's allow-list must gain `http://localhost:5173/auth/callback` and `http://localhost:8088/auth/callback`. `supabase/config.toml`'s `additional_redirect_urls` holds only `https://127.0.0.1:3000` and the app's `cousj-dev://auth/callback` today, so the sign-in page's return address is not accepted locally and the browser does not come back to the console: in the run of Wed 23 Dec 2026 the Keycloak form accepted the persona, and the browser was then sent to `http://127.0.0.1:3000`, where nothing listens. It is a change to the sign-in configuration and belongs to step B19.
+1. In `[auth]`, add `"http://localhost:5173/auth/callback"` to the `additional_redirect_urls` list, keeping the two entries it has.
+2. In `[auth.mfa.totp]`, set `enroll_enabled = true` and `verify_enabled = true`.
+3. Restart the stack so it reads the file: `pnpm dev:down`, then `pnpm dev:up`.
 
-When the rest of the sign-in lands, this section is rewritten with the real steps; until then, treat the console as something you can build, serve and test, not something you can use.
+When you have finished, `git checkout supabase/config.toml` puts the file back (it drops every other change you made to it too).
+
+**Sign in.**
+
+1. The demo data must be loaded (`pnpm demo:reset --target local`, chapter 05). It gives two **staff** accounts, both fictitious (`supabase/seed/demo.json`): `lina.fares`, a **moderator**, and `joseph.chahine`, an **administrator**. Their password in the local Keycloak realm is the one all demo personas share, `cousj-demo`, which works only against your own stack.
+2. Start the console (section 7.3) and open `http://localhost:5173/login`. Press the button and sign in on the Keycloak page.
+3. The first time, the console shows a QR code and a key: add either to an authenticator app, then type its 6-digit code. Later sign-ins ask for a code only. Staff calls need this second factor unless the database setting `app.staff_mfa_required` is `off`; a missing setting counts as on (design 06 §4.5).
+
+`pnpm demo:reset` removes the authenticator you enrolled, so after a reset you set it up again. **Sign out** ends the console's session; with `VITE_IDP_END_SESSION_URLS` empty, as here, Keycloak's own session stays open in that browser.
+
+Run on a Linux cloud machine on Thu 24 Dec 2026 with these two changes: `lina.fares` signed in, set up the second factor (the code computed by a script, not an authenticator app) and reached the console in a headless Chromium. `joseph.chahine` and Sign out were not tried.
 
 ## 7.6 Check it
 
