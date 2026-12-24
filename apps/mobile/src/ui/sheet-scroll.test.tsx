@@ -1,10 +1,15 @@
 // The pop-up sheets at large text (WCAG 1.4.4, 1.4.10; 05 §14): content taller than the window must be
 // reachable, so every modal sheet scrolls, keeps clear of the status bar, and still takes the first tap
 // with the keyboard up.
-import { screen } from '@testing-library/react-native';
+import en from '@cousj/i18n/en.json';
+import { render, screen } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
+import { I18nextProvider } from 'react-i18next';
 import { Text } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { createI18n } from '../lib/i18n';
 import { renderWithI18n } from '../test/render';
+import { AppThemeProvider } from '../theme/AppThemeProvider';
 import { ConfirmSheet } from './ConfirmSheet';
 import { MandatorySheet } from './MandatorySheet';
 import { ModalSheet } from './ModalSheet';
@@ -29,6 +34,10 @@ jest.mock('@gorhom/bottom-sheet', () => {
 });
 
 // Test content, not app copy
+const WITH_STATUS_BAR = {
+  frame: { x: 0, y: 0, width: 360, height: 800 },
+  insets: { top: 24, bottom: 0, left: 0, right: 0 },
+};
 const CONTENT = 'A long form';
 const TITLE = 'Sure?';
 const YES = 'Yes';
@@ -69,8 +78,15 @@ describe.each<[string, ReactElement]>([
 
   it('cannot grow under the status bar', async () => {
     mockModalProps.mockClear();
-    await renderWithI18n(sheet);
+    const i18n = await createI18n(en);
+    await render(
+      <SafeAreaProvider initialMetrics={WITH_STATUS_BAR}>
+        <AppThemeProvider>
+          <I18nextProvider i18n={i18n}>{sheet}</I18nextProvider>
+        </AppThemeProvider>
+      </SafeAreaProvider>,
+    );
     const [props] = (mockModalProps.mock.lastCall ?? []) as unknown[];
-    expect(props).toHaveProperty('topInset', 0);
+    expect(props).toHaveProperty('topInset', 24);
   });
 });
