@@ -6,7 +6,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ref } from 'react';
-import { type ImageStyle, StyleSheet } from 'react-native';
+import { type ImageStyle, Platform, StyleSheet } from 'react-native';
 import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { PinPickerScreen, type PinPickerScreenProps } from '../screens/PinPickerScreen';
@@ -300,6 +300,17 @@ describe('Use my location', () => {
   it('asks to turn on location services when they are off', async () => {
     await renderWithI18n(<PinPickerScreen {...props({ locationNotice: 'servicesOff' })} />);
     expect(screen.getByText('Turn on location services')).toBeOnTheScreen();
+  });
+
+  it('on iOS, offers Open settings when services are off (05 §10.1)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const onOpenSettings = jest.fn();
+    await renderWithI18n(
+      <PinPickerScreen {...props({ locationNotice: 'servicesOff', onOpenSettings })} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Open settings' }));
+    expect(onOpenSettings).toHaveBeenCalled();
+    jest.restoreAllMocks();
   });
 });
 

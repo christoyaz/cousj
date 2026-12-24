@@ -9,6 +9,7 @@ import {
   draftOf,
   emptyDraft,
   movedMetres,
+  outlineOf,
   type CampusDraft,
 } from './draft';
 
@@ -53,6 +54,22 @@ const valid = (): CampusDraft => ({
   address: 'Taanayel',
   latitude: '33.8',
   longitude: '35.86',
+});
+
+describe('outline vertices off the globe', () => {
+  it.each([
+    [35.55, 3385],
+    [3555, 33.85],
+    [35.55, -91],
+  ])('refuses %s, %s', (x, y) => {
+    const ring = [
+      [x, y],
+      [35.57, 33.85],
+      [35.57, 33.87],
+      [x, y],
+    ];
+    expect(outlineOf(JSON.stringify({ type: 'Polygon', coordinates: [ring] }))).toBeUndefined();
+  });
 });
 
 describe('campusChanges', () => {
