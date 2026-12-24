@@ -21,3 +21,9 @@ row and is now "a driver's page does too".
 | Date            | Step | What was done                                                                                  |
 | --------------- | ---- | ---------------------------------------------------------------------------------------------- |
 | Thu 24 Dec 2026 | B36  | Cloud thread (Claude Sonnet): the trip page and the result read again on a signal, test first. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                  | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B36 | Decided by Claude (technical; the student and the PC manager have not seen it): 05 §7.2 lists any `notification.created` and the return to the front as refetch signals of `['trip', id]` and `['wrapUp', id]`, as built. | 05 §7.2          |

@@ -1437,7 +1437,7 @@ AppState.addEventListener('change', s =>
 | `['campuses']` | `select` on `campuses` where `active`, ordered by `sort` (02 §6.2.1, readable by every member) | 1 h [I] | boot, foreground after 1 h |
 | `['counts']` | `get_unread_counts` | 15 s | `notification.created`, read marks, message events |
 | `['search', params]` (params include `campus_id` and `direction`) | `search_trips` | 60 s | manual refresh only (results are a snapshot) |
-| `['trip', id, prospectPointHash?]` | `get_trip` | 15 s (trip day: 0) | `trip:<id>` events, own writes on that trip |
+| `['trip', id, prospectPointHash?]` | `get_trip` | 15 s (trip day: 0) | `trip:<id>` events, own writes on that trip, any `notification.created` on `user:<uid>`, the return to the front (*as built Thu 24 Dec 2026, B36: a new or withdrawn request reaches the driver's `user:` topic alone, so the driver's waiting count read only on focus; one read per signal*) |
 | `['myTrips', range, role]` | `list_my_trips` | 30 s | booking/trip notification types, own writes |
 | `['series', id]`, `['bookingSeries', id]` | | 60 s | series writes |
 | `['requests', box]`, `['request', id]` | | 15 s | `request.*`, `invite.*` notifications |
@@ -1445,7 +1445,7 @@ AppState.addEventListener('change', s =>
 | `['conversations']` | | 30 s | `message.new` notifications |
 | `['messages', conversationId]` (infinite) | | ∞ while subscribed (Realtime appends), 0 otherwise | Realtime, reconnect gap-fill |
 | `['notifications']` (infinite) | | 30 s | `notification.created` |
-| `['wrapUp', tripId]` | | 15 s | arrival/no-show/contest notifications |
+| `['wrapUp', tripId]` | | 15 s | arrival/no-show/contest notifications (*as built Thu 24 Dec 2026, B36: any `notification.created` re-reads the open result*) |
 | X6 `['wallet', …]` | | 10 s | `wallet.*` notifications |
 | `['privacy', …]` | | 0 | own writes |
 
