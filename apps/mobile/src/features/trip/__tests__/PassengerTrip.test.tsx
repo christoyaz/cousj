@@ -856,6 +856,20 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     expect(styleOf(slot).bottom).toBeGreaterThan(0);
   });
 
+  it('asks the member\'s Trips rows before it says "no longer available" for a trip no read knows', async () => {
+    // The faked client here has no rpc: the read gets no answer, so the page ends at "no longer available".
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(await screen.findByTestId('trip.unavailable')).toBeOnTheScreen();
+  });
+
   it('puts "Seat cancelled" at the bottom inset once the seat is gone and there is no sheet', async () => {
     mockCancel.mockResolvedValue({ ok: true, late: false });
     function Harness() {

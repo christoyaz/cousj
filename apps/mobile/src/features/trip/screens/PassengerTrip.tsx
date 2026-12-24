@@ -32,6 +32,7 @@ import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
 import { changeRows } from '../trip-change';
 import { useBookingCancelTerms, useCancelBooking } from '../trip-writes';
 import { useKeepSeat, useTripChange, type ChangeQuery } from '../useTripChange';
+import { CancelledSeatPage } from './CancelledSeatPage';
 import { PassengerCancelSheet } from './PassengerCancelSheet';
 import { NotificationsPromptHost } from '../../notifications/NotificationsPromptHost';
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
@@ -413,6 +414,9 @@ export function PassengerTrip({
   );
 
   if (shown === null) {
+    const unavailable = (
+      <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
+    );
     return (
       <View
         style={{
@@ -424,7 +428,12 @@ export function PassengerTrip({
         {notice === undefined ? null : (
           <View style={{ paddingHorizontal: theme.space['4'] }}>{notice}</View>
         )}
-        <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
+        {/* A seat the driver cancelled says so and why (M26's state strip); the seat the member cancelled here is known. */}
+        {cancelled !== null ? (
+          unavailable
+        ) : (
+          <CancelledSeatPage tripId={tripId} fallback={unavailable} now={now} />
+        )}
         {snackbarAt(bottom)}
       </View>
     );

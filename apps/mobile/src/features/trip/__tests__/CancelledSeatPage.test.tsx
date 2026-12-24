@@ -4,7 +4,7 @@
 // A seat the member cancelled, or a trip no row knows, stays "no longer available". The server is faked as
 // postgrest-js answers; queried by role and name.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { View } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { CancelledSeatPage } from '../screens/CancelledSeatPage';
 
@@ -48,7 +48,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   departs_at: DEPARTS,
   latest_arrival_at: '2026-12-28T05:55:00Z',
   direction: 'to_campus',
-  campus: { id: 'c-1', code: 'CST', short_name: 'CST Mar Roukoz' },
+  campus: { id: 'c1c1c1c1-0000-4000-8000-000000000001', code: 'CST', short_name: 'CST Mar Roukoz' },
   trip_status: 'cancelled',
   weekly: false,
   side: 'riding',
@@ -67,7 +67,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const fallback = <Text testID="trip.unavailable">This trip is no longer available.</Text>;
+const fallback = <View testID="trip.unavailable" />;
 const NOW = new Date('2026-12-24T09:00:00Z');
 
 async function open(tripId = TRIP) {
@@ -85,9 +85,10 @@ describe('CancelledSeatPage', () => {
   it('says the driver cancelled and why, with the driver, the day and the campus', async () => {
     mockRows = [row()];
     await open();
-    expect(await screen.findByText('Cancelled by driver: car problem')).toBeOnTheScreen();
     expect(
-      screen.getByText('Karim Haddad cancelled the trip to CST Mar Roukoz on Mon 28 Dec at 07:25.'),
+      await screen.findByText(
+        'Cancelled by driver: car problem\nKarim Haddad cancelled the trip to CST Mar Roukoz on Mon 28 Dec at 07:25.',
+      ),
     ).toBeOnTheScreen();
     expect(screen.queryByTestId('trip.unavailable')).toBeNull();
   });
@@ -95,7 +96,7 @@ describe('CancelledSeatPage', () => {
   it("reads only the member's own seats, over the two ranges the Trips tab reads", async () => {
     mockRows = [row()];
     await open();
-    await screen.findByText('Cancelled by driver: car problem');
+    await screen.findByTestId('trip.cancelledSeat');
     expect(mockCalls.map((c) => [c.name, c.args.p_role])).toEqual([
       ['list_my_trips', 'riding'],
       ['list_my_trips', 'riding'],
@@ -105,9 +106,10 @@ describe('CancelledSeatPage', () => {
   it('says only "Cancelled by driver" when no reason is shown (Other says nothing)', async () => {
     mockRows = [row({ cancel_reason_code: 'member_choice' })];
     await open();
-    expect(await screen.findByText('Cancelled by driver')).toBeOnTheScreen();
     expect(
-      screen.getByText('Karim Haddad cancelled the trip to CST Mar Roukoz on Mon 28 Dec at 07:25.'),
+      await screen.findByText(
+        'Cancelled by driver\nKarim Haddad cancelled the trip to CST Mar Roukoz on Mon 28 Dec at 07:25.',
+      ),
     ).toBeOnTheScreen();
   });
 
@@ -116,7 +118,7 @@ describe('CancelledSeatPage', () => {
     await open();
     expect(
       await screen.findByText(
-        'Karim Haddad cancelled the trip from CST Mar Roukoz on Mon 28 Dec at 07:25.',
+        'Cancelled by driver: car problem\nKarim Haddad cancelled the trip from CST Mar Roukoz on Mon 28 Dec at 07:25.',
       ),
     ).toBeOnTheScreen();
   });
