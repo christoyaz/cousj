@@ -48,10 +48,19 @@ export function MemberPanel({
         {member.error instanceof ReadFailure && member.error.code === 'not_found' ? (
           <p role="alert">{t('console.sanctions.member.notFound')}</p>
         ) : (
-          <ErrorMessage
-            code={member.error instanceof ReadFailure ? member.error.code : 'unknown'}
-            reference={reference}
-          />
+          <>
+            <ErrorMessage
+              code={member.error instanceof ReadFailure ? member.error.code : 'unknown'}
+              reference={reference}
+            />
+            <Button
+              variant="outline"
+              onClick={() => void member.refetch()}
+              disabled={member.isFetching}
+            >
+              {t('console.table.retry')}
+            </Button>
+          </>
         )}
         <Button variant="outline" onClick={onChange}>
           {t('console.sanctions.member.change')}
@@ -63,6 +72,13 @@ export function MemberPanel({
 
   return (
     <div className="grid gap-4">
+      {/* A failed re-read keeps the member shown and says so above them. */}
+      {member.isError ? (
+        <ErrorMessage
+          code={member.error instanceof ReadFailure ? member.error.code : 'unknown'}
+          reference={reference}
+        />
+      ) : null}
       <section aria-label={t('console.sanctions.member.title')} className="grid gap-2">
         <h2 className="text-lg font-semibold">{member.data.display_name}</h2>
         <p>
