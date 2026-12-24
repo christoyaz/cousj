@@ -1,12 +1,13 @@
 # b96-offline-card
 
-B96, part 1 (X7): what the offline trip card holds and its encrypted store (`offline.v1`). No screen yet.
+B96, part 1 (X7): what the offline trip card holds, its encrypted store (`offline.v1`), saving it after each read
+of the member's trips while `features.offline_card` is on, and clearing it on sign-out. No screen yet.
 
 ## CHANGELOG
 
 ### Added
 
-- B96: the offline trip card's data and encrypted store (not reachable yet).
+- B96: the offline trip card's data, saved encrypted and cleared on sign-out (behind a flag, off).
 
 ## AI-USAGE
 

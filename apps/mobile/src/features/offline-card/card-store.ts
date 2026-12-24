@@ -18,18 +18,30 @@ const held = z.object({ v: z.literal(1), owner: z.string(), cards: z.array(offli
 let secure: CardStore | null = null;
 const defaultStore = (): CardStore => (secure ??= new LargeSecureStore());
 
+// One write or removal at a time, so a clear is never overtaken by a write that was already sealing.
+let last: Promise<unknown> = Promise.resolve();
+function inTurn(work: () => Promise<void>): Promise<void> {
+  const next = last.then(work, work).catch(() => undefined);
+  last = next;
+  return next;
+}
+
+let clears = 0;
+/** How many times the cards were cleared: a save that saw another number gives up. */
+export const clearCount = (): number => clears;
+
 /** Replaces what is held with `owner`'s cards; with none, removes it. */
-export async function writeOfflineCards(
+export function writeOfflineCards(
   owner: string,
   cards: readonly OfflineCard[],
   store: CardStore = defaultStore(),
 ): Promise<void> {
-  try {
-    if (cards.length === 0) await store.removeItem(OFFLINE_CARDS_KEY);
-    else await store.setItem(OFFLINE_CARDS_KEY, JSON.stringify({ v: 1, owner, cards }));
-  } catch {
-    // The next read of the member's trips writes them again.
-  }
+  // What cannot be written is written again after the next read of the member's trips.
+  return inTurn(() =>
+    cards.length === 0
+      ? store.removeItem(OFFLINE_CARDS_KEY)
+      : store.setItem(OFFLINE_CARDS_KEY, JSON.stringify({ v: 1, owner, cards })),
+  );
 }
 
 /** `owner`'s cards that are still due: another member's are never given. */
@@ -51,10 +63,8 @@ export async function readOfflineCards(
   }
 }
 
-export async function clearOfflineCards(store: CardStore = defaultStore()): Promise<void> {
-  try {
-    await store.removeItem(OFFLINE_CARDS_KEY);
-  } catch {
-    // Nothing to tell anyone: the owner check above keeps it from another member.
-  }
+export function clearOfflineCards(store: CardStore = defaultStore()): Promise<void> {
+  clears += 1;
+  // A removal that fails is not reported: the owner check above keeps the cards from another member.
+  return inTurn(() => store.removeItem(OFFLINE_CARDS_KEY));
 }

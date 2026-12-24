@@ -15,6 +15,7 @@ import type { SupabaseClient, SupportedStorage } from '@cousj/api-client';
 import { removeExportCopy } from '../../lib/export-file';
 import { LargeSecureStore } from '../../lib/large-secure-store';
 import { unregisterPush } from '../../lib/push-native';
+import { clearOfflineCards } from '../offline-card';
 import { SESSION_STORAGE_KEY, getSupabase } from '../../lib/supabase';
 import { endLiveSharing, liveSharingTripId } from '../live/live-start';
 import { stopLiveSharing } from '../live/live-task';
@@ -33,6 +34,8 @@ export interface SignOutHerePorts {
   unregisterPush(): Promise<void>;
   /** Removes the data export the phone may still hold (05 M60); needs no network. */
   removeExport(): void;
+  /** Removes the offline trip cards (05 §9.3); needs no network. */
+  clearOfflineCards(): Promise<void>;
   auth: Pick<SupabaseClient['auth'], 'signOut'>;
   /** Ends this session on GoTrue with the access token the phone held; best effort, never awaited for long. */
   revoke(accessToken: string): Promise<unknown>;
@@ -95,6 +98,7 @@ export async function signOutOnThisPhone(
   // The push token goes while the session still holds it (B25): best effort under 3 s.
   await clean(() => ports.unregisterPush(), STEP_WAIT_MS);
   await clean(() => Promise.resolve(ports.removeExport()), STEP_WAIT_MS);
+  await clean(() => ports.clearOfflineCards(), STEP_WAIT_MS);
   const token = await liveAccessToken(ports.store, ports.storageKey, now());
   // Twice at most: a refresh that was already writing when the first removal ran can put its session back.
   for (let pass = 0; pass < 2; pass += 1) {
@@ -135,6 +139,7 @@ function productionPorts(): SignOutHerePorts {
     removeChannels: () => getSupabase().removeAllChannels(),
     unregisterPush,
     removeExport: removeExportCopy,
+    clearOfflineCards,
     auth: getSupabase().auth,
     revoke: (accessToken) => getSupabase().auth.admin.signOut(accessToken, 'local'),
     store: new LargeSecureStore(),

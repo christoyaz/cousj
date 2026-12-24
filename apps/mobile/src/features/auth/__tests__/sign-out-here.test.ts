@@ -101,6 +101,10 @@ async function setup(options: { expired: boolean; online: boolean; hangLogout?: 
     removeExport: jest.fn(() => {
       order.push('export');
     }),
+    clearOfflineCards: jest.fn(() => {
+      order.push('offline');
+      return Promise.resolve();
+    }),
     auth: client.auth,
     revoke: (token) => client.auth.admin.signOut(token, 'local'),
     store,
@@ -168,6 +172,7 @@ describe('signOutOnThisPhone', () => {
     ports.removeExport = jest.fn(() => {
       throw new Error('cache');
     });
+    ports.clearOfflineCards = jest.fn(() => Promise.reject(new Error('disk')));
     await signOutOnThisPhone(ports);
     expect([...store.map.keys()]).toEqual([]);
     expect(events).toContain('SIGNED_OUT');

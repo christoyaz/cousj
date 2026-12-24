@@ -619,3 +619,5 @@ export {
   type GetUserClient,
   type SearchUsersClient,
 } from './src/admin-users.ts';
+// B96: a member-visible feature flag.
+export { getFeature, type Feature } from './src/features.ts';

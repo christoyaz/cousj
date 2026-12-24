@@ -6,6 +6,7 @@
 // stays mounted, so it reads again each time it comes back into view (after a publish, a request or a cancel),
 // keeping the shown rows until the new answer (review round 1).
 import { listMyTrips, type MyTrip, type RpcResult } from '@cousj/api-client';
+import { saveOfflineCards } from '../offline-card';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
@@ -49,7 +50,13 @@ export function useMyTrips(filter: TripsFilter): { query: MyTripsQuery; refetch:
       );
     void Promise.all([read(now, now + UPCOMING_DAYS * DAY_MS), read(now - PAST_DAYS * DAY_MS, now)])
       .then(
-        ([upcoming, past]) => settled(upcoming, past),
+        ([upcoming, past]) => {
+          // X7: keep the offline cards from what was just read (05 §9.3).
+          if (upcoming.error === null && past.error === null) {
+            void saveOfflineCards([...upcoming.data, ...past.data], filter, new Date());
+          }
+          return settled(upcoming, past);
+        },
         (): MyTripsQuery => ({ status: 'error', error: FAILED, retrying: false }),
       )
       .then((query) => {
