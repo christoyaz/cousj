@@ -128,11 +128,17 @@ function environmentValues(node: unknown): Record<string, string> {
       if (isScalar(pair.key) && isScalar(pair.value))
         put(String(pair.key.value), tagged(pair.value) ? null : String(pair.value.value));
     }
-  } else {
-    for (const item of strings(node)) {
-      const at = item.indexOf('=');
-      if (at > 0) put(item.slice(0, at), item.slice(at + 1));
-      else put(item, null);
+  } else if (isSeq(node)) {
+    for (const item of node.items) {
+      // A tag on one item (`!reset NAME=value`) makes Compose drop that variable: no plain value for the name.
+      if (tagged(item)) {
+        put((isScalar(item) ? String(item.value) : '').split('=')[0] ?? '', null);
+        continue;
+      }
+      const text = isScalar(item) ? String(item.value) : JSON.stringify(item);
+      const at = text.indexOf('=');
+      if (at > 0) put(text.slice(0, at), text.slice(at + 1));
+      else put(text, null);
     }
   }
   return Object.fromEntries(out);
