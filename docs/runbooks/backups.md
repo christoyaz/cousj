@@ -135,7 +135,9 @@ database**) runs `backup.sh`, `restore-drill.sh` and `restore.sh --live` as they
 a repository in a temporary folder, with fictitious settings. It then checks the replaced database: every migration
 and scheduled job is there, pg_net is closed to members, Realtime is private only, the audit chain holds, and a row
 past its period comes back with the restore and is removed by the retention job. It proves the scripts and the dump,
-not the host, Azure or the timers: the drill of step 7 is still needed there. A run is recorded in
+not the host, Azure or the timers: the drill of step 7 is still needed there. If the live replacement fails or is
+interrupted, the local database may be incomplete and the copy it saved goes with the temporary folder: run
+`pnpm db:reset`. A run is recorded in
 `evidence/steps/b17/restore-drill-local.md`.
 
 ## When it fails

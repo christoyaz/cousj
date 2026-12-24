@@ -95,6 +95,9 @@ export function drill(machine: Machine): { ok: boolean; lines: string[] } {
     if (!run('restore-drill.sh', [], 'restore-drill.sh restored it into a scratch database'))
       return { ok, lines };
     if (!run('restore.sh', ['latest', '--live'], 'restore.sh --live replaced the local database')) {
+      lines.push(
+        'FAIL the local database may be incomplete, and the copy restore.sh saved goes with the temporary folder: run pnpm db:reset',
+      );
       return { ok, lines };
     }
     const after = state();
@@ -162,6 +165,12 @@ function main(): void {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => {});
   const running = containers(docker, PROJECT);
   if (!running.includes(DB)) throw new Error(`drill:restore: ${DB} is not running (pnpm dev:up)`);
+  // Realtime writes its own tenant row while it starts, over the one the drill sets: let it finish.
+  const starting = (): boolean =>
+    spawnSync(docker, ['inspect', '--format', '{{.State.Health.Status}}', ...running], {
+      encoding: 'utf8',
+    }).stdout.includes('starting');
+  for (let waited = 0; starting() && waited < 60; waited += 1) spawnSync('sleep', ['1']);
   const root = mkdtempSync(join(tmpdir(), 'cousj-drill-'));
   for (const dir of ['bin', 'data/storage', 'repo'])
     mkdirSync(join(root, dir), { recursive: true });
