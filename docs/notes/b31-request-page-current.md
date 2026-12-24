@@ -6,7 +6,7 @@ The page of a seat request stays true to the server (found by the second reading
 
 ### Fixed
 
-- B31: a waiting seat request's page shows the driver's answer while it is open, and when the app comes back to the front.
+- B31: a waiting seat request's page shows the driver's answer while it is in view, and when the app comes back to the front, also when it came while the page was still reading.
 - B31: withdrawing a request that was already answered says so and shows the trip as it is now.
 - B31: asking again for a trip already asked for closes the sheet and shows the waiting request.
 

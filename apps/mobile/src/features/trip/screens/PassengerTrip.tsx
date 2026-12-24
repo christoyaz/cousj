@@ -2,8 +2,8 @@
 // reads get_trip and passes its requester page, or null when the server answers not_found (it does for a
 // prospect). With a page it shows "Request pending" and Withdraw request. With none it shows the trip M23 showed,
 // from the find session, and Request a seat, which opens M27 in a sheet and sends create_ride_request with the
-// searched point and the trimmed note. After a send or a withdrawal, or a refusal that says the request changed
-// elsewhere, the route reads get_trip again (onChanged). The driver row opens M35 in a sheet, with the faculty,
+// searched point and the trimmed note. After a send or a withdrawal the route reads get_trip
+// again (onChanged), and after a refusal that says the request changed elsewhere too (onClosed). The driver row opens M35 in a sheet, with the faculty,
 // Report and Block once get_trip names the driver. A trip neither read knows, or one whose driver the server
 // hides, is "no longer available".
 import type {
@@ -57,8 +57,10 @@ export interface PassengerTripProps {
    * answered not_found.
    */
   page: RequesterTrip | BookedTrip | null;
-  /** Asks the route to read get_trip again, after a request is sent or taken back. */
+  /** Asks the route to read get_trip again, after a write that worked (a request sent or taken back). */
   onChanged: () => void;
+  /** Asks the route to read it again after a refusal that says the page is out of date: nothing was saved. */
+  onClosed: () => void;
   /** The route's word about the page itself (05 §4.1 S-ERR), passed to the sheet's head. */
   notice?: ReactNode;
   /** A write on this page worked and no read has answered since. */
@@ -284,6 +286,7 @@ export function PassengerTrip({
   tripId,
   page,
   onChanged,
+  onClosed,
   now = new Date(),
   showDriver = false,
   openChanges = false,
@@ -456,7 +459,7 @@ export function PassengerTrip({
       if (result.error.code === 'duplicate_request') {
         setAsking(false);
         setRefusal(refused);
-        onChanged();
+        onClosed();
         return;
       }
       setRequestError(refused);
@@ -477,7 +480,7 @@ export function PassengerTrip({
       }
       if (CLOSED.has(result.error.code)) {
         setRefusal(CLOSED_TEXT);
-        onChanged();
+        onClosed();
         return;
       }
       setRefusal(errorText(result.error, REF_PAGE));
