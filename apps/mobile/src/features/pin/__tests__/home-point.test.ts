@@ -36,6 +36,14 @@ describe('useHomePlace', () => {
     });
   });
 
+  // The notice says "your pickup or start" (05 M44: pickup and departure points): never the other end.
+  it('offers nothing for a ride from campus, and names no point', async () => {
+    const { result } = await renderHook(() => useHomePlace(campus, 'from_campus', 'dropoff'));
+    await waitFor(() => expect(getMyHomePoint).toHaveBeenCalled());
+    expect(result.current).toEqual({ status: 'none' });
+    expect(quotePin).not.toHaveBeenCalled();
+  });
+
   it('waits for a campus', async () => {
     const { result } = await renderHook(() => useHomePlace(null, 'to_campus', 'pickup'));
     await waitFor(() => expect(getMyHomePoint).toHaveBeenCalled());
