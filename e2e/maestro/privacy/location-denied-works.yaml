@@ -6,13 +6,17 @@
 # then a trip of Karim Haddad's on SEARCH_DAY that Maya has not booked (see find-01). A second run needs a reset.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026. Android only
 # (set-time.yaml cannot set the iOS wheels). Not covered: a "common spot" instead of a map tap.
+# Not in the `core` suite: the Android lane gives it no SEARCH_DAY (tools/ci/maestro-run.ts).
 appId: app.cousj.dev
 tags:
   - privacy
-  - core
 ---
 - runFlow: ../common/start-dev-client.yaml
-- runFlow: ../common/sign-in.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
 - assertTrue:
     condition: ${typeof SEARCH_DAY !== 'undefined' && !!SEARCH_DAY}
     label: 'SEARCH_DAY was given (maestro test -e SEARCH_DAY="Mon 28 Dec")'

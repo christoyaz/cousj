@@ -12,7 +12,11 @@ tags:
   - core
 ---
 - runFlow: ../common/start-dev-client.yaml
-- runFlow: ../common/sign-in.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: rana.nassar
 - tapOn:
     id: 'home.offerRide'
 - extendedWaitUntil:

@@ -15,7 +15,11 @@ tags:
   - core
 ---
 - runFlow: ../common/start-dev-client.yaml
-- runFlow: ../common/sign-in.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
 # Each wait for a closed page starts from home, so it cannot match a page left by the link before.
 - extendedWaitUntil:
     visible:
