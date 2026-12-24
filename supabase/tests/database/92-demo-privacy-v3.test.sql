@@ -1,5 +1,5 @@
 -- B43 (the student, Thu 24 Dec 2026): privacy@v3 is privacy@v2 with the deletion lines, the faculty line, three removal
--- periods, the kept list and the backup line changed and nothing else. Staging and local only. Everything rolls back.
+-- periods, the kept list, the backup line and the download line changed and nothing else. Staging and local only. Everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
@@ -50,10 +50,11 @@ select is(
     E'**Delete your account** in Profile, Privacy centre, "Delete my account". You may be asked to sign in again to confirm. It cannot be undone.', E'**Deleting your account is not possible in the app yet**, even though the menu shows the option. To ask for deletion, write to the contact above.'),
     E'**Kept for now with no automatic deletion** (unless you delete your account, see below):', '**Kept for now with no automatic deletion:**'),
     'You can change your faculty in your profile.', 'You can change or remove your faculty in your profile.'),
-    E'- a closed report, with the copies attached to it: 12 months after it was closed, or later while a disagreement about the trip is open or the conversation is held;\n- a moderator''s decision: 12 months after it ended (a warning: after it was given; a ban: only after it was lifted);\n- consent records of a deleted account: 12 months after the deletion;\n', ''),
+    E'- a closed report, with the copies attached to it: 12 months after it was closed, or later while a disagreement about the trip is open or the conversation is held;\n- a moderator''s decision: 12 months after it ended, or later while a reopened report names it (a warning: after it was given; a ban: only after it was lifted);\n- consent records of a deleted account: 12 months after the deletion;\n', ''),
     'route calculations (which hold the exact points used), consent records', E'route calculations (which hold the exact points used), reports and the copies of messages, notes and trip details attached to them, moderators'' decisions, consent records'),
     '(data download files are left out)', '(which can include a data download file)'),
-  pg_temp.body('privacy@v2'), 'the approved changes are the only ones');
+  replace(pg_temp.body('privacy@v2'), 'the reason a moderator recorded for a decision',
+    'what a moderator wrote about a decision (the kind of reason is included)'), 'the approved changes are the only ones');
 select ok(strpos(pg_temp.body('privacy@v3'), 'A trip you are on right now keeps going until it ends; if you drive it, you can finish it.') > 0
   and strpos(pg_temp.body('privacy@v3'), 'You may be asked to sign in again to confirm.') > 0
   and strpos(pg_temp.body('privacy@v3'), 'If a report about you is still open, a suspension is still running or you are banned, we keep a one-way code, with no name and no e-mail, so a new account cannot start while it stands.') > 0
@@ -61,10 +62,11 @@ select ok(strpos(pg_temp.body('privacy@v3'), 'A trip you are on right now keeps 
   and strpos(pg_temp.body('privacy@v3'), 'change or remove') = 0
   and strpos(pg_temp.body('privacy@v3'), 'not possible in the app yet') = 0, 'the approved sentences are there');
 
-select ok(strpos(pg_temp.body('privacy@v3'), E'- a closed report, with the copies attached to it: 12 months after it was closed, or later while a disagreement about the trip is open or the conversation is held;\n- a moderator''s decision: 12 months after it ended (a warning: after it was given; a ban: only after it was lifted);\n- consent records of a deleted account: 12 months after the deletion;\n') > 0
+select ok(strpos(pg_temp.body('privacy@v3'), E'- a closed report, with the copies attached to it: 12 months after it was closed, or later while a disagreement about the trip is open or the conversation is held;\n- a moderator''s decision: 12 months after it ended, or later while a reopened report names it (a warning: after it was given; a ban: only after it was lifted);\n- consent records of a deleted account: 12 months after the deletion;\n') > 0
   and strpos(pg_temp.body('privacy@v3'), 'moderators'' decisions, consent records') = 0
   and strpos(pg_temp.body('privacy@v3'), '(data download files are left out)') > 0
-  and strpos(pg_temp.body('privacy@v3'), 'which hold only a number that points to nobody') > 0, 'the four later wordings are there');
+  and strpos(pg_temp.body('privacy@v3'), 'which hold only a number that points to nobody') > 0
+  and strpos(pg_temp.body('privacy@v3'), 'what a moderator wrote about a decision (the kind of reason is included)') > 0, 'the later wordings are there');
 
 select private.publish_demo_privacy_v3() \g /dev/null
 select is((select count(*)::int from public.legal_documents where kind = 'privacy_notice'), 3, 'a second run adds nothing');
