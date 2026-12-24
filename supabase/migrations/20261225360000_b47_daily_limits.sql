@@ -4,6 +4,10 @@
 -- limit becomes the design's 10 per trip per day (it was 20 per driver, chosen at B36 without 08's row; coordinator's
 -- decision, Wed 23 Dec 2026): update_trip counts per trip, and the seeded 20 becomes 10 (a value an admin changed
 -- stays). Expand only: no table, column or signature changes.
+-- replaces: public.send_message 20261216020000
+-- replaces: public.open_contest 20261222090000
+-- replaces: public.start_live_session 20261219090000
+-- replaces: public.update_trip 20261218090000
 
 insert into public.app_settings (key, value, value_schema, visibility, editable, setting_group, phase, description_key)
 select r.key, r.value::jsonb, '{"type":"integer","minimum":1,"maximum":1000000}'::jsonb, 'staff', true, 'limits',
