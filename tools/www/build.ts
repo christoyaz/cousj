@@ -31,10 +31,10 @@ export const FRAME_PAGES = [{ path: 'www-pending/delete-account/index.html' }] a
 // so a call that is commented out is not a publication. A title may carry SQL's doubled apostrophe.
 const LEGAL_BODY = /\$legal\$([\s\S]*?)\$legal\$/gu;
 const CALL =
-  /publish_legal_document\(\s*[^,()]+,\s*'([a-z_]+)',\s*'([^']+)',\s*'((?:[^']|'')*)',\s*@@BODY(\d+)@@/gu;
+  /publish_legal_document\(\s*(?:[^,()]|\((?:[^()]|\([^()]*\))*\))+,\s*'([a-z_]+)',\s*'([^']+)',\s*'((?:[^']|'')*)',\s*@@BODY(\d+)@@/gu;
 // Any call that names its kind as a quoted word, which is how a text is published (the admin function passes a
 // variable). A call that this reader could not parse must stop the build, not be skipped.
-const LITERAL_CALL = /publish_legal_document\(\s*[^,()]+,\s*'/gu;
+const LITERAL_CALL = /publish_legal_document\(\s*(?:[^,()]|\((?:[^()]|\([^()]*\))*\))+,\s*'/gu;
 
 /** The published texts of some migrations, given in order: a later call of a kind replaces an earlier one. */
 export function parsePublished(migrations: string[]): Map<string, PublishedText> {
@@ -46,8 +46,7 @@ export function parsePublished(migrations: string[]): Map<string, PublishedText>
         bodies.push(body);
         return `@@BODY${String(bodies.length - 1)}@@`;
       })
-      .replace(/\/\*[\s\S]*?\*\//gu, '')
-      .replace(/--[^\n]*/gu, '');
+      .replace(/--[^\n]*|\/\*[\s\S]*?\*\//gu, '');
     let parsed = 0;
     for (const match of code.matchAll(CALL)) {
       const [, kind = '', version = '', title = '', index = '0'] = match;

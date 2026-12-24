@@ -48,6 +48,13 @@ describe('reading the published texts out of the migrations', () => {
     ).toThrow(/could be read/u);
   });
 
+  it('reads a first argument with parentheses, and a line comment that mentions a block comment', () => {
+    const texts = parsePublished([
+      `-- see app/*\nperform private.publish_legal_document((select auth.uid()), 'charter', 'charter@v1', 'C', $legal$x$legal$, v_reason);\n-- end */`,
+    ]);
+    expect(texts.get('charter')?.bodyMd).toBe('x');
+  });
+
   it('does not count the admin function, which passes variables', () => {
     expect(() =>
       parsePublished([
