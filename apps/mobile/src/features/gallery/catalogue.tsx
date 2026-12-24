@@ -1,7 +1,7 @@
 // Every component of the `ui` barrel, with the states its props give (07 §5, §11.6; pressed and focused show only
 // under a finger or a keyboard). The sample people and places are made up.
 import { tokens } from '@cousj/design-tokens';
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import * as ui from '../../ui';
 import { S } from './samples';
@@ -27,6 +27,23 @@ function Opens({ label, children }: { label: string; children: (close: () => voi
       <ui.AppButton variant="tertiary" label={label} onPress={() => setOpen(true)} />
       {open ? children(() => setOpen(false)) : null}
     </>
+  );
+}
+
+/** A busy sheet lets nobody out (07 §5.10), so this one leaves by itself. */
+function BusySheet({ close }: { close: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(close, 3000);
+    return () => clearTimeout(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <ui.ConfirmSheet
+      visible
+      title={S.cancelThisTrip}
+      confirm={{ label: S.cancelTrip, busy: true, onPress: noop }}
+      cancelLabel={S.keepIt}
+      onCancel={close}
+    />
   );
 }
 
@@ -220,17 +237,7 @@ export const catalogue: Record<string, ComponentType> = {
           />
         )}
       </Opens>
-      <Opens label={S.showTheBusySheet}>
-        {(close) => (
-          <ui.ConfirmSheet
-            visible
-            title={S.cancelThisTrip}
-            confirm={{ label: S.cancelTrip, busy: true, onPress: noop }}
-            cancelLabel={S.keepIt}
-            onCancel={close}
-          />
-        )}
-      </Opens>
+      <Opens label={S.showTheBusySheet}>{(close) => <BusySheet close={close} />}</Opens>
       <Opens label={S.showTheDisabledSheet}>
         {(close) => (
           <ui.ConfirmSheet
