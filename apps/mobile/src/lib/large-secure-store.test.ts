@@ -5,6 +5,7 @@ import { AESKeySize } from 'expo-crypto';
 import { WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { secureStoreFakes } from '../test/secure-store-fakes';
 import { LargeSecureStore, aesGcm, dropProviderTokens } from './large-secure-store';
+import { createSupabase, SESSION_STORAGE_KEY } from './supabase';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -157,7 +158,92 @@ describe('aesGcm: expo-crypto AES-256-GCM (ADR 0006)', () => {
     expect(sealed.combined).toHaveBeenCalledWith('base64');
 
     expect(await aesGcm.open('a2V5', 'c2VhbGVk')).toBe('{"a":1}');
-    expect(mockFromCombined).toHaveBeenCalledWith('c2VhbGVk');
+    // Bytes, not the base64 text: expo-crypto's Android fromCombined takes a ByteArray only.
+    expect(mockFromCombined).toHaveBeenCalledWith(
+      Uint8Array.from(Buffer.from('c2VhbGVk', 'base64')),
+    );
     expect(mockDecrypt).toHaveBeenCalledWith(sealed, key);
+  });
+});
+
+/**
+ * expo-crypto as its Android code types it (57.0.4, AesCryptoModule.kt): `fromCombined` takes a ByteArray
+ * only, while iOS also takes base64 text. The stand-in "cipher" changes nothing; only the types matter.
+ */
+function androidCrypto(): void {
+  const sealedFrom = (bytes: Uint8Array) => ({
+    bytes,
+    combined: (encoding: string) =>
+      Promise.resolve(encoding === 'base64' ? Buffer.from(bytes).toString('base64') : bytes),
+  });
+  mockGenerate.mockResolvedValue({ encoded: () => Promise.resolve('a2V5') });
+  mockImport.mockResolvedValue({});
+  mockEncrypt.mockImplementation((plaintext: Uint8Array) => Promise.resolve(sealedFrom(plaintext)));
+  mockFromCombined.mockImplementation((combined: unknown) => {
+    if (!(combined instanceof Uint8Array))
+      throw new TypeError('Cannot convert String to ByteArray');
+    return sealedFrom(combined);
+  });
+  mockDecrypt.mockImplementation((sealed: { bytes: Uint8Array }) => Promise.resolve(sealed.bytes));
+}
+
+describe('LargeSecureStore on Android', () => {
+  beforeEach(androidCrypto);
+
+  const store = () => {
+    const { keys, blobs } = secureStoreFakes();
+    return new LargeSecureStore({ keys, blobs, cipher: aesGcm });
+  };
+
+  it('reads back what it wrote, with text outside ASCII', async () => {
+    const made = store();
+    await made.setItem(STORAGE_KEY, '{"name":"Maya — é"}');
+    expect(await made.getItem(STORAGE_KEY)).toBe('{"name":"Maya — é"}');
+  });
+
+  it('reads back its value when Android 8 and 9 hand over extra zero bytes after it', async () => {
+    // expo-crypto 57.0.4 returns the whole buffer it sized with getOutputSize, and the Conscrypt of those
+    // versions sizes it 16 bytes too long when decrypting (fixed upstream in expo-crypto 59.0.0).
+    mockDecrypt.mockImplementation((sealed: { bytes: Uint8Array }) =>
+      Promise.resolve(Uint8Array.from([...sealed.bytes, ...new Uint8Array(16)])),
+    );
+    const made = store();
+    await made.setItem(STORAGE_KEY, '{"a":1}');
+    expect(await made.getItem(STORAGE_KEY)).toBe('{"a":1}');
+  });
+
+  it('reads a stored value that is not base64 as no session, with no throw', async () => {
+    const { keys, blobs } = secureStoreFakes();
+    const made = new LargeSecureStore({ keys, blobs, cipher: aesGcm });
+    await made.setItem(STORAGE_KEY, '{"a":1}');
+    await blobs.setItem(STORAGE_KEY, 'not base64 %%%');
+    expect(await made.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it('gives the sign-in its PKCE verifier, so the code is exchanged', async () => {
+    const storage = store();
+    await storage.setItem(
+      `${SESSION_STORAGE_KEY}-code-verifier`,
+      JSON.stringify('fictitious-verifier'),
+    );
+    const requests: { url: string; body: string }[] = [];
+    const client = createSupabase(
+      { supabaseUrl: 'http://api.test', supabasePublishableKey: 'sb_publishable_fictitious' },
+      {
+        storage,
+        fetch: (input, init) => {
+          requests.push({ url: input as string, body: init?.body as string });
+          return Promise.resolve(new Response('{}', { status: 400 }));
+        },
+      },
+    );
+    await client.auth.exchangeCodeForSession('fictitious-code');
+    expect(requests.map(({ url }) => url)).toEqual([
+      'http://api.test/auth/v1/token?grant_type=pkce',
+    ]);
+    expect(JSON.parse(requests[0]?.body ?? '{}')).toEqual({
+      auth_code: 'fictitious-code',
+      code_verifier: 'fictitious-verifier',
+    });
   });
 });
