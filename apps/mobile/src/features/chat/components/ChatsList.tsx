@@ -1,6 +1,6 @@
 // ChatsList (05 M14, S0-119): the Chats tab's body as a pure screen, so the route (ChatsScreen) only fetches
 // and navigates. Loading: 07 §5.11's placeholder rows. Error: the sentence and "Try again". Ready with no
-// thread: the empty line with no action (no M22 route yet: a dead link is not allowed, 07 §5.11). Otherwise
+// thread: the empty line with Find a ride. Otherwise
 // Active then Past, a ConversationRow each, its time at the end of line 1: the clock today, "Yesterday", the
 // weekday within the week, then the date (07 §8.4), as the inbox writes it. A tap hands the thread's id to the
 // route. Test IDs follow 05 §4.8: `chats.empty`, and `chat-row-<id>` for a row.
@@ -26,6 +26,8 @@ export interface ChatsListProps {
   now: Date;
   /** A tap on a row: the thread's id. */
   onOpen: (conversationId: string) => void;
+  /** Find a ride (→ M22 "Where to?") on the empty list; without it no button is drawn. */
+  onFindRide?: () => void;
 }
 
 /** The weekday stands for a day within the week before today (07 §8.4); older rows take the date. */
@@ -36,7 +38,7 @@ const SECTION_TITLE = {
   past: tk('chats.section.past'),
 } as const;
 
-export function ChatsList({ state, now, onOpen }: ChatsListProps) {
+export function ChatsList({ state, now, onOpen, onFindRide }: ChatsListProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
 
@@ -68,7 +70,16 @@ export function ChatsList({ state, now, onOpen }: ChatsListProps) {
   if (state.sections.length === 0) {
     return (
       <View style={padded}>
-        <EmptyState icon="tab.chats" text={t('chats.empty')} testID="chats.empty" />
+        {onFindRide === undefined ? (
+          <EmptyState icon="tab.chats" text={t('chats.empty')} testID="chats.empty" />
+        ) : (
+          <EmptyState
+            icon="tab.chats"
+            text={t('chats.empty')}
+            primary={{ label: t('common.findRide'), onPress: onFindRide }}
+            testID="chats.empty"
+          />
+        )}
       </View>
     );
   }

@@ -3,7 +3,9 @@
 // says "Preparing your file. We'll notify you."; a ready one offers Save or share. S-LOAD and S-ERR as 05 §4.1.
 // What each action does is the caller's. The dates are Beirut dates; the data is fictitious.
 import type { DataExportRead } from '@cousj/api-client';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { ExportScreen, type ExportScreenProps } from '../screens/ExportScreen';
 
@@ -32,6 +34,7 @@ function props(over: Partial<ExportScreenProps> = {}): ExportScreenProps {
     onBack: jest.fn(),
     onRetry: jest.fn(),
     onHelp: jest.fn(),
+    requestError: null,
     ...over,
   };
 }
@@ -78,6 +81,48 @@ describe('ExportScreen (M60)', () => {
     );
     expect(screen.getByText("We couldn't prepare your file. You can ask again.")).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Request my data' })).toBeEnabled();
+  });
+
+  it('a failed request stays written on the page, above the button that asks again', async () => {
+    const p = props({
+      requestError: 'Something went wrong. Try again, or contact help with code M60.',
+    });
+    await renderWithI18n(<ExportScreen {...p} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Something went wrong. Try again, or contact help with code M60.',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Request my data' }));
+    expect(p.onRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a refusal visible while another file is being prepared', async () => {
+    await renderWithI18n(
+      <ExportScreen
+        {...props({ requestError: 'You can ask for one file per day. Try again tomorrow.' })}
+        state={{ status: 'ready', read: read('preparing') }}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(/one file per day/u);
+  });
+
+  it('the failure sits in an assertive live region, and on iOS it is announced when it appears', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation(() => undefined);
+    const restore = jest.replaceProperty(Platform, 'OS', 'ios');
+    try {
+      await renderWithI18n(<ExportScreen {...props({ requestError: 'No connection.' })} />);
+      expect(announce).toHaveBeenCalledWith('No connection.', { queue: false });
+      expect(screen.getByRole('alert').props.accessibilityLiveRegion).toBe('assertive');
+    } finally {
+      restore.restore();
+      announce.mockRestore();
+    }
+  });
+
+  it('shows no alert when the last request did not fail', async () => {
+    await renderWithI18n(<ExportScreen {...props()} />);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('a preparing export says it is being prepared and offers no second request', async () => {
@@ -130,5 +175,56 @@ describe('ExportScreen (M60)', () => {
     expect(p.onRetry).toHaveBeenCalledTimes(1);
     expect(p.onHelp).toHaveBeenCalledTimes(1);
     expect(p.onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ExportScreen tells a screen reader where the file stands (WCAG 4.1.3)', () => {
+  let announce: jest.SpyInstance;
+  beforeEach(() => {
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+    announce.mockClear();
+    jest.replaceProperty(Platform, 'OS', 'ios');
+  });
+  afterEach(() => jest.restoreAllMocks());
+  const at = (status: 'preparing' | 'ready') => (
+    <ExportScreen {...props({ state: { status: 'ready', read: read(status) } })} />
+  );
+  let finish: () => void = () => undefined;
+  /** The screen while the file is prepared, until `finish` gives it the ready read. */
+  function Arriving() {
+    const [status, setStatus] = useState<'preparing' | 'ready'>('preparing');
+    finish = () => setStatus('ready');
+    return at(status);
+  }
+
+  it('on iOS says that the file is being prepared, then that it is ready', async () => {
+    await renderWithI18n(<Arriving />);
+    await act(() => finish());
+    expect(announce.mock.calls).toEqual([
+      ["Preparing your file. We'll notify you.", { queue: true }],
+      ['Your file is ready', { queue: true }],
+    ]);
+  });
+
+  it('on Android both sit in one polite live region that stays while the words change', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWithI18n(<Arriving />);
+    const region = screen.getByTestId('privacy-export-status');
+    expect(region).toHaveProp('accessibilityLiveRegion', 'polite');
+    await act(() => finish());
+    expect(screen.getByTestId('privacy-export-status')).toBe(region);
+  });
+
+  it.each([
+    ['failed', "We couldn't prepare your file. You can ask again."],
+    ['expired', 'Your last file has expired. You can ask for a new one.'],
+  ] as const)('on iOS says that the file %s', async (status, words) => {
+    await renderWithI18n(at(status as 'ready'));
+    expect(announce.mock.calls).toEqual([[words, { queue: true }]]);
+  });
+
+  it('"ready" is a sentence, not a section header', async () => {
+    await renderWithI18n(at('ready'));
+    expect(screen.queryByRole('header', { name: /ready/iu })).toBeNull();
   });
 });
