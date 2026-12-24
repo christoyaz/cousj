@@ -311,6 +311,19 @@ rpcs:
       unknown_report: not_found
       caller_is_a_party: not_found # the reporter, the target, the driver or a passenger of the trip (06 R-11)
       entity_other_than_report: invalid_input
+  admin_list_audit: # B20 (06 §9.11): the whole trail, admins only; 08: the read itself is audited
+    call: 'public.admin_list_audit()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      caller_is_a_party: left out or withheld # 06 R-11: their reports, contests, block cancellations and sanctions
+    audit: audit.view
   # B40 part 2 (06 §9.3, §5.3; 03 §3.17): take/release and dismiss (escalate and reopen follow). The calls act on the fixture
   # report RP1 (in_review, taken by MOD, filed by U-ACC about U-DRV). The rules rows are proven by 53-report-triage.test.sql.
   admin_assign_report: # a moderator takes an open report or releases their own; an admin assigns anyone
@@ -332,6 +345,47 @@ rpcs:
       assignee_is_not_an_active_staff_member: invalid_input
       take_of_a_report_that_is_not_open_or_release_of_one_that_is_not_in_review: invalid_state
     audit: report.assign
+  admin_get_report_conversation: # 06 §9.3: the attached thread, with a reason; every call is audited report.conversation_view
+    call: "public.admin_get_report_conversation('a3900000-0000-4000-8000-000000000001', 'matrix check of the thread read')"
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      unknown_report: not_found
+      caller_is_a_party: not_found
+      report_without_a_conversation: conversation_not_attached
+      more_than_20_calls_an_hour: rate_limited
+    audit: report.conversation_view
+  admin_remove_message: # 06 §9.3: hides one message of the report's thread and tells its author
+    call: "public.admin_remove_message('a3900000-0000-4000-8000-000000000001', 0, 'matrix check of the removal')"
+    # Message ids are identity values the call cannot know, so staff get past the role and report checks and find no
+    # such message; the allowed path is proven by 81-report-conversation.
+    allow: []
+    deny:
+      MOD: not_found
+      ADM: not_found
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      unknown_report_or_message_outside_its_thread: not_found
+      the_moderator_is_the_target: self_action_forbidden
+      the_staff_member_filed_the_report_or_drives_or_rides_its_trip: involved_party
+      report_not_in_review_or_escalated_or_message_already_removed: invalid_state
+      a_moderator_on_an_escalated_report_or_a_staff_target_or_author: forbidden
+      report_without_a_conversation: conversation_not_attached
+      system_message: invalid_input
+    audit: moderation.remove_message
   admin_dismiss_report: # in_review (or escalated, admin) to dismissed; the reporter is told
     call: "public.admin_dismiss_report('a3900000-0000-4000-8000-000000000001', 'matrix check of the dismissal')"
     allow: [MOD, ADM]
@@ -2065,6 +2119,10 @@ private:
     # B43 part 7, 03 §6, 02 §10.1: the nightly privacy-retention job and its sub-steps (each takes the clock).
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
+    - private.job_retention_chat(timestamp with time zone)
+    - private.job_pseudonymise_history(timestamp with time zone)
+    - private.refix_conversations(uuid)
+    - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text

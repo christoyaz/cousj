@@ -11,6 +11,7 @@ export * from './src/data-export.ts';
 export * from './src/first-run-writes.ts';
 export * from './src/push-tokens.ts';
 export * from './src/inbox.ts';
+export * from './src/eta-legs.ts';
 export * from './src/live-ended.ts';
 export * from './src/live-pos.ts';
 export * from './src/live-session.ts';
