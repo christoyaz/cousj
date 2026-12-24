@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(33);
+select plan(37);
 set local search_path = "$user", public, extensions;
 
 -- T1, its stops, bookings and request, moved so that T1 departs at p_dep (as the owner).
@@ -277,6 +277,30 @@ select is(pg_temp.run_as('U-DRV', $$select public.get_trip_wrap_up('a2800000-000
   'so does the driver');
 select is(pg_temp.run_as('U-INV', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$),
   'PT404:not_found', 'the cancelled seat''s passenger reads nothing, as on any cancelled trip');
+
+-- A third seat of that trip carries a no-show mark (20261224213000): the completed seat and the marked one both read,
+-- each passenger their own, and the cancelled seat stays out.
+set local session_replication_role = replica;
+update public.bookings set status = 'no_show', cancelled_at = null, completed_at = null
+where id = 'a3300000-0000-4000-8000-0000000000b2';
+insert into public.reliability_events (user_id, role, kind, trip_id, booking_id, status, contest_until, created_at)
+values (pg_temp.uid('U-INV'), 'passenger', 'no_show', 'a2800000-0000-4000-8000-000000000001',
+  'a3300000-0000-4000-8000-0000000000b2', 'pending', now() + interval '23 hours', now());
+set local session_replication_role = origin;
+create function pg_temp.seats_of(p_code text) returns text
+language sql as $$
+  select string_agg(s ->> 'status', ',' order by s ->> 'status') from jsonb_array_elements(pg_temp.result_as(p_code,
+    $q$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$q$) -> 'bookings') as s
+$$;
+select is(pg_temp.seats_of('U-DRV'), 'completed,no_show', 'the driver reads the completed seat and the marked one');
+select is(pg_temp.seats_of('U-ACC'), 'completed', 'the completed passenger reads their own seat only');
+select is(pg_temp.seats_of('U-INV'), 'no_show', 'the marked passenger reads theirs, to contest it');
+set local session_replication_role = replica;
+update public.bookings set status = 'disputed', status_before_dispute = 'boarded'
+where id = 'a3300000-0000-4000-8000-0000000000b2';
+delete from public.reliability_events where booking_id = 'a3300000-0000-4000-8000-0000000000b2';
+set local session_replication_role = origin;
+select is(pg_temp.seats_of('U-DRV'), 'completed', 'an unmarked disputed seat beside a completed one is left out');
 
 select * from finish();
 rollback;

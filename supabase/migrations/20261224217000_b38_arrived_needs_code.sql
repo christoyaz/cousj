@@ -195,7 +195,8 @@ grant execute on function public.interrupt_trip(uuid, text, text, uuid) to authe
 comment on function public.interrupt_trip(uuid, text, text, uuid) is
   'B38, 03 §4.7 TR-7: the driver ends a running trip; other is a late cancel, the three others go to staff as disputes. Refused once the only seats are completed.';
 
--- get_trip_wrap_up is 20261222600000's with one case more (TR-7).
+-- get_trip_wrap_up is 20261224213000's (an interrupted trip's no-show-marked seats) with one case more (TR-7): a
+-- seat completed before the interrupt.
 create or replace function public.get_trip_wrap_up(p_trip_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -222,11 +223,24 @@ begin
     raise exception using errcode = 'PT404', message = 'not_found',
       detail = json_build_object('field', 'trip_id')::text, hint = 'errors.not_found';
   end if;
-  -- A trip interrupted after a seat completed (TR-7) has ended: that seat's records stay readable to its two parties.
-  if v.status not in ('in_progress', 'arrived', 'completed')
-      and not (v.status = 'cancelled' and v.cancel_reason_code is not distinct from 'interrupted'
-        and exists (select 1 from public.bookings as b where b.trip_id = v.id and b.completed_at is not null
-          and (v_driver or b.id = v_own.id))) then
+  if v.status = 'cancelled' then
+    -- an interrupted trip: a seat that carries a no-show mark (the contest stays reachable) or that completed before
+    -- the interrupt (TR-7), read by the driver (with the rider) or by its own passenger. The gate uses the
+    -- aggregate's statuses and filter below, so what the driver reads never depends on another seat; a trip cancelled
+    -- before it ran has neither and stays refused
+    if not exists (
+      select 1 from public.bookings as b
+      where b.trip_id = v.id
+        and b.status in ('confirmed', 'boarded', 'completed', 'no_show', 'driver_no_show', 'disputed')
+        and (exists (select 1 from public.reliability_events as m where m.booking_id = b.id and m.kind = 'no_show')
+          or (v.cancel_reason_code is not distinct from 'interrupted' and b.completed_at is not null))
+        and ((v_driver and private.person(v_uid, b.passenger_id) is not null) or b.id = v_own.id)
+    ) then
+      raise exception using errcode = 'PT409', message = 'invalid_state',
+        detail = json_build_object('state', v.status, 'allowed', array['in_progress', 'arrived', 'completed'])::text,
+        hint = 'errors.invalid_state';
+    end if;
+  elsif v.status not in ('in_progress', 'arrived', 'completed') then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('state', v.status, 'allowed', array['in_progress', 'arrived', 'completed'])::text,
       hint = 'errors.invalid_state';
@@ -257,6 +271,9 @@ begin
         left join public.trip_stops as s on s.id = b.pickup_stop_id
         where b.trip_id = v.id
           and b.status in ('confirmed', 'boarded', 'completed', 'no_show', 'driver_no_show', 'disputed')
+          and (v.status <> 'cancelled' or exists (
+              select 1 from public.reliability_events as m where m.booking_id = b.id and m.kind = 'no_show')
+            or (v.cancel_reason_code is not distinct from 'interrupted' and b.completed_at is not null))
           and ((v_driver and private.person(v_uid, b.passenger_id) is not null) or b.id = v_own.id)
       ) as y), '[]'));
 end;
@@ -264,4 +281,4 @@ $$;
 revoke all on function public.get_trip_wrap_up(uuid) from public, anon, service_role;
 grant execute on function public.get_trip_wrap_up(uuid) to authenticated;
 comment on function public.get_trip_wrap_up(uuid) is
-  'The trip day''s end for its driver or a seated passenger: arrivals, late and no-show marks (03 §3.10).';
+  'The trip day''s end for its driver or a seated passenger: arrivals, late and no-show marks (03 §3.10); an interrupted trip answers only for its no-show-marked seats (so the contest stays reachable) and its completed seats.';
