@@ -1104,15 +1104,16 @@ describe('the B03a db job, its static checks and the local stack', () => {
 
   // B19 (24 Dec 2026): the console's sign-in only comes back to the console on a plain local stack when its
   // callback is on the list (06 §4.1); the cloud hosts keep their own list (infra/compose), not this file.
-  it("allows the console's local callbacks, exactly and over http only on localhost (06 §4.1)", () => {
+  it("allows the console's two local callbacks and nothing else new, exactly (06 §4.1)", () => {
     const urls = configSections().get('auth')?.get('additional_redirect_urls') ?? '';
     const list = [...urls.matchAll(/"([^"]*)"/g)].map((match) => match[1]);
-    expect(list).toContain('http://localhost:5173/auth/callback');
-    expect(list).toContain('http://localhost:8088/auth/callback');
-    expect(list).toContain('cousj-dev://auth/callback');
-    for (const url of list) {
-      if (url?.startsWith('http://')) expect(url).toMatch(/^http:\/\/(localhost|127\.0\.0\.1)[:/]/);
-    }
+    // The whole list, so a new entry (a wildcard, another host) turns this red and is a decision.
+    expect(list).toEqual([
+      'https://127.0.0.1:3000',
+      'cousj-dev://auth/callback',
+      'http://localhost:5173/auth/callback',
+      'http://localhost:8088/auth/callback',
+    ]);
   });
 
   it("turns on the authenticator-app factor on the local stack, so the console's /mfa can enrol (06 §4.2)", () => {
