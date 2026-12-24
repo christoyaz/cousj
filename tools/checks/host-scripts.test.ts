@@ -1091,6 +1091,16 @@ const REALTIME_STUB = [
   'fi',
 ];
 
+/** deploy.sh's question whether BAN_HASH_KEY differs from the Vault's while bans stand: no, unless a case says so. */
+const BAN_GUARD_STUB = [
+  'if grep -q "private.banned_subjects" <<<"$input"; then',
+  '  echo "BAN-KEY-CHECK" >> "$COUSJ_ROOT/calls.log"',
+  '  [[ -e "$COUSJ_ROOT/ban-check-fails" ]] && exit 1',
+  '  if [[ -e "$COUSJ_ROOT/ban-key-changed" ]]; then echo t; else echo f; fi',
+  '  exit 0',
+  'fi',
+];
+
 /**
  * The files of this repository a function needs on the host: the functions, the packages they import, and upstream's
  * router and import map (deploy 50810846294: none of the last three was staged, so no function could start).
@@ -1197,6 +1207,7 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
           ...REALTIME_STUB,
           'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
           'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
+          ...BAN_GUARD_STUB,
           // A marker in the call log where a statement writes the Realtime tenant row, to read the order of the run.
           'if grep -q "update _realtime.tenants" <<<"$input"; then echo "TENANT-ROW-WRITTEN" >> "$COUSJ_ROOT/calls.log"; fi',
           'if [[ -s "$COUSJ_ROOT/docker-fails" ]] && grep -qEf "$COUSJ_ROOT/docker-fails" <<<"$*"; then exit 1; fi',
@@ -1337,6 +1348,36 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
       expect(stdin).toMatch(new RegExp(`^\\\\set ${name} '${SECRET}-\\d+'$`, 'm'));
     }
     expect(stdin).toContain('set log_min_error_statement = panic;');
+  });
+
+  it('asks about the ban list before the first migration (B40)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    expect(h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir }).status).toBe(0);
+    const stdin = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    expect(stdin.indexOf('private.banned_subjects')).toBeGreaterThan(-1);
+    expect(stdin.indexOf('private.banned_subjects')).toBeLessThan(
+      stdin.indexOf('schema_migrations'),
+    );
+  });
+
+  it.each([
+    ['ban-key-changed', 'BAN_HASH_KEY differs from the key of the standing bans'],
+    ['ban-check-fails', 'could not check BAN_HASH_KEY against the ban list'],
+  ])('stops before any migration or Vault write on %s (B40)', (marker, message) => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, marker), '');
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(message);
+    expect(run.out).not.toContain(SECRET);
+    const stdin = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    expect(stdin).not.toContain('schema_migrations');
+    expect(stdin).not.toContain('vault.update_secret');
+    expect(readFileSync(h.log, 'utf8')).not.toContain(SECRET);
   });
 
   it('starts Realtime before the migrations on a fresh database, where its tables are not there yet (B16c)', () => {
@@ -1648,7 +1689,8 @@ describe(
             ...DOCKER_RUN_STUB,
             ...REALTIME_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
-            'cat >> "$COUSJ_ROOT/stdin.log"',
+            'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
+            ...BAN_GUARD_STUB,
             'exit 0',
           ].join('\n'),
           // Logs the swaps, then does them, so a test can see how the bin link changes.
@@ -3067,7 +3109,8 @@ describe(
             ...DOCKER_RUN_STUB,
             ...REALTIME_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
-            'cat >> "$COUSJ_ROOT/stdin.log"',
+            'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
+            ...BAN_GUARD_STUB,
             'exit 0',
           ].join('\n'),
         },

@@ -48,7 +48,7 @@ select is((select count(*) from cron.job as j where j.jobname = 'complete-deleti
 select vault.create_secret('fictitious-test-key-b43-job', 'ban_hash_key', 'B43 pgTAP only; rolled back');
 
 -- 2. U-INV (a pin only) and U-DRV (open dispute, a trip in progress) ask; U-ACC does not.
-insert into auth.sessions (id, user_id) select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-DRV');
+insert into auth.sessions (id, user_id) select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-DRV') on conflict do nothing;
 select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
 select pg_temp.result_as('U-INV', 'select public.request_account_deletion()');
 select pg_temp.result_as('U-DRV', 'select public.request_account_deletion()');
@@ -88,7 +88,7 @@ drop trigger fail_for_new on public.profiles;
 -- 5. A member the job cannot complete a day after the tenth day is named as overdue (a count).
 select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '12 days' where user_id = (select user_id from tests.personas where code = 'U-NEW') $q$);
 select pg_temp.flip($q$ update public.trips set driver_id = (select user_id from tests.personas where code = 'U-NEW'),
-  status = 'in_progress', completed_at = null, started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
+  status = 'in_progress', completed_at = null, started_at = now(), home_pin = 'SRID=4326;POINT(35.6267 33.9817)' where id = 'a2800000-0000-4000-8000-000000000002' $q$);
 select is(private.job_complete_deletions(now()), 0, 'a member whose trip is still running is not completed');
 select is(pg_temp.last_run(), '0|deletions_overdue: 1|true', 'and the run says one is overdue');
 

@@ -91,7 +91,7 @@ select is(pg_temp.refusal(format('select svc.delete_account(%L, null)', (select 
 -- ================================================================================================================
 -- 2. Ready, or not
 -- ================================================================================================================
-insert into auth.sessions (id, user_id) select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-DRV');
+insert into auth.sessions (id, user_id) select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-DRV') on conflict do nothing;
 select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
 select pg_temp.request('U-INV');
 select pg_temp.request('U-DRV');

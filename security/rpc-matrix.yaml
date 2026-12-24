@@ -2450,7 +2450,7 @@ private:
     - private.release_report_code() # B43 part 5c: trigger function, a closed report leaves the kept codes that wait for it
     - private.keep_code_for_open_reports() # B43 part 5c: trigger function, a ban lifted while a report is open becomes a kept code
     - private.deletion_marks_open(uuid) # B43: a mark involving the member is still open to contest (the member waits for it)
-    - private.deletion_ready(uuid, timestamp with time zone) # B43: a requested deletion can complete (no trip running; before day 10 no open dispute)
+    - private.deletion_ready(uuid, timestamp with time zone) # B43: a requested deletion can complete (no trip running, no seat under a contest, no mark open to contest; before day 10 no open dispute; a suspension or an open report keeps a one-way code)
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
     - private.sanction_involved(uuid, uuid, timestamp with time zone) # 06 §5.3: a report filed or a trip shared with the target
     - private.sanction_notify(text, uuid, jsonb, text) # a notice sent as the system's own (no acting member)
@@ -2483,6 +2483,7 @@ private:
     - private.campus_outline(jsonb)
     - private.legal_document_json(legal_documents) # B45: the console list's row, no body
     - private.legal_publish_diff(public.legal_documents)
+    - private.publish_demo_legal_texts()
     - private.publish_legal_document(uuid, text, text, text, text, text) # B45: the publish, also for a migration
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:
