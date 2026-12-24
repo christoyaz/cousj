@@ -24,15 +24,17 @@ const mockRouter = {
   back: jest.fn(),
   canGoBack: jest.fn(() => true),
   replace: jest.fn(),
+  dismissTo: jest.fn(),
   push: jest.fn(),
 };
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useLocalSearchParams: () => mockParams,
   useRouter: () => mockRouter,
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocus.on,
 }));
 
+const mockFocus = { on: true };
 const mockHook = {
   retry: jest.fn(),
   send: jest.fn(),
@@ -153,6 +155,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   mockParams.conversationId = ID;
   mockRouter.canGoBack.mockReturnValue(true);
+  mockFocus.on = true;
   mockReportHook.submit.mockResolvedValue('sent');
 });
 
@@ -411,6 +414,68 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
       includeConversation: true,
     });
     expect(await screen.findByText(text)).toBeOnTheScreen();
+  });
+
+  // A block hides the thread from both (03 §1.3, 05 P8): the screen must not stay on the blocked member's
+  // messages with an open composer. It leaves when the confirmation goes, as M62 does from a profile.
+  it.each([
+    ['sent_blocked', 1],
+    ['sent_block_failed', 0],
+    ['sent', 0],
+  ] as const)('leaves the thread for Chats after %s: %i times', async (outcome, times) => {
+    jest.useFakeTimers();
+    reads();
+    mockReportHook.submit.mockResolvedValue(outcome);
+    await renderWithI18n(<ConversationRoute />);
+    await openReport();
+    await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.dismissTo.mock.calls).toEqual(times === 1 ? [['/chats']] : []);
+    jest.useRealTimers();
+  });
+
+  async function sendReport(block: boolean) {
+    await openReport();
+    await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
+    if (block) {
+      await fireEvent.press(screen.getByRole('checkbox', { name: 'Also block Karim Haddad' }));
+    }
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+  }
+
+  // Typing draws the route again, so that it reads the focus it has now.
+  let typed = 0;
+  const redraw = () => fireEvent.changeText(screen.getByLabelText('Message'), String((typed += 1)));
+
+  // The header stays tappable under the confirmation: its end must not pull the member off that page.
+  it('after a block, waits with leaving while another page is on top', async () => {
+    jest.useFakeTimers();
+    reads();
+    mockReportHook.submit.mockResolvedValue('sent_blocked');
+    await renderWithI18n(<ConversationRoute />);
+    await sendReport(true);
+    mockFocus.on = false;
+    await redraw();
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    mockFocus.on = true;
+    await redraw();
+    expect(mockRouter.dismissTo.mock.calls).toEqual([['/chats']]);
+    jest.useRealTimers();
+  });
+
+  it('after a block, a second report under the confirmation does not cancel the exit', async () => {
+    jest.useFakeTimers();
+    reads();
+    mockReportHook.submit.mockResolvedValue('sent_blocked');
+    await renderWithI18n(<ConversationRoute />);
+    await sendReport(true);
+    mockReportHook.submit.mockResolvedValue('sent');
+    await sendReport(false);
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.dismissTo.mock.calls).toEqual([['/chats']]);
+    jest.useRealTimers();
   });
 
   it('a failed send keeps the sheet open with the error, and reopening starts clean', async () => {
