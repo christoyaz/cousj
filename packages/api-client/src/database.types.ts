@@ -2180,6 +2180,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_sanction_departed: {
+        Args: { p_action: string; p_reason: string; p_report_id: string };
+        Returns: Json;
+      };
       admin_search_users: { Args: { p_mode: string; p_query: string }; Returns: Json };
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_set_place_active: {
@@ -2323,6 +2327,7 @@ export type Database = {
       get_last_trip_change: { Args: { p_booking_id: string }; Returns: Json };
       get_legal_document: { Args: { p_kind: string }; Returns: Json };
       get_my_account_state: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_my_home_point: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_recent_campuses: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_recent_pins: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -2473,6 +2478,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      set_my_home_point: { Args: { p_lat: number; p_lng: number }; Returns: Json };
       signal_at_pickup: {
         Args: { p_booking_id: string; p_client_event_id: string };
         Returns: Json;

@@ -35,15 +35,15 @@ Both need a sign-in less than 10 minutes old (by default). You cannot change you
 
 ![Staff and roles page with an admin, a moderator and the Grant a role search](img/09-staff-roles.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as an administrator._
 
 ![Dialog to grant the moderator role, with a reason and the typed word GRANT](img/09-grant-dialog.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as an administrator._
 
 ## (c) A lost authenticator
 
-There is no self-service reset, and the runbook **RB-MFA-RESET is not written yet**. The plan: STI deletes the person's factor with database access, records `mfa.reset` with the ticket number as the reason, and the person enrols again. One gap today: `mfa.reset` is not in the audit log's list of actions, so the normal audit function would refuse it.
+There is no self-service reset, and the runbook **RB-MFA-RESET is not written yet**. The plan: STI deletes the person's factor and the person's sessions with database access, records `mfa.reset` with the ticket number as the reason, and the person enrols again. One gap today: `mfa.reset` is not in the audit log's list of actions, so the normal audit function would refuse it.
 
 ## (d) Settings and flags
 

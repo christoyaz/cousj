@@ -69,6 +69,7 @@ const KEYS = {
   too_early: tk('errors.too_early'),
   too_late: tk('errors.too_late'),
   trip_full: tk('errors.trip_full'),
+  upstream_timeout: tk('errors.upstream_timeout'),
   version_conflict: tk('errors.version_conflict'),
   not_eligible: tk('errors.not_eligible'),
   'auth.cancelled': tk('errors.auth.cancelled'),
@@ -88,6 +89,7 @@ const KEYS = {
  */
 const EDGE_BLOCKED_NO_ID = tk('errors.edge_blocked.no_id');
 const HORIZON_MIN_LEAD = tk('errors.horizon_exceeded.min_lead');
+const HORIZON_PAST = tk('errors.horizon_exceeded.past');
 const PROMISE_DRIVE = tk('errors.promise_impossible.drive');
 const COMMUNITY_RULES = tk('errors.invalid_input.community_rules');
 
@@ -95,6 +97,7 @@ export type ErrorKey =
   | typeof UNKNOWN
   | typeof EDGE_BLOCKED_NO_ID
   | typeof HORIZON_MIN_LEAD
+  | typeof HORIZON_PAST
   | typeof PROMISE_DRIVE
   | typeof COMMUNITY_RULES
   | (typeof KEYS)[keyof typeof KEYS];
@@ -126,6 +129,7 @@ export const ERROR_PARAMS: Record<ErrorKey, readonly string[]> = {
   [COMMUNITY_RULES]: NONE,
   [PROMISE_DRIVE]: ['minutes', 'earliest'],
   [HORIZON_MIN_LEAD]: ['minutes', 'earliest'],
+  [HORIZON_PAST]: NONE,
   [UNKNOWN]: ['ref'],
 };
 
@@ -174,6 +178,10 @@ export function errorText(error: AppError, ref: string): ErrorText {
   if (error.code === 'horizon_exceeded' && params['rule'] === 'min_lead') {
     const given = minutesAndEarliest(params);
     if (given !== undefined) return { key: HORIZON_MIN_LEAD, params: given };
+  }
+  // search_trips and offers refuse a time already passed with the same code as one too far ahead (03 §4.4).
+  if (error.code === 'horizon_exceeded' && params['rule'] === 'past') {
+    return { key: HORIZON_PAST, params: {} };
   }
   if (error.code === 'invalid_input' && params['rule'] === 'community_rules') {
     return { key: COMMUNITY_RULES, params: {} };
