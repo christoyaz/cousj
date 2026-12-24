@@ -336,6 +336,89 @@ describe('DriverTripSheet (M26, the driver)', () => {
       expect(screen.queryByLabelText('Karim Haddad, Verified')).toBeNull();
     });
 
+    const stopAt = (seq: number, label: string, etaAt: string | null) => ({
+      seq,
+      kind: 'pickup' as const,
+      label,
+      point: null,
+      etaAt,
+      promisedAt: null,
+      status: 'pending' as const,
+    });
+
+    it("tells each rider's pickup: the stop and the time (05 M26 S0-110)", async () => {
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({
+            seats: [rider({ pickupSeq: 1 })],
+            stops: [stopAt(1, 'Stop one', '2026-12-15T05:41:00Z')],
+          })}
+          now={NOW}
+          onRequests={jest.fn()}
+        />,
+      );
+      expect(screen.getByText('Pickup 07:41 · Stop one')).toBeOnTheScreen();
+    });
+
+    it('says nothing of a pickup the trip no longer has (a removed stop, or no time yet)', async () => {
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({
+            seats: [
+              rider({ pickupSeq: 2 }),
+              rider({
+                bookingId: 'b0000000-0000-4000-8000-000000000004',
+                pickupSeq: 3,
+                rider: {
+                  id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1b',
+                  firstName: 'Lea',
+                  lastName: 'Sfeir',
+                  verified: false,
+                },
+              }),
+            ],
+            stops: [stopAt(3, 'Stop three', null)],
+          })}
+          now={NOW}
+          onRequests={jest.fn()}
+        />,
+      );
+      expect(visibleTexts().join(' | ')).not.toMatch(/Pickup/);
+    });
+
+    it('scrolls: a full car with a request waiting does not outgrow a phone in landscape (05 §1.2)', async () => {
+      const seat = (n: number) =>
+        rider({
+          bookingId: `1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5${String(n)}`,
+          pickupSeq: n,
+          rider: {
+            id: `2a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5${String(n)}`,
+            firstName: 'Rider',
+            lastName: `N${String(n)}`,
+            verified: false,
+          },
+        });
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({
+            seatsTotal: 4,
+            seatsLeft: 0,
+            pendingRequestsCount: 1,
+            seats: [1, 2, 3, 4].map(seat),
+          })}
+          now={NOW}
+          onRequests={jest.fn()}
+          onEdit={jest.fn()}
+          onCancel={jest.fn()}
+          onRemovePassenger={jest.fn()}
+        />,
+      );
+      let scrolls = false;
+      for (let at = screen.getByTestId('trip.driver.cancel').parent; at !== null; at = at.parent)
+        if (/ScrollView/.test(String(at.type))) scrolls = true;
+      expect(scrolls).toBe(true);
+    });
+
     it('opens the rider’s card from the row, with the rider’s id', async () => {
       const onOpenRider = jest.fn();
       await renderWithI18n(
