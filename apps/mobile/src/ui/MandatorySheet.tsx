@@ -15,7 +15,7 @@ import {
   type BottomSheetHandleProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { hiddenFromAccessibility } from './state';
@@ -123,8 +123,8 @@ export function MandatorySheet({
       // (the contest, M41) and only over-drag the sheet.
       enableContentPanningGesture={false}
       topInset={insets.top}
-      // iOS: back down once the keyboard goes (B06). Android resizes the window itself.
-      keyboardBlurBehavior={Platform.OS === 'ios' ? 'restore' : undefined}
+      // Back down once the keyboard goes (B06).
+      keyboardBlurBehavior="restore"
       accessible={false}
       accessibilityRole={null}
       accessibilityLabel={NO_LABEL}
