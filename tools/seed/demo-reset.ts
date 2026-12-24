@@ -90,7 +90,7 @@ export function resetSteps(root: string, node: string): ResetStep[] {
 
 /* v8 ignore next -- @preserve */
 async function main(): Promise<void> {
-  let agoMin = 0;
+  let agoMin: number;
   try {
     parseTarget(process.argv.slice(2));
     agoMin = parseAgo(process.argv.slice(2));
