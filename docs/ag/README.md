@@ -25,7 +25,7 @@
 
 ## Screenshots
 
-Chapters 03, 04, 05 and 09 have console screenshots in `docs/ag/img/` (English, fictitious personas). The planned `tools/docs/screenshots.ts` does not exist: they were captured on Wed 23 Dec 2026 by a hand-run throwaway Playwright script, from the built console with the console specs' stand-in APIs, not from a real sign-in or server and not from a nightly run. They do not refresh by themselves (09 §9.3 expects generated ones). No screenshot yet of the sign-in pages, Campuses, Sanctions, Rules or App settings.
+Chapters 03, 04, 05 and 09 have console screenshots in `docs/ag/img/` (English, fictitious personas). `pnpm docs:screenshots` makes them: it resets the local database to the demo seed, builds the console, signs in as the demo moderator and administrator and writes the ten pictures over the old ones (`apps/console/e2e-shots`). It needs `pnpm dev:up` and Playwright's Chromium, and it **drops the local database**. No nightly run does it, so run it again after a console change (09 §9.3). No screenshot yet of the sign-in pages, Campuses, Sanctions, Rules or App settings.
 
 ## Sign-off
 

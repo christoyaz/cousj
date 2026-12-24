@@ -38,8 +38,8 @@ export function parseEntityAudit(answer: unknown): AuditEntry[] | null {
 }
 
 // The console's Audit log list (C11, 06 §9.11): admin_list_audit's {rows, next_cursor}. Unlike the trail above, a row
-// keeps its diff (the detail sheet shows it, escaped). A withheld row (the reader is a party, 06 R-11) has no actor,
-// reason or diff, and is not the system's.
+// keeps its diff (the detail sheet shows it, escaped). A withheld row (the reader is a party, 06 R-11, or the entry's
+// case was deleted after 12 months, so nobody can tell) has no actor, reason or diff, and is not the system's.
 const cursor = z.object({ at, id: z.number().int() });
 
 export type AuditCursor = z.infer<typeof cursor>;

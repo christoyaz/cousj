@@ -48,12 +48,17 @@ export function RestrictedRoute() {
         void signOutHere().then(() => router.replace('/'));
       },
     };
-    const { status, suspendedUntil } = read.data;
+    const { status, suspendedUntil, reasonCode } = read.data;
     // The server sets `suspended_until` whenever it answers `suspended` (02 profile_private_suspension_chk).
     return status === 'suspended' && suspendedUntil !== null ? (
-      <RestrictedScreen status="suspended" suspendedUntil={suspendedUntil} {...actions} />
+      <RestrictedScreen
+        status="suspended"
+        suspendedUntil={suspendedUntil}
+        reasonCode={reasonCode}
+        {...actions}
+      />
     ) : (
-      <RestrictedScreen status="banned" {...actions} />
+      <RestrictedScreen status="banned" reasonCode={reasonCode} {...actions} />
     );
   }
   const page = {

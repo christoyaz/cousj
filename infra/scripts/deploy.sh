@@ -167,7 +167,11 @@ PY
     ! -name "lebanon-$date.pmtiles" ! -name "lebanon-$previous.pmtiles" ! -name "${newest:-none}" -printf '%f\n')
   for keep in "${others[@]}"; do rm -f "$tiles/$keep" || die "installed and logged, but $keep could not be removed"; done
   log "tiles $date installed (lebanon-$date.pmtiles, glyphs, sprites)"
-  log "the app reads it once the setting map.tiles_url is pmtiles://https://tiles.$domain/lebanon-$date.pmtiles"
+  # The app draws no map while any of the three is empty.
+  log 'the app draws this map once these three settings are (console, App settings):'
+  log "  map.glyphs_url = https://tiles.$domain/fonts"
+  log "  map.sprite_url = https://tiles.$domain/sprites/ofm_f384/ofm"
+  log "  map.tiles_url = pmtiles://https://tiles.$domain/lebanon-$date.pmtiles"
 }
 
 # --- mapdata graph: the routing graph arrives the same way (B15; design 01 §9.1; ADR 0024) ---
@@ -902,6 +906,55 @@ if ! realtime_schema_ready; then
     sleep 2
   done
   log 'Realtime made its tables'
+fi
+
+# The same for Storage: b43_data_export_request inserts into storage.buckets, which only the Storage service's own
+# migrations make, and it starts with the rest of the stack in step 5. On a fresh database it is started first, and
+# the script waits for the columns that migration writes and for postgres's right to insert them (Storage grants it
+# later than it makes the columns, so a first start that stopped half way is started again). Storage v1.98.7 runs its
+# migrations before it listens, so a healthy container has made both: check that again when the image changes. Where
+# they exist (every later deploy), nothing is started.
+storage_wait="${COUSJ_STORAGE_WAIT_SECONDS:-300}"
+[[ "$storage_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_STORAGE_WAIT_SECONDS must be a number of seconds'
+storage_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select count(*) = 5 and coalesce(has_table_privilege('postgres', to_regclass('storage.buckets'), 'insert'), false) from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name in ('id', 'name', 'public', 'file_size_limit', 'allowed_mime_types')")" ||
+    die 'could not read the Storage tables from the database (psql failed: the log above says why)'
+  [[ "$answer" == t ]]
+}
+if ! storage_schema_ready; then
+  log 'Storage has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait storage || die 'Storage did not start'
+  storage_deadline=$((SECONDS + storage_wait))
+  until storage_schema_ready; do
+    ((SECONDS < storage_deadline)) ||
+      die "Storage did not create storage.buckets within ${storage_wait} s: read its log (docker logs supabase-storage)"
+    sleep 2
+  done
+  log 'Storage made its tables'
+fi
+
+# The same for Auth: b40_end_sessions makes a `language sql` function over auth.sessions, which Postgres checks as
+# it creates it, and only Auth's own migrations make that table. Auth runs its migrations before it listens, so a
+# healthy container has made it. Where postgres may already delete from it (every later deploy), nothing is started.
+auth_wait="${COUSJ_AUTH_WAIT_SECONDS:-300}"
+[[ "$auth_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_AUTH_WAIT_SECONDS must be a number of seconds'
+auth_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select coalesce(has_table_privilege('postgres', to_regclass('auth.sessions'), 'delete'), false)")" ||
+    die 'could not read the Auth tables from the database (psql failed: the log above says why)'
+  [[ "$answer" == t ]]
+}
+if ! auth_schema_ready; then
+  log 'Auth has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait auth || die 'Auth did not start'
+  auth_deadline=$((SECONDS + auth_wait))
+  until auth_schema_ready; do
+    ((SECONDS < auth_deadline)) ||
+      die "Auth did not create auth.sessions within ${auth_wait} s: read its log (docker logs supabase-auth)"
+    sleep 2
+  done
+  log 'Auth made its tables'
 fi
 
 # The migrations, in version order, each in its own transaction with its row in the CLI's own table, so
