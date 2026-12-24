@@ -74,11 +74,13 @@ unattended-upgrades`, then Docker Engine and the Compose plugin from Docker's ow
     values of `infra/compose/staging.plain.env`, fresh random secrets, and the Supabase key set (upstream's
     `utils/generate-keys.sh` and `utils/add-new-auth-keys.sh`, run in a scratch folder with the pinned node image and
     no network, then deleted). It prints no value, only
-    `filled N names; type these 7 by hand: DUCKDNS_TOKEN EXPO_ACCESS_TOKEN ACME_EMAIL RESTIC_REPOSITORY
-AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It refuses to overwrite an existing file (`--force` keeps the old one beside the
+    `filled N names; type these 8 by hand: DUCKDNS_TOKEN EXPO_ACCESS_TOKEN ACME_EMAIL STAFF_PERSONA_PASSWORD
+RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It refuses to overwrite an existing file (`--force` keeps the old one beside the
     new one; new secrets would lock a running database out).
     - Then `sudo nano /opt/cousj/.env` and type the blank names: `DUCKDNS_TOKEN` (the new token of step 10),
-      `EXPO_ACCESS_TOKEN` (the push-send token from Expo), `ACME_EMAIL` (the project account address) and the four
+      `EXPO_ACCESS_TOKEN` (the push-send token from Expo), `ACME_EMAIL` (the project account address),
+      `STAFF_PERSONA_PASSWORD` (your own private password for the two demo staff accounts of the console:
+      `demo-reset.md`, "The staff password") and the four
       backup names (`docs/runbooks/backups.md`): `RESTIC_REPOSITORY` (`azure:cousj-backups:/staging`),
       `AZURE_ACCOUNT_NAME`, and one of `AZURE_ACCOUNT_SAS` (a container SAS, preferred) or `AZURE_ACCOUNT_KEY`
       (the fallback; leave the other one blank). `RESTIC_PASSWORD` is already filled: copy it to the password
@@ -202,6 +204,11 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   their scripts exist).
 - After the first map data run (step 16): `/opt/cousj/mapdata.log` has a line for it, and
   `curl -sI https://tiles.<domain>/lebanon-<date>.pmtiles` answers 200 with `accept-ranges: bytes`.
+
+- PostgREST keeps its database connections for up to 30 minutes (compose override, B101), and a session keeps the
+  `alter database ... set` values of its start (`app.staff_mfa_required`, `app.env`). `deploy.sh` restarts `rest` after the
+  stack is up; after a database restart outside a deploy, or a manual `alter database ... set`, run
+  `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml restart rest`.
 
 ## Rollback
 

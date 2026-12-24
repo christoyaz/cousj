@@ -4,6 +4,7 @@
 // inert with no coordinate on the page (06 §13.4). The staff API is a stand-in (fake-staff-api.ts), so the spec does
 // not wait for the console's sign-in (B19); `auth.spec` covers that. Every page passes axe with no CSP violation.
 import { en, expect, expectAccessible, test } from './fixtures';
+import { openSignedIn } from './rpc-stub';
 import {
   fakeStaffApi,
   LINA,
@@ -23,7 +24,7 @@ test('DS-08: the moderator takes Maya’s report, warns the member, and the Audi
 }) => {
   const api = await fakeStaffApi(page, ['moderator']);
   // The queue shows the open reports in the order the server sends (oldest first, 06 §9.3): the seed's, then Maya's.
-  await page.goto('/reports');
+  await openSignedIn(page, '/reports');
   const table = page.getByRole('table', { name: en('console.reports.title') });
   await expect(table.getByRole('row')).toHaveCount(3); // the header and two reports
   await expect(table.getByRole('row').nth(1)).toContainText(SARA.display_name);
@@ -94,7 +95,7 @@ test('a moderator dismisses one report and escalates another; an escalated repor
     [SEED_REPORT, 'dismiss', 'dismissed'],
     [MAYA_REPORT, 'escalate', 'escalated'],
   ] as const) {
-    await page.goto(`/reports/${id}`);
+    await openSignedIn(page, `/reports/${id}`);
     await page.getByRole('button', { name: en('console.reports.action.take') }).click();
     await page.getByRole('radio', { name: en(`console.reports.decide.action.${action}`) }).check();
     await page.getByRole('button', { name: en(`console.reports.decide.action.${action}`) }).click();
@@ -123,12 +124,12 @@ test('a moderator dismisses one report and escalates another; an escalated repor
     });
   }
   // A closed report offers a moderator no Reopen (an admin's step).
-  await page.goto(`/reports/${SEED_REPORT}`);
+  await openSignedIn(page, `/reports/${SEED_REPORT}`);
   await expect(page.getByText(en('console.reports.decide.none.dismissed'))).toBeVisible();
   await expect(
     page.getByRole('radio', { name: en('console.reports.decide.action.reopen') }),
   ).toHaveCount(0);
-  await page.goto(`/reports/${MAYA_REPORT}`);
+  await openSignedIn(page, `/reports/${MAYA_REPORT}`);
   // The escalated report now offers the moderator nothing, and no Warn step.
   await expect(page.getByText(en('console.reports.decide.none.escalated'))).toBeVisible();
   await expect(
@@ -139,7 +140,7 @@ test('a moderator dismisses one report and escalates another; an escalated repor
 
 test('an admin may ban from an escalated report and reopen a closed one', async ({ page }) => {
   const api = await fakeStaffApi(page, ['admin']);
-  await page.goto(`/reports/${MAYA_REPORT}`);
+  await openSignedIn(page, `/reports/${MAYA_REPORT}`);
   await page.getByRole('button', { name: en('console.reports.action.take') }).click();
   await page.getByRole('radio', { name: en('console.reports.decide.action.escalate') }).check();
   await page.getByRole('button', { name: en('console.reports.decide.action.escalate') }).click();
@@ -154,7 +155,7 @@ test('an admin may ban from an escalated report and reopen a closed one', async 
   ).toBeVisible();
   await expectAccessible(page);
 
-  await page.goto(`/reports/${SEED_REPORT}`);
+  await openSignedIn(page, `/reports/${SEED_REPORT}`);
   await page.getByRole('button', { name: en('console.reports.action.take') }).click();
   await page.getByRole('radio', { name: en('console.reports.decide.action.dismiss') }).check();
   await page.getByRole('button', { name: en('console.reports.decide.action.dismiss') }).click();
@@ -176,7 +177,7 @@ test('a refusal is shown as the server gave it, and the page reads the report ag
   page,
 }) => {
   const api = await fakeStaffApi(page, ['moderator']);
-  await page.goto(`/reports/${MAYA_REPORT}`);
+  await openSignedIn(page, `/reports/${MAYA_REPORT}`);
   const take = page.getByRole('button', { name: en('console.reports.action.take') });
   await expect(take).toBeVisible();
   // Another moderator takes it first: the server refuses ours with invalid_state.
@@ -196,12 +197,14 @@ test('member-written text is drawn inert and no coordinate reaches the page (06 
   page,
 }) => {
   await fakeStaffApi(page, ['moderator']);
-  await page.goto(`/reports/${MAYA_REPORT}`);
+  await openSignedIn(page, `/reports/${MAYA_REPORT}`);
   const evidence = page.getByRole('region', { name: en('console.reports.detail.evidence') });
   await expect(evidence).toContainText(MARKUP);
   // The markup is text: no element came out of it, and its handler never ran.
   await expect(evidence.locator('img')).toHaveCount(0);
-  expect(await page.title()).toBe(en('console.shell.productName'));
+  expect(await page.title()).toBe(
+    `${en('console.reports.title')} · ${en('console.shell.productName')}`,
+  );
   const text = await page.locator('body').innerText();
   expect(text).not.toMatch(/33\.93421|35\.59187/);
   expect(await page.content()).not.toMatch(/33\.93421|35\.59187/);

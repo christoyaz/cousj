@@ -6,7 +6,7 @@
 // "no longer available". The writes are faked; the find session is the real one.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import type { PassengerTrip as BookedTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { forgetFind, rememberResults, startSearch, currentSearch } from '../../find';
@@ -55,6 +55,18 @@ jest.mock('../useTripChange', () => ({
     return { query: mockChange, refetch: mockChangeRefetch };
   },
   useKeepSeat: () => ({ submitting: false, keep: mockKeep }),
+}));
+
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
+  useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn() }),
+}));
+
+// M35 in the trip page reads the driver's card for the faculty (get_person_card).
+const mockCard = jest.fn<unknown, [string]>(() => ({ status: 'notFound' }));
+jest.mock('../../profile/profile-reads-queries', () => ({
+  usePersonCard: (userId: string) => ({ query: mockCard(userId), retry: jest.fn() }),
 }));
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
@@ -167,6 +179,8 @@ function searched(found: SearchTrip = row) {
   rememberResults(search, [found]);
 }
 
+const NOTICE = 'the notice';
+
 describe('PassengerTrip (M26, a passenger)', () => {
   beforeEach(() => {
     forgetFind();
@@ -227,6 +241,64 @@ describe('PassengerTrip (M26, a passenger)', () => {
     await fireEvent.press(screen.getByTestId('trip.request.submit'));
     expect(await screen.findByText('No seats left on this trip.')).toBeOnTheScreen();
     expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('draws the route’s notice on a trip no read knows', async () => {
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        now={NOW}
+        notice={<Text>{NOTICE}</Text>}
+      />,
+    );
+    expect(screen.getByText(NOTICE)).toBeOnTheScreen();
+  });
+
+  it('a sent request whose page could not be read again reads as pending, and can be withdrawn', async () => {
+    searched();
+    mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
+    mockWithdraw.mockResolvedValue({ ok: true, status: 'withdrawn' });
+    // The route's read fails after the send: the notice arrives and the page stays as it was.
+    function Route() {
+      const [unread, setUnread] = useState(false);
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={null}
+          onChanged={() => setUnread(true)}
+          now={NOW}
+          unreadWrite={unread}
+        />
+      );
+    }
+    await renderWithI18n(<Route />);
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(screen.getByText('Request pending')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
+    expect(mockWithdraw.mock.calls).toEqual([[REQUEST]]);
+    expect(screen.queryByText('Request pending')).toBeNull();
+  });
+
+  // A read answered after the send: a later failure must not bring the request back (it may be declined by then).
+  it('a sent request is not brought back once a read has answered', async () => {
+    searched();
+    mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        now={NOW}
+        notice={<Text>{NOTICE}</Text>}
+        unreadWrite={false}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(screen.queryByText('Request pending')).toBeNull();
   });
 
   it('a requester: Request pending, and Withdraw request takes it back, then reads again', async () => {
@@ -307,7 +379,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(screen.queryByText(/approximate/)).toBeNull();
   });
 
-  it('opens the driver card from the driver row: the name, the mark, no role, no Report until B39', async () => {
+  it('opens the driver card from the driver row: the name, the mark, no role, no Report for a prospect', async () => {
     searched();
     await renderWithI18n(
       <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
@@ -457,6 +529,42 @@ function lastButton(name: string | RegExp) {
   if (last === undefined) throw new Error('no button');
   return last;
 }
+
+describe('PassengerTrip, the driver card (05 M35, S0-112)', () => {
+  beforeEach(() => {
+    mockPush.mockClear();
+    mockCard.mockImplementation((userId) =>
+      userId === DRIVER
+        ? { status: 'ready', card: { id: DRIVER, faculty: { name: 'Engineering' } } }
+        : { status: 'notFound' },
+    );
+  });
+
+  it.each([
+    ['a booked passenger', booked],
+    ['a requester', page],
+  ])('gives %s the faculty, Report and Block', async (_who, read) => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={read} onChanged={jest.fn()} now={NOW} showDriver />,
+    );
+    expect(screen.getByText('Engineering')).toBeOnTheScreen();
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: 'Report' }));
+    });
+    expect(mockPush).toHaveBeenLastCalledWith(`/report/new?subject=user&id=${DRIVER}`);
+    expect(screen.queryByText('Signed in with a USJ account')).toBeNull();
+  });
+
+  it('opens Block for the driver', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} showDriver />,
+    );
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: 'Block' }));
+    });
+    expect(mockPush).toHaveBeenLastCalledWith(`/block/${DRIVER}`);
+  });
+});
 
 describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
   const freeTerms = {
@@ -754,5 +862,20 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     );
     expect(screen.queryByRole('button', { name: /^Departure moved/ })).toBeNull();
     expect(mockChangeRead).toHaveBeenCalledWith(REQUEST, 2, false);
+  });
+
+  it('closes M27 and the driver card from their Close buttons', async () => {
+    searched();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('trip.request.submit')).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Maya Khoury, Verified, 2 seats left' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('Signed in with a USJ account')).toBeNull();
   });
 });

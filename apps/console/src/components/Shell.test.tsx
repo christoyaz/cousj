@@ -2,13 +2,17 @@
 // nothing in production), the sidebar that collapses into a menu button under 1024 px, and the content
 // area. Queried by role and name (09 §4.10). Rendering it writes nothing to the browser's storage (R-5).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PublicConfig } from '@cousj/api-client';
 import type { ConsoleClient } from '../api/client';
 import { ConsoleClientProvider } from '../api/client-context';
+import { AuthContext } from '../auth/AuthProvider';
+import { fakeAuth } from '../auth/test-auth';
+import { PublicConfigGate } from '../boot/PublicConfigGate';
 import type { AppEnv } from '../config';
 import { consoleI18n } from '../i18n';
 import { createRoutes } from '../router';
@@ -60,6 +64,13 @@ function client({
   } as unknown as ConsoleClient;
 }
 
+const CONFIG: PublicConfig = {
+  provider: 'keycloak',
+  minVersion: { android: '1.0.0', ios: '1.0.0' },
+  maintenance: false,
+  supportEmail: null,
+};
+
 async function renderAt(path: string, env: AppEnv = 'local', api = client()): Promise<QueryClient> {
   const router = createMemoryRouter(createRoutes(env), { initialEntries: [path] });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -67,7 +78,11 @@ async function renderAt(path: string, env: AppEnv = 'local', api = client()): Pr
     <QueryClientProvider client={queries}>
       <I18nextProvider i18n={consoleI18n}>
         <ConsoleClientProvider client={api}>
-          <RouterProvider router={router} />
+          <AuthContext.Provider value={fakeAuth({ startedAt: new Date().toISOString() })}>
+            <PublicConfigGate load={() => Promise.resolve(CONFIG)}>
+              <RouterProvider router={router} />
+            </PublicConfigGate>
+          </AuthContext.Provider>
         </ConsoleClientProvider>
       </I18nextProvider>
     </QueryClientProvider>,
@@ -183,6 +198,7 @@ describe('the console shell (design 06 §8.1)', () => {
     ['Sanctions', '/sanctions'],
     ['Staff and roles', '/staff'],
     ['Rules', '/rules'],
+    ['Audit log', '/audit'],
     ['App settings', '/settings'],
   ])('offers an admin %s in the sidebar', async (name, href) => {
     await renderAt('/wallet');
@@ -211,6 +227,7 @@ describe('the console shell (design 06 §8.1)', () => {
     await within(nav).findByRole('link', { name: 'Reports 1 waiting' });
     expect(within(nav).queryByRole('link', { name: 'Staff and roles' })).toBeNull();
     expect(within(nav).queryByRole('link', { name: 'App settings' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Audit log' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Rules' })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Sanctions' })).toBeTruthy();
   });
@@ -233,7 +250,9 @@ describe('the console shell (design 06 §8.1)', () => {
     await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
     state.refused = true;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(await within(nav).findByRole('link', { name: 'Reports' })).toBeTruthy();
+    expect(
+      await within(nav).findByRole('link', { name: 'Reports Count unavailable' }),
+    ).toBeTruthy();
     const reads = state.reads;
     expect(reads).toBe(2); // the poll asked once more
     await act(() => vi.advanceTimersByTimeAsync(180_000));
@@ -248,10 +267,18 @@ describe('the console shell (design 06 §8.1)', () => {
     await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
     state.failing = true;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(await within(nav).findByRole('link', { name: 'Reports' })).toBeTruthy();
+    expect(
+      await within(nav).findByRole('link', { name: 'Reports Count unavailable' }),
+    ).toBeTruthy();
     state.failing = false;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(await within(nav).findByRole('link', { name: 'Reports 3 waiting' })).toBeTruthy();
+  });
+
+  it('has the staff member’s Sign out button in the top bar', async () => {
+    await renderAt('/wallet');
+    const bar = screen.getByRole('banner');
+    expect(within(bar).getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
   it('shares one counts read with the Overview page', async () => {
@@ -301,5 +328,37 @@ describe('the console shell (design 06 §8.1)', () => {
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
     expect(document.cookie).toBe('');
+  });
+});
+
+describe('page titles (WCAG 2.4.2; console deep check, row 23)', () => {
+  afterEach(cleanup);
+
+  it('each page names itself in the window title, and the title follows the navigation', async () => {
+    await renderAt('/campuses');
+    const product = consoleI18n.t('console.shell.productName');
+    expect(document.title).toBe(`${consoleI18n.t('console.campuses.title')} · ${product}`);
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    fireEvent.click(within(nav).getByRole('link', { name: /^Reports/ }));
+    await waitFor(() => {
+      expect(document.title).toBe(`${consoleI18n.t('console.reports.title')} · ${product}`);
+    });
+  });
+});
+
+describe('the sidebar counts (console deep check, row 26)', () => {
+  afterEach(cleanup);
+
+  it('says a failed count is unknown instead of showing nothing, like an empty queue', async () => {
+    const { state, api } = changing();
+    state.failing = true;
+    await renderAt('/', 'local', api);
+    const unknown = consoleI18n.t('console.shell.nav.countUnknown');
+    expect(await screen.findAllByText(unknown)).toHaveLength(2); // reports and contests
+    expect(
+      within(
+        screen.getByRole('link', { name: consoleI18n.t('console.shell.nav.users') }),
+      ).queryByText(unknown),
+    ).toBeNull(); // a link without a queue has nothing to count
   });
 });
