@@ -205,6 +205,11 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
 - After the first map data run (step 16): `/opt/cousj/mapdata.log` has a line for it, and
   `curl -sI https://tiles.<domain>/lebanon-<date>.pmtiles` answers 200 with `accept-ranges: bytes`.
 
+- PostgREST keeps its database connections for up to 30 minutes (compose override, B101), and a session keeps the
+  `alter database ... set` values of its start (`app.staff_mfa_required`, `app.env`). `deploy.sh` restarts `rest` after the
+  stack is up; after a database restart outside a deploy, or a manual `alter database ... set`, run
+  `docker compose restart rest` from the release folder.
+
 ## Rollback
 
 Nothing here changes data. Running the script again puts every file it owns back as it should be (not `bin`, once deploys keep it). A wrong value: fix the file and deploy the same commit again. A lost or leaked key:

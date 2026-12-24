@@ -722,6 +722,8 @@ on_exit() {
     compose "$previous" build --pull=false caddy >/dev/null || log 'the previous Caddy image did not build'
     compose "$previous" up -d --wait --remove-orphans || log 'the previous release did not come back healthy'
     compose "$previous" restart rest functions >/dev/null || log 'PostgREST and the functions runtime did not restart'
+    # `restart` does not wait for health, and the smoke test below asks PostgREST once: wait for it to be ready first.
+    compose "$previous" up -d --wait || log 'the previous release did not come back healthy after the restart'
     "$previous/infra/scripts/smoke.sh" || log 'the previous release fails its smoke test too: restore the dump'
   else
     log 'no previous release: the stack is stopped, its data kept'
