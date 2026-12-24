@@ -9,7 +9,7 @@
 // assumed to be built from the live function, so it only marks the function as touched (the critique checks it).
 // Not seen, so left to the critique: a name built at run time, a text patched with pg_get_functiondef, `U&"…"`
 // names, an unqualified name under another search_path, `rename to` and `set schema`, a `do` body in a plain
-// string, and aggregates. Run by migrations-order.ts.
+// string, aggregates, `E'…'` escapes, and a statement split over several strings. Run by migrations-order.ts.
 
 /** The newest version on main when the rule arrived: it and everything older are exempt, but still read. */
 export const REPLACES_AFTER = '20261225302000';
