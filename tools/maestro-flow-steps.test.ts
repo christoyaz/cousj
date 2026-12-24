@@ -92,3 +92,16 @@ describe('demo scene DS-10', () => {
     },
   );
 });
+
+// Run 51573520441: at half height the "Open trip day" row puts "Cancel my seat" under the Message bar. Maestro
+// still calls a covered row visible, so its tap opened the chat.
+describe('trips/late-passenger-cancel.yaml', () => {
+  it('raises the sheet to full, and reads that it got there, before it taps Cancel my seat', () => {
+    const text = read('trips/late-passenger-cancel.yaml');
+    const before = text.slice(0, text.search(/- tapOn:\n\s+id: 'trip\.cancelSeat'/));
+    expect(before.match(/- tapOn:\n\s+id: 'trip\.sheet-handle'/g)).toHaveLength(2);
+    expect(before).toMatch(
+      /- extendedWaitUntil:\n\s+visible:\n\s+id: 'trip\.sheet-handle'\n\s+text: 'Show less'/,
+    );
+  });
+});

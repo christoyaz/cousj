@@ -234,6 +234,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/without-background-fetch',
     // Cleartext: the development build's LAN exception; none in any other profile (01 §5.2.4).
     ['./plugins/with-dev-cleartext', { development: ENV === 'development' }],
+    // The Android e2e run's build only (android-e2e.yml).
+    ...(process.env.COUSJ_E2E_BUILD === '1' ? ['./plugins/without-dev-fab'] : []),
   ],
   extra: { appEnv: ENV, commit: commit(), eas: { projectId: EAS_PROJECT_ID } },
 });

@@ -32,8 +32,10 @@ import { PersonCardScreen, usePersonCard } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
 import { changeRows } from '../trip-change';
 import { useBookingCancelTerms, useCancelBooking } from '../trip-writes';
+import { useCancelledSeat } from '../useCancelledSeat';
 import { useNow } from '../useNow';
 import { useKeepSeat, useTripChange, type ChangeQuery } from '../useTripChange';
+import { CancelledSeatPage } from './CancelledSeatPage';
 import { PassengerCancelSheet } from './PassengerCancelSheet';
 import { NotificationsPromptHost } from '../../notifications/NotificationsPromptHost';
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
@@ -342,6 +344,8 @@ export function PassengerTrip({
   const [cancelError, setCancelError] = useState<ErrorText | null>(null);
   /** "Seat cancelled…": kept at the page level, since the next read of get_trip no longer finds the seat. */
   const [cancelled, setCancelled] = useState<string | null>(null);
+  /** The trip whose seat the member cancelled on this page: known, so no row is read for it (the snackbar's text is not). */
+  const [cancelledHere, setCancelledHere] = useState<string | null>(null);
   const [sheetHeight, setSheetHeight] = useState(0);
   /** M32 is open over the trip. */
   const [reviewing, setReviewing] = useState(false);
@@ -350,6 +354,9 @@ export function PassengerTrip({
   const [keepError, setKeepError] = useState<ErrorText | null>(null);
 
   const prospect = page === null ? prospectTrip(tripId) : null;
+  // A seat the driver cancelled (get_trip no longer finds it): the member's own Trips row says so and why, and it
+  // wins over the trip the search remembers.
+  const cancelledSeat = useCancelledSeat(tripId, now, page === null && cancelledHere !== tripId);
   const unnamedArea = t('trip.stops.area.unnamed');
   const shown =
     page !== null
@@ -369,8 +376,13 @@ export function PassengerTrip({
   // A request the server now holds (a first answer that was lost, or asked on another phone) closes M27, so it does
   // not open again unasked once that request is taken back.
   if (page !== null && asking) setAsking(false);
+  // A trip that went takes M27 and the driver's card with it, so neither opens unasked if the trip comes back.
+  if (shown === null && asking) setAsking(false);
+  if (shown === null && card) setCard(false);
 
   const bookingId = shown?.bookingId ?? null;
+  // A seat that went takes M31 with it, so a later seat does not open it unasked.
+  if (bookingId === null && cancelling) setCancelling(false);
   const cancelTerms = useBookingCancelTerms(bookingId ?? '', cancelling && bookingId !== null);
   const cancelBooking = useCancelBooking();
   // M32: the driver's change the passenger has not reviewed, on a confirmed seat only (get_trip's `changed`).
@@ -428,21 +440,31 @@ export function PassengerTrip({
     </View>
   );
 
+  // A seat the driver cancelled: its page is the state M26 draws, in place of "no longer available" or the trip the
+  // search remembers. While the row is read, a page with no trip waits blank, and one the search remembers shows it.
+  const stateOnly = (body: ReactNode) => (
+    <View
+      style={{
+        flex: 1,
+        justifyContent: 'center',
+        backgroundColor: theme.colors.surface,
+      }}
+    >
+      {notice === undefined ? null : (
+        <View style={{ paddingHorizontal: theme.space['4'] }}>{notice}</View>
+      )}
+      {body}
+      {snackbarAt(bottom)}
+    </View>
+  );
+  if (cancelledSeat.status === 'cancelled') {
+    return stateOnly(<CancelledSeatPage seat={cancelledSeat.seat} />);
+  }
   if (shown === null) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          justifyContent: 'center',
-          backgroundColor: theme.colors.surface,
-        }}
-      >
-        {notice === undefined ? null : (
-          <View style={{ paddingHorizontal: theme.space['4'] }}>{notice}</View>
-        )}
+    return stateOnly(
+      cancelledSeat.status === 'loading' ? null : (
         <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
-        {snackbarAt(bottom)}
-      </View>
+      ),
     );
   }
 
@@ -456,6 +478,7 @@ export function PassengerTrip({
         if (result.ok) {
           setCancelling(false);
           setCancelled(t('trip.cancel.seat.done', { name: shown.driver.name }));
+          setCancelledHere(tripId);
           onChanged();
           return;
         }

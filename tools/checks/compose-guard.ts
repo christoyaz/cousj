@@ -82,6 +82,8 @@ export interface Service {
   envFile: boolean;
   /** The names of the `environment` variables (a map's keys, or a list's `NAME=value` names). */
   environment: string[];
+  /** Their plain values, only for a variable written with a plain value (a `${...}` is not one); absent when none. */
+  envValues?: Record<string, string>;
   /** true when the service sets an `entrypoint`, which would take the words of `command` as its own arguments. */
   entrypoint: boolean;
   /** The waiting keys of the service's own `healthcheck`; undefined when it sets none. */
@@ -106,6 +108,40 @@ function environmentNames(node: unknown): string[] {
   if (isMap(node))
     return node.items.map((pair) => (isScalar(pair.key) ? String(pair.key.value) : '?'));
   return strings(node).map((item) => item.split('=')[0] ?? item);
+}
+
+/** The variables of an `environment` map or `NAME=value` list that carry a plain value (no `${...}` substitution). */
+function environmentValues(node: unknown): Record<string, string> {
+  const out = new Map<string, string>();
+  // A tag (`!reset`, `!override`) on the map or on a value makes Compose drop or replace it: not a plain value.
+  const tagged = (item: unknown): boolean =>
+    typeof item === 'object' && item !== null && 'tag' in item && item.tag !== undefined;
+  // The last entry of a name wins in Compose: one with no plain value takes the earlier plain one away.
+  const put = (name: string, value: string | null): void => {
+    if (name === '') return;
+    if (value === null || value.includes('$')) out.delete(name);
+    else out.set(name, value);
+  };
+  if (tagged(node)) return {};
+  if (isMap(node)) {
+    for (const pair of node.items) {
+      if (isScalar(pair.key) && isScalar(pair.value))
+        put(String(pair.key.value), tagged(pair.value) ? null : String(pair.value.value));
+    }
+  } else if (isSeq(node)) {
+    for (const item of node.items) {
+      // A tag on one item (`!reset NAME=value`) makes Compose drop that variable: no plain value for the name.
+      if (tagged(item)) {
+        put((isScalar(item) ? String(item.value) : '').split('=')[0] ?? '', null);
+        continue;
+      }
+      const text = isScalar(item) ? String(item.value) : JSON.stringify(item);
+      const at = text.indexOf('=');
+      if (at > 0) put(text.slice(0, at), text.slice(at + 1));
+      else put(text, null);
+    }
+  }
+  return Object.fromEntries(out);
 }
 
 function commandReadable(node: unknown): boolean {
@@ -167,6 +203,7 @@ export function services(text: string): Map<string, Service> {
     const map = body;
     const ports = map.get('ports', true);
     const health = healthcheck(map.get('healthcheck', true), map.has('healthcheck'));
+    const envValues = environmentValues(map.get('environment', true));
     const image = map.get('image');
     const build = map.get('build');
     out.set(name, {
@@ -185,6 +222,7 @@ export function services(text: string): Map<string, Service> {
       commandReadable: commandReadable(map.get('command', true)),
       envFile: map.has('env_file'),
       environment: environmentNames(map.get('environment', true)),
+      ...(Object.keys(envValues).length === 0 ? {} : { envValues }),
       entrypoint: map.has('entrypoint'),
       ...(health === undefined ? {} : { healthcheck: health }),
     });
@@ -209,6 +247,13 @@ export const DB_SETTINGS: ReadonlyArray<readonly [name: string, value: string, w
   // A plan that auto_explain logs (the image's threshold is 10 s) shows a bound value inline in its Filter line.
   ['auto_explain.log_min_duration', '-1', '01 §14.1, AR-7'],
 ];
+/**
+ * The Auth service's log level (01 §12, 08 §19): at `info` GoTrue writes its sign-in events to the container log, and
+ * those lines name the member. The override must set it to a plain `error`: at `warn` a refused sign-in's 4xx line still names the member.
+ */
+const AUTH_SERVICE = 'auth';
+const AUTH_LOG_LEVELS = ['error'];
+
 /** Set on the command line only to this value (the image's postgresql.conf already has it). */
 const DB_LOG_STATEMENT = 'ddl';
 
@@ -509,6 +554,25 @@ export function checkStack(
           }
         }
       }
+    }
+    if (
+      name === AUTH_SERVICE &&
+      !AUTH_LOG_LEVELS.includes(ours.envValues?.['GOTRUE_LOG_LEVEL'] ?? '')
+    ) {
+      findings.push(`${name}: GOTRUE_LOG_LEVEL is not error (01 §12, 08 §19)`);
+    }
+    if (name === AUTH_SERVICE && (up?.entrypoint === true || ours.entrypoint)) {
+      findings.push(`${name}: an entrypoint on Auth could set its log level (01 §12, 08 §19)`);
+    }
+    // Compose keeps upstream's command when the override sets none, so upstream's counts too.
+    if (
+      name === AUTH_SERVICE &&
+      (ours.command.length > 0 ||
+        !ours.commandReadable ||
+        (up?.command.length ?? 0) > 0 ||
+        up?.commandReadable === false)
+    ) {
+      findings.push(`${name}: a command on Auth could set its log level (01 §12, 08 §19)`);
     }
     findings.push(...healthFindings(name, up?.healthcheck, ours.healthcheck));
     const ports = [...(ours.portsReplaced ? [] : (up?.ports ?? [])), ...ours.ports];

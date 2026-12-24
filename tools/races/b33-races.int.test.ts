@@ -26,7 +26,7 @@ const member = (n: number): string => id(n);
 const trip = (n: number): string => id(1000 + n);
 const request = (n: number): string => id(2000 + n);
 const quote = (n: number): string => id(3000 + n);
-const MEMBERS = Array.from({ length: 50 }, (_, i) => member(i + 1));
+const MEMBERS = Array.from({ length: 55 }, (_, i) => member(i + 1));
 
 /** One database session held open: each run() sends SQL and resolves with its output once it has finished. */
 class Session {
@@ -275,12 +275,15 @@ delete from public.notifications where user_id::text like 'b33a0000-%';
 delete from private.idempotency_keys where user_id::text like 'b33a0000-%';
 delete from private.rate_limit_counters where subject like 'b33a0000-%';
 delete from private.route_quotes where requested_by::text like 'b33a0000-%';
+delete from public.passenger_requests where passenger_id::text like 'b33a0000-%';
 delete from public.ride_requests where passenger_id::text like 'b33a0000-%'
   or trip_id in (select t.id from public.trips as t where t.driver_id::text like 'b33a0000-%');
 delete from public.bookings where passenger_id::text like 'b33a0000-%'
   or trip_id in (select t.id from public.trips as t where t.driver_id::text like 'b33a0000-%');
 delete from public.trip_stops where trip_id in (select t.id from public.trips as t where t.driver_id::text like 'b33a0000-%');
 delete from public.trips where driver_id::text like 'b33a0000-%';
+delete from public.trip_series_exceptions where series_id in
+  (select s.id from public.trip_series as s where s.driver_id::text like 'b33a0000-%');
 delete from public.trip_series where driver_id::text like 'b33a0000-%';
 set local session_replication_role = replica;
 delete from public.consents where user_id::text like 'b33a0000-%';
@@ -717,6 +720,60 @@ end $c$;`);
     ).toBe(request(15));
   });
 
+  // B47: a ban that commits while the member's own call waits. The call passed its account check before the
+  // ban, so only a check made after the wait can refuse it.
+  async function banThen(
+    uid: string,
+    tag: string,
+    sql: string,
+    waits: RegExp = new RegExp('^Lock/advisory$'),
+  ): Promise<Record<string, unknown>> {
+    const ban = open(`${tag}-a`);
+    const b = open(`${tag}-b`);
+    await ban.beginOwner();
+    await ban.run(`select private.suspend_effects('${uid}', 'infinity', now());`);
+    await b.begin(uid);
+    const pending = b.call(sql);
+    expect(await waitingOnLock(`${tag}-b`, pending)).toMatch(waits);
+    await ban.commit();
+    const r = await pending;
+    await b.commit();
+    return r;
+  }
+
+  it('a ride request sent while the ban commits: account_inactive, no request', async () => {
+    psql(ownerSql.trip(20, member(51), 'to_campus', 4, '07:30'));
+    const r = await banThen(
+      member(52),
+      's20',
+      `select public.create_ride_request('${trip(20)}', 33.9708, 35.6176, 'Jounieh highway exit')`,
+    );
+    expect(outcome(r)).toBe('account_inactive');
+    expect(
+      owner(`select count(*) from public.ride_requests where passenger_id = '${member(52)}';`),
+    ).toBe('0');
+  });
+
+  it('a pin posted while the ban commits: account_inactive, no pin', async () => {
+    const r = await banThen(
+      member(53),
+      's21',
+      `select public.create_passenger_request('to_campus', (select id from public.campuses where code = 'CST'),
+        33.9708, 35.6176, 'Jounieh highway exit', (now() at time zone 'Asia/Beirut')::date + 4, '08:00')`,
+    );
+    expect(outcome(r)).toBe('account_inactive');
+    expect(
+      owner(`select count(*) from public.passenger_requests where passenger_id = '${member(53)}';`),
+    ).toBe('0');
+  });
+
+  it('a trip published while the ban commits: account_inactive, no trip', async () => {
+    psql(publishQuote(member(54)).replaceAll(quote(100), quote(102)));
+    const r = await banThen(member(54), 's22', publish().replace(quote(100), quote(102)));
+    expect(outcome(r)).toBe('account_inactive');
+    expect(owner(`select count(*) from public.trips where driver_id = '${member(54)}';`)).toBe('0');
+  });
+
   // B40: a suspension takes every user lock it needs in ascending id (03 §1.8 level 4), as a cancel does. P drives a
   // trip carrying Q and holds a seat, after the suspension ends, on another driver's trip that carries Q too. Q's id
   // is the lower one: a suspension that locked P first would hold P and want Q while the cancel holds Q and wants P.
@@ -834,5 +891,57 @@ update public.trips set seats_booked = 1 where id = '${trip(95)}';`,
     await suspended;
     await suspension.commit();
     expect(owner(`select status from public.trips where id = '${trip(92)}';`)).toBe('cancelled');
+  });
+
+  // Issue #785 (03 §1.8): a run over two series holds the first while it waits for the second driver's lock, which
+  // a cancel of the first driver's weekly trip holds for its passenger; the cancel then needs KEY SHARE on the
+  // first series (its second update of the trip re-checks the foreign key). FOR UPDATE on the series refuses that.
+  // Members 19 and 20 are this case's own: one of 31 to 50 wins the twenty-accepts seat above, on the same day.
+  it('a run over two series and a cancel of a weekly trip never deadlock', async () => {
+    const series = (n: number, driver: string): string => `
+insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
+  local_departure_time, local_latest_arrival_time, seats_total, starts_on)
+select '${id(4000 + n)}', '${driver}', c.id, 'to_campus', 'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik',
+  '{1,2,3,4,5,6,7}', '19:30', '20:10', 3, (now() at time zone 'Asia/Beirut')::date
+from public.campuses as c where c.code = 'CST';`;
+    psql(
+      ownerSql.trip(60, member(19), 'to_campus', 3, '19:30') +
+        ownerSql.request(60, 60, member(20)) +
+        series(1, member(19)) +
+        series(2, member(20)) +
+        `update public.trips set series_id = '${id(4001)}' where id = '${trip(60)}';`,
+    );
+    const seat = open('r-accept');
+    await seat.begin(member(19));
+    expect(outcome(await seat.call(accept(request(60), quote(60))))).toBe('accepted');
+    await seat.commit();
+
+    // The booking's row is held so that the cancel stops after its passenger's lock.
+    const hold = open('r-hold');
+    await hold.beginOwner();
+    await hold.run(`select 1 from public.bookings where trip_id = '${trip(60)}' for update;`);
+    const cancel = open('r-cancel');
+    await cancel.begin(member(19));
+    const cancelled = cancel.call(`select public.cancel_trip('${trip(60)}')`);
+    expect(await waitingOnLock('r-cancel', cancelled)).toBe('Lock/transactionid');
+
+    const run = open('r-run');
+    await run.beginOwner();
+    const made = run.run(`select private.materialise_series('${id(4001)}', now());
+select private.materialise_series('${id(4002)}', now());`);
+    // The run commits as soon as it is done, so the cancel is never left waiting on it.
+    const runDone = made.then(
+      async () => {
+        await run.commit();
+        return 'made';
+      },
+      (error: unknown) => String(error),
+    );
+    expect(await waitingOnLock('r-run', made)).toBe('Lock/advisory');
+
+    await hold.commit();
+    const answer = await cancelled;
+    await cancel.commit();
+    expect([outcome(answer), await runDone]).toEqual(['ok', 'made']);
   });
 });

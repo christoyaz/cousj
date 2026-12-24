@@ -150,7 +150,7 @@ export function Shell({
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <title>{page === undefined ? product : `${t(page.label)} · ${product}`}</title>
-      <header className="flex items-center gap-3 border-b border-border px-4 py-2">
+      <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2">
         <button
           type="button"
           className="min-h-12 min-w-12 rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
