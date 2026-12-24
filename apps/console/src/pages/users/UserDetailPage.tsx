@@ -44,19 +44,28 @@ export function UserDetailPage() {
     queryFn: async ({ signal }) => unwrap(await adminGetUser(client, id.toLowerCase(), signal)),
   });
 
+  const failed = member.isError ? (
+    <ErrorMessage
+      code={member.error instanceof ReadFailure ? member.error.code : 'unknown'}
+      reference={reference}
+    />
+  ) : null;
   let body: ReactNode;
   if (
     !valid ||
     (member.isError && member.error instanceof ReadFailure && member.error.code === 'not_found')
   ) {
     body = <p role="alert">{t('console.users.detail.notFound')}</p>;
-  } else if (member.isError) {
-    const code = member.error instanceof ReadFailure ? member.error.code : 'unknown';
-    body = <ErrorMessage code={code} reference={reference} />;
   } else if (member.data === undefined) {
-    body = <p role="status">{t('console.users.detail.loading')}</p>;
+    body = member.isError ? failed : <p role="status">{t('console.users.detail.loading')}</p>;
   } else {
-    body = <Detail member={member.data} />;
+    // A failed re-read keeps the member and what was just recorded on screen, and says so above them.
+    body = (
+      <>
+        {failed}
+        <Detail member={member.data} />
+      </>
+    );
   }
   return (
     <div className="grid gap-6">

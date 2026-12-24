@@ -133,7 +133,7 @@
   "console.report.take": "Take",
   "console.report.title": "{{category}} · about {{name}}",
   "console.report.viewConversation": "View full conversation",
-  "console.reports.category.askedForCash": "Asked for cash",
+  "console.reports.category.askedForCash": "Asked for cash or more money",
   "console.reports.category.harassment": "Harassment",
   "console.reports.category.unsafeDriving": "Unsafe driving",
   "console.reports.column.age": "Age",

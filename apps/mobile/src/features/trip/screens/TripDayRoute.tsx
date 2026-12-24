@@ -6,13 +6,12 @@
 // ErrorState with Try again. The clock ticks every 30 s (useNow), so a button opens without a tap, and the trip
 // topic (useTripTopic) reads the trip again when it changes, for the driver's day and the passenger's alike. Once the
 // trip has arrived the wrap-up (M40) opens over it, for either (WrapUpHost).
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
-import { useAppTheme } from '../../../theme/theme';
-import { ErrorState } from '../../../ui';
+import { ErrorState, Skeleton } from '../../../ui';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { endLiveSharing } from '../../live/live-start';
 import { useLiveCar } from '../../live/useLiveCar';
@@ -24,10 +23,11 @@ import { useTripDayActions } from '../useTripDayActions';
 import { useTripTopic } from '../useTripTopic';
 import { usePassengerDayActions } from '../usePassengerDayActions';
 import { usePickupCode } from '../usePickupCode';
+import { DayStatePage } from './DayStatePage';
 import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen';
 import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
-import { hasWrapUp, WrapUpHost } from './WrapUpHost';
+import { hasWrapUp, opensWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M36';
 
@@ -58,12 +58,14 @@ function PassengerDayRoute({
     passengerDay(trip, now).status === 'live' &&
     (trip.myBooking.status === 'confirmed' || trip.myBooking.status === 'boarded');
   const car = useLiveCar(tripId, live, trip);
+  // My mark or my result is read here while the trip still runs for the others (05 M39 Accept, M40, §6.8): a seat
+  // marked absent (or under review) reads and contests it, a seat dropped off shows its result.
+  const absent = trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed';
+  const early = trip.myBooking.status === 'completed';
+  const up = opensWrapUp(trip.status, absent || early);
   return (
     <>
-      <View
-        style={{ flex: 1 }}
-        {...(hasWrapUp(trip.status) && !wrapUp.closed ? hiddenFromAccessibility : {})}
-      >
+      <View style={{ flex: 1 }} {...(up && !wrapUp.closed ? hiddenFromAccessibility : {})}>
         <PassengerDayScreen
           trip={trip}
           now={now}
@@ -83,6 +85,9 @@ function PassengerDayRoute({
         viewer="passenger"
         direction={trip.direction}
         campus={trip.campus.shortName}
+        absent={absent}
+        early={early}
+        review={trip.myBooking.status === 'disputed'}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
       />
@@ -91,16 +96,17 @@ function PassengerDayRoute({
 }
 
 export function TripDayRoute() {
-  const theme = useAppTheme();
   const { t } = useTranslation();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
-  const { query, refetch } = useTrip(tripId);
+  const { query, refetch } = useTrip(tripId, { keepOnFailure: true });
   // Done on the wrap-up (M40) is kept here, so a failed read of the trip, which unmounts the day, does not open it again.
   // It names the trip it was pressed for, so another trip's day opened in this same screen shows its own.
   const [wrapUpClosedFor, setWrapUpClosedFor] = useState<string | null>(null);
   const wrapUpClosed = wrapUpClosedFor === tripId;
-  const wrapUp = { closed: wrapUpClosed, onDone: () => setWrapUpClosedFor(tripId) };
+  // A notice tapped over the day opens M26 with its own sheet: this one steps back meanwhile, so there is one.
+  const away = !useIsFocused();
+  const wrapUp = { closed: wrapUpClosed || away, onDone: () => setWrapUpClosedFor(tripId) };
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
   useTripTopic(tripId, refetch);
@@ -116,12 +122,16 @@ export function TripDayRoute() {
   }, [overTrip]);
 
   if (query.status === 'loading') {
-    return <View style={{ flex: 1, backgroundColor: theme.colors.surface }} />;
+    return (
+      <DayStatePage onBack={() => router.back()} testID="tripday.loading">
+        <Skeleton screen={t('tripday.loading.screen')} rows={2} testID="tripday.loading" />
+      </DayStatePage>
+    );
   }
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      <DayStatePage onBack={() => router.back()} testID="tripday.error">
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={refetch}
@@ -129,7 +139,7 @@ export function TripDayRoute() {
           retrying={query.retrying}
           testID="tripday.error"
         />
-      </View>
+      </DayStatePage>
     );
   }
   // get_trip's passenger page is the booked passenger's (parsePassengerTrip).
@@ -149,6 +159,7 @@ export function TripDayRoute() {
           trip={query.trip}
           now={now}
           actions={actions}
+          onChanged={refetch}
           onBack={() => router.back()}
           onNavigate={() =>
             router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
@@ -161,7 +172,7 @@ export function TripDayRoute() {
         viewer="driver"
         direction={query.trip.direction}
         campus={query.trip.campus.shortName}
-        closed={wrapUpClosed}
+        closed={wrapUp.closed}
         onDone={wrapUp.onDone}
       />
       {actions.consent === null ? null : (

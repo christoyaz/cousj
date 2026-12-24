@@ -59,6 +59,9 @@ const TITLE = tk('wrapup.title');
 const TITLE_FROM = tk('wrapup.title.from');
 const TITLE_NO_TIME = tk('wrapup.title.noTime');
 const TITLE_FROM_NO_TIME = tk('wrapup.title.from.noTime');
+const TITLE_ABSENT = tk('wrapup.title.absent');
+const TITLE_DRIVER_MARK = tk('wrapup.title.driverMark');
+const TITLE_UNDER_WAY = tk('wrapup.title.underWay');
 
 const DROPPED = tk('wrapup.seat.dropped');
 const ON_TIME = tk('wrapup.seat.onTime');
@@ -180,8 +183,14 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
   // A withdrawn contest is over whatever else the phone remembers: "sent from this phone" no longer holds, and a
   // result read before the withdrawal still says "under review", which the server no longer does (the mark is back
   // as it was: the side that marked tells which status).
-  const sentHere = (id: string) => contested.includes(id) && !closed(id);
-  const lateSent = lateContested && !lateWithdrawn;
+  // A decision read since (the mark confirmed or voided, 03 §3.12) outranks what this phone remembers sending.
+  const decided = (id: string) => {
+    const status = wrapUp.bookings.find((seat) => seat.bookingId === id)?.noShow?.status;
+    return status === 'confirmed' || status === 'voided';
+  };
+  const lateDecided = wrapUp.bookings.some((seat) => seat.late?.markStatus === 'confirmed');
+  const sentHere = (id: string) => contested.includes(id) && !closed(id) && !decided(id);
+  const lateSent = lateContested && !lateWithdrawn && !lateDecided;
   const seats = wrapUp.bookings.map((seat): WrapUpBooking => {
     let out = seat;
     if (out.status === 'disputed' && closed(out.bookingId)) {
@@ -202,17 +211,31 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
   const to = direction === 'to_campus';
   const time = wrapUp.arrivedAt === null ? null : formatTime(new Date(wrapUp.arrivedAt));
   // A trip from a campus ends at a passenger's drop-off, not at the campus: the title does not name it.
+  // Mid-trip nothing has arrived. The side that was MARKED reads it: a passenger marked absent (« Marked as absent »),
+  // a driver reported by a passenger (« A passenger says you didn't come »); a mark under review that the viewer
+  // gave, or any other seat, gets the neutral title, and a passenger dropped off the usual one without a time.
+  const underWay = wrapUp.tripStatus === 'in_progress';
+  const outcome = (seat: WrapUpBooking) =>
+    seat.status === 'no_show' || seat.status === 'driver_no_show' || seat.status === 'disputed';
+  const marked = seats.filter(outcome);
   const title =
-    time === null
-      ? to
-        ? { key: TITLE_NO_TIME, params: { campus } }
-        : { key: TITLE_FROM_NO_TIME, params: {} }
-      : to
-        ? { key: TITLE, params: { campus, time } }
-        : { key: TITLE_FROM, params: { time } };
+    underWay && viewer === 'passenger' && marked.some((seat) => seat.noShow?.by === 'passenger')
+      ? { key: TITLE_ABSENT, params: {} }
+      : underWay && viewer === 'driver' && marked.some((seat) => seat.noShow?.by === 'driver')
+        ? { key: TITLE_DRIVER_MARK, params: {} }
+        : underWay && marked.length > 0
+          ? { key: TITLE_UNDER_WAY, params: {} }
+          : time === null
+            ? to
+              ? { key: TITLE_NO_TIME, params: { campus } }
+              : { key: TITLE_FROM_NO_TIME, params: {} }
+            : to
+              ? { key: TITLE, params: { campus, time } }
+              : { key: TITLE_FROM, params: { time } };
   return {
     title,
-    seats: seats.map((seat) => ({
+    // the driver's sheet mid-trip lists the seats that have an outcome, not the riders still ahead
+    seats: (underWay && viewer === 'driver' ? seats.filter(outcome) : seats).map((seat) => ({
       bookingId: seat.bookingId,
       rider:
         viewer === 'driver' && seat.rider !== null

@@ -175,6 +175,8 @@ export async function fakeStaffApi(
           'app.min_version': { android: '0.0.0', ios: '0.0.0' },
           'app.maintenance': false,
         });
+      case 'admin_session_start':
+        return ok({ started_at: new Date().toISOString() });
       case 'admin_whoami':
         return ok({
           user_id: LINA.user_id,
