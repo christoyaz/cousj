@@ -208,7 +208,13 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
           pending={decide.isPending}
           consequence={
             <div className="grid gap-1">
-              {action === null ? null : <p>{t(`console.reports.decide.consequence.${action}`)}</p>}
+              {action === null ? null : (
+                <p>
+                  {action === 'dismiss' && d.reporter === null
+                    ? t('console.reports.decide.consequence.dismissNoReporter')
+                    : t(`console.reports.decide.consequence.${action}`)}
+                </p>
+              )}
               {decide.error === null ? null : (
                 <ErrorMessage code={failureCode(decide.error)} reference={reference} />
               )}
