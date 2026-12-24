@@ -6,6 +6,8 @@
 // the check fails once a review date has passed.
 // Usage: node tools/checks/licences.ts   (after pnpm install)
 import { execSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { parse } from 'yaml';
 import { exists, read, repoRoot } from './lib/repo.ts';
 
@@ -13,7 +15,7 @@ import { exists, read, repoRoot } from './lib/repo.ts';
 const EXTRA = new Set(['ODbL-1.0', 'CC-BY-4.0', 'CC0-1.0', 'OFL-1.1']);
 const COPYLEFT = /^(?:A|L)?GPL-/;
 /** The workspaces whose production dependencies ship to people (09 §2.2). */
-const BUNDLES = ['apps/mobile', 'apps/console'];
+export const BUNDLES = ['apps/mobile', 'apps/console'];
 
 export interface Exception {
   package: string;
@@ -207,6 +209,65 @@ export function packagesFromPnpm(text: string): Package[] {
   });
 }
 
+type Dependencies = Record<string, string>;
+
+export interface Workspace {
+  dir: string;
+  name: string;
+  dependencies?: Dependencies;
+  optionalDependencies?: Dependencies;
+  peerDependencies?: Dependencies;
+  devDependencies?: Dependencies;
+}
+
+/** The workspaces pnpm-workspace.yaml lists (a folder, or every folder of a `dir/*`). */
+export function readWorkspaces(): Workspace[] {
+  const { packages } = parse(read('pnpm-workspace.yaml')) as { packages: string[] };
+  return packages
+    .flatMap((pattern) => {
+      if (!pattern.endsWith('/*')) return [pattern];
+      const parent = pattern.slice(0, -2);
+      if (!exists(parent)) return [];
+      return readdirSync(join(repoRoot, parent)).map((child) => `${parent}/${child}`);
+    })
+    .filter((dir) => exists(`${dir}/package.json`))
+    .map((dir) => ({ ...(JSON.parse(read(`${dir}/package.json`)) as Workspace), dir }));
+}
+
+/**
+ * The production packages a bundle ships: the app's own and those of every workspace package it depends
+ * on, transitively. `pnpm --filter <app> licenses list` stops at the workspace boundary, so each workspace
+ * is listed by itself. A workspace dependency that cannot be found throws, so none is silently left out.
+ */
+export function shippedPackages(
+  app: string,
+  workspaces: Workspace[],
+  list: (dir: string) => Package[],
+): Package[] {
+  const byName = new Map(workspaces.map((workspace) => [workspace.name, workspace]));
+  const start = workspaces.find((workspace) => workspace.dir === app);
+  if (start === undefined) throw new Error(`licences: no workspace at ${app}`);
+  const reached = new Set([start]);
+  // A Set iterates the entries added during the loop too, and never adds one twice.
+  for (const workspace of reached) {
+    const dependencies = Object.entries({
+      ...workspace.peerDependencies,
+      ...workspace.optionalDependencies,
+      ...workspace.dependencies,
+    });
+    for (const [key, spec] of dependencies) {
+      // "workspace:@scope/name@*" installs that package under another name.
+      const name = /^workspace:(@?[^@]+)@/.exec(spec)?.[1] ?? key;
+      const found = byName.get(name);
+      if (found !== undefined) reached.add(found);
+      else if (spec.startsWith('workspace:')) {
+        throw new Error(`licences: ${workspace.dir} depends on ${name}, which is no workspace`);
+      }
+    }
+  }
+  return [...reached].flatMap(({ dir }) => list(dir));
+}
+
 // A fixed command line (no outside input), run through the shell so Windows finds pnpm's .CMD shim.
 function pnpmLicences(options: string): Package[] {
   return packagesFromPnpm(
@@ -225,9 +286,12 @@ function main(): void {
   const findings = checkExceptions(doc, new Date().toISOString().slice(0, 10));
   const exceptions = findings.length === 0 ? (doc as { exceptions: Exception[] }).exceptions : [];
   const packages = pnpmLicences('-r');
+  const workspaces = readWorkspaces();
   const shipped = new Set(
     BUNDLES.filter((dir) => exists(`${dir}/package.json`)).flatMap((dir) =>
-      pnpmLicences(`--filter ./${dir} --prod`).map((pkg) => pkg.name),
+      shippedPackages(dir, workspaces, (workspace) =>
+        pnpmLicences(`--filter ./${workspace} --prod`),
+      ).map((pkg) => pkg.name),
     ),
   );
   const result = checkLicences(packages, shipped, osi, exceptions);

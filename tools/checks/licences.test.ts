@@ -7,7 +7,10 @@ import {
   licenceAllowed,
   osiIds,
   packagesFromPnpm,
+  readWorkspaces,
+  shippedPackages,
   type Exception,
+  type Workspace,
 } from './licences.ts';
 import { SHA256, SOURCE } from './osi-list.ts';
 
@@ -317,5 +320,65 @@ describe('review round 1 (Codex): copyleft in a bundle and review dates', () => 
     expect(
       checkExceptions({ exceptions: [{ ...entry, review: '2027-02-30' }] }, '2026-10-18'),
     ).toEqual(['licence exception 1 (p): review must be a date, YYYY-MM-DD']);
+  });
+});
+
+describe('shippedPackages: what a bundle ships through its workspace dependencies (B105)', () => {
+  const workspaces: Workspace[] = [
+    {
+      dir: 'apps/mobile',
+      name: '@x/mobile',
+      dependencies: { '@x/api': 'workspace:*', react: '1.0.0' },
+      devDependencies: { '@x/config': 'workspace:*' },
+    },
+    { dir: 'packages/api', name: '@x/api', dependencies: { '@x/schemas': 'workspace:^' } },
+    // A cycle back to the first package must not loop.
+    { dir: 'packages/schemas', name: '@x/schemas', dependencies: { '@x/api': 'workspace:*' } },
+    { dir: 'packages/config', name: '@x/config' },
+  ];
+  const own: Record<string, string> = {
+    'apps/mobile': 'react',
+    'packages/api': 'supabase',
+    'packages/schemas': 'zod',
+    'packages/config': 'eslint',
+  };
+  const list = (dir: string): ReturnType<typeof pkg>[] => [pkg(own[dir] ?? '?', 'MIT')];
+
+  it('includes their production dependencies transitively, and no development one', () => {
+    expect(shippedPackages('apps/mobile', workspaces, list).map((found) => found.name)).toEqual([
+      'react',
+      'supabase',
+      'zod',
+    ]);
+  });
+
+  it('follows optional, peer and aliased workspace dependencies', () => {
+    const app: Workspace = {
+      dir: 'apps/mobile',
+      name: '@x/mobile',
+      optionalDependencies: { '@x/api': 'workspace:*' },
+      peerDependencies: { alias: 'workspace:@x/config@*' },
+    };
+    const found = shippedPackages('apps/mobile', [app, ...workspaces.slice(1)], list);
+    expect(found.map((entry) => entry.name).sort()).toEqual(['eslint', 'react', 'supabase', 'zod']);
+  });
+
+  it('refuses an app or a workspace dependency it cannot find', () => {
+    expect(() => shippedPackages('apps/none', workspaces, list)).toThrow('apps/none');
+    expect(() => shippedPackages('apps/mobile', workspaces.slice(0, 1), list)).toThrow('@x/api');
+  });
+
+  it("finds this repository's packages behind both apps", () => {
+    const real = readWorkspaces();
+    for (const app of ['apps/mobile', 'apps/console']) {
+      const dirs: string[] = [];
+      shippedPackages(app, real, (dir) => {
+        dirs.push(dir);
+        return [];
+      });
+      expect(dirs).toEqual(
+        expect.arrayContaining([app, 'packages/api-client', 'packages/schemas']),
+      );
+    }
   });
 });
