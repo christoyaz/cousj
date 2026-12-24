@@ -43,10 +43,10 @@ export function watched(
         // the group has already ended
       }
     };
-    let crash: string | null = null;
+    const seen: { crash: string | null } = { crash: null };
     const look = (): void => {
-      crash ??= crashOf(watch.read(), watch.appId);
-      if (crash !== null) stop();
+      seen.crash ??= crashOf(watch.read(), watch.appId);
+      if (seen.crash !== null) stop();
     };
     const timer = setInterval(look, watch.everyMs);
     // maestro-run's time limit for a flow ends this process: the flow ends with it.
@@ -61,10 +61,12 @@ export function watched(
       process.removeListener('SIGTERM', ended);
       process.removeListener('SIGINT', ended);
       // Once more: a crash in the last seconds, or one a green flow walked past.
-      crash ??= crashOf(watch.read(), watch.appId);
-      done({ status: crash === null ? (code ?? 1) : CRASHED, crash });
+      seen.crash ??= crashOf(watch.read(), watch.appId);
+      done({ status: seen.crash === null ? (code ?? 1) : CRASHED, crash: seen.crash });
     };
-    child.once('error', () => finish(1));
+    child.once('error', () => {
+      finish(1);
+    });
     child.once('exit', finish);
   });
 }
