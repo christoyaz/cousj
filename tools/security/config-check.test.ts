@@ -16,6 +16,7 @@ import {
   localAuthFindings,
   parseToml,
   shadowConfigFindings,
+  stagingPlainFindings,
   staticFindings,
 } from './config-check.ts';
 
@@ -519,6 +520,70 @@ describe('config.toml: what else the CLI would read', () => {
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
+    },
+  );
+});
+
+describe('compose auth: the values of settings the check knows', () => {
+  const withOverride = (line: string): string[] => {
+    const override = OVERRIDE_AUTH.replace(/^( +)environment:\n/m, `$1environment:\n$1  ${line}\n`);
+    return deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, override));
+  };
+
+  it.each([
+    'GOTRUE_JWT_DEFAULT_GROUP_NAME: service_role',
+    'GOTRUE_JWT_AUD: service_role',
+    'GOTRUE_SITE_URL: https://other.example.test',
+    'GOTRUE_JWT_SECRET: a-literal-in-a-public-repository',
+    "GOTRUE_JWT_KEYS: '[literal]'",
+    "GOTRUE_HOOK_SEND_EMAIL_ENABLED: 'true'",
+    'GOTRUE_HOOK_AFTER_USER_CREATED_URI: https://other.example.test/h',
+  ])('refuses %s', (line) => {
+    expect(withOverride(line)).toEqual([expect.stringContaining(line.split(':')[0] ?? '')]);
+  });
+
+  it.each([
+    'GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated',
+    'GOTRUE_JWT_AUD: authenticated',
+    'GOTRUE_SITE_URL: ${SITE_URL}',
+    'GOTRUE_JWT_SECRET: ${JWT_SECRET}',
+    'GOTRUE_JWT_KEYS: ${JWT_KEYS:-}',
+  ])('accepts %s', (line) => {
+    expect(withOverride(line)).toEqual([]);
+  });
+});
+
+describe('staging.plain.env: the auth values committed for staging', () => {
+  const committed = (): string => read('infra/compose/staging.plain.env');
+
+  it('passes the committed file', () => {
+    expect(stagingPlainFindings(committed())).toEqual([]);
+  });
+
+  it.each([
+    ['ADDITIONAL_REDIRECT_URLS', 'cousj-staging://**'],
+    [
+      'ADDITIONAL_REDIRECT_URLS',
+      'https://console.example.test/auth/callback,https://*.example.test/x',
+    ],
+    ['ADDITIONAL_REDIRECT_URLS', 'http://console.example.test/auth/callback'],
+    ['SITE_URL', 'https://*.example.test'],
+    ['SITE_URL', 'http://www.example.test'],
+    ['JWT_EXPIRY', '604800'],
+    ['GOTRUE_SESSIONS_TIMEBOX', '87600h'],
+  ])('refuses %s=%s', (name, value) => {
+    const line = new RegExp(`^${name}=.*$`, 'm');
+    expect(committed()).toMatch(line);
+    expect(stagingPlainFindings(committed().replace(line, `${name}=${value}`))).toEqual([
+      expect.stringContaining(name),
+    ]);
+  });
+
+  it.each(['ADDITIONAL_REDIRECT_URLS', 'SITE_URL', 'JWT_EXPIRY', 'GOTRUE_SESSIONS_TIMEBOX'])(
+    'refuses a file without %s',
+    (name) => {
+      const without = committed().replace(new RegExp(`^${name}=.*$`, 'm'), '');
+      expect(stagingPlainFindings(without)).toEqual([expect.stringContaining(name)]);
     },
   );
 });
