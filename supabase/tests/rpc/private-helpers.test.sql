@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(674);
+select plan(680);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -479,6 +479,12 @@ select ok(not has_function_privilege('service_role', 'private.broadcast_roster_c
 select ok(not has_function_privilege('anon', 'private.price_status_only()', 'execute'), 'anon may not execute private.price_status_only()');
 select ok(not has_function_privilege('authenticated', 'private.price_status_only()', 'execute'), 'authenticated may not execute private.price_status_only()');
 select ok(not has_function_privilege('service_role', 'private.price_status_only()', 'execute'), 'service_role may not execute private.price_status_only()');
+select ok(not has_function_privilege('anon', 'private.peak_windows_ok(jsonb)', 'execute'), 'anon may not execute private.peak_windows_ok(jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.peak_windows_ok(jsonb)', 'execute'), 'authenticated may not execute private.peak_windows_ok(jsonb)');
+select ok(not has_function_privilege('service_role', 'private.peak_windows_ok(jsonb)', 'execute'), 'service_role may not execute private.peak_windows_ok(jsonb)');
+select ok(not has_function_privilege('anon', 'private.pricing_settings_append_only()', 'execute'), 'anon may not execute private.pricing_settings_append_only()');
+select ok(not has_function_privilege('authenticated', 'private.pricing_settings_append_only()', 'execute'), 'authenticated may not execute private.pricing_settings_append_only()');
+select ok(not has_function_privilege('service_role', 'private.pricing_settings_append_only()', 'execute'), 'service_role may not execute private.pricing_settings_append_only()');
 select ok(not has_function_privilege('anon', 'private.assert_chat_reader(uuid)', 'execute'), 'anon may not execute private.assert_chat_reader(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.assert_chat_reader(uuid)', 'execute'), 'authenticated may not execute private.assert_chat_reader(uuid)');
 select ok(not has_function_privilege('service_role', 'private.assert_chat_reader(uuid)', 'execute'), 'service_role may not execute private.assert_chat_reader(uuid)');

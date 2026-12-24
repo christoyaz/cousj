@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(80);
+select plan(83);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as the owner in a subtransaction that is always rolled back: 'ok', or the SQLSTATE.
@@ -146,8 +146,13 @@ select is(pg_temp.state('update public.fuel_prices set cross_checks = ''[1]'' wh
   'nor its cross-checks');
 select is(pg_temp.state('update public.electricity_prices set price_lbp_per_kwh = 40001'), 'PT403', 'nor a tariff');
 select is(pg_temp.state('update public.fx_rates set rate_lbp_per_usd = 90001'), 'PT403', 'nor a rate');
-select is(pg_temp.state(format('%s public.%I', o, t)), 'PT403', format('%s on %s is refused', o, t))
-from unnest(array['delete from', 'truncate']) as o, unnest(array['fuel_prices', 'electricity_prices', 'fx_rates']) as t;
+-- cascade: pricing_settings refers to fuel_prices (B69 part 2), and a plain truncate stops at that key (0A000) before any
+-- trigger. Its own trigger refuses the cascade too, so each table's own one is named below.
+select is(pg_temp.state(format(o, t)), 'PT403', format(o || ' is refused', t))
+from unnest(array['delete from public.%I', 'truncate public.%I cascade']) as o,
+  unnest(array['fuel_prices', 'electricity_prices', 'fx_rates']) as t;
+select trigger_is('public', t, t || '_no_truncate', 'private', 'price_status_only', t || ': its own truncate guard')
+from unnest(array['fuel_prices', 'electricity_prices', 'fx_rates']) as t;
 
 -- Every column outside the decision's, read from the catalogue so that a column added later is covered too: an update
 -- that gives it another value is refused. A type with no other value here raises, which also fails the test.
