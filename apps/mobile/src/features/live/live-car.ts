@@ -47,6 +47,8 @@ export interface LiveCarState {
   car: { lat: number; lng: number; at: number } | null;
   /** The time the last position of any status arrived (a `starting` one has no coordinate). */
   lastPosAt: number | null;
+  /** When the session was first seen active (this phone's clock): the silence counts from it until a position comes. */
+  activeSince: number | null;
   /** The last arrival times a position carried (04 §5.6.1); null before the first and after an end. */
   eta: LiveEtaSeen | null;
 }
@@ -57,6 +59,7 @@ export const INITIAL_LIVE_CAR: LiveCarState = {
   noneSince: null,
   car: null,
   lastPosAt: null,
+  activeSince: null,
   eta: null,
 };
 
@@ -95,10 +98,18 @@ export function withSession(
       session: 'active',
       sawSession: true,
       noneSince: null,
+      activeSince: now,
     };
   }
   if (state.session === 'none') return state;
-  return { ...state, session: 'none', noneSince: now, car: null, lastPosAt: null };
+  return {
+    ...state,
+    session: 'none',
+    noneSince: now,
+    car: null,
+    lastPosAt: null,
+    activeSince: null,
+  };
 }
 
 /** The status line under the map: one of 05 M36's states, as a kind (the screen holds the words). */
@@ -131,8 +142,10 @@ export function liveCarView(state: LiveCarState, now: number): LiveCarView {
     }
     return { marker: null, line: { kind: 'live' } };
   }
-  const elapsed = state.lastPosAt === null ? 0 : Math.max(0, now - state.lastPosAt);
-  const stale = state.lastPosAt !== null && elapsed >= STALE_AFTER_MS;
+  // 45 s without a message is stale (04 §5.7), also when none ever came: then it counts from the session's start
+  const silentSince = state.lastPosAt ?? state.activeSince;
+  const elapsed = silentSince === null ? 0 : Math.max(0, now - silentSince);
+  const stale = silentSince !== null && elapsed >= STALE_AFTER_MS;
   const marker =
     state.car === null
       ? null
