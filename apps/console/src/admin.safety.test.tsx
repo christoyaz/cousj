@@ -6,6 +6,7 @@ import { createQueryClient } from './api/query-client';
 import {
   fakeClient,
   ok,
+  refused,
   renderPage,
   staffWhoami,
   type Answer,
@@ -144,6 +145,25 @@ describe('a second decision made while the page re-reads after the first', () =>
   it('control: the second revoke is sent when the re-read had finished', async () =>
     expect(await twoRevokes(true)).toBe(2));
 
+  it('a second revoke confirmed while the page still reads the list is sent', async () => {
+    const g = gate();
+    const s = server({
+      admin_list_staff: async (_c, nth) => {
+        if (nth === 2) await g.wait;
+        return ok([row(A, 'Rita Nader'), row(B, 'Omar Haddad')]);
+      },
+      admin_revoke_role: () => ok({ user_id: A, role: 'moderator' }),
+    });
+    renderPage(s.client, [{ path: '/', element: <StaffPage /> }], '/', createQueryClient());
+    for (const name of ['Rita Nader', 'Omar Haddad']) {
+      fireEvent.click(await screen.findByRole('button', { name: revoke(name) }));
+      say();
+      press(t('console.staff.revoke.confirm'));
+      await settle();
+    }
+    expect(s.sent('admin_revoke_role')).toHaveLength(2);
+    g.open();
+  });
   async function warnThen(open: string, confirm: string, word?: string) {
     const g = gate();
     const s = server({
@@ -256,6 +276,82 @@ describe('a contest decision whose answer was lost', () => {
     press(button);
     await settle();
     expect(s.sent('admin_resolve_dispute')).toHaveLength(1);
+    press(t('console.reason.cancel'));
+    await settle();
+    expect(s.sent('admin_get_dispute').length).toBeGreaterThan(1);
+  });
+  it('contest: a refused retry after a lost answer still owes the read', async () => {
+    const CONTEST = {
+      id: REPORT,
+      subject: 'passenger_no_show',
+      status: 'open',
+      decision: null,
+      decision_detail: {},
+      opened_at: AT,
+      window_ends_at: AT,
+      opened_role: 'passenger',
+      reason_code: 'i_was_there',
+      note: null,
+      resolved_at: null,
+      resolved_by: null,
+      resolution_reason: null,
+      contester: { id: A, display_name: 'Maya Khoury' },
+      other_party: { id: B, display_name: 'Omar Haddad' },
+      contester_history: null,
+      other_party_history: null,
+      trip: {
+        id: A,
+        direction: 'to_campus',
+        status: 'completed',
+        departure_at: AT,
+        latest_arrival_at: null,
+        campus_code: 'MSH',
+      },
+      booking: {
+        id: B,
+        status: 'disputed',
+        window_start_at: AT,
+        window_end_at: AT,
+        confirmed_at: AT,
+      },
+      reliability_event: {
+        kind: 'no_show',
+        role: 'passenger',
+        status: 'disputed',
+        created_at: AT,
+        contest_until: AT,
+      },
+      pending_marks: [{ event_id: 41, role: 'passenger' }],
+      at_pickup_before_absent: true,
+      timeline: [],
+      related: [],
+    };
+    const s = server(
+      {
+        admin_get_dispute: () => ok(CONTEST),
+        admin_resolve_dispute: (_c, nth) => (nth === 1 ? LOST : refused('rate_limited', 429)),
+      },
+      ['moderator'],
+    );
+    renderPage(
+      s.client,
+      [{ path: '/contests/:id', element: <ContestDetailPage /> }],
+      `/contests/${REPORT}`,
+      createQueryClient(),
+    );
+    fireEvent.click(
+      await screen.findByRole('radio', { name: t('console.contests.decision.uphold') }),
+    );
+    const button = t('console.contests.decide.button.chosen', {
+      decision: t('console.contests.decision.uphold'),
+    });
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    say();
+    press(button);
+    await settle();
+    press(button);
+    await settle();
+    expect(s.sent('admin_resolve_dispute')).toHaveLength(2);
     press(t('console.reason.cancel'));
     await settle();
     expect(s.sent('admin_get_dispute').length).toBeGreaterThan(1);
