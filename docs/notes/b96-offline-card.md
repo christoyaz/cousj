@@ -26,6 +26,6 @@ of the member's trips while `features.offline_card` is on, and clearing it on si
 ```yaml
 steps:
   B96:
-    status: in_progress
+    status: in-progress
     notes: 'data, encrypted store, saving and clearing; the screen, Home entry and durable queue are left'
 ```
