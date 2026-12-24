@@ -2177,6 +2177,10 @@ private:
     - private.cancel_request(uuid, text, timestamp with time zone)
     - private.withdraw_siblings(uuid, timestamp with time zone)
     - private.apply_insertion_quote(uuid, uuid, uuid, timestamp with time zone)
+    # B72, 04 §8: the frozen impact figures of a completed trip, and the trigger that drops a removed stop's legs.
+    - private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)
+    - private.freeze_impact(uuid, timestamp with time zone)
+    - private.drop_removed_legs()
     # B28 part 2a, 02 §6.1.7 (drafted by Claude from 02 §5.1's internal-helper family): the consent read
     # publish_trip runs (03 §4.2 step 11).
     - private.has_consent(uuid, consent_purpose, text)
