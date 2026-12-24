@@ -45,7 +45,7 @@ The default is the dedicated PostgreSQL shipped in the compose stack. An externa
 
 ## Schema
 
-The generated [entity-relationship diagram](../generated/erd.md) lists every column: 42 tables (31 in `public`, 11 in `private`) and 75 foreign keys at this commit. The `wallet` schema of the design does not exist (extra 6, not built). The generated table catalogue of design 09 §9.3 does not exist yet (`tools/docs` has no generator for it); each column's purpose and classification is in [data-inventory.yaml](../data-inventory.yaml).
+The generated [entity-relationship diagram](../generated/erd.md) lists every column: 42 tables (31 in `public`, 11 in `private`) and 75 foreign keys at this commit. The `wallet` schema of the design does not exist (extra 6, not built). Each column's purpose and classification is in [data-inventory.yaml](../data-inventory.yaml), and as generated tables in [the data inventory](../generated/data-inventory.md) (`tools/docs/inventory.ts`).
 
 | Group      | Tables (`public` unless noted)                                                                                                                             |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -80,7 +80,7 @@ The rest are in `supabase/migrations` and, as TypeScript unions, in `packages/ap
 
 ## Access rules
 
-Every table has row level security. The expected cell for each persona, table and operation is in `security/rls-matrix.yaml`, and each function's callers are in `security/rpc-matrix.yaml`; pgTAP tests are generated from them (`pnpm rls:gen`, `pnpm db:test`).
+Every table has row level security. The expected cell for each persona, table and operation is in `security/rls-matrix.yaml`, and each function's callers are in `security/rpc-matrix.yaml`; pgTAP tests are generated from them (`pnpm rls:gen`, `pnpm db:test`; `supabase/tests/rls/`, `supabase/tests/rpc/`).
 
 ## Retention
 
@@ -95,7 +95,7 @@ The design's schedule is [02 §10.1](../design/02-data-model.md). On main, the n
 | Chats and their messages      | Deleted 30 days after the trip's window ends, unless an open report names the thread or a contest of it is open; a held thread 30 days after its last report closes, and kept while no report dates that (`81-retention-chat.test.sql`)                                                                                                                     |
 | Finished trips                | 12 months after the trip ended: driver, passengers and requesters are taken off the trip, its bookings and requests, and its stops and change history are deleted. A trip with any report or contest row, or an unfinished seat or request, is left whole. Free text (request notes, cancellation reasons) is not touched (`82-retention-history.test.sql`) |
 
-Records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows). Account deletion is half built. The database part of the request is built (`request_account_deletion`, `get_deletion_blockers`, `supabase/migrations/20261222410000_b43_account_deletion_request.sql`); the completion (day-10 job, account erasure, Edge Function, app screens) is **not built** (step B43). Decided by the project owner on Wed 23 Dec 2026: the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec).
+Records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows). Account deletion is built in the database, with no app screen or web page ([identity and access](07-identity-and-access.md#account-deletion)). Decided by the project owner on Wed 23 Dec 2026: the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec).
 
 **Not built yet (step B43):** clearing pins and route lines, deleting old requests, live sessions and arrival events, and purging notifications, moderation, reliability and audit rows.
 
@@ -105,4 +105,4 @@ TODO(docs): the full retention table as built, when the remaining sub-steps of B
 
 ## Migrations
 
-Forward-only files in `supabase/migrations`, named `<timestamp>_<step>_<slug>.sql`, never edited after merge (`tools/checks/migrations-immutable.ts`). A deploy applies each in one transaction. Reference rows (campuses and the holiday calendar) arrive by migration (`20261222160000_b23_reference_rows.sql`).
+Forward-only files in `supabase/migrations`, named `<timestamp>_<step>_<slug>.sql`, never edited after merge (`tools/checks/migrations-immutable.ts`). A deploy applies each in one transaction. Reference rows arrive by migration: campuses and the holiday calendar (`20261222160000_b23_reference_rows.sql`) and the faculty list (`20261223080000_b23_faculty_rows.sql`, `87-faculties-reference.test.sql`).

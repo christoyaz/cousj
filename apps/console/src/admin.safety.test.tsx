@@ -16,6 +16,7 @@ import { StaffPage } from './pages/staff/StaffPage';
 import { UserDetailPage } from './pages/users/UserDetailPage';
 import { ContestDetailPage } from './pages/contests/ContestDetailPage';
 import { SanctionsPage } from './pages/sanctions/SanctionsPage';
+import { MemberPanel } from './pages/sanctions/MemberPanel';
 
 const t = (key: string, o?: Record<string, unknown>) => consoleI18n.t(key, o);
 const AT = '2026-12-17T08:00:00+00:00';
@@ -207,6 +208,165 @@ describe('a second decision made while the page re-reads after the first', () =>
     expect(
       await warnThen(t('console.sanctions.ban.button'), t('console.sanctions.ban.confirm'), 'BAN'),
     ).toBe(2));
+});
+
+describe('a re-read that fails after a lost answer is said', () => {
+  const CONTEST = {
+    id: REPORT,
+    subject: 'passenger_no_show',
+    status: 'open',
+    decision: null,
+    decision_detail: {},
+    opened_at: AT,
+    window_ends_at: AT,
+    opened_role: 'passenger',
+    reason_code: 'i_was_there',
+    note: null,
+    resolved_at: null,
+    resolved_by: null,
+    resolution_reason: null,
+    contester: { id: A, display_name: 'Maya Khoury' },
+    other_party: { id: B, display_name: 'Omar Haddad' },
+    contester_history: null,
+    other_party_history: null,
+    trip: {
+      id: A,
+      direction: 'to_campus',
+      status: 'completed',
+      departure_at: AT,
+      latest_arrival_at: null,
+      campus_code: 'MSH',
+    },
+    booking: {
+      id: B,
+      status: 'disputed',
+      window_start_at: AT,
+      window_end_at: AT,
+      confirmed_at: AT,
+    },
+    reliability_event: {
+      kind: 'no_show',
+      role: 'passenger',
+      status: 'disputed',
+      created_at: AT,
+      contest_until: AT,
+    },
+    pending_marks: [{ event_id: 41, role: 'passenger' }],
+    at_pickup_before_absent: true,
+    timeline: [],
+    related: [],
+  };
+  it('contest: the failure shows above the contest', async () => {
+    const s = server(
+      {
+        admin_get_dispute: (_c, nth) => (nth === 1 ? ok(CONTEST) : LOST),
+        admin_resolve_dispute: () => LOST,
+      },
+      ['moderator'],
+    );
+    renderPage(
+      s.client,
+      [{ path: '/contests/:id', element: <ContestDetailPage /> }],
+      `/contests/${REPORT}`,
+      createQueryClient(),
+    );
+    fireEvent.click(
+      await screen.findByRole('radio', { name: t('console.contests.decision.uphold') }),
+    );
+    const button = t('console.contests.decide.button.chosen', {
+      decision: t('console.contests.decision.uphold'),
+    });
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    say();
+    press(button);
+    await settle();
+    press(t('console.reason.cancel'));
+    await settle();
+    // The read is tried again once before it counts as failed.
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByRole('button', { name: button })).toBeTruthy();
+  });
+
+  it('sanctions: the failure shows above the member', async () => {
+    const s = server({
+      admin_get_user: (_c, nth) => (nth === 1 ? ok(member(A, 'Maya Khoury')) : LOST),
+      admin_preview_sanction: () => ok(preview),
+      admin_apply_sanction: () => LOST,
+    });
+    const panel = (
+      <MemberPanel userId={A} reportIds={[]} onChange={() => {}} onApplied={() => {}} />
+    );
+    renderPage(s.client, [{ path: '/', element: panel }], '/', createQueryClient());
+    const warn = await screen.findByRole('button', { name: t('console.sanctions.button.warn') });
+    await waitFor(() => expect((warn as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(warn);
+    say();
+    press(t('console.sanctions.confirm.warn'));
+    await settle();
+    press(t('console.reason.cancel'));
+    await settle();
+    expect(s.sent('admin_get_user')).toHaveLength(2);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Maya Khoury' })).toBeTruthy();
+  });
+});
+
+describe('a step confirmed after an earlier one, while the member is read again', () => {
+  async function twice(first: 'ban' | 'lift', readFails: boolean) {
+    const g = gate();
+    const suspended = { account_status: 'suspended', active_action_id: REPORT };
+    const s = server({
+      admin_get_user: async (_c, nth) => {
+        if (nth === 1) return ok(member(A, 'Maya Khoury', first === 'lift' ? suspended : {}));
+        await g.wait;
+        return readFails ? LOST : ok(member(A, 'Maya Khoury', first === 'lift' ? suspended : {}));
+      },
+      admin_preview_sanction: () => ok(preview),
+      admin_apply_sanction: () => ok(applied('ban')),
+      admin_lift_sanction: () =>
+        ok({
+          action_id: REPORT,
+          lifts_action_id: REPORT,
+          status: 'active',
+          suspended_until: null,
+        }),
+    });
+    renderPage(
+      s.client,
+      [{ path: '/users/:id', element: <UserDetailPage /> }],
+      `/users/${A}`,
+      createQueryClient(),
+    );
+    const confirmBan = () => {
+      fireEvent.click(screen.getByRole('button', { name: t('console.sanctions.ban.button') }));
+      say();
+      fireEvent.change(
+        screen.getByRole('textbox', {
+          name: t('console.reason.typeToConfirm', { word: 'BAN' }),
+        }),
+        { target: { value: 'BAN' } },
+      );
+    };
+    await screen.findByRole('button', { name: t('console.sanctions.ban.button') });
+    if (first === 'ban') {
+      confirmBan();
+      press(t('console.sanctions.ban.confirm'));
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: t('console.sanctions.lift.button') }));
+      say();
+      press(t('console.sanctions.lift.confirm'));
+    }
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    confirmBan();
+    g.open();
+    await settle();
+    press(t('console.sanctions.ban.confirm'));
+    await settle();
+    return s.sent('admin_apply_sanction').length;
+  }
+  it('ban after a ban, the re-read failed: Confirm sends', async () =>
+    expect(await twice('ban', true)).toBe(2));
+  it('ban after a lift: Confirm sends', async () => expect(await twice('lift', false)).toBe(1));
 });
 
 describe('a contest decision whose answer was lost', () => {
