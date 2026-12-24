@@ -189,7 +189,8 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
   const noticeOnly = useRef(false);
 
   const openSheet = useCallback((notice = false) => {
-    askedConsent.current = true;
+    // The notice is no ask of the consent: the server's refusal may still open the consent sheet after it.
+    if (!notice) askedConsent.current = true;
     sheetOpen.current = true;
     noticeOnly.current = notice;
     setConsent(notice ? { recording: false, notice: true } : { recording: false });
