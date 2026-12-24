@@ -158,6 +158,7 @@ select is((select count(*) from private.banned_subjects as b
 rollback to savepoint s8;
 
 savepoint s9;
+select vault.create_secret('fictitious-test-key-b43', 'ban_hash_key', 'B43 pgTAP only; rolled back');
 update public.disputes set status = 'withdrawn' where id = 'a3800000-0000-4000-8000-0000000000d1';
 select pg_temp.flip($q$ update public.reports set status = 'in_review', closed_at = null where id = 'a3900000-0000-4000-8000-000000000001' $q$);
 select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '5 days'

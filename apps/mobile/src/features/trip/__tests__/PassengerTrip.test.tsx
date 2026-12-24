@@ -216,7 +216,13 @@ describe('PassengerTrip (M26, a passenger)', () => {
     const onChanged = jest.fn();
     mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={onChanged} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={onChanged}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.getByRole('header', { name: 'Tomorrow · To CXA North Hill' })).toBeOnTheScreen();
     expect(screen.queryByText('Request pending')).toBeNull();
@@ -237,7 +243,13 @@ describe('PassengerTrip (M26, a passenger)', () => {
     mockPrompt.mockClear();
     mockRequest.mockResolvedValueOnce({ ok: false, error: { code: 'trip_full', params: {} } });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(mockPrompt).toHaveBeenLastCalledWith(expect.objectContaining({ show: false }));
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
@@ -258,7 +270,13 @@ describe('PassengerTrip (M26, a passenger)', () => {
     const onChanged = jest.fn();
     mockRequest.mockResolvedValue({ ok: false, error: { code: 'trip_full', params: {} } });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={onChanged} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={onChanged}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
     await fireEvent.press(screen.getByTestId('trip.request.submit'));
@@ -272,6 +290,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
         tripId={TRIP}
         page={null}
         onChanged={jest.fn()}
+        onClosed={jest.fn()}
         now={NOW}
         notice={<Text>{NOTICE}</Text>}
       />,
@@ -291,6 +310,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
           tripId={TRIP}
           page={null}
           onChanged={() => setUnread(true)}
+          onClosed={jest.fn()}
           now={NOW}
           unreadWrite={unread}
         />
@@ -314,6 +334,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
         tripId={TRIP}
         page={null}
         onChanged={jest.fn()}
+        onClosed={jest.fn()}
         now={NOW}
         notice={<Text>{NOTICE}</Text>}
         unreadWrite={false}
@@ -328,7 +349,13 @@ describe('PassengerTrip (M26, a passenger)', () => {
     const onChanged = jest.fn();
     mockWithdraw.mockResolvedValue({ ok: true, status: 'withdrawn' });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={page} onChanged={onChanged} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={page}
+        onChanged={onChanged}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.getByText('Request pending')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
@@ -340,10 +367,113 @@ describe('PassengerTrip (M26, a passenger)', () => {
     const onChanged = jest.fn();
     mockWithdraw.mockResolvedValue({ ok: true, status: 'expired' });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={page} onChanged={onChanged} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={page}
+        onChanged={onChanged}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
     expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['invalid_state', 'too_late'] as const)(
+    'a refused withdrawal of a request answered meanwhile says so and reads again (05 §4.4)' +
+      ' (%s)',
+    async (code) => {
+      const onChanged = jest.fn();
+      const onClosed = jest.fn();
+      mockWithdraw.mockResolvedValue({
+        ok: false,
+        error: { code, params: { state: 'accepted' } },
+      });
+      await renderWithI18n(
+        <PassengerTrip
+          tripId={TRIP}
+          page={page}
+          onChanged={onChanged}
+          onClosed={onClosed}
+          now={NOW}
+        />,
+      );
+      await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
+      expect(await screen.findByText('This request is no longer open.')).toBeOnTheScreen();
+      // Nothing was saved: the route only reads again.
+      expect(onClosed).toHaveBeenCalledTimes(1);
+      expect(onChanged).not.toHaveBeenCalled();
+    },
+  );
+
+  it('a withdrawal that got no answer reads nothing again', async () => {
+    const onChanged = jest.fn();
+    mockWithdraw.mockResolvedValue({ ok: false, error: { code: 'network', params: {} } });
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={page}
+        onChanged={onChanged}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
+    expect(await screen.findByText(/^No connection/)).toBeOnTheScreen();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('a request already asked for (its first answer was lost) closes M27, says so and reads again (05 §4.4)', async () => {
+    searched();
+    const onChanged = jest.fn();
+    const onClosed = jest.fn();
+    mockRequest.mockResolvedValue({ ok: false, error: { code: 'duplicate_request', params: {} } });
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={onChanged}
+        onClosed={onClosed}
+        now={NOW}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(await screen.findByText('You already asked for this trip.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('trip.request.submit')).toBeNull();
+    expect(onClosed).toHaveBeenCalledTimes(1);
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('M27 left open when the page turns to a pending request does not open again after a withdrawal', async () => {
+    searched();
+    mockRequest.mockResolvedValue({ ok: false, error: { code: 'network', params: {} } });
+    let setPage: (page: RequesterTrip | null) => void = () => undefined;
+    function Harness() {
+      const [shown, set] = useState<RequesterTrip | null>(null);
+      setPage = set;
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={shown}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+          now={NOW}
+        />
+      );
+    }
+    await renderWithI18n(<Harness />);
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(await screen.findByText(/^No connection/)).toBeOnTheScreen();
+    for (const next of [page, null]) {
+      await act(async () => {
+        setPage(next);
+        await Promise.resolve();
+      });
+    }
+    expect(screen.getByTestId('trip.action-primary')).toBeOnTheScreen();
+    expect(screen.queryByTestId('trip.request.submit')).toBeNull();
   });
 
   it('a requester sees the other riders only as "Near … (approximate)" areas, with no name or time (DS-11)', async () => {
@@ -361,7 +491,13 @@ describe('PassengerTrip (M26, a passenger)', () => {
       ],
     };
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={withAreas} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={withAreas}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.getByText('Near Dekwaneh (approximate)')).toBeOnTheScreen();
     expect(screen.getByText('Jounieh')).toBeOnTheScreen();
@@ -389,14 +525,26 @@ describe('PassengerTrip (M26, a passenger)', () => {
       },
     ]);
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.getByText('Near Dekwaneh (approximate)')).toBeOnTheScreen();
   });
 
   it('a booked passenger has no such list here (the riders are named for them)', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByTestId('trip.stops')).toBeNull();
     expect(screen.queryByText(/approximate/)).toBeNull();
@@ -405,7 +553,13 @@ describe('PassengerTrip (M26, a passenger)', () => {
   it('opens the driver card from the driver row: the name, the mark, no role, no Report for a prospect', async () => {
     searched();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(
       screen.getByRole('button', { name: 'Maya Khoury, Verified, 2 seats left' }),
@@ -417,7 +571,14 @@ describe('PassengerTrip (M26, a passenger)', () => {
   it('opens the driver card at once when asked (from M23)', async () => {
     searched();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} showDriver />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+        showDriver
+      />,
     );
     expect(screen.getByText('Signed in with a USJ account')).toBeOnTheScreen();
   });
@@ -425,7 +586,14 @@ describe('PassengerTrip (M26, a passenger)', () => {
   it('the driver card says which weekdays the driver makes this trip, from the search row, the requester page and the booked page (B29, DS-03)', async () => {
     searched({ ...row, seriesWeekdays: [1] });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} showDriver />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+        showDriver
+      />,
     );
     expect(screen.getByText('Drives this trip every Monday')).toBeOnTheScreen();
     await screen.unmount();
@@ -434,6 +602,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
         tripId={TRIP}
         page={{ ...page, seriesWeekdays: [5, 1, 3] }}
         onChanged={jest.fn()}
+        onClosed={jest.fn()}
         now={NOW}
         showDriver
       />,
@@ -445,6 +614,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
         tripId={TRIP}
         page={{ ...booked, seriesWeekdays: [2] }}
         onChanged={jest.fn()}
+        onClosed={jest.fn()}
         now={NOW}
         showDriver
       />,
@@ -461,7 +631,14 @@ describe('PassengerTrip (M26, a passenger)', () => {
       seriesWeekdays: [1, 4],
     });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} showDriver />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+        showDriver
+      />,
     );
     expect(screen.getByText('Drives this trip every Mon · Thu')).toBeOnTheScreen();
   });
@@ -469,7 +646,14 @@ describe('PassengerTrip (M26, a passenger)', () => {
   it('a one-off trip draws no weekly line', async () => {
     searched();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} showDriver />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+        showDriver
+      />,
     );
     expect(screen.getByText('Signed in with a USJ account')).toBeOnTheScreen();
     expect(screen.queryByText(/Drives this trip/)).toBeNull();
@@ -477,7 +661,13 @@ describe('PassengerTrip (M26, a passenger)', () => {
 
   it('a trip neither read knows, or whose driver the server hides: no longer available', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.getByText('This trip is no longer available.')).toBeOnTheScreen();
     await screen.unmount();
@@ -486,6 +676,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
         tripId={TRIP}
         page={{ ...page, driver: null }}
         onChanged={jest.fn()}
+        onClosed={jest.fn()}
         now={NOW}
       />,
     );
@@ -494,7 +685,13 @@ describe('PassengerTrip (M26, a passenger)', () => {
 
   it('a booked passenger: the trip, "You\'re booked" and the driver row, with no request or withdraw action (B38)', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.getByRole('header', { name: 'Tomorrow · To CXA North Hill' })).toBeOnTheScreen();
     expect(screen.getByText("You're booked")).toBeOnTheScreen();
@@ -522,6 +719,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
           myBooking: { ...booked.myBooking, status: 'boarded' },
         }}
         onChanged={jest.fn()}
+        onClosed={jest.fn()}
         now={NOW}
       />,
     );
@@ -538,6 +736,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
         tripId={TRIP}
         page={{ ...booked, driver: null }}
         onChanged={jest.fn()}
+        onClosed={jest.fn()}
         now={NOW}
       />,
     );
@@ -568,7 +767,14 @@ describe('PassengerTrip, the driver card (05 M35, S0-112)', () => {
     ['a requester', page],
   ])('gives %s the faculty, Report and Block', async (_who, read) => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={read} onChanged={jest.fn()} now={NOW} showDriver />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={read}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+        showDriver
+      />,
     );
     expect(screen.getByText('Engineering')).toBeOnTheScreen();
     await act(async () => {
@@ -580,7 +786,14 @@ describe('PassengerTrip, the driver card (05 M35, S0-112)', () => {
 
   it('opens Block for the driver', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} showDriver />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+        showDriver
+      />,
     );
     await act(async () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Block' }));
@@ -608,7 +821,13 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     mockCancel.mockResolvedValue({ ok: true, late: false });
     const onChanged = jest.fn();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={onChanged} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={onChanged}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText('Cancel your seat?')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
@@ -622,7 +841,13 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
   it('keeps "Seat cancelled" just above the sheet while the page still holds the seat', async () => {
     mockCancel.mockResolvedValue({ ok: true, late: false });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
     await fireEvent.press(lastButton('Cancel my seat'));
@@ -635,7 +860,15 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     mockCancel.mockResolvedValue({ ok: true, late: false });
     function Harness() {
       const [page, set] = useState<BookedTrip | null>(booked);
-      return <PassengerTrip tripId={TRIP} page={page} onChanged={() => set(null)} now={NOW} />;
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={page}
+          onChanged={() => set(null)}
+          onClosed={jest.fn()}
+          now={NOW}
+        />
+      );
     }
     await renderWithI18n(<Harness />);
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
@@ -652,7 +885,13 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     };
     mockCancel.mockResolvedValue({ ok: true, late: true });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
     expect(screen.getByText(/counts as a late cancellation/)).toBeOnTheScreen();
@@ -667,7 +906,13 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     });
     const onChanged = jest.fn();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={onChanged} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={onChanged}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
     await fireEvent.press(lastButton('Cancel my seat'));
@@ -679,7 +924,13 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
 
   it('Keep my seat closes the sheet and sends nothing', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
@@ -692,6 +943,7 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
         tripId={TRIP}
         page={{ ...booked, myBooking: { ...booked.myBooking, status: 'boarded' } }}
         onChanged={jest.fn()}
+        onClosed={jest.fn()}
         now={NOW}
       />,
     );
@@ -741,7 +993,13 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
 
   it('shows no strip while the trip is unchanged, and reads nothing', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText(/Departure moved/)).toBeNull();
     expect(mockChangeRead).toHaveBeenCalledWith(REQUEST, 0, false);
@@ -749,7 +1007,13 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
 
   it('shows "Departure moved: 07:20 → 07:30" over "Keep your seat or cancel for free", with Review', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={changed}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(mockChangeRead).toHaveBeenCalledWith(REQUEST, 2, true);
     const strip = screen.getByRole('button', { name: /^Departure moved: 07:20 → 07:30/ });
@@ -761,14 +1025,26 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
   it('words a change with no new departure, or one not read yet, as the driver changing the trip', async () => {
     mockChange = { status: 'loading' };
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={changed}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.getByRole('button', { name: /^The driver changed this trip/ })).toBeOnTheScreen();
   });
 
   it('Review opens M32 with the changes', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={changed}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
@@ -782,7 +1058,13 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     mockKeep.mockResolvedValue({ ok: true });
     const onChanged = jest.fn();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={changed} onChanged={onChanged} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={changed}
+        onChanged={onChanged}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
     await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
@@ -795,7 +1077,13 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     mockKeep.mockResolvedValue({ ok: false, error: { code: 'invalid_state', params: {} } });
     const onChanged = jest.fn();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={changed} onChanged={onChanged} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={changed}
+        onChanged={onChanged}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
     await fireEvent.press(screen.getByRole('button', { name: 'Keep my seat' }));
@@ -806,7 +1094,13 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
   it("Cancel for free closes M32 and opens the seat's cancel sheet, on the server's terms", async () => {
     mockCancel.mockResolvedValue({ ok: true, late: false });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={changed}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel for free' }));
@@ -821,7 +1115,15 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     function Harness() {
       const [page, set] = useState(changed);
       setPage = set;
-      return <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />;
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={page}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+          now={NOW}
+        />
+      );
     }
     await renderWithI18n(<Harness />);
     await fireEvent.press(screen.getByRole('button', { name: /^Departure moved/ }));
@@ -841,7 +1143,14 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
 
   it('openChanges opens M32 at once on a changed seat', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} openChanges />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={changed}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+        openChanges
+      />,
     );
     expect(
       screen.getByRole('header', { name: "Karim Haddad changed Wednesday's trip" }),
@@ -854,7 +1163,14 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
       const [page, set] = useState(booked);
       setPage = set;
       return (
-        <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} openChanges />
+        <PassengerTrip
+          tripId={TRIP}
+          page={page}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+          now={NOW}
+          openChanges
+        />
       );
     }
     await renderWithI18n(<Harness />);
@@ -869,7 +1185,13 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
 
   it('without openChanges the changed seat only shows the strip', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={changed} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={changed}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText(/changed Wednesday's trip/)).toBeNull();
   });
@@ -880,6 +1202,7 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
         tripId={TRIP}
         page={{ ...changed, myBooking: { ...changed.myBooking, status: 'boarded' } }}
         onChanged={jest.fn()}
+        onClosed={jest.fn()}
         now={NOW}
       />,
     );
@@ -890,7 +1213,13 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
   it('closes M27 and the driver card from their Close buttons', async () => {
     searched();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
@@ -907,7 +1236,13 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
 describe('PassengerTrip, a booked seat messages the driver', () => {
   it('Message in the bar opens the chat of this trip', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Message Karim Haddad' }));
     expect(mockPush).toHaveBeenCalledWith({
@@ -927,12 +1262,87 @@ describe('PassengerTrip: the chats cannot be read', () => {
     mockChatsFailed = true;
     mockPush.mockClear();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     const button = screen.getByRole('button', { name: 'Message Karim Haddad' });
     expect(button).toBeEnabled();
     await fireEvent.press(button);
     expect(mockChatsRetry).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('PassengerTrip, the way to the trip day (05 M26 Actions, from T-60)', () => {
+  // The seat's trip leaves at 05:20 UTC on the 16th.
+  const WITHIN = new Date('2026-12-16T04:20:00Z');
+  const openDay = () => screen.queryByRole('button', { name: 'Open trip day' });
+  const show = (seat: Partial<BookedTrip['myBooking']>, now: Date) =>
+    renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={{ ...booked, myBooking: { ...booked.myBooking, ...seat } }}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={now}
+      />,
+    );
+
+  it.each(['confirmed', 'boarded'] as const)('a %s seat opens M36 from T-60', async (status) => {
+    mockPush.mockClear();
+    await show({ status }, WITHIN);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open trip day' }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/trip/[tripId]/day',
+      params: { tripId: TRIP },
+    });
+  });
+
+  it('offers it neither before T-60, nor for a finished seat, nor to a requester', async () => {
+    await show({}, new Date('2026-12-16T04:19:00Z'));
+    expect(openDay()).toBeNull();
+    await screen.unmount();
+    await show({ status: 'completed' }, WITHIN);
+    expect(openDay()).toBeNull();
+    await screen.unmount();
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={page}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={WITHIN}
+      />,
+    );
+    expect(openDay()).toBeNull();
+  });
+});
+
+describe('PassengerTrip, a seat cancel refused as out of date (05 §4.4)', () => {
+  it('asks for a read, claiming no write, on invalid_state', async () => {
+    mockTerms = { status: 'ready', terms: { countsAsLate: false, reasonRequired: false } };
+    mockCancel.mockReset();
+    mockCancel.mockResolvedValue({ ok: false, error: { code: 'invalid_state', params: {} } });
+    const onClosed = jest.fn();
+    const onChanged = jest.fn();
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={onChanged}
+        onClosed={onClosed}
+        now={NOW}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockCancel).toHaveBeenCalled();
+    expect(onClosed).toHaveBeenCalledTimes(1);
+    expect(onChanged).not.toHaveBeenCalled();
   });
 });

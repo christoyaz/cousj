@@ -3963,7 +3963,8 @@ entries:
     purpose: "the cancellation's reason code, the driver's chip or the system's (B36, 03 §4.2)"
     sensitivity: M
     source: member
-    visible_to: [self (the driver), 'linked members (B31, B33)']
+    visible_to:
+      [self (the driver), 'its passengers, through list_my_trips, when the driver cancels']
     legal_basis: membership
     retention: 'with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3)'
     retention_job: none
@@ -5805,7 +5806,7 @@ entries:
     tag: Core
   - table: private.banned_subjects
     column: action_id
-    purpose: 'the moderation_actions row of the ban, or of the suspension kept after an account deletion (no foreign key)'
+    purpose: "the moderation_actions row of the ban, or of the suspension kept after an account deletion; a random id when none exists and for a ban decided on a departed member's report, so lifting an older ban cannot remove it (no foreign key)"
     sensitivity: S
     source: system
     visible_to: [system]
@@ -5832,9 +5833,31 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: 'a row with a date is deleted by the hourly deletion job once the date has passed (B43 part 6); a ban row has none (02 §6.1.11; 08 §13.3)'
+    retention: 'a row with a date is deleted by the deletion job (every ten minutes) once the date has passed (B43 part 6); a ban row has none (02 §6.1.11; 08 §13.3)'
     retention_job: 'private.job_complete_deletions (B43 part 6)'
     on_account_deletion: 'kept until the suspension ends, at most the length of the suspension (a keyed hash, not an identifier; disclosed in the privacy notice)'
+    tag: Core
+  - table: private.banned_subjects
+    column: report_ids
+    purpose: 'the open reports a code kept after an account deletion waits for; a closed report leaves the list, and a code that waits for nothing else is deleted (the member cannot return as a fresh account before the matter is over)'
+    sensitivity: S
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "each id leaves when its report is closed (trigger on reports, B43 part 5c); empty for a ban's code (02 §6.1.11; 08 §13.3)"
+    retention_job: 'trigger private.release_report_code on public.reports (B43 part 5c)'
+    on_account_deletion: "kept until the report is closed, then the code goes, or stays until the end of the suspension or as a ban's does (ids of reports, no name; disclosed in the privacy notice)"
+    tag: Core
+  - table: private.banned_subjects
+    column: kind
+    purpose: "whether the code is a ban's (kept while the ban stands) or a code kept after an account deletion for a suspension or open reports (removed when it waits for nothing)"
+    sensitivity: S
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "a kept code goes when its suspension has ended and its reports are closed (B43 parts 5b, 5c, 6); a ban's code as 02 §6.1.11"
+    retention_job: 'trigger private.release_report_code and the deletion job, every ten minutes (B43)'
+    on_account_deletion: 'kept with the code it describes (a label, not an identifier)'
     tag: Core
   - table: public.live_sessions
     column: id
