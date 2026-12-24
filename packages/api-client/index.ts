@@ -285,6 +285,13 @@ export {
   type PlacesClient,
   type RecentPinsClient,
 } from './src/places.ts';
+// B43: the account deletion's calls (M61).
+export {
+  getDeletionBlockers,
+  requestAccountDeletion,
+  type AccountDeletionClient,
+} from './src/account-deletion.ts';
+export type { DeletionBlocker, DeletionRequest } from '@cousj/schemas';
 // B43: the privacy centre's reads.
 export {
   getDataExport,
