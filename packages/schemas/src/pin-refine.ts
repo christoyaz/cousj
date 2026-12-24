@@ -11,7 +11,7 @@ export interface RefinedPin {
   id: string;
   /** The detour in whole buckets of `match.detour_bucket_s`. */
   detourS: number;
-  /** The minutes M28 shows, at this hour. */
+  /** The minutes at this hour; not shown on M28's rows (student decision, 18 Dec 2026). */
   detourMin: number;
   /** The arrival at the campus with the stop, to the minute; null from a campus. */
   campusEtaAt: string | null;
