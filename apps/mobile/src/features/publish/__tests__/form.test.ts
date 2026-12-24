@@ -149,6 +149,11 @@ describe('routeStepIssues: draft.ts on the chosen Beirut day', () => {
     expect(repeatFirstDay(oneOff, NOW, RULES)).toBe('2026-10-12');
   });
 
+  it('still refuses a weekly draft whose day has passed (left open over midnight)', () => {
+    const form = filled({ day: '2026-10-11', leaveAt: '10:00', arriveBy: '10:30', repeat: true });
+    expect(routeStepIssues(form, NOW, RULES, DRIVE_22)).toMatchObject([{ rule: 'min_lead' }]);
+  });
+
   it('names 07:52 for "by 07:40" after a 07:30 departure on a 22-minute leg (05 M18 Accept)', () => {
     const form = filled({ arriveBy: '07:40' });
     expect(routeStepIssues(form, NOW, RULES, DRIVE_22)).toEqual([
