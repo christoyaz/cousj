@@ -159,7 +159,10 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
     // is shown in the panel. With no answer the step may be recorded: it is read again once the dialog is closed.
     onError: (error) => {
       const code = failureCode(error);
-      if (code === 'invalid_state' || code === 'forbidden') return refresh();
+      if (code === 'invalid_state' || code === 'forbidden') {
+        readAfter.succeeded(); // read now: an earlier lost answer leaves nothing owed
+        return refresh();
+      }
       readAfter.failed(new CallFailed(code));
       return undefined;
     },

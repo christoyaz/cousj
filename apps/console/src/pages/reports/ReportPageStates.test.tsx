@@ -499,3 +499,27 @@ describe('a dismissal that was recorded but not answered', () => {
     expect(badge('dismissed').length).toBeGreaterThan(0);
   });
 });
+
+describe('a lost dismissal whose retry is refused as already done', () => {
+  it('reads the report again once, not again when the dialog is closed', async () => {
+    let sent = 0;
+    const { named } = start(
+      {
+        ...base,
+        admin_get_report: () => ok(report('in_review')),
+        admin_dismiss_report: () => (++sent === 1 ? LOST : refused('invalid_state', 409)),
+      },
+      `/reports/${RID}`,
+    );
+    fireEvent.click(await screen.findByRole('radio', { name: 'Dismiss' }));
+    await decide('Dismiss', 'Dismiss');
+    await settle();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(named('admin_dismiss_report')).toHaveLength(2));
+    await settle();
+    const reads = named('admin_get_report').length;
+    cancel();
+    await settle();
+    expect(named('admin_get_report')).toHaveLength(reads);
+  });
+});
