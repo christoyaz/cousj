@@ -41,6 +41,7 @@ jest.mock('@gorhom/bottom-sheet', () => ({
 }));
 
 // Home's own reads are not under test here (HomeScreen.test.tsx): the card at rest, the bell at 0.
+jest.mock('../about-you-required', () => ({ useAboutYouRequired: () => undefined }));
 jest.mock('../home-queries', () => ({
   useHome: () => ({ status: 'loading' }),
   useHomeBell: () => 0,
