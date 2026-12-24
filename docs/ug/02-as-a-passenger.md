@@ -57,7 +57,7 @@ Follow it in the **Requests** tab, under **Sent**. Each request is **Pending**, 
 
 Push notifications and the inbox (the bell on Home) tell you when a request is accepted, declined or expired, when a trip is edited or cancelled, when you have a new message, and the reminders one hour and 15 minutes before departure.
 
-> **Built on `main`:** the inbox, its texts, and the code that registers the phone for push once notifications are on. After you send a ride request or publish a trip, while notifications are off, the app asks you to turn them on; you can also use **Profile**, **Settings**, **Notifications** to open your phone's settings. **Not seen:** a real push on a phone, so do not rely on push in this draft.
+> **Built on `main`:** the inbox, its texts, and the code that registers the phone for push once notifications are on. After you send a ride request or publish a trip, while notifications are off, the app asks you to turn them on (not again for a week after Not now, and no more once you have tapped Turn on); you can also use **Profile**, **Settings**, **Notifications** to open your phone's settings. **Not seen:** a real push on a phone, so do not rely on push in this draft.
 
 ## 2.6 Cancel
 
