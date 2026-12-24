@@ -593,14 +593,22 @@ describe('the staging profile with signed-in members (Christo, 23 Dec 2026)', ()
     }
   });
 
-  it('never runs the Realtime or live scenarios on staging', () => {
-    for (const scenario of ['realtime', 'live']) {
+  it('never runs the Realtime or live scenarios on staging, with the staging profile or without', () => {
+    for (const profile of [[], ['--profile', 'staging']]) {
+      expect(() =>
+        plan(
+          parseArgs([...staging, ...profile, '--scenario', 'realtime', '--tokens', '/tmp/t.json']),
+          env,
+          noon,
+        ),
+      ).toThrow(/run on the local stack/);
       expect(() =>
         plan(
           parseArgs([
             ...staging,
+            ...profile,
             '--scenario',
-            scenario,
+            'live',
             '--tokens',
             '/tmp/t.json',
             '--live',
@@ -609,8 +617,31 @@ describe('the staging profile with signed-in members (Christo, 23 Dec 2026)', ()
           env,
           noon,
         ),
-      ).toThrow(/local stack|--connections|--live/);
+      ).toThrow(/run on the local stack/);
     }
+  });
+
+  it('takes --minutes only where a script reads it: the staging profile with the signed-in scenario', () => {
+    expect(() =>
+      plan(parseArgs([...staging, '--profile', 'staging', '--minutes', '1']), env, noon),
+    ).toThrow(/--minutes belongs to the signed-in scenario/);
+    expect(
+      plan(
+        parseArgs([
+          ...staging,
+          '--profile',
+          'staging',
+          '--scenario',
+          'signed-in',
+          '--tokens',
+          '/tmp/t.json',
+          '--minutes',
+          '2',
+        ]),
+        env,
+        noon,
+      ).minutes,
+    ).toBe(2);
   });
 });
 

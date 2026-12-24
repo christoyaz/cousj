@@ -1,16 +1,39 @@
 // B101 part 2: where the load tools keep the tokens of the fictitious members and the planted sessions' ids. They
 // stay outside the repository (it is public; the check follows symlinks and does not take a file named `..x` for a
 // parent) and are written readable by their owner alone, even when the file existed with wider rights.
-import { chmodSync, existsSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  lstatSync,
+  readlinkSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
 
-/** The path with every symlink of its existing part resolved, so a link cannot hide a place inside the repository. */
-function real(path: string): string {
+/**
+ * The path with every symlink resolved, so a link cannot hide a place inside the repository. A link that points at
+ * nothing yet is followed by name (its target is where a write would land); a loop of links is an error.
+ */
+function real(path: string, depth = 0): string {
+  if (depth > 40) throw new Error('too many symbolic links in the path');
   const absolute = resolve(path);
-  if (existsSync(absolute)) return realpathSync(absolute);
-  const parent = dirname(absolute);
-  return parent === absolute ? absolute : join(real(parent), basename(absolute));
+  const status = ((): ReturnType<typeof lstatSync> | null => {
+    try {
+      return lstatSync(absolute);
+    } catch {
+      return null;
+    }
+  })();
+  if (status === null) {
+    const parent = dirname(absolute);
+    return parent === absolute ? absolute : join(real(parent, depth + 1), basename(absolute));
+  }
+  if (status.isSymbolicLink()) {
+    return real(resolve(dirname(absolute), readlinkSync(absolute)), depth + 1);
+  }
+  return realpathSync(absolute);
 }
 
 export function isInsideRepository(path: string): boolean {
@@ -26,7 +49,10 @@ export function assertOutsideRepository(path: string, what: string): string {
   return resolve(path);
 }
 
+/** Writes a fresh file readable by its owner alone and moves it into place: an old wider file or a link is replaced, never written through. */
 export function writePrivate(path: string, text: string): void {
-  writeFileSync(path, text, { mode: 0o600 });
-  chmodSync(path, 0o600);
+  const temporary = join(dirname(path), `.${basename(path)}.${String(process.pid)}.tmp`);
+  writeFileSync(temporary, text, { mode: 0o600, flag: 'wx' });
+  chmodSync(temporary, 0o600);
+  renameSync(temporary, path);
 }
