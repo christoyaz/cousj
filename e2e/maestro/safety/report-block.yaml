@@ -13,7 +13,11 @@ tags:
   - scene:DS-08
 ---
 - runFlow: ../common/start-dev-client.yaml
-- runFlow: ../common/sign-in.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
 - tapOn: 'Chats.*'
 - extendedWaitUntil:
     visible:
