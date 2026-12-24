@@ -24,6 +24,6 @@ Red outputs: `/mnt/project-files/lanes/B43-deletion/part-5b/red-delete-flow.txt`
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                              | Recorded in full             |
-| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| Thu 24 Dec 2026 | B43 | M61 wipes the phone only after the server accepted; a step-up sign-in that is cancelled changes nothing; the second sign-in must be the same account. | docs/design/05-mobile-app.md |
+| Date            | Id  | Decision                                                                                                                                                                                                                | Recorded in full              |
+| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Thu 24 Dec 2026 | B43 | M61 wipes the phone only after the server accepted; a step-up sign-in that is cancelled changes nothing; the second sign-in must be the same account, and every request is pinned to the account that started the flow. | docs/notes/b43-delete-flow.md |
