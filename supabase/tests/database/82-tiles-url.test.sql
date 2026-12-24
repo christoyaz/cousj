@@ -2,7 +2,7 @@
 -- tools/tiles/build.ts and deploy.sh give, and plain https. Glyphs and sprites stay https only. Rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(21);
 set local search_path = "$user", public, extensions;
 
 select lives_ok($$ select private.check_setting_rules('map.tiles_url', '"pmtiles://https://tiles.example.test/lebanon-20261214.pmtiles"') $$,
@@ -13,6 +13,8 @@ select lives_ok($$ select private.check_setting_rules('map.glyphs_url', '"https:
   'the glyphs address is accepted');
 select lives_ok($$ select private.check_setting_rules('map.sprite_url', '"https://tiles.example.test/sprites/ofm_f384/ofm"') $$,
   'the sprite address is accepted');
+select lives_ok($$ select private.check_setting_rules('map.tiles_url', '"pmtiles://https://tiles.example.test:443/a.pmtiles"') $$,
+  'a port is accepted');
 select lives_ok($$ select private.check_setting_rules('map.tiles_url', '"https://tiles.example.test/style"') $$,
   'https stays accepted');
 select lives_ok($$ select private.check_setting_rules('map.tiles_url', '""') $$, 'empty stays accepted');
@@ -29,6 +31,8 @@ from (values
   ('map.tiles_url', 'pmtiles://https:///a.pmtiles'),
   ('map.tiles_url', 'pmtiles://https://user:word@tiles.example.test/a.pmtiles'),
   ('map.tiles_url', 'pmtiles://https://tiles.example.test/a.pmtiles?key=1'),
+  ('map.tiles_url', 'pmtiles://https://tiles.example.test/a#b.pmtiles'),
+  ('map.tiles_url', E'pmtiles://https://tiles.example.test/a.pmtiles\n'),
   ('map.tiles_url', 'pmtiles://pmtiles://https://tiles.example.test/a.pmtiles'),
   ('map.glyphs_url', 'pmtiles://https://tiles.example.test/{fontstack}/{range}.pbf'),
   ('map.sprite_url', 'pmtiles://https://tiles.example.test/sprite')
