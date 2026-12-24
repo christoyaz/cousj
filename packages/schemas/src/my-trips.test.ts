@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseBookingCancelled,
+  parsePassengerRemoved,
   parseCancelTerms,
   parseMyTrips,
   parseTripCancelled,
@@ -165,6 +166,13 @@ describe('the cancel and edit answers', () => {
     };
     expect(parseBookingCancelled(answer)).toEqual({ bookingId: BOOKING, late: true });
     expect(parseBookingCancelled({ ...answer, status: 'confirmed' })).toBeNull();
+  });
+
+  it('reads remove_passenger, and only a removal by the driver', () => {
+    const answer = { booking_id: BOOKING, status: 'cancelled_by_driver', late: false };
+    expect(parsePassengerRemoved(answer)).toEqual({ bookingId: BOOKING, late: false });
+    expect(parsePassengerRemoved({ ...answer, status: 'cancelled_by_passenger' })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, late: 'no' })).toBeNull();
   });
 
   it('reads cancel_trip', () => {

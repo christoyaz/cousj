@@ -10,13 +10,17 @@ Design: 09 §2.4; 08 §18; S0-152; ADR 0005
 
 ## What the pass took
 
-`pnpm update -r --filter '!@cousj/mobile' --filter '!@cousj/api-client'`: one direct bump and two transitive moves.
+`pnpm update -r --filter '!@cousj/mobile' --filter '!@cousj/api-client'`, named for lucide-react, @tanstack/react-query,
+brace-expansion and magic-string: two direct bumps and two transitive moves. An unnamed run after main's 930 also
+moved `@maplibre/maplibre-gl-style-spec` 27.5.0 → 27.6.0 and `@maplibre/mlt` 1.6.0 → 1.6.1, which sit under the mobile
+app's map library; those are not taken, so the mobile tree is unchanged before the final phone runs.
 
-| Package                      | From    | To      |
-| ---------------------------- | ------- | ------- |
-| lucide-react (console)       | ^1.93.0 | ^1.94.0 |
-| brace-expansion (transitive) | 5.1.5   | 5.1.6   |
-| magic-string (transitive)    | 1.5.0   | 1.5.1   |
+| Package                                          | From     | To       |
+| ------------------------------------------------ | -------- | -------- |
+| lucide-react (console)                           | ^1.93.0  | ^1.94.0  |
+| @tanstack/react-query (console, with query-core) | ^5.108.7 | ^5.108.8 |
+| brace-expansion (transitive)                     | 5.1.5    | 5.1.6    |
+| magic-string (transitive)                        | 1.5.0    | 1.5.1    |
 
 Keycloak 26.8.2 → 26.8.3 is its own pull request (branch `deps/g-q-keycloak`), because it changes the staging
 deploy and lands in the server order. Its proof is in that pull request.
