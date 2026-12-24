@@ -3,7 +3,8 @@
 // is its own state, so the route hands it to the passenger's view (a prospect reads the find session's row);
 // an id that is not a UUID is notFound with no call. A read left behind (another id, the page gone) is
 // aborted and its answer dropped. refetch() reads again and keeps the shown trip until the new answer comes
-// (after a request is sent or withdrawn, B31); an error stays, retrying, until then (07 ErrorState).
+// (after a request is sent or withdrawn, B31), and keeps it when that answer is a failure to answer (05 M36 S-OFF);
+// an error of a first read stays, retrying, until the next answer (07 ErrorState).
 import {
   getTrip,
   type DriverTrip,
@@ -48,7 +49,14 @@ export function useTrip(tripId: string): { query: TripQuery; refetch: () => void
     void getTrip(getSupabase(), tripId, controller.signal)
       .then(tripQuery, (): TripQuery => FAILED)
       .then((query) => {
-        if (live) setState({ tripId, query });
+        if (!live) return;
+        // A re-read that got no answer keeps the trip already shown (05 M36 S-OFF, §9.1): the day's stops, code and
+        // buttons stay. Only a first read has nothing to keep, and the server's own answers (not found) still show.
+        setState((last) =>
+          query.status === 'error' && last?.tripId === tripId && last.query.status === 'ready'
+            ? last
+            : { tripId, query },
+        );
       })
       .finally(() => clearTimeout(timer));
     return () => {
