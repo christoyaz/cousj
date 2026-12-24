@@ -16,6 +16,7 @@ import {
   useRecentCampuses,
   useRecentPickup,
   useSearchTrips,
+  useSearchWindowMin,
   type RecentCampusesQuery,
   type SearchTripsState,
 } from '../search-queries';
@@ -343,5 +344,31 @@ describe('useRecentPickup', () => {
       call.fail(new Error('boom'));
     });
     expect(result.current).toBeNull();
+  });
+});
+
+describe('useSearchWindowMin', () => {
+  it('reads get_search_time_window once and gives the minutes; a failed read gives null', async () => {
+    const { result } = await renderHook(() => useSearchWindowMin());
+    expect(result.current).toBeNull();
+    const call = await nextCall(1);
+    expect(call.name).toBe('get_search_time_window');
+    await answer(call, ok(45));
+    expect(result.current).toBe(45);
+
+    let attempt = 0;
+    const failed = await renderHook(() => useSearchWindowMin(attempt));
+    await answer(await nextCall(2), RATE_LIMITED);
+    expect(failed.result.current).toBeNull();
+
+    // Try again reads it again, and a later failed read keeps what was read
+    attempt = 1;
+    await failed.rerender({});
+    await answer(await nextCall(3), ok(45));
+    expect(failed.result.current).toBe(45);
+    attempt = 2;
+    await failed.rerender({});
+    await answer(await nextCall(4), RATE_LIMITED);
+    expect(failed.result.current).toBe(45);
   });
 });

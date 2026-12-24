@@ -1,0 +1,64 @@
+# day-06 (05 §19.2, M36; demo scene DS-07): Maya's trip day says the ride has not started and shows her pickup code;
+# Karim starts the seed's TODAY trip, says "I'm here", types that code and boards her. One flow, two personas: the
+# code is read from Maya's screen first (the seat is confirmed, so it shows before the start), then the app is cleared
+# and Karim signs in with CLEAR_CHROME=yes (an emulator only: it deletes all of Chrome's data).
+# State it needs: `pnpm demo:reset --target local`, then at once, and a clean Chrome.
+# Not covered: Maya watching the car (two phones).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 24 Dec 2026. Android only.
+# Unproven in particular: that copyTextFrom reads the code card's spoken label.
+appId: app.cousj.dev
+tags:
+  - tripday
+  - core
+  - scene:DS-07
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+- openLink: 'cousj-dev://trip/d2300000-0000-4000-8000-000000000003/day'
+- extendedWaitUntil:
+    visible: "Ride hasn't started yet"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.code'
+    timeout: 30000
+- copyTextFrom:
+    id: 'tripday.code'
+# "Your pickup code: 1 2 3 4": the digits only.
+- evalScript: ${output.code = maestro.copiedText.replace(/\D/g, '')}
+- assertTrue:
+    condition: ${output.code.length == 4}
+    label: 'the four digits of the pickup code were read'
+- takeScreenshot: day-06-code
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'karim.haddad'
+      CLEAR_CHROME: 'yes'
+- runFlow: ../common/start-trip.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.here'
+      enabled: true
+    timeout: 60000
+- tapOn:
+    id: 'tripday.here'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.code.field'
+    timeout: 30000
+- tapOn:
+    id: 'tripday.code.field'
+- inputText: ${output.code}
+- tapOn:
+    id: 'tripday.code.submit'
+# Boarded: the code field leaves the next stop.
+- extendedWaitUntil:
+    notVisible:
+      id: 'tripday.code.field'
+    timeout: 30000
+- takeScreenshot: day-06-boarded

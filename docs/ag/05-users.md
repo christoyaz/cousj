@@ -14,16 +14,16 @@ _Made by `pnpm docs:screenshots` from a local stack with the fictitious demo dat
 
 ## The member page
 
-| Block        | What it shows                                                                                              |
-| ------------ | ---------------------------------------------------------------------------------------------------------- |
-| Identity     | faculty (if the member gave it), account state, member since, last sign-in; the e-mail for admins only     |
-| Verified     | the date, or "No completed trip yet"                                                                       |
-| Attestations | age, charter version, driving attestation                                                                  |
-| Reports      | counts, and links to the newest reports                                                                    |
-| Reliability  | late cancellations, late arrivals and no-shows over a window of months                                     |
-| Blocks       | a count of trips the system cancelled because of blocks, never who blocked whom                            |
-| Staff roles  | the roles held                                                                                             |
-| Sanctions    | past steps, newest first; a reason or moderator you may not see reads "Reason and moderator are not shown" |
+| Block        | What it shows                                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity     | faculty (if the member gave it), account state, member since, last sign-in; the e-mail for admins only                                                              |
+| Verified     | the date, or "No completed trip yet"                                                                                                                                |
+| Attestations | age, charter version, driving attestation                                                                                                                           |
+| Reports      | counts, and links to the newest reports                                                                                                                             |
+| Reliability  | late cancellations, late arrivals and no-shows over a window of months                                                                                              |
+| Blocks       | a count of trips the system cancelled because of blocks, never who blocked whom                                                                                     |
+| Staff roles  | the roles held                                                                                                                                                      |
+| Sanctions    | past steps, newest first, with the category shown to the member when there is one; a reason or moderator you may not see reads "Reason and moderator are not shown" |
 
 The **Decide** panel on the right warns, suspends, bans or lifts (chapter 03). Opening the page is recorded.
 

@@ -9,7 +9,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useNotificationTick } from '../../lib/notification-signal';
-import { useConnection } from '../../lib/connection';
+import { getConnection, useConnection } from '../../lib/connection';
 import { getSupabase } from '../../lib/supabase';
 import { useBellCount } from '../notifications';
 
@@ -69,7 +69,12 @@ export function useHome(): HomeQuery {
             // draws the card at rest, which needs no read.
             setQuery((shown) =>
               next.status === 'error' && shown.status === 'ready'
-                ? { ...shown, readAt: new Date(), refresh: { retry, retrying: false } }
+                ? {
+                    ...shown,
+                    readAt: new Date(),
+                    // Offline the offline strip says why, so nothing is kept to show on reconnecting.
+                    refresh: getConnection().offline ? undefined : { retry, retrying: false },
+                  }
                 : next,
             );
           });
@@ -100,6 +105,10 @@ export function useHome(): HomeQuery {
   );
   // Back online the app reconnects by itself (05 §4.1 S-OFF): Home is read again.
   const { offline } = useConnection();
+  // A read that failed before offline was confirmed is the offline strip's too: kept, it would be said again on
+  // reconnecting, also over another screen. Dropped while rendering (React: adjust state when a value changes).
+  if (offline && query.status === 'ready' && query.refresh !== undefined)
+    setQuery({ ...query, refresh: undefined });
   const wasOffline = useRef(offline);
   useEffect(() => {
     if (wasOffline.current && !offline) readAgain.current?.();
@@ -108,7 +117,10 @@ export function useHome(): HomeQuery {
   return query;
 }
 
-/** The bell of Home and Trips: the unread inbox rows, 0 until the first read answers; read again on each return. */
+/**
+ * The bell of Home and Trips: the unread inbox rows, 0 until the first read answers; read again on each return to
+ * the screen and each time the app returns to the foreground with it on top.
+ */
 export function useHomeBell(): number {
   const client = useMemo(() => getSupabase(), []);
   const { count, refetch } = useBellCount(client);
@@ -118,6 +130,10 @@ export function useHomeBell(): number {
     useCallback(() => {
       if (mounted.current) refetch();
       else mounted.current = true;
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refetch();
+      });
+      return () => subscription.remove();
     }, [refetch]),
   );
   return count ?? 0;

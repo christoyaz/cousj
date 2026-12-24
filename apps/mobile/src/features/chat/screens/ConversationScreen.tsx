@@ -57,6 +57,8 @@ export interface ConversationScreenProps {
   sending?: boolean;
   onQuickReply: (code: QuickReplyCode) => void;
   onRetry: (id: string) => void;
+  /** A message of the other member is reported (05 M42). */
+  onReport?: (id: string) => void;
   onBack: () => void;
   onOpenPerson: () => void;
   onOpenTrip: () => void;
@@ -86,6 +88,7 @@ export function ConversationScreen({
   sending = false,
   onQuickReply,
   onRetry,
+  onReport,
   onBack,
   onOpenPerson,
   onOpenTrip,
@@ -177,6 +180,7 @@ export function ConversationScreen({
           otherName={other.name}
           now={now}
           onRetry={readOnly === null ? onRetry : undefined}
+          onReport={onReport}
         />
       </ScrollView>
       {reconnecting ? (

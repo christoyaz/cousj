@@ -9,7 +9,7 @@
 // only To answer cards open this route, and a passenger on a sent request's id gets a refused quote.
 import { quoteInsert, quoteInviteForRequest } from '@cousj/api-client';
 import type { RideRequestDetail } from '@cousj/schemas';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -111,11 +111,21 @@ export function RequestRoute() {
   /** What this page tried to answer: a later read that finds it answered that way is my own answer arriving. */
   const [tried, setTried] = useState<'accepted' | 'declined' | null>(null);
   // 05 §7.2: ['request', id] is read again on a notification and on the return to the front (a withdrawn request
-  // must not keep Accept); never on mount, and not while my own answer is on its way.
+  // must not keep Accept); never on mount, and not while my own answer is on its way: a read asked for then is
+  // made once the answer is in (`sent`).
+  const missed = useRef(false);
   const readAgain = useCallback(() => {
-    if (!sending.current) refresh();
+    if (sending.current) missed.current = true;
+    else refresh();
   }, [refresh]);
   useReadAgain(readAgain);
+  const sent = useCallback(() => {
+    sending.current = false;
+    if (missed.current) refresh();
+    missed.current = false;
+  }, [refresh]);
+  // A page covered by another (the person card) neither speaks nor navigates: a replace would act on that one.
+  const focused = useIsFocused();
 
   const toRequests = useCallback(() => router.replace('/requests'), [router]);
   const finish = useCallback((next: 'left' | 'closed' | 'stale', to?: () => void) => {
@@ -145,7 +155,7 @@ export function RequestRoute() {
       try {
         result = await sendAccept(input);
       } finally {
-        sending.current = false;
+        sent();
       }
       if (result === null || answered.current) return null;
       if (!result.ok && !CLOSED_CODES.has(result.error.code)) return result.error;
@@ -163,7 +173,7 @@ export function RequestRoute() {
       }
       return null;
     },
-    [sendAccept, finish, router, tripId, invited, t],
+    [sendAccept, sent, finish, router, tripId, invited, t],
   );
 
   const onDecline = useCallback(() => {
@@ -172,18 +182,18 @@ export function RequestRoute() {
     setTried('declined');
     setDeclineError(undefined);
     void sendDecline().then((result) => {
-      sending.current = false;
+      sent();
       if (result === null || answered.current) return;
       if (result.ok) finish('left', toRequests);
       else if (CLOSED_CODES.has(result.error.code)) finish('closed');
       else setDeclineError(result.error);
     });
-  }, [sendDecline, finish, toRequests]);
+  }, [sendDecline, sent, finish, toRequests]);
 
   // An answer of mine that got no answer, found made by a later read: it went through, as if it had answered.
   const mine = query.status === 'ready' && tried !== null && query.request.status === tried;
   useEffect(() => {
-    if (!mine || answered.current) return;
+    if (!mine || !focused || answered.current) return;
     answered.current = true;
     if (tried === 'accepted') {
       // As when the answer arrives at once: the page is left, so say what happened (05 §14 4.1.3).
@@ -193,7 +203,7 @@ export function RequestRoute() {
       );
       router.replace(`/trip/${tripId}`);
     } else toRequests();
-  }, [mine, tried, tripId, invited, t, router, toRequests]);
+  }, [mine, focused, tried, tripId, invited, t, router, toRequests]);
 
   // The closed state takes the page's place without a tap, so it is said (05 §14 4.1.3).
   const noLongerPending =
@@ -208,7 +218,7 @@ export function RequestRoute() {
     (outcome !== 'left' && !mine && noLongerPending);
   const closedText =
     outcome === 'stale' ? t('request.closed.invite.stale') : t('request.closed.text');
-  useAnnounce(isClosed ? closedText : null);
+  useAnnounce(isClosed && focused ? closedText : null);
 
   const page = { flex: 1, backgroundColor: theme.colors.surface } as const;
   const closed = (

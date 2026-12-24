@@ -63,7 +63,7 @@ export interface SearchResultsScreenProps {
   /** The searched campus, from the campuses table. */
   campus: { shortName: string; code: string };
   direction: TripDirection;
-  /** The asked window the server searched (± 30 min around the time). */
+  /** The asked window the server searched (`match.time_window_min` each side of the time). */
   timeWindow: { from: Date; to: Date };
   state: SearchResultsState;
   /** Opens the trip (M26) in prospect mode. */

@@ -8,7 +8,8 @@ import {
   screen,
   waitFor,
 } from 'expo-router/testing-library';
-import { AccessibilityInfo, View } from 'react-native';
+import { router } from 'expo-router';
+import { AccessibilityInfo, Platform, View } from 'react-native';
 import { signalNotification } from '../../../lib/notification-signal';
 import { TestRootLayout } from '../../../test/TestRootLayout';
 import { RequestRoute } from '../screens/RequestRoute';
@@ -286,4 +287,93 @@ it('control: opened after the withdrawal, the page says it is no longer open', a
   mockRespond = reads({ ...DETAIL, status: 'withdrawn', decided_at: '2026-12-17T04:00:00+00:00' });
   await renderRequest();
   expect(await screen.findByTestId('request.closed')).toBeOnTheScreen();
+});
+
+const WITHDRAWN = { ...DETAIL, status: 'withdrawn', decided_at: '2026-12-17T04:00:00+00:00' };
+const openCard = async () => {
+  await fireEvent.press(
+    screen.getByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' }),
+  );
+  await act(() => jest.advanceTimersByTimeAsync(1_000));
+};
+const goBack = async () => {
+  await act(async () => {
+    router.back();
+    await Promise.resolve();
+  });
+  await act(() => jest.advanceTimersByTimeAsync(1_000));
+};
+const timedOut = () =>
+  Promise.resolve({
+    data: null,
+    error: { code: 'PT408', message: 'timeout', details: null, hint: 'errors.timeout' },
+    status: 408,
+  });
+
+it('my late Accept found while the person card is on top: the card stays, the trip opens on return', async () => {
+  mockRespond = reads(DETAIL, timedOut);
+  const rendered = renderRequest();
+  await Promise.resolve(rendered);
+  await fireEvent.press(await readyAccept());
+  await act(() => jest.advanceTimersByTimeAsync(1_000));
+  await openCard();
+  mockRespond = reads(ACCEPTED);
+  await signalAndSettle();
+  expect(rendered.getPathname()).toBe(`/person/${MAYA.id}`);
+  await goBack();
+  expect(rendered.getPathname()).toBe(`/trip/${TRIP_ID}`);
+});
+
+it('closed while the person card is on top: said on return, not over the card', async () => {
+  const said = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+    .mockImplementation(() => undefined);
+  const platform = jest.replaceProperty(Platform, 'OS', 'ios');
+  said.mockClear();
+  const rendered = renderRequest();
+  await Promise.resolve(rendered);
+  await readyAccept();
+  await openCard();
+  mockRespond = reads(WITHDRAWN);
+  await signalAndSettle();
+  const closedSaid = () => said.mock.calls.filter(([text]) => /no longer open/.test(text)).length;
+  expect(closedSaid()).toBe(0);
+  await goBack();
+  expect(closedSaid()).toBe(1);
+  platform.restore();
+  said.mockRestore();
+});
+
+it('a re-read blocked on the way keeps the request shown', async () => {
+  await renderRequest();
+  await readyAccept();
+  mockRespond = () =>
+    Promise.resolve({
+      data: null,
+      error: { message: '<html><body>Blocked</body></html>' },
+      status: 503,
+    });
+  await signalAndSettle();
+  expect(screen.getByRole('button', { name: 'Accept' })).toBeOnTheScreen();
+  expect(screen.queryByTestId('request.error')).toBeNull();
+});
+
+it('a signal while my Accept is on its way is read once the answer is lost', async () => {
+  let answerAccept: (answer: Answer) => void = () => undefined;
+  const pending = () =>
+    new Promise<Answer>((resolve) => {
+      answerAccept = resolve;
+    });
+  mockRespond = reads(DETAIL, pending);
+  const rendered = renderRequest();
+  await Promise.resolve(rendered);
+  await fireEvent.press(await readyAccept());
+  mockRespond = reads(WITHDRAWN, pending);
+  await signalAndSettle();
+  await act(async () => {
+    answerAccept(await timedOut());
+    await Promise.resolve();
+  });
+  await act(() => jest.advanceTimersByTimeAsync(1_000));
+  expect(screen.getByTestId('request.closed')).toBeOnTheScreen();
 });

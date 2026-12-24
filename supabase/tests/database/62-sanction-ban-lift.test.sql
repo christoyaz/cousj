@@ -32,7 +32,7 @@ begin
 end;
 $$;
 create function pg_temp.ban(p_user text) returns jsonb language sql as $$
-  select pg_temp.run_as('ADM', format('select public.admin_apply_sanction(%L::uuid, ''ban'', ''Repeated unsafe driving.'')',
+  select pg_temp.run_as('ADM', format('select public.admin_apply_sanction(%L::uuid, ''ban'', ''Repeated unsafe driving.'', p_reason_code => ''other'')',
     pg_temp.uid(p_user))) $$;
 create function pg_temp.lift(p_code text, p_action uuid, p_stale boolean default false, p_key text default null)
 returns jsonb language sql as $$

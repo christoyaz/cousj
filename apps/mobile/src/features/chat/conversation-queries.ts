@@ -162,6 +162,8 @@ function withSend(thread: Thread, clientMsgId: string, change: Partial<PendingSe
 
 /** Not a refusal: no network or no answer in time, which the failed bubble and its Retry already say. */
 const NO_ANSWER = new Set<string>(['network', 'timeout']);
+/** A read behind the screen is made again also when a filter or an unreadable answer stood in the way. */
+const READ_AGAIN = new Set<string>([...NO_ANSWER, 'edge_blocked', 'unknown']);
 
 export function useConversation(
   conversationId: string,
@@ -268,7 +270,7 @@ export function useConversation(
             if (result.error !== null) {
               // The event that asked for this read is not replayed: a read that got no answer is made again, so the
               // message is not left unseen until the next one arrives (one timer, no polling while reads answer).
-              if (NO_ANSWER.has(result.error.code) && session.rereadTimer === null) {
+              if (READ_AGAIN.has(result.error.code) && session.rereadTimer === null) {
                 session.rereadTimer = setTimeout(() => {
                   session.rereadTimer = null;
                   if (session.alive) void readNewer(session);
