@@ -1,7 +1,8 @@
 // A field inside a bottom sheet (B06, the iPhone reading): on iOS the keyboard draws over the window, and
 // `@gorhom/bottom-sheet` lifts its sheet only for a field it knows, which its own `BottomSheetTextInput`
-// tells it on focus (`useAnimatedKeyboard`: a shown keyboard with no `target` is only cached). Android
-// resizes the window itself, so its field stays Paper's own.
+// tells it on focus (`useAnimatedKeyboard`: a shown keyboard with no `target` is only cached). Android is the
+// same: an Expo app is edge-to-edge there, so the window no longer resizes for the keyboard (Expo's keyboard
+// guide, docs.expo.dev/guides/keyboard-handling).
 import { fireEvent, screen } from '@testing-library/react-native';
 import { Keyboard, Platform } from 'react-native';
 import { renderWithI18n } from '../test/render';
@@ -72,18 +73,18 @@ describe('AppTextField in a bottom sheet', () => {
     expect(mockSheetFocus).not.toHaveBeenCalled();
   });
 
-  it('stays a plain field on Android, whose window resizes for the keyboard', async () => {
+  it('tells the sheet on Android too, whose edge-to-edge window does not resize', async () => {
     Platform.OS = 'android';
     mockInSheet = true;
     await focus();
-    expect(mockSheetFocus).not.toHaveBeenCalled();
+    expect(mockSheetFocus).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('a focused field that goes away (the pickup code, once used)', () => {
   it.each([
     ['ios', 1],
-    ['android', 0],
+    ['android', 1],
   ] as const)('on %s in a sheet closes the keyboard %d times', async (os, times) => {
     Platform.OS = os;
     mockInSheet = true;

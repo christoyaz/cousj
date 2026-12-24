@@ -321,6 +321,7 @@ $$;
 ```
 - Roles are read **live** from `user_roles` (instant revocation, ASVS 8.3.2), never from the JWT claims or `user_metadata` (advisor lint 0015 [V]); the `app_priv` claim of section 08 §5.5 is for the UI only.
 - `onboarded_at` is cleared for everyone in one `UPDATE` when a charter or privacy-notice version with `requires_reacceptance` is published, and set again when the member accepts, so the RLS check stays one indexed lookup [I].
+- *As built Thu 24 Dec 2026 (B43):* one publish is the exception, the demo's `privacy@v2` migration, which puts the stamps back (08 §20.8).
 
 ### 5.3 Blocks, trip links and the ride context
 ```sql
@@ -351,6 +352,7 @@ $$;
 -- private.rls_trip_participant(p_trip) = rls_trip_driver(p_trip) or rls_trip_passenger(p_trip)
 --   (stricter than section 03's RPC helper: a cancelled passenger stops seeing the car's stops at once)
 --   *Amended Fri 18 Dec 2026 (B33 part 1b; decisions log):* as built, the passenger branch also needs an active caller and no block between the caller and the driver (DM-7, DM-8), the gate get_trip applies to a passenger; the driver stays a participant in any account state. `trip_stops_select` shows a passenger no removed stop, and no stop at all while any rider is hidden from them by `private.person` (`private.rls_trip_stops_shown`): the legs around a hidden pickup would place it, as get_trip drops the route for the same reason.
+--   *As built Thu 24 Dec 2026 (B47; decisions log):* the driver branch of `trip_stops_select` and of `get_trip` also applies DM-7 once a seat is no longer driven to (§6.4.3).
 -- private.rls_trip_requester(p_trip)   = exists ride_requests r where r.trip_id = p_trip
 --   and r.passenger_id = auth.uid() and r.status = 'pending'   (requests and invites; once accepted, the booking governs)
 --   Amended Sat 28 Nov 2026 (B31 part 1a, review round 1; decisions log): and r.driver_id not in rls_block_set() (DM-7) and the caller
@@ -641,9 +643,11 @@ create policy profile_private_select on public.profile_private for select to aut
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|
 | `subject_hash` | bytea | no | — | PK; `HMAC-SHA256(ban_hash_key, tid ‖ ':' ‖ oid)`, key in Supabase Vault |
-| `action_id` | uuid | no | — | the `moderation_actions` row of the ban, or of the suspension kept after a deletion (no FK) |
+| `action_id` | uuid | no | — | the `moderation_actions` row of the ban, or of the suspension kept after a deletion; a random id when none exists, and for a ban decided on a departed member's report (so that lifting an older ban cannot remove it) (no FK) |
 | `banned_at` | timestamptz | no | now() | |
-| `until` | timestamptz | yes | — | *(B43 part 5b)* the end of a suspension kept after an account deletion (the member waits up to ten days for a suspension to end; one that outlasts them leaves this code, so they cannot return as a fresh, active account); null for a ban. The hourly deletion job deletes the row once the date has passed |
+| `until` | timestamptz | yes | — | *(B43 part 5b)* the end of a suspension kept after an account deletion (the member waits up to ten days for a suspension to end; one that outlasts them leaves this code, so they cannot return as a fresh, active account); null for a ban. The deletion job (every ten minutes) deletes the row once the date has passed |
+| `report_ids` | uuid[] | no | `'{}'` | *(B43 part 5c)* the open reports a code kept after an account deletion waits for: a report that closes leaves the list (trigger on `public.reports`), and a code of kind `kept` with no end date that waits for nothing else is deleted; a ban's code (kind `ban`) is never deleted by a report closing, and a ban lifted while a report is open becomes a `kept` code instead of going |
+| `kind` | text | no | `'ban'` | *(B43 part 5c)* `ban` (a ban's code, B40) or `kept` (a code kept after an account deletion for a suspension or open reports) |
 
 - **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands; a row with an `until` goes when the date has passed. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
 
@@ -849,7 +853,7 @@ create policy trip_series_select on public.trip_series for select to authenticat
 create policy trips_select on public.trips for select to authenticated using (
   driver_id = (select auth.uid()) or private.rls_trip_linked(id));
 ```
-- **Grants:** `select` on every column **except** `cap_total_minor` and `energy_cost_lbp` (the hidden ceiling and its input; admins read them through `admin_preview_seat_share`).
+- **Grants:** `select` on every column **except** `cap_total_minor` and `energy_cost_lbp` (the hidden ceiling and its input; admins read them through `admin_preview_seat_share`). *Amended Thu 24 Dec 2026 (decisions log): nor `cancel_reason_code`; `list_my_trips` gives a driver their own trip's reason, and a rider the booking's or, when the driver cancels the trip, the driver's, with private reasons shown as `other`.*
 - *As built Tue 1 Dec 2026 (B33 part 2b review round 1; decisions log): interim, fail closed; waits for the student (doc item 19 (f)):* `route_line` is not granted either, since after an accept it runs through every rider's exact pickup (08 V-4, V-9); the driver reads it through `get_trip`, a requester gets none.
 - **Retention:** `home_pin` and `route_line` nulled 30 days after the trip ends (labels and distances kept for statistics); after 12 months `driver_id` is set null (pseudonymised) and the row stays for Impact USJ.
 - **Inventory:** the offer, matching, history, Impact USJ · **L** (home-side pin, route) + **M** (the driver) · the car and its requesters; strangers through the capped search · membership.
