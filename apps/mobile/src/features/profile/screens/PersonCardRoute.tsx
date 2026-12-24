@@ -20,6 +20,7 @@ import { PersonCardScreen } from './PersonCardScreen';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
 const REF = 'M35';
+const TRIP_CONTEXT = /^trip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/iu;
 
 export function PersonCardRoute() {
   const router = useRouter();
@@ -35,7 +36,7 @@ export function PersonCardRoute() {
   const { query, retry } = usePersonCard(userId);
   // Opened from a trip's driver row (05 M35 `context=trip:<id>`): that trip's car, as far as the server gives it.
   const context = typeof params.context === 'string' ? params.context : '';
-  const tripId = context.startsWith('trip:') ? context.slice('trip:'.length) : null;
+  const tripId = TRIP_CONTEXT.exec(context)?.[1] ?? null;
   if (query.status === 'notFound') return <NotFoundRoute />;
 
   const onClose = () => {
@@ -51,7 +52,7 @@ export function PersonCardRoute() {
         verified={card.verified}
         faculty={card.faculty === null ? null : card.faculty.name}
         weeklyDays={null}
-        car={tripId === null ? null : <TripCar tripId={tripId} onCard />}
+        car={tripId === null ? null : <TripCar tripId={tripId} onlyDriver={userId} onCard />}
         onReport={() => router.push(`/report/new?subject=user&id=${card.id}`)}
         onBlock={() => router.push(`/block/${card.id}`)}
       />

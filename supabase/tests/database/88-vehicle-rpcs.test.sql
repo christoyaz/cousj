@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(100);
+select plan(102);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona: the answer as jsonb, or {"error": "<sqlstate>:<message>", "detail": {...}}.
@@ -263,8 +263,13 @@ select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'within an hour of t
 update public.bookings set status = 'completed' where trip_id = 'a2800000-0000-4000-8000-000000000001'
   and passenger_id = pg_temp.uid('U-ACC');
 select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'the seat completed, within the hour');
+select is(pg_temp.err('U-DRV', pg_temp.save('{"id": "a5700000-0000-4000-8000-000000000001", "plate": "X999999",
+  "key": "a5710000-0000-4000-8000-0000000000e1"}')), 'PT409:vehicle_in_use', 'nor can the plate riders read change');
 update public.trips set arrived_at = now() - interval '61 minutes' where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.trip_car('U-ACC') -> 'plate', 'null'::jsonb, 'an hour after the arrival: no plate');
+select is(pg_temp.err('U-DRV', pg_temp.save('{"id": "a5700000-0000-4000-8000-000000000001", "plate": "X999999",
+  "key": "a5710000-0000-4000-8000-0000000000e2"}')), null, 'after that hour it can');
+update public.vehicles set plate = 'X100001' where id = 'a5700000-0000-4000-8000-000000000001';
 select is(pg_temp.trip_car('U-DRV') -> 'plate', 'null'::jsonb, 'nor for the driver''s trip page');
 update public.trips set status = 'cancelled', arrived_at = null, cancelled_at = now()
 where id = 'a2800000-0000-4000-8000-000000000001';

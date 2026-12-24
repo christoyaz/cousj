@@ -2,7 +2,7 @@
 // through usePersonCard (the hook has its own suite) and shows the loading, error and not-found states as the
 // other routes do. Fictitious personas only; the hook is a fake, so no client is made.
 import type { PersonCard } from '@cousj/api-client';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import type { PersonCardQuery } from '../profile-reads-queries';
 import { PersonCardRoute } from '../screens/PersonCardRoute';
@@ -29,9 +29,15 @@ const mockCarRead = jest.fn(() =>
     error: null,
   }),
 );
+// The trip the card was opened from (get_trip): who drives it.
+const mockTripRead = jest.fn(() =>
+  Promise.resolve({ data: { driver: { id: mockDriverOfTrip } }, error: null }),
+);
+let mockDriverOfTrip = '';
 jest.mock('@cousj/api-client', () => ({
   ...jest.requireActual<object>('@cousj/api-client'),
   getTripVehicle: (...args: unknown[]) => mockCarRead(...(args as [])),
+  getTrip: (...args: unknown[]) => mockTripRead(...(args as [])),
 }));
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
 
@@ -71,6 +77,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockParams.userId = MAYA_ID;
   delete mockParams.context;
+  mockDriverOfTrip = MAYA_ID;
   mockRouter.canGoBack.mockReturnValue(true);
 });
 
@@ -98,6 +105,22 @@ describe('PersonCardRoute: M35', () => {
       '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f',
       expect.anything(),
     );
+  });
+
+  it("shows no car under someone who is not that trip's driver, and reads nothing for a context that is no id", async () => {
+    reads({ status: 'ready', card: MAYA });
+    mockDriverOfTrip = '5b000000-0000-4000-8000-000000000009';
+    mockParams.context = 'trip:6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f';
+    const view = await renderWithI18n(<PersonCardRoute />);
+    await waitFor(() => expect(mockTripRead).toHaveBeenCalled());
+    expect(screen.queryByText('Grey Zephyrine Moulin')).toBeNull();
+    expect(mockCarRead).not.toHaveBeenCalled();
+    await view.unmount();
+    mockTripRead.mockClear();
+    mockParams.context = 'trip:garbage';
+    await renderWithI18n(<PersonCardRoute />);
+    expect(mockTripRead).not.toHaveBeenCalled();
+    expect(mockCarRead).not.toHaveBeenCalled();
   });
 
   it('shows nothing in place of Verified and the faculty when there are none, and never a role', async () => {

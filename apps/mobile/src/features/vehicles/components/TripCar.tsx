@@ -1,7 +1,7 @@
 // The trip's car under its driver (05 M26, M35, M36; review-log X1-2, X1-11): the colour and the car, and the plate only
 // when the server gives it (a confirmed or boarded passenger). A trip with no car, the extra off and a failed read
 // all show nothing: the trip page never waits on the car.
-import { getTripVehicle, type TripVehicle } from '@cousj/api-client';
+import { getTrip, getTripVehicle, type TripVehicle } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -12,7 +12,16 @@ import { formatPlate } from '../car';
 import { useCarLine } from '../useCarLine';
 import { READ_TIMEOUT_MS } from '../useMyVehicles';
 
-export function TripCar({ tripId, onCard = false }: { tripId: string; onCard?: boolean }) {
+export function TripCar({
+  tripId,
+  onCard = false,
+  onlyDriver,
+}: {
+  tripId: string;
+  onCard?: boolean;
+  /** A card that names a person: the car shows only when this member drives the trip. */
+  onlyDriver?: string;
+}) {
   const theme = useAppTheme();
   const carLine = useCarLine();
   const [read, setRead] = useState<{ tripId: string; car: TripVehicle | null } | null>(null);
@@ -21,8 +30,15 @@ export function TripCar({ tripId, onCard = false }: { tripId: string; onCard?: b
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), READ_TIMEOUT_MS);
     let live = true;
-    void getTripVehicle(getSupabase(), tripId, abort.signal)
-      .then((result) => {
+    const drives = async () => {
+      if (onlyDriver === undefined) return true;
+      const { data, error } = await getTrip(getSupabase(), tripId, abort.signal);
+      return error === null && 'driver' in data && data.driver?.id === onlyDriver;
+    };
+    void drives()
+      .then(async (yes) => {
+        if (!yes) return;
+        const result = await getTripVehicle(getSupabase(), tripId, abort.signal);
         if (live && result.error === null) setRead({ tripId, car: result.data.car });
       })
       .catch(() => undefined)
@@ -32,7 +48,7 @@ export function TripCar({ tripId, onCard = false }: { tripId: string; onCard?: b
       clearTimeout(timer);
       abort.abort();
     };
-  }, [tripId]);
+  }, [tripId, onlyDriver]);
 
   const car = read?.tripId === tripId ? read.car : null;
   if (car === null) return null;
