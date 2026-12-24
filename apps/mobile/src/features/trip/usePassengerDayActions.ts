@@ -80,7 +80,7 @@ export function usePassengerDayActions(
 
   return {
     busy: submitting || taps.sending,
-    notice: notice ?? taps.notice,
+    notice: taps.refused ?? notice ?? taps.waiting,
     conversationId,
     boarded: () => {
       // the driver came after all

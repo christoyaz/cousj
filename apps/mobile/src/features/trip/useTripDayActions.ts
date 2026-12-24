@@ -78,11 +78,14 @@ export function noticeOf(error: AppError): DayNotice {
   return { kind: 'error', key: text.key, params: text.params };
 }
 
-/** A trip's arrival taps as a screen shows them; the trip is read again once one got through. */
+/**
+ * A trip's arrival taps as a screen shows them; the trip is read again once one got through. A refusal and the
+ * waiting line are apart, because a screen shows the refusal over any other notice and the waiting line under it.
+ */
 export function useArrivalTaps(
   tripId: string,
   onChanged: () => void,
-): Pick<TripTaps, 'sending'> & { notice: DayNotice | null } {
+): Pick<TripTaps, 'sending'> & { refused: DayNotice | null; waiting: DayNotice | null } {
   const taps = useTapQueue(tripId);
   // a refusal shown once does not come back with the screen
   useEffect(() => () => forgetRefusal(tripId), [tripId]);
@@ -91,12 +94,11 @@ export function useArrivalTaps(
     if (taps.delivered > seen.current) onChanged();
     seen.current = taps.delivered;
   }, [taps.delivered, onChanged]);
-  const notice: DayNotice | null = taps.waiting
-    ? { kind: 'error', key: WILL_SEND, params: {} }
-    : taps.refused === null
-      ? null
-      : noticeOf(taps.refused);
-  return { sending: taps.sending, notice };
+  return {
+    sending: taps.sending,
+    refused: taps.refused === null ? null : noticeOf(taps.refused),
+    waiting: taps.waiting ? { kind: 'error', key: WILL_SEND, params: {} } : null,
+  };
 }
 
 /** M38 over the day: open while the driver is asked, `recording` while the grant is on its way, `error` if it failed. */
@@ -384,7 +386,12 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
 
   return {
     busy: submitting || taps.sending,
-    notice: notice ?? taps.notice ?? (live.earlyArrival ? { kind: 'early' } : null) ?? stopped,
+    notice:
+      taps.refused ??
+      notice ??
+      taps.waiting ??
+      (live.earlyArrival ? { kind: 'early' } : null) ??
+      stopped,
     code: (bookingId, digits) => {
       forgetRefusal(tripId);
       withdrawTap(`${tripId}:absent:${bookingId}`);
