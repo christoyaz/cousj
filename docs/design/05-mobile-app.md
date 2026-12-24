@@ -307,6 +307,7 @@ Presentation: **card** = push, **modal** = full-screen modal, **sheet** = `prese
 | `(auth)/refused.tsx` | M04 Sign-in refused | card | Core *Retired Sun 11 Oct 2026 (S0-74): not built; a refused account lands on M02 with the error box.* |
 | `update-required.tsx` | M10 Update required / maintenance | card | Core |
 | `restricted.tsx` | M09 Account suspended or banned | card | Core |
+| `(dev)/gallery.tsx` | — (*added Wed 23 Dec 2026, B05b:* the developer-only component gallery, 07 §11.6; development and e2e builds only, any other build redirects home) | card | Core |
 | `(onboarding)/age.tsx` | M05 Confirm 18+ | card | Core *Retired Sun 11 Oct 2026 (S0-77): not built; the 18+ confirmation is the charter step's button (M06).* |
 | ~~`(onboarding)/faculty.tsx`~~ | ~~M05b Faculty and badge~~: **retired 2 Oct 2026** (no route; the ID stays reserved, §5 M05b) | — | — |
 | `(onboarding)/charter.tsx`, `about-you.tsx` | M06 Community charter, M06b About you (S0-141; ID S0-160) | card | Core |
