@@ -138,7 +138,7 @@ Picture: two real screenshots side by side (results, request sheet), fictitious 
 ## Trust and safety
 
 - Full names only on trips, requests and chats; no member directory; no role shown
-- No phone number asked for or shown: the app has its own chat
+- No phone number field: the app has its own chat
 - "✓ Verified" is earned by a first completed ride, or a first drive with a rider
 - Report, block, and staff moderation with reasons and an audit trail
 - Profile with optional faculty; no photo, car details or ratings yet
@@ -162,7 +162,7 @@ Picture: cropped person card with the mark, and the console's report page: to pr
 - No background-location permission, no background geofence
 - Consent asked before sharing; data export in the app
 - Collect only what is needed: every column is listed with its purpose
-- Chats deleted 30 days after the trip, unless a report or contest is open
+- Chats deleted 30 days after the trip; a reported chat, 30 days after the report closes
 
 <!--
 5:00, 50 s. Notes: Be exact: a driver must accept sharing to offer rides. By design, Android keeps sharing during
@@ -170,7 +170,7 @@ the trip behind a visible notification when the app is not in front, and iOS sto
 exists, the erasure does not. Some other retention rules are not built. The database deletion job has tests; it has not
 been observed on a host.
 Proof: supabase/tests/database/48-live-sessions.test.sql (no coordinate column), tools/checks/native-guard.ts,
-supabase/tests/database/19-publish-trip.test.sql (consent required), 56-live-read-blocks.test.sql (who receives), export_account (supabase/tests/rpc/svc.export_account.test.sql),
+supabase/tests/database/19-publish-trip.test.sql (consent required), 56-live-read-blocks.test.sql (who receives), supabase/tests/database/52-export-account.test.sql (export contents),
 81-retention-chat.test.sql; docs/data-inventory.yaml (checked by security/inventory-check.ts); docs/sd/10-live-location-and-arrival.md. Dumps and logs free of coordinates on a real trip:
 to prove (PT-LIVE-05). Behaviour on a phone: to prove.
 Picture: small diagram: driver phone → private live channel → booked passengers, with "nothing stored".
