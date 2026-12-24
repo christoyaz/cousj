@@ -618,7 +618,10 @@ describe('preflight.sh (01 §5.4.4)', () => {
     ).run('preflight.sh');
     expect(both.out).toContain('preflight: OK (staging');
     expect(both.status).toBe(0);
-    const production = host(productionEnv()).run('preflight.sh');
+    // A host with no database running yet: the production guard (02 §14.6) has nothing to ask.
+    const production = host(productionEnv(), {
+      docker: 'case "$*" in *" ps "*) ;; *) exit 1 ;; esac',
+    }).run('preflight.sh');
     expect(production.out).toContain('preflight: OK (production, profiles core,pooler,edge)');
     expect(production.status).toBe(0);
   });
