@@ -7,8 +7,7 @@ Notes as built:
 
 - None of the five has run on a device or an emulator. Four are tagged `core`, which lengthens the Android run.
 - `auth/first-run` needs published legal texts, which the bare local and CI stack has not, so it is not `core`.
-- Once the selector check is on `main`, `CSH Humanities` needs an entry in its allow list (seed data), and the CSH
-  flow's title assert then names it.
+- The selector check's allow list gains the CSH search's results title (the campus name is data).
 
 ## CHANGELOG
 

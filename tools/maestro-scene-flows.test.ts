@@ -18,7 +18,7 @@ describe.each([
   [
     'find/csh-wednesday',
     'DS-06',
-    ["CAMPUS_CODE: 'CSH'", '.*going to CSH.*', "assertNotVisible: '.*CST Mar Roukoz.*'"],
+    ["CAMPUS_CODE: 'CSH'", '.*going to CSH Humanities.*', "assertNotVisible: '.*CST Mar Roukoz.*'"],
   ],
   ['auth/first-run', 'DS-01', ['yara.rizk', "id: 'charter-adult'", "id: 'home'"]],
   [

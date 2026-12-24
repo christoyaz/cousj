@@ -40,6 +40,7 @@ export const ALLOW: Allow[] = [
     'a campus of the campuses table',
     'CST',
     'CSM Medical Sciences',
+    'going to CSH Humanities',
     'CST Mar Roukoz',
     'Science and Technology',
     'find.campus.CST',

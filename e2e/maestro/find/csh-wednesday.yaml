@@ -58,7 +58,7 @@ tags:
     visible:
       id: 'results.list'
     timeout: 60000
-- assertVisible: '.*going to CSH.*'
+- assertVisible: '.*going to CSH Humanities.*'
 - assertVisible:
     id: 'results.row.0'
 - assertNotVisible: '.*CST Mar Roukoz.*'
