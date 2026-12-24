@@ -30,6 +30,15 @@ const FIRST = ['trips/edit-notifies-free-cancel.yaml', 'trips/late-passenger-can
 /** Chrome keeps Keycloak's session, and Keycloak refuses a second persona in the same browser. */
 export const CLEAR_BROWSER = ['shell', 'pm', 'clear', 'com.android.chrome'];
 
+/** The seeded holidays, from the migration that seeds them (every date written in it). */
+function holidays(): Set<string> {
+  const sql = readFileSync(
+    join(repoRoot, 'supabase/migrations/20261222160000_b23_reference_rows.sql'),
+    'utf8',
+  );
+  return new Set(sql.match(/(?<=')20\d\d-\d\d-\d\d(?=')/g) ?? []);
+}
+
 /** The flows that need another persona than the driver, or a value only the run knows (their headers). */
 export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
@@ -39,8 +48,9 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   if (!weekly && file !== 'find/search-request.yaml') return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
   // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
-  // pin on Karim's way, which is where the pin picker opens. The weekly flow takes the first day of his seeded weekly
-  // trip (Tuesday to Friday, demo-series.json S1) after T1's day.
+  // pin on Karim's way, which is where the pin picker opens. The weekly flow takes a day of his seeded weekly trip
+  // (Tuesday to Friday, demo-series.json S1) after T2's, the next such day after T1: on T1 and T2 the one-off trips
+  // leave the series no trip, and on a seeded holiday it makes none.
   const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
   const then = new Date(`${today}T12:00:00Z`);
   const next = (): void => {
@@ -49,9 +59,17 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   next();
   const skipped = then.getUTCDay() === 1;
   if (skipped) next();
-  if (weekly)
+  if (weekly) {
+    next();
+    if (then.getUTCDay() === 1) next();
+    const closed = holidays();
     do next();
-    while (then.getUTCDay() < 2 || then.getUTCDay() > 5);
+    while (
+      then.getUTCDay() < 2 ||
+      then.getUTCDay() > 5 ||
+      closed.has(then.toISOString().slice(0, 10))
+    );
+  }
   // The app names tomorrow "Tomorrow", and writes a later day as lib/time's formatDate does, with the device's own
   // punctuation, so the comma is optional (Maestro reads a regex).
   const day = new Intl.DateTimeFormat('en-GB', {
