@@ -6,12 +6,13 @@
 # data), so that common/sign-in.yaml clears it before Maya signs in. Without it Maya is refused.
 # The demo seed's contest.window is 3 minutes from the mark: the switch to Maya has to fit in it, or the contest link
 # is gone and the run fails. The reset and Maya's sign-in count against those 3 minutes.
-# State it needs: `pnpm demo:reset --target local`, then at once.
+# State it needs: `pnpm demo:reset --target local --today-in 220`, then at once.
 # Left out: the driver's side of a contest ("driver didn't come") and the moderator's decision.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026. Android only.
 appId: app.cousj.dev
 tags:
   - arrival
+  - scene:DS-10
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml

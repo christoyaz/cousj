@@ -39,6 +39,10 @@ jest.mock('../../profile', () => ({
     retry: jest.fn(),
   }),
 }));
+// The boot gate (about-you-required.test.ts, AboutYouRoute.test.tsx): the member is in the app.
+jest.mock('../../boot', () => ({
+  useBoot: () => ({ state: { kind: 'active', offline: false }, retry: jest.fn() }),
+}));
 jest.mock('../home-queries', () => ({ useHome: () => mockQuery, useHomeBell: () => mockBell }));
 // The campuses' points and the map that draws them (CampusesMap has its own test): a stub that gives a campus's id
 // when one is tapped.
@@ -397,6 +401,18 @@ describe('HomeScreen (M11)', () => {
       expect(mockPush.mock.calls).toEqual([
         [{ pathname: '/trip/[tripId]/day', params: { tripId: TRIP } }],
       ]);
+    });
+
+    it('offline: no T−60 line and no button, they wait for the connection (05 M11 S0-88)', async () => {
+      setConnection({ offline: true });
+      mockQuery = { status: 'ready', readAt: OPEN_AT, home: riding };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.getByTestId('home.nextRide')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+      expect(screen.queryByTestId('home.nextRide.status')).toBeNull();
+      await act(() => setConnection({ offline: false }));
+      expect(screen.getByRole('button', { name: 'Open trip day' })).toBeOnTheScreen();
+      expect(screen.getByTestId('home.nextRide.status')).toBeOnTheScreen();
     });
 
     it('a trip driven: the button sits beside the card, which still opens M26, not inside its button', async () => {

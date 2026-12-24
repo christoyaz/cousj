@@ -26,8 +26,10 @@ Deno.test(
         'channelId',
         'data',
         'priority',
+        'title',
         'to',
       ]);
+      assert.equal(message.title, 'Ride request');
       assert.equal(message.body, 'You have a new ride request');
       // B34: Android files it in the app's requests channel (05 §10.2 step 1).
       assert.equal(message.channelId, 'requests');
@@ -91,6 +93,40 @@ Deno.test('B34: every generic key, at every priority, sends the channel of its k
     assert.equal(message.channelId, pushChannel(key ?? ''), key);
   }
 });
+
+Deno.test(
+  "B34: a trip's row says its day and time in Beirut time, with a title, and nothing else",
+  async () => {
+    const svc = new MemorySvc();
+    const provider = new FakePushProvider();
+    svc.addRecipient('karim', [token('karim')]);
+    svc.addRow('karim', {
+      generic_key: 'push.trip_update',
+      type: 'request.accepted',
+      trip_at: '2026-12-28T05:30:00+00:00',
+      role: 'passenger',
+    });
+    svc.addRow('karim', {
+      generic_key: 'push.message',
+      type: 'message.created',
+      trip_at: '2026-12-28T05:30:00+00:00',
+      role: 'driver',
+    });
+    svc.addRow('karim', { generic_key: 'push.wallet', trip_at: '2026-12-28T05:30:00+00:00' });
+    await dispatch(svc, provider);
+    assert.deepEqual(
+      provider.accepted.map(({ message }) => [message.title, message.body]),
+      [
+        ['Trip update', 'Your Mon 07:30 trip has an update'],
+        ['New message', 'From a passenger, Mon 07:30 trip'],
+        ['Wallet update', 'Wallet update'],
+      ],
+    );
+    // The time and role stay out of the data the app reads: only type, notification id and link.
+    for (const { message } of provider.accepted)
+      assert.deepEqual(Object.keys(message.data).sort(), ['id', 'type', 'url']);
+  },
+);
 
 Deno.test('a row whose key has no catalogue text sends nothing and is dead', async () => {
   const svc = new MemorySvc();

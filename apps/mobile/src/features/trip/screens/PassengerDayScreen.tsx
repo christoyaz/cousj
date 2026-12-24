@@ -275,7 +275,9 @@ export function PassengerDayScreen({
                 >
                   {lateAt !== null ? (
                     <AppIcon name="promise.risk" size="sm" color="warning" />
-                  ) : liveLine.kind === 'ended' || liveLine.kind === 'notShared' ? null : (
+                  ) : liveLine.kind === 'ended' ||
+                    liveLine.kind === 'endedLimit' ||
+                    liveLine.kind === 'notShared' ? null : (
                     <View
                       style={{
                         width: DOT,
@@ -294,14 +296,16 @@ export function PassengerDayScreen({
                     >
                       {liveLine.kind === 'ended'
                         ? t('tripday.live.ended')
-                        : liveLine.kind === 'notShared'
-                          ? t('tripday.live.notShared')
-                          : lateAt !== null
-                            ? t('tripday.live.late', {
-                                campus: trip.campus.code,
-                                time: formatTime(lateAt),
-                              })
-                            : (staleText ?? t('tripday.live'))}
+                        : liveLine.kind === 'endedLimit'
+                          ? t('tripday.live.endedTimeLimit')
+                          : liveLine.kind === 'notShared'
+                            ? t('tripday.live.notShared')
+                            : lateAt !== null
+                              ? t('tripday.live.late', {
+                                  campus: trip.campus.code,
+                                  time: formatTime(lateAt),
+                                })
+                              : (staleText ?? t('tripday.live'))}
                     </AppText>
                     {lateAt === null || staleText === null ? null : (
                       <AppText role="caption">{staleText}</AppText>
