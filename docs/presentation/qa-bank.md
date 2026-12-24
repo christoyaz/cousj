@@ -73,6 +73,8 @@ Not proven: any run against staging or USJ's WAF.
 
 Yes: an audit log that cannot be updated or deleted through normal roles, chained so that an edited row is detected. Opening a reported conversation needs a reason and is logged.
 
+Not proven: every kind of deletion being detected; the open item is in `docs/sd/known-issues.md`.
+
 Proof: `supabase/tests/database/02-audit-log.test.sql`; `supabase/tests/database/81-report-conversation.test.sql`.
 
 ## Privacy and location
@@ -86,7 +88,7 @@ Not proven: USJ's data protection officer has not reviewed it; no approval is re
 
 ### 12. Do you track where people are?
 
-Only the driver, only during a trip, after consent, and only for the booked passengers. The database has no column that can hold a live position. There is no background location.
+Only the driver, only during a trip, after consent, and only for the booked passengers. The live-sharing table has no column for a position. There is no background location.
 
 Proof: `supabase/tests/database/48-live-sessions.test.sql` (no coordinate column; booked passenger reads, others do not); `19-publish-trip.test.sql` (no consent, no publish); `tools/checks/native-guard.test.ts` (background location refused).
 Not proven: the permission prompts and live sharing on a real phone or iPhone.
@@ -100,7 +102,7 @@ Not proven: nothing stops a member from typing a number. The chat is not end-to-
 
 ### 14. Does it respect Lebanon's Law 81?
 
-It is designed against it, with gaps we state: data export works, deletion can be requested but not completed, and the privacy notice and the declaration are not written.
+It is designed against it, with gaps we state: data export works; a deletion request exists on the server only, with no app screen, and nothing erases the account yet; the privacy notice and the declaration are not final.
 
 Proof: `docs/sd/06-personal-data-protection.md` (the article table, 2026); `supabase/tests/database/52-export-account.test.sql`, `80-account-deletion-request.test.sql`.
 Not proven: no legal review.
@@ -122,9 +124,9 @@ Proof: `docs/concept/00-brief-verbatim.md` (23 Sep 2026, fictitious data require
 
 ### 17. What about abuse?
 
-Members can report and block. Staff can warn, suspend or ban, and can remove a reported message.
+Members can report and block. Moderators can warn and suspend, only an administrator can ban, and staff can remove a reported message.
 
-Proof: `supabase/tests/database/39-reports.test.sql`, `40-block.test.sql`, `55-sanctions.test.sql`, `81-report-conversation.test.sql`.
+Proof: `supabase/tests/database/39-reports.test.sql`, `40-block.test.sql`, `55-sanctions.test.sql`, `56-sanctions-suspend.test.sql`, `60-sanction-ban.test.sql`, `81-report-conversation.test.sql`.
 Not proven: moderation by real staff; reporting a single trip or message from the app is not built.
 
 ### 18. How do you know a driver is allowed to drive?
@@ -158,9 +160,9 @@ Not proven: no load test.
 
 ### 22. What does it cost?
 
-The software and libraries are free. Staging runs on a cloud free-trial machine with nothing billed. Production hosting would be USJ's choice and cost. Publishing on iPhone needs an Apple developer team.
+The software and libraries are free. Staging runs on a cloud free-trial machine with nothing billed. Production hosting would be USJ's choice and cost. Publishing on iPhone needs the Apple Developer Program (US$99 a year, or waived for eligible institutions), and Google Play asks US$25 once.
 
-Proof: `docs/adr/0017-staging-host-and-stack.md` (trial credit, $0 billed, ends 28 Feb 2027); `docs/adr/0014-push-notifications.md`; `docs/adr/0003-ios-simulator-lane.md`.
+Proof: `docs/adr/0017-staging-host-and-stack.md` (trial credit, $0 billed, ends 28 Feb 2027); `docs/td/15-dependencies-licences-costs.md` (cost table, draft 2026).
 Not proven: a production cost figure.
 
 ### 23. Is it open source?
@@ -199,7 +201,7 @@ Proof: `docs/AI-USAGE.md` (dated session log).
 
 ### 28. What is not built?
 
-Among others: USJ sign-in, completed account deletion, weekly seat booking, ratings, profile photo and car details, fair pricing and CO2 figures, wallet, emergency screen, and anything proven on iOS. No money moves in this version.
+Among others: USJ sign-in, account deletion (only a server request exists), weekly seat booking, ratings, profile photo and car details, fair pricing and CO2 figures, wallet, emergency screen, and anything proven on iOS. No money moves in this version.
 
 Proof: `docs/td/17-limitations-and-roadmap.md`, `docs/td/11-extras.md` (drafts, 2026); `security/pt-coverage.yaml`.
 
