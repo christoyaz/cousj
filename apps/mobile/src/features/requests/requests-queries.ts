@@ -56,7 +56,7 @@ function outcomeOf(row: RideRequestRow): HistoryItem['outcome'] | null {
 
 /**
  * M13's state from the three boxes. A row whose other member the server hides has no name to show and is left
- * out. A To answer row carries no effect: the detour and the campus arrival come with the insert quote on M29.
+ * out. A To answer row carries no effect here: use-row-effects.ts asks each one's insert quote.
  */
 export function toRequestsState(
   boxes: RideRequestBoxes,
@@ -66,10 +66,12 @@ export function toRequestsState(
   for (const row of boxes.toAnswer) {
     if (row.otherMember !== null) {
       toAnswer.push({
-        kind: 'request',
+        kind: row.kind,
         id: row.id,
         otherMember: member(row.otherMember),
         trip: tripRef(row),
+        tripVersion: `${row.trip.routeVersion}:${row.trip.editSeq}:${row.trip.departureAt}`,
+        ...(row.trip.latestArrivalAt === null ? {} : { promiseAt: row.trip.latestArrivalAt }),
       });
     }
   }
@@ -84,7 +86,7 @@ export function toRequestsState(
   for (const row of boxes.sent) {
     if (row.otherMember !== null) {
       sent.push({
-        kind: 'request',
+        kind: row.kind,
         id: row.id,
         otherMember: member(row.otherMember),
         trip: tripRef(row),

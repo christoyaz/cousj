@@ -36,7 +36,7 @@ function row(over: Partial<RideRequestRow>): RideRequestRow {
 }
 
 describe('toRequestsState', () => {
-  it('maps a request on my trip to a To answer card without an effect (the quote comes on M29)', () => {
+  it('maps a request on my trip to a To answer card without an effect (its quote gives it), with the promise', () => {
     const state = toRequestsState({ toAnswer: [row({})], sent: [], history: [] });
     expect(state).toEqual({
       status: 'ready',
@@ -51,11 +51,35 @@ describe('toRequestsState', () => {
             campus: 'CST Mar Roukoz',
             direction: 'to_campus',
           },
+          tripVersion: `${TRIP.routeVersion}:${TRIP.editSeq}:${TRIP.departureAt}`,
+          promiseAt: TRIP.latestArrivalAt,
         },
       ],
       sent: [],
       history: [],
     });
+  });
+
+  it('maps an invite to me as an invite, its pickup left to M29', () => {
+    const state = toRequestsState({
+      toAnswer: [row({ kind: 'invite', role: 'passenger' })],
+      sent: [],
+      history: [],
+    });
+    expect(state.status === 'ready' && state.toAnswer).toEqual([
+      expect.objectContaining({ kind: 'invite', id: 'r1' }),
+    ]);
+  });
+
+  it('maps an invite I sent to its own Sent card', () => {
+    const state = toRequestsState({
+      toAnswer: [],
+      sent: [row({ id: 'r3', kind: 'invite', role: 'driver' })],
+      history: [],
+    });
+    expect(state.status === 'ready' && state.sent).toEqual([
+      expect.objectContaining({ kind: 'invite', id: 'r3' }),
+    ]);
   });
 
   it('maps a request I sent to a Sent card', () => {
