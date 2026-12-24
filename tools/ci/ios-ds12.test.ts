@@ -115,6 +115,11 @@ describe('the DS-12 runs', () => {
     const flow = (args: string[]): string => (args[3] ?? '').replaceAll('\\', '/');
     expect(flow(calls[0] ?? [])).toBe('flows/a11y/font-scale-2.yaml');
     expect(calls[0]).toContain('LARGE_TEXT=yes');
+    // Maestro 2.11 writes a flow's screenshots in its debug folder: one per flow, under the artifacts.
+    const folders = calls.map((args) => args[args.indexOf('--debug-output') + 1] ?? '');
+    expect(folders.every((folder) => folder.startsWith('out/ios/debug/'))).toBe(true);
+    expect(new Set(folders).size).toBe(calls.length);
+    for (const args of calls) expect(args).toContain('--flatten-debug-output');
     expect(calls[0]).not.toContain('--include-tags');
     expect(simctl).toContain('simctl ui UDID content_size accessibility-large');
     expect(new Set(calls.map((args) => args[args.indexOf('--output') + 1])).size).toBe(
@@ -152,6 +157,13 @@ describe('the iPhone flows', () => {
         new RegExp(`scrollUntilVisible:\\n\\s+element:\\n\\s+id: ["']${id.replaceAll('.', '\\.')}`),
       );
     }
+  });
+
+  it('collect the screenshots only from the debug folders, whose logs may hold the password', () => {
+    const yaml = readFileSync(join(repoRoot, 'codemagic.yaml'), 'utf8');
+    expect(yaml).toContain('- out/ios/debug/**/*.png');
+    expect(yaml).not.toMatch(/- out\/ios\/debug\/\*\*\/\*(?!\.png)/);
+    expect(yaml).not.toContain("- '*.png'");
   });
 
   it('answer "Open in" after the passenger’s link', () => {
