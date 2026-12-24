@@ -37,7 +37,7 @@ function tripQuery(result: RpcResult<DriverTrip | PassengerTrip | RequesterTrip>
   return { status: 'error', error: result.error, retrying: false };
 }
 
-/** The failures that are no answer: the network, the 10 s, a filter, a fault. A refusal of the server is an answer. */
+/** The failures that are no answer: the network, the 10 s, a filter, a fault. A refusal the client reads by its code is an answer (a refused token reads as `unknown`, and the boot gate then follows the sign-out). */
 const NO_ANSWER: ReadonlySet<AppError['code']> = new Set([
   'network',
   'timeout',
