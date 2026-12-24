@@ -592,6 +592,8 @@ In every case the camera's bottom padding is the "Where to?" card's height plus 
 
 ---
 
+*As built Thu 24 Dec 2026 (B14, §4.5 rule 2):* a last known position more than 0.5° from its nearest campus is ignored (rule 3 applies): one frame cannot show both at zoom 9.
+
 ## 5. Live location (core since Thu 8 Oct 2026, S0-58; was extra 2)
 
 ### 5.1 Policy (amended Thu 8 Oct 2026, S0-58)
@@ -1142,5 +1144,3 @@ Only what we cannot decide ourselves; each has the default we build with until a
 - ECB euro reference rates (25 Sep 2026, USD 1.1403): https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml
 
 **Project research used (26 Sep 2026)** — `research/03-stack-architecture.md` §5.3; `research/04-geo-realtime-push.md` §0.2, §1–§4; `research/05-security-privacy.md`; `research/08-payments.md` §5.1; `research/09-live-location-safety.md` §1–§5; `research/11-pricing-data.md` §1–§4 and both verification rounds; `research/12-arrival-detection.md` §0–§5; `PLAN.md` v4 (D67–D76, D87, D89, PAY-3, PRC-1–3, LIV-1–4, ARR-1–5, F16, F23, F24, F34, PX1–PX10); sections 02 and 03 of this design (as read on 27 Sep 2026).
-
-*As built Thu 24 Dec 2026 (B14):* a last known position more than 0.5° from its nearest campus is ignored (rule 3 applies): one frame cannot show both at zoom 9.
