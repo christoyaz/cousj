@@ -35,6 +35,7 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
   const [navApp, setNavAppState] = useState<NavApp | null>(null);
 
   const types = useNotificationPreferences();
+  const refreshTypes = types.refresh;
 
   const readStates = useCallback(() => {
     void ports
@@ -59,13 +60,16 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
         if (live) setNavAppState(saved);
       });
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') readStates();
+      if (state === 'active') {
+        readStates();
+        refreshTypes();
+      }
     });
     return () => {
       live = false;
       subscription.remove();
     };
-  }, [ports, readStates]);
+  }, [ports, readStates, refreshTypes]);
 
   return (
     <SettingsScreen

@@ -3,7 +3,8 @@
 // the route reads and saves.
 import type { NotificationPreferences } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
-import { ScrollView, View } from 'react-native';
+import { useEffect } from 'react';
+import { AccessibilityInfo, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
@@ -42,6 +43,12 @@ export function NotificationPreferencesScreen({
   const { t } = useTranslation();
   const { top } = useSafeAreaInsets();
   const title = t('settings.types.title');
+  const failure = t('settings.types.saveFailed');
+
+  // The line appears under the switches, away from the screen reader's focus, so it is also said.
+  useEffect(() => {
+    if (saveFailed) AccessibilityInfo.announceForAccessibility(failure);
+  }, [saveFailed, failure]);
 
   return (
     <View testID="settings-types" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
@@ -98,12 +105,8 @@ export function NotificationPreferencesScreen({
               {t('settings.types.always')}
             </AppText>
             {saveFailed ? (
-              <AppText
-                role="secondary"
-                accessibilityRole="alert"
-                style={{ color: theme.colors.error }}
-              >
-                {t('settings.types.saveFailed')}
+              <AppText role="secondary" style={{ color: theme.colors.error }}>
+                {failure}
               </AppText>
             ) : null}
           </>

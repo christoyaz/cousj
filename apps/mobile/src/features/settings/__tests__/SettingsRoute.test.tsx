@@ -2,7 +2,7 @@
 // saved navigation app, and re-reads them when the app comes back from the phone's settings. It writes only the
 // app's name (nav-preference), and goes to the legal route and About.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { SettingsRoute } from '../screens/SettingsRoute';
 import type { PhonePorts } from '../phone-ports';
@@ -67,6 +67,38 @@ describe('SettingsRoute (M64)', () => {
     await renderWithI18n(<SettingsRoute ports={ports()} />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Notification types' }));
     expect(mockPush).toHaveBeenCalledWith('/settings/notifications');
+  });
+
+  it('reads the types again when the app comes back, and keeps a row already shown', async () => {
+    const listeners: ((state: AppStateStatus) => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      listeners.push(handler);
+      return { remove: jest.fn() };
+    });
+    const resume = () =>
+      act(async () => {
+        listeners.forEach((listener) => listener('active'));
+        await Promise.resolve();
+      });
+    await renderWithI18n(<SettingsRoute ports={ports()} />);
+    await screen.findByRole('button', { name: 'Location, On' });
+    expect(screen.queryByRole('button', { name: 'Notification types' })).toBeNull();
+    mockRpc.mockResolvedValue({
+      data: {
+        requests: true,
+        trip_changes: true,
+        reminders: true,
+        messages: true,
+        saved_rides: true,
+      },
+      error: null,
+      status: 200,
+    });
+    await resume();
+    expect(screen.getByRole('button', { name: 'Notification types' })).toBeOnTheScreen();
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'offline' }, status: 0 });
+    await resume();
+    expect(screen.getByRole('button', { name: 'Notification types' })).toBeOnTheScreen();
   });
 
   it('reads the phone states and opens the phone settings from a row', async () => {

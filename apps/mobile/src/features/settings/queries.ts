@@ -32,15 +32,31 @@ async function withTimeout(
   }
 }
 
+const read = () => withTimeout((signal) => getNotificationPreferences(getSupabase(), signal));
+
+function same(a: NotificationPreferences, b: NotificationPreferences): boolean {
+  return (
+    a.requests === b.requests &&
+    a.tripChanges === b.tripChanges &&
+    a.reminders === b.reminders &&
+    a.messages === b.messages &&
+    a.savedRides === b.savedRides
+  );
+}
+
 /**
- * The caller's switches, a way to read them again, and one save at a time: the switch moves at once and goes back
- * if the save fails.
+ * The caller's switches, ways to read them again, and one save at a time: the switch moves at once. A save with no
+ * good answer may still have reached the server, so the switches are read again; they go back only if that read
+ * fails too.
  */
 export function useNotificationPreferences(): {
   query: PreferencesQuery;
   saving: boolean;
   saveFailed: boolean;
+  /** Reads again from the start, with the loading state (M65's retry). */
   reload: () => void;
+  /** Reads again quietly: what is shown stays unless the new read succeeds. */
+  refresh: () => void;
   save: (next: NotificationPreferences) => void;
 } {
   const [attempt, setAttempt] = useState(0);
@@ -52,17 +68,21 @@ export function useNotificationPreferences(): {
 
   useEffect(() => {
     let live = true;
-    void withTimeout((signal) => getNotificationPreferences(getSupabase(), signal)).then(
-      (switches) => {
-        if (live) {
-          setQuery(switches === null ? { status: 'error' } : { status: 'ready', switches });
-        }
-      },
-    );
+    void read().then((switches) => {
+      if (!live) return;
+      setQuery((shown) => {
+        if (switches !== null) return { status: 'ready', switches };
+        return shown.status === 'ready' ? shown : { status: 'error' };
+      });
+    });
     return () => {
       live = false;
     };
   }, [attempt]);
+
+  const refresh = useCallback(() => {
+    if (!busy.current) setAttempt((count) => count + 1);
+  }, []);
 
   const reload = useCallback(() => {
     setQuery({ status: 'loading' });
@@ -77,17 +97,19 @@ export function useNotificationPreferences(): {
       setSaving(true);
       setSaveFailed(false);
       setQuery({ status: 'ready', switches: next });
-      void withTimeout((signal) => setNotificationPreferences(getSupabase(), next, signal)).then(
-        (saved) => {
-          busy.current = false;
-          setSaving(false);
-          setSaveFailed(saved === null);
-          setQuery({ status: 'ready', switches: saved ?? before });
-        },
-      );
+      void (async () => {
+        const saved = await withTimeout((signal) =>
+          setNotificationPreferences(getSupabase(), next, signal),
+        );
+        const stored = saved ?? (await read());
+        busy.current = false;
+        setSaving(false);
+        setSaveFailed(saved === null && (stored === null || !same(stored, next)));
+        setQuery({ status: 'ready', switches: stored ?? before });
+      })();
     },
     [query],
   );
 
-  return { query, saving, saveFailed, reload, save };
+  return { query, saving, saveFailed, reload, refresh, save };
 }
