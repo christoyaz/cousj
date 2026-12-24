@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(70);
+select plan(71);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -240,6 +240,12 @@ select is(pg_temp.ids((select pg_temp.after_set('update public.trips set route_s
     '(select c.location::extensions.geometry from public.campuses as c where c.id = campus_id)])::extensions.geography ' ||
     'where id = ''a2800000-0000-4000-8000-000000000001''', 'select pg_temp.q(p_lat => ''33.93'', p_lng => ''35.72'')') )),
   '', 'a stale trip is never found by the old line');
+select is(pg_temp.ids((select pg_temp.after_set('update public.trips set route_line = ' ||
+    'extensions.st_makeline(array[home_pin::extensions.geometry, ' ||
+    'extensions.st_setsrid(extensions.st_makepoint(35.72, 33.93), 4326), ' ||
+    '(select c.location::extensions.geometry from public.campuses as c where c.id = campus_id)])::extensions.geography ' ||
+    'where id = ''a2800000-0000-4000-8000-000000000001''', 'select pg_temp.q(p_lat => ''33.93'', p_lng => ''35.72'')') )),
+  '1', 'a current trip is found by its own line, not the straight one');
 -- The corridor is wide here (3 km): the straight line decides, so a stored line far away changes nothing (V-9).
 select is(pg_temp.ids((select pg_temp.after_set('select pg_temp.set(''match.corridor_radius_m'', ''3000''); ' ||
     'update public.trip_stops set status = ''removed'' where trip_id = ''a2800000-0000-4000-8000-000000000001'' ' ||

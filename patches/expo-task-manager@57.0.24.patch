@@ -1,0 +1,15 @@
+diff --git a/android/src/main/java/expo/modules/taskManager/TaskManagerUtils.java b/android/src/main/java/expo/modules/taskManager/TaskManagerUtils.java
+index 82bc0db7573cec9b00054a30d371b2b90c24badb..696b6d11e7930006a7113c31582f1f2800ab4b1a 100644
+--- a/android/src/main/java/expo/modules/taskManager/TaskManagerUtils.java
++++ b/android/src/main/java/expo/modules/taskManager/TaskManagerUtils.java
+@@ -202,7 +202,9 @@ public class TaskManagerUtils implements TaskManagerUtilsInterface {
+   private JobInfo createJobInfo(int jobId, ComponentName jobService, PersistableBundle extras) {
+     JobInfo.Builder jobBuilder = new JobInfo.Builder(jobId, jobService)
+         .setExtras(extras)
+-        .setPersisted(true)
++        // CoUSJ (08 §16.2): not persisted. A persisted job needs RECEIVE_BOOT_COMPLETED, which the app
++        // blocks on purpose; the live location task is foreground only and never resumes after a restart.
++        .setPersisted(false)
+         .setRequiresDeviceIdle(false);
+ 
+     if (Build.VERSION.SDK_INT < 28) {

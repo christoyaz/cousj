@@ -146,10 +146,11 @@ Functions: 36.
 
 ## Server functions (`svc`)
 
-Functions: 20.
+Functions: 21.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
+| `svc.delete_account` | svc | `42501`: anon | `42501` | unknown_member: `not_found`; deletion_not_requested_a_trip_running_or_an_open_dispute_before_the_tenth_day: `invalid_state`; a_null_member_or_time: `invalid_input` | — |
 | `svc.edit_quote_context` | svc | `42501`: anon | `42501` | trip_missing: `not_found`; trip_not_scheduled: `invalid_state`; departure_missing: `invalid_input` | — |
 | `svc.export_account` | svc | `42501`: anon | `42501` | unknown_export: `not_found`; not_requested_or_asked_before_the_build_window: `invalid_state`; account_deleting: `account_inactive` | — |
 | `svc.export_mark_failed` | svc | `42501`: anon | `42501` | unknown_export: `not_found`; ready_expired_or_failed: `invalid_state`; an_error_that_is_not_a_code: `invalid_input` | — |
