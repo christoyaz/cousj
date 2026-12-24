@@ -512,6 +512,8 @@ end loop;
 
 *As built Thu 24 Dec 2026 (B37 part 3c; decisions log):* the retention and the export of the standing seats. `private.job_retention_standing_seats(p_now)` (a block of `job_privacy_retention`, 02 §10.1) nulls an ended seat's `pickup_point` 720 hours after `ended_at` and deletes the row 12 Beirut calendar months after it; `job_pseudonymise_history` sets `bookings.series_booking_id` null with the member ids. `export_data` has a `standing_seats` key: the passenger's own seats with their pickup label and point; the driver's seats without passenger or pickup, and not a seat a block hides from them. Suspension, ban and lift hooks wait for the ban thread's functions (`suspend_effects`, `admin_apply_sanction`, `admin_lift_sanction`).
 
+*As built Thu 24 Dec 2026 (B37 part 8d-1; decisions log):* `accept_ride_request` writes SB-1 through `private.create_series_booking(booking, request)` in the booking's own transaction, after taking the series row `FOR NO KEY UPDATE` first (§1.8 level 2): the weekday is the occurrence's Beirut date's, the pickup pin and label the request's, `pickup_offset_s` the booking's (the accepted quote's), `created_from_request_id` the request; the seat's `series_booking_id` points to it. A weekly request whose series is no longer `active`, whose trip left it (`detached`), whose weekday the series does not run, or whose occurrence moved to another weekday than asked (`ride_requests.weekly_weekday`, the student's yes of 24 Dec 2026), is refused at the accept with `invalid_state` (`field` `series`), the request staying pending, never an occurrence-only seat; a second live standing seat of the passenger on that weekday is `booking_conflict`. Asking for a weekly seat is part 8d-2; the other already-materialised occurrences of the weekday and the renewal are part 8e.
+
 **Renewal step** (`private.renew_series_bookings(trip, p_now)`, inside the materialisation transaction, DL-8), for each `active` standing booking of the series whose weekday matches:
 1. Take the passenger's advisory lock (§1.8 level 4).
 2. Skip this week, with an in-app notice to both sides, when: the passenger is not an active member (a suspension pauses the standing booking instead); a block separates them; the passenger already has an overlapping active booking or trip; no seat is free.
@@ -1161,7 +1163,7 @@ if private.wallet_on() and v_price > 0 then
 end if;                                                              -- a 23514 here (race) re-raises as insufficient_funds
 update public.ride_requests set status = 'accepted', booking_id = v_booking, decided_at = now() where id = v_req.id;
 perform private.withdraw_siblings(v_pax, v_trip, v_req.id);           -- RQ-4 + PR-2
-if v_req.scope = 'weekly' then perform private.create_series_booking(v_booking, v_quote); end if;   -- SB-1
+if v_req.scope = 'weekly' then perform private.create_series_booking(v_booking, v_req.id); end if;   -- SB-1
 perform private.emit(case v_kind when 'request' then 'request.accepted' else 'invite.accepted' end, v_other, …);
 perform private.audit(v_uid, 'booking.create', 'bookings', v_booking, …);
 return private.idem_finish(v_uid, p_client_request_id,

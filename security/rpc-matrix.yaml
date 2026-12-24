@@ -2436,6 +2436,7 @@ private:
     - private.end_standing_seat(uuid, text, timestamp with time zone, boolean)
     - private.trip_series_standing_seats() # B37 part 3a, 03 SB-2..SB-4: the trigger that moves the standing seats with their series
     - private.tell_seat_ended(uuid, uuid)
+    - private.create_series_booking(uuid, uuid) # B37 part 2, 03 SB-1: the standing seat an accepted weekly request makes
     - private.job_retention_standing_seats(timestamp with time zone) # B37 part 3c: the standing seat's pickup and row retention
     # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
     - private.delete_member_seats()
