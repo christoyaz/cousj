@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(23);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -105,6 +105,7 @@ create temp table p8 as select pg_temp.trip('U-PIN', pg_temp.at(3, '08:00')) as 
 create temp table s8 as select pg_temp.seat('U-DRV', (select id from p8)) as id;
 select is(pg_temp.out(pg_temp.pub()), 'booking_conflict ' || (select id from p8)::text,
   'a seat it holds on U-PIN''s 08:00 trip meets [07:00, 08:22): booking_conflict, naming that trip');
+select is(pg_temp.pub() #>> '{detail,clash}', 'seat', 'and saying it is a seat, not a drive');
 select is((select (r #>> '{detail,departure_at}')::timestamptz = pg_temp.at(3, '08:00') from (select pg_temp.pub() as r) as x),
   true, 'and its departure');
 update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now() where id = (select id from s8);

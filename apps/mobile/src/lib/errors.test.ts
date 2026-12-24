@@ -23,6 +23,18 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
     expect(errorText({ code }, REF)).toEqual({ key, params: {} });
   });
 
+  it('says when the other drive is, only for a clash with a drive (05 §4.4)', () => {
+    const departure_at = '2027-01-04T06:00:00+00:00';
+    expect(
+      errorText({ code: 'booking_conflict', params: { clash: 'drive', departure_at } }, REF),
+    ).toEqual({ key: 'errors.booking_conflict.drive', params: { time: '08:00' } });
+    for (const params of [{ clash: 'seat', departure_at }, { clash: 'drive' }, { departure_at }]) {
+      expect(errorText({ code: 'booking_conflict', params }, REF).key).toBe(
+        'errors.booking_conflict',
+      );
+    }
+  });
+
   it('says the pending-request cap in its own words, not "try again in a minute" (05 §4.4)', () => {
     const params = { limit: 'request.max_pending_per_passenger', max: 5 };
     expect(errorText({ code: 'rate_limited', params }, REF)).toEqual({
@@ -121,6 +133,13 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
       errorText({ code: 'invalid_state', params: { reason: 'read_only' } }, REF).key,
       errorText(
         { code: 'rate_limited', params: { limit: 'request.max_pending_per_passenger' } },
+        REF,
+      ).key,
+      errorText(
+        {
+          code: 'booking_conflict',
+          params: { clash: 'drive', departure_at: '2027-01-04T06:00:00Z' },
+        },
         REF,
       ).key,
     ]);
@@ -305,6 +324,7 @@ describe('the sentences of the design (05 §4.4, S0-73, S0-76; docs/design/copy/
       'You have too many open requests. Withdraw one first.',
     ],
     ['errors.invalid_state.read_only', 'This chat is read-only now.'],
+    ['errors.booking_conflict.drive', 'You already drive at {{time}} that day.'],
   ])('%s reads as designed', (key, sentence) => {
     expect(catalogue[key]).toBe(sentence);
   });
