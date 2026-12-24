@@ -56,7 +56,7 @@ Khoury (OQ-DS-7). The live run has no extra: the extras are shown in a video (§
 | 3:50 | DS-08 A report, and the console decides | 50               |
 | 4:40 | end                                     | 280 (20 s slack) |
 
-DS-07's trip is placed for this timing (§8.1 (3)). If a rehearsal (B112) runs over, DS-06 becomes a 25-second
+DS-07's trip is placed by the reset (§8.1 (3)). If a rehearsal (B112) runs over, DS-06 becomes a 25-second
 clip first.
 
 **In the pitch:** the DS-01 clip (20 s) and the SEC and DEP clips (§6).
@@ -265,18 +265,19 @@ then screenshots.
 - **Sees:** Maya's Home card: the trip, "Ride hasn't started yet", **Open trip day** (S0-86). Karim: Home card →
   Open trip day → **Start trip** → **Navigate**: the first time the sheet "Navigate with" (Google Maps, Waze,
   Other app; "We'll remember it."), then it opens directly (S0-114). Karim's peek (S0-113): "Next stop · …",
-  "1 Maya Khoury", "Kaslik exit", **I'm here**, and "Absent · …" greyed until 1 min after the pickup (the demo
-  profile; 5 min otherwise). No sharing badge on the map: the phone's own notification says the location is
+  "1 Maya Khoury", "Kaslik exit", **I'm here**, and "Absent · …", already open since the trip left (greyed until
+  1 min after the pickup in the demo profile; 5 min otherwise). No sharing badge on the map: the phone's own notification says the location is
   shared (S0-113b). Maya: "On the way · live" with the small red dot, Karim's car moving on the map,
-  and the promise under "Arrives by". The car reaches CST: Karim taps **Arrived**; this soon after departure the app
-  first warns "This is earlier than the trip could arrive. Confirm to record it anyway." and Karim taps the
-  warning to confirm (03 §3.9; the campus geofence alone is refused this early) → the wrap-up sheet on both phones:
+  and the promise under "Arrives by" (or "Running late · at CST about …", since the trip left before the scene;
+  §8.1 (3)). The car reaches CST: Karim taps **Arrived**; within about 12 minutes of the
+  departure the app first warns "This is earlier than the trip could arrive. Confirm to record it anyway." and Karim
+  taps the warning to confirm (03 §3.9; the campus geofence alone is refused that early); later there is no warning → the wrap-up sheet on both phones:
   "Arrived at CST …", "On time" (S0-116); sharing ends. With X4: "Rate Karim Haddad" (05 M40; the board's "Rate
   Karim", §10 #19). With X5: the Emergency button at the top end of the map, in the back button's shape (48 dp,
   white with its shadow on Android, no edge) with the red icon only (S0-113b).
 - **Taps:** Maya: Home → Open trip day. Karim: Home → Open trip day → Start trip → Navigate → Google Maps → back →
-  I'm here → types Maya's 4-digit pickup code, which her trip day shows (boarded by code) → Arrived → the warning, to
-  confirm → close the sheet. Maya: shows her code → close the sheet.
+  I'm here → types Maya's 4-digit pickup code, which her trip day shows (boarded by code) → Arrived → the warning, if
+  it shows, to confirm → close the sheet. Maya: shows her code → close the sheet.
 - **Proves:** location is shared only after the driver's explicit consent, only with the booked passengers, only
   from Start trip to arrival, with a foreground service and no background-location permission, never stored
   (S0-58, 08 L-2); the promise is checked at the campus; turn-by-turn stays in the member's own map app.
@@ -590,7 +591,7 @@ recommended option and is recorded for the Step 0 log (§9 OQ-DS-9); the 02 text
 3. **Karim's trip today**, for DS-07: one of the 16 one-off upcoming trips, Kaslik exit → CST Mar Roukoz,
    departing at reset + 3 min 40 s, promise departure + 40 min
    (the top of 02 §14.4's 20–40 min, so the estimate with traffic, at most 37 min at the 1.80 factor of 04 §3.4,
-   never shows "Running late"), 3 seats, with Maya Khoury's confirmed booking (one of the 18 upcoming confirmed),
+   never shows "Running late" on a trip started at its departure; DS-07 starts it 10 to 15 minutes after, so it can), 3 seats, with Maya Khoury's confirmed booking (one of the 18 upcoming confirmed),
    pickup Kaslik exit. The reset runs 10 to 15 minutes before the demo (`docs/runbooks/demo-reset.md`), so the trip has left by DS-07:
    Start trip is still offered on it (PR 756), and the arrival comes after the departure. The runbook says what Karim
    confirms if the arrival comes very early.
