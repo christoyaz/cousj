@@ -180,6 +180,57 @@ describe('runSearchSteps', () => {
     expect(out.steps[1]?.stopped).toBe(true);
   });
 
+  it('keeps the count over the whole run: one wrong answer in step 1 only still stops the run after step 2 (round 2)', async () => {
+    // Member 3 fails once, in step 1. 1 of 5 goes on (under 10 answers); 1 of 15 after step 2 is over 1 %: stops.
+    // A rule that looked at one step alone would see 0 of 10 in step 2 and go on to step 3.
+    let first = true;
+    const { fetcher } = fakeFetcher((url, auth) => {
+      if (url.includes('/campuses')) return okAnswer(url);
+      if (auth === `Bearer ${jwt(3)}` && first) {
+        first = false;
+        return { status: 504, body: { code: 'PT504' } };
+      }
+      return okAnswer(url);
+    });
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps.map((s) => s.n)).toEqual([5, 10]);
+    expect(out.steps[1]?.stopped).toBe(true);
+  });
+
+  it('does not take a 200 without a results list as a good answer (round 2)', async () => {
+    const { fetcher } = fakeFetcher((url) =>
+      url.includes('/campuses') ? okAnswer(url) : { status: 200, body: { error: 'boom' } },
+    );
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps[0]?.by).toEqual({ '200:no_results': 5 });
+    expect(out.steps[0]?.stopped).toBe(true);
+  });
+
+  it('prints a server code only when it is a short plain word, never a text the server chose (round 2)', async () => {
+    const { fetcher } = fakeFetcher((url) =>
+      url.includes('/campuses')
+        ? okAnswer(url)
+        : { status: 500, body: { code: 'text the server chose, with Bearer abc' } },
+    );
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps[0]?.by).toEqual({ '500:other': 5 });
+  });
+
   it('stops after step 1 when every answer failed', async () => {
     const { fetcher } = fakeFetcher((url) =>
       url.includes('/campuses') ? okAnswer(url) : { status: 500, body: { message: 'internal' } },
@@ -277,6 +328,30 @@ describe('cli: what a person sees and the exit code (review M3)', () => {
       url.includes('/campuses') ? okAnswer(url) : { status: 500, body: {} },
     );
     expect((await run(bad.fetcher)).code).toBe(1);
+  });
+
+  it('exits 1 when the run halts on a quiet window although no step was wrong (round 2)', async () => {
+    const times = ['23:40:00', '23:40:00', '23:40:00', '00:00:01'];
+    let i = 0;
+    const { fetcher } = fakeFetcher(okAnswer);
+    const out: string[] = [];
+    const code = await cli(args, env, {
+      fetcher,
+      sleep: noSleep,
+      readFile: file(rows),
+      now: () => new Date(`2026-12-24T${times[Math.min(i++, 3)] ?? '00:00:01'}Z`),
+      out: (t) => out.push(t),
+      err: () => undefined,
+    });
+    expect(out.join('\n')).toMatch(/not started: no run against staging now/);
+    expect(code).toBe(1);
+  });
+
+  it('says why when the token file is inside the repository, not just that it failed (round 2)', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const r = await run(fetcher, ['--api', API, '--tokens', 'tools/load/x.json']);
+    expect(r.code).toBe(1);
+    expect(r.err).toMatch(/search-steps: the token file must be outside the repository/);
   });
 
   it('prints only fixed text for an error it did not raise itself, never its message', async () => {

@@ -5,7 +5,7 @@
 // It refuses everything but our staging API (compared whole), a quiet hour (the runner's backup and nightly windows),
 // a token file inside the repository, fewer than 20 members and any member who is not an invented demo persona
 // (staff personas never are). One search per member per step, to the search-trips function as the app does; no
-// redirect is followed; the run stops after a step with more than 1 % of 10 or more answers not a 200. It prints times
+// redirect is followed; the run stops when, over the whole run so far (from 10 answers), more than 1 % were not a good 200 with a results list, or when a whole step failed. It prints times
 // and counts only, never a token, a key or a member's name. Whoever starts it reads the deploy workflow first and has
 // told Christo the start time (docs/runbooks/load-test.md).
 import { readFileSync } from 'node:fs';
@@ -95,7 +95,13 @@ export function planSearchSteps(
     throw new RunRefused(
       `the run would reach a window where staging must be left alone: ${reaching}`,
     );
-  const path = assertOutsideRepository(options.tokens, 'the token file');
+  let path: string;
+  try {
+    path = assertOutsideRepository(options.tokens, 'the token file');
+  } catch (error) {
+    // paths.ts words these refusals itself and puts no path or text of the file in them.
+    throw new RunRefused(error instanceof Error ? error.message : 'the token file path is refused');
+  }
   let rows: unknown;
   try {
     rows = JSON.parse(readFile(path));
@@ -211,20 +217,17 @@ export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<R
             headers: headers(member.token),
             body,
           });
-          let parsed: { mode?: string; code?: string } | null;
+          let parsed: { mode?: string; code?: string; results?: unknown } | null;
           try {
-            parsed = (await response.json()) as { mode?: string; code?: string };
+            parsed = (await response.json()) as { mode?: string; code?: string; results?: unknown };
           } catch {
             parsed = null;
           }
-          const good = response.status === 200 && parsed !== null;
+          const good = response.status === 200 && parsed !== null && Array.isArray(parsed.results);
           return {
             ms: Math.round(performance.now() - t0),
             good,
-            key: `${String(response.status)}:${parsed === null ? 'unreadable' : (parsed.mode ?? parsed.code ?? '')}`.replace(
-              /:$/,
-              '',
-            ),
+            key: keyOf(response.status, parsed),
           };
         } catch (error) {
           return {
@@ -279,6 +282,22 @@ export interface CliDeps extends Omit<Deps, 'log'> {
   readFile?: (path: string) => string;
   out: (text: string) => void;
   err: (text: string) => void;
+}
+
+/** The line a counted answer goes under: the status and a short plain word of ours or the server's, never a text it chose. */
+function keyOf(
+  status: number,
+  parsed: { mode?: unknown; code?: unknown; results?: unknown } | null,
+): string {
+  if (parsed === null) return `${String(status)}:unreadable`;
+  const word = parsed.mode ?? parsed.code;
+  if (typeof word === 'string' && /^[A-Za-z0-9_]{1,24}$/.test(word)) {
+    return Array.isArray(parsed.results) || status !== 200
+      ? `${String(status)}:${word}`
+      : `${String(status)}:no_results`;
+  }
+  if (word !== undefined) return `${String(status)}:other`;
+  return status === 200 && !Array.isArray(parsed.results) ? '200:no_results' : String(status);
 }
 
 /** What a person sees and the exit code. Only this tool's own refusals print their text; anything else prints a fixed line. */
