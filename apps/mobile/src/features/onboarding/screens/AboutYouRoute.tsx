@@ -16,6 +16,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ErrorState, Skeleton } from '../../../ui';
 import { useActiveCampuses } from '../../campuses';
+import { OfflineNotice } from '../../connection';
 import { useFaculties, useMyProfile, useSaveMyProfile, type MyProfile } from '../../profile';
 import { AboutYouScreen, type ChoiceGroup } from './AboutYouScreen';
 
@@ -34,7 +35,6 @@ function AboutYouForm({ profile }: { profile: MyProfile }) {
   const [campus, setCampus] = useState<string | undefined>(undefined);
   const [hidden, setHidden] = useState(false);
   const facultyCode = faculty ?? profile.faculty?.code ?? null;
-  const campusId = campus ?? profile.homeCampusId;
 
   const group = (
     read:
@@ -62,6 +62,12 @@ function AboutYouForm({ profile }: { profile: MyProfile }) {
 
   const fq = faculties.query;
   const cq = campuses.query;
+  // A home campus that has closed is not in the list, so none is chosen: the member picks an open one (S0-141).
+  const wantedCampus = campus ?? profile.homeCampusId;
+  const campusId =
+    cq.status === 'ready' && !cq.campuses.some(({ id }) => id === wantedCampus)
+      ? null
+      : wantedCampus;
   // A faculty the member holds that the list no longer shows (it closed; 02 §6.1.1 lets them keep it) is
   // listed so it stays checked.
   const keptFaculty =
@@ -157,6 +163,7 @@ export function AboutYouRoute() {
           paddingBottom: bottom + theme.space['4'],
         }}
       >
+        <OfflineNotice loaded={false} />
         <ErrorState
           text={t(message.key, message.params)}
           onRetry={() => profile.retry()}
@@ -175,6 +182,7 @@ export function AboutYouRoute() {
         paddingBottom: bottom + theme.space['4'],
       }}
     >
+      <OfflineNotice loaded={false} />
       <Skeleton screen={t('onboarding.aboutYou.title')} rows={3} testID="about-you-skeleton" />
     </View>
   );
