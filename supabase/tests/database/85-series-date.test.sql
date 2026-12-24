@@ -5,25 +5,27 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(7);
+select plan(8);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
 language sql stable as $$ select p.user_id from tests.personas as p where p.code = p_code $$;
 
--- The fixture series S1 (U-DRV, Monday to Friday) as the job makes it today, holidays included so that any run day
--- has occurrences, and its latest made date.
-update public.trip_series set skip_holidays = false where id = 'a2900000-0000-4000-8000-000000000001';
+-- Days counted from today in Beirut, so the test reads the same on any run day and hour.
+create function pg_temp.day(p_ahead integer) returns date
+language sql stable as $$ select (now() at time zone 'Asia/Beirut')::date + p_ahead $$;
+-- The fixture series S1 (U-DRV) on every weekday but that of today + 4, holidays included, as the job makes it
+-- today. The one-off trips T1 and T2 take today + 1 and + 2, so today + 4 holds no trip of U-DRV, and S1 has
+-- occurrences on today + 3 and + 5, both inside the publish horizon at any hour.
+update public.trip_series set skip_holidays = false,
+    weekdays = array_remove('{1,2,3,4,5,6,7}'::smallint[], extract(isodow from pg_temp.day(4))::smallint)
+  where id = 'a2900000-0000-4000-8000-000000000001';
 select private.job_materialise_series(now());
 create temp table occ on commit drop as
   select t.id, t.occurrence_date as day, t.departure_at from public.trips as t
-  where t.series_id = 'a2900000-0000-4000-8000-000000000001' order by t.occurrence_date desc limit 2;
--- A date inside the publish horizon on which U-DRV has no trip at all (the weekend holds at least one).
-create temp table free on commit drop as
-  select d::date as day from generate_series((now() at time zone 'Asia/Beirut')::date + 1,
-    (now() at time zone 'Asia/Beirut')::date + 6, interval '1 day') as d
-  where not exists (select 1 from public.trips as t where t.driver_id = pg_temp.uid('U-DRV')
-    and t.occurrence_date = d::date) limit 1;
+  where t.series_id = 'a2900000-0000-4000-8000-000000000001'
+    and t.occurrence_date in (pg_temp.day(3), pg_temp.day(5));
+create temp table free on commit drop as select pg_temp.day(4) as day;
 
 -- Stores the edit quote for p_trip with every stop moved by p_shift, then saves the new departure with it, as the
 -- driver; the outcome as "ok" or "message field rule".
@@ -76,6 +78,9 @@ $$;
 create temp table before on commit drop as
   select count(*)::int as n from public.trips as t where t.series_id = 'a2900000-0000-4000-8000-000000000001';
 
+select is((select count(*)::int from occ) || ' ' || (select count(*)::int from public.trips as t
+    where t.driver_id = pg_temp.uid('U-DRV') and t.occurrence_date = (select day from free)), '2 0',
+  'two occurrences and a free date to move to');
 select is(pg_temp.to_day((select id from occ order by day desc limit 1), (select day from free)),
   'invalid_input departure_at series_date', 'an occurrence does not leave its date');
 select private.job_materialise_series(now());

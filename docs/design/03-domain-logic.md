@@ -552,7 +552,7 @@ Each stop has `seq`, `kind`, `booking_id`, `point`, `label`, `planned_eta_at`, `
 
 | Field | `scheduled` | `boarding` | Later | Needs an edit quote |
 |---|---|---|---|---|
-| `departure_at` | ✅ (lead ≥ 15 min, horizon, local window) | ❌ | ❌ | ✅ |
+| `departure_at` | ✅ (lead ≥ 15 min, horizon, local window; a series occurrence: same date) | ❌ | ❌ | ✅ |
 | `latest_arrival_at` (to campus) | ✅ (≥ departure + free-flow duration, ≤ departure + 3 h) | ❌ (protects the late rule) | ❌ | ✅ |
 | The driver's pin (origin or destination) | ✅ | ❌ | ❌ | ✅ |
 | `seats_total` | ✅ (≥ active bookings, 1–4) | increase only | ❌ | — |
