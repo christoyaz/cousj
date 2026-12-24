@@ -29,6 +29,8 @@ erDiagram
     timestamptz until "nullable"
     uuid[] report_ids
     text kind
+    uuid[] decided_report_ids
+    uuid underlying_action_id "nullable"
   }
   private_home_points {
     uuid user_id PK, FK
@@ -360,6 +362,7 @@ erDiagram
     text user_message "nullable"
     uuid client_request_id "nullable"
     timestamptz created_at
+    text reason_code "nullable"
   }
   public_notifications {
     uuid id PK

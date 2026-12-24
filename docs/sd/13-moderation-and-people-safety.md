@@ -16,7 +16,7 @@ This chapter covers what a member can do about another member, what staff can do
 | Ratings (X4)                                         | **Not built**                                                                                                                                                                                               |
 | Urgence screen (X5)                                  | **Not built**; `features.urgence` is off                                                                                                                                                                    |
 | Escalation to USJ's harassment procedure             | **Not built** and not written; an in-console "escalate" only moves a report to administrators                                                                                                               |
-| Retention of reports, sanctions and chats            | Chats: built (30 days after the trip unless held). Reports and sanctions: **not built** (B43)                                                                                                               |
+| Retention of reports, sanctions and chats            | Chats: built (30 days after the trip unless held). Closed reports and ended sanctions: built, 12 months (B43)                                                                                               |
 
 None of this has a device or staging run recorded here; the proofs are database, component and console tests.
 

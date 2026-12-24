@@ -39,6 +39,8 @@ import { keepWaiting, takeWaiting, waitingEpoch, watchAccount } from './waiting-
 
 export const CONVERSATION_READ_TIMEOUT_MS = 10_000;
 export const RECONNECTING_AFTER_MS = 5_000;
+/** How long a read of newer messages that got no answer waits before it is made again. */
+export const REREAD_AFTER_MS = 10_000;
 /** How long a send without network waits before it goes again, when nothing brought the network back first. */
 export const QUEUED_RETRY_MS = 10_000;
 const FIRST_PAGE = 30;
@@ -93,6 +95,10 @@ interface Session {
   /** A message.created came before the first read was in. */
   missed: boolean;
   lost: boolean;
+  /** The topic has been joined once: the first join reads what was stored before it (nothing replays it). */
+  joinedOnce: boolean;
+  /** A read of newer messages got no answer: it is read again after a pause, until one answers. */
+  rereadTimer: ReturnType<typeof setTimeout> | null;
   fetching: boolean;
   again: boolean;
   /**
@@ -156,6 +162,8 @@ function withSend(thread: Thread, clientMsgId: string, change: Partial<PendingSe
 
 /** Not a refusal: no network or no answer in time, which the failed bubble and its Retry already say. */
 const NO_ANSWER = new Set<string>(['network', 'timeout']);
+/** A read behind the screen is made again also when a filter or an unreadable answer stood in the way. */
+const READ_AGAIN = new Set<string>([...NO_ANSWER, 'edge_blocked', 'unknown']);
 
 export function useConversation(
   conversationId: string,
@@ -259,10 +267,22 @@ export function useConversation(
             const result = await timed(session, (signal) =>
               listMessages(getSupabase(), session.id, query, signal),
             );
-            if (result.error !== null) break;
+            if (result.error !== null) {
+              // The event that asked for this read is not replayed: a read that got no answer is made again, so the
+              // message is not left unseen until the next one arrives (one timer, no polling while reads answer).
+              if (READ_AGAIN.has(result.error.code) && session.rereadTimer === null) {
+                session.rereadTimer = setTimeout(() => {
+                  session.rereadTimer = null;
+                  if (session.alive) void readNewer(session);
+                }, REREAD_AFTER_MS);
+              }
+              break;
+            }
             session.cursor =
               Math.max(session.cursor ?? 0, ...result.data.messages.map((m) => m.id)) || undefined;
             update(session, (thread) => merged(thread, result.data));
+            if (session.rereadTimer !== null) clearTimeout(session.rereadTimer);
+            session.rereadTimer = null;
             // A read that came back: the network is there, so the waiting sends go.
             if (anyWaiting(session)) void pump(session);
             more = after !== undefined && result.data.hasMore;
@@ -283,6 +303,8 @@ export function useConversation(
       thread: null,
       missed: false,
       lost: false,
+      joinedOnce: false,
+      rereadTimer: null,
       fetching: false,
       again: false,
       cursor: undefined,
@@ -308,7 +330,13 @@ export function useConversation(
         }
         setJoinedTo(conversationId);
         setSlowFor(null);
-        if (session.lost && session.thread !== null) void readNewer(session);
+        // A message stored before the topic first joined is never announced to it: the first join reads once, as a
+        // rejoin does.
+        const first = !session.joinedOnce;
+        session.joinedOnce = true;
+        if (session.thread === null) {
+          if (first) session.missed = true;
+        } else if (session.lost || first) void readNewer(session);
         if (anyWaiting(session)) void pump(session);
       },
     });
@@ -347,6 +375,7 @@ export function useConversation(
       session.alive = false;
       keepWaiting(session.id, session.thread?.pending ?? [], epoch);
       if (session.retryTimer !== null) clearTimeout(session.retryTimer);
+      if (session.rereadTimer !== null) clearTimeout(session.rereadTimer);
       topic?.unsubscribe();
       for (const controller of session.controllers) controller.abort();
     };

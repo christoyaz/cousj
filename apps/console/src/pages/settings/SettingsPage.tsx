@@ -2,15 +2,19 @@
 // other keys outside the rules groups. Admin only: a moderator is told so and nothing is read.
 import { useTranslation } from 'react-i18next';
 import { RULES_GROUPS } from './groups';
+import { ReferenceData } from './ReferenceData';
 import { SettingsView } from './SettingsView';
 
 export function SettingsPage() {
   const { t } = useTranslation();
   return (
-    <SettingsView
-      title={t('console.settings.title')}
-      includes={(group) => !RULES_GROUPS.includes(group)}
-      adminOnly
-    />
+    <div className="grid gap-10">
+      <SettingsView
+        title={t('console.settings.title')}
+        includes={(group) => !RULES_GROUPS.includes(group)}
+        adminOnly
+      />
+      <ReferenceData />
+    </div>
   );
 }
