@@ -48,10 +48,19 @@ export function MemberPanel({
         {member.error instanceof ReadFailure && member.error.code === 'not_found' ? (
           <p role="alert">{t('console.sanctions.member.notFound')}</p>
         ) : (
-          <ErrorMessage
-            code={member.error instanceof ReadFailure ? member.error.code : 'unknown'}
-            reference={reference}
-          />
+          <>
+            <ErrorMessage
+              code={member.error instanceof ReadFailure ? member.error.code : 'unknown'}
+              reference={reference}
+            />
+            <Button
+              variant="outline"
+              onClick={() => void member.refetch()}
+              disabled={member.isFetching}
+            >
+              {t('console.table.retry')}
+            </Button>
+          </>
         )}
         <Button variant="outline" onClick={onChange}>
           {t('console.sanctions.member.change')}

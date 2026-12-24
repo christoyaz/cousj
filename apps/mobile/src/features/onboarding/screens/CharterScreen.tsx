@@ -109,7 +109,10 @@ export function CharterScreen({
         </ScrollView>
       </View>
       {/* The padding holds the rows' hitSlop: Android gives a view no touch outside its parent. */}
-      <View testID="charter-ticks" style={{ paddingVertical: theme.space['2'] }}>
+      <View
+        testID="charter-ticks"
+        style={{ paddingVertical: theme.space['2'], gap: theme.space['3'] }}
+      >
         <AttestationItem
           dense
           label={t('onboarding.charter.acceptTerms')}

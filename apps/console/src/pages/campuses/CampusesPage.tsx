@@ -28,9 +28,7 @@ export function CampusesPage() {
 
   let body;
   if (query.data === undefined && query.isError) {
-    const code =
-      'code' in query.error && typeof query.error.code === 'string' ? query.error.code : 'unknown';
-    body = <ErrorMessage code={code} reference={reference} />;
+    body = <ErrorMessage code={errorCode(query.error)} reference={reference} />;
   } else if (query.data === undefined) {
     body = <p role="status">{t('console.campuses.loading')}</p>;
   } else if (query.data.length === 0) {
@@ -46,10 +44,17 @@ export function CampusesPage() {
           {t('console.campuses.add')}
         </Link>
       ) : null}
+      {/* A failed re-read is said above the list already read (07 §5.11). */}
+      {query.isError && query.data !== undefined ? (
+        <ErrorMessage code={errorCode(query.error)} reference={reference} />
+      ) : null}
       {body}
     </div>
   );
 }
+
+const errorCode = (error: Error): string =>
+  'code' in error && typeof error.code === 'string' ? error.code : 'unknown';
 
 function CampusTable({ campuses }: { campuses: CampusRow[] }) {
   const { t } = useTranslation();

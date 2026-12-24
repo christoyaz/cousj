@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { takeLostFocus } from '../../components/focus';
 import type { ReasonResult } from '../../components/ReasonDialog';
@@ -121,7 +122,7 @@ export function SettingsView({
           </p>
         ) : null}
         {conflict === null ? null : (
-          <p role="alert" tabIndex={-1} ref={takeLostFocus}>
+          <p role="alert" tabIndex={-1} ref={takeLostFocus} className="wrap-anywhere">
             {t('console.settings.conflict', {
               key: typeof conflict.params['key'] === 'string' ? conflict.params['key'] : '',
             })}
@@ -132,7 +133,7 @@ export function SettingsView({
           rows={rows}
           canEdit={staff?.admin === true}
           pending={save.isPending}
-          failure={refused === null ? null : <ErrorMessage code={refused} reference={reference} />}
+          failure={refused === null ? null : <DialogRefusal code={refused} reference={reference} />}
           onSave={(changes, result) => {
             if (inFlight.current) return;
             inFlight.current = true;
