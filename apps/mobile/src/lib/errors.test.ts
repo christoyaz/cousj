@@ -23,6 +23,11 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
     expect(errorText({ code }, REF)).toEqual({ key, params: {} });
   });
 
+  it('says a weekly request can no longer be accepted when its weekly trip is gone (B37)', () => {
+    const ended = { code: 'invalid_state' as const, params: { field: 'series' } };
+    expect(errorText(ended, 'M29').key).toBe('errors.invalid_state.weekly_gone');
+  });
+
   // 03 §4.8 as built (B35 part 2c): send_message refuses a line of moderation.denylist with invalid_input,
   // rule community_rules, "visibly": M42 says why (B35 part 3c). Another rule of invalid_input keeps the code's.
   it('maps invalid_input with the rule community_rules to its own sentence', () => {
@@ -100,6 +105,7 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
       errorText({ code: 'edge_blocked', params: { supportId: '1234567890' } }, REF).key,
       errorText({ code: 'unknown', params: {} }, REF).key,
       errorText({ code: 'invalid_input', params: { rule: 'community_rules' } }, REF).key,
+      errorText({ code: 'invalid_state', params: { field: 'series' } }, REF).key,
     ]);
     const keys = Object.keys(catalogue).filter((key) => key.startsWith('errors.'));
     expect(keys.length).toBeGreaterThan(0);
