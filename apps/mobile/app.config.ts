@@ -182,7 +182,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Sign-in in the system browser (05 §1.3, §6.1; ADR 0008, amended B08b). With no props it changes
     // nothing native; listed as 05 §18.2 lists it.
     'expo-web-browser',
-    // Dark clock and icons on the light pages, before the app's own StatusBar is mounted (also at launch).
+    // Dark clock and icons on the light pages, before the app's own StatusBar is mounted.
     ['expo-status-bar', { style: 'dark' }],
     [
       'expo-build-properties',
