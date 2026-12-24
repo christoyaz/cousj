@@ -4,7 +4,7 @@
 -- the first seat (private.create_series_booking: the weekday of the occurrence's Beirut date, the request's pickup, the
 -- accepted quote's pickup offset), links the seat to it, and takes the series lock first, FOR NO KEY UPDATE (03 §1.8; a driver's
 -- cancel of the trip holds the trip and needs only KEY SHARE on its series). private.deletion_effects ends the standing
--- seats of a deleted passenger and those on a deleted driver's series, telling the other side, before the seats (a live row
+-- seats of a deleted passenger and those on a deleted driver's series, telling the other side (a push), before the seats (a live row
 -- needs its passenger: the profile's delete fails on that check otherwise; review finding, B37 part 1). Not here, parts 3 and 4:
 -- the other already-materialised occurrences of the weekday, the renewal in the materialiser, the weekly scope of cancel and
 -- remove, end_series_booking, get_series_booking, and the hooks of pause, resume, end, skip, suspension, block and ban.
@@ -589,7 +589,10 @@ begin
   -- B37 (03 §3.18, SB-4; §1.8 level 6, before the bookings; the result keeps its three counts, which the audit catalogue's
   -- account.deletion_requested lists): the member's standing seats end with it (a live one needs its passenger,
   -- so the profile's delete would fail on its check), and so do those on the series of a deleted driver, which end below. The other
-  -- side is told in-app.
+  -- side is told (a push, as SB-4 asks).
+  -- The member's pending requests first (§1.8 level 5): a driver's deletion takes a passenger's request in deletion_cancel_trip and
+  -- then its standing seat, so taking them the other way round here deadlocks with it (review round 1).
+  perform 1 from public.ride_requests as r where r.passenger_id = p_uid and r.status = 'pending' order by r.id for update of r;
   for v_id in
     select sb.id from public.series_bookings as sb
     where sb.status in ('active', 'paused')

@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(26);
+select plan(31);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -144,7 +144,16 @@ select 'a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-PIN'), pg_temp.uid
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'booking_conflict', 'a live standing seat on that weekday refuses a second weekly request');
 select is(pg_temp.out(pg_temp.weekly('U-PIN', 'occurrence')), 'ok', 'an occurrence request is not stopped by it');
+update public.series_bookings set status = 'paused' where passenger_id = pg_temp.uid('U-PIN');
+select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'booking_conflict', 'a paused standing seat holds the weekday too');
 rollback to savepoint has_seat;
+savepoint others_seat;
+insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+select 'a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-CXL'), pg_temp.uid('U-DRV'),
+  extract(isodow from t.departure_at at time zone 'Asia/Beirut')::smallint, 'Elsewhere', 60
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'ok', 'another member''s standing seat on the weekday does not stop this request');
+rollback to savepoint others_seat;
 
 -- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1.
 update public.ride_requests set scope = 'weekly' where id = 'a3100000-0000-4000-8000-000000000001';
@@ -211,6 +220,10 @@ savepoint series_gone;
 update public.trip_series set status = 'ended', ended_at = now() where id = 'a2900000-0000-4000-8000-000000000001';
 select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'a weekly request on an ended series cannot be accepted');
 rollback to savepoint series_gone;
+savepoint paused_at_accept;
+update public.trip_series set status = 'paused' where id = 'a2900000-0000-4000-8000-000000000001';
+select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'nor on a paused series');
+rollback to savepoint paused_at_accept;
 savepoint other_weekday;
 update public.trip_series set weekdays = array[(extract(isodow from (select departure_at from public.trips where id = 'a2800000-0000-4000-8000-000000000001')
   at time zone 'Asia/Beirut')::int % 7 + 1)::smallint] where id = 'a2900000-0000-4000-8000-000000000001';
@@ -256,8 +269,37 @@ rollback to savepoint del_other;
 savepoint del_notice;
 select private.deletion_effects(pg_temp.uid('U-ACC'), now());
 select is((select count(*) from public.notifications as n where n.user_id = pg_temp.uid('U-DRV') and n.type = 'series_booking.ended'), 1::bigint,
-  'the driver is told in-app that the repeating seat ended');
+  'the driver is told that the repeating seat ended');
 rollback to savepoint del_notice;
+
+-- The deletion locks the member's pending requests (§1.8 level 5) before it updates a standing seat (level 6): a driver's
+-- deletion takes a passenger's request and then its standing seat, so the other order deadlocks with it (review round 1).
+savepoint del_lock_order;
+select pg_temp.callk('U-PIN', $$select public.create_ride_request(p_trip_id => 'a2800000-0000-4000-8000-000000000001',
+    p_pickup_lat => 33.9708, p_pickup_lng => 35.6176, p_pickup_label => 'Jounieh highway exit')$$);
+insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+values ('a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-PIN'), pg_temp.uid('U-DRV'), 3, 'Elsewhere', 60);
+create extension pgrowlocks with schema extensions;
+create temp table req_locks (n bigint);
+grant all on req_locks to public;
+create function pg_temp.log_req_locks() returns trigger language plpgsql as $f$
+begin
+  insert into pg_temp.req_locks select count(*) from extensions.pgrowlocks('public.ride_requests') as l
+    join public.ride_requests as q on q.ctid = l.locked_row where q.passenger_id = (select p.user_id from tests.personas as p where p.code = 'U-PIN');
+  return new;
+end;
+$f$;
+create trigger log_req_locks before update on public.series_bookings for each row execute function pg_temp.log_req_locks();
+select private.deletion_effects(pg_temp.uid('U-PIN'), now());
+select cmp_ok((select max(n) from req_locks), '>=', 1::bigint, 'the member''s pending request is locked when the first standing seat is updated');
+rollback to savepoint del_lock_order;
+
+-- A deleted driver's passengers on the series are told too.
+savepoint del_driver_notice;
+select private.deletion_effects(pg_temp.uid('U-DRV'), now());
+select is((select count(*) from public.notifications as n where n.user_id = pg_temp.uid('U-ACC') and n.type = 'series_booking.ended'), 1::bigint,
+  'a deleted driver''s passenger is told that the repeating seat ended');
+rollback to savepoint del_driver_notice;
 
 select * from finish();
 rollback;
