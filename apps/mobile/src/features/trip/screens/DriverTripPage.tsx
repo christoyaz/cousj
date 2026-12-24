@@ -111,7 +111,10 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
-      <View onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}>
+      <View
+        style={{ flexShrink: 1 }}
+        onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
+      >
         <DriverTripSheet
           trip={trip}
           now={now}
