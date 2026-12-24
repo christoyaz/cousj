@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(695);
+select plan(698);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -536,6 +536,9 @@ select ok(not has_function_privilege('service_role', 'private.refuse_scheduled_d
 select ok(not has_function_privilege('anon', 'private.refuse_inactive_author()', 'execute'), 'anon may not execute private.refuse_inactive_author()');
 select ok(not has_function_privilege('authenticated', 'private.refuse_inactive_author()', 'execute'), 'authenticated may not execute private.refuse_inactive_author()');
 select ok(not has_function_privilege('service_role', 'private.refuse_inactive_author()', 'execute'), 'service_role may not execute private.refuse_inactive_author()');
+select ok(not has_function_privilege('anon', 'private.keep_series_date()', 'execute'), 'anon may not execute private.keep_series_date()');
+select ok(not has_function_privilege('authenticated', 'private.keep_series_date()', 'execute'), 'authenticated may not execute private.keep_series_date()');
+select ok(not has_function_privilege('service_role', 'private.keep_series_date()', 'execute'), 'service_role may not execute private.keep_series_date()');
 select ok(not has_function_privilege('anon', 'private.running_trips(uuid)', 'execute'), 'anon may not execute private.running_trips(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.running_trips(uuid)', 'execute'), 'authenticated may not execute private.running_trips(uuid)');
 select ok(not has_function_privilege('service_role', 'private.running_trips(uuid)', 'execute'), 'service_role may not execute private.running_trips(uuid)');
