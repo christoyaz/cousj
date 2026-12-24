@@ -484,6 +484,9 @@ The server shapes every read model so that these rules hold without client filte
 | `edge_blocked` (client; added Wed 7 Oct 2026, ADD-SEC) | any call whose answer is not JSON, or is `text/html`: a WAF in front of the API blocked it (01 §7.4); the support ID is read from the JSON 403 (`support_id`) or found in the page, else absent | "Blocked by USJ network security. If this keeps happening, contact help with support ID {{supportId}}." ("…contact help." when there is no ID) | S-ERR with Try again and Help; never retried automatically; never logged with its body |
 | `unknown` | any | "Something went wrong. Try again, or contact help with code {{ref}}." | S-ERR |
 
+*As built Thu 24 Dec 2026 (B28):* that sentence shows for a publish that clashes with a drive. A clash with a seat,
+and any clash on an edit, show the general sentence; the link to the trip is not built.
+
 ### 4.5 Feature flags and the one-extra-at-a-time rule
 
 - `get_public_config()` (the one `anon`-callable function, 02 DM-2) returns the `visibility = 'public'` keys (`auth.provider`, `app.min_version`, `app.maintenance`, `app.environment_label`, `wallet.provider`, `map.*`). After sign-in the app reads the `member` rows of `app_settings` directly (02 §6.11.8): the flags `features.vehicles` (X1), `features.live_location` (the core live-location privacy kill switch, ON from B38a; S0-58), `features.pricing` (X3), `features.ratings` (X4), `features.urgence` (X5), `features.wallet` (X6), `features.instant_booking`, `features.saved_searches`, `features.group_chat`, `features.notification_preferences`, `features.place_search`, `features.offline_card` (X7), plus `urgence.numbers`, `wallet.enabled`, `live.start_offset_s` (900), `noshow.absent_after_pickup` (5 min), `request.note_max_chars` (200) (03 §1.6, 04 §9, 06 §9.10 names).

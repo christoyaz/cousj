@@ -347,8 +347,8 @@ describe('the sentences drafted for the codes the design does not word (B08b; un
     ['errors.reason_required', 'Write a reason of 10 to 500 characters.'],
     ['errors.self_action_forbidden', "You can't do this to your own account."],
     ['errors.target_not_active', 'Roles can only be given to active members.'],
-    // B28's database part: 05 §4.4 words booking_conflict with a {{time}} the server does not send yet, and
-    // gives live_consent_required no sentence (it opens M38).
+    // B28's database part: 05 §4.4 words booking_conflict with a {{time}}, which only a publish clash with a
+    // drive can fill (errors.booking_conflict.drive), and gives live_consent_required no sentence (it opens M38).
     ['errors.booking_conflict', 'This clashes with another trip or ride at the same time.'],
     [
       'errors.confirm_early_required',
