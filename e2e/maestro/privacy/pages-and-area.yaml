@@ -1,0 +1,61 @@
+# priv-03 (05 §19.2, M58, M59, M26; demo scene DS-11): the Privacy centre's "What CoUSJ keeps about you" and Consents
+# pages; then Elie Karam, linked to nobody, opens T1 and sees Maya's stop only as an approximate area. One flow, two
+# personas: the app is cleared and Elie signs in with CLEAR_CHROME=yes (an emulator only).
+# State it needs: `pnpm demo:reset --target local` and a clean Chrome. Elie opens the trip by its link, not by a
+# search. Not covered: "Delete my account" (no screen yet); the export (privacy/export).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 24 Dec 2026. Android only.
+appId: app.cousj.dev
+tags:
+  - privacy
+  - core
+  - scene:DS-11
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+- tapOn: 'Profile.*'
+- extendedWaitUntil:
+    visible:
+      id: 'profile-row-privacyCentre'
+    timeout: 30000
+- tapOn:
+    id: 'profile-row-privacyCentre'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-row-whatWeKeep'
+    timeout: 30000
+- tapOn:
+    id: 'privacy-row-whatWeKeep'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-kept'
+    timeout: 30000
+- takeScreenshot: priv-03-kept
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-row-consents'
+    timeout: 30000
+- tapOn:
+    id: 'privacy-row-consents'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-consent-charter'
+    timeout: 30000
+- takeScreenshot: priv-03-consents
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'elie.karam'
+      CLEAR_CHROME: 'yes'
+- runFlow:
+    file: ../common/open-trip.yaml
+- scrollUntilVisible:
+    element: '.*approximate.*'
+    direction: DOWN
+- assertVisible: '.*approximate.*'
+- assertNotVisible: '.*Maya Khoury.*'
+- takeScreenshot: priv-03-area

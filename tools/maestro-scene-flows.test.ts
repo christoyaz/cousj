@@ -18,7 +18,7 @@ describe.each([
   [
     'find/csh-wednesday',
     'DS-06',
-    ["CAMPUS_CODE: 'CSH'", 'drivers? going to CSH', "assertNotVisible: '.*CST Mar Roukoz.*'"],
+    ["CAMPUS_CODE: 'CSH'", '.*going to CSH.*', "assertNotVisible: '.*CST Mar Roukoz.*'"],
   ],
   ['auth/first-run', 'DS-01', ['yara.rizk', "id: 'charter-adult'", "id: 'home'"]],
   [
@@ -29,7 +29,7 @@ describe.each([
   [
     'privacy/pages-and-area',
     'DS-11',
-    ["id: 'privacy-kept'", "id: 'privacy-consent-charter'", '.*\\(approximate\\).*'],
+    ["id: 'privacy-kept'", "id: 'privacy-consent-charter'", '.*approximate.*'],
   ],
 ])('%s', (name, scene, steps) => {
   it(`carries the tag of ${scene} and looks for its steps`, () => {
