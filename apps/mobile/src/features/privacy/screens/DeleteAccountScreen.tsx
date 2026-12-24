@@ -6,7 +6,7 @@
 import type { DeletionBlocker } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import type { ReactElement } from 'react';
-import { ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
@@ -170,9 +170,14 @@ export function DeleteAccountScreen({
   }
 
   return (
-    <View testID="privacy-delete" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+    // The typed e-mail sits low on a long page: the keyboard must not cover it (found in review).
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={{ flex: 1, backgroundColor: theme.colors.surface }}
+      testID="privacy-delete"
+    >
       <PrivacyBar title={title} onBack={onBack} testID="privacy-delete-bar" />
       {body}
-    </View>
+    </KeyboardAvoidingView>
   );
 }

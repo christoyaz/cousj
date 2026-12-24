@@ -4,6 +4,7 @@
 // What each action does is the caller's. The data is fictitious.
 import { fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
+import { KeyboardAvoidingView, Platform } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { DeleteAccountScreen, type DeleteAccountScreenProps } from '../screens/DeleteAccountScreen';
 
@@ -36,9 +37,11 @@ describe('DeleteAccountScreen (M61)', () => {
     expect(
       screen.getByText(/Seats you booked that have not started are cancelled/u),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Within 10 days')).toBeOnTheScreen();
+    expect(screen.getByText('Not before day 7, by day 10')).toBeOnTheScreen();
     expect(
-      screen.getByText(/Reports and disputes stay for staff, without your name/u),
+      screen.getByText(
+        /These stay without your name: finished trips and bookings, reports and disagreements/u,
+      ),
     ).toBeOnTheScreen();
     expect(screen.getByText(/one-way code/u)).toBeOnTheScreen();
     expect(screen.getByText('It cannot be undone.')).toBeOnTheScreen();
@@ -77,7 +80,8 @@ describe('DeleteAccountScreen (M61)', () => {
     await renderWithI18n(<DeleteAccountScreen {...p} />);
     expect(screen.getByText('Still going on')).toBeOnTheScreen();
     expect(screen.getByText(/A trip you are driving is in progress/u)).toBeOnTheScreen();
-    expect(screen.getByText(/A dispute you are part of is still open/u)).toBeOnTheScreen();
+    expect(screen.getByText(/A disagreement you are part of is still open/u)).toBeOnTheScreen();
+    expect(screen.getByText(/Your account is still deleted by day 10/u)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeEnabled();
   });
 
@@ -112,5 +116,18 @@ describe('DeleteAccountScreen (M61)', () => {
     await renderWithI18n(<DeleteAccountScreen {...p} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(p.onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('DeleteAccountScreen and the keyboard', () => {
+  it.each(['android', 'ios'] as const)('on %s pads the page above the keyboard', async (os) => {
+    const before = Platform.OS;
+    Platform.OS = os;
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(<DeleteAccountScreen {...props()} />);
+    Platform.OS = before;
+    const view = draw.mock.contexts.at(-1) as { props: { behavior?: string } };
+    expect(view.props.behavior).toBe('padding');
+    draw.mockRestore();
   });
 });

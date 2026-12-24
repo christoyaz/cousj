@@ -20,7 +20,11 @@ describe('auth/goodbye', () => {
     );
     // Awaiting the thenable itself would give the render result without getPathname.
     await rendered;
-    expect(await screen.findByText(/Your account will be gone by Sun 3 Jan/u)).toBeOnTheScreen();
+    expect(
+      await screen.findByText(
+        /Your account is deleted by Sun 3 Jan at the latest, and never before the seventh day/u,
+      ),
+    ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(rendered.getPathname()).toBe('/welcome');
   });
