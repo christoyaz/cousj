@@ -23,7 +23,7 @@ The one entry point is `/opt/cousj/bin/deploy.sh`. It takes one request, `deploy
 - **Staging, automatic.** After a change lands on `main`, the `deploy-staging` workflow asks the host over SSH to deploy that commit. It runs only when the repository variable `STAGING_DEPLOY` is `on` and the `staging` environment holds the three secrets of chapter 03. The first run can be started by hand: GitHub, Actions, `deploy-staging`, Run workflow (leave the commit empty for the head of `main`, or give one).
 - **An administrator, by hand** (the first deployment on a new host, production): `sudo /opt/cousj/bin/deploy.sh <40-hex commit>` as `admin`. In production this is how STI deploys; the guide does not assume any workflow on USJ's side.
 
-Only one deployment runs at a time (`/opt/cousj/deploy.lock`); a second one stops with `another deploy is running`, having changed nothing. A map or graph upload and the push test hold the same lock. From GitHub Actions, a run that finds the host locked tries up to ten times in all, 60 seconds apart; any other failure is never tried again.
+Only one deployment runs at a time (`/opt/cousj/deploy.lock`); a second one stops with `another deploy is running`, having changed nothing. A map or graph upload and the push test hold the same lock. From GitHub Actions, a `deploy-staging` run that finds the host locked tries up to ten times in all, 60 seconds apart, and never retries any other failure; the map and graph uploads have their own retries (3 and 6 attempts, 90 seconds apart).
 
 ## What the deployment does
 
