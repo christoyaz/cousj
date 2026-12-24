@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import type * as SupabaseModule from '../../../lib/supabase';
 import { BootProvider, useBoot, type BootValue } from '../BootProvider';
 import { BOOT_TIMEOUT_MS } from '../public-config';
@@ -227,6 +228,54 @@ describe('BootProvider: the first run of the boot (05 §6.1)', () => {
       });
       expect(current()?.state).toEqual({ kind: 'unreachable' });
     } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('offline, a session read with no answer after 10 s opens on the saved state; a refresh refused later signs out', async () => {
+    jest.useFakeTimers();
+    try {
+      const fake = fakeBootClient(present, online());
+      fake.session = () => new Promise(() => undefined);
+      setConnection({ offline: true });
+      await mount(fake, memoryStore({ status: 'active', onboarded: true }).store);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(BOOT_TIMEOUT_MS);
+      });
+      expect(current()?.state).toEqual({ kind: 'active', offline: true });
+      expect(fake.calls).toEqual([]);
+      // Back online, the server refuses the refresh: auth-js drops the session and emits SIGNED_OUT.
+      setConnection({ offline: false });
+      fake.session = none;
+      await act(async () => {
+        fake.emit('SIGNED_OUT');
+        await jest.advanceTimersByTimeAsync(1);
+      });
+      expect(current()?.state).toEqual({
+        kind: 'signedOut',
+        provider: 'keycloak',
+        offline: false,
+        reason: 'auth.session_expired',
+      });
+    } finally {
+      resetConnection();
+      jest.useRealTimers();
+    }
+  });
+
+  it('offline with no saved state, a session read with no answer is still unreachable', async () => {
+    jest.useFakeTimers();
+    try {
+      const fake = fakeBootClient(present, online());
+      fake.session = () => new Promise(() => undefined);
+      setConnection({ offline: true });
+      await mount(fake);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(BOOT_TIMEOUT_MS);
+      });
+      expect(current()?.state).toEqual({ kind: 'unreachable' });
+    } finally {
+      resetConnection();
       jest.useRealTimers();
     }
   });

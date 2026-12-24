@@ -10,8 +10,11 @@
 // first read only while this provider makes the app's client (getSupabase() on first use). A refresh that
 // found no network (auth-js's AuthRetryableFetchError) keeps the session in storage, so it stays `present` and
 // the runner's own `network` reading routes on the account_state_cache. The session read has M01's 10 s
-// limit: a read that never answers is `unreachable`. The device's connection is not read (a network-state
-// library would be a new dependency): `online` is true and the runner finds offline itself.
+// limit: a read that never answers is `unreachable`, unless the app knows by then that it is offline
+// (lib/connection.ts): with an expired access token and no network, auth-js retries the refresh for longer than
+// the limit, and the stored session is not lost, so the runner routes on the account_state_cache (05 §9.1).
+// Otherwise `online` is true (a network-state library would be a new dependency) and the runner finds offline
+// itself.
 // onAuthStateChange's SIGNED_IN and SIGNED_OUT run the boot again (05 §6.1 "Any time"); a run that a newer
 // one superseded is dropped.
 import {
@@ -27,6 +30,7 @@ import {
 import { clearOfflineCards, pruneOfflineCards } from '../offline-card';
 import { Platform } from 'react-native';
 import { getBuildInfo } from '../../lib/buildInfo';
+import { getConnection } from '../../lib/connection';
 import { getSupabase } from '../../lib/supabase';
 import type { CacheStore } from './account-cache';
 import type { BootInput, BootState } from './boot-machine';
@@ -121,7 +125,11 @@ export function BootProvider({ children, client, cache }: BootProviderProps) {
         })
         .catch(() => undefined);
       const answer = await withinLimit(read);
-      const session = answer === undefined ? undefined : sessionKind(answer, dropped.current);
+      // Only a stored session keeps getSession() waiting on the network; one auth-js dropped is over.
+      const waiting = answer === undefined && getConnection().offline;
+      const kept = dropped.current ? 'expired' : 'present';
+      const session =
+        answer !== undefined ? sessionKind(answer, dropped.current) : waiting ? kept : undefined;
       // A refusal answered here was a removal too (its SIGNED_OUT's re-run reads none): keep it expired.
       if (session === 'expired') dropped.current = true;
       next =
@@ -130,7 +138,7 @@ export function BootProvider({ children, client, cache }: BootProviderProps) {
           : await runBoot({
               client: boot,
               session,
-              online: true,
+              online: !waiting,
               build: readBuild(),
               cache,
             });
