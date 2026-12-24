@@ -43,7 +43,12 @@ describe('DeleteAccountScreen (M61)', () => {
         /These stay without your name: finished trips and bookings, reports and disagreements/u,
       ),
     ).toBeOnTheScreen();
-    expect(screen.getByText(/one-way code/u)).toBeOnTheScreen();
+    expect(screen.getByText(/or you are banned, we keep a one-way code/u)).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        /Your consent records, without your name, stay marked withdrawn for 12 months as proof/u,
+      ),
+    ).toBeOnTheScreen();
     expect(screen.getByText(/makes it later, only until that ends/u)).toBeOnTheScreen();
     expect(screen.getByText('It cannot be undone.')).toBeOnTheScreen();
   });
