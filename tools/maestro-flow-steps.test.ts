@@ -71,3 +71,37 @@ describe('publish/series-and-return.yaml', () => {
     expect(dates(flow())).toEqual([...seeded, ...seeded]);
   });
 });
+
+describe('demo scene DS-10', () => {
+  // "Karim can contest it (Why were you late?)": the late mark's own contest, not the no-show's.
+  it('has the driver contest the late-arrival mark and see it under review', () => {
+    const text = read('tripday/late-arrival.yaml');
+    const after = text.slice(text.indexOf("id: 'wrapup.contest'"));
+    expect(text).toContain("id: 'wrapup.contest'");
+    expect(after).toContain("visible: 'Why were you late\\?'");
+    expect(after).toContain("id: 'contest.reason.road_closure'");
+    expect(after).toContain("id: 'contest.send'");
+    expect(after).toContain("visible: '.*mark under review'");
+    expect(after).toMatch(/assertNotVisible:\s+id: 'contest\.refusal'/);
+  });
+
+  it.each(['tripday/absent.yaml', 'tripday/late-arrival.yaml', 'arrival/contest-no-show.yaml'])(
+    '%s carries the scene tag',
+    (name) => {
+      expect(read(name)).toMatch(/^ {2}- scene:DS-10$/m);
+    },
+  );
+});
+
+// Run 51573520441: at half height the "Open trip day" row puts "Cancel my seat" under the Message bar. Maestro
+// still calls a covered row visible, so its tap opened the chat.
+describe('trips/late-passenger-cancel.yaml', () => {
+  it('raises the sheet to full, and reads that it got there, before it taps Cancel my seat', () => {
+    const text = read('trips/late-passenger-cancel.yaml');
+    const before = text.slice(0, text.search(/- tapOn:\n\s+id: 'trip\.cancelSeat'/));
+    expect(before.match(/- tapOn:\n\s+id: 'trip\.sheet-handle'/g)).toHaveLength(2);
+    expect(before).toMatch(
+      /- extendedWaitUntil:\n\s+visible:\n\s+id: 'trip\.sheet-handle'\n\s+text: 'Show less'/,
+    );
+  });
+});

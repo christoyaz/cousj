@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(65);
+select plan(69);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -227,7 +227,7 @@ select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.cb('a3600000-0000-4000-8000-
 -- get_cancel_terms on B1 before 4. cancels it for good (03 §4.6).
 select is(pg_temp.call('U-ACC', pg_temp.terms('a3300000-0000-4000-8000-000000000001')) -> 'ok',
   '{"free": true, "reason": "window", "counts_as_late": false, "fee_pct": null, "fee_minor": null,
-    "reason_required": false, "passengers_affected": null}'::jsonb, 'B1 for its passenger: free, outside the window');
+    "reason_required": false, "passengers_affected": null, "weekly": null}'::jsonb, 'B1 for its passenger: free, outside the window');
 
 -- 4. Idempotency (03 §1.4).
 create temp table c4 as select pg_temp.call('U-ACC', pg_temp.cb('a3300000-0000-4000-8000-000000000001', false,
@@ -340,17 +340,17 @@ select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.ct('a2800000-0000-4000-8000-
 -- 7. get_cancel_terms (03 §4.6; 05 M31).
 select is(pg_temp.call('U-ACC', pg_temp.terms('a3600000-0000-4000-8000-0000000000b3')) -> 'ok',
   '{"free": false, "reason": "late", "counts_as_late": true, "fee_pct": null, "fee_minor": null,
-    "reason_required": false, "passengers_affected": null}'::jsonb, 'B3 for its passenger: late');
+    "reason_required": false, "passengers_affected": null, "weekly": null}'::jsonb, 'B3 for its passenger: late');
 select is(pg_temp.call('U-ACC', pg_temp.terms('a3600000-0000-4000-8000-0000000000b3'), 'select null::jsonb', false,
   $s$update public.bookings set free_cancel_until = now() + interval '70 minutes'
     where id = 'a3600000-0000-4000-8000-0000000000b3'$s$) #>> '{ok,reason}', 'trip_edited',
   'after an edit: free, because the trip was edited');
 select is(pg_temp.call('U-DRV', pg_temp.terms('a3600000-0000-4000-8000-0000000000b3')) -> 'ok',
   '{"free": false, "reason": "late", "counts_as_late": true, "fee_pct": null, "fee_minor": null,
-    "reason_required": true, "passengers_affected": 1}'::jsonb, 'B3 for its driver: the removal''s terms');
+    "reason_required": true, "passengers_affected": 1, "weekly": null}'::jsonb, 'B3 for its driver: the removal''s terms');
 select is(pg_temp.call('U-DRV', pg_temp.terms(null, 'a3600000-0000-4000-8000-000000000004')) -> 'ok',
   '{"free": false, "reason": "late", "counts_as_late": true, "fee_pct": null, "fee_minor": null,
-    "reason_required": true, "passengers_affected": 2}'::jsonb, 'T4 for its driver: the trip cancel''s terms');
+    "reason_required": true, "passengers_affected": 2, "weekly": null}'::jsonb, 'T4 for its driver: the trip cancel''s terms');
 select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.terms(null, 'a3600000-0000-4000-8000-000000000004'))), 'not_found',
   'the trip form is the driver''s only');
 select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.terms(null, null))), 'invalid_input', 'neither a booking nor a trip');
@@ -371,6 +371,21 @@ select is((select r -> 'probe' from (select pg_temp.call('U-DRV', 'select null::
     update public.bookings set status = 'no_show' where id = 'a3600000-0000-4000-8000-0000000000b3';
     select private.release_booking('a3600000-0000-4000-8000-0000000000b3')$s$) as r) as x),
   '{"stop": "removed", "seats": 0, "version": 3}'::jsonb, 'release_booking frees a live seat once, never twice');
+
+-- RU-PCX and RU-DCX (09 §4.7): the two late-cancel boundaries, to the second, on the rules' own functions.
+create function pg_temp.pcx(p_before interval) returns text language sql stable as $$
+  select private.passenger_cancel_terms(
+    jsonb_populate_record(null::public.bookings, jsonb_build_object('confirmed_at', now() - interval '3 days',
+      'rules_snapshot', '{"cancel.passenger_late_before": 2, "cancel.grace_after_accept_min": 0}'::jsonb)),
+    jsonb_populate_record(null::public.trips, jsonb_build_object('departure_at', now() + p_before)),
+    now())
+$$;
+select is(pg_temp.pcx(interval '2 hours'), 'window', 'RU-PCX: 2 h 00 min 00 s before the departure is free');
+select is(pg_temp.pcx(interval '1 hour 59 minutes 59 seconds'), 'late', 'RU-PCX: 1 h 59 min 59 s before is late');
+select ok(not private.driver_cancel_is_late(now() + interval '12 hours', 12, now()),
+  'RU-DCX: 12 h 00 min 00 s before the departure is not late');
+select ok(private.driver_cancel_is_late(now() + interval '11 hours 59 minutes 59 seconds', 12, now()),
+  'RU-DCX: 11 h 59 min 59 s before is late');
 
 select * from finish();
 rollback;

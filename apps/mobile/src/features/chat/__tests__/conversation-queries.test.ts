@@ -14,6 +14,7 @@ import {
   RECONNECTING_AFTER_MS,
   useConversation,
 } from '../conversation-queries';
+import { clearWaitingSends } from '../waiting-sends';
 
 type Result<T> =
   { data: T; error: null } | { data: null; error: { code: string; params?: object } };
@@ -139,6 +140,8 @@ beforeEach(() => {
   }
   mockUnsubscribe.mockClear();
   mockUuid = 0;
+  // Each test starts with nothing left over from the one before.
+  clearWaitingSends();
 });
 
 afterEach(() => {
