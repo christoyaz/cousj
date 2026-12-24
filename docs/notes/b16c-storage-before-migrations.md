@@ -1,0 +1,21 @@
+# b16c-storage-before-migrations
+
+A fresh host could not install: a migration writes a Storage table before Storage had made it (B16c).
+
+## CHANGELOG
+
+### Fixed
+
+- B16c: a first install on an empty server no longer stops at the data export migration; the deploy starts Storage before the database updates.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                                           |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B16c | Cloud thread (Claude Sonnet): found by a fresh install; deploy.sh starts Storage before the migrations. |
+
+## decisions-log
+
+| Date            | Id   | Decision                                                                                                                                              | Recorded in full |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B16c | Decided by Claude: deploy.sh starts Storage early only when its bucket columns are missing, as it does for Realtime; a later deploy runs no new step. | design 01 §5.4.5 |
