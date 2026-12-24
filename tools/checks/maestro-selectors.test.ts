@@ -61,6 +61,7 @@ describe('problems', () => {
     "- tapOn: { id: 'live-consent-confirm' }",
     "- tapOn: { id: 'trips\\.row\\..*' }",
     "- tapOn: 'start trip'",
+    "- tapOn: '2 request'",
     "- tapOn: '.*Asks for a seat.*'",
     "- tapOn: 'Report sent\\. .* is blocked\\.'",
     "- tapOn: \"${typeof NAME !== 'undefined' && NAME || 'Start trip'}\"",
