@@ -298,6 +298,10 @@ export function PassengerDayScreen({
                   </View>
                 </View>
               ) : null}
+              {day.status === 'live' && carAt !== undefined ? (
+                // the driver's position is on screen: what the passenger may do with it (08 L-10)
+                <AppText role="caption">{t('live.passenger_notice')}</AppText>
+              ) : null}
             </View>
             {pickupCode.kind === 'none' ? null : (
               <View style={{ paddingHorizontal: edge }}>
