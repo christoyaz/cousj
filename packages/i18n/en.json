@@ -1515,6 +1515,8 @@
   "trip.request.subtitle.from": "{{name}} · {{date}} · From {{campus}}",
   "trip.request.subtitle.to": "{{name}} · {{date}} · To {{campus}}",
   "trip.request.title": "Request a seat",
+  "trip.request.weekly.hint": "Renews every week until you or the driver stop it",
+  "trip.request.weekly.label": "Every {{weekday}}",
   "trip.seatsLeftShort": "{{count}} left",
   "trip.state.booked": "You're booked",
   "trip.state.changeDetail": "Keep your seat or cancel for free",

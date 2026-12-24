@@ -18,7 +18,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText, type ErrorText } from '../../../lib/errors';
-import { formatWeekdays } from '../../../lib/time';
+import { formatWeekday, formatWeekdays } from '../../../lib/time';
 import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
@@ -375,10 +375,11 @@ export function PassengerTrip({
     setCancelling(true);
   };
 
-  const onSubmit = ({ note }: { note: string }) => {
+  const onSubmit = ({ note, weekly }: { note: string; weekly?: true }) => {
     if (shown.pickup === null) return;
     setRequestError(null);
-    void requestSeat.request({ tripId, pickup: shown.pickup, note }).then((result) => {
+    const ask = { tripId, pickup: shown.pickup, note, ...(weekly ? { weekly } : {}) };
+    void requestSeat.request(ask).then((result) => {
       if (result === null) return;
       if (result.ok) {
         setAsking(false);
@@ -458,6 +459,9 @@ export function PassengerTrip({
             campus={shown.trip.campus}
             stop={shown.stop}
             now={now}
+            weeklyOn={
+              shown.weeklyDays === null ? undefined : formatWeekday(shown.trip.departureAt, 'long')
+            }
             onSubmit={onSubmit}
             submitting={requestSeat.submitting}
             error={requestError === null ? undefined : t(requestError.key, requestError.params)}
