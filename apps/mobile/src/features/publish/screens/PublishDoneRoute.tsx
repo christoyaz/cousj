@@ -8,13 +8,14 @@ import { useRouter } from 'expo-router';
 import { NotificationsPromptHost } from '../../notifications/NotificationsPromptHost';
 import { returnTripForm } from '../form';
 import { usePublishDraft } from '../PublishDraftProvider';
+import { beirutDate } from '../when';
 import { PublishedScreen } from './PublishedScreen';
 
 export function PublishDoneRoute() {
   const router = useRouter();
   const { published, campuses, dispatch, setPublished } = usePublishDraft();
   if (published === null) return null;
-  const { form, tripId } = published;
+  const { form, tripId, firstDepartureAt } = published;
   const campus =
     campuses.status === 'ready'
       ? (campuses.campuses.find(({ id }) => id === form.campusId)?.short_name ?? '')
@@ -22,7 +23,7 @@ export function PublishDoneRoute() {
   return (
     <>
       <PublishedScreen
-        day={form.day}
+        day={firstDepartureAt === null ? form.day : beirutDate(new Date(firstDepartureAt))}
         direction={form.direction}
         campus={campus}
         repeat={form.repeat}

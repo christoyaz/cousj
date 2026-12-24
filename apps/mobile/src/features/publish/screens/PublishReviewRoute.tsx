@@ -77,7 +77,7 @@ export function PublishReviewRoute() {
     if (handled.current === state) return;
     handled.current = state;
     if (state.step === 'published') {
-      setPublished({ tripId: state.tripId, form });
+      setPublished({ tripId: state.tripId, firstDepartureAt: state.firstDepartureAt, form });
       // M21 alone in the stack: back from it leaves the flow, never to a review that publishes again.
       if (router.canDismiss()) router.dismissAll();
       router.replace('/publish/done');
