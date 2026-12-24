@@ -1101,6 +1101,29 @@ describe('the B03a db job, its static checks and the local stack', () => {
     expect(urls).toContain('"cousj-dev://auth/callback"');
     expect(urls).not.toContain('*');
   });
+
+  // B19 (24 Dec 2026): the console's sign-in only comes back to the console on a plain local stack when its
+  // callback is on the list (06 §4.1); the cloud hosts keep their own list (infra/compose), not this file.
+  it("allows the console's local callbacks, exactly and over http only on localhost (06 §4.1)", () => {
+    const urls = configSections().get('auth')?.get('additional_redirect_urls') ?? '';
+    const list = [...urls.matchAll(/"([^"]*)"/g)].map((match) => match[1]);
+    expect(list).toContain('http://localhost:5173/auth/callback');
+    expect(list).toContain('http://localhost:8088/auth/callback');
+    expect(list).toContain('cousj-dev://auth/callback');
+    for (const url of list) {
+      if (url?.startsWith('http://')) expect(url).toMatch(/^http:\/\/(localhost|127\.0\.0\.1)[:/]/);
+    }
+  });
+
+  it("turns on the authenticator-app factor on the local stack, so the console's /mfa can enrol (06 §4.2)", () => {
+    const totp = configSections().get('auth.mfa.totp');
+    expect(totp?.get('enroll_enabled')).toBe('true');
+    expect(totp?.get('verify_enabled')).toBe('true');
+    // Phone factors stay off: SMS is not a sign-in method here.
+    const phone = configSections().get('auth.mfa.phone');
+    expect(phone?.get('enroll_enabled')).toBe('false');
+    expect(phone?.get('verify_enabled')).toBe('false');
+  });
 });
 
 // C3 (Fri 27 Nov 2026): the idp job is folded into db, which already starts the stack and Keycloak.
