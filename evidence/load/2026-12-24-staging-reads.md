@@ -108,3 +108,7 @@ the time: real, small, and not the cause of 1.1 to 2.9 s. This whole stack, on 2
 that cut three searches on staging, so this test does not reproduce the staging burst. What it leaves out: Envoy and the
 router's JWT check, the host's slower shared CPUs, PostgREST v14.18 (staging) instead of v16.6, the network, and the
 other containers on that host. Only a stepped staging run can show those.
+
+Rerun with PostgREST v14.18 (the version staging runs), the same stack, 3 cold repeats: 5 clients 436 / 491 / 575 ms,
+10 clients 726 / 477 / 600 ms, 20 clients 439 / 492 / 533 ms (max 637 ms), warm 20 clients 216 ms. The same range as v16.6:
+the PostgREST version is not the difference between this test and the staging burst either.
