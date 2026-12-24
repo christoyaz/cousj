@@ -1,7 +1,8 @@
 # b50-pt-surface
 
 B50, the next group of the attack list: PT-AUTHZ-01 (no session: every table, view, RPC, Edge Function, private
-Realtime topic and Storage) and PT-EF-01 (a token nobody signed, a user id in the body, a forged internal wake).
+Realtime topic, GraphQL and Storage) and PT-EF-01 (a token nobody signed, a user id in the body). The internal
+functions have no secret on the local stack, so live it is shown only that they run nothing.
 
 ## CHANGELOG
 

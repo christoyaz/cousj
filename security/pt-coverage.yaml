@@ -261,11 +261,15 @@ rows:
     status: proven
     proof:
       - tools/pentest/authz/pt-authz-01.int.test.ts
-    note: 'Every table, view and RPC of the exposed schemas, every Edge Function, the four private Realtime topic kinds and Storage, listed from the running stack.'
+      - supabase/tests/database/09-member-places.test.sql
+    note: 'Tables and RPCs of the exposed schemas, GraphQL, Edge Functions, the four private Realtime topic kinds and Storage. An internal function with no secret here is shown only to run nothing.'
   - id: PT-EF-01
     area: Edge Functions
     status: partial
     proof:
       - tools/pentest/ef/pt-ef-01.int.test.ts
       - supabase/functions/export-my-data/export.test.ts
-    note: 'Tokens nobody signed and a user id in the body, live. The export function is not configured on this stack: its RPCs are probed live and its own handling in its Deno test.'
+      - supabase/functions/_shared/internal-auth.test.ts
+      - supabase/functions/_shared/internal-handler.test.ts
+      - supabase/functions/ops-health/health.test.ts
+    note: 'Tokens nobody signed and a user id in the body, live. The export function and the four internal ones are not configured on this stack: their own checks are in their Deno tests.'
