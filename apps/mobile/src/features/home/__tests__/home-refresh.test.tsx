@@ -51,6 +51,7 @@ describe('a Home re-read that fails', () => {
     jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
     mockGetHome.mockReset();
   });
+  afterEach(() => resetConnection());
 
   it('says so beside the kept Home, and a good read ends it', async () => {
     const result = await loaded();
@@ -95,6 +96,25 @@ describe('a Home re-read that fails', () => {
     });
     expect(mockGetHome).toHaveBeenCalledTimes(3);
     await waitFor(() => expect(refreshOf(result.current)).toBeUndefined());
-    resetConnection();
+  });
+
+  it('keeps nothing to say from a read that failed offline, before the next answers', async () => {
+    const result = await loaded();
+    await act(() => setConnection({ offline: true }));
+    mockGetHome.mockResolvedValueOnce(failed);
+    await focusAgain();
+    mockGetHome.mockReturnValueOnce(new Promise(() => undefined));
+    await act(() => setConnection({ offline: false }));
+    expect(refreshOf(result.current)).toBeUndefined();
+  });
+
+  it('drops the line when offline takes over, so reconnecting says nothing', async () => {
+    const result = await loaded();
+    mockGetHome.mockResolvedValueOnce(failed);
+    await focusAgain();
+    await act(() => setConnection({ offline: true }));
+    mockGetHome.mockReturnValueOnce(new Promise(() => undefined));
+    await act(() => setConnection({ offline: false }));
+    expect(refreshOf(result.current)).toBeUndefined();
   });
 });
