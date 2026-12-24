@@ -16,6 +16,6 @@ The "Every week" switch on "Where to?" (M22, S0-90; demo scene DS-03).
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                        | Recorded in full |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Thu 24 Dec 2026 | B30 | "Every week" on M22 does not filter the results: `search_trips` takes no weekly parameter, so the choice stays on the phone and is handed to the request sheet. | 05 M22           |
+| Date            | Id  | Decision                                                                                                                                                       | Recorded in full |
+| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B30 | "Every week" on M22 does not filter the results: `search_trips` takes no weekly parameter, so the choice stays on the phone and is kept for the request sheet. | 05 M22           |

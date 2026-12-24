@@ -25,7 +25,10 @@ export interface Prospect {
   trip: SearchTrip;
   campus: { shortName: string; code: string };
   place: FindPlace;
-  /** The search asked for every week: the request sheet starts with its weekly switch on. */
+  /**
+   * The search asked for every week: the request sheet starts its weekly switch on. Set on every row, so the
+   * sheet still offers that switch only for a trip that repeats (`trip.seriesWeekdays`).
+   */
   weekly?: boolean;
 }
 

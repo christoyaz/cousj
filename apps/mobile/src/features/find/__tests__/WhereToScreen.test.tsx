@@ -197,6 +197,8 @@ describe('WhereToScreen: the Every week switch', () => {
     expect(weekly()).not.toBeChecked();
     await fireEvent.press(weekly());
     expect(weekly()).toBeChecked();
+    // No line under it (S0-142b): the row's only text is its label.
+    expect(within(screen.getByTestId('find.weekly')).getAllByText(/./)).toHaveLength(1);
     await fireEvent.press(weekly());
     expect(weekly()).not.toBeChecked();
   });
