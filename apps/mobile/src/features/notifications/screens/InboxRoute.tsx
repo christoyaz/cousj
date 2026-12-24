@@ -6,9 +6,11 @@
 // it is; a row that leads nowhere valid shows M68 under the bar, over the rows (kept mounted: their scroll place
 // stays), whose Back (and Android's) returns to them. A failed read
 // is the error state with Try again and Get help (M67). Older pages load as the list nears its end (loadOlder);
-// a failed one shows under the rows with Try again (lane review, 15 Dec 2026). Not yet: the campus codes of the rows' second line (no campus read
-// exists yet: the line is left out, as for a campus not in the list), and M40's sheet (B39): the trip alone
-// opens. M32 (a changed trip) is asked for through the route's `sheet` parameter (openRoute).
+// a failed one shows under the rows with Try again (lane review, 15 Dec 2026). The campus codes of the rows' second
+// line come from the campuses table; while that read is out or failed, the line is left out, as for a campus not
+// in the list, and the rows show all the same.
+// M32 (a changed trip) and M40 (arrival, no-show, contest) are asked for through the route's `sheet` parameter
+// (openRoute).
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
@@ -22,12 +24,11 @@ import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, AppText } from '../../../ui';
 import { NotFoundScreen } from '../../boot';
+import { useActiveCampuses } from '../../campuses';
 import type { NotificationCtx } from '../inbox-text';
 import { useInbox } from '../queries';
 import { InboxScreen, type InboxRow, type InboxState } from './InboxScreen';
-
-/** No campus read exists yet (see above): every row's campus is not in the list. */
-const NO_CAMPUSES: ReadonlyMap<string, string> = new Map();
+import { OfflineNotice } from '../../connection';
 
 /** The reference errors.unknown shows (as RestrictedRoute's): the time the inbox opened, in base 36. */
 const errorRef = () => Date.now().toString(36).toUpperCase();
@@ -63,6 +64,11 @@ export function InboxRoute() {
   const { state, markAllSeen } = inbox;
   const [ref] = useState(errorRef);
   const [nowhere, setNowhere] = useState(false);
+  const { query: campuses } = useActiveCampuses();
+  const campusCodes = useMemo(
+    () => new Map(campuses.status === 'ready' ? campuses.campuses.map((c) => [c.id, c.code]) : []),
+    [campuses],
+  );
 
   useEffect(() => {
     markAllSeen();
@@ -152,6 +158,7 @@ export function InboxRoute() {
           {t('notifications.title')}
         </AppText>
       </View>
+      <OfflineNotice loaded={state.kind === 'ready'} />
       {/* The rows stay mounted under M68, so Back finds the list, with its scroll place
           (05 M43). M68 covers them and hides them from a screen reader. */}
       <View style={{ flex: 1 }}>
@@ -163,7 +170,7 @@ export function InboxRoute() {
           <InboxScreen
             state={screenState}
             now={new Date()}
-            campusCodes={NO_CAMPUSES}
+            campusCodes={campusCodes}
             onSeen={markAllSeen}
             onOpen={open}
             onHelp={() => router.push('/help')}

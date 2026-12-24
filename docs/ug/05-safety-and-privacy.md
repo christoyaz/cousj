@@ -61,8 +61,6 @@ Open **Profile**, then **Privacy centre**. The rows are:
    | Chats              | Read-only 7 days after the trip, deleted after 30 days unless a report holds them |
    | Live position      | Never stored; only a trip's start, end and arrival are recorded                   |
 
-_Not built yet:_ the two deletions in this table (chats after 30 days, trips losing your name after 12 months) do not run today. The app's Privacy centre states the rule; only old export files are removed automatically so far (23 Dec 2026).
-
 2. **Consents** (5.2).
 3. **Download my data** (below).
 4. **Privacy notice.** The full text, with its version and date.
@@ -71,7 +69,7 @@ _Not built yet:_ the two deletions in this table (chats after 30 days, trips los
 
 ### Download my data
 
-Tap **Request my data**. The page says "Preparing your file. We'll notify you." When it is ready ("Your file is ready", available until the date and time shown, about 24 hours), tap **Save or share**: a ZIP file opens through your phone's browser. You can ask for one file per day. If it fails or expires, the page says so and you can ask again. A suspended or closed account can use it too.
+Tap **Request my data**. The page says "Preparing your file. We'll notify you." When it is ready ("Your file is ready", available until the date and time shown, about 24 hours), tap **Save or share**: your phone's share sheet opens with a ZIP file, so you can save it or send it where you choose. CoUSJ deletes its copy from your phone once you have finished with it: at the latest when the app next starts, you open this page again, ask for the file again or sign out. You can ask for one file per day. If it fails or expires, the page says so and you can ask again. A suspended or closed account can use it too.
 
 > **Built on `main`:** the page and the server side that builds the file. Not tried on a phone.
 

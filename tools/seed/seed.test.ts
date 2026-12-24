@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { facultyRows, hostedCodes } from '../checks/lib/faculty-rows.ts';
 import { read } from '../checks/lib/repo.ts';
 import { referenceRowsSql } from '../checks/lib/reference-rows.ts';
 import {
@@ -129,6 +130,37 @@ describe('the people (02 §14.3, §12.1)', () => {
       ['karim.haddad', 'ziad.hayek'],
       ['elie.karam', 'omar.zein'],
     ]);
+  });
+
+  it('gives every onboarded member a faculty of the reference seed, hosted at the home campus (02 §14.3)', () => {
+    const kindOf = new Map(
+      facultyRows(read('supabase/migrations/20261223080000_b23_faculty_rows.sql')).map((f) => [
+        f.code,
+        f.kind,
+      ]),
+    );
+    const campuses = (
+      JSON.parse(read('docs/design/campuses.json')) as {
+        campuses: { code: string; faculties_hosted: string }[];
+      }
+    ).campuses;
+    const hosted = (campus: string | null): string[] =>
+      hostedCodes(campuses.find((c) => c.code === campus)?.faculties_hosted ?? '');
+    for (const m of plan.members) {
+      if (m.state === 'not_onboarded') continue;
+      expect(m.faculty, m.username).not.toBeNull();
+      expect(kindOf.has(m.faculty ?? ''), m.username).toBe(true);
+      if (m.group === 'psg') {
+        expect(kindOf.get(m.faculty ?? ''), m.username).toBe('service');
+      } else {
+        expect(kindOf.get(m.faculty ?? ''), m.username).not.toBe('service');
+        expect(hosted(m.homeCampus), m.username).toContain(m.faculty);
+      }
+    }
+    expect(plan.members.filter((m) => m.faculty === null).map((m) => m.username)).toEqual([
+      'yara.rizk',
+    ]);
+    expect(demoSql(WED)).toMatch(/insert into public\.profiles \([^)]*faculty_code/);
   });
 
   it('stamps the Verified mark at the first completion, as the transitions would (02 §14.3, S0-38)', () => {
