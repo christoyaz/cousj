@@ -357,7 +357,7 @@ async function main(): Promise<void> {
   const { KEY, REST, psql, signIn } = await import('../pentest/lib/session.ts');
   const { API } = await import('../pentest/lib/sign-in.ts');
   const { createClient } = await import('@cousj/api-client');
-  const clients: ReturnType<typeof createClient>[] = [];
+  const clients: { removeAllChannels: () => Promise<unknown> }[] = [];
   const run = await attackRun({
     signIn,
     sql: psql,
