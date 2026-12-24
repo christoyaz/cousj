@@ -832,7 +832,7 @@ create policy trip_series_select on public.trip_series for select to authenticat
 | `late_cancel` | boolean | yes | null | driver cancelled < 12 h before departure with ≥ 1 active booking |
 | `late_status` | late_status | yes | null | Core (S0-58, B38c); to-campus only (section 04 D4-12) |
 | `late_by_s` | integer | yes | null | Core (S0-58, B38c); arrival − `latest_arrival_at`, floored at 0 |
-| `final_paid_seats` | smallint | yes | null | **X3/X6**; frozen at `arrived` (section 03 §2) |
+| `final_paid_seats` | smallint | yes | null | **X3/X6**; frozen at `arrived`, or at an interruption; counts the `disputed` seats (section 03 §2; B68, Thu 24 Dec 2026) |
 | `price_mode` | price_mode | no | `'auto'` | **X3** |
 | `price_cap_minor` | bigint | yes | null | **X3**; the driver's lower-only cap |
 | `energy_cost_lbp` | bigint | yes | null | **X3**; whole-trip energy cost on the base route |

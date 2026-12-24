@@ -112,7 +112,8 @@ Each column gets its inventory row and matrix cells. Who reads them:
 ### 3.2 The two price functions
 
 - `private.seat_price(p_trip_id, p_passengers, p_at, p_booking_id uuid default null)` reads the trip (distance,
-  `peak_applied`, mode, cap) and its car's model, and calls `seat_price_for`.
+  `peak_applied`, mode, cap) and its car, and calls `seat_price_for`. The consumption is the model's figure, or the
+  car's lower `declared_l_per_100km` while that column stays in scope (§8 Q5); if Q5 cuts it, the model's figure only.
   - Pending review: until B71, a category fallback model (`is_category_default`); after it,
     `vehicles.review_status = 'pending'`.
   - A car with `review_status = 'rejected'` gives 0, `breakdown.unavailable = 'vehicle_rejected'`.
@@ -124,6 +125,17 @@ Each column gets its inventory row and matrix cells. Who reads them:
   - **Fallback electricity or fuel row:** if the car's energy differs from the rows the booking names (the driver moved
     from a petrol to an electric car, or the reverse), the missing row is the one in force at the booking's
     `confirmed_at`; with none, the seat is free (`unavailable`).
+- **In force at a past time `T`** (that fallback, and impact money at arrival, §5). A newer table turns the row that
+  was in force into `superseded` (the ingest keeps its `decided_at`), so `status = 'approved'` alone would miss it:
+  - fuel: `status in ('approved', 'superseded')`, `decided_at <= T`, `effective_on <=` the Beirut day of `T`; the
+    latest `effective_on`, then the latest `decided_at`. When the settings version in force at `T` freezes a row, that
+    row;
+  - electricity and exchange rate: the same two statuses, with `created_at <= T` for `decided_at` and `period_month`
+    or `effective_on` for the day, then the latest `created_at`;
+  - settings: the highest version with `effective_from <= T`.
+  `seat_price_for` as built on B70 reads `approved` (or the frozen row) only, which is right for "now": the past-time
+  read is this rule, in one helper per table. Test: a fuel table landing between arrival and completion leaves the
+  impact record on the table of arrival, and the fallback row of an older `confirmed_at` is the one of that day.
 - The car's distance, consumption and the driver's choice are always the trip's current ones; `least(locked, …)` keeps
   an accepted seat from rising.
 
@@ -139,7 +151,7 @@ text, with the two texts compared in its critique:
 | `update_trip` (and `update_trip_series` once it exists; `main` has none) | the two patch keys, `peak_applied`, the lock rule below | yes |
 | `create_ride_request` | accepts `p_expected_price_minor` (today `not_available`), raises `price_changed`, answers `price_seen_minor` | yes |
 | `create_invite`, `accept_ride_request` | their answers carry `price_seen_minor` / `price_locked_minor` as `null` today | **no**: the triggers write the columns and the app reads them through `get_trip_prices` (03's dated line) |
-| `private.push_catalogue` | the entry `booking.renewed_price_up` (push `push.trip_update`, priority `high`) | yes, in a migration after B69's ingest one, which re-creates it for `staff.fuel_price_failed`; with the app's notification string and inbox route |
+| `private.push_catalogue` | the entries `booking.renewed_price_up` (push `push.trip_update`, priority `high`) and `staff.settlement_failed` (push `push.staff`) | yes, in a migration after B69's ingest one, which re-creates it for `staff.fuel_price_failed`; with the app's notification string and inbox route |
 | `private.freeze_impact` | §5 item 2 | yes |
 
 | Moment | How |
@@ -151,28 +163,52 @@ text, with the two texts compared in its critique:
 | Publish | `publish_trip` stores the mode and cap and `peak_applied = private.peak_applies(...)` |
 | Edit | a time or pin change recomputes `peak_applied`. **Only when a price input changed** (base distance, `peak_applied`, mode, cap, car) each active booking takes `least(locked, seat_price(1, p_booking_id))`. Never the price for today's roster: that would write the roster's drop into the lock, and golden L4 (A's final 380 after B leaves) would fail |
 | `price_changed` | `create_ride_request` accepts `p_expected_price_minor` (it refuses it today) and answers `price_seen_minor` |
-| Settlement | a plain `after update of status` trigger on `trips` when the status becomes `arrived` (below) |
+| Settlement | two `after update of status` triggers on `trips`: at `arrived`, and at `cancelled` (below) |
 | Settlement after a dispute | a plain `after update of status` trigger on `bookings` leaving `disputed` (below) |
 | Late cancel fee | `private.late_cancel_fee(p_booking_id)` (03 §2), tested with L1; nothing stores or shows it before X6, since no money moves |
 
 **Settlement.** Both trigger functions are `security definer`, `set search_path = ''`, revoked from `public`, `anon`,
 `authenticated` and `service_role`.
 
-- **At arrival.** `private.arrive_trip` is the one writer of `arrived`, and it runs only when no seat is `confirmed` or
-  `boarded`, so the roster is already final. The trigger sets `final_paid_seats` once (the count of `completed` and
-  `no_show` seats), then `price_final = least(locked, seat_price(greatest(final_paid_seats, 1), p_booking_id))` on
-  those seats. It is not deferred: a deferred one would run at commit, outside `job_auto_close`'s per-trip
-  `begin ... exception` block, and one failing trip would undo the whole run. Test: a trip whose settlement raises
-  stays `in_progress`, and the other trips of the same run arrive and settle.
-- **After a dispute.** A seat `disputed` at arrival is not in the roster. When it leaves `disputed` on a trip that is
-  no longer running (`arrived`, `completed`, or `cancelled` after an interruption): to `completed` or `no_show`, the
-  same formula with the **frozen** roster; to `driver_no_show` or `cancelled_by_system`, `price_final` is null. The
-  roster and the other seats do not move. On a trip that has not arrived yet, nothing: arrival will count the seat.
-- **Zero roster** (every seat was disputed at arrival, or the trip never arrived, so `final_paid_seats` is null): the
-  seat is priced as the only rider, `greatest(coalesce(final_paid_seats, 0), 1)`.
-- **Tests:** for a `passenger_no_show` and for a conflicting claim, resolved to `completed` and to `no_show`, each with
-  other riders and with a zero roster; resolved to `driver_no_show` and `cancelled_by_system` (null); resolved before
-  arrival (settled once, at arrival).
+- **The divisor.** `trips.final_paid_seats` is set once, when the trip stops running: the count of its seats that are
+  `completed`, `no_show` **or `disputed`** at that moment. Then each `completed` or `no_show` seat gets
+  `price_final = least(locked, seat_price(greatest(final_paid_seats, 1), p_booking_id))`. One function does both,
+  `private.settle_trip_prices(p_trip_id)`. This amends 03 §2's `price_final_minor` row, which counts `completed` and
+  `no_show` only: with A completed and B disputed, A would pay the price of one rider and B, resolved later, a second
+  amount on top (golden G5: 100 + 65 = 165, over the ceiling of 138; G1: 165 + 100, over the energy cost). With B in
+  the divisor both pay the price of two. If B is then resolved as not paying, A keeps the price of two.
+- **At arrival**, a plain trigger. `private.arrive_trip` is the one writer of `arrived`; it runs only when no seat is
+  `confirmed` or `boarded`, and a conflicting claim opens its dispute before it, so the seats are final.
+- **At cancellation**, a constraint trigger, `deferrable initially deferred`, so it runs at commit.
+  `interrupt_trip` writes `cancelled` first and ends or disputes the seats afterwards; at commit it sees them as they
+  were left. Seats already `completed` or `no_show` settle here (`interrupt_trip`, like the arrival, does not wait for
+  anyone). On-board seats are `disputed` (breakdown, accident, emergency: counted) or `cancelled_by_driver` (`other`:
+  not counted).
+- **A fault never blocks.** Both functions settle each seat inside its own `begin ... exception when others` block:
+  `raise warning` with the booking and SQLSTATE (all that `job_complete_trips` does for a trip) and one
+  `staff.settlement_failed` to every admin. The seat keeps a null `price_final`, the arrival or interruption goes
+  through, and nothing retries it in v1: no money moves before X6, and the repair is a migration.
+- **After a dispute.** When a seat leaves `disputed` on a trip that is no longer running (`arrived`, `completed` or
+  `cancelled`): to `completed` or `no_show`, a seat that already has a `price_final` keeps it; a null one gets the same
+  formula with the frozen divisor. To `driver_no_show` or `cancelled_by_system`, `price_final` is null. The divisor and
+  the other seats do not move. On a trip that has not arrived yet, nothing: arrival will count the seat.
+- **A contest after arrival** (`completed` or `no_show` back to `disputed`) leaves the amount in place while it is
+  open; the resolution then keeps it (`completed`, `no_show`) or clears it (`driver_no_show`, `cancelled_by_system`).
+- **Zero or null divisor** at a resolution (a trip cancelled before the columns or with no seat to count): freeze it
+  then, as the count of seats `completed`, `no_show` or `disputed`, the one being resolved included.
+- **A seat the divisor never counted** (a `driver_no_show` at arrival, contested and resolved as paid). A late
+  settlement takes at most what is left: `bound = greatest(least(ceiling, energy cost), d × seat_price(d))`, and the
+  seat gets `least(locked, seat_price(d), bound − the other seats' price_final)`, down to the rounding step, never below
+  0. The ceiling and the energy cost are those of this seat's rows (energy in cents:
+  `floor(energy_cost_lbp × 100 / fx_lbp_per_usd)`). A counted seat is not cut when the seats share their rows. G1: A
+  paid 165, B gets 80, not 100.
+- **Tests:** for a `passenger_no_show` and for a conflicting claim, resolved to `completed` and to `no_show`, with
+  other riders and alone; resolved to `driver_no_show` and `cancelled_by_system` (null); resolved before arrival
+  (settled once, at arrival). A completed and B disputed on G1 and G5: the settled total stays at or under the ceiling,
+  and on G1 (above the minimum) at or under the energy cost. The `driver_no_show` contest on both. An interruption
+  with A completed and B on board: `breakdown` settles A at the price of two, then B; `other` settles A at the price of
+  one. A seat whose settlement raises leaves the trip `arrived`, the other seats settled and one alert (deferred
+  trigger tests use `set constraints all immediate`).
 - **Flag off at settlement:** `seat_price` answers 0, so every seat not yet settled settles at 0 for good; turning
   `features.pricing` on again does not restore it. Settled seats keep their amount.
 
@@ -186,7 +222,7 @@ text, with the two texts compared in its critique:
   an invite included), and settlement run twice after a newer table.
 
 Cut into: (a) columns, `seat_price`, the request and booking triggers; (b) publish, series and edit; (c) settlement
-and the fee.
+(with `staff.settlement_failed`'s catalogue entry, unless it is already in) and the fee.
 
 ## 4. B71: the price in the app, and the car review
 
@@ -213,7 +249,7 @@ Two member calls instead of re-creating `search_trips`, `get_trip` and `list_my_
 | the driver | active seats, at least 1 |
 | a passenger with an active seat | active seats |
 | a requester, invitee or any other member | active seats + 1 |
-| anyone, once the trip is `arrived` or `completed` | `greatest(final_paid_seats, 1)` |
+| anyone, once the divisor is frozen (`arrived`, `completed`, or `cancelled` after an interruption) | `greatest(final_paid_seats, 1)`; a settled seat shows its `price_final` |
 
 **Rate limits** (per member, `private.rl_hit`, 08 §14's pattern, numbers as settings): `get_trip_prices` 120 per
 10 min; the breakdown and the preview 60 per 10 min each; `admin_preview_seat_share` 60 per 10 min.
@@ -241,8 +277,11 @@ price (07 §8.3), and the banned-words check covers the new keys.
   (02 §6.11.2). A `before insert or update of vehicle_model_id` trigger on `vehicles` (so `upsert_vehicle` is not
   re-created): a category default model (`is_category_default`; S0-139: the only reason) sets `pending` with
   `category_fallback`; a change to any other model resets to `not_required`, clears the reasons, reviewer and date.
-  It does nothing when the same write sets `reviewed_at`: that is the admin's own decision, whose "lower the category"
-  also writes a category default model.
+  On an update it acts only when `new.vehicle_model_id is distinct from old.vehicle_model_id` (`upsert_vehicle`
+  writes the column on every save), and does nothing when `new.reviewed_at is distinct from old.reviewed_at` (on an
+  insert, when it is set): that is the admin's own decision, whose "lower the category" also writes a category default
+  model. Tests: an unchanged re-save of an `approved`, a `downgraded` and a `rejected` car leaves its status, reasons,
+  reviewer and date as they were.
 - The migration backfills: every live car already on a category default becomes `pending` with `category_fallback`
   (cars saved between X1 and this migration). Test: backfill, the trigger on both changes, and a downgrade that stays
   `downgraded`.
@@ -259,11 +298,13 @@ price (07 §8.3), and the banned-words check covers the new keys.
 2. **Figures that use the price and the car** (after B70 and B57), one new migration from the newest text of the
    records function: `k` from `trips.peak_applied`; `l_cf` from the passenger's own car (EV: no CO₂ claim), else
    8.0; the detour from the driver's car; `money_saved_minor` from the fuel row (an electric car: the electricity row)
-   and exchange rate **in force at arrival**, whatever the seat cost, so a free ride saves money too (the booking of a
-   free seat names no row); `method_version` `v2`. Old records are never recomputed. A `v1` record has no money and
-   counts as unpriced: it stays in rides, km and CO₂, and "Money saved" reads "Not available yet" for any total that
-   holds one (the rule as built: shown only when every ride is priced), so the semester pricing starts in shows no
-   money if it already has rides. The "How is this calculated?" lines change with it, and the
+   and exchange rate **in force at arrival** (§3.2's past-time rule), whatever the seat cost, so a free ride saves
+   money too (the booking of a free seat names no row); `method_version` `v2`. Old records are never recomputed. A
+   `v1` record has no money and counts as unpriced: it stays in rides, km and CO₂, and "Money saved" reads "Not
+   available yet" for any total that holds one (the rule as built: shown only when every ride is priced). In "Your
+   impact" the member's own total covers every record their bookings still name (12 months, not one semester), so a
+   member with one `v1` ride sees no money until it ages out; USJ's semester total shows none if the semester holds
+   one. The "How is this calculated?" lines change with it, and the
    footer becomes "Estimated from each ride's distance and car." (S0-130).
 3. **C14, Impact block** (below).
 
@@ -313,6 +354,7 @@ The B68 card's "signed" is the student's (`docs/design/review-log.md`); it is no
   is not done.
 - `features.pricing` on for the demo profile.
 - Completed bookings with impact records on at least two drivers and ten passengers, `created_at` before yesterday,
+  written by the `v2` records function (so "Money saved" is not blanked by a `v1` row),
   then `private.job_close_impact_steps(p_now)`: a step needs 5 other passengers for each member who knows a trip, and
   never closes on one driver's trips.
 
@@ -352,7 +394,8 @@ No money moves and no paid service is added.
 ## 9. Where this file amends the designs
 
 Dated lines added with this file: 02 §6.11.2 and §6.11.3 (the unique key, held rows), 03 §3.8 (the edit's price rule,
-settlement, the invite and accept answers), 04 §7.4, §7.7.1 and §8.1, 06 §9.12 and §9.14.
+settlement, the invite and accept answers), 04 §7.4, §7.7.1 and §8.1, 06 §9.12 and §9.14. The divisor of §3.3 also
+amends 03 §2 (`price_final_minor`) and 02 §6.3.3 (`trips.final_paid_seats`).
 
 Owed in design 08, a rule file (its own critical pull request): PR-3 and AC-21 (§2.1's wording) and §14's rows for the
 rate limits of §4.1.
