@@ -47,7 +47,7 @@ The design's DPIA note (08 §20.12) examines it: a driver cannot offer rides wit
 ## Consent and store texts
 
 - The consent sheet shows before the first publish and again when its text version changes; the server refuses publishing and sharing without the current version.
-- **The notice text is the student's to approve and publish.** No deploy step publishes it; only the local stack holds a placeholder. Until a host has a published notice, drivers there cannot consent and so cannot share.
+- **The notice text is the student's to approve and publish.** A demo draft is published on staging and local only (`20261223137000_b45_demo_legal_texts.sql`); production gets none. Until a host has a published notice, drivers there cannot consent and so cannot share.
 - Google Play requires a prominent in-app disclosure before the location prompt and a declaration for the foreground location service; Apple requires a clear purpose string. The iOS purpose string is in `apps/mobile/app.config.ts`. The store forms and listing texts are not submitted ([Annex F](annex-f-store-compliance.md)).
 
 TODO(docs): the published disclosure's version and the store declarations (B106); device results (B99).

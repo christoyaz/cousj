@@ -20,7 +20,7 @@
 <!-- hand:preconditions -->
 
 - A signed-in account that is not being deleted (FS-01).
-- A charter and a privacy notice are published in `legal_documents`. The migrations publish none: only the local placeholders (`supabase/seed/local-placeholders.sql`) do. On a host without them no member can finish first run, and no RPC publishes a text.
+- A charter and a privacy notice are published in `legal_documents`. A migration publishes demo drafts on staging and local only (`20261223137000_b45_demo_legal_texts.sql`). On a host without them no member can finish first run until an admin publishes texts (`admin_publish_legal_document`, no console page).
 
 <!-- /hand:preconditions -->
 
