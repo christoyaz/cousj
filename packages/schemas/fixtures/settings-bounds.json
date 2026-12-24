@@ -295,5 +295,53 @@
     },
     "value": "5",
     "ok": false
+  },
+  {
+    "name": "bound with no type, below the minimum",
+    "schema": { "minimum": 1 },
+    "value": 0,
+    "ok": false
+  },
+  {
+    "name": "bound with no type, above the maximum",
+    "schema": { "maximum": 1 },
+    "value": 2,
+    "ok": false
+  },
+  {
+    "name": "list item below a bound with no type",
+    "schema": { "type": "array", "items": { "minimum": 1 } },
+    "value": [0],
+    "ok": false
+  },
+  {
+    "name": "maximum alone on a value that is no number",
+    "schema": { "maximum": 1 },
+    "value": "0",
+    "ok": false
+  },
+  {
+    "name": "number below minimum",
+    "schema": { "type": "number", "minimum": 0, "maximum": 1 },
+    "value": -0.1,
+    "ok": false
+  },
+  {
+    "name": "list item above maximum",
+    "schema": { "type": "array", "items": { "type": "integer", "maximum": 5 } },
+    "value": [6],
+    "ok": false
+  },
+  {
+    "name": "list item not a listed choice",
+    "schema": { "type": "array", "items": { "type": "string", "enum": ["a"] } },
+    "value": ["b"],
+    "ok": false
+  },
+  {
+    "name": "number not a listed choice",
+    "schema": { "type": "number", "enum": [1, 2] },
+    "value": 3,
+    "ok": false
   }
 ]

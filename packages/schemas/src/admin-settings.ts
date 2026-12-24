@@ -97,10 +97,6 @@ export function settingValueIssue(
   if (type === 'integer' || type === 'number') {
     if (typeof value !== 'number' || !Number.isFinite(value)) return { rule: 'type' };
     if (type === 'integer' && !Number.isInteger(value)) return { rule: 'integer' };
-    const min = bound(schema, 'minimum');
-    if (min !== null && value < min) return { rule: 'minimum', bound: min };
-    const max = bound(schema, 'maximum');
-    if (max !== null && value > max) return { rule: 'maximum', bound: max };
   } else if (type === 'boolean' || type === 'string') {
     if (typeof value !== type) return { rule: 'type' };
   } else if (type === 'array') {
@@ -116,12 +112,13 @@ export function settingValueIssue(
     if (value === null || typeof value !== 'object' || Array.isArray(value))
       return { rule: 'type' };
   }
-  // As private.value_matches: a bound holds only for a number, whatever the type says.
-  if (
-    (bound(schema, 'minimum') ?? bound(schema, 'maximum')) !== null &&
-    typeof value !== 'number'
-  ) {
-    return { rule: 'type' };
+  // As private.value_matches: a bound holds only for a number, and holds whether or not the schema names a type.
+  const min = bound(schema, 'minimum');
+  const max = bound(schema, 'maximum');
+  if (min !== null || max !== null) {
+    if (typeof value !== 'number') return { rule: 'type' };
+    if (min !== null && value < min) return { rule: 'minimum', bound: min };
+    if (max !== null && value > max) return { rule: 'maximum', bound: max };
   }
   const allowed = schema['enum'];
   // jsonb equality, as the server compares: a list or object choice matches by content, not by reference.
