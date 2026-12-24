@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(14);
+select plan(17);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -40,29 +40,36 @@ select pg_temp.flip($q$ update public.bookings set cancel_reason_text = 'Weather
 create temp table before_reports as select md5(coalesce(string_agg(r.evidence::text, '|' order by r.id), '')) as h from public.reports as r;
 grant select on before_reports to public;
 
-select is(pg_temp.erase('U-CXL'), pg_temp.uid('U-CXL')::text, 'a passenger is deleted');
-select is((select b.pickup_label from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000002'), '—',
-  'the place they typed for their seat is replaced by one neutral character');
-select is((select b.cancel_reason_text from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000002'), null,
-  'and the reason they gave for cancelling it is gone');
-select is((select t.notes from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), 'Meet at the red door',
-  'the driver''s trip keeps its notes while the driver is here');
+select is((select count(*) from public.trip_stops as s where s.kind = 'origin' and s.owner_id = pg_temp.uid('U-DRV') and s.label <> '—'), 2::bigint,
+  'before: the driver owns the origin stops of both trips, and their labels are place names');
 
-select is(pg_temp.erase('U-BLK'), pg_temp.uid('U-BLK')::text, 'another passenger is deleted');
+select is(pg_temp.erase('U-BLK'), pg_temp.uid('U-BLK')::text, 'a passenger is deleted');
 select is((select b.cancel_reason_text from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000003'), 'Weather words',
   'the driver''s reason on the seat that passenger lost stays (it is the driver''s words, not theirs)');
 select is((select b.pickup_label from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000003'), '—',
   'but the place the passenger typed does not');
+select is((select t.notes from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), 'Meet at the red door',
+  'the driver''s trip keeps its notes while the driver is here');
 
 select pg_temp.flip($q$ update public.reports set status = 'dismissed', closed_at = now() where target_user_id = (select user_id from tests.personas where code = 'U-DRV') $q$);
 select is(pg_temp.erase('U-DRV'), pg_temp.uid('U-DRV')::text, 'the driver is deleted');
 select is((select t.notes from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), null, 'their trip''s notes are gone');
 select is((select t.home_label from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), '—',
   'and the place name they typed for it');
-select is((select t.cancel_reason_text || '|' || coalesce(t.notes, '-') from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000002'), null,
-  'the reason they gave for cancelling a trip is gone, and its notes with it');
+select is((select t.cancel_reason_text from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000002'), null,
+  'the reason they gave for cancelling a trip is gone');
+select is((select t.notes from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000002'), null, 'and the notes of the other trip');
 select is((select b.cancel_reason_text from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000003'), null,
   'the reason they gave a passenger whose seat they cancelled is gone');
+select is((select b.cancel_reason_text from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000002'), 'Lecture moved',
+  'but the reason a living passenger gave for cancelling their own seat stays, though the driver is gone');
+select is((select count(*) from public.trip_stops as s where s.kind = 'origin'
+    and s.trip_id in ('a2800000-0000-4000-8000-000000000001', 'a2800000-0000-4000-8000-000000000002') and s.label <> '—'), 0::bigint,
+  'the place names on the stops they owned are gone too (the campus end stays)');
+
+select is(pg_temp.erase('U-CXL'), pg_temp.uid('U-CXL')::text, 'the living passenger is deleted later');
+select is((select b.cancel_reason_text from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000002'), null,
+  'and then their own reason goes');
 select is((select count(*) from public.trips as t where t.id in ('a2800000-0000-4000-8000-000000000001', 'a2800000-0000-4000-8000-000000000002')),
   2::bigint, 'the trips themselves stay');
 select is((select md5(coalesce(string_agg(r.evidence::text, '|' order by r.id), '')) from public.reports as r), (select h from before_reports),
