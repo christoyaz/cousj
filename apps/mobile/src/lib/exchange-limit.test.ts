@@ -65,7 +65,9 @@ function client() {
     const before = held.length;
     const done = supabase.auth.exchangeCodeForSession(code);
     while (held.length === before) await jest.advanceTimersByTimeAsync(1);
-    return { done, request: held[before]! };
+    const request = held[before];
+    if (request === undefined) throw new Error('no request');
+    return { done, request };
   };
   return { supabase, exchange };
 }

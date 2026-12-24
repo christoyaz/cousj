@@ -6,6 +6,7 @@
 import type { Session, SupabaseClient, SupportedStorage } from '@cousj/api-client';
 import { parseAuthCallback } from '@cousj/schemas';
 import type { AppEnv } from '../../lib/env';
+import { EXCHANGE_TIMEOUT_MS } from '../../lib/exchange-limit';
 import type { AppError } from '../../lib/errors';
 
 /** The scopes the app asks for: no offline_access, no Microsoft Graph permission (08 §5.2). */
@@ -141,8 +142,7 @@ export function completeCallback(auth: Auth, url: unknown): Promise<SignInResult
   return attempt;
 }
 
-/** 05 §9.1's fetch timeout. auth-js takes no signal, so a late answer still signs in, through SIGNED_IN. */
-const EXCHANGE_TIMEOUT_MS = 15_000;
+/** The page's side of 05 §9.1's limit; lib/exchange-limit.ts aborts the request, so no late answer signs in. */
 
 /** The exchange, or `timeout` when it has not answered in time: the page is never busy for good. */
 async function exchangeWithinLimit(auth: Auth, code: string): Promise<SignInResult> {
