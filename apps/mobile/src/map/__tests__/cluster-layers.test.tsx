@@ -25,6 +25,11 @@ describe('clusterText', () => {
     const expression = clusterText(['CSM', 'CSH'], words) as unknown[];
     expect(expression.at(-1)).toBe('');
   });
+
+  it('with one campus or none writes nothing: MapLibre refuses a match with no arm', () => {
+    expect(clusterText(['CSM'], words)).toBe('');
+    expect(clusterText([], words)).toBe('');
+  });
 });
 
 describe('the cluster layers', () => {
