@@ -77,7 +77,7 @@ Yearly, before the academic year (chapter 15). The framework is Expo SDK 57 with
 - **A new SDK** (the next is SDK 58, which ADR 0005 expects to remove one override and a patch, and perhaps a second override, `node-forge`) is its own pull request: the SDK's upgrade notes, the native build, the test suites, then a development build on a phone. React Native, the router and the testing libraries change with it. The project has not made an SDK jump yet.
 - **The minimums.** The app's lowest Android is API 26 and its lowest iOS is 16.4 (`expo-build-properties` in `apps/mobile/app.config.ts`). The Android target API is not set there, so it comes from the SDK's own default (UNVERIFIED); the stores' own yearly minimums for the target level and the build tools are theirs to set, and STI reads them before each submission (chapter 08).
 - **Build and publish.** Chapter 08: from a tagged commit, with the build number raised, under USJ's store accounts. The project never builds `lb.edu.usj.cousj`.
-- **Old builds stay in members' hands.** A store release is not recalled from phones. A backend change must work for the oldest build still allowed, or `app.min_version` must be raised so that older installs show "Update required" (design 09 §6.4; chapter 06b). Two gaps are open: the check that compares the database's function signatures with the last tag (`rpc-compat`) is **NOT BUILT**, and the settings page that changes `app.min_version` (B45) is built but waits for the console sign-in (chapter 07). Until both work, a release that breaks an old build is a manual judgement and a recorded exception (chapters 06b and 12).
+- **Old builds stay in members' hands.** A store release is not recalled from phones. A backend change must work for the oldest build still allowed, or `app.min_version` must be raised so that older installs show "Update required" (design 09 §6.4; chapter 06b). Two gaps are open: the check that compares the database's function signatures with the last tag (`rpc-compat`) is **NOT BUILT**, and the settings page that changes `app.min_version` (B45) is built, but no console sign-in has been run on a host (chapter 07). Until both work, a release that breaks an old build is a manual judgement and a recorded exception (chapters 06b and 12).
 - **After a release,** check a new install against the production backend before announcing it (chapter 08).
 
 ## Certificates (RB-CERT)
@@ -133,17 +133,17 @@ Chapter 13 names the order. In short: treat the value as public, rotate **everyt
 
 ## What this chapter cannot yet promise
 
-| What the design asks for                                                       | State                                                                              |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| The five runbooks (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) | **NOT BUILT** (B100); each is to be walked once on staging                         |
-| The weekly Trivy scan of the images                                            | **NOT BUILT**                                                                      |
-| A tool that finds new image digests                                            | **NOT BUILT**                                                                      |
-| A rotation procedure for the Supabase key set and the database passwords       | **NOT BUILT**; upstream's scripts exist and are not run by the project             |
-| Re-hashing the active bans on a `BAN_HASH_KEY` rotation                        | **NOT BUILT**                                                                      |
-| A PostgreSQL major-upgrade script                                              | **NOT BUILT**                                                                      |
-| `rpc-compat`; a usable route to change `app.min_version`                       | `rpc-compat` **NOT BUILT**; the page is built, the console sign-in is not finished |
-| Caddy's `tls` line for STI's certificates                                      | Built (`EDGE_TLS_MODE=files`, chapter 04); UNVERIFIED on a real host               |
-| Any of this on a production-like host                                          | UNVERIFIED                                                                         |
+| What the design asks for                                                       | State                                                                           |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| The five runbooks (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) | **NOT BUILT** (B100); each is to be walked once on staging                      |
+| The weekly Trivy scan of the images                                            | **NOT BUILT**                                                                   |
+| A tool that finds new image digests                                            | **NOT BUILT**                                                                   |
+| A rotation procedure for the Supabase key set and the database passwords       | **NOT BUILT**; upstream's scripts exist and are not run by the project          |
+| Re-hashing the active bans on a `BAN_HASH_KEY` rotation                        | **NOT BUILT**                                                                   |
+| A PostgreSQL major-upgrade script                                              | **NOT BUILT**                                                                   |
+| `rpc-compat`; a usable route to change `app.min_version`                       | `rpc-compat` **NOT BUILT**; the page is built, no console sign-in run on a host |
+| Caddy's `tls` line for STI's certificates                                      | Built (`EDGE_TLS_MODE=files`, chapter 04); UNVERIFIED on a real host            |
+| Any of this on a production-like host                                          | UNVERIFIED                                                                      |
 
 ## Verification
 
