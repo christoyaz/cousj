@@ -84,6 +84,22 @@ function destructured({ fetch: send = fetch }) {
   return send(url);
 }
 
+// Targeted check: a destructured default, typed or not, in any binding.
+// ruleid: edge-fetch-safe
+function typed({ fetch: send = fetch }: Seam) {
+  return send(url);
+}
+// ruleid: edge-fetch-safe
+const arrowed = ({ url: to, fetch: send = globalThis.fetch }: any) => send(to);
+
+function bound(o: Seam) {
+  // ruleid: edge-fetch-safe
+  const { fetch: send = fetch } = o;
+  // ruleid: edge-fetch-safe
+  self['fetch'](url);
+  return send;
+}
+
 async function safe(options: Seam) {
   // ok: edge-fetch-safe
   await safeFetch(url, { fetch: options.fetch });
