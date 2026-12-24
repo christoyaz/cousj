@@ -15,7 +15,7 @@ begin
     return pg_catalog.jsonb_build_object('mine', null, 'community', null, 'counterfactual', null);
   end if;
 
-  -- The caller's own seats, every semester. Read here and not through the row policy, which hides a row across a
+  -- The caller's own seats with a record, as far back as the booking still names it (12 months, 02 §6.11.7). Read here and not through the row policy, which hides a row across a
   -- block (the booking's own policy).
   select pg_catalog.jsonb_build_object('rides', pg_catalog.count(*), 'on_board_m', pg_catalog.sum(r.on_board_m),
       'co2_g', pg_catalog.sum(r.co2_avoided_g), 'litres_ml', pg_catalog.sum(r.litres_avoided_ml), 'money_minor',

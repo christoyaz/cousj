@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(9);
+select plan(10);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.as_member(p_code text, p_sql text) returns jsonb
@@ -40,6 +40,13 @@ select throws_ok($$select pg_temp.as_member('U-ACC', 'select public.set_commute_
   'PT400', 'invalid_input', 'no null answer');
 select throws_ok($$select pg_temp.as_member('U-ACC', 'select public.set_commute_counterfactual(''teleport'')')$$,
   'PT400', 'invalid_input', 'no answer outside the list');
+
+-- A block between the passenger and the driver hides the row from the direct read, not from the member's own sum.
+set session_replication_role = replica;
+insert into public.blocks (blocker_id, blocked_id)
+select p.user_id, d.user_id from tests.personas as p, tests.personas as d where p.code = 'U-ACC' and d.code = 'U-DRV';
+set session_replication_role = origin;
+select is(pg_temp.summary('U-ACC') -> 'mine' -> 'rides', '1'::jsonb, 'a block keeps the member''s own past ride');
 
 -- Money is given only once every ride in the figure has a price (B69): a part of it would read as the whole.
 set session_replication_role = replica;
