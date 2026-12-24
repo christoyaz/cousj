@@ -2,13 +2,16 @@
 -- with how many of it there are; no row means the database passes. It only reads, and only the owner runs it (the
 -- deploy checks on the host). The rule about a mock wallet account is not here: the wallet tables come with X6,
 -- which adds it. p_settings false leaves out what deploy.sh writes (app.env, the allowed tenants): preflight.sh asks
--- before they are written, and a stale value must not stop the deploy that corrects it. Forward-only.
+-- before they are written, and a stale value must not stop the deploy that corrects it. plpgsql, not sql: a fresh
+-- host creates this before Auth has made auth.identities. Forward-only.
 create function private.production_guard(p_settings boolean default true)
 returns table (rule text, found bigint)
-language sql
+language plpgsql
 stable
 set search_path = ''
 as $$
+begin
+  return query
   with demo (tid) as (values ('11111111-1111-4111-8111-111111111111'))
   select c.rule, c.found
   from (
@@ -44,6 +47,7 @@ as $$
     select 'keycloak_identity', count(*) from auth.identities as i where i.provider = 'keycloak'
   ) as c
   where c.found > 0
-  order by c.rule
+  order by c.rule;
+end
 $$;
 revoke all on function private.production_guard(boolean) from public, anon, authenticated;

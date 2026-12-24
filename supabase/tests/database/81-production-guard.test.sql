@@ -2,7 +2,7 @@
 -- demo data, and each demo deployment setting, is named. Fictitious rows only; everything rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.rules() returns text
@@ -95,6 +95,13 @@ rollback to s;
 select ok(not has_function_privilege('authenticated', 'private.production_guard(boolean)', 'execute'),
   'a member cannot run the guard');
 select ok(not has_function_privilege('anon', 'private.production_guard(boolean)', 'execute'), 'nor can anon');
+
+-- A fresh host runs the migrations before Auth has made auth.identities, and Postgres checks a `language sql`
+-- body as it creates the function: plpgsql resolves its tables only when it runs.
+select is(
+  (select l.lanname::text from pg_catalog.pg_proc as p join pg_catalog.pg_language as l on l.oid = p.prolang
+   where p.oid = 'private.production_guard(boolean)'::regprocedure),
+  'plpgsql', 'the guard can be created before the tables it reads');
 
 select * from finish();
 rollback;
