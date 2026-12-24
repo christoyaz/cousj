@@ -2,7 +2,8 @@
 // one `maestro test` each, on the running emulator: a failed flow is run once more when --retry 1 (a pass then is
 // flaky), --record films every attempt with adb (in three-minute parts, up to twelve minutes), --reset reloads the
 // local demo data before every attempt (a flow that wrote cannot run twice on the same data), --minutes stops starting
-// flows after that long, and a flow listed in e2e/maestro/quarantine.yaml is run and
+// flows after that long, a flow under which the app crashes is stopped at once, fails with the crash text and is not
+// run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
 // Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--out <folder>]
@@ -20,6 +21,7 @@ import { join, resolve } from 'node:path';
 import { parse, parseAllDocuments } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
+import { CRASHED } from './maestro-crash.ts';
 
 const MAX_QUARANTINED = 2;
 /** Chrome keeps Keycloak's session, and Keycloak refuses a second persona in the same browser. */
@@ -27,18 +29,28 @@ export const CLEAR_BROWSER = ['shell', 'pm', 'clear', 'com.android.chrome'];
 
 /** The flows that need another persona than the driver, or a value only the run knows (their headers). */
 export function flowEnv(file: string, now: Date): Record<string, string> {
-  const passenger = { PERSONA_USERNAME: 'maya.khoury' };
-  if (file === 'chat/quick-reply.yaml') return passenger;
+  if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
+  // Its second persona signs in on the same browser (its header).
+  if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
   if (file !== 'find/search-request.yaml') return {};
-  // Two calendar days on in Beirut: the first two chips say "Today" and "Tomorrow". The rest are written as lib/time's
-  // formatDate does, with the device's own punctuation, so the comma is optional (Maestro reads a regex).
-  const format = (at: Date, options: Intl.DateTimeFormatOptions): string =>
-    new Intl.DateTimeFormat('en-GB', options).format(at);
+  // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
+  // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
+  // pin on Karim's way, which is where the pin picker opens.
   const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
   const then = new Date(`${today}T12:00:00Z`);
-  then.setUTCDate(then.getUTCDate() + 2);
-  const day = format(then, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
-  return { ...passenger, SEARCH_DAY: day.replace(/^(\w+),? /, '$1,? ') };
+  then.setUTCDate(then.getUTCDate() + 1);
+  const skipped = then.getUTCDay() === 1;
+  if (skipped) then.setUTCDate(then.getUTCDate() + 1);
+  // The app names tomorrow "Tomorrow", and writes a later day as lib/time's formatDate does, with the device's own
+  // punctuation, so the comma is optional (Maestro reads a regex).
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(then);
+  const written = day.replace(/^(\w+),? /, '$1,? ');
+  return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
 }
 
 /** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
@@ -166,8 +178,8 @@ export function runSuite(input: {
   suite: string;
   retry: 0 | 1;
   quarantine: readonly Quarantined[];
-  /** One run of a flow; true when it passed. */
-  attempt: (file: string, number: number) => boolean;
+  /** One run of a flow; true when it passed, 'crashed' when the app died under it, which is never run again. */
+  attempt: (file: string, number: number) => boolean | 'crashed';
   timeIsUp?: () => boolean;
   /** Called after each flow with what is known so far, so a cancelled job still leaves a report. */
   report?: (outcome: Outcome) => void;
@@ -188,9 +200,11 @@ export function runSuite(input: {
       outcome.exitCode = 1;
       continue;
     }
-    let passed = input.attempt(file, 1);
-    if (!passed && input.retry === 1 && input.timeIsUp?.() !== true) {
-      passed = input.attempt(file, 2);
+    const first = input.attempt(file, 1);
+    let passed = first === true;
+    // A second try could turn a crash of the app into a pass.
+    if (first === false && input.retry === 1 && input.timeIsUp?.() !== true) {
+      passed = input.attempt(file, 2) === true;
       if (passed) outcome.flaky.push(file);
     }
     if (passed) outcome.passed.push(file);
@@ -232,14 +246,15 @@ async function main(): Promise<void> {
   }
   const maestro = await maestroBinary();
   const out = resolve(options.out);
-  for (const name of ['junit', 'debug', 'video', 'screenshots'])
+  for (const name of ['junit', 'debug', 'video', 'screenshots', 'crash'])
     mkdirSync(join(out, name), { recursive: true });
   const adb = (args: string[]): boolean =>
     spawnSync('adb', args, { stdio: 'inherit', timeout: 120_000 }).status === 0;
   const fontScale = (value: string): boolean =>
     adb(['shell', 'settings', 'put', 'system', 'font_scale', value]);
 
-  const attempt = (file: string, number: number): boolean => {
+  const crashes: string[] = [];
+  const attempt = (file: string, number: number): boolean | 'crashed' => {
     const name = `${file.replace(/\.yaml$/, '').replaceAll('/', '-')}-${String(number)}`;
     // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
     if (
@@ -267,9 +282,13 @@ async function main(): Promise<void> {
       '-e',
       `${k}=${v}`,
     ]);
+    const crashFile = join(out, 'crash', `${name}.txt`);
     const result = spawnSync(
-      maestro,
+      process.execPath,
       [
+        join(repoRoot, 'tools/ci/maestro-crash.ts'),
+        crashFile,
+        maestro,
         'test',
         ...given,
         '--format',
@@ -300,12 +319,15 @@ async function main(): Promise<void> {
       if (!adb(['pull', remote, join(out, 'video', name)]))
         console.error(`maestro-run: no video of ${name}`);
     }
-    return result.status === 0;
+    if (result.status !== CRASHED) return result.status === 0;
+    crashes.push(`CRASHED the app in ${file} (crash/${name}.txt)`);
+    return 'crashed';
   };
 
   const summary = (outcome: Outcome): string =>
     [
       `Suite ${options.suite}: ${String(outcome.passed.length)} passed, ${String(outcome.failed.length)} failed`,
+      ...crashes,
       ...outcome.failed.map((f) => `FAILED ${f}`),
       ...outcome.notRun.map((f) => `NOT RUN ${f} (out of time)`),
       ...outcome.flaky.map((f) => `FLAKY ${f} (passed on the second run)`),
