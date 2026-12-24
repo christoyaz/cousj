@@ -5,7 +5,7 @@
 --  campus end, the settings and the holidays once, then, for each of at most ten trips, the live stops in order with
 --  their points: only what the best-insertion computation needs.
 --  A trip is in the answer only if the caller's own search_trips could show it (04 E1, E2, E5, E6, E7 on the whole
---  line and on the cut line, E8, E9 and the no-removed-stop rule; the time window and the 20-row cap are not repeated:
+--  line and on the cut line, E8, E9 and the rule that no live stop lacks a point; the time window and the 20-row cap are not repeated:
 --  the ids come from a search at another time too). Any other id is left out without a word, so the call cannot be
 --  used to probe a trip the member cannot see.
 --  What the function may know of a stop, it never lets the answer's NUMBERS depend on more than a searcher can see
@@ -108,20 +108,26 @@ begin
     select t.id, t.departure_at, min(i.pos) as pos
     from public.trips as t
     join unnest(p_trip_ids) with ordinality as i (id, pos) on i.id = t.id
+    -- The line search works from (B36): while the route is 'stale' the stored one still runs through the removed
+    -- rider's stop, so the straight line between the two ends stands in.
+    cross join lateral (select case when t.route_status = 'stale' then extensions.st_makeline(
+          (case when v_to then t.home_pin else v_campus.location end)::extensions.geometry,
+          (case when v_to then v_campus.location else t.home_pin end)::extensions.geometry)::extensions.geography
+        else t.route_line end as line) as l
     cross join lateral (select extensions.st_union(extensions.st_buffer(
           extensions.st_setsrid(extensions.st_makepoint((a.x #>> '{centre,lng}')::double precision,
             (a.x #>> '{centre,lat}')::double precision), 4326)::extensions.geography,
           (a.x ->> 'radius_m')::double precision + 25)::extensions.geometry) as discs
         from jsonb_array_elements(private.stop_view(t.id, 'area')) as a (x)) as d
-    cross join lateral (select case when d.discs is null then t.route_line
-        else extensions.st_linemerge(extensions.st_difference(t.route_line::extensions.geometry, d.discs), true)
+    cross join lateral (select case when d.discs is null then l.line
+        else extensions.st_linemerge(extensions.st_difference(l.line::extensions.geometry, d.discs), true)
           ::extensions.geography end as cut_line) as k
     where t.status = 'scheduled'
       and t.departure_at > v_now + make_interval(mins => v_expiry_min)
       and t.campus_id = v_campus.id and t.direction = p_direction::public.trip_direction
       and t.seats_booked < t.seats_total
       and t.route_line is not null
-      and extensions.st_dwithin(t.route_line, v_pin, v_radius_m)
+      and (t.route_status = 'stale' or extensions.st_dwithin(t.route_line, v_pin, v_radius_m))
       and not extensions.st_isempty(k.cut_line::extensions.geometry)
       and extensions.st_dwithin(k.cut_line, v_pin, v_radius_m)
       and t.driver_id <> p_caller
@@ -131,7 +137,7 @@ begin
         where rr.trip_id = t.id and rr.passenger_id = p_caller
           and (rr.status = 'accepted' or (rr.status = 'pending' and rr.expires_at > v_now)))
       and not exists (select 1 from public.trip_stops as rs
-        where rs.trip_id = t.id and rs.kind in ('pickup', 'dropoff') and (rs.status = 'removed' or rs.point is null))
+        where rs.trip_id = t.id and rs.kind in ('pickup', 'dropoff') and rs.status <> 'removed' and rs.point is null)
     group by t.id, t.departure_at
   ) as m;
 

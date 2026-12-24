@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(65);
+select plan(66);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -85,7 +85,7 @@ language sql immutable as $$
 $$;
 
 -- The fixture trips T1 (CST, seat B1 taken) and T2 (CSM). U-CXL's removed pickup on T1 is dropped as search's own
--- tests do (a removed pickup keeps a trip out of search, which is proven below).
+-- tests do; what a removed pickup does to a trip is proven below.
 delete from public.trip_stops where trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'removed';
 
 -- 1. The function.
@@ -229,8 +229,17 @@ select is(pg_temp.ids((select pg_temp.after_set('update public.trips set status 
 select is(pg_temp.ids((select pg_temp.after_set('update public.trips set seats_total = 1 ' ||
     'where id = ''a2800000-0000-4000-8000-000000000001''') )), '', 'a full trip (E5)');
 select is(pg_temp.ids((select pg_temp.after_set('update public.trip_stops set status = ''removed'' ' ||
-    'where trip_id = ''a2800000-0000-4000-8000-000000000001'' and kind = ''pickup''') )), '',
-  'a trip with a removed pickup (fail closed, as search)');
+    'where trip_id = ''a2800000-0000-4000-8000-000000000001'' and kind = ''pickup''; ' ||
+    'update public.trips set route_status = ''stale'' where id = ''a2800000-0000-4000-8000-000000000001''') )), '1',
+  'a trip with a removed pickup and a stale route stays, as search (B36)');
+-- A stale line still runs through the removed rider's stop: the corridor is measured on the straight line between the
+-- two ends, so a pin beside the stored line alone finds nothing.
+select is(pg_temp.ids((select pg_temp.after_set('update public.trips set route_status = ''stale'', route_line = ' ||
+    'extensions.st_makeline(array[home_pin::extensions.geometry, ' ||
+    'extensions.st_setsrid(extensions.st_makepoint(35.72, 33.93), 4326), ' ||
+    '(select c.location::extensions.geometry from public.campuses as c where c.id = campus_id)])::extensions.geography ' ||
+    'where id = ''a2800000-0000-4000-8000-000000000001''', 'select pg_temp.q(p_lat => ''33.93'', p_lng => ''35.72'')') )),
+  '', 'a stale trip is never found by the old line');
 select is(pg_temp.ids((select pg_temp.after_set('update public.profile_private set account_status = ''banned'' ' ||
     'where user_id = pg_temp.uid(''U-DRV'')') )), '', 'a trip whose driver is not active (E8)');
 
