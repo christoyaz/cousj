@@ -85,6 +85,13 @@ describe('PassengerPinRow', () => {
     expect(screen.getByText('Two bags, please')).toBeOnTheScreen();
   });
 
+  it('shows markup in the note as plain text (PT-XSS-01)', async () => {
+    const note = '<b>hi</b> [tap](https://example.test) <script>alert(1)</script>';
+    await draw({ note }, { showNote: true });
+    expect(screen.getByText(note)).toBeOnTheScreen();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('draws no note line for an empty or blank note', async () => {
     await draw({ note: '   ' }, { showNote: true });
     expect(screen.queryByTestId('row-note')).toBeNull();
