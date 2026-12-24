@@ -126,6 +126,32 @@ describe('liveCarView', () => {
   });
 });
 
+describe('the live arrival times (04 §5.6.1)', () => {
+  const eta = { stops: [{ seq: 1, s: 120 }], campus_s: 900, src: 'pace' as const };
+  const seen = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), { ...POS, eta }, T0);
+  const times = { stops: [{ seq: 1, at: T0 + 120_000 }], campusAt: T0 + 900_000 };
+
+  it('counts each time from when the position arrived, also while the car is still masked', () => {
+    expect(liveCarView(seen, T0 + 5000).eta).toEqual(times);
+    const masked = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), { ...STARTING, eta }, T0);
+    expect(liveCarView(masked, T0).eta).toEqual(times);
+  });
+
+  it('keeps the last times over a position without any, and over the gap of a restart', () => {
+    const empty = { ...POS, eta: { stops: [], src: 'model' as const } };
+    expect(liveCarView(withPos(seen, empty, T0 + 5000), T0 + 5000).eta).toEqual(times);
+    expect(liveCarView(withSession(seen, NONE, T0 + 5000), T0 + 6000).eta).toEqual(times);
+  });
+
+  it('has none before a position, and none once sharing ended', () => {
+    expect(liveCarView(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), T0).eta).toBeUndefined();
+    const gone = withSession(seen, NONE, T0 + 5000);
+    expect(liveCarView(gone, T0 + 3_600_000).eta).toBeUndefined();
+    const again = withSession(gone, ACTIVE, T0 + 3_600_000);
+    expect(liveCarView(again, T0 + 3_600_000).eta).toBeUndefined();
+  });
+});
+
 describe('withPos and withSession hand back the same object when nothing changed', () => {
   it('an empty read of an empty row', () => {
     const none: LiveCarState = withSession(INITIAL_LIVE_CAR, NONE, T0);
