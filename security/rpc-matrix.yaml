@@ -2489,6 +2489,7 @@ private:
     - private.campus_outline(jsonb)
     - private.legal_document_json(legal_documents) # B45: the console list's row, no body
     - private.legal_publish_diff(public.legal_documents)
+    - private.publish_demo_legal_texts()
     - private.publish_legal_document(uuid, text, text, text, text, text) # B45: the publish, also for a migration
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:

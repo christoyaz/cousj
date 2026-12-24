@@ -3,6 +3,7 @@
 // driver's detour, the optional note (200 characters, trimmed), no expiry line, and "Request a seat" with
 // its busy and error states. Fictitious personas; every instant is given in UTC and read in Beirut time.
 import { fireEvent, screen } from '@testing-library/react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { RequestSeatSheet, type RequestSeatSheetProps } from '../screens/RequestSeatSheet';
@@ -116,5 +117,16 @@ describe('RequestSeatSheet (05 M27)', () => {
     expect(screen.getByText('Your drop-off')).toBeOnTheScreen();
     expect(screen.getByText('Karim Haddad · Mon 12 Oct · From CST Mar Roukoz')).toBeOnTheScreen();
     expect(screen.queryByText(/adds/)).toBeNull();
+  });
+});
+
+describe('offline (05 §4.1, S-OFF)', () => {
+  afterEach(() => resetConnection());
+
+  it('greys the request and says why', async () => {
+    setConnection({ offline: true });
+    await renderWithI18n(sheet());
+    expect(submit()).toBeDisabled();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
   });
 });
