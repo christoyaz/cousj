@@ -13,7 +13,7 @@ import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import pickupMarker from '../../../../assets/map/markers/mk-pickup.png';
 import type { PinPurpose } from '../../../lib/pin-result';
@@ -259,6 +259,10 @@ export function PinPickerScreen({
   // The full sheet hides the search bar, except where the sheet opens at full: a screen reader on, or no map, and
   // the search is then a way to choose without it. Hidden, it keeps what was typed.
   const searchShown = search !== undefined && (sheetIndex !== 2 || screenReader || mapFailed);
+  // A hidden field must not keep the keyboard up.
+  useEffect(() => {
+    if (!searchShown && searching) Keyboard.dismiss();
+  }, [searchShown, searching]);
   const driver = isDriverPoint(purpose);
 
   // Use my location: centre on the point the route found, each time it gives a new one. With no map no camera moves
