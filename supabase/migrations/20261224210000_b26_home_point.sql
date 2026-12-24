@@ -35,6 +35,15 @@ revoke all on function public.get_my_home_point() from public, anon, service_rol
 grant execute on function public.get_my_home_point() to authenticated;
 comment on function public.get_my_home_point() is 'B26, 02 S0-124b: the caller''s own home point, or null.';
 
+-- "Kept until you remove it": Offer a ride fills the point in and quotes it on its own, so a drive quoted and not
+-- published would keep a copy. They go with the point; the app simply quotes again.
+create function private.drop_draft_quotes(p_uid uuid) returns void
+language sql volatile set search_path = ''
+as $$
+  delete from private.route_quotes as q where q.requested_by = p_uid and q.mode = 'publish'
+$$;
+revoke all on function private.drop_draft_quotes(uuid) from public, anon, authenticated, service_role;
+
 create function public.set_my_home_point(p_lat double precision, p_lng double precision) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -44,6 +53,7 @@ begin
   perform private.assert_active_member(v_uid);
   if p_lat is null and p_lng is null then
     delete from private.home_points as h where h.user_id = v_uid;
+    perform private.drop_draft_quotes(v_uid);
     return jsonb_build_object('home', null);
   end if;
   if p_lat is null or p_lng is null then
@@ -59,6 +69,7 @@ begin
   insert into private.home_points as h (user_id, location)
   values (v_uid, extensions.st_setsrid(extensions.st_makepoint(p_lng, p_lat), 4326)::extensions.geography)
   on conflict (user_id) do update set location = excluded.location, updated_at = now();
+  perform private.drop_draft_quotes(v_uid);
   return jsonb_build_object('home', private.home_point_json(v_uid));
 end;
 $$;
@@ -79,6 +90,7 @@ language plpgsql security definer set search_path = ''
 as $$
 begin
   delete from private.home_points as h where h.user_id = new.user_id;
+  perform private.drop_draft_quotes(new.user_id);
   return null;
 end;
 $$;

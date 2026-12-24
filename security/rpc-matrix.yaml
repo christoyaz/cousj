@@ -2188,6 +2188,7 @@ private:
     - private.months_before(timestamp with time zone, integer) # B41, 06 §9.5: the reliability window in Beirut calendar months
     - private.home_point_json(uuid) # B26, 02 S0-124b: one member's own point, for get/set_my_home_point and export_data
     - private.drop_home_point() # B26: the trigger that removes it when deletion is asked
+    - private.drop_draft_quotes(uuid) # B26: the unpublished quotes go with a removed or replaced home point
     # B10 pass 2 (F3): every other private function, so each has its EXECUTE rights asserted. B03a's default
     # revoke left them with the owner only, which is the design: the CHECK helpers (02 §1.4), the triggers
     # and the transition check (02 §13.2), the settings validation (02 §6.11.8, 06) and the audit log (02 §6.13.5,

@@ -82,7 +82,10 @@ export type HomePlace =
   | { status: 'none' }
   | { status: 'ready'; place: { label: string; lat: number; lng: number } };
 
-/** The home point as a place for `purpose` at the chosen campus; `loading` until a campus is chosen. */
+/**
+ * The home point as a place for `purpose` at the chosen campus; `loading` until a campus is chosen. Towards campus
+ * only: it fills the pickup or the start (the notice's words, 05 M44), never the far end of a ride from campus.
+ */
 export function useHomePlace(
   campusId: string | null,
   direction: 'to_campus' | 'from_campus',
@@ -93,7 +96,7 @@ export function useHomePlace(
   const key = campusId === null ? null : `${campusId}|${purpose}`;
   const [held, setHeld] = useState<{ key: string; place: HomePlace } | null>(null);
   useEffect(() => {
-    if (home === null || campusId === null || key === null) return;
+    if (home === null || campusId === null || key === null || direction === 'from_campus') return;
     let stale = false;
     void ask((signal) =>
       quotePin(getSupabase(), { campusId, direction, purpose, point: home }, signal),
@@ -113,6 +116,6 @@ export function useHomePlace(
     };
   }, [home, campusId, direction, purpose, key]);
   if (query.status === 'loading') return { status: 'loading' };
-  if (home === null) return { status: 'none' };
+  if (home === null || direction === 'from_campus') return { status: 'none' };
   return held !== null && held.key === key ? held.place : { status: 'loading' };
 }
