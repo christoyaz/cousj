@@ -55,23 +55,25 @@ export function BlockRoute() {
   if (query.status !== 'ready') {
     const message = query.status === 'error' ? errorText(query.error, REF) : null;
     return (
-      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.colors.surface }}>
+      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
         <CloseRow onClose={goBack} />
-        {message === null ? (
-          <View testID="block-loading" style={{ paddingHorizontal: theme.space['4'] }}>
-            <Skeleton screen={t('person.loading.screen')} rows={1} />
-          </View>
-        ) : (
-          <View style={{ paddingHorizontal: theme.space['4'] }}>
-            <ErrorState
-              text={t(message.key, message.params)}
-              onRetry={person.retry}
-              onHelp={() => router.push('/help')}
-              retrying={query.status === 'error' && query.retrying}
-              testID="block-error"
-            />
-          </View>
-        )}
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          {message === null ? (
+            <View testID="block-loading" style={{ paddingHorizontal: theme.space['4'] }}>
+              <Skeleton screen={t('person.loading.screen')} rows={1} />
+            </View>
+          ) : (
+            <View style={{ paddingHorizontal: theme.space['4'] }}>
+              <ErrorState
+                text={t(message.key, message.params)}
+                onRetry={person.retry}
+                onHelp={() => router.push('/help')}
+                retrying={query.status === 'error' && query.retrying}
+                testID="block-error"
+              />
+            </View>
+          )}
+        </View>
       </View>
     );
   }
