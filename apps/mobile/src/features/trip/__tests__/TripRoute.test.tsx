@@ -362,6 +362,141 @@ describe('TripRoute (M26 wired)', () => {
     expect(mockCalls.map(({ name }) => name)).not.toContain('get_trip_wrap_up');
   });
 
+  // An interrupted trip (status cancelled) still gives a seat that carries a no-show mark its contest (03 §4.7, B38
+  // fault 10): the server answers that wrap-up only for such seats, so the page asks only for those it can tell.
+  const interruptedWrapUp = (seat: Record<string, unknown>) => ({
+    trip_id: TRIP,
+    trip_status: 'cancelled',
+    arrived_at: null,
+    bookings: [seat],
+  });
+  const noShowMark = (by: 'passenger' | 'driver') => ({
+    by,
+    at: '2030-01-01T05:00:00Z',
+    contest_until: '2030-01-02T05:00:00Z',
+    status: 'pending',
+  });
+
+  it('opens it for a passenger marked absent after the driver interrupted the trip, with the contest', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? {
+                ...passengerPage,
+                status: 'cancelled',
+                my_booking: { ...passengerPage.my_booking, status: 'no_show' },
+              }
+            : call.name === 'get_trip_wrap_up'
+              ? interruptedWrapUp({
+                  booking_id: passengerPage.my_booking.id,
+                  status: 'no_show',
+                  arrival: null,
+                  late: null,
+                  no_show: noShowMark('passenger'),
+                })
+              : null,
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    expect(await screen.findByRole('header', { name: 'Marked as absent' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: "Something's wrong?" })).toBeOnTheScreen();
+  });
+
+  it("opens it for the driver whose « Driver didn't come » waits for a contest, on an interrupted trip", async () => {
+    const driverNoShow = {
+      booking_id: REQUEST,
+      status: 'driver_no_show',
+      pickup_seq: 1,
+      at_pickup_at: null,
+      boarded_at: null,
+      here_opens_at: '2026-12-16T05:20:00+00:00',
+      absent_opens_at: '2026-12-16T05:36:00+00:00',
+      rider: { id: DRIVER, first_name: 'Jad', last_name: 'Tannous', verified: true },
+    };
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? { ...driverPage, status: 'cancelled', seats: [driverNoShow] }
+            : call.name === 'get_trip_wrap_up'
+              ? interruptedWrapUp({
+                  booking_id: REQUEST,
+                  status: 'driver_no_show',
+                  arrival: null,
+                  late: null,
+                  no_show: noShowMark('driver'),
+                  rider: driverNoShow.rider,
+                })
+              : null,
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    expect(await screen.findByRole('button', { name: /^Contest the mark/ })).toBeOnTheScreen();
+  });
+
+  it.each(['cancelled_by_driver', 'disputed', 'confirmed'])(
+    'opens no wrap-up on an interrupted trip for a seat that reads %s (no mark the page can be sure of)',
+    async (seat) => {
+      mockRespond = (call) =>
+        Promise.resolve(
+          ok(
+            call.name === 'get_trip'
+              ? {
+                  ...passengerPage,
+                  status: 'cancelled',
+                  my_booking: { ...passengerPage.my_booking, status: seat },
+                }
+              : null,
+          ),
+        );
+      mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip'));
+      expect(mockCalls.map(({ name }) => name)).not.toContain('get_trip_wrap_up');
+    },
+  );
+
+  it.each(['no_show', 'disputed'])(
+    "opens no wrap-up for the driver of an interrupted trip whose seat reads %s (the driver has no « didn't come » mark against them)",
+    async (seat) => {
+      mockRespond = (call) =>
+        Promise.resolve(
+          ok(
+            call.name === 'get_trip'
+              ? {
+                  ...driverPage,
+                  status: 'cancelled',
+                  seats: [
+                    {
+                      booking_id: REQUEST,
+                      status: seat,
+                      pickup_seq: 1,
+                      at_pickup_at: null,
+                      boarded_at: null,
+                      here_opens_at: '2026-12-16T05:20:00+00:00',
+                      absent_opens_at: '2026-12-16T05:36:00+00:00',
+                      rider: {
+                        id: DRIVER,
+                        first_name: 'Jad',
+                        last_name: 'Tannous',
+                        verified: true,
+                      },
+                    },
+                  ],
+                }
+              : null,
+          ),
+        );
+      mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip'));
+      expect(mockCalls.map(({ name }) => name)).not.toContain('get_trip_wrap_up');
+    },
+  );
+
   it('keeps it mid-trip once contested: the seat reads disputed', async () => {
     mockRespond = (call) =>
       Promise.resolve(
@@ -449,6 +584,32 @@ describe('TripRoute (M26 wired)', () => {
       onChanged();
     });
     await waitFor(() => expect(mockCalls).toHaveLength(2));
+  });
+
+  it('tells the passenger view once a read has answered since its write, not while reads fail', async () => {
+    let answer = (): Promise<Answer> =>
+      Promise.resolve({
+        data: null,
+        error: { code: 'PT404', message: 'not_found' },
+        status: 404,
+      });
+    mockRespond = () => answer();
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()).toMatchObject({ page: null }));
+    const call = (name: 'onChanged') => (lastPassenger()?.[name] as () => void)();
+    const missing = answer;
+    answer = () =>
+      Promise.resolve({
+        data: null,
+        error: { message: 'TypeError: Network request failed' },
+        status: 0,
+      });
+    await act(() => call('onChanged'));
+    await waitFor(() => expect(lastPassenger()).toMatchObject({ unreadWrite: true }));
+    expect(lastPassenger()).toMatchObject({ readSinceWrite: false });
+    answer = missing;
+    await act(() => call('onChanged'));
+    await waitFor(() => expect(lastPassenger()).toMatchObject({ readSinceWrite: true }));
   });
 
   describe("a requester's page while it stays open (05 §8: no trip topic, so the member's own)", () => {
@@ -799,6 +960,173 @@ describe('TripRoute (M26 wired)', () => {
         ]),
       );
       expect(screen.getByRole('header', { name: 'Cancel your trip?' })).toBeOnTheScreen();
+    });
+  });
+
+  describe("the driver's Remove passenger (B36)", () => {
+    const BOOKING = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+    const SEAT = {
+      booking_id: BOOKING,
+      status: 'confirmed',
+      pickup_seq: 1,
+      at_pickup_at: null,
+      boarded_at: null,
+      here_opens_at: '2026-12-16T05:00:00+00:00',
+      absent_opens_at: '2026-12-16T05:40:00+00:00',
+      rider: {
+        id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
+        first_name: 'Léa',
+        last_name: 'Azar',
+        verified: false,
+      },
+    };
+    const withSeat = { ...driverPage, seats: [SEAT] };
+    const terms = {
+      free: true,
+      reason: 'window',
+      counts_as_late: false,
+      fee_minor: null,
+      reason_required: false,
+      passengers_affected: null,
+    };
+    const lateTerms = {
+      ...terms,
+      free: false,
+      reason: 'late',
+      counts_as_late: true,
+      reason_required: true,
+    };
+    const byName =
+      (answers: Record<string, () => Answer>) =>
+      (call: Call): Promise<Answer> =>
+        Promise.resolve((answers[call.name] ?? (() => raised('unexpected', 500)))());
+
+    it("removes a passenger with the server's terms, then reads the trip again", async () => {
+      mockRespond = byName({
+        get_trip: () => ok(withSeat),
+        get_cancel_terms: () => ok(lateTerms),
+        remove_passenger: () =>
+          ok({ booking_id: BOOKING, status: 'cancelled_by_driver', late: true }),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      expect(await screen.findByRole('header', { name: 'Remove Léa Azar?' })).toBeOnTheScreen();
+      expect(mockCalls[1]).toMatchObject({
+        name: 'get_cancel_terms',
+        args: { p_booking_id: BOOKING, p_scope: 'occurrence' },
+      });
+      await fireEvent.press(await screen.findByRole('radio', { name: 'Illness' }));
+      await fireEvent.press(screen.getByRole('button', { name: /^Remove passenger: / }));
+      expect(mockCalls[2]).toMatchObject({
+        name: 'remove_passenger',
+        args: {
+          p_booking_id: BOOKING,
+          p_scope: 'occurrence',
+          p_reason_code: 'illness',
+          p_ack_late: true,
+        },
+      });
+      await waitFor(() => expect(mockCalls[3]).toMatchObject({ name: 'get_trip' }));
+      expect(screen.queryByRole('header', { name: 'Remove Léa Azar?' })).toBeNull();
+    });
+
+    it('keeps the passenger with Keep passenger, sending nothing', async () => {
+      mockRespond = byName({ get_trip: () => ok(withSeat), get_cancel_terms: () => ok(terms) });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'Keep passenger' }));
+      expect(mockCalls.map((c) => c.name)).toEqual(['get_trip', 'get_cancel_terms']);
+    });
+
+    it('shows a refusal in the sheet and reads the terms again when they changed', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(withSeat),
+        get_cancel_terms: () => ok(terms),
+        remove_passenger: () => raised('late_fee_not_acknowledged', 409),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      await fireEvent.press(await screen.findByRole('button', { name: /^Remove passenger: / }));
+      await waitFor(() =>
+        expect(mockCalls.map((c) => c.name)).toEqual([
+          'get_trip',
+          'get_cancel_terms',
+          'remove_passenger',
+          'get_cancel_terms',
+        ]),
+      );
+      expect(screen.getByRole('header', { name: 'Remove Léa Azar?' })).toBeOnTheScreen();
+    });
+
+    it('sends no late acknowledgement for a removal that is not late, and shows another refusal as its sentence without reading the terms again', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(withSeat),
+        get_cancel_terms: () => ok(terms),
+        remove_passenger: () => raised('not_found', 404),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      await fireEvent.press(await screen.findByRole('button', { name: /^Remove passenger: / }));
+      expect(await screen.findByTestId('trip.cancel.refusal')).toBeOnTheScreen();
+      expect(mockCalls[2]).toMatchObject({
+        name: 'remove_passenger',
+        args: { p_ack_late: false },
+      });
+      expect(mockCalls[2]?.args).not.toHaveProperty('p_reason_code');
+      expect(mockCalls.map((c) => c.name)).toEqual([
+        'get_trip',
+        'get_cancel_terms',
+        'remove_passenger',
+      ]);
+    });
+
+    it('reads the trip again when the removal is refused with invalid_state (05 §4.4)', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(withSeat),
+        get_cancel_terms: () => ok(terms),
+        remove_passenger: () => raised('invalid_state', 409, { state: 'cancelled' }),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      await fireEvent.press(await screen.findByRole('button', { name: /^Remove passenger: / }));
+      await waitFor(() =>
+        expect(mockCalls.map((c) => c.name)).toEqual([
+          'get_trip',
+          'get_cancel_terms',
+          'remove_passenger',
+          'get_trip',
+        ]),
+      );
+    });
+
+    it('says what it is checking while the terms come', async () => {
+      mockRespond = (call) =>
+        call.name === 'get_cancel_terms'
+          ? new Promise<Answer>(() => undefined)
+          : byName({ get_trip: () => ok(withSeat) })(call);
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      expect(
+        await screen.findByText('Checking what removing this passenger means…'),
+      ).toBeOnTheScreen();
+    });
+
+    it('offers the removal while the trip is boarding too', async () => {
+      mockRespond = byName({
+        get_trip: () => ok({ ...withSeat, status: 'boarding' }),
+        get_cancel_terms: () => ok(terms),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      expect(await screen.findByRole('header', { name: 'Remove Léa Azar?' })).toBeOnTheScreen();
+    });
+
+    it('shows the passenger wording of the reason text while a removal asks for one', async () => {
+      mockRespond = byName({ get_trip: () => ok(withSeat), get_cancel_terms: () => ok(lateTerms) });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      expect(await screen.findByText('Shown to Léa Azar.')).toBeOnTheScreen();
+      expect(screen.queryByText('Shown to your passengers.')).toBeNull();
     });
   });
 });

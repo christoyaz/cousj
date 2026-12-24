@@ -55,6 +55,7 @@ const sanction = z.object({
   lifted: z.boolean(),
   actor: z.object({ user_id: z.uuid(), display_name: z.string() }).nullable(),
   reason: z.string().nullable(),
+  reason_code: z.string().nullable().default(null),
 });
 export type UserSanction = z.infer<typeof sanction>;
 

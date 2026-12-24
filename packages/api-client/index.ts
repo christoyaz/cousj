@@ -132,6 +132,7 @@ export type {
   ReportListRow,
   ReportSource,
   ReportStatus,
+  SecurityCancel,
 } from '@cousj/schemas';
 export {
   adminAssignReport,
@@ -142,6 +143,7 @@ export {
   adminListReports,
   adminRemoveMessage,
   adminReopenReport,
+  adminSecurityCancel,
   DEFAULT_REPORT_STATUSES,
   REPORT_CATEGORIES,
   REPORT_SOURCES,
@@ -154,6 +156,8 @@ export {
   type ReportConversationClient,
   type ReportFilter,
   type ReportListRequest,
+  type SecurityCancelClient,
+  type SecurityCancelRequest,
 } from './src/console-reports.ts';
 export type { PushRegistration, PushUnregistration } from '@cousj/schemas';
 export {
@@ -203,6 +207,7 @@ export type {
   TripStatus,
   TripStop,
 } from '@cousj/schemas';
+export { getContestWindow } from './src/contest-window.ts';
 export {
   getTrip,
   listCampuses,
@@ -590,9 +595,10 @@ export type {
   SanctionLifted,
   SanctionMember,
   SanctionPreview,
+  SanctionReasonCode,
   SanctionSearch,
 } from '@cousj/schemas';
-export { SANCTION_ACTIONS } from '@cousj/schemas';
+export { SANCTION_ACTIONS, SANCTION_REASON_CODES } from '@cousj/schemas';
 export {
   adminApplySanction,
   adminGetMember,

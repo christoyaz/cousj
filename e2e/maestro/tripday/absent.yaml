@@ -4,7 +4,7 @@
 # notice. The demo seed's noshow.absent_after_pickup is 1 minute, not the design's 5, and the pickup is at the departure
 # (220 s after the reset).
 # One device, so one side per run, chosen by DAY_SIDE (`maestro test -e DAY_SIDE=passenger`; the driver's by default):
-# - driver: `pnpm demo:reset --target local`, then at once. It must reach the trip day before departure + 1 min, or the
+# - driver: `pnpm demo:reset --target local --today-in 220`, then at once. It must reach the trip day before departure + 1 min, or the
 #   greyed state is already past and the run fails;
 # - passenger (MAESTRO_PERSONA_USERNAME=maya.khoury): after the driver's run, no reset.
 # Start the driver's run with no persona signed in to Chrome. It leaves the driver's session there: clear Chrome's data by
@@ -39,7 +39,7 @@ tags:
       - extendedWaitUntil:
           visible: 'Mark Maya Khoury as absent\?'
           timeout: 15000
-      - assertVisible: 'Maya Khoury can contest within 24 h\.'
+      - assertVisible: 'Maya Khoury can contest within 3 min\.'
       - tapOn:
           id: 'tripday.absent.sheet-confirm'
       # The seat's stop is gone: nothing is left but the campus.
