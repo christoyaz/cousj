@@ -1,18 +1,18 @@
 # b37-weekly-cancel-scope
 
-B37 part 4b (the passenger's weekly seat): the weekly scope of the cancels, and the client calls for ending and reading a seat.
+B37 part 4b (the passenger's weekly seat): the weekly scope of the cancels.
 
 ## CHANGELOG
 
 ### Added
 
-- B37: cancelling one booked week can also end its weekly seat (`cancel_booking` and `remove_passenger` with the scope `weekly`), and `get_cancel_terms` names the seat a weekly cancel would end. The app's typed calls and parsers for ending, reading and weekly-cancelling a seat. Nothing in the app makes a standing seat yet.
+- B37: cancelling one booked week can also end its weekly seat (`cancel_booking` and `remove_passenger` with the scope `weekly`), and `get_cancel_terms` names the seat a weekly cancel would end. Nothing in the app makes a standing seat yet.
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                                                                                  |
-| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B37  | Cloud thread (Claude Sonnet): the weekly scope of cancel_booking, remove_passenger and get_cancel_terms, test first; the api-client calls and schemas parsers. |
+| Date            | Step | What was done                                                                                                        |
+| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B37  | Cloud thread (Claude Sonnet): the weekly scope of cancel_booking, remove_passenger and get_cancel_terms, test first. |
 
 ## decisions-log
 
