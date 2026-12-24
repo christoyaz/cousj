@@ -340,12 +340,28 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
+      # The system packages' .deb files, cached too (Thu 24 Dec 2026): a slow package mirror took 13 minutes of the
+      # job's 25 to hand over Playwright's fonts. apt downloads no file it finds in its archives folder; a newer
+      # version than the cached one is fetched as before. Saved on main only, like the browsers. apt takes a file
+      # from that folder by its size alone, so the cache is trusted as far as the browsers' one is: main writes it.
+      - name: Playwright's system packages, restored
+        id: playwright-apt-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/playwright-apt
+          key: playwright-apt-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
       - name: Playwright's browsers and their system packages (design 06 §13.3)
         env:
           CONSOLE_E2E_BROWSERS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'chromium,firefox,webkit' || 'chromium' }}
         run: |
+          mkdir -p ~/.cache/playwright-apt
+          sudo apt-get clean
+          sudo cp ~/.cache/playwright-apt/*.deb /var/cache/apt/archives/ 2>/dev/null || true
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99-keep-debs >/dev/null
           IFS=',' read -ra browsers <<< "$CONSOLE_E2E_BROWSERS"
           pnpm --filter @cousj/console exec playwright install --with-deps "${browsers[@]}"
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/playwright-apt/ {} +
 
       - name: Console end-to-end, Playwright and axe behind Caddy (pnpm e2e:console)
         env:
@@ -358,6 +374,13 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+
+      - name: Playwright's system packages, saved (main only)
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && steps.playwright-apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/playwright-apt
+          key: ${{ steps.playwright-apt-cache.outputs.cache-primary-key }}
 
       - name: Keycloak and GoTrue logs
         if: failure() || cancelled()
