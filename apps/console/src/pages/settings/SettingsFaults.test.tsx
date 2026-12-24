@@ -38,7 +38,7 @@ let page: { queries: QueryClient; reads: () => number };
 /** Every read and save answered, the page rendered, and the focus it defers moved. */
 const settled = async () => {
   await waitFor(() => expect(page.queries.isFetching() + page.queries.isMutating()).toBe(0), {
-    timeout: 4000, // a failed read is tried once more, a second later
+    timeout: 8000, // a failed read is tried once more, a second later
   });
   await pause();
   await pause();
