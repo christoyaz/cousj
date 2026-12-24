@@ -24,6 +24,7 @@ describe('initialFindForm', () => {
       place: PLACE,
       day: '2026-10-12',
       time: null,
+      weekly: false,
     });
   });
 
@@ -113,5 +114,17 @@ describe('canSearch (05 M22 Accept)', () => {
     ['no time', { time: null }],
   ] as const)('is false with %s', (_case, patch) => {
     expect(canSearch(filled(patch))).toBe(false);
+  });
+});
+
+// 05 M22 (S0-90): one "Every week" switch on the chosen day, off until the member turns it on.
+describe('the weekly choice', () => {
+  it('is set and cleared by the switch, and a new day, campus or direction keeps it', () => {
+    const on = findFormReducer(filled(), { type: 'weekly', weekly: true });
+    expect(on.weekly).toBe(true);
+    expect(findFormReducer(on, { type: 'day', day: '2026-10-14' }).weekly).toBe(true);
+    expect(findFormReducer(on, { type: 'campus', campusId: 'id-CXB' }).weekly).toBe(true);
+    expect(findFormReducer(on, { type: 'direction', direction: 'from_campus' }).weekly).toBe(true);
+    expect(findFormReducer(on, { type: 'weekly', weekly: false }).weekly).toBe(false);
   });
 });

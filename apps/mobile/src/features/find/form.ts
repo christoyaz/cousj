@@ -17,6 +17,8 @@ export interface FindForm {
   day: LocalDate;
   /** "HH:MM", Beirut: the time to arrive by (to the campus) or to leave at (from it). */
   time: string | null;
+  /** The "Every week" switch on the chosen day (05 M22, S0-90): the trip page offers the request with it on. */
+  weekly: boolean;
 }
 
 /** A point and its label, as M17 confirms it. Personal data: kept in memory only, never logged. */
@@ -33,7 +35,8 @@ export type FindFormAction =
   /** The member's last used point (05 M22 Accept), offered once it is read: it never replaces a chosen point. */
   | { type: 'prefill'; place: FindPlace }
   | { type: 'day'; day: LocalDate }
-  | { type: 'time'; time: string };
+  | { type: 'time'; time: string }
+  | { type: 'weekly'; weekly: boolean };
 
 /** The points the app filled in by itself (home, or the last used one): a swap of direction drops them. */
 const filledIn = new WeakSet<FindPlace>();
@@ -55,6 +58,7 @@ export function initialFindForm(
     place,
     day: today,
     time: null,
+    weekly: false,
   };
 }
 
@@ -84,6 +88,8 @@ export function findFormReducer(form: FindForm, action: FindFormAction): FindFor
       return { ...form, day: action.day };
     case 'time':
       return { ...form, time: action.time };
+    case 'weekly':
+      return { ...form, weekly: action.weekly };
   }
 }
 

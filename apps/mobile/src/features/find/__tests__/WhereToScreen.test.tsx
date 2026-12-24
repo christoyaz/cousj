@@ -194,3 +194,25 @@ describe('WhereToScreen (M22)', () => {
     expect(screen.getByTestId('find.action-primary')).toBeOnTheScreen();
   });
 });
+
+// 05 M22 (S0-90, S0-142b): one "Every week" switch on the trip step, off at first, with no line under it.
+describe('WhereToScreen: the Every week switch', () => {
+  beforeEach(() => Object.values(handlers).forEach((handler) => handler.mockClear()));
+
+  it('is off on the trip step, and a tap turns it on and off', async () => {
+    await renderWithI18n(<Screen initial={ready()} />);
+    const weekly = () => screen.getByRole('switch', { name: 'Every week' });
+    expect(weekly()).not.toBeChecked();
+    await fireEvent.press(weekly());
+    expect(weekly()).toBeChecked();
+    // No line under it (S0-142b): the row's only text is its label.
+    expect(within(screen.getByTestId('find.weekly')).getAllByText(/./)).toHaveLength(1);
+    await fireEvent.press(weekly());
+    expect(weekly()).not.toBeChecked();
+  });
+
+  it('is not on the campus step', async () => {
+    await renderWithI18n(<Screen initial={initialFindForm(NOW)} />);
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+});

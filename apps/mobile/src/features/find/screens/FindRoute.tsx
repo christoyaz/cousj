@@ -143,6 +143,7 @@ export function FindRoute() {
         },
         campus: { shortName: campus.short_name, code: campus.code },
         place: form.place,
+        weekly: form.weekly,
       });
       router.push('/find/results');
     };

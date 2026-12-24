@@ -3,7 +3,7 @@
 // takes the caller's pending request back. Each is idempotent by the caller's key (`p_client_request_id`): a
 // repeated tap or a retry with the same key returns the first answer. Each answer is parsed with @cousj/schemas and
 // settled as the first run's reads are (first-run-reads.ts). The request carries the pin, its label and the note;
-// never a price (X3, server-computed), a scope (weekly with B37) or a passenger pin (B32).
+// never a price (X3, server-computed), or a passenger pin (B32); a scope only for the weekly seat (B37).
 import {
   parseRideRequest,
   parseRideRequestAccepted,
@@ -51,6 +51,8 @@ export interface CreateRideRequestInput {
   pickup: { lat: number; lng: number; label: string };
   /** The optional note, already trimmed; empty sends none. */
   note: string;
+  /** "Every Monday" (M27): asks for the standing seat on the trip's weekday (scope 'weekly'). */
+  weekly?: boolean;
   /** One key per "Request a seat": a repeated tap or a retry returns the same request. */
   clientRequestId: string;
 }
@@ -67,6 +69,7 @@ export async function createRideRequest(
     p_pickup_lng: input.pickup.lng,
     p_pickup_label: input.pickup.label,
     ...(input.note === '' ? {} : { p_note: input.note }),
+    ...(input.weekly === true ? { p_scope: 'weekly' } : {}),
     p_client_request_id: input.clientRequestId,
   };
   return settle(

@@ -49,6 +49,21 @@ beforeEach(() => {
 });
 
 describe('useRequestSeat', () => {
+  it('asks for the weekly seat with scope weekly, under its own key', async () => {
+    mockCalls.length = 0;
+    mockRespond = () => Promise.resolve({ ...created, data: null, error: { code: 'PT400' } });
+    const { result } = await renderHook(() => useRequestSeat());
+    const ask = { tripId: TRIP, pickup: PICKUP, note: '' };
+    await act(async () => {
+      await result.current.request(ask);
+    });
+    await act(async () => {
+      await result.current.request({ ...ask, weekly: true });
+    });
+    expect(mockCalls.map((call) => call.args.p_scope)).toEqual([undefined, 'weekly']);
+    expect(mockCalls[0]?.args.p_client_request_id).not.toBe(mockCalls[1]?.args.p_client_request_id);
+  });
+
   it('sends the trip, the pin, its label, the note and a key, and answers the request', async () => {
     mockRespond = () => Promise.resolve(created);
     const { result } = await renderHook(() => useRequestSeat());
