@@ -1,7 +1,7 @@
 // "Remove message" on the frozen evidence (design 06 §9.3: "on a message of the evidence or the conversation"). It is
 // the only way to remove a reported message whose reporter did not share the conversation. Queried by role and name.
 import { QueryClient } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ReportDetailPage } from './ReportDetailPage';
 import { asStaff, fakeClient, ok, refused, renderPage, type Answer, type Call } from './testing';
@@ -72,24 +72,6 @@ const CONVERSATION = {
   truncated: false,
 };
 
-// The last page set up, for a test that leaves it or has the report read again.
-let router: ReturnType<typeof renderPage>;
-let queries: QueryClient;
-
-const readAgain = () => act(() => queries.invalidateQueries({ queryKey: ['report', ID] }));
-/** Everything either React Query cache holds, as text. */
-const cached = () =>
-  JSON.stringify([
-    queries
-      .getQueryCache()
-      .getAll()
-      .map((q) => q.state.data),
-    queries
-      .getMutationCache()
-      .getAll()
-      .map((m) => m.state.data),
-  ]);
-
 interface Setup {
   status?: string | (() => string);
   roles?: string[];
@@ -115,8 +97,8 @@ function setup({
       return refused('not_found', 404);
     }),
   );
-  queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  router = renderPage(
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderPage(
     client,
     [
       { path: '/reports', Component: () => null },
@@ -175,7 +157,7 @@ describe('removing a message from the evidence', () => {
         p_report_id: ID,
         p_message_id: 3,
         p_reason: REASON,
-        p_client_request_id: expect.any(String),
+        p_client_request_id: expect.any(String) as string,
       },
     ]);
     expect(itemAt(list, 1).textContent).toContain('Removed');
@@ -217,7 +199,8 @@ describe('removing a message from the evidence', () => {
     const list = await removeFromEvidence(1);
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByRole('alert');
-    expect(itemAt(list, 1).textContent).not.toContain('Removed');
+    // The page behind the dialog is hidden from role queries.
+    expect(list.textContent).not.toContain('Removed');
   });
 
   it('marks a message another moderator removed first', async () => {
