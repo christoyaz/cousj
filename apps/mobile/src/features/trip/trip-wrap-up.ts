@@ -268,7 +268,7 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
 /**
  * A passenger's seat the page can tell carries a mark to contest or follow: absent, or under review. On an interrupted
  * trip only « absent »: the interruption also disputes seats (no mark, nothing to read), and the page cannot tell
- * those from a contested mark, so it asks only where the mark is certain (the server answers a marked seat only).
+ * those from a contested mark, so it asks only where the mark is certain (the server answers a marked seat, or one that completed, on an interrupted trip).
  */
 export const passengerSeatMarked = (tripStatus: string, seat: string): boolean =>
   seat === 'no_show' || (seat === 'disputed' && tripStatus !== 'cancelled');
