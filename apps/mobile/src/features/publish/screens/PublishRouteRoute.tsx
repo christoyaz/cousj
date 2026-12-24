@@ -100,9 +100,21 @@ export function PublishRouteRoute() {
     }, [purpose, dispatch]),
   );
 
+  // The error the driver has dismissed stays hidden; a new one (after Try again) shows. The campus page says
+  // the failure itself, so leaving it counts as having seen it.
+  const [dismissed, setDismissed] = useState<AppError | null>(null);
+  const [choosingCampus, setChoosing] = useState(false);
+  const failed = campuses.status === 'error' ? campuses.error : null;
+  const setChoosingCampus = useCallback(
+    (open: boolean) => {
+      setChoosing(open);
+      if (!open && failed !== null) setDismissed(failed);
+    },
+    [failed],
+  );
+
   // Android's Back with the campus list open closes the list, not M16 and its draft. Only while M16 is focused:
   // a page pushed over it keeps its own Back.
-  const [choosingCampus, setChoosingCampus] = useState(false);
   useFocusEffect(
     useCallback(() => {
       if (!choosingCampus) return undefined;
@@ -111,7 +123,7 @@ export function PublishRouteRoute() {
         return true;
       });
       return () => subscription.remove();
-    }, [choosingCampus]),
+    }, [choosingCampus, setChoosingCampus]),
   );
 
   const onPressPlace = () => {
@@ -122,11 +134,12 @@ export function PublishRouteRoute() {
     });
   };
 
-  // The error the driver has dismissed stays hidden; a new one (after Try again) shows.
-  const [dismissed, setDismissed] = useState<AppError | null>(null);
   const failure = campuses.status === 'error' ? errorText(campuses.error, REF) : null;
   const showFailure =
-    campuses.status === 'error' && !campuses.retrying && campuses.error !== dismissed;
+    !choosingCampus &&
+    campuses.status === 'error' &&
+    !campuses.retrying &&
+    campuses.error !== dismissed;
   return (
     <View style={{ flex: 1 }}>
       <PublishRouteScreen

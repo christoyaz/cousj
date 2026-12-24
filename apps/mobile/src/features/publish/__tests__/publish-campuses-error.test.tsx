@@ -42,6 +42,7 @@ describe('M16 when the campus list cannot be read', () => {
     await fireEvent.press(screen.getByRole('button', { name: /campus/i }));
     // The campus page is open, and says the read failed.
     expect(screen.getByTestId('publish-campus-error')).toBeOnTheScreen();
+    mockRetry.mockClear(); // opening the list has already read again
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(mockRetry).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Get help' }));
