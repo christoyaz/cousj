@@ -137,10 +137,10 @@ const isDriverPoint = (purpose: PinPurpose) => purpose === 'departure' || purpos
 const MOVE_M = 25;
 const METRES_PER_DEGREE = 111_320;
 const MOVES = [
-  { name: 'north', label: 'pin.move.north', north: 1, east: 0 },
-  { name: 'south', label: 'pin.move.south', north: -1, east: 0 },
-  { name: 'east', label: 'pin.move.east', north: 0, east: 1 },
-  { name: 'west', label: 'pin.move.west', north: 0, east: -1 },
+  { name: 'north', label: tk('pin.move.north'), north: 1, east: 0 },
+  { name: 'south', label: tk('pin.move.south'), north: -1, east: 0 },
+  { name: 'east', label: tk('pin.move.east'), north: 0, east: 1 },
+  { name: 'west', label: tk('pin.move.west'), north: 0, east: -1 },
 ] as const;
 
 /** The pin over the map's centre: one focus stop, moved by its four actions as well as by dragging the map. */
