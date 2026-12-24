@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(683);
+select plan(686);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -197,6 +197,9 @@ select ok(not has_function_privilege('service_role', 'private.job_export_sweep(t
 select ok(not has_function_privilege('anon', 'private.alert_fuel_price(text, text)', 'execute'), 'anon may not execute private.alert_fuel_price(text, text)');
 select ok(not has_function_privilege('authenticated', 'private.alert_fuel_price(text, text)', 'execute'), 'authenticated may not execute private.alert_fuel_price(text, text)');
 select ok(not has_function_privilege('service_role', 'private.alert_fuel_price(text, text)', 'execute'), 'service_role may not execute private.alert_fuel_price(text, text)');
+select ok(not has_function_privilege('anon', 'private.job_fuel_price_fetch(timestamp with time zone)', 'execute'), 'anon may not execute private.job_fuel_price_fetch(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_fuel_price_fetch(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_fuel_price_fetch(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_fuel_price_fetch(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_fuel_price_fetch(timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.legal_version(legal_document_kind)', 'execute'), 'anon may not execute private.legal_version(legal_document_kind)');
 select ok(not has_function_privilege('authenticated', 'private.legal_version(legal_document_kind)', 'execute'), 'authenticated may not execute private.legal_version(legal_document_kind)');
 select ok(not has_function_privilege('service_role', 'private.legal_version(legal_document_kind)', 'execute'), 'service_role may not execute private.legal_version(legal_document_kind)');
