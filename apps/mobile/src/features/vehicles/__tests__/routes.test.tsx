@@ -134,3 +134,16 @@ describe('CarFormRoute: a car that is gone, and a year the model refuses', () =>
     expect(screen.getByText('This model was not sold in that year.')).toBeOnTheScreen();
   });
 });
+
+describe('CarFormRoute: a refused year is not kept against a new one', () => {
+  it('drops the year refusal once the year is changed', async () => {
+    mockId = CAR.id;
+    mockSave.mockReturnValue(
+      refused('invalid_input', { field: 'model_year', rule: 'out_of_range' }),
+    );
+    await renderWithI18n(<CarFormRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save' }));
+    await fireEvent.changeText(screen.getByLabelText('Year'), '2021');
+    expect(screen.queryByText('This model was not sold in that year.')).toBeNull();
+  });
+});

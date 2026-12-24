@@ -3,7 +3,7 @@
 import { deleteVehicle, upsertVehicle } from '@cousj/api-client';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, type AppError } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
@@ -81,6 +81,7 @@ export function CarFormRoute() {
         saving={write.submitting}
         error={message}
         yearRefused={yearRefused}
+        onEdit={() => setError(null)}
         searchFailed={failed}
         onSearch={search}
         onSave={save}
@@ -106,13 +107,20 @@ export function CarFormRoute() {
     );
   }
   return (
-    <ListPageFrame
-      title={id === null ? t('vehicles.form.add.title') : t('vehicles.form.edit.title')}
-      onBack={goBack}
-      testID="profile-vehicle"
+    // Around the header too, so the keyboard's height is measured from the top of the window: it never
+    // covers the focused field or Save (05 §14, 07 ActionBar).
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1 }}
     >
-      <OfflineNotice loaded={state.status === 'ready'} />
-      <View style={{ flex: 1 }}>{body}</View>
-    </ListPageFrame>
+      <ListPageFrame
+        title={id === null ? t('vehicles.form.add.title') : t('vehicles.form.edit.title')}
+        onBack={goBack}
+        testID="profile-vehicle"
+      >
+        <OfflineNotice loaded={state.status === 'ready'} />
+        <View style={{ flex: 1 }}>{body}</View>
+      </ListPageFrame>
+    </KeyboardAvoidingView>
   );
 }

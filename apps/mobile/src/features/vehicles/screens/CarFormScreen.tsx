@@ -11,7 +11,7 @@ import {
 } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import {
@@ -49,6 +49,8 @@ export interface CarFormScreenProps {
   error: string | null;
   /** The server refused the year (a car being edited, whose model's years the list does not give). */
   yearRefused?: boolean;
+  /** The year or the model was changed: what the server said of the old one no longer holds. */
+  onEdit?: () => void;
   /** Called as the member types; an empty query clears the results. */
   onSearch: (query: string, year: number | null) => void;
   onSave: (values: CarValues) => void;
@@ -76,12 +78,13 @@ export function CarFormScreen({
   error,
   yearRefused = false,
   onSearch,
+  onEdit,
   onSave,
   onDelete,
 }: CarFormScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const [choice, setChoice] = useState<Choice>(
+  const [choice, keepChoice] = useState<Choice>(
     car === null
       ? { kind: 'none' }
       : {
@@ -92,6 +95,10 @@ export function CarFormScreen({
   );
   const [query, setQuery] = useState('');
   const [yearText, setYearText] = useState(car === null ? '' : String(car.modelYear));
+  const setChoice = (next: Choice) => {
+    keepChoice(next);
+    onEdit?.();
+  };
   const [colour, setColour] = useState<VehicleColour | null>(car?.colour ?? null);
   const [plateText, setPlateText] = useState(car?.plate ?? '');
   const [isDefault, setDefault] = useState(car?.isDefault ?? false);
@@ -143,12 +150,7 @@ export function CarFormScreen({
   const chips = { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space['2'] } as const;
 
   return (
-    // The keyboard never covers the focused field or Save (05 §14, 07 ActionBar).
-    <KeyboardAvoidingView
-      testID="car-form"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ flex: 1, backgroundColor: theme.colors.surface }}
-    >
+    <View testID="car-form" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: tokens.layout.gutter, gap: theme.space['4'] }}
@@ -243,7 +245,10 @@ export function CarFormScreen({
             <AppButton
               variant="tertiary"
               label={t('vehicles.form.search')}
-              onPress={() => setChoice({ kind: 'none' })}
+              onPress={() => {
+                setChoice({ kind: 'none' });
+                search(query, yearText);
+              }}
             />
           </View>
         ) : null}
@@ -254,6 +259,7 @@ export function CarFormScreen({
           maxLength={4}
           onChangeText={(text) => {
             setYearText(text);
+            onEdit?.();
             if (choice.kind === 'none') search(query, text);
           }}
           error={yearError}
@@ -331,6 +337,6 @@ export function CarFormScreen({
         cancelLabel={t('common.cancel')}
         onCancel={() => setAsking(false)}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }

@@ -180,3 +180,15 @@ describe('CarFormScreen (M47): what the member is told', () => {
     expect(screen.getByText('Compact')).toBeOnTheScreen();
   });
 });
+
+describe('CarFormScreen (M47): back from the categories', () => {
+  it('searches again with the year as it is now', async () => {
+    const p = props();
+    await renderWithI18n(<CarFormScreen {...p} />);
+    await type('Make or model', 'zed');
+    await press("My model isn't listed");
+    await type('Year', '2020');
+    await press('Search the models');
+    expect(p.onSearch).toHaveBeenLastCalledWith('zed', 2020);
+  });
+});
