@@ -27,6 +27,9 @@ export type { MyProfile, MyProfileUpdate };
 /** The limit of one read or write (05 §7.4's `timeout`). */
 export const PROFILE_TIMEOUT_MS = 10_000;
 
+/** 05 §7.2: `['me','profile']` is stale after 5 minutes. */
+export const PROFILE_STALE_MS = 5 * 60_000;
+
 export type MyProfileState =
   | { kind: 'loading' }
   /** `retrying`: retry() is reading again, so Try again shows busy. */
@@ -37,6 +40,8 @@ export interface MyProfileQuery {
   state: MyProfileState;
   /** Reads the profile again; ignored while a read runs. */
   retry(): void;
+  /** Reads again when what is shown is over PROFILE_STALE_MS old; a failed read keeps it (05 §7.2). */
+  refresh?: () => void;
 }
 
 export interface SaveMyProfile {
@@ -102,6 +107,8 @@ export function useMyProfile(client?: MyProfileClient): MyProfileQuery {
   const source = useRef(client);
   /** The read on its way; an answer whose controller is no longer this one is dropped. */
   const running = useRef<AbortController | null>(null);
+  /** When the shown profile was read; null while none is shown. */
+  const readAt = useRef<number | null>(null);
 
   const read = useCallback(() => {
     const controller = new AbortController();
@@ -112,11 +119,13 @@ export function useMyProfile(client?: MyProfileClient): MyProfileQuery {
     ).then((outcome) => {
       if (running.current !== controller) return;
       running.current = null;
-      setState(
-        outcome.error === null
-          ? { kind: 'ready', profile: outcome.profile }
-          : { kind: 'error', error: outcome.error, retrying: false },
-      );
+      if (outcome.error === null) readAt.current = Date.now();
+      setState((last) => {
+        if (outcome.error === null) return { kind: 'ready', profile: outcome.profile };
+        return last.kind === 'ready'
+          ? last
+          : { kind: 'error', error: outcome.error, retrying: false };
+      });
     });
   }, []);
 
@@ -125,6 +134,7 @@ export function useMyProfile(client?: MyProfileClient): MyProfileQuery {
     const onSaved = (profile: MyProfile) => {
       running.current?.abort();
       running.current = null;
+      readAt.current = Date.now();
       setState({ kind: 'ready', profile });
     };
     savedListeners.add(onSaved);
@@ -141,7 +151,12 @@ export function useMyProfile(client?: MyProfileClient): MyProfileQuery {
     read();
   }, [read]);
 
-  return { state, retry };
+  const refresh = useCallback(() => {
+    if (running.current !== null || readAt.current === null) return;
+    if (Date.now() - readAt.current >= PROFILE_STALE_MS) read();
+  }, [read]);
+
+  return { state, retry, refresh };
 }
 
 /** M44's Save: update_my_profile with both fields (a null clears one). The app's client when left out. */

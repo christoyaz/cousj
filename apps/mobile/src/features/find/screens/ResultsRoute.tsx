@@ -59,7 +59,7 @@ function Results({ search }: { search: FindSearch }) {
   if (query.status === 'loading') {
     state = { status: 'loading' };
   } else if (query.status === 'error') {
-    const shown = errorText(query.error, REF);
+    const shown = searchErrorText(query.error, REF);
     state = { status: 'error', message: t(shown.key, shown.params), retrying: query.retrying };
   } else {
     const results = query.trips.map(toResult).filter((row) => row !== null);
@@ -172,7 +172,14 @@ function postErrorText(error: AppError) {
       ? { key: tk('find.post.error.tooManyOpen'), params: {} }
       : { key: tk('find.post.error.tooManyToday'), params: {} };
   }
-  return errorText(error, REF_POST);
+  return searchErrorText(error, REF_POST);
+}
+
+/** `not_found` on the campus is a campus closed since it was chosen, not a trip (03 `search_trips`). */
+function searchErrorText(error: AppError, ref: string) {
+  return error.code === 'not_found' && error.params?.['field'] === 'campus_id'
+    ? { key: tk('find.error.campusClosed'), params: {} }
+    : errorText(error, ref);
 }
 
 /** A search row as the card shows it, in the asked direction; a to-campus row with no promise is dropped (03

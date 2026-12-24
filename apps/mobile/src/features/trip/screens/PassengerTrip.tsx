@@ -26,7 +26,7 @@ import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '..
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
 import { useChats } from '../../chat';
-import { prospectTrip, type Prospect } from '../../find';
+import { forgetProspect, prospectTrip, type Prospect } from '../../find';
 import { PersonCardScreen, usePersonCard } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
 import { changeRows } from '../trip-change';
@@ -346,6 +346,11 @@ export function PassengerTrip({
 
   const prospect = page === null ? prospectTrip(tripId) : null;
   const unnamedArea = t('trip.stops.area.unnamed');
+  // With a seat, the search row is over: once the seat is gone the trip is unavailable, not offered again.
+  const seated = page?.relation === 'passenger';
+  useEffect(() => {
+    if (seated) forgetProspect(tripId);
+  }, [seated, tripId]);
   const shown =
     page !== null
       ? fromPage(page, unnamedArea)
@@ -424,7 +429,12 @@ export function PassengerTrip({
         {notice === undefined ? null : (
           <View style={{ paddingHorizontal: theme.space['4'] }}>{notice}</View>
         )}
-        <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
+        <EmptyState
+          icon="status.info"
+          text={t('trip.unavailable')}
+          primary={{ label: t('notFound.goHome'), onPress: () => router.replace('/') }}
+          testID="trip.unavailable"
+        />
         {snackbarAt(bottom)}
       </View>
     );
@@ -487,6 +497,14 @@ export function PassengerTrip({
         setAsking(false);
         setRefusal(refused);
         onClosed();
+        return;
+      }
+      // Gone (05 §4.4 `not_found` → M68): the row M23 showed is out of date, so the sheet closes and it goes.
+      if (result.error.code === 'not_found') {
+        setAsking(false);
+        setRefusal(refused);
+        forgetProspect(tripId);
+        onChanged();
         return;
       }
       setRequestError(refused);
