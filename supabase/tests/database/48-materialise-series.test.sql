@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(69);
+select plan(70);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.at(p_local text) returns timestamptz
@@ -328,6 +328,11 @@ rollback to savepoint many_failures;
 -- 11. The schedule (03 §6): hourly at :05, UTC.
 select is((select j.schedule || ' ' || j.command from cron.job as j where j.jobname = 'materialise-series'),
   '5 * * * * select private.job_materialise_series(now())', 'materialise-series runs at :05 every hour');
+
+-- 12. The job locks a series without holding back the key-share locks its trips and bookings take (issue 785).
+select ok((select p.prosrc ~ 'for no key update skip locked' from pg_catalog.pg_proc as p
+    where p.oid = 'private.job_materialise_series(timestamptz)'::regprocedure),
+  'the job takes FOR NO KEY UPDATE on the series');
 
 select * from finish();
 rollback;
