@@ -125,7 +125,8 @@ RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It re
     database `deploy.sh` first starts Realtime alone when `realtime.messages`, `realtime.topic()` or
     `realtime.send(jsonb, text, text, boolean)` is missing, because only Realtime's own migrations create them, and
     waits up to five minutes for all three before it applies ours (`COUSJ_REALTIME_WAIT_SECONDS` is a test and maintenance knob: the deploy key's `sudo` cannot set it, only an administrator can). A database error while it asks stops the deploy with its own message. It
-    does the same for Storage when the bucket table a migration writes is not ready for it (`COUSJ_STORAGE_WAIT_SECONDS`).
+    does the same for Storage when the bucket table a migration writes is not ready for it (`COUSJ_STORAGE_WAIT_SECONDS`), and
+    for Auth when its session table is not there for the migrations to delete from (`COUSJ_AUTH_WAIT_SECONDS`).
     It writes the Realtime
     tenant row (private channels only, the limits) after the last start of Realtime, since Realtime seeds that row
     again every time it starts, and installs a trigger (`cousj_tenant_guard` on `_realtime.tenants`) that puts the
