@@ -1,5 +1,5 @@
 // M70 (05 M70, the board M70-default-android.png; review-log X7-6): the next booked trip as it was saved, for a
-// passenger and for a driver, and the Home entry while offline. The quick messages wait for the durable chat queue.
+// passenger and for a driver, the quick messages to the driver, and the Home entry while offline.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import type { OfflineCard } from '../card';
@@ -14,6 +14,10 @@ jest.mock('expo-router', () => ({
 let mockOffline = true;
 jest.mock('../../../lib/connection', () => ({
   useConnection: () => ({ offline: mockOffline }),
+}));
+const mockQueue = jest.fn<Promise<'sent' | 'waiting' | 'failed'>, unknown[]>();
+jest.mock('../../chat/waiting-sends', () => ({
+  queueQuickReply: (...args: unknown[]) => mockQueue(...args),
 }));
 let mockCards: OfflineCard[] = [];
 jest.mock('../card-store', () => ({
@@ -48,6 +52,8 @@ beforeEach(() => {
   mockOffline = true;
   mockOwner = 'u1';
   mockCards = [rider];
+  mockQueue.mockReset();
+  mockQueue.mockResolvedValue('waiting');
 });
 
 afterEach(() => {
@@ -137,5 +143,42 @@ describe('OfflineCardEntry (Home, offline)', () => {
     await renderWithI18n(<OfflineCardEntry />);
     await act(async () => {});
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('quick messages to the driver (M70)', () => {
+  const chatting: OfflineCard = { ...rider, conversationId: 'c1' };
+
+  it('offers the first three quick replies, and queues the one tapped', async () => {
+    mockCards = [chatting];
+    await open();
+    expect(screen.getByText('Quick message to Karim Haddad')).toBeOnTheScreen();
+    expect(screen.getByText(/go out when you're back online/)).toBeOnTheScreen();
+    expect(screen.getAllByRole('button', { name: /pickup|late|way/i })).toHaveLength(3);
+    await fireEvent.press(screen.getByRole('button', { name: 'On my way' }));
+    expect(mockQueue).toHaveBeenCalledWith('c1', 't1', 'on_my_way');
+    expect(screen.getByText("“On my way” goes out when you're back online.")).toBeOnTheScreen();
+  });
+
+  it('says so once it is sent, or if it could not be', async () => {
+    mockCards = [chatting];
+    mockOffline = false;
+    mockQueue.mockResolvedValueOnce('sent').mockResolvedValueOnce('failed');
+    await open();
+    expect(screen.queryByText(/go out when you're back online/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'On my way' }));
+    expect(screen.getByText('“On my way” was sent.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: '5 min late' }));
+    expect(screen.getByText("“5 min late” couldn't be sent.")).toBeOnTheScreen();
+  });
+
+  it('shows none with no chat, before the hour before the ride, or to the driver', async () => {
+    await open();
+    expect(screen.queryByTestId('quick-replies')).toBeNull();
+    jest.setSystemTime(new Date('2026-10-12T02:00:00Z'));
+    mockCards = [chatting];
+    await screen.unmount();
+    await open();
+    expect(screen.queryByTestId('quick-replies')).toBeNull();
   });
 });

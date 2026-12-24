@@ -35,6 +35,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
+import { dropSend, putSend } from '../offline-card/send-store';
 import { keepWaiting, takeWaiting, waitingEpoch, watchAccount } from './waiting-sends';
 
 export const CONVERSATION_READ_TIMEOUT_MS = 10_000;
@@ -154,6 +155,24 @@ function withSend(thread: Thread, clientMsgId: string, change: Partial<PendingSe
   };
 }
 
+/** Keeps the disk copy of the unsent messages in step (05 §9.3; B96). */
+function journal(session: Session, before: Thread, after: Thread) {
+  if (before.pending === after.pending) return;
+  const old = new Map(before.pending.map((p) => [p.clientMsgId, p]));
+  for (const p of after.pending) {
+    const was = old.get(p.clientMsgId);
+    old.delete(p.clientMsgId);
+    if (was?.failed !== p.failed)
+      void putSend(session.id, after.conversation.trip.id, {
+        clientMsgId: p.clientMsgId,
+        content: p.content,
+        at: p.at,
+        failed: p.failed,
+      });
+  }
+  for (const id of old.keys()) void dropSend(id);
+}
+
 /** Not a refusal: no network or no answer in time, which the failed bubble and its Retry already say. */
 const NO_ANSWER = new Set<string>(['network', 'timeout']);
 
@@ -177,7 +196,9 @@ export function useConversation(
 
   const update = useCallback((session: Session, change: (thread: Thread) => Thread) => {
     if (!session.alive || session.thread === null) return;
-    session.thread = change(session.thread);
+    const before = session.thread;
+    session.thread = change(before);
+    journal(session, before, session.thread);
     setHeld({ id: session.id, query: { status: 'ready', ...session.thread } });
   }, []);
 
@@ -197,6 +218,8 @@ export function useConversation(
           const result = await timed(session, (signal) =>
             sendMessage(getSupabase(), session.id, next.content, next.clientMsgId, signal),
           );
+          // Stored: off the disk even if the screen has gone.
+          if (result.error === null) void dropSend(next.clientMsgId);
           if (!session.alive) return;
           if (result.error === null) {
             const stored: Message = {
@@ -329,7 +352,9 @@ export function useConversation(
       // it shows as not sent.
       const open = result.data.conversation.state === 'open';
       const stored = new Set(result.data.messages.map((m) => m.clientMsgId));
-      const left = takeWaiting(conversationId)
+      const taken = takeWaiting(conversationId);
+      for (const p of taken) if (stored.has(p.clientMsgId)) void dropSend(p.clientMsgId);
+      const left = taken
         .filter((p) => !stored.has(p.clientMsgId))
         .map((p) => (open && !p.failed ? { ...p, waiting: true } : { ...p, failed: true }));
       session.thread = {

@@ -4,6 +4,7 @@
 import {
   getFeature,
   getTrip,
+  listConversations,
   type DriverTrip,
   type MyTrip,
   type PassengerTrip,
@@ -21,6 +22,8 @@ export interface SavePorts {
   enabled(): Promise<boolean | null>;
   /** The trip's page for a driver or a booked passenger; 'gone' when the server says so; null when not read. */
   trip(tripId: string): Promise<DriverTrip | PassengerTrip | 'gone' | null>;
+  /** The member's chats as a passenger, the conversation by trip; null when not read. */
+  chats?(): Promise<ReadonlyMap<string, string> | null>;
   store?: CardStore;
 }
 
@@ -75,8 +78,12 @@ export async function saveOfflineCards(
       await clearOfflineCards(ports.store);
       return;
     }
+    const soonRows = bookedSoon(rows, now);
+    const chats = soonRows.some((row) => row.side === 'riding')
+      ? ((await ports.chats?.().catch(() => null)) ?? null)
+      : null;
     const made = await Promise.all(
-      bookedSoon(rows, now).map(async (row) => {
+      soonRows.map(async (row) => {
         const trip = await ports.trip(row.tripId).catch(() => null);
         if (trip === 'gone') return null;
         if (row.side === 'riding' && trip?.relation === 'passenger') {
@@ -101,7 +108,12 @@ export async function saveOfflineCards(
         for (const item of made) {
           if (item === null || !fresh.includes(item.row.side)) continue;
           const old = held.find((c) => c.tripId === item.row.tripId && c.side === item.row.side);
-          if (item.card !== null) cards.push(item.card);
+          if (item.card?.side === 'riding') {
+            // The chats not read this time: the one already known stays.
+            const known = old?.side === 'riding' ? (old.conversationId ?? null) : null;
+            const conversationId = chats === null ? known : (chats.get(item.row.tripId) ?? null);
+            cards.push({ ...item.card, conversationId });
+          } else if (item.card !== null) cards.push(item.card);
           else if (old !== undefined) cards.push(carried(item.row, old));
         }
         for (const side of fresh) written[side] = mine;
@@ -124,6 +136,17 @@ const productionPorts: SavePorts = {
     const timer = setTimeout(() => call.abort(), TIMEOUT_MS);
     try {
       return (await getFeature(getSupabase(), 'offline_card', call.signal)).data;
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+  async chats() {
+    const call = new AbortController();
+    const timer = setTimeout(() => call.abort(), TIMEOUT_MS);
+    try {
+      const { data } = await listConversations(getSupabase(), call.signal);
+      if (data === null) return null;
+      return new Map(data.filter((c) => c.role === 'passenger').map((c) => [c.trip.id, c.id]));
     } finally {
       clearTimeout(timer);
     }

@@ -22,6 +22,8 @@ const riderShape = z.strictObject({
   pickupLabel: text,
   pickupAt: text.nullable(),
   promisedAt: text.nullable(),
+  // The trip's chat with the driver, for the quick messages; absent on a card saved before it was read.
+  conversationId: text.nullable().optional(),
 });
 const driverShape = z.strictObject({
   ...base,

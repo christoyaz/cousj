@@ -1,10 +1,14 @@
 // The messages still waiting for the network when the member leaves their chat (05 §9.1, D8: retried with the same
 // client_msg_id while the app is alive). The screen hands them over when it goes and takes them back when it
-// opens again; meanwhile flushWaiting() sends them. In memory only. Forgotten at sign-out and when another account
-// signs in: a screen made before that (an older `epoch`) can no longer hand anything over.
-import { listMessages, sendMessage, type RpcResult } from '@cousj/api-client';
+// opens again; meanwhile flushWaiting() sends them. Forgotten at sign-out and when another account signs in: a
+// screen made before that (an older `epoch`) can no longer hand anything over. Those of a trip with an offline card
+// are also on disk (send-store.ts, B96) and restoreSends() takes them back at the next launch.
+import { listMessages, sendMessage, type QuickReplyCode, type RpcResult } from '@cousj/api-client';
+import { randomUUID } from 'expo-crypto';
 import { useEffect } from 'react';
 import { getSupabase } from '../../lib/supabase';
+import { currentOwner } from '../offline-card/owner';
+import { dropSend, failSend, putSend, readSends } from '../offline-card/send-store';
 import type { PendingSend } from './conversation-queries';
 
 /** How often the waiting messages of chats that are not open are tried. */
@@ -15,7 +19,7 @@ const held = new Map<string, readonly PendingSend[]>();
 let epoch = 0;
 let owner: string | undefined;
 let watching = false;
-let flushing = false;
+let flushing: Promise<void> | null = null;
 
 export const waitingEpoch = (): number => epoch;
 
@@ -77,7 +81,10 @@ async function timed<T>(call: (signal: AbortSignal) => Promise<RpcResult<T>>) {
 }
 
 const unanswered = (code: string) => code === 'network' || code === 'timeout';
-const failAll = (sends: readonly PendingSend[]) => sends.map((p) => ({ ...p, failed: true }));
+function failAll(sends: readonly PendingSend[]) {
+  for (const p of sends) void failSend(p.clientMsgId);
+  return sends.map((p) => ({ ...p, failed: true }));
+}
 
 /** One chat's messages, in the order written; stops as soon as a screen or a sign-out took them. */
 async function flushOne(id: string): Promise<void> {
@@ -101,6 +108,7 @@ async function flushOne(id: string): Promise<void> {
     );
     if (held.get(id) !== sends || result === null) return;
     if (result.error !== null && unanswered(result.error.code)) return;
+    void (result.error === null ? dropSend(next.clientMsgId) : failSend(next.clientMsgId));
     sends =
       result.error === null
         ? sends.filter((p) => p.clientMsgId !== next.clientMsgId)
@@ -110,19 +118,58 @@ async function flushOne(id: string): Promise<void> {
   if (sends.length === 0) held.delete(id);
 }
 
-export async function flushWaiting(): Promise<void> {
-  if (flushing) return;
-  flushing = true;
-  try {
-    for (const id of [...held.keys()]) await flushOne(id);
-  } finally {
-    flushing = false;
+async function flushAll(): Promise<void> {
+  for (const id of [...held.keys()]) await flushOne(id);
+}
+
+/** One run at a time: a call during a run gets that run's end. */
+export function flushWaiting(): Promise<void> {
+  flushing ??= flushAll().finally(() => {
+    flushing = null;
+  });
+  return flushing;
+}
+
+/** Takes back what the last launch left waiting on disk. */
+export async function restoreSends(): Promise<void> {
+  const since = epoch;
+  const owner = await currentOwner();
+  if (owner === null) return;
+  for (const kept of await readSends(owner, new Date())) {
+    const { conversationId, clientMsgId, content, at, failed } = kept;
+    keepWaiting(conversationId, [{ clientMsgId, content, at, failed, waiting: !failed }], since);
   }
+}
+
+/** A quick reply from the offline card: into the queue, and tried at once. */
+export async function queueQuickReply(
+  conversationId: string,
+  tripId: string,
+  code: QuickReplyCode,
+): Promise<'sent' | 'waiting' | 'failed'> {
+  watchAccount();
+  const since = epoch;
+  const send: PendingSend = {
+    clientMsgId: randomUUID(),
+    content: { quickReply: code },
+    at: new Date().toISOString(),
+    failed: false,
+    waiting: true,
+  };
+  await putSend(conversationId, tripId, send);
+  keepWaiting(conversationId, [send], since);
+  await flushWaiting();
+  if (since !== epoch) return 'failed';
+  const left = held.get(conversationId)?.find((p) => p.clientMsgId === send.clientMsgId);
+  if (left === undefined) return 'sent';
+  return left.failed ? 'failed' : 'waiting';
 }
 
 /** Mounted once, at the app's root: tries the waiting messages while the app is alive. */
 export function WaitingSends(): null {
   useEffect(() => {
+    watchAccount();
+    void restoreSends();
     const timer = setInterval(() => void flushWaiting(), WAITING_FLUSH_MS);
     return () => clearInterval(timer);
   }, []);

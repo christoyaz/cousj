@@ -245,3 +245,29 @@ describe('saveOfflineCards', () => {
     }
   });
 });
+
+describe("a passenger card's chat (M70's quick messages)", () => {
+  const chatOf = async (store: ReturnType<typeof setup>['store']) =>
+    (await readOfflineCards('u1', NOW, store)).map((c) =>
+      c.side === 'riding' ? c.conversationId : undefined,
+    );
+
+  it("is saved with the card, and kept when the chats can't be read", async () => {
+    let chats: ReadonlyMap<string, string> | null = new Map([['a', 'c1']]);
+    const { ports, store } = setup({ chats: () => Promise.resolve(chats) });
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    expect(await chatOf(store)).toEqual(['c1']);
+    chats = null;
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    expect(await chatOf(store)).toEqual(['c1']);
+  });
+
+  it('is none once the trip has no chat', async () => {
+    let chats = new Map([['a', 'c1']]);
+    const { ports, store } = setup({ chats: () => Promise.resolve(chats) });
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    chats = new Map();
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    expect(await chatOf(store)).toEqual([null]);
+  });
+});

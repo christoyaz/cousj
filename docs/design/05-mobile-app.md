@@ -1535,7 +1535,7 @@ Publishing, requests, accepts, edits, cancellations, reports, blocks, wallet ope
 - On every successful `list_my_trips` refresh, the next 24 h of **my booked trips** are written to `offline.v1` (encrypted, §7.6), limited to the M70 fields.
 - The chat and arrival queues become durable in the same store (replayed at next launch with the original keys).
 - Cleared on sign-out, on trip completion, and 24 h after the trip.
-- *As built Thu 24 Dec 2026 (B96):* no TanStack persister (the app has no TanStack Query). The cards are written through `LargeSecureStore` with the member's id, and removed by the sign-out, by any `SIGNED_OUT` and at start once past.
+- *As built Thu 24 Dec 2026 (B96):* no TanStack persister (the app has no TanStack Query). The cards are written through `LargeSecureStore` with the member's id, and removed by the sign-out, by any `SIGNED_OUT` and at start once past. The chat queue (same day) is in the same storage under `offline.v1.sends`, only for trips that have a card (so none while the flag is off) and gone with that card; it is read back at launch and sent under the first ids. A message leaves it once stored, so a send whose answer was lost is sent again and the server keeps one copy. There is no arrival queue yet. M70's quick messages are the first three of the passenger's set, shown from an hour before departure when the card knows the trip's chat.
 
 ---
 
