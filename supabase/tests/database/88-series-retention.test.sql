@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(41);
+select plan(46);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -156,6 +156,14 @@ select is(jsonb_array_length(pg_temp.seats('U-DRV')), 5, 'the driver''s export l
 select ok(not exists (select 1 from jsonb_array_elements(pg_temp.seats('U-DRV')) as e
   where e ?| array['pickup_point', 'pickup_label', 'pickup_offset_s', 'passenger_id', 'created_from_request_id']),
   'and none of them shows a passenger, a pickup or the request it was made from');
+select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.seats('U-DRV') -> 0) as k),
+  array['as', 'campus_code', 'created_at', 'direction', 'ended_at', 'ended_reason', 'series_id', 'standing_seat_id', 'status',
+    'updated_at', 'weekday'],
+  'the driver''s row has exactly these keys, so nothing about the passenger can be added unseen');
+select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.seats('U-REQ') -> 0) as k),
+  array['as', 'campus_code', 'created_at', 'direction', 'ended_at', 'ended_reason', 'pickup_label', 'pickup_offset_s',
+    'pickup_point', 'series_id', 'standing_seat_id', 'status', 'updated_at', 'weekday'],
+  'the passenger''s row has exactly these keys: the seat and their own pickup');
 select is(jsonb_array_length(pg_temp.seats('U-UNR')), 0, 'an outsider''s export has none');
 insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-REQ'), pg_temp.uid('U-DRV'));
 select is(jsonb_array_length(pg_temp.seats('U-DRV')), 4, 'a block hides that passenger''s seat from the driver''s export');
@@ -163,6 +171,33 @@ select is(jsonb_array_length(pg_temp.seats('U-REQ')), 1, 'but not from the passe
 delete from public.blocks;
 insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-DRV'), pg_temp.uid('U-REQ'));
 select is(jsonb_array_length(pg_temp.seats('U-DRV')), 4, 'a block the driver made hides it the same way');
+
+-- 12 Beirut calendar months are calendar months in Beirut's clock, not 365 days and not UTC: a leap day, and a Beirut clock change.
+savepoint calendar_months;
+insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s, status,
+  ended_reason, ended_at)
+values
+  ('a3700000-0000-4000-8000-000000000091', 'a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'), 5,
+    'Leap', 60, 'ended', 'series_ended', timestamptz '2027-02-28 11:00:00+00'),
+  ('a3700000-0000-4000-8000-000000000092', 'a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'), 6,
+    'Leap, just over', 60, 'ended', 'series_ended', timestamptz '2027-02-28 09:00:00+00');
+-- 29 Feb 2028 12:00 Beirut is 28 Feb 2027 12:00 a year before (10:00 UTC both): 11:00 UTC is still inside the year, 09:00 is past it
+-- (a 365-day cutoff would take the first one too).
+select private.job_retention_standing_seats(timestamptz '2028-02-29 10:00:00+00');
+select is((select count(*) from public.series_bookings where id = 'a3700000-0000-4000-8000-000000000091'), 1::bigint,
+  'a seat ended 12 months less an hour before (over a leap day) is kept');
+select is((select count(*) from public.series_bookings where id = 'a3700000-0000-4000-8000-000000000092'), 0::bigint,
+  'and one ended an hour past the 12 months is deleted');
+insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s, status,
+  ended_reason, ended_at)
+values
+  ('a3700000-0000-4000-8000-000000000093', 'a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'), 7,
+    'Clock change', 60, 'ended', 'series_ended', timestamptz '2026-03-28 12:30:00+00');
+-- 28 Mar 2027 15:00 Beirut (summer time) is 28 Mar 2026 15:00 Beirut on winter time, which is 13:00 UTC; a UTC cutoff would be 12:00.
+select private.job_retention_standing_seats(timestamptz '2027-03-28 12:00:00+00');
+select is((select count(*) from public.series_bookings where id = 'a3700000-0000-4000-8000-000000000093'), 0::bigint,
+  'the months are counted on Beirut''s clock (a seat ended at 12:30 UTC across the clock change is past them)');
+rollback to savepoint calendar_months;
 
 select * from finish();
 rollback;

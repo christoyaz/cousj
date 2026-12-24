@@ -7,6 +7,9 @@
 -- request it was made from comes off with the request's ids. private.export_data is 20261222630000's with one key,
 -- standing_seats (the passenger's own pickup; the driver's list has no passenger and no pickup, and leaves out a seat a block
 -- hides from them). private.job_privacy_retention is 20261222600000's with one block added.
+-- Locks: the seat step takes an ended seat and then, through the foreign key, that seat's bookings; a driver's account deletion
+-- reaches the same rows from the bookings side. If the two meet, one is chosen as the victim: the job's block logs
+-- retention_standing_seats and retries the next night, a deletion rolls back whole (found in review, reproduced by reading only).
 -- Whoever lands after another migration re-creating one of these three functions rebuilds from the first one's text.
 
 create function private.job_retention_standing_seats(p_now timestamptz default now()) returns integer
