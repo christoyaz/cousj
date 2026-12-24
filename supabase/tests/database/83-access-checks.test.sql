@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(23);
+select plan(28);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -181,7 +181,18 @@ update public.bookings set status = 'completed', completed_at = now() where id =
 update public.trips set status = 'arrived', arrived_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
 set local session_replication_role = origin;
 insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'));
-select pg_temp.table_reads() as arrived_table \gset
+select pg_temp.table_reads() as arrived_table, pg_temp.all_rows() as arrived_rows,
+  (pg_temp.trip() ->> 'route' is null) as arrived_no_route \gset
+rollback to savepoint s;
+-- The rider's account is gone after the ride: the stop loses its owner and the block row with it.
+set local session_replication_role = replica;
+update public.bookings set status = 'completed', completed_at = now() where id = 'a3300000-0000-4000-8000-000000000001';
+update public.trip_stops set status = 'done', owner_id = null where booking_id = 'a3300000-0000-4000-8000-000000000001';
+update public.bookings set passenger_id = null where id = 'a3300000-0000-4000-8000-000000000001';
+update public.trips set status = 'completed', completed_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+select pg_temp.table_reads() as gone_table, pg_temp.trip_reads() as gone_trip,
+  (pg_temp.trip() ->> 'route' is null) as gone_no_route \gset
 rollback to savepoint s;
 
 -- 06 R-11 on contests. MOD is no party in any case below.
@@ -203,6 +214,11 @@ insert into public.user_roles (user_id, role, reason) values (pg_temp.uid('U-ACC
 select pg_temp.arrange('conflicting_no_show', 'no_show', array['passenger']) as d \gset
 select coalesce(pg_temp.resolve('MOD', :'d', 'void', 'completed', pg_temp.m('passenger', 'void')) ->> 'message', 'done')
   as conflicting \gset
+rollback to savepoint s;
+insert into public.user_roles (user_id, role, reason) values (pg_temp.uid('U-DRV'), 'moderator', 'test');
+select pg_temp.arrange('conflicting_no_show', 'no_show', array['passenger']) as d \gset
+select coalesce(pg_temp.resolve('MOD', :'d', 'void', 'completed', pg_temp.m('passenger', 'void')) ->> 'message', 'done')
+  as conflicting_driver \gset
 rollback to savepoint s;
 -- The trip-level late-arrival contest, where the staff member is the driver.
 insert into public.user_roles (user_id, role, reason) values (pg_temp.uid('U-DRV'), 'moderator', 'test');
@@ -241,5 +257,10 @@ select is(:'past_rows'::int, 0, 'past ride: no leg measured from the blocker''s 
 select is(:'past_ends'::int, 2, 'past ride: get_trip still lists both ends');
 select is(:'arrived_table'::int, 0, 'arrived trip: hidden too');
 select is(:'conflicting'::text, 'forbidden', 'a conflicting report of a staff passenger is an admin''s');
+select is(:'arrived_rows'::int, 0, 'arrived trip: no stop row');
+select ok(:'arrived_no_route'::boolean, 'arrived trip: no route');
+select is(:'gone_table'::int + :'gone_trip'::int, 0, 'a deleted rider''s pickup does not come back');
+select ok(:'gone_no_route'::boolean, 'nor a line through it');
+select is(:'conflicting_driver'::text, 'forbidden', 'a conflicting report of a staff driver''s trip is an admin''s');
 select * from finish();
 rollback;

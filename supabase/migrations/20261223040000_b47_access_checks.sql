@@ -2,14 +2,17 @@
 -- get_trip), and design 06 R-11 on admin_resolve_dispute. get_trip is as 20261222270000 wrote it and
 -- admin_resolve_dispute as 20261222110000 wrote it, but for those two checks.
 
--- True when the caller's trip has a line or a leg that still runs through the stop of a member a block separates
+-- True when a trip the caller drives has a line or a leg that still runs through the stop of a member a block separates
 -- them from, and that stop is no longer driven to: the trip is past in_progress, or the stop is removed and the route
 -- not yet recomputed. A running trip's live stops never count. It reads the caller alone (auth.uid()).
 create function private.rls_trip_line_through_blocked(p_trip uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.trips as t join public.trip_stops as h on h.trip_id = t.id
-    where t.id = p_trip and h.owner_id = any ((select private.rls_block_set())::uuid[])
+    where t.id = p_trip and t.driver_id = (select auth.uid())
+      -- A rider whose account is gone (owner_id nulled, the block row with it) stays hidden, as for a passenger.
+      and (h.owner_id = any ((select private.rls_block_set())::uuid[])
+        or (h.owner_id is null and h.kind in ('pickup', 'dropoff')))
       and (t.status not in ('scheduled', 'boarding', 'in_progress') or (h.status = 'removed' and t.route_status = 'stale')))
 $$;
 revoke all on function private.rls_trip_line_through_blocked(uuid) from public, anon, service_role;
@@ -22,7 +25,8 @@ comment on function private.rls_trip_line_through_blocked(uuid) is
 -- that is no longer driven to.
 alter policy trip_stops_select on public.trip_stops using (
   (private.rls_trip_driver(trip_id) and not private.rls_trip_line_through_blocked(trip_id)
-    and (owner_id is null or not (owner_id = any ((select private.rls_block_set())::uuid[]))
+    and (kind in ('origin', 'destination')
+      or (owner_id is not null and not (owner_id = any ((select private.rls_block_set())::uuid[])))
       or (status <> 'removed' and exists (select 1 from public.trips as t
             where t.id = trip_id and t.status in ('scheduled', 'boarding', 'in_progress')))))
   or (private.rls_trip_participant(trip_id) and status <> 'removed' and private.rls_trip_stops_shown(trip_id)));
@@ -94,7 +98,8 @@ begin
             'lat', extensions.st_y(s.point::extensions.geometry), 'lng', extensions.st_x(s.point::extensions.geometry)) end,
           'eta_at', s.planned_eta_at, 'promised_at', s.promised_at, 'status', s.status) order by s.seq)
         from public.trip_stops as s where s.trip_id = v.id and s.status <> 'removed'
-          and (v.status in ('scheduled', 'boarding', 'in_progress') or s.owner_id is null or not (s.owner_id = any (private.block_set(v_uid))))), '[]'),
+          and (v.status in ('scheduled', 'boarding', 'in_progress') or s.kind in ('origin', 'destination')
+            or (s.owner_id is not null and not (s.owner_id = any (private.block_set(v_uid)))))), '[]'),
       'co_riders', '[]'::jsonb,
       -- 05 M26: the driver's count of pending requests (the To answer list holds them; its own invites are not there).
       'pending_requests_count', (select count(*) from public.ride_requests as r
@@ -318,13 +323,6 @@ begin
   if v_actor in (d.opened_by, d.against_user_id, v_booking.passenger_id, v_driver) or exists (
       select 1 from public.bookings as b where b.trip_id = d.trip_id and b.passenger_id = v_actor) then
     raise exception using errcode = 'PT403', message = 'self_action_forbidden', hint = 'errors.self_action_forbidden';
-  end if;
-
-  -- 06 R-11: a moderator does not decide a contest that involves a staff member (any role row); an admin does.
-  if exists (select 1 from public.user_roles as ur
-        where ur.user_id in (d.opened_by, d.against_user_id, v_booking.passenger_id, v_driver))
-     and not private.has_role(v_actor, 'admin') then
-    raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
   end if;
 
   -- 06 R-11: a moderator does not decide a contest that involves a staff member (any role row); an admin does.
