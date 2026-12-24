@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-43 tables in the schemas `public`, `private`, `svc` and `wallet`, 79 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+43 tables in the schemas `public`, `private`, `svc` and `wallet`, 76 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -26,6 +26,14 @@ erDiagram
     bytea subject_hash PK
     uuid action_id
     timestamptz banned_at
+    timestamptz until "nullable"
+    uuid[] report_ids
+    text kind
+  }
+  private_home_points {
+    uuid user_id PK, FK
+    geography location
+    timestamptz updated_at
   }
   private_idempotency_keys {
     uuid user_id PK
@@ -404,8 +412,6 @@ erDiagram
     timestamptz deletion_requested_at "nullable"
     timestamptz created_at
     timestamptz updated_at
-    numeric rating_avg "nullable"
-    int4 rating_count
   }
   public_profiles {
     uuid id PK, FK
@@ -428,19 +434,6 @@ erDiagram
     text app_version
     timestamptz created_at
     timestamptz last_seen_at
-  }
-  public_ratings {
-    uuid id PK
-    uuid booking_id FK, UK "nullable"
-    uuid trip_id FK "nullable"
-    uuid rater_id FK, UK "nullable"
-    uuid ratee_id FK "nullable"
-    trip_role ratee_role
-    int2 stars
-    rating_tag[] tags
-    timestamptz window_closes_at
-    timestamptz revealed_at "nullable"
-    timestamptz created_at
   }
   public_reliability_events {
     int8 id PK
@@ -619,6 +612,7 @@ erDiagram
     timestamptz granted_at
     text reason
   }
+  public_profiles ||--o| private_home_points : "home_points_user_id_fkey"
   public_profiles ||--o| private_identity_links : "identity_links_user_id_fkey"
   public_notifications ||--o{ private_notification_outbox : "notification_outbox_notification_id_fkey"
   public_bookings ||--o| private_pickup_codes : "pickup_codes_booking_id_fkey"
@@ -664,10 +658,6 @@ erDiagram
   public_campuses |o--o{ public_profiles : "profiles_home_campus_id_fkey"
   auth_users ||--o| public_profiles : "profiles_id_fkey"
   public_profiles ||--o{ public_push_tokens : "push_tokens_user_id_fkey"
-  public_bookings |o--o{ public_ratings : "ratings_booking_id_fkey"
-  public_profiles |o--o{ public_ratings : "ratings_ratee_id_fkey"
-  public_profiles |o--o{ public_ratings : "ratings_rater_id_fkey"
-  public_trips |o--o{ public_ratings : "ratings_trip_id_fkey"
   public_bookings |o--o{ public_reliability_events : "reliability_events_booking_id_fkey"
   public_profiles |o--o{ public_reliability_events : "reliability_events_resolved_by_fkey"
   public_trips ||--o{ public_reliability_events : "reliability_events_trip_id_fkey"

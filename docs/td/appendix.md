@@ -14,7 +14,7 @@ TODO(docs): the generated RCM table with current statuses (B105).
 
 ## B · Architecture decision records
 
-The index, with title, status and step of each record, is [`docs/adr/README.md`](../adr/README.md). Smaller decisions are in the [decisions log](../decisions-log.md). ADR 0002 (environments), named by the design, is not written.
+The index, with title, status and step of each record, is [`docs/adr/README.md`](../adr/README.md). Smaller decisions are in the [decisions log](../decisions-log.md). ADR 0002 (environments) is [`docs/adr/0002-environments.md`](../adr/0002-environments.md).
 
 ## C · Glossaire / Glossary
 

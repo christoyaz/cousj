@@ -8,6 +8,9 @@ import type { MapLocationPorts } from '../map-location';
 import type { MapUrls } from '../map-style';
 import { CampusesMap } from '../CampusesMap';
 import type { CousjMapHandle } from '../CousjMap';
+import { TopOffset } from '../../ui/RibbonFrame';
+import { fitFrame } from '../home-frame';
+import { Dimensions } from 'react-native';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -188,4 +191,32 @@ describe('CampusesMap', () => {
     await render();
     expect(screen.getByTestId('maplibre-map', HIDDEN).props.accessible).toBe(false);
   });
+});
+
+it('frames the focus in the page under the ribbon, not in the whole window', async () => {
+  const focus = { area: { lat: 34.12, lng: 35.56 }, campus: CST.at };
+  const padding = { top: 96, bottom: 320 };
+  const { width, height } = Dimensions.get('window');
+  await renderWithI18n(
+    <TopOffset.Provider value={48}>
+      <CampusesMap
+        campuses={[CST, CSH]}
+        onSelect={jest.fn()}
+        focus={focus}
+        padding={padding}
+        urls={URLS}
+        locationPorts={PORTS}
+      />
+    </TopOffset.Provider>,
+  );
+  const want = fitFrame(
+    [focus.area, focus.campus],
+    { width, height: height - 48 },
+    // The camera's ViewPadding is physical, not a style.
+    // eslint-disable-next-line no-restricted-syntax
+    { left: 0, right: 0, ...padding },
+  );
+  expect((camera().zoom ?? (camera().initialViewState as { zoom: number }).zoom) as number).toBe(
+    want.zoom,
+  );
 });

@@ -1,16 +1,21 @@
 // The Requests tab (M13) as its route shows it (05 §2: a route file only re-exports a screen): the tab's
 // large title for its stack, and the pure RequestsScreen fed by useRideRequests (B33, Z2). A card will open its
-// request (M29, `/request/<id>`, B33 Z3); Withdraw on a request I sent takes it back and reads the boxes again. With
-// no rows, M13's empty state shows with no Find a ride: M22 has no link from here until B30 gives the action
-// with its navigation test (05 M13, 07 §5.11 as amended Sat 28 Nov 2026); no card's action can be pressed then.
+// request (M29, `/request/<id>`, B33 Z3); Withdraw on a request I sent takes it back and reads the boxes again. Find a
+// ride, on the empty screen and under an empty Sent, opens M22 (05 M13).
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { quoteInsert } from '@cousj/api-client';
+import { getSupabase } from '../../../lib/supabase';
 import { useWithdrawRequest } from '../../trip';
 import { useRideRequests } from '../requests-queries';
+import { useRowEffects } from '../use-row-effects';
 import { RequestsScreen } from './RequestsScreen';
 
 const noRow = () => undefined;
+const quoter = (id: string, signal: AbortSignal) => quoteInsert(getSupabase(), id, signal);
+
+const NONE: readonly never[] = [];
 
 export function RequestsTab() {
   const { t } = useTranslation();
@@ -18,11 +23,12 @@ export function RequestsTab() {
   const { state, refetch } = useRideRequests();
   const { submitting, withdraw } = useWithdrawRequest();
   const [withdrawing, setWithdrawing] = useState<string | undefined>(undefined);
+  const toAnswer = useRowEffects(state.status === 'ready' ? state.toAnswer : NONE, quoter);
   return (
     <>
       <Stack.Screen options={{ title: t('requests.title') }} />
       <RequestsScreen
-        state={state}
+        state={state.status === 'ready' ? { ...state, toAnswer } : state}
         busyId={submitting ? withdrawing : undefined}
         onOpen={(id) => router.push(`/request/${id}`)}
         onWithdraw={(id) => {
@@ -35,6 +41,7 @@ export function RequestsTab() {
           });
         }}
         onRemoveRideRequest={noRow}
+        onFindRide={() => router.push('/find')}
         onRetry={refetch}
         onHelp={() => router.push('/help')}
       />

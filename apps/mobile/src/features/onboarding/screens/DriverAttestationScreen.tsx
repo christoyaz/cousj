@@ -1,20 +1,23 @@
 // M08 "Before you drive" (05 §5 M08, S0-79, S0-81): a page in the first-run page's pattern, opened the
 // first time a member offers a ride. The headline, the small grey line, the two statements to tick, two
 // facts in grey with their icons, and Confirm at the bottom, disabled until both are ticked. No attested
-// state and no Withdraw (S0-81). A pure screen: what Confirm does is the caller's, and the back control is
-// the stack's.
+// state and no Withdraw (S0-81). The back control is over the headline (S0-79). A pure screen: what Confirm and
+// back do is the caller's.
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppIcon, AppText, AttestationItem } from '../../../ui';
+import { AppButton, AppIcon, AppIconButton, AppText, AttestationItem } from '../../../ui';
+import { OfflineNotice } from '../../connection';
 import { PageHeadline } from '../components/PageHeadline';
 
 export interface DriverAttestationScreenProps {
   /** Called only once both boxes are ticked. */
   onConfirm: () => void;
+  /** Leaves the page with nothing recorded; without it no back control is drawn. */
+  onBack?: () => void;
   /** True while Confirm's work runs: Confirm is busy and the boxes are locked. */
   submitting?: boolean;
 }
@@ -36,6 +39,7 @@ function Fact({ icon, text, testID }: { icon: AppIconName; text: string; testID:
 
 export function DriverAttestationScreen({
   onConfirm,
+  onBack,
   submitting = false,
 }: DriverAttestationScreenProps) {
   const theme = useAppTheme();
@@ -50,10 +54,21 @@ export function DriverAttestationScreen({
       style={{
         flex: 1,
         backgroundColor: theme.colors.surface,
-        paddingTop: top + theme.space['6'],
+        paddingTop: onBack === undefined ? top + theme.space['6'] : top,
         paddingBottom: bottom + theme.space['4'],
       }}
     >
+      {onBack === undefined ? null : (
+        <View style={{ paddingHorizontal: theme.space['1'], alignItems: 'flex-start' }}>
+          <AppIconButton
+            icon="back"
+            color="onSurface"
+            accessibilityLabel={t('common.back.a11y')}
+            onPress={onBack}
+            testID="driver-back"
+          />
+        </View>
+      )}
       <ScrollView
         testID="driver-attestation-content"
         contentContainerStyle={{ gap: theme.space['3'] }}
@@ -68,8 +83,9 @@ export function DriverAttestationScreen({
             {t('profile.driver.intro')}
           </AppText>
         </View>
+        <OfflineNotice loaded={false} />
         {/* The padding holds the rows' hitSlop: Android gives a view no touch outside its parent. */}
-        <View style={{ paddingVertical: theme.space['2'] }}>
+        <View style={{ paddingVertical: theme.space['2'], gap: theme.space['3'] }}>
           <AttestationItem
             dense
             label={t('profile.driver.licence')}

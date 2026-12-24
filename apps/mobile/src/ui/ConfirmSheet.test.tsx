@@ -22,6 +22,7 @@ import {
   View,
   type AccessibilityRole,
   type ViewProps,
+  Keyboard,
 } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../test/render';
 import { expectTouchTarget } from '../test/touch-target';
@@ -274,6 +275,15 @@ describe('ConfirmSheet (07 §5.10, S0-67)', () => {
     expect(screen.queryByRole('header', { name: TITLE })).toBeNull();
   });
 
+  it('reports nothing when the library says it closed after the sheet was unmounted', async () => {
+    const p = props();
+    const view = await renderWithI18n(<ConfirmSheet {...p} />);
+    const late = sheetProps().onDismiss;
+    await view.unmount();
+    await act(() => late?.());
+    expect(p.onCancel).not.toHaveBeenCalled();
+  });
+
   it('moves focus to its title once the sheet is open', async () => {
     const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent');
     await renderWithI18n(<ConfirmSheet {...props()} />);
@@ -412,3 +422,15 @@ function spokenOnAndroid(): string[] {
   visit(screen.toJSON());
   return spoken;
 }
+
+describe('ConfirmSheet over the keyboard (B06)', () => {
+  it('puts the keyboard away before it opens, so it is not drawn under it', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    mockSheet.present.mockClear();
+    await renderWithI18n(<ConfirmSheet {...props()} />);
+    expect(dismiss.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSheet.present.mock.invocationCallOrder[0] ?? 0,
+    );
+    dismiss.mockRestore();
+  });
+});

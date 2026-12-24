@@ -209,6 +209,10 @@ as $$
         'updated_at', pp.updated_at)
       from public.profiles as p join public.profile_private as pp on pp.user_id = p.id
       where p.id = p_uid),
+    -- 02 S0-124b: the member's own home point, or null.
+    'home_point', (select jsonb_build_object('lat', extensions.st_y(h.location::extensions.geometry),
+        'lng', extensions.st_x(h.location::extensions.geometry))
+      from private.home_points as h where h.user_id = p_uid),
     -- Staff roles the member holds (user_roles.role, granted_at); who granted them and why stay with the admins.
     'staff_roles', (
       select coalesce(jsonb_agg(jsonb_build_object('role', r.role, 'granted_at', r.granted_at)
