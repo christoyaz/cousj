@@ -64,6 +64,11 @@ export function prospectTrip(tripId: string): Prospect | null {
   return shown.get(tripId.toLowerCase()) ?? null;
 }
 
+/** Drops one row: a trip the member holds a seat on, or one the server refused, is not offered again. */
+export function forgetProspect(tripId: string): void {
+  shown.delete(tripId.toLowerCase());
+}
+
 /** The direction the member chose on M22 (the swap button), for the next time M22 opens in this session. */
 export function rememberDirection(chosen: SearchTripsQuery['direction']): void {
   forgetOnAccountChange();

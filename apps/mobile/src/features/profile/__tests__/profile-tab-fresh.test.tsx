@@ -79,8 +79,14 @@ describe('second check of 24 Dec: M15', () => {
     // The first ride completes: the server now says verified.
     mockRpc.mockResolvedValue(answer(true));
     const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 6 * 60_000);
-    await act(() => router.push('/settings'));
-    await act(() => router.back());
+    await act(async () => {
+      router.push('/settings');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      router.back();
+      await Promise.resolve();
+    });
     await act(async () => Promise.resolve());
     clock.mockRestore();
     expect(screen.queryByLabelText('Jad Tannous, Verified')).not.toBeNull();
@@ -114,7 +120,10 @@ describe('second check of 24 Dec: M15', () => {
     const app = await open();
     await fireEvent.press(await screen.findByRole('button', { name: 'Edit profile' }));
     expect(app.getPathname()).toBe('/profile/edit');
-    await act(() => router.back());
+    await act(async () => {
+      router.back();
+      await Promise.resolve();
+    });
     expect(app.getPathname()).toBe('/x');
   });
 
@@ -128,7 +137,10 @@ describe('second check of 24 Dec: M15', () => {
       await Promise.resolve();
     });
     expect(app.getPathname()).toBe('/profile/edit');
-    await act(() => router.back());
+    await act(async () => {
+      router.back();
+      await Promise.resolve();
+    });
     expect(app.getPathname()).toBe('/x');
   });
 });

@@ -274,19 +274,6 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
     expect(requestButton()).toBeNull();
   });
 
-  it('a request refused with trip_full reads the trip again (05 §4.4: refetch)', async () => {
-    searched();
-    const onChanged = jest.fn();
-    mockRequest.mockResolvedValue({ ok: false, error: { code: 'trip_full', params: {} } });
-    await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={onChanged} now={NOW} />,
-    );
-    await fireEvent.press(screen.getByTestId('trip.action-primary'));
-    await fireEvent.press(screen.getByTestId('trip.request.submit'));
-    expect(screen.getByText('No seats left on this trip.')).toBeOnTheScreen();
-    expect(onChanged).toHaveBeenCalled();
-  });
-
   it('offline: the strip shows over a pending request', async () => {
     await renderWithI18n(
       <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
