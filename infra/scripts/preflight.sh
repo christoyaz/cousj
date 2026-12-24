@@ -106,7 +106,7 @@ signin_rules() {
     [[ "$(env_get KEYCLOAK_ENABLED)" != true ]] || refuse 'production must not enable Keycloak'
   fi
   rule=issuer-url
-  if on idp-dev; then
+  if on idp-dev || has "$providers" keycloak; then
     [[ "$(env_get KEYCLOAK_ISSUER_URL)" == "https://idp.$domain/realms/usj-dev" ]] ||
       refuse 'KEYCLOAK_ISSUER_URL must be https://idp.<PUBLIC_BASE_DOMAIN>/realms/usj-dev'
   fi
