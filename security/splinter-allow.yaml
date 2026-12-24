@@ -340,3 +340,18 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_deletion_blockers_
     reason: by design (03 §4.10), the member reads what stands in the way of their own deletion; it reads only auth.uid()'s trips, seats and disputes, returns ids and an action word (no name, no text) and refuses an account being deleted, proved by supabase/tests/database/80-account-deletion-request.test.sql (B43)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_pause_trip_series_p_series_id uuid, p_until date, p_cancel_materialised boolean, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
+    reason: by design (03 §1.1, §4.2), the driver pauses their own weekly series since it has no client write; the caller is auth.uid() and another member's series is not_found, proved by supabase/tests/database/80-series-manage.test.sql (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_resume_trip_series_p_series_id uuid, p_client_request_id uuid
+    reason: by design (03 §1.1, §4.2), the driver resumes their own weekly series; the caller is auth.uid(), must still be allowed to drive and another member's series is not_found, proved by the same pgTAP file (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_end_trip_series_p_series_id uuid, p_cancel_materialised boolean, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
+    reason: by design (03 §1.1, §4.2), the driver ends their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by the same pgTAP file (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_impact_summary_
+    reason: by design (02 §7.1; 05 M15b), an active member reads its own impact figures; SECURITY DEFINER so that a block does not hide the member's own past seat, it filters on auth.uid(), returns sums only and nothing while features.pricing is off, proved by supabase/tests/database/83-impact-mine.test.sql and the generated matrix (B72)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_set_commute_counterfactual_p_answer text
+    reason: by design (04 §8.1; 02 DM-1), profile_private has no client write, so an active member stores its own commute answer here; it takes one listed value, updates auth.uid()'s row only and refuses while features.pricing is off, proved by the same pgTAP file (B72)

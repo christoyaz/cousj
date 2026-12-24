@@ -53,6 +53,9 @@ export type MfaStart =
 /** A TOTP code's outcome: accepted, refused by GoTrue (wrong or stale), or any other fault. */
 export type MfaVerify = 'verified' | 'rejected' | 'failed';
 
+/** Why the last session ended (06 §4.4): the codes the sign-in page reads in `?reason=`. */
+export type EndReason = 'idle' | 'expired' | 'signed_out' | 'denied';
+
 export interface AuthContextValue {
   /** Starts the sign-in; the browser leaves for the IdP. False when it could not start. */
   signIn: (provider: SignInProvider) => Promise<boolean>;
@@ -67,8 +70,13 @@ export interface AuthContextValue {
   beginMfa: () => Promise<MfaStart>;
   /** Challenges the factor and verifies the code; the answer's session is not read. */
   verifyMfa: (factorId: string, code: string) => Promise<MfaVerify>;
-  /** This tab's sign-out: the session, the verifiers, the query cache and who they were. */
-  endLocal: () => Promise<void>;
+  /**
+   * This tab's sign-out: the session, the verifiers, the query cache and who they were. The reason (when given) is
+   * held until the next sign-in starts, so the route guard's redirect to /login carries it whichever redirect wins.
+   */
+  endLocal: (reason?: EndReason) => Promise<void>;
+  /** Why the last session ended, until the next sign-in starts. */
+  endReason: EndReason | null;
   /** The staff member's whoami, once known and not refused. */
   staff: StaffWhoami | null;
   /** When the staff session started on the server (06 §4.4's absolute lifetime). */
@@ -107,6 +115,7 @@ export function AuthProvider({
   const queryClient = useQueryClient();
   const [staff, setStaff] = useState<StaffWhoami | null>(null);
   const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [endReason, setEndReason] = useState<EndReason | null>(null);
   // Bumped by every sign-out and every new staff call: a staff call that finishes after that is stale and
   // keeps nothing, so a late answer never brings back a member who has signed out.
   const generation = useRef(0);
@@ -116,6 +125,8 @@ export function AuthProvider({
     const { data } = client.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         generation.current += 1;
+        // Another tab, or a refresh that failed: the cache holds the member's data too.
+        queryClient.clear();
         setStaff(null);
         setStartedAt(null);
       }
@@ -123,7 +134,7 @@ export function AuthProvider({
     return () => {
       data.subscription.unsubscribe();
     };
-  }, [client]);
+  }, [client, queryClient]);
 
   const signIn = useCallback(
     async (provider: SignInProvider) => {
@@ -165,6 +176,7 @@ export function AuthProvider({
     const stale = () => mine !== generation.current;
     setStaff(null);
     setStartedAt(null);
+    setEndReason(null);
     try {
       const who = await within((signal) => adminWhoami(client, signal));
       if (stale() || who.error !== null) return 'failed';
@@ -239,34 +251,39 @@ export function AuthProvider({
   // call that never answers), and it would refresh that session once the network is back. So the stored session
   // is removed here as well, after the request had its turn (it needs the token to revoke) but never later than
   // the staff calls' limit.
-  const endLocal = useCallback(async () => {
-    generation.current += 1;
-    const forget = () => {
+  const endLocal = useCallback(
+    async (reason?: EndReason) => {
+      generation.current += 1;
+      // Held for the route guard, which sees "no session" in the same render as the timers that ended it.
+      setEndReason(reason ?? null);
+      const forget = () => {
+        storage.clearVerifiers();
+        storage.removeItem(AUTH_STORAGE_KEY);
+        queryClient.clear();
+        setStaff(null);
+        setStartedAt(null);
+      };
       storage.clearVerifiers();
-      storage.removeItem(AUTH_STORAGE_KEY);
       queryClient.clear();
       setStaff(null);
       setStartedAt(null);
-    };
-    storage.clearVerifiers();
-    queryClient.clear();
-    setStaff(null);
-    setStartedAt(null);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([
-        client.auth.signOut({ scope: 'local' }),
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, STAFF_CALL_TIMEOUT_MS);
-        }),
-      ]);
-    } catch {
-      // The tab has forgotten the session whatever the server said.
-    } finally {
-      clearTimeout(timer);
-      forget();
-    }
-  }, [client, storage, queryClient]);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          client.auth.signOut({ scope: 'local' }),
+          new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, STAFF_CALL_TIMEOUT_MS);
+          }),
+        ]);
+      } catch {
+        // The tab has forgotten the session whatever the server said.
+      } finally {
+        clearTimeout(timer);
+        forget();
+      }
+    },
+    [client, storage, queryClient],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -276,10 +293,21 @@ export function AuthProvider({
       beginMfa,
       verifyMfa,
       endLocal,
+      endReason,
       staff,
       startedAt,
     }),
-    [signIn, completeSignIn, startStaffSession, beginMfa, verifyMfa, endLocal, staff, startedAt],
+    [
+      signIn,
+      completeSignIn,
+      startStaffSession,
+      beginMfa,
+      verifyMfa,
+      endLocal,
+      endReason,
+      staff,
+      startedAt,
+    ],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

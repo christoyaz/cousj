@@ -48,7 +48,7 @@ export function SessionTimers() {
       if (leaving) return;
       leaving = true;
       // The tab forgets the session at once (endLocal's first step); the server's answer is not waited for.
-      endLocal().catch(() => undefined);
+      endLocal(reason).catch(() => undefined);
       void navigate(`/login?reason=${reason}`, { replace: true });
     }
 
