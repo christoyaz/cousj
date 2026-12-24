@@ -980,6 +980,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Reads** `get_trip(…).last_change` → `{ change_id, fields[{ name, old, new }], new_pickup_eta_at }`. **Writes** `acknowledge_trip_change(booking_id, change_id)` ("Keep my seat") or opens M31 with free terms.
 - **Shows** "Karim Haddad changed Monday's trip" with old → new for each field, the new pickup ETA; **Keep my seat** / **Cancel for free**.
 - *As built Wed 23 Dec 2026 (B36):* the sheet reads `get_last_trip_change(booking_id)` (not `get_trip.last_change`). For a passenger it merges every change since the one they last kept, per field, first old value to last new value, dropping a field that ended where it began (an empty list is valid: the sheet says "other details"); a pin's distance is the sum of its moves; `change_id`, `edit_seq` and `created_at` are the last change's, and Keep my seat acknowledges that `edit_seq`. The driver reads the last change alone (proved by 79-merged-trip-changes).
+- *As built Thu 24 Dec 2026 (B36):* when no field is left because the driver changed the trip and changed it back, the sheet says "The driver changed the trip, then changed it back." instead, with the current pickup on a trip to the campus.
 
 #### M33 · Repeating trip (driver) · Core
 - **Retired (S0-111, Thu 15 Oct 2026)** no page: a weekly trip is edited or stopped through Edit trip and Cancel trip with their scope choice (M30, M31); holidays are skipped on their own.
@@ -1452,7 +1453,7 @@ AppState.addEventListener('change', s =>
 | `['campuses']` | `select` on `campuses` where `active`, ordered by `sort` (02 §6.2.1, readable by every member) | 1 h [I] | boot, foreground after 1 h |
 | `['counts']` | `get_unread_counts` | 15 s | `notification.created`, read marks, message events |
 | `['search', params]` (params include `campus_id` and `direction`) | `search_trips` | 60 s | manual refresh only (results are a snapshot) |
-| `['trip', id, prospectPointHash?]` | `get_trip` | 15 s (trip day: 0) | `trip:<id>` events, own writes on that trip |
+| `['trip', id, prospectPointHash?]` | `get_trip` | 15 s (trip day: 0) | `trip:<id>` events, own writes on that trip, any `notification.created` on `user:<uid>`, the return to the front (*as built Thu 24 Dec 2026, B36: a new or withdrawn request reaches the driver's `user:` topic alone, so the driver's waiting count read only on focus; one read per signal*) |
 | `['myTrips', range, role]` | `list_my_trips` | 30 s | booking/trip notification types, own writes |
 | `['series', id]`, `['bookingSeries', id]` | | 60 s | series writes |
 | `['requests', box]`, `['request', id]` | | 15 s | `request.*`, `invite.*` notifications |
@@ -1460,7 +1461,7 @@ AppState.addEventListener('change', s =>
 | `['conversations']` | | 30 s | `message.new` notifications |
 | `['messages', conversationId]` (infinite) | | ∞ while subscribed (Realtime appends), 0 otherwise | Realtime, reconnect gap-fill |
 | `['notifications']` (infinite) | | 30 s | `notification.created` |
-| `['wrapUp', tripId]` | | 15 s | arrival/no-show/contest notifications |
+| `['wrapUp', tripId]` | | 15 s | arrival/no-show/contest notifications (*as built Thu 24 Dec 2026, B36: any `notification.created` re-reads the open result*) |
 | X6 `['wallet', …]` | | 10 s | `wallet.*` notifications |
 | `['privacy', …]` | | 0 | own writes |
 

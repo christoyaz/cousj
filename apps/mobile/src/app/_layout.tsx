@@ -17,6 +17,7 @@ import { removeExportCopy } from '../lib/export-file';
 import { appI18n } from '../lib/i18n';
 import { AppThemeProvider } from '../theme/AppThemeProvider';
 import { SheetHost } from '../ui';
+import { WaitingSends } from '../features/chat';
 import { RibbonFrame } from '../ui/RibbonFrame';
 
 export default function RootLayout() {
@@ -32,6 +33,7 @@ export default function RootLayout() {
           <RibbonFrame appEnv={build.appEnv}>
             <BootProvider>
               <BootRedirect />
+              <WaitingSends />
               <BootCover>
                 <SheetHost>
                   <Stack screenOptions={{ headerShown: false }} />
