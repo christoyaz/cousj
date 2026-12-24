@@ -17,6 +17,10 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   from OpenStreetMap ways 1222228730, 286252334, 1222228733, 655199183 and 1444813408 (the ways are
   listed in that migration). © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright.
   This data is under the Open Database License 1.0, not the Apache License, Version 2.0.
+- Reference places (B23): the 30 places of `supabase/seed/demo-places.json` are the points of the OpenStreetMap
+  place nodes of the same names, read from OpenFreeMap's vector tiles (fetched 24 Dec 2026), rounded to four
+  decimals. © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. This data is under
+  the Open Database License 1.0, not the Apache License, Version 2.0.
 - Map style (B14a): `apps/mobile/assets/map/cousj-light.json`, built by `tools/map-style/` from its pinned
   copy `tools/map-style/liberty.upstream.json`, is adapted from OpenFreeMap's Liberty style
   (hyperknot/openfreemap-styles, MIT, Copyright (c) 2023 Zsolt Ero), a fork of OSM Liberty (maputnik/osm-liberty), itself a fork of the

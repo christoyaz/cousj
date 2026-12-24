@@ -128,6 +128,14 @@ export function ConversationRoute() {
   const [sheet, setSheet] = useState<Sheet>('closed');
   const [filed, setFiled] = useState<Filed | null>(null);
   const report = useReportMember();
+  // The member blocked from here. Kept apart from `filed`, which a later report overwrites.
+  const [blocked, setBlocked] = useState(false);
+  // The block hides this thread from both (05 P8): leave it once the confirmation has gone, and only while it
+  // is the page on top, so that a page opened from the header stays.
+  const leave = blocked && filed === null && focused;
+  useEffect(() => {
+    if (leave) router.dismissTo('/chats');
+  }, [leave, router]);
 
   const onBack = () => {
     if (router.canGoBack()) router.back();
@@ -152,6 +160,7 @@ export function ConversationRoute() {
       if (outcome === null || outcome === 'failed') return;
       setSheet('closed');
       setFiled(outcome);
+      if (outcome === 'sent_blocked') setBlocked(true);
     };
     const filedText: Record<Filed, string> = {
       sent: t('report.sent'),

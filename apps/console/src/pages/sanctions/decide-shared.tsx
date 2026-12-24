@@ -9,11 +9,14 @@ export const CALL_LIMIT_MS = 20_000;
 
 export class CallFailed extends Error {}
 
-/** After a refusal that says the account moved on, or no answer at all: the call may have been recorded. */
+/** After a refusal that says things moved on, or no answer at all: the call may have been recorded. */
 function mayHaveChanged(error: unknown): boolean {
   if (!(error instanceof CallFailed)) return true;
   // edge_blocked: a gateway answered in the server's place, so the call may still have gone through.
-  return ['invalid_state', 'network', 'timeout', 'unknown', 'edge_blocked'].includes(error.message);
+  // forbidden: a colleague escalated the report, or the member became staff, since the page was read.
+  return ['invalid_state', 'forbidden', 'network', 'timeout', 'unknown', 'edge_blocked'].includes(
+    error.message,
+  );
 }
 
 /**
