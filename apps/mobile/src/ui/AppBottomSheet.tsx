@@ -27,6 +27,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
+import { useTopOffset } from './RibbonFrame';
 import { hiddenFromAccessibility } from './state';
 
 export type SheetIndex = 0 | 1 | 2;
@@ -57,7 +58,7 @@ const FIRST_BAR = 104;
 const FIRST_PEEK = 56;
 
 export interface SnapInput {
-  /** The window's height. */
+  /** The window's height, less the ribbon's head. */
   screen: number;
   /** The status bar's height (the safe area's top inset). */
   insetTop: number;
@@ -121,7 +122,8 @@ export function AppBottomSheet({
 }: AppBottomSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { height: screen } = useWindowDimensions();
+  const { height: window } = useWindowDimensions();
+  const screen = window - useTopOffset(); // the ribbon's head is above the sheet's page
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
   const [index, setIndex] = useState<SheetIndex>(initialIndex);
@@ -155,7 +157,7 @@ export function AppBottomSheet({
           : t('sheet.height.full.a11y', named),
     );
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The height to come back to while the iOS keyboard is up (B06); null while it is down.
+  // The height to come back to while the keyboard is up (B06); null while it is down.
   const held = useRef<SheetIndex | null>(null);
   const settle = (next: SheetIndex) => setIndex(next);
   // Where the sheet starts to go. After a swipe with the keyboard up this comes before the keyboard's hide, and
@@ -171,13 +173,13 @@ export function AppBottomSheet({
   useEffect(() => {
     now.current = index;
   }, [index]);
-  // The library's own "restore" lands on full here, so the sheet goes back itself. Android resizes the window.
+  // The library's own "restore" lands on full here, so the sheet goes back itself.
   useEffect(() => {
-    if (Platform.OS !== 'ios') return undefined;
-    const shown = Keyboard.addListener('keyboardWillShow', () => {
+    const ios = Platform.OS === 'ios'; // Android has no "will" events
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => {
       held.current ??= now.current;
     });
-    const hidden = Keyboard.addListener('keyboardWillHide', () => {
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => {
       const back = held.current;
       held.current = null;
       if (back !== null) snapTo(back);

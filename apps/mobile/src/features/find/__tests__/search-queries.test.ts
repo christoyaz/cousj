@@ -123,6 +123,8 @@ describe('useSearchTrips', () => {
     await answer(call, ok([row(cst)]));
     const query = result.current.query as Extract<SearchTripsState, { status: 'ready' }>;
     expect(query.status).toBe('ready');
+    // The RPC alone ranks by estimated detours.
+    expect(query.estimated).toBe(true);
     expect(query.trips.map((t) => t.tripId)).toEqual([tripId]);
     expect(calls).toHaveLength(1);
   });
@@ -130,7 +132,7 @@ describe('useSearchTrips', () => {
   it('reads no result as ready with an empty list', async () => {
     const { result } = await renderHook(() => useSearchTrips(search));
     await answer(await nextCall(1), ok([]));
-    expect(result.current.query).toEqual({ status: 'ready', trips: [] });
+    expect(result.current.query).toEqual({ status: 'ready', trips: [], estimated: true });
   });
 
   it('does not read again when the screen renders the same search as a new object', async () => {
@@ -158,7 +160,7 @@ describe('useSearchTrips', () => {
     await answer(first, ok([row(cst)]));
     expect(result.current.query).toEqual({ status: 'loading' });
     await answer(second, ok([]));
-    expect(result.current.query).toEqual({ status: 'ready', trips: [] });
+    expect(result.current.query).toEqual({ status: 'ready', trips: [], estimated: true });
   });
 
   it('never shows an answered search under the next one: it is loading', async () => {
@@ -200,9 +202,9 @@ describe('useSearchTrips', () => {
     const first = await nextCall(1);
     await rerender({ s: { ...search, campusId: csm } });
     await answer(await nextCall(2), ok([]));
-    expect(result.current.query).toEqual({ status: 'ready', trips: [] });
+    expect(result.current.query).toEqual({ status: 'ready', trips: [], estimated: true });
     await answer(first, RATE_LIMITED);
-    expect(result.current.query).toEqual({ status: 'ready', trips: [] });
+    expect(result.current.query).toEqual({ status: 'ready', trips: [], estimated: true });
   });
 
   it("drops a retried read's first attempt that answers late", async () => {
