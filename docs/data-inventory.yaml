@@ -4540,8 +4540,8 @@ entries:
     source: system
     visible_to: [the rater, the ratee once revealed]
     legal_basis: membership
-    retention: while the accounts exist
-    retention_job: none (the links are unlinked by svc.delete_account)
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
     on_account_deletion: retain
     tag: P1
   - table: public.ratings
@@ -4551,8 +4551,8 @@ entries:
     source: system
     visible_to: [the rater, the ratee once revealed]
     legal_basis: membership
-    retention: while the accounts exist
-    retention_job: none (the links are unlinked by svc.delete_account)
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
     on_account_deletion: retain
     tag: P1
   - table: public.ratings
@@ -4562,8 +4562,8 @@ entries:
     source: system
     visible_to: [the rater, the ratee once revealed]
     legal_basis: membership
-    retention: while the accounts exist
-    retention_job: none (the links are unlinked by svc.delete_account)
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
     on_account_deletion: anonymise
     tag: P1
   - table: public.ratings

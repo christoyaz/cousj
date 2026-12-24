@@ -1401,6 +1401,7 @@ create policy ratings_select on public.ratings for select to authenticated using
   or (ratee_id = (select auth.uid()) and revealed_at is not null));
 ```
 - **Grants:** `select` on all columns.
+*As built Thu 24 Dec 2026 (B75; decisions log):* `booking_id` and `trip_id` are nullable; 12 months after the ride `job_pseudonymise_history` nulls them and `rater_id`, and the stars stay with the ratee.
 - **Retention:** while both accounts exist; a deleted rater's link is set null and the aggregate stays (section 08 §20.4). **Inventory:** trust · **M** (aggregate) · the rater; the ratee after reveal; ride cards (aggregate) · membership.
 
 ### 6.10 Live location and the trip-day timeline

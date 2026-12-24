@@ -6,8 +6,9 @@ create type public.rating_tag as enum ('punctual', 'safe_driving', 'friendly', '
 
 create table public.ratings (
   id uuid primary key default gen_random_uuid(),
-  booking_id uuid not null references public.bookings (id) on delete restrict,
-  trip_id uuid not null references public.trips (id) on delete restrict,
+  -- Null once the ride is over 12 months old, with the rater (08 §20.7; private.job_pseudonymise_history).
+  booking_id uuid references public.bookings (id) on delete restrict,
+  trip_id uuid references public.trips (id) on delete restrict,
   rater_id uuid references public.profiles (id) on delete set null,
   ratee_id uuid references public.profiles (id) on delete set null,
   ratee_role public.trip_role not null,
@@ -70,7 +71,7 @@ begin
   if p_stars is null or p_stars not between 1 and 5 then
     perform private.invalid_input('stars', 'between_1_and_5');
   end if;
-  if cardinality(v_tags) > 4
+  if coalesce(array_ndims(v_tags), 1) > 1 or cardinality(v_tags) > 4
     or exists (select 1 from unnest(v_tags) as t
       where t is null or t <> all (array['punctual', 'safe_driving', 'friendly', 'clean_car']))
     or cardinality(v_tags) <> (select count(distinct t) from unnest(v_tags) as t) then
@@ -138,6 +139,8 @@ end;
 $$;
 revoke all on function public.submit_rating(uuid, smallint, text[], uuid) from public, anon, authenticated, service_role;
 grant execute on function public.submit_rating(uuid, smallint, text[], uuid) to authenticated;
+comment on function public.submit_rating(uuid, smallint, text[], uuid) is
+  '03 §4.8: rate the other side of a completed seat once; hidden until both have rated (features.ratings).';
 
 -- 05 M48 and M11: the caller's completed rides still open to rate, the soonest to close first.
 create function public.list_pending_ratings() returns jsonb
@@ -174,6 +177,8 @@ end;
 $$;
 revoke all on function public.list_pending_ratings() from public, anon, authenticated, service_role;
 grant execute on function public.list_pending_ratings() to authenticated;
+comment on function public.list_pending_ratings() is
+  '05 M48: the caller''s completed seats still open to rate (features.ratings).';
 
 -- PT-PRIV-01: the export gains the member's ratings. The function is main's (630000) with that one section added.
 create or replace function private.export_data(p_uid uuid) returns jsonb
@@ -487,3 +492,51 @@ as $$
       where a.actor_kind in ('moderator', 'admin'))
   )
 $$;
+
+-- 08 §20.7: the 12-month job (600000's body, with the ratings added).
+create or replace function private.job_pseudonymise_history(p_now timestamptz default now()) returns integer
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_cutoff timestamptz := ((p_now at time zone 'Asia/Beirut') - interval '12 months') at time zone 'Asia/Beirut';
+  v_due uuid[];
+begin
+  select coalesce(array_agg(d.id), '{}') into v_due from (
+    select t.id from public.trips as t
+    where t.status in ('completed', 'cancelled', 'lapsed')
+      and coalesce(t.completed_at, t.arrived_at, t.cancelled_at, t.window_end_at) <= v_cutoff
+      -- something is left to take off, so a second run finds nothing
+      and (t.driver_id is not null or t.series_id is not null
+        or exists (select 1 from public.trip_stops as s where s.trip_id = t.id)
+        or exists (select 1 from public.ratings as g where g.trip_id = t.id)
+        or exists (select 1 from public.bookings as b
+                   where b.trip_id = t.id and (b.passenger_id is not null or b.driver_id is not null))
+        or exists (select 1 from public.ride_requests as q
+                   where q.trip_id = t.id and (q.passenger_id is not null or q.driver_id is not null)))
+      and not exists (select 1 from public.bookings as b
+        where b.trip_id = t.id and b.status not in ('completed', 'no_show', 'driver_no_show',
+          'cancelled_by_passenger', 'cancelled_by_driver', 'cancelled_by_system'))
+      and not exists (select 1 from public.ride_requests as q where q.trip_id = t.id and q.status = 'pending')
+      and not exists (select 1 from public.disputes as d where d.trip_id = t.id)
+      and not exists (select 1 from public.reports as r
+        where r.trip_id = t.id or r.booking_id in (select b.id from public.bookings as b where b.trip_id = t.id))
+    order by t.id
+    for update of t skip locked
+  ) as d;
+
+  update public.ride_requests as q set passenger_id = null, driver_id = null where q.trip_id = any (v_due);
+  update public.bookings as b set passenger_id = null, driver_id = null where b.trip_id = any (v_due);
+  delete from public.trip_stops as s where s.trip_id = any (v_due);
+  -- trip_changes is append-only except for the retention job (private.forbid_update_delete).
+  perform set_config('cousj.retention_job', 'on', true);
+  delete from public.trip_changes as c where c.trip_id = any (v_due);
+  perform set_config('cousj.retention_job', '', true);
+  update public.trips as t set driver_id = null, series_id = null where t.id = any (v_due);
+  -- B75: a rating loses its ride and its rater, so it no longer says who rode with whom; the ratee keeps the stars.
+  update public.ratings as g set booking_id = null, trip_id = null, rater_id = null where g.trip_id = any (v_due);
+  delete from public.trip_series_exceptions as e
+  where e.local_date <= (v_cutoff at time zone 'Asia/Beirut')::date;
+  return cardinality(v_due);
+end;
+$$;
+revoke all on function private.job_pseudonymise_history(timestamptz) from public, anon, authenticated, service_role;

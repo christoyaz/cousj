@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(36);
+select plan(40);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -136,6 +136,10 @@ select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'given' -> 0
 select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'received', '{"count": 1, "average": 2.00}'::jsonb,
   'and of what was received only the total');
 
+select matches(pg_temp.run_as('U-ACC', $q$select public.submit_rating('a3300000-0000-4000-8000-000000000001',
+  5::smallint, '{{punctual,friendly}}'::text[], gen_random_uuid())$q$), '^PT400:invalid_input:.*tags',
+  'a nested tag list is refused');
+
 -- A contested ride that was completed can still be rated; a no-show cannot (T-RAT-2).
 delete from public.ratings;
 set local session_replication_role = replica;
@@ -146,6 +150,27 @@ set local session_replication_role = replica;
 update public.bookings set status = 'no_show', status_before_dispute = null where id = pg_temp.b(1);
 set local session_replication_role = origin;
 select matches(pg_temp.run_as('U-DRV', pg_temp.rate_sql(1, 4)), '^PT409:invalid_state', 'T-RAT-2: a no-show');
+
+-- 08 §20.7: after 12 months a rating no longer says which ride or who gave it; the ratee's total stays.
+delete from public.ratings;
+update public.profile_private set rating_avg = 2, rating_count = 1 where user_id = pg_temp.uid('U-DRV');
+set local session_replication_role = replica;
+insert into public.ratings (booking_id, trip_id, rater_id, ratee_id, ratee_role, stars, window_closes_at, revealed_at)
+select pg_temp.b(1), 'a2800000-0000-4000-8000-000000000001', pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'), 'driver', 2,
+  now() - interval '12 months', now() - interval '13 months';
+update public.bookings set status = 'completed', completed_at = now() - interval '13 months'
+where id = pg_temp.b(1);
+update public.trips set status = 'completed', completed_at = now() - interval '13 months',
+  arrived_at = now() - interval '13 months' where id = 'a2800000-0000-4000-8000-000000000001';
+delete from public.disputes where trip_id = 'a2800000-0000-4000-8000-000000000001';
+delete from public.reports;
+delete from public.ride_requests where status = 'pending' and trip_id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+select is(private.job_pseudonymise_history(now()), 1, 'the old trip is pseudonymised');
+select is((select count(*)::int from public.ratings where booking_id is not null or trip_id is not null
+  or rater_id is not null), 0, 'no rating keeps its ride or its rater');
+select is(pg_temp.agg('U-DRV') || ' ' || (select count(*) from public.ratings where ratee_id = pg_temp.uid('U-DRV')),
+  '1:2.00 1', 'the total and the row behind it stay');
 
 select * from finish();
 rollback;

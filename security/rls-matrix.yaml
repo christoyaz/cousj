@@ -93,6 +93,8 @@ tables:
       another_member: []
     columns:
       badge_source: { select: [] } # never granted (S0-19)
+      rating_avg: { select: [] } # B75: others read it through a summary from ratings.min_for_average (02 §6.9.1, B76)
+      rating_count: { select: [] } # B75
   private.identity_links: # B09, 02 §6.1.3
     rls: required
     policies: none

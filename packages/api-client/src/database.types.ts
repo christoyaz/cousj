@@ -1285,7 +1285,7 @@ export type Database = {
       };
       ratings: {
         Row: {
-          booking_id: string;
+          booking_id: string | null;
           created_at: string;
           id: string;
           ratee_id: string | null;
@@ -1294,12 +1294,12 @@ export type Database = {
           revealed_at: string | null;
           stars: number;
           tags: Database['public']['Enums']['rating_tag'][];
-          trip_id: string;
+          trip_id: string | null;
           window_closes_at: string;
         };
         ComputedFields: never;
         Insert: {
-          booking_id: string;
+          booking_id?: string | null;
           created_at?: string;
           id?: string;
           ratee_id?: string | null;
@@ -1308,11 +1308,11 @@ export type Database = {
           revealed_at?: string | null;
           stars: number;
           tags?: Database['public']['Enums']['rating_tag'][];
-          trip_id: string;
+          trip_id?: string | null;
           window_closes_at: string;
         };
         Update: {
-          booking_id?: string;
+          booking_id?: string | null;
           created_at?: string;
           id?: string;
           ratee_id?: string | null;
@@ -1321,7 +1321,7 @@ export type Database = {
           revealed_at?: string | null;
           stars?: number;
           tags?: Database['public']['Enums']['rating_tag'][];
-          trip_id?: string;
+          trip_id?: string | null;
           window_closes_at?: string;
         };
         Relationships: [
