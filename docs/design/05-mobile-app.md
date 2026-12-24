@@ -977,6 +977,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Reads** `get_trip(…).last_change` → `{ change_id, fields[{ name, old, new }], new_pickup_eta_at }`. **Writes** `acknowledge_trip_change(booking_id, change_id)` ("Keep my seat") or opens M31 with free terms.
 - **Shows** "Karim Haddad changed Monday's trip" with old → new for each field, the new pickup ETA; **Keep my seat** / **Cancel for free**.
 - *As built Wed 23 Dec 2026 (B36):* the sheet reads `get_last_trip_change(booking_id)` (not `get_trip.last_change`). For a passenger it merges every change since the one they last kept, per field, first old value to last new value, dropping a field that ended where it began (an empty list is valid: the sheet says "other details"); a pin's distance is the sum of its moves; `change_id`, `edit_seq` and `created_at` are the last change's, and Keep my seat acknowledges that `edit_seq`. The driver reads the last change alone (proved by 79-merged-trip-changes).
+- *As built Thu 24 Dec 2026 (B36):* when no field is left because the driver changed the trip and changed it back, the sheet says "The driver changed the trip, then changed it back." instead, with the current pickup on a trip to the campus.
 
 #### M33 · Repeating trip (driver) · Core
 - **Retired (S0-111, Thu 15 Oct 2026)** no page: a weekly trip is edited or stopped through Edit trip and Cancel trip with their scope choice (M30, M31); holidays are skipped on their own.
