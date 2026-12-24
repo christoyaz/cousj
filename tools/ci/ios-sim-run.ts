@@ -457,18 +457,24 @@ async function runDevice(
     const recording = options.record ? deps.record(udid, files.video) : undefined;
     try {
       const flows = deps.flows ?? join(repoRoot, 'e2e/maestro');
+      // The staging runs' screenshots: Maestro 2.11 writes them in its debug folder, one per flow here.
+      const debug = (args: string[], name: string): string[] =>
+        options.variant === undefined
+          ? args
+          : [
+              ...args,
+              '--debug-output',
+              `${options.out}/debug/${slug(plan.label)}-${name}`,
+              '--flatten-debug-output',
+            ];
       const calls =
         plan.steps === undefined
-          ? [maestroArgs(udid, options.suite, files.junit, sha, flows)]
-          : plan.steps.map((step, index) =>
-              stepArgs(
-                udid,
-                flows,
-                step,
-                files.junit.replace(/\.xml$/, `-${String(index + 1)}-${slug(step.flow)}.xml`),
-                sha,
-              ),
-            );
+          ? [debug(maestroArgs(udid, options.suite, files.junit, sha, flows), 'suite')]
+          : plan.steps.map((step, index) => {
+              const name = `${String(index + 1)}-${slug(step.flow)}`;
+              const junit = files.junit.replace(/\.xml$/, `-${name}.xml`);
+              return debug(stepArgs(udid, flows, step, junit, sha), name);
+            });
       // Every flow runs, whatever the one before it did.
       const failed = calls.filter((args) => deps.run(deps.maestro ?? 'maestro', args).status !== 0);
       result.maestro = failed.length === 0 ? 'passed' : 'failed';
