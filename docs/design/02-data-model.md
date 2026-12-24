@@ -1294,7 +1294,7 @@ create policy reports_select on public.reports for select to authenticated using
 | `user_message` | text | yes | null | `is_clean_text(user_message, 300)`: what the member is told |
 | `client_request_id` | uuid | yes | null | idempotent console retries |
 | `created_at` | timestamptz | no | now() | |
-| `reason_code` | text | yes | null | the reason category shown to the member (05 M09, S0-82): `unsafe_driving`, `harassment`, `false_information`, `repeated_no_shows`, `other` (shown as "broke the community rules"); only on `suspend` and `ban`; picked by the moderator, never copied or pre-filled from a report; null on older rows, and the page then shows none |
+| `reason_code` | text | yes | null | the reason category shown to the member (05 M09, S0-82): `unsafe_driving`, `harassment`, `false_information`, `repeated_no_shows`, `other` (shown as "broke the community rules"); only on `suspend` and `ban`; picked by the moderator, never copied or pre-filled from a report; null on older rows, and the page then shows none; also in the member's data export (08 §20.10) |
 
 - **Keys/indexes:** `(target_user_id, created_at desc)`; `unique (moderator_id, client_request_id) where client_request_id is not null`.
 - **Status rule:** `profile_private.account_status` is the most severe **unlifted** action (ban > the suspension with the latest `ends_at` > active); `admin_apply_sanction` and `admin_lift_sanction` recompute it in the same transaction; a ban also writes `banned_subjects`, a lifted ban deletes it.
