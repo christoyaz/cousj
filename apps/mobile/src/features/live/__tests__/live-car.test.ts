@@ -79,9 +79,18 @@ describe('liveCarView', () => {
     });
   });
 
-  it('never says "last position" before any position arrived, however long the session is silent', () => {
+  // 04 §5.7: no message for 45 s is stale, also when none ever came (the coordinator's decision of 24 Dec 2026: the design wins)
+  it('reads stale after 45 s without a position, also when none ever arrived', () => {
     const state = withSession(INITIAL_LIVE_CAR, ACTIVE, T0);
-    expect(liveCarView(state, T0 + 600_000).line).toEqual({ kind: 'live' });
+    expect(liveCarView(state, T0 + 44_999).line).toEqual({ kind: 'live' });
+    expect(liveCarView(state, T0 + 45_000).line).toEqual({ kind: 'stale', elapsedMs: 45_000 });
+    expect(liveCarView(state, T0 + 600_000).line).toEqual({ kind: 'stale', elapsedMs: 600_000 });
+    expect(liveCarView(state, T0 + 600_000).marker).toBeNull();
+  });
+
+  it('counts the silence from the first position once one came, not from the session', () => {
+    const state = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0 + 100_000);
+    expect(liveCarView(state, T0 + 120_000).line).toEqual({ kind: 'live' });
   });
 
   // the thresholds are the design's own numbers (04 §5.7: 45 s; a roster change's restart takes up to 15 s), pinned here
@@ -104,7 +113,9 @@ describe('liveCarView', () => {
   it('a session that comes back after a roster change cancels the end, with a fresh car to come', () => {
     const live = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
     const back = withSession(withSession(live, NONE, T0 + 5000), ACTIVE, T0 + 8000);
-    expect(liveCarView(back, T0 + 60_000)).toEqual({ marker: null, line: { kind: 'live' } });
+    expect(liveCarView(back, T0 + 20_000)).toEqual({ marker: null, line: { kind: 'live' } });
+    // no position for 45 s after it came back reads stale, as for any session (04 §5.7)
+    expect(liveCarView(back, T0 + 60_000).line).toEqual({ kind: 'stale', elapsedMs: 52_000 });
     const moving = withPos(back, POS, T0 + 9000);
     expect(liveCarView(moving, T0 + 9500).marker).toEqual({ lat: 33.9, lng: 35.4, stale: false });
   });
@@ -208,6 +219,32 @@ describe('the time-limit end (05 M36: "Sharing ended (time limit)", read from th
   it('never reads "time limit" for a trip that has no session ever seen', () => {
     const none = withSession(INITIAL_LIVE_CAR, NONE, T0);
     expect(liveCarView(none, T0 + NOT_SHARED_AFTER_MS).line).toEqual({ kind: 'notShared' });
+  });
+});
+
+describe('the live arrival times (04 §5.6.1)', () => {
+  const eta = { stops: [{ seq: 1, s: 120 }], campus_s: 900, src: 'pace' as const };
+  const seen = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), { ...POS, eta }, T0);
+  const times = { stops: [{ seq: 1, at: T0 + 120_000 }], campusAt: T0 + 900_000 };
+
+  it('counts each time from when the position arrived, also while the car is still masked', () => {
+    expect(liveCarView(seen, T0 + 5000).eta).toEqual(times);
+    const masked = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), { ...STARTING, eta }, T0);
+    expect(liveCarView(masked, T0).eta).toEqual(times);
+  });
+
+  it('keeps the last times over a position without any, and over the gap of a restart', () => {
+    const empty = { ...POS, eta: { stops: [], src: 'model' as const } };
+    expect(liveCarView(withPos(seen, empty, T0 + 5000), T0 + 5000).eta).toEqual(times);
+    expect(liveCarView(withSession(seen, NONE, T0 + 5000), T0 + 6000).eta).toEqual(times);
+  });
+
+  it('has none before a position, and none once sharing ended', () => {
+    expect(liveCarView(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), T0).eta).toBeUndefined();
+    const gone = withSession(seen, NONE, T0 + 5000);
+    expect(liveCarView(gone, T0 + 3_600_000).eta).toBeUndefined();
+    const again = withSession(gone, ACTIVE, T0 + 3_600_000);
+    expect(liveCarView(again, T0 + 3_600_000).eta).toBeUndefined();
   });
 });
 

@@ -260,3 +260,12 @@ describe('ResultsRoute (M23 wired)', () => {
     ).toBeOnTheScreen();
   });
 });
+
+it('closes Post my request from its Close button', async () => {
+  startSearch(SEARCH);
+  mockQuery = { status: 'ready', trips: [FIRST] };
+  await renderWithI18n(<ResultsRoute />);
+  await fireEvent.press(screen.getByTestId('results.action-primary'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
+  expect(screen.queryByTestId('find.post.submit')).toBeNull();
+});

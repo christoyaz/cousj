@@ -19,8 +19,8 @@ export interface CampusDraft {
 export type DraftField = keyof CampusDraft;
 
 const CODE = /^[A-Z]{2,6}(-[A-Z]{2,4})?$/;
-const LATITUDE = [33.05, 34.7] as const;
-const LONGITUDE = [35.1, 36.63] as const;
+export const LATITUDE = [33.05, 34.7] as const;
+export const LONGITUDE = [35.1, 36.63] as const;
 const MAX_VERTICES = 200;
 const EARTH_RADIUS_M = 6_371_000;
 
@@ -59,7 +59,7 @@ const aliasesOf = (text: string): string[] =>
     .map((alias) => alias.trim())
     .filter((alias) => alias !== '');
 
-function degrees(text: string, [low, high]: readonly [number, number]): number | null {
+export function degrees(text: string, [low, high]: readonly [number, number]): number | null {
   const value = text.trim() === '' ? Number.NaN : Number(text);
   return value >= low && value <= high ? value : null;
 }
@@ -71,7 +71,7 @@ function pointOf(draft: CampusDraft): [number, number] | null {
 }
 
 /** The server keeps 5 decimals, so more of them is not a change. */
-const rounded = (value: number): number => Number(value.toFixed(5));
+export const rounded = (value: number): number => Number(value.toFixed(5));
 
 const isPosition = (value: unknown): boolean =>
   Array.isArray(value) && value.length >= 2 && value.every((part) => typeof part === 'number');

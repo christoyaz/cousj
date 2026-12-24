@@ -4,6 +4,7 @@
 import type { TripChange } from '@cousj/api-client';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import { TripChangeSheet, type TripChangeSheetProps } from '../screens/TripChangeSheet';
 
@@ -56,6 +57,10 @@ describe('TripChangeSheet (M32)', () => {
     expect(
       screen.getByRole('header', { name: "Karim Haddad changed Monday's trip" }),
     ).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: "Karim Haddad changed Monday's trip" })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
     expect(screen.getByLabelText('Departure, was 07:25, now 07:35')).toBeOnTheScreen();
     expect(screen.getByLabelText('At CST Mar Roukoz by, was 08:05, now 08:15')).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Pickup, now 07:47/)).toBeOnTheScreen();
@@ -147,5 +152,17 @@ describe('TripChangeSheet (M32)', () => {
     await renderWithI18n(<TripChangeSheet {...props({ error: 'Something went wrong.' })} />);
     expect(screen.getByTestId('trip.changes.refusal')).toBeOnTheScreen();
     expect(screen.getByText('Something went wrong.')).toBeOnTheScreen();
+  });
+});
+
+describe('offline (05 §4.1, S-OFF)', () => {
+  beforeEach(() => setConnection({ offline: true }));
+  afterEach(() => resetConnection());
+
+  it('greys keeping and cancelling a changed seat and says why', async () => {
+    await renderWithI18n(<TripChangeSheet {...props()} />);
+    expect(screen.getByRole('button', { name: 'Keep my seat' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel for free' })).toBeDisabled();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
   });
 });

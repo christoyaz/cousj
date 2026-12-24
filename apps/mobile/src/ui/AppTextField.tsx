@@ -13,10 +13,12 @@
 // InputLabel gives the field width + 8 less 2 × 16) and, on iOS, the `body` role is 17 pt against Paper's
 // 16. The measure reports after the first layout, so a label that wraps can show Paper's cut label for one
 // frame on mount before it moves above the field (not seen on a device). Read-only, with a glyph at its end,
-// it is the face of TimeField (07 §5.2, B28), which owns the press.
+// it is the face of TimeField (07 §5.2, B28), which owns the press. In a bottom sheet, on both systems, the input is the
+// sheet's own, so that the sheet rises above the keyboard (B06): an edge-to-edge window does not resize.
 import type { AppIconName } from '@cousj/design-tokens/icons';
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, View } from 'react-native';
+import { BottomSheetTextInput, useBottomSheetInternal } from '@gorhom/bottom-sheet';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { AccessibilityInfo, Keyboard, Platform, View } from 'react-native';
 import { HelperText, TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
@@ -48,6 +50,11 @@ export interface AppTextFieldProps {
   testID?: string;
 }
 
+/** Paper's native input as the sheet's own: its focus gives the sheet the field to rise for. */
+function renderInSheet(props: ComponentProps<typeof BottomSheetTextInput>) {
+  return <BottomSheetTextInput {...props} />;
+}
+
 export function AppTextField({
   label,
   value,
@@ -65,12 +72,23 @@ export function AppTextField({
 }: AppTextFieldProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  // `true`: null outside a sheet instead of a throw
+  const sheet = useBottomSheetInternal(true);
+  const sheetInput = sheet !== null;
   // An empty error, or one of only white space, is no error: the helper stays and nothing turns red or is
   // announced (the retro review of #81 and round 1 of the retro lane, B01b).
   const error = given?.trim() === '' ? undefined : given;
   const hint = error ?? helper;
   const counted = { count: value.length, max: maxLength };
   const [labelWraps, setLabelWraps] = useState(false);
+  // A field removed while focused (the pickup code, once used) would leave the keyboard up over the sheet.
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!sheetInput) return undefined;
+    return () => {
+      if (focused.current) Keyboard.dismiss();
+    };
+  }, [sheetInput]);
   useEffect(() => {
     if (error !== undefined && Platform.OS === 'ios') {
       AccessibilityInfo.announceForAccessibilityWithOptions(error, { queue: true });
@@ -127,6 +145,7 @@ export function AppTextField({
         multiline={multiline}
         editable={!readOnly}
         keyboardType={keyboardType}
+        {...(sheetInput ? { render: renderInSheet } : {})}
         right={
           endIcon === undefined ? undefined : (
             <TextInput.Icon
@@ -142,8 +161,14 @@ export function AppTextField({
           )
         }
         error={error !== undefined}
-        onFocus={onFocus}
-        onBlur={onBlur}
+        onFocus={() => {
+          focused.current = true;
+          onFocus?.();
+        }}
+        onBlur={() => {
+          focused.current = false;
+          onBlur?.();
+        }}
         accessibilityLabel={label}
         accessibilityHint={hint}
         maxFontSizeMultiplier={NO_CAP}

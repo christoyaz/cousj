@@ -49,14 +49,21 @@ function Choice({
   );
 }
 
-export function DecidePanel({ d }: { d: DisputeDetail }) {
+export function DecidePanel({
+  d,
+  onDecided,
+  onChanged,
+}: {
+  d: DisputeDetail;
+  onDecided: () => void;
+  onChanged: () => void;
+}) {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const queryClient = useQueryClient();
   const [decision, setDecision] = useState<DecisionValue | null>(null);
   const [end, setEnd] = useState<BookingEnd | null>(null);
   const [open, setOpen] = useState(false);
-  const [done, setDone] = useState(false);
   // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
   const inFlight = useRef(false);
   // The reference of an unknown error is the start of the request id the console sent (design 06 ErrorMessage row).
@@ -94,6 +101,7 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
     // The contest changed under the moderator (another decision, a mark moved): read it again, or every retry
     // would repeat the refusal from the marks it was opened with. The dialog and its text stay.
     onError: async (error) => {
+      if (error instanceof DecisionFailed && error.message === 'invalid_state') onChanged();
       if (
         error instanceof DecisionFailed &&
         (error.message === 'invalid_state' || error.message === 'invalid_input')
@@ -101,8 +109,7 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
         await queryClient.invalidateQueries({ queryKey: ['contest', d.id] });
     },
     onSuccess: async () => {
-      setDone(true);
-      setOpen(false);
+      onDecided();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['contest', d.id] }),
         queryClient.invalidateQueries({ queryKey: ['contests'] }),
@@ -112,9 +119,7 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
 
   const title = t('console.contests.decide.title');
   let body;
-  if (done) {
-    body = <p role="status">{t('console.contests.decide.done')}</p>;
-  } else if (decisions.length === 0 || (d.booking === null && !late)) {
+  if (decisions.length === 0 || (d.booking === null && !late)) {
     body = <p>{t('console.contests.decide.unsupported')}</p>;
   } else {
     const chosenLabel = decision === null ? null : contestLabel(t, 'decision', decision);

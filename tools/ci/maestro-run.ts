@@ -1,0 +1,362 @@
+// The Android lane's flow runner (design 09 §4.11, §5.6; B21). It runs the flows of e2e/maestro tagged with a suite,
+// one `maestro test` each, on the running emulator: a failed flow is run once more when --retry 1 (a pass then is
+// flaky), --record films every attempt with adb (in three-minute parts, up to twelve minutes), --reset reloads the
+// local demo data before every attempt (a flow that wrote cannot run twice on the same data), --minutes stops starting
+// flows after that long, a flow under which the app crashes is stopped at once, fails with the crash text and is not
+// run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
+// reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
+// Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
+// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--out <folder>]
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parse, parseAllDocuments } from 'yaml';
+import { repoRoot } from '../checks/lib/repo.ts';
+import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
+import { CRASHED } from './maestro-crash.ts';
+
+const MAX_QUARANTINED = 2;
+/** Chrome keeps Keycloak's session, and Keycloak refuses a second persona in the same browser. */
+export const CLEAR_BROWSER = ['shell', 'pm', 'clear', 'com.android.chrome'];
+
+/** The flows that need another persona than the driver, or a value only the run knows (their headers). */
+export function flowEnv(file: string, now: Date): Record<string, string> {
+  if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
+  // Its second persona signs in on the same browser (its header).
+  if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
+  if (file !== 'find/search-request.yaml') return {};
+  // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
+  // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
+  // pin on Karim's way, which is where the pin picker opens.
+  const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
+  const then = new Date(`${today}T12:00:00Z`);
+  then.setUTCDate(then.getUTCDate() + 1);
+  const skipped = then.getUTCDay() === 1;
+  if (skipped) then.setUTCDate(then.getUTCDate() + 1);
+  // The app names tomorrow "Tomorrow", and writes a later day as lib/time's formatDate does, with the device's own
+  // punctuation, so the comma is optional (Maestro reads a regex).
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(then);
+  const written = day.replace(/^(\w+),? /, '$1,? ');
+  return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
+}
+
+/** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
+export function recordScript(folder: string): string {
+  return (
+    `mkdir -p ${folder}; for part in 1 2 3 4; do [ -e ${folder}/stop ] && break; ` +
+    `screenrecord --time-limit 180 ${folder}/part-$part.mp4; done`
+  );
+}
+
+export interface Flow {
+  /** The path below e2e/maestro, with forward slashes. */
+  file: string;
+  tags: string[];
+}
+
+export interface Options {
+  suite: string;
+  retry: 0 | 1;
+  record: boolean;
+  out: string;
+  reset: boolean;
+  minutes: number;
+}
+
+export interface Quarantined {
+  flow: string;
+  issue: number;
+  date: string;
+}
+
+export interface Outcome {
+  exitCode: 0 | 1;
+  passed: string[];
+  failed: string[];
+  flaky: string[];
+  /** Quarantined flows that failed. */
+  quarantined: string[];
+  /** Selected flows the deadline left unrun. */
+  notRun: string[];
+}
+
+const fail = (message: string): never => {
+  throw new Error(`maestro-run: ${message}`);
+};
+
+export function parseArgs(argv: string[]): Options {
+  const options: Options = {
+    suite: '',
+    retry: 0,
+    record: false,
+    out: 'out',
+    reset: false,
+    minutes: 60,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const name = argv[i];
+    if (name === '--record') {
+      options.record = true;
+      continue;
+    }
+    if (name === '--reset') {
+      options.reset = true;
+      continue;
+    }
+    const value = argv[++i] ?? '';
+    if (name === '--suite' && /^[a-zA-Z0-9:-]+$/.test(value)) options.suite = value;
+    else if (name === '--retry' && (value === '0' || value === '1'))
+      options.retry = value === '1' ? 1 : 0;
+    else if (name === '--out' && value !== '') options.out = value;
+    else if (name === '--minutes' && /^[1-9][0-9]{0,2}$/.test(value))
+      options.minutes = Number(value);
+    else fail(`unknown argument or value: ${String(name)} ${value}`);
+  }
+  if (options.suite === '') fail('name the suite: --suite <tag>');
+  return options;
+}
+
+/** Every flow below `folder` except the sub-flows of common/ and the workspace file, with its header's tags. */
+export function readFlows(folder: string): Flow[] {
+  return readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter(
+      (file) =>
+        /\.ya?ml$/.test(file) &&
+        !file.startsWith('common/') &&
+        file !== 'config.yaml' &&
+        file !== 'quarantine.yaml',
+    )
+    .sort()
+    .map((file) => {
+      if (file.endsWith('.yml')) fail(`${file}: a flow is named .yaml`);
+      const [header] = parseAllDocuments(readFileSync(join(folder, file), 'utf8'));
+      if (header === undefined || header.errors.length > 0) fail(`${file}: unreadable header`);
+      const tags = (header?.toJS() as { tags?: unknown } | undefined)?.tags ?? [];
+      if (!Array.isArray(tags)) fail(`${file}: tags must be a list`);
+      return { file, tags: (tags as unknown[]).map(String) };
+    });
+}
+
+export function parseQuarantine(text: string, flows: readonly Flow[]): Quarantined[] {
+  const document = parse(text) as { quarantine?: unknown } | null;
+  const list = document?.quarantine;
+  if (!Array.isArray(list)) return fail('quarantine.yaml must hold a list named quarantine');
+  if (list.length > MAX_QUARANTINED)
+    fail(`at most ${String(MAX_QUARANTINED)} flows may be in quarantine (09 §4.11)`);
+  return list.map((entry: unknown) => {
+    const { flow, issue, date } = (entry ?? {}) as Partial<Record<keyof Quarantined, unknown>>;
+    if (
+      typeof flow !== 'string' ||
+      typeof issue !== 'number' ||
+      !Number.isInteger(issue) ||
+      issue < 1 ||
+      typeof date !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    )
+      return fail('a quarantine entry is { flow, issue, date: yyyy-mm-dd }');
+    if (!flows.some((f) => f.file === flow)) fail(`quarantine.yaml names no flow: ${flow}`);
+    return { flow, issue, date };
+  });
+}
+
+export function runSuite(input: {
+  flows: readonly Flow[];
+  suite: string;
+  retry: 0 | 1;
+  quarantine: readonly Quarantined[];
+  /** One run of a flow; true when it passed, 'crashed' when the app died under it, which is never run again. */
+  attempt: (file: string, number: number) => boolean | 'crashed';
+  timeIsUp?: () => boolean;
+  /** Called after each flow with what is known so far, so a cancelled job still leaves a report. */
+  report?: (outcome: Outcome) => void;
+}): Outcome {
+  const selected = input.flows.filter((f) => f.tags.includes(input.suite));
+  if (selected.length === 0) fail(`no flow is tagged ${input.suite}`);
+  const outcome: Outcome = {
+    exitCode: 0,
+    passed: [],
+    failed: [],
+    flaky: [],
+    quarantined: [],
+    notRun: [],
+  };
+  for (const { file } of selected) {
+    if (input.timeIsUp?.() === true) {
+      outcome.notRun.push(file);
+      outcome.exitCode = 1;
+      continue;
+    }
+    const first = input.attempt(file, 1);
+    let passed = first === true;
+    // A second try could turn a crash of the app into a pass.
+    if (first === false && input.retry === 1 && input.timeIsUp?.() !== true) {
+      passed = input.attempt(file, 2) === true;
+      if (passed) outcome.flaky.push(file);
+    }
+    if (passed) outcome.passed.push(file);
+    else if (input.quarantine.some((q) => q.flow === file)) outcome.quarantined.push(file);
+    else {
+      outcome.failed.push(file);
+      outcome.exitCode = 1;
+    }
+    input.report?.(outcome);
+  }
+  input.report?.(outcome);
+  return outcome;
+}
+
+// The process, adb and Maestro wiring, which only a run on an emulator proves.
+/* v8 ignore next -- @preserve */
+async function main(): Promise<void> {
+  const options = parseArgs(process.argv.slice(2));
+  const folder = join(repoRoot, 'e2e/maestro');
+  const flows = readFlows(folder);
+  const quarantine = parseQuarantine(readFileSync(join(folder, 'quarantine.yaml'), 'utf8'), flows);
+  async function maestroBinary(): Promise<string> {
+    const given = process.env['MAESTRO_BIN'];
+    if (given !== undefined && given !== '') return given;
+    return installMaestro(join(homedir(), '.cache', 'cousj-tools', `maestro-${MAESTRO.version}`), {
+      exists: existsSync,
+      download: async (url) => {
+        const response = await fetch(url);
+        return { status: response.status, data: new Uint8Array(await response.arrayBuffer()) };
+      },
+      mkdir: (path) => {
+        mkdirSync(path, { recursive: true });
+      },
+      writeFile: (path, data) => {
+        writeFileSync(path, data);
+      },
+      unzip: (zip, dir) => spawnSync('unzip', ['-q', zip, '-d', dir], { stdio: 'inherit' }).status,
+    });
+  }
+  const maestro = await maestroBinary();
+  const out = resolve(options.out);
+  for (const name of ['junit', 'debug', 'video', 'screenshots', 'crash'])
+    mkdirSync(join(out, name), { recursive: true });
+  const adb = (args: string[]): boolean =>
+    spawnSync('adb', args, { stdio: 'inherit', timeout: 120_000 }).status === 0;
+  const fontScale = (value: string): boolean =>
+    adb(['shell', 'settings', 'put', 'system', 'font_scale', value]);
+
+  const crashes: string[] = [];
+  const attempt = (file: string, number: number): boolean | 'crashed' => {
+    const name = `${file.replace(/\.yaml$/, '').replaceAll('/', '-')}-${String(number)}`;
+    // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
+    if (
+      options.reset &&
+      spawnSync(
+        process.execPath,
+        ['tools/dev/lan-env.ts', process.execPath, 'tools/seed/demo-reset.ts', '--target', 'local'],
+        { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 },
+      ).status !== 0
+    ) {
+      console.error(`maestro-run: the demo reset before ${name} failed`);
+      return false;
+    }
+    if (!adb(CLEAR_BROWSER)) {
+      console.error(`maestro-run: the browser could not be cleared before ${name}`);
+      return false;
+    }
+    // a11y/font-scale-2 leaves the scale to its caller (its header): without this it passes at 1.0.
+    const large = file === 'a11y/font-scale-2.yaml';
+    if (large && !fontScale('2.0')) return false;
+    const remote = `/sdcard/rec/${name}`;
+    if (options.record)
+      spawn('adb', ['shell', recordScript(remote)], { stdio: 'ignore', detached: true }).unref();
+    const given = Object.entries(flowEnv(file, new Date())).flatMap(([k, v]) => [
+      '-e',
+      `${k}=${v}`,
+    ]);
+    const crashFile = join(out, 'crash', `${name}.txt`);
+    const result = spawnSync(
+      process.execPath,
+      [
+        join(repoRoot, 'tools/ci/maestro-crash.ts'),
+        crashFile,
+        maestro,
+        'test',
+        ...given,
+        '--format',
+        'junit',
+        '--output',
+        join(out, 'junit', `${name}.xml`),
+        '--debug-output',
+        join(out, 'debug', name),
+        // Without this Maestro writes under a hidden .maestro folder, which the artifact upload drops.
+        '--flatten-debug-output',
+        join(folder, file),
+      ],
+      // takeScreenshot writes into the debug folder, or relative to this one when there is none.
+      {
+        cwd: join(out, 'screenshots'),
+        env: maestroEnv(process.env),
+        stdio: 'inherit',
+        timeout: 600_000,
+      },
+    );
+    if (large) fontScale('1.0');
+    if (options.record) {
+      // The stop mark ends the loop; SIGINT lets the running part close its file, then it is pulled.
+      adb([
+        'shell',
+        `touch ${remote}/stop; pkill -INT screenrecord; while pgrep screenrecord >/dev/null; do sleep 1; done`,
+      ]);
+      if (!adb(['pull', remote, join(out, 'video', name)]))
+        console.error(`maestro-run: no video of ${name}`);
+    }
+    if (result.status !== CRASHED) return result.status === 0;
+    crashes.push(`CRASHED the app in ${file} (crash/${name}.txt)`);
+    return 'crashed';
+  };
+
+  const summary = (outcome: Outcome): string =>
+    [
+      `Suite ${options.suite}: ${String(outcome.passed.length)} passed, ${String(outcome.failed.length)} failed`,
+      ...crashes,
+      ...outcome.failed.map((f) => `FAILED ${f}`),
+      ...outcome.notRun.map((f) => `NOT RUN ${f} (out of time)`),
+      ...outcome.flaky.map((f) => `FLAKY ${f} (passed on the second run)`),
+      ...outcome.quarantined.map((f) => `QUARANTINED ${f} (failed)`),
+    ].join('\n');
+  console.log(
+    `maestro-run: ${flows
+      .filter((f) => f.tags.includes(options.suite))
+      .map((f) => f.file)
+      .join(', ')}`,
+  );
+  const deadline = Date.now() + options.minutes * 60_000;
+  const outcome = runSuite({
+    flows,
+    suite: options.suite,
+    retry: options.retry,
+    quarantine,
+    attempt,
+    timeIsUp: () => Date.now() >= deadline,
+    report: (so) => {
+      writeFileSync(join(out, 'flaky.json'), `${JSON.stringify(so, null, 2)}\n`);
+    },
+  });
+  console.log(summary(outcome));
+  const page = process.env['GITHUB_STEP_SUMMARY'];
+  if (page !== undefined)
+    appendFileSync(page, `### Android flows\n\n\`\`\`\n${summary(outcome)}\n\`\`\`\n`);
+  process.exitCode = outcome.exitCode;
+}
+
+/* v8 ignore next -- @preserve */
+if (import.meta.main) await main();

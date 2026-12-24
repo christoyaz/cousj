@@ -57,3 +57,6 @@ security-critical:
           - 'packages/api-client/**'
           - 'packages/schemas/**'
           - 'tools/seed/**'
+          # B50: the attack tests sign in and wipe the local database, and their register says what is proven.
+          - 'tools/pentest/**'
+          - 'security/pt-coverage.yaml'

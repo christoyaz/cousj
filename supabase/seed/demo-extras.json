@@ -1,0 +1,82 @@
+{
+  "$comment": "The rest of the matching layer of the demo seed (design 02 \u00a714.4 \"Matching\"; B23 part 2). Fictitious only: the people are personas by username, the trips are demo.json's keys, a point is one of demo.json's named points. Eight passenger pins: six open, one matched by the seat its owner holds on `booking`, one expired. A pin with `trip` asks for that trip's own day, campus, direction and time; one with `weekday` (ISO, 1 = Monday) for the next such day; one with `day` for that many days after the reset. Four invites, each from the driver of `trip` to the owner of an open pin. None of them is a demo-facing member or a trip a scene uses; the invite IV1 of 02 \u00a712.1 (Karim to Rana on T1) is left out, since it would change two scenes.",
+  "pins": [
+    {
+      "passenger": "rana.nassar",
+      "campus": "CST",
+      "direction": "from_campus",
+      "point": "Zouk Mosbeh",
+      "weekday": 3,
+      "time": "17:30",
+      "status": "open"
+    },
+    {
+      "passenger": "omar.haddad",
+      "trip": "U05",
+      "point": "Jal el Dib",
+      "status": "open"
+    },
+    {
+      "passenger": "sarah.daher",
+      "trip": "U07",
+      "point": "Furn el Chebbak",
+      "status": "open"
+    },
+    {
+      "passenger": "hadi.maalouf",
+      "trip": "U08",
+      "point": "Bahsas",
+      "status": "open"
+    },
+    {
+      "passenger": "sarah.azar",
+      "trip": "U11",
+      "point": "Chtaura",
+      "status": "open"
+    },
+    {
+      "passenger": "zeina.rizk",
+      "campus": "CSM",
+      "direction": "to_campus",
+      "point": "Sassine, Achrafieh",
+      "day": 5,
+      "time": "08:00",
+      "status": "open"
+    },
+    {
+      "passenger": "hiba.zein",
+      "trip": "U05",
+      "booking": true,
+      "point": "Jal el Dib",
+      "status": "matched"
+    },
+    {
+      "passenger": "fadi.salameh",
+      "campus": "CIS",
+      "direction": "to_campus",
+      "point": "Hazmieh",
+      "day": -1,
+      "time": "08:15",
+      "status": "expired"
+    }
+  ],
+  "invites": [
+    {
+      "trip": "U05",
+      "passenger": "omar.haddad"
+    },
+    {
+      "trip": "U07",
+      "passenger": "sarah.daher"
+    },
+    {
+      "trip": "U08",
+      "passenger": "hadi.maalouf"
+    },
+    {
+      "trip": "U11",
+      "passenger": "sarah.azar"
+    }
+  ],
+  "tripDay": "T0"
+}
