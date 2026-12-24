@@ -115,6 +115,8 @@ declare
   v_requests integer := 0;
   v_n integer;
   v_locked uuid[];
+  v_sb public.series_bookings;
+  v_other uuid;
 begin
   perform 1 from public.trip_series as s where s.driver_id = p_uid and s.status in ('active', 'paused') order by s.id for no key update;
   v_locked := array(select x from (select private.sanction_trips(p_uid, 'infinity') as x
@@ -147,6 +149,28 @@ begin
     where x not in (select r from private.running_trips(p_uid) as r) order by 1 loop
     perform private.deletion_cancel_trip(v_id, p_now);
     v_trips := v_trips + 1;
+  end loop;
+  -- B37 (03 §3.18, SB-4; §1.8 level 6, before the bookings; the result keeps its three counts, which the audit catalogue's
+  -- account.deletion_requested lists): the member's standing seats end with it, and so do those on the
+  -- series of a deleted driver, which end below. The other side is told. A deleted passenger's seat rows go with the profile
+  -- (a trigger on profiles), so a block they made leaves no pickup behind for the one they blocked.
+  -- The member's own series are locked above; a seat of theirs on another driver's series is locked here without that series
+  -- (trips, user locks, then the seat: a subset of the §1.8 chain, which no path takes the other way round). The member's pending
+  -- requests first (§1.8 level 5): a driver's deletion takes a passenger's request in deletion_cancel_trip and then its standing
+  -- seat, so taking them the other way round here would deadlock with it.
+  perform 1 from public.ride_requests as r where r.passenger_id = p_uid and r.status = 'pending' order by r.id for update of r;
+  for v_id in
+    select sb.id from public.series_bookings as sb
+    where sb.status in ('active', 'paused')
+      and (sb.passenger_id = p_uid or sb.series_id in (select s.id from public.trip_series as s where s.driver_id = p_uid))
+    order by sb.id for update of sb
+  loop
+    select * into v_sb from public.series_bookings as sb where sb.id = v_id;
+    -- The reason says nothing about the account (03 §3.18): the passenger's own choice, or the series' end for the driver's.
+    perform private.end_standing_seat(v_id, case when v_sb.passenger_id = p_uid then 'ended_by_passenger' else 'series_ended' end,
+      p_now, false);
+    v_other := case when v_sb.passenger_id = p_uid then v_sb.driver_id else v_sb.passenger_id end;
+    perform private.tell_seat_ended(v_sb.id, v_other);
   end loop;
   for v_id in select s.booking_id from private.sanction_seats(p_uid, 'infinity') as s order by s.booking_id loop
     perform 1 from public.bookings as b where b.id = v_id for update;
