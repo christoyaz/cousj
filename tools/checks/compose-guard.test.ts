@@ -302,6 +302,28 @@ services:
     ).toEqual(['auth: a command on Auth could set its log level (01 §12, 08 §19)']);
   });
 
+  it('refuses a command the vendored Auth service carries, which Compose keeps when the override has none', () => {
+    const withCommand = (command: string): Map<string, Service> =>
+      services(`
+services:
+  auth:
+    image: ${pin('supabase/postgres:17')}
+    profiles: [core]
+    ${command}
+`);
+    const ours = withCommand('environment: { GOTRUE_LOG_LEVEL: error }');
+    const run = (up: Map<string, Service>): string[] =>
+      checkStack(up, new Map([...good, ...ours]), lock, dockerfiles);
+    const refused = ['auth: a command on Auth could set its log level (01 §12, 08 §19)'];
+    expect(run(withCommand('command: [sh, -c, "GOTRUE_LOG_LEVEL=info exec auth"]'))).toEqual(
+      refused,
+    );
+    // A shell string that cannot be read as words is refused too.
+    expect(run(withCommand('command: sh -c "GOTRUE_LOG_LEVEL=info exec auth"'))).toEqual(refused);
+    // No command upstream: nothing to refuse.
+    expect(run(withCommand('environment: { OTHER: x }'))).toEqual([]);
+  });
+
   it('refuses a db that does not switch parameter logging off (01 §14.1, AR-7)', () => {
     const withCommand = (command: string): Map<string, Service> =>
       services(`
