@@ -1,7 +1,7 @@
 # day-05 (05 §19.2, M36, M40; demo scene DS-10, the late-arrival mark): the driver (karim.haddad) arrives after the
 # promise on the seed's TODAY trip, and the wrap-up says the mark. Date the demo back first, so the trip left 49 minutes
-# ago and its promise passed 9 minutes ago (a mark needs more than 5): `pnpm demo:reset --target local --ago 53`, then
-# this flow. The wrap-up then reads about 10 minutes late. The contest opens for 3 minutes in the demo seed; this flow
+# ago and its promise passed 9 minutes ago (a mark needs more than 5): `pnpm demo:reset --target local --ago 53`, wait a
+# minute (the trip-tick moves the trip to in progress; Home does not offer it before), then this flow. The wrap-up then reads about 10 minutes late. The contest opens for 3 minutes in the demo seed; this flow
 # does not send it (arr-02 covers the contest sheet).
 # Not tagged core: it needs its own reset. Android only (the permission dialogs of Start trip).
 # NOT RUN: never run on a device or an emulator. The server side was checked on the local stack on 24 Dec 2026: the

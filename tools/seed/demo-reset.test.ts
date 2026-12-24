@@ -55,6 +55,12 @@ describe('demo:reset --ago', () => {
     expect(() => parseTarget(['--target', 'local', '--ago', value])).toThrow(/--ago takes/);
   });
 
+  it('refuses a second --ago, as it refuses a second --target', () => {
+    expect(() => parseTarget(['--target', 'local', '--ago', '53', '--ago', 'junk'])).toThrow(
+      /one --ago/,
+    );
+  });
+
   it('does not loosen the target: no other target takes it', () => {
     expect(() => parseTarget(['--target', 'staging', '--ago', '53'])).toThrow(/staging/);
     expect(() => parseTarget(['--ago', '53'])).toThrow(/--target local/);

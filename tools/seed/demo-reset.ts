@@ -23,6 +23,7 @@ const AGO_MAX_MIN = 720;
 export function parseAgo(argv: readonly string[]): number {
   const at = argv.indexOf('--ago');
   if (at === -1) return 0;
+  if (argv.indexOf('--ago', at + 1) !== -1) throw new Error('demo:reset: give one --ago only');
   const value = argv[at + 1] ?? '';
   if (!/^\d+$/.test(value) || Number(value) > AGO_MAX_MIN) {
     throw new Error(`demo:reset: --ago takes whole minutes, 0 to ${String(AGO_MAX_MIN)}`);
@@ -44,7 +45,9 @@ export function parseTarget(argv: readonly string[]): 'local' {
     } else if (arg.startsWith('--target=')) {
       targets.push(arg.slice('--target='.length));
     } else {
-      throw new Error(`demo:reset: unknown argument ${arg}; the only one is --target local`);
+      throw new Error(
+        `demo:reset: unknown argument ${arg}; they are --target local and --ago <minutes>`,
+      );
     }
   }
   if (targets.length === 0) throw new Error('demo:reset: say where: --target local');
