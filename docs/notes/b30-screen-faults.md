@@ -10,6 +10,7 @@ Notes as built:
 - M26, booked passenger: the bar is "Message {name}" (S0-110) and "Cancel my seat" is a red row at the foot of the sheet. `late-passenger-cancel.yaml` scrolls to it; the flow has not been run since.
 - With no map, a row of Common spots or Recent, and "Use my location", set the point directly; the explainer is drawn over "Map unavailable".
 - TimeField keeps an open Android time dialog's value and callbacks, so M22's 30 s clock does not reset the dial.
+- M26: after a failed read of the chats, "Message {name}" stays on and a press reads them again.
 - Not checked on a device.
 
 ## CHANGELOG
