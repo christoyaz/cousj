@@ -227,7 +227,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `ratings.window` / `ratings.min_for_average` / `ratings.prompt_after_arrival` | 7 days / 3 / 30 min | — | §3.14 |
 | `reliability.window` | 12 months | — | §3.13 |
 | `moderation.suspend_days` / `moderation.ban_requires_admin` | [7, 30] / true | — | §3.17 |
-| `moderation.involved_report_days` / `moderation.involved_ride_days` (staff, editable; *as built Fri 18 Dec 2026, B40 L1*) | 90 / 30 | — | §4.9 `sanction_target`, 06 §5.3 |
+| `moderation.involved_report_days` / `moderation.involved_ride_days` (staff, editable; *as built Fri 18 Dec 2026, B40 L1*) | 90 / 30 (the first at most 365 *as built Thu 24 Dec 2026, B43*: reports go 12 months after closing) | — | §4.9 `sanction_target`, 06 §5.3 |
 | `moderation.denylist` (staff, editable; *as built, B35 part 2c*) | [] | — | 08 §9.4, send_message |
 | `limits.trips_per_day` / `limits.reports_per_day` / `limits.exports_per_day` | 10 / 10 / 1 | — | rate limits |
 | `limits.quotes_per_min` | 30 | — | `trip-quote` (§4.3; added Tue 15 Dec 2026, B15 part 3c) |
