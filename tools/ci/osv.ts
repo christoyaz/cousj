@@ -1,7 +1,8 @@
 // The osv-scanner gate (design 08 §18.1): osv-scanner checks every library version in pnpm-lock.yaml
 // against the public OSV list of known security holes. It exits 0 even when it could not reach that list
-// (proven on Sat 17 Oct 2026), so the gate also fails on any error it reports. Only the app's lockfile is
-// scanned: the design-time tools under design/ never ship (decisions log, B02b). B02a local-ci: pnpm verify
+// (proven on Sat 17 Oct 2026), so the gate also fails on any error it reports. It reads the app's lockfile and,
+// since Thu 24 Dec 2026, eas-cli's (a build job installs that one with a secret in reach); the design-time
+// tools under design/ never ship (decisions log, B02b). B02a local-ci: pnpm verify
 // runs it too, with fetch-tool's install when there is one, and it refuses any version but the pin. Since
 // round 2 of that review it also refuses that install unless its SHA-256 is versions.json's pin (09 §5.11).
 // Usage: node tools/ci/osv.ts   (osv-scanner: node tools/ci/fetch-tool.ts osv-scanner; CI puts it on the PATH)
@@ -27,7 +28,12 @@ export function osvVerdict(exit: number, stderr: string): string[] {
 }
 
 /** The scan's arguments, the same in CI and in pnpm verify. */
-export const osvArgs = (): string[] => ['scan', 'source', '--lockfile=pnpm-lock.yaml'];
+export const osvArgs = (): string[] => [
+  'scan',
+  'source',
+  '--lockfile=pnpm-lock.yaml',
+  '--lockfile=tools/ci/eas-cli/package-lock.json',
+];
 
 /**
  * fetch-tool's install when there is one (in the folder fetch-tool writes to: RUNNER_TEMP's in CI), else
@@ -104,7 +110,7 @@ function main(): void {
     for (const finding of findings) console.error(`  - ${finding}`);
     process.exit(1);
   }
-  console.log('osv: OK (no known vulnerability in pnpm-lock.yaml)');
+  console.log("osv: OK (no known vulnerability in pnpm-lock.yaml or eas-cli's lockfile)");
 }
 
 /* v8 ignore next -- @preserve */

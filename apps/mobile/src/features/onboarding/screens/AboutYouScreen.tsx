@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { ActionBar, AppText, ErrorState, Skeleton, ToggleChip } from '../../../ui';
+import { OfflineNotice } from '../../connection';
 import { PageHeadline } from '../components/PageHeadline';
 
 /** One of the two groups: not loaded yet, failed to load, or ready to choose from. */
@@ -82,7 +83,15 @@ function Group({ title, hint, loadingScreen, group, locked, testID }: GroupProps
           <View
             accessibilityRole="radiogroup"
             accessibilityLabel={title}
-            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space['2'] }}
+            // The padding holds the chips' hitSlop: a view gives no touch outside itself.
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: theme.space['2'],
+              // Two rows' slops need 16 dp between them.
+              rowGap: theme.size.touchMin - theme.space['7'],
+              paddingVertical: theme.space['2'],
+            }}
           >
             {group.options.map((option) => (
               <ToggleChip
@@ -137,6 +146,7 @@ export function AboutYouScreen({
             {t('onboarding.aboutYou.intro')}
           </AppText>
         </View>
+        <OfflineNotice />
         <Group
           title={t('onboarding.aboutYou.faculty.title')}
           hint={t('onboarding.aboutYou.faculty.hint')}
