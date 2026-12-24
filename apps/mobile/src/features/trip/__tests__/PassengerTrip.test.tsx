@@ -92,16 +92,11 @@ jest.mock('../../chat', () => ({
   }),
 }));
 
-// The car line reads once when it is mounted; what it shows is TripCar's own test.
-const mockCarRead = jest.fn();
-function MockCarLine() {
-  useState(() => mockCarRead() as unknown);
-  return null;
-}
-jest.mock('../../vehicles', () => ({
-  get TripCar() {
-    return MockCarLine;
-  },
+// The car line's own read (get_trip_vehicle): no car here; what it shows is TripCar's own test.
+const mockCarRead = jest.fn(() => Promise.resolve({ data: { car: null }, error: null }));
+jest.mock('@cousj/api-client', () => ({
+  ...jest.requireActual<object>('@cousj/api-client'),
+  getTripVehicle: () => mockCarRead(),
 }));
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
