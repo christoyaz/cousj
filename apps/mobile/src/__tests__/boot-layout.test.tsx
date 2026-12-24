@@ -4,7 +4,7 @@
 // RPCs. Review R4-1: the provider makes that client in its effect, so its onAuthStateChange listener is in
 // place before the first session read answers, and a cold start's dropped session is auth.session_expired.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { useEffect } from 'react';
 import About from '../app/(app)/settings/about';
@@ -130,6 +130,13 @@ describe('the root layout hooks up the boot gate (05 §3.1)', () => {
   ])('%s, from Home', async (_name, args, to) => {
     const rendered = await open(fakeBootClient(...args), '/');
     await waitFor(() => expect(rendered.getPathname()).toBe(to));
+  });
+
+  it('draws the environment ribbon over every screen of a non-production build (05 §4.7)', async () => {
+    const fake = fakeBootClient(present, online());
+    await open(fake, '/settings/about');
+    await booted(fake);
+    expect(screen.getByTestId('envRibbon')).toBeOnTheScreen();
   });
 
   it('active stays on Home, the first tab (B25; was the About stub until the tabs existed)', async () => {

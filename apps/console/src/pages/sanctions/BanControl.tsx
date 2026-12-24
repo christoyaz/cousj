@@ -15,6 +15,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -61,6 +62,11 @@ export function BanControl({
     queryFn: async ({ signal }) =>
       unwrap(await adminPreviewSanction(client, userId, 'ban', signal)),
   });
+  // By the mutation itself, as soon as the write is answered: reopening the dialog resets it, which drops
+  // mutate()'s callbacks while the member is still being read again.
+  const release = () => {
+    inFlight.current = false;
+  };
   const apply = useMutation({
     onMutate: (result: ReasonResult) => setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async (result: ReasonResult) => {
@@ -83,21 +89,21 @@ export function BanControl({
       return answer.data;
     },
     onSuccess: async (data) => {
+      release();
       readAfter.succeeded();
       setOpen(false);
       onDone(data);
       await refreshMember(queryClient);
     },
-    onError: readAfter.failed,
+    onError: (error) => {
+      release();
+      readAfter.failed(error);
+    },
   });
   const confirm = (result: ReasonResult) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    apply.mutate(result, {
-      onSettled: () => {
-        inFlight.current = false;
-      },
-    });
+    apply.mutate(result);
   };
 
   const title = t('console.sanctions.ban.title');
@@ -143,7 +149,7 @@ export function BanControl({
             ) : null}
             <p>{t('console.sanctions.dialog.informed')}</p>
             {apply.error === null ? null : (
-              <ErrorMessage
+              <DialogRefusal
                 code={apply.error instanceof CallFailed ? apply.error.message : 'unknown'}
                 reference={reference}
               />
