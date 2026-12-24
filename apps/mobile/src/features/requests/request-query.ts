@@ -3,7 +3,7 @@
 // aborted and its answer dropped; retry() reads again and an error stays, retrying, until the new answer.
 import { getRideRequest, type RpcResult } from '@cousj/api-client';
 import type { RideRequestDetail } from '@cousj/schemas';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
 
@@ -29,20 +29,40 @@ function toQuery(result: RpcResult<RideRequestDetail>): RideRequestQuery {
   return { status: 'error', error: { code, params: { ...params } }, retrying: false };
 }
 
-export function useRideRequest(requestId: string): { query: RideRequestQuery; retry: () => void } {
+/** No answer from the server (not a refusal): a re-read in the background keeps the request already shown. */
+const NO_ANSWER = new Set<string>(['network', 'timeout', 'edge_blocked', 'unknown']);
+
+export function useRideRequest(requestId: string): {
+  query: RideRequestQuery;
+  retry: () => void;
+  /** A read in the background (a notification, the return to the front): a lost answer keeps what is shown. */
+  refresh: () => void;
+} {
   // The state names the request it belongs to, so another request's page is never shown under this one.
   const [state, setState] = useState<{ requestId: string; query: RideRequestQuery } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const quietNext = useRef(false);
   const valid = UUID.test(requestId);
   useEffect(() => {
     if (!valid) return undefined;
+    const quiet = quietNext.current;
+    quietNext.current = false;
     let live = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), RIDE_REQUEST_TIMEOUT_MS);
     void getRideRequest(getSupabase(), requestId, controller.signal)
       .then(toQuery, (): RideRequestQuery => FAILED)
       .then((query) => {
-        if (live) setState({ requestId, query });
+        if (!live) return;
+        setState((last) =>
+          quiet &&
+          query.status === 'error' &&
+          NO_ANSWER.has(query.error.code) &&
+          last?.requestId === requestId &&
+          last.query.status === 'ready'
+            ? last
+            : { requestId, query },
+        );
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -59,9 +79,14 @@ export function useRideRequest(requestId: string): { query: RideRequestQuery; re
     );
     setAttempt((count) => count + 1);
   }, []);
-  if (!valid) return { query: { status: 'notFound' }, retry };
+  const refresh = useCallback(() => {
+    quietNext.current = true;
+    setAttempt((count) => count + 1);
+  }, []);
+  if (!valid) return { query: { status: 'notFound' }, retry, refresh };
   return {
     query: state !== null && state.requestId === requestId ? state.query : { status: 'loading' },
     retry,
+    refresh,
   };
 }

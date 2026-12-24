@@ -1562,6 +1562,33 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B33: on iPhone the request page announces that the trip changed, why an answer was refused, that the request was accepted and that it is no longer open.
 - B34: a push now has a short title and, for an event about a trip, a line with the trip's day and time in Beirut time ("Trip update" / "Your Mon 07:30 trip has an update"); a message push says whose it is ("From your driver, Mon 07:30 trip") and never its text. No name, place, amount or message text is ever part of it; with no trip or no valid time the line stays the generic one.
 - B32: your open ride request shows under Sent in Requests, and you can remove it after confirming.
+- B43: the app's client can read what keeps an account deletion waiting and ask for the deletion.
+- B37: cancelling one booked week can also end its weekly seat (`cancel_booking` and `remove_passenger` with the scope `weekly`), and `get_cancel_terms` names the seat a weekly cancel would end. Nothing in the app makes a standing seat yet.
+- B32: the passenger requests along a driver's trip are ranked by the real detour, and one too far out of the way is not listed.
+- B39: a long press on the other member's chat message, or the accessibility action "Report message", reports that message.
+- B43: closed reports with their evidence, ended sanctions and the consents of deleted members are deleted 12 months
+  on; the staff pages then withhold what they can no longer check for a party.
+- B16a: CI refuses a sign-in setting outside design 08 §5.3 in `supabase/config.toml`.
+- The Android run keeps the videos of the passing demo scenes for 90 days.
+- B43: the sign-in can be repeated with a fresh-login prompt to confirm a sensitive request (not used yet).
+- B47: `pnpm e2e:android -- --sweep --campuses <codes>` runs find-01 once per campus (the gate's campus sweep). Not yet run on a device; it needs a findable trip for each campus, and `SEARCH_DAY`, `SEARCH_HOUR` and `DRIVER_NAME` are shared by every run, so one driver per campus needs a name pattern or one command per campus.
+- B16a: CI refuses a sign-in setting outside design 08 §5.3 in the compose auth service or `staging.plain.env`.
+- B37: the app's typed calls and parsers for reading a weekly seat and ending it. Nothing in the app calls them yet.
+- C07: a read-only map preview beside the campus form.
+- B36: the app's api-client can call remove_passenger and checks the answer.
+- B26: Edit profile lets a member change their campus, shows when the phone is offline, and tells screen readers
+  that the name and e-mail are locked to the USJ account.
+- B50: `bash security/demo-attacks.sh` sends refused attempts at the local stack, prints each refusal and archives the run in `security/reports/<date>/demo-attacks.txt`. The two wallet attempts are listed as not built.
+- B43: the flow of Delete my account: ask, sign in again once when asked, check the same account, ask again, then wipe this phone (not shown yet).
+- B45: admins see and change the faculty list and publish legal text versions on the App settings page.
+- B40: a suspension or a ban can carry a reason category from a fixed list; the member's account state returns it.
+- B40: the data export includes the reason category of a suspension or a ban.
+- B40: the console's member history names the reason category shown to the member.
+- B40: the console asks for a reason category when suspending or banning; the suspended or closed account page shows it.
+- B36: a driver can remove one confirmed passenger from a trip that has not started; the passenger is told.
+- B26: the About page shows the map credits and the open-source licences.
+- B26: About has a Back button, and Help offers Try again when the support address could not be read.
+- B26: Help and About say that reports go to privacy@demo.usj.test and are answered within 2 working days.
 
 ### Changed
 
@@ -1756,6 +1783,8 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B43: privacy notice `privacy@v2` says who sees a home point, how long it is kept and what a notification shows.
 - B46: a browser run takes Maya's report on the demo seed, reads its evidence, warns the driver and finds the warning in the report's Audit trail.
 - The app's release code is 222 KB smaller: a release build imports only the Paper components the app uses.
+- Deploys (staging and production): the smoke test calls the search functions once each, as nobody, so the first search right after a deploy may be a little faster (some tens to a few hundred ms, one sample).
+- B27: with location services off, "Use my location" shows Android's prompt to turn them on; on iOS the message has Open settings.
 
 ### Fixed
 
@@ -2101,6 +2130,30 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B30: a passenger is no longer shown the driver's publishing sentence.
 - B39: after a report from a chat that also blocked the member, the app leaves that chat for Chats; before, it stayed on the member's messages with a box to write in.
 - B36: when the driver changes the trip and then changes it back before a passenger reads it, the "changed the trip" sheet now says "The driver changed the trip, then changed it back." instead of "The driver changed other details of the trip.", and on a trip to the campus it shows the current pickup time.
+- B25: a push is listed while the app is open; turning notifications on in the phone's settings registers the phone;
+  the bell is read again on return and after the inbox's mark; a push tap expires after 10 minutes of waiting for the
+  sign-in.
+- Trip day: the server now answers the wrap-up of an interrupted trip for its no-show-marked seats, so the contest stays reachable; the screen follows in a later change.
+- B47: a slow CI runner no longer fails an app test on the 1 s wait of the testing library.
+- The routing server may take at most 512 MiB of the host's memory.
+- B36: under the environment ribbon the map sheets' half height is at mid-screen again (05 §4.9); it had sat lower
+  by half the ribbon's head, so less of the sheet showed above the bar. Not seen on a device.
+- B36: the late-cancel phone flow raises the sheet to full before it taps "Cancel my seat", which at half is
+  under the Message bar (below "Open trip day").
+- B38: « I've arrived » no longer ends a trip the driver never started. On such a trip it works only for a seat boarded by its pickup code, and completes only that seat.
+- B38: a passenger who finished their ride can still read its summary if the driver then interrupts the trip.
+- B38c: a better arrival evidence within 15 minutes is now taken (a campus geofence after the driver's tap; the driver's « Arrived » after a passenger's tap or the auto-close). A recorded lateness is only ever raised by it.
+- B16: the map data run prints the tiles, glyphs and sprite addresses; the app draws no map without all three.
+- Search results name the time window the server really searched.
+- B21: a crash at app start on Android, in react-native-screens' screen-removal listener (ADR 0031).
+- B47: asking for a seat with five requests already open says to withdraw one, instead of "try again in a minute".
+- B47: a message sent to a closed chat is refused with "This chat is read-only now.".
+- Trip day: a passenger marked absent, or a driver whose « Driver didn't come » waits for a contest, can still contest after the driver interrupts the trip (with the matching server change).
+- B16c: a first install on a new server no longer stops half way through the database setup.
+- Mobile: Home keeps the loaded next ride and attention line when a re-read on focus fails (05 M11, S0-88); a first read that fails is `error` and Home then draws the card at rest.
+- Mobile: the driver's absent sheet (M39) says the server's contest window ("within 24 h", "within 3 min" in the demo) in place of a fixed "24 h"; it claims no length while the setting is not read.
+- B43: a newly built staging host gets the demo's charter and privacy notice; production still gets none.
+- Today's demo trip no longer shows as running late, or skips the early-arrival warning, after an early reset.
 
 ### Security
 
@@ -2149,6 +2202,8 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B40: a suspension or a ban ends the member's sessions at once.
 - B40: a message report filed without the reporter's yes shares the reported message only, and a report's audit trail and detail no longer give the decision or reason that also closed a report its reader is a party to.
 - B40: until "Remove message" on evidence is built, the console has no button to remove a message whose reporter did not share the conversation (the server call allows it); it is owed before the app can report a message.
+- The stack's logs no longer hold a photo's file name or a link that opens it, and the API gateway no longer logs
+  request addresses at all (B58).
 
 ### Removed
 

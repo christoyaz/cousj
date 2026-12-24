@@ -336,16 +336,20 @@ rows:
   # ---- PT-INJ: injection (08 §14.4) ------------------------------------------------------------------------------
   - id: PT-INJ-01
     area: Injection
-    status: partial
+    status: proven
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed in any public table (a content hash). The run reaches only part of the text parameters (24 on the local schema when it was written; the test requires more than 20, as the call succeeds or its refusal names the parameter as its field); the rest are refused by an earlier check on a stand-in value (staff-only admin_* functions, calls that need a trip, a conversation or a request of the caller, a driver attestation, enumerated text values). The rule that no SQL is built from a string is held by the sql-conventions check and the RPC tests.'
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+      - tools/pentest/inj/pt-inj-staff.int.test.ts
+    note: 'Every text parameter of every member-callable function, staff ones included, over PostgREST (a new one fails the run until it is attacked), with the SQL metacharacter strings reaching it, and each string field of the member Edge Function bodies: no 5xx, no SQL in the answer, schema unchanged. Where a success uses its state up, only the three SQL strings and the filter string are sent. Filter syntax in table reads is PT-INJ-03; that no SQL is built from a string is also held by the sql-conventions check.'
   - id: PT-INJ-02
     area: Injection
     status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'The same run sends a payload inside an object to the jsonb parameters, but reaches only report_arrival.p_evidence (the test requires at least one). The admin_* ones are staff-only; publish_trip.p_repeat is refused before it (the driver attestation) and update_trip.p_patch needs a trip of the caller. The others are not exercised.'
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+      - tools/pentest/inj/pt-inj-staff.int.test.ts
+    note: 'Every jsonb parameter of a member-callable function gets the strings inside one key or list item and reaches its checks with them. Its other keys do not get them, and arguments of other types (numbers, ids, times, id lists) are refused by their type and are not attacked here. Log lines are PT-INJ-04.'
   - id: PT-INJ-03
     area: Injection
     status: proven
