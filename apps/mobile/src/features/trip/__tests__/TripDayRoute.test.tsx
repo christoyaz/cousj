@@ -623,6 +623,19 @@ describe('TripDayRoute: the sheet and the bar', () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
+  it('opens the wrap-up on an interrupted trip on which a seat completed (TR-7)', async () => {
+    current = page({
+      status: 'cancelled',
+      seats: [{ ...seat(BOOKING, 1, '07:31', '07:51'), status: 'completed' }],
+    });
+    serve({
+      get_trip_wrap_up: () =>
+        ok({ trip_id: TRIP, trip_status: 'cancelled', arrived_at: null, bookings: [] }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('header', { name: 'Trip finished' })).toBeOnTheScreen();
+  });
+
   it.each(['arrived', 'completed', 'cancelled'])(
     'stops live sharing for the trip once it is over (%s)',
     async (status) => {

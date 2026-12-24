@@ -35,8 +35,9 @@
 			request>remote_ip ip_mask 16 32
 			request>client_ip ip_mask 16 32
 			# Caddy's `query { delete * }` deletes only a parameter named "*", so the whole query goes:
-			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2).
-			request>uri regexp \?.*$ ?redacted
+			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2). A photo's object name, which
+			# holds its owner's id, goes too (review-log X1-15).
+			request>uri regexp (/avatars/)[^?]*|(\?).*$ ${1}${2}redacted
 			request>headers>Authorization delete
 			request>headers>Apikey delete
 			request>headers>Cookie delete
@@ -81,8 +82,9 @@
 			request>remote_ip ip_mask 16 32
 			request>client_ip ip_mask 16 32
 			# Caddy's `query { delete * }` deletes only a parameter named "*", so the whole query goes:
-			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2).
-			request>uri regexp \?.*$ ?redacted
+			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2). A photo's object name, which
+			# holds its owner's id, goes too (review-log X1-15).
+			request>uri regexp (/avatars/)[^?]*|(\?).*$ ${1}${2}redacted
 			request>headers>Authorization delete
 			request>headers>Apikey delete
 			request>headers>Cookie delete
@@ -169,13 +171,13 @@
 }
 
 # The admin console: its own origin and the CSP of 06 §6.2 (no wss://, no third party). The site body is
-# sites/console.caddy, shared with the local prod-like run (console-local.Caddyfile, B18b), with the API origin
-# as its argument; this edge never sets CSP_UPGRADE, so upgrade-insecure-requests stays. Its files arrive
+# sites/console.caddy, shared with the local prod-like run (console-local.Caddyfile, B18b), with the API and tiles
+# origins as its arguments; this edge never sets CSP_UPGRADE, so upgrade-insecure-requests stays. Its files arrive
 # with B18c; until then the folder is empty and the site answers 404.
 {$EDGE_SITE_SCHEME}console.{$PUBLIC_BASE_DOMAIN} {
 	import edge_tls
 	import access_log
-	import sites/console.caddy https://api.{$PUBLIC_BASE_DOMAIN}
+	import sites/console.caddy https://api.{$PUBLIC_BASE_DOMAIN} https://tiles.{$PUBLIC_BASE_DOMAIN}
 }
 
 # Map tiles, style, glyphs and sprites (01 §9.3); the files arrive with B14a.

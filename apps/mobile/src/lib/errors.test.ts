@@ -124,6 +124,7 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
         { code: 'rate_limited', params: { limit: 'request.max_pending_per_passenger' } },
         REF,
       ).key,
+      errorText({ code: 'invalid_state', params: { rule: 'driver_not_started' } }, REF).key,
     ]);
     const keys = Object.keys(catalogue).filter((key) => key.startsWith('errors.'));
     expect(keys.length).toBeGreaterThan(0);
