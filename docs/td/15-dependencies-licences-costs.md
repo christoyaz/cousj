@@ -48,7 +48,7 @@ Exceptions ([`security/licence-exceptions.yaml`](../../security/licence-exceptio
 | Semgrep image | LGPL-2.1 engine; the image also holds a proprietary binary | CI only; only the LGPL engine runs                                        |
 | splinter SQL  | none stated                                                | database advisor, fetched at a pinned commit in CI, never copied          |
 
-A generated licence report (design 09 §9.3) is **not built yet**. A software bill of materials comes from `pnpm sbom` ([ADR 0004](../adr/0004-sbom-tool.md)).
+The generated licence report (design 09 §9.3) is [`docs/generated/licences.md`](../generated/licences.md): a dated snapshot of the production npm packages, written by hand with `node tools/docs/licences.ts` after `pnpm install`, not checked for drift. It does not cover container images, Deno imports, native libraries or development dependencies. A software bill of materials comes from `pnpm sbom` ([ADR 0004](../adr/0004-sbom-tool.md)).
 
 ## Map data, style, fonts and icons
 
