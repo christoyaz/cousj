@@ -1,5 +1,7 @@
 # Runbook: reset staging's demo data, `demo-reset.sh` (B23)
 
+- **Do not run it on staging yet.** Nobody runs a demo reset on staging until the private staff password is live
+  there: a reset gives the two staff personas their roles back.
 - **Purpose:** put the fictitious demo dataset (design 02 §14: about 40 members, their trips, seats, chats, weekly
   series and reports, dated from that moment) on staging, replacing the members' data that is there. Every demo scene
   starts from it.
@@ -83,6 +85,26 @@ public password.
 3. **Reset.** `sudo /opt/cousj/bin/demo-reset.sh` (the same as `... reset`). It prints `the demo data is loaded`,
    then `exports bucket emptied (n files)`.
 4. Sign in as a demo persona (password and list: `infra/keycloak/personas.example.md`) and open Home.
+
+## Before a live demo: what to redo after the reset
+
+The reset deletes every sign-in account, the staff's two-step factor included, so do all of this after it. Run the
+reset **10 to 15 minutes before the demo starts**: that leaves time for the list. Karim's trip today leaves about 4
+minutes after the reset, so it will have left before DS-07; Start trip is still offered then (PR 756).
+
+1. **Console (Lina Fares):** open the console, sign in as her persona, then **set up two-step again**: on "Set up your
+   authenticator" scan the new QR code with the authenticator app (delete the old entry first, so the wrong code is
+   not typed later) and enter the 6-digit code.
+2. **Phone (Maya Khoury):** if the app still shows someone signed in, sign out; then sign in, allow notifications and
+   open Home. The phone registers for notifications at that sign-in.
+3. **Emulator (Karim Haddad):** the same: sign out if needed, sign in and open Home.
+
+At DS-07, if the car reaches the campus before about 12 minutes after the departure (16 minutes after the reset), the
+app says "This is earlier than the trip could arrive. Confirm to record it anyway." and Karim confirms. "Absent" may
+already be open by then, the trip having left. The console's sign-out after 15 idle minutes is designed but not built.
+
+The demo script (§2, §8.1 (3)) still says the reset runs right before DS-02, about 30 seconds ahead. Steps 1 to 3 do
+not fit in that time. Not yet rehearsed on a host or a device.
 
 ## Verification
 
