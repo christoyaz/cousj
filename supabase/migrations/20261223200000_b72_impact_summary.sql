@@ -7,12 +7,14 @@ select r.campus_id, pg_catalog.date_trunc('month', r.occurred_on::timestamp)::da
   pg_catalog.count(*) as rides, pg_catalog.count(distinct r.trip_id) as trips,
   pg_catalog.count(distinct b.passenger_id) as passengers, pg_catalog.sum(r.on_board_m) as on_board_m,
   pg_catalog.sum(r.litres_avoided_ml) as litres_ml, pg_catalog.sum(r.co2_avoided_g) as co2_g,
-  pg_catalog.sum(r.money_saved_minor) as money_minor,
+  case when pg_catalog.count(*) = pg_catalog.count(r.money_saved_minor) then pg_catalog.sum(r.money_saved_minor) end as money_minor,
   pg_catalog.count(*) filter (where r.s_p = 0.5) as not_answered_rides
 from public.impact_records as r
 join public.bookings as b on b.id = r.booking_id
 group by 1, 2;
 revoke all on private.impact_totals from public, anon, authenticated, service_role;
+comment on view private.impact_totals is
+  'B72: by campus and month, with no small-group floor: a reader that shows it must apply one (04 §8.1, 02 §7.1).';
 
 -- The first day of the semester of a Beirut date: 1 September to 31 January, then 1 February to 31 August.
 create function private.semester_start(p_on date) returns date
@@ -23,6 +25,36 @@ as $$
     case when extract(month from p_on) between 2 and 8 then 2 else 9 end, 1)
 $$;
 revoke all on function private.semester_start(date) from public, anon, authenticated, service_role;
+
+-- How far into a semester the community totals go. A live sum would give one ride away: read it, let one trip
+-- complete, read it again. So the records are taken in the order they were frozen, and the totals move in steps,
+-- each step only once 5 different passengers are in it.
+create function private.impact_cutoff(p_since date) returns timestamptz
+language plpgsql stable set search_path = ''
+as $$
+declare
+  v_cut timestamptz;
+  v_seen uuid[] := '{}';
+  v_run record;
+begin
+  for v_run in
+    select r.created_at, pg_catalog.array_agg(b.passenger_id) as passengers
+    from public.impact_records as r
+    join public.bookings as b on b.id = r.booking_id
+    where r.occurred_on >= p_since
+    group by r.created_at
+    order by r.created_at
+  loop
+    v_seen := array(select distinct x from pg_catalog.unnest(v_seen || v_run.passengers) as x where x is not null);
+    if pg_catalog.cardinality(v_seen) >= 5 then
+      v_cut := v_run.created_at;
+      v_seen := '{}';
+    end if;
+  end loop;
+  return v_cut;
+end;
+$$;
+revoke all on function private.impact_cutoff(date) from public, anon, authenticated, service_role;
 
 create function public.get_impact_summary() returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -42,23 +74,24 @@ begin
   -- block (the booking's own policy).
   select pg_catalog.jsonb_build_object('rides', pg_catalog.count(*), 'on_board_m', pg_catalog.sum(r.on_board_m),
       'co2_g', pg_catalog.sum(r.co2_avoided_g), 'litres_ml', pg_catalog.sum(r.litres_avoided_ml),
-      'money_minor', pg_catalog.sum(r.money_saved_minor))
+      'money_minor',
+        case when pg_catalog.count(*) = pg_catalog.count(r.money_saved_minor) then pg_catalog.sum(r.money_saved_minor) end)
     into v_mine
   from public.impact_records as r
   join public.bookings as b on b.id = r.booking_id
   where b.passenger_id = v_uid
   having pg_catalog.count(*) > 0;
 
-  -- All of USJ this semester, shown only once 5 different passengers are in it (02 §7.1: no smaller group).
+  -- All of USJ this semester, up to the last step (impact_cutoff; 02 §7.1: no group under 5).
   v_since := private.semester_start((pg_catalog.now() at time zone 'Asia/Beirut')::date);
   select pg_catalog.jsonb_build_object('rides', pg_catalog.count(*), 'on_board_m', pg_catalog.sum(r.on_board_m),
       'co2_g', pg_catalog.sum(r.co2_avoided_g), 'litres_ml', pg_catalog.sum(r.litres_avoided_ml),
-      'money_minor', pg_catalog.sum(r.money_saved_minor))
+      'money_minor',
+        case when pg_catalog.count(*) = pg_catalog.count(r.money_saved_minor) then pg_catalog.sum(r.money_saved_minor) end)
     into v_community
   from public.impact_records as r
-  join public.bookings as b on b.id = r.booking_id
-  where r.occurred_on >= v_since
-  having pg_catalog.count(distinct b.passenger_id) >= 5;
+  where r.occurred_on >= v_since and r.created_at <= private.impact_cutoff(v_since)
+  having pg_catalog.count(*) > 0;
 
   return pg_catalog.jsonb_build_object('mine', v_mine, 'community', v_community, 'counterfactual',
     (select p.commute_counterfactual from public.profile_private as p where p.user_id = v_uid));

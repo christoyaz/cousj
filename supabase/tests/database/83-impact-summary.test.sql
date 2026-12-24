@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(16);
+select plan(19);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.as_member(p_code text, p_sql text) returns jsonb
@@ -46,7 +46,7 @@ select throws_ok($$select pg_temp.as_member('U-ACC', 'select public.set_commute_
   'PT400', 'invalid_input', 'no null answer');
 
 -- B1's record again for more bookings, each with its own passenger, this semester unless p_on says otherwise.
-create function pg_temp.more(p_passenger text, p_no integer, p_on date default null) returns void
+create function pg_temp.more(p_passenger text, p_no integer, p_on date default null, p_after integer default 0) returns void
 language plpgsql as $$
 declare
   v_id constant uuid := ('a3300000-0000-4000-8000-0000000007' || lpad(p_no::text, 2, '0'))::uuid;
@@ -59,7 +59,7 @@ begin
   from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000001';
   insert into public.impact_records
   select (jsonb_populate_record(null::public.impact_records, to_jsonb(r) || jsonb_build_object('booking_id', v_id,
-    'occurred_on', coalesce(p_on, (now() at time zone 'Asia/Beirut')::date)))).*
+    'created_at', now() + make_interval(mins => p_after), 'occurred_on', coalesce(p_on, (now() at time zone 'Asia/Beirut')::date)))).*
   from public.impact_records as r where r.booking_id = 'a3300000-0000-4000-8000-000000000001';
   set local session_replication_role = origin;
 end;
@@ -74,8 +74,23 @@ select is(pg_temp.summary('U-DRV') -> 'community',
   'five passengers: the totals of this semester, last semester''s ride left out');
 select is(pg_temp.summary('U-ACC') -> 'mine' -> 'rides', '2'::jsonb, 'its own figures keep every semester');
 
+-- A later ride never shows on its own: the totals move only when 5 more passengers are in the step (the change
+-- between two reads would otherwise be one person's distance and answer).
+select pg_temp.more('U-DRV', 6, null, 1);
+select is(pg_temp.summary('U-REQ') -> 'community' -> 'rides', '5'::jsonb, 'one more ride: the totals do not move');
+select pg_temp.more(c, 10 + n::int, null, 1 + n::int)
+from unnest(array['U-BLK', 'U-PAST', 'U-CXL', 'MOD']) with ordinality as u (c, n);
+select is(pg_temp.summary('U-REQ') -> 'community',
+  '{"rides": 10, "on_board_m": 203000, "co2_g": 37380, "litres_ml": 15920, "money_minor": null}'::jsonb,
+  'five more passengers: they appear together');
+
+-- Money is given only once every ride in a figure has a price (B69): a part of it would read as the whole.
+update public.impact_records set money_saved_minor = 100 where booking_id = 'a3300000-0000-4000-8000-000000000001';
+select is(array[pg_temp.summary('U-ACC') -> 'mine' -> 'money_minor', pg_temp.summary('U-ACC') -> 'community' -> 'money_minor'],
+  array['null'::jsonb, 'null'::jsonb], 'some rides without a price: no money figure');
+
 select results_eq($$select sum(rides)::int, sum(on_board_m)::int, sum(co2_g)::int from private.impact_totals$$,
-  $$values (6, 121800, 22428)$$, 'the totals view holds every record, by campus and month');
+  $$values (11, 223300, 41118)$$, 'the totals view holds every record, by campus and month');
 select is(has_table_privilege('authenticated', 'private.impact_totals', 'select'), false, 'members never read the view');
 select * from finish();
 rollback;
