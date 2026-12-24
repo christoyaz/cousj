@@ -5,7 +5,6 @@
 // checks every rule again (R-3, R-15), party and staff author included, and its refusal is shown as it came.
 import {
   adminGetReportConversation,
-  adminRemoveMessage,
   type ConversationMessage,
   type ReportConversation,
   type ReportDetail,
@@ -14,41 +13,38 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
-import { ReadFailure, unwrap } from '../../api/read-failure';
-import { useStaff } from '../../auth/useStaff';
+import { unwrap } from '../../api/read-failure';
 import { DateTime } from '../../components/DateTime';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { words } from './labels';
+import { failureCode, useRemoveMessage } from './remove-message';
 import { CALL_LIMIT_MS } from './ReportActions';
 
-function failureCode(error: unknown): string {
-  return error instanceof ReadFailure ? error.code : 'unknown';
-}
-
-export function ReportConversationPanel({ d }: { d: ReportDetail }) {
+export function ReportConversationPanel({
+  d,
+  removed,
+  onRemoved,
+  isDone,
+  setDone,
+}: {
+  d: ReportDetail;
+  /** Messages removed on this page, here or in the evidence. */
+  removed: ReadonlySet<string>;
+  onRemoved: (messageId: string) => void;
+  isDone: boolean;
+  setDone: (done: boolean) => void;
+}) {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const queryClient = useQueryClient();
-  const staff = useStaff();
   const titleId = useId();
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   const [conversation, setConversation] = useState<ReportConversation | null>(null);
   const [asking, setAsking] = useState(false);
-  const [removing, setRemoving] = useState<string | null>(null);
-  const [removedDone, setRemovedDone] = useState(false);
   const inFlight = useRef(false);
-
-  const mayRemove =
-    staff !== undefined &&
-    staff !== null &&
-    (d.status === 'in_review' || (d.status === 'escalated' && staff.admin));
-  // The report changed under the dialog (another moderator decided it): the chosen message is forgotten, so that the
-  // dialog never opens again by itself. The refusal that said so stays in the panel.
-  if (removing !== null && !mayRemove) setRemoving(null);
-  const target = mayRemove ? removing : null;
-  const chosen = conversation?.messages.find((m) => m.id === target);
 
   // The button that opened a dialog is gone after a read or a removal: the keyboard goes to the section's heading.
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -87,64 +83,26 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
     },
   });
 
-  const remove = useMutation({
-    mutationFn: async (result: ReasonResult & { messageId: string }) =>
-      unwrap(
-        await adminRemoveMessage(
-          client,
-          {
-            reportId: d.id,
-            messageId: result.messageId,
-            reason: result.reason,
-            clientRequestId: result.clientRequestId,
-          },
-          AbortSignal.timeout(CALL_LIMIT_MS),
-        ),
-      ),
-    onSuccess: ({ messageId }) => {
-      markRemoved(messageId);
-      setRemoving(null);
-      setRemovedDone(true);
-      setFocusHeading((n) => n + 1);
-      rereadTrail();
-    },
-    // Another moderator acted first: the report is read again so the buttons follow. The server refuses the state for
-    // the report or for the message; if the report read now still takes a removal, the message is the one already gone.
-    onError: async (error, { messageId }) => {
-      if (failureCode(error) !== 'invalid_state') return;
-      try {
-        await queryClient.invalidateQueries(
-          { queryKey: ['report', d.id], exact: true },
-          { throwOnError: true },
-        );
-      } catch {
-        return;
-      }
-      const status = queryClient.getQueryData<ReportDetail>(['report', d.id])?.status;
-      if (status === 'in_review' || status === 'escalated') {
-        markRemoved(messageId);
-        setRemoving(null);
-      }
-    },
-    onSettled: () => {
-      inFlight.current = false;
-    },
-  });
-
-  function markRemoved(messageId: string) {
-    setConversation((shown) =>
-      shown === null
-        ? shown
-        : {
-            ...shown,
-            messages: shown.messages.map((m) => (m.id === messageId ? { ...m, removed: true } : m)),
-          },
-    );
-  }
-
   const error = (mutationError: unknown) =>
     mutationError === null ? null : (
       <ErrorMessage code={failureCode(mutationError)} reference={reference} />
+    );
+
+  const remove = useRemoveMessage(d, {
+    textOf: (id) => {
+      const m = conversation?.messages.find((x) => x.id === id);
+      return m === undefined ? undefined : words(t, m.quickReply, m.body);
+    },
+    onRemoved,
+    onDone: () => setFocusHeading((n) => n + 1),
+    isDone,
+    setDone,
+  });
+
+  // Inside a dialog, with the way on when the refusal is about the sign-in.
+  const refusal = (mutationError: unknown) =>
+    mutationError === null ? null : (
+      <DialogRefusal code={failureCode(mutationError)} reference={reference} />
     );
 
   return (
@@ -168,9 +126,7 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
         </>
       ) : (
         <>
-          {removedDone ? (
-            <p role="status">{t('console.reports.conversation.removedDone')}</p>
-          ) : null}
+          {remove.done}
           {conversation.truncated ? (
             <p className="text-muted-foreground">{t('console.reports.conversation.truncated')}</p>
           ) : null}
@@ -181,21 +137,17 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
               {conversation.messages.map((m) => (
                 <Message
                   key={m.id}
-                  message={m}
+                  message={{ ...m, removed: m.removed || removed.has(m.id) }}
                   onRemove={
-                    mayRemove && m.sender !== 'system' && !m.removed
-                      ? () => {
-                          remove.reset();
-                          setRemovedDone(false);
-                          setRemoving(m.id);
-                        }
+                    remove.ask !== null && m.sender !== 'system' && !m.removed && !removed.has(m.id)
+                      ? () => remove.ask?.(m.id)
                       : null
                   }
                 />
               ))}
             </ul>
           )}
-          {target !== null ? null : error(remove.error)}
+          {remove.refused}
         </>
       )}
       <ReasonDialog
@@ -207,7 +159,7 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
         consequence={
           <div className="grid gap-1">
             <p>{t('console.reports.conversation.viewConsequence')}</p>
-            {error(view.error)}
+            {refusal(view.error)}
           </div>
         }
         onConfirm={(result) => {
@@ -216,31 +168,7 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
           view.mutate(result);
         }}
       />
-      <ReasonDialog
-        open={target !== null}
-        onOpenChange={(open) => {
-          if (!open) setRemoving(null);
-        }}
-        title={t('console.reports.conversation.removeTitle')}
-        confirmLabel={t('console.reports.conversation.remove')}
-        pending={remove.isPending}
-        consequence={
-          <div className="grid gap-1">
-            <p>{t('console.reports.conversation.removeConsequence')}</p>
-            {chosen === undefined ? null : (
-              <blockquote className="max-h-40 overflow-y-auto border-s border-border ps-3 whitespace-pre-wrap">
-                {words(t, chosen.quickReply, chosen.body)}
-              </blockquote>
-            )}
-            {error(remove.error)}
-          </div>
-        }
-        onConfirm={(result) => {
-          if (inFlight.current || target === null) return;
-          inFlight.current = true;
-          remove.mutate({ ...result, messageId: target });
-        }}
-      />
+      {remove.dialog}
     </section>
   );
 }

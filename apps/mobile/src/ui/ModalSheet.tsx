@@ -72,6 +72,14 @@ export function ModalSheet({
   useEffect(() => {
     latest.current = { visible, busy, onDismiss };
   }, [visible, busy, onDismiss]);
+  // The library ends the close of an unmounted sheet later: it has nothing left to report.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
 
   // The content's SheetTitle: the screen reader's focus goes to it once the sheet is open.
   const title = useRef<View | null>(null);
@@ -104,7 +112,7 @@ export function ModalSheet({
 
   const dismissed = useCallback(() => {
     setMounted(false);
-    if (latest.current.visible) latest.current.onDismiss();
+    if (!gone.current && latest.current.visible) latest.current.onDismiss();
   }, []);
 
   const backdrop = useCallback(

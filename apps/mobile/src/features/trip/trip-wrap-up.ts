@@ -214,7 +214,11 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
   // Mid-trip nothing has arrived. The side that was MARKED reads it: a passenger marked absent (« Marked as absent »),
   // a driver reported by a passenger (« A passenger says you didn't come »); a mark under review that the viewer
   // gave, or any other seat, gets the neutral title, and a passenger dropped off the usual one without a time.
-  const underWay = wrapUp.tripStatus === 'in_progress';
+  // An interrupted trip (cancelled) never arrived: its marked seats read as mid-trip ones.
+  // The viewer's side of a mark reads the same on an interrupted trip; the neutral « still under way » title and the
+  // driver's outcome-only list are for a running trip only: an interrupted one also answers the seats that completed.
+  const running = wrapUp.tripStatus === 'in_progress';
+  const underWay = running || wrapUp.tripStatus === 'cancelled';
   const outcome = (seat: WrapUpBooking) =>
     seat.status === 'no_show' || seat.status === 'driver_no_show' || seat.status === 'disputed';
   const marked = seats.filter(outcome);
@@ -223,19 +227,22 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
       ? { key: TITLE_ABSENT, params: {} }
       : underWay && viewer === 'driver' && marked.some((seat) => seat.noShow?.by === 'driver')
         ? { key: TITLE_DRIVER_MARK, params: {} }
-        : underWay && marked.length > 0
+        : running && marked.length > 0
           ? { key: TITLE_UNDER_WAY, params: {} }
-          : time === null
-            ? to
-              ? { key: TITLE_NO_TIME, params: { campus } }
-              : { key: TITLE_FROM_NO_TIME, params: {} }
-            : to
-              ? { key: TITLE, params: { campus, time } }
-              : { key: TITLE_FROM, params: { time } };
+          : // interrupted after a seat completed (TR-7): no arrival at the campus to claim
+            wrapUp.tripStatus === 'cancelled'
+            ? { key: TITLE_FROM_NO_TIME, params: {} }
+            : time === null
+              ? to
+                ? { key: TITLE_NO_TIME, params: { campus } }
+                : { key: TITLE_FROM_NO_TIME, params: {} }
+              : to
+                ? { key: TITLE, params: { campus, time } }
+                : { key: TITLE_FROM, params: { time } };
   return {
     title,
     // the driver's sheet mid-trip lists the seats that have an outcome, not the riders still ahead
-    seats: (underWay && viewer === 'driver' ? seats.filter(outcome) : seats).map((seat) => ({
+    seats: (running && viewer === 'driver' ? seats.filter(outcome) : seats).map((seat) => ({
       bookingId: seat.bookingId,
       rider:
         viewer === 'driver' && seat.rider !== null
@@ -257,3 +264,15 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
     })),
   };
 }
+
+/**
+ * A passenger's seat the page can tell carries a mark to contest or follow: absent, or under review. On an interrupted
+ * trip only « absent »: the interruption also disputes seats (no mark, nothing to read), and the page cannot tell
+ * those from a contested mark, so it asks only where the mark is certain (the server answers a marked seat, or one that completed, on an interrupted trip).
+ */
+export const passengerSeatMarked = (tripStatus: string, seat: string): boolean =>
+  seat === 'no_show' || (seat === 'disputed' && tripStatus !== 'cancelled');
+
+/** The same for the driver's seats: « Driver didn't come » waiting, or under review (not on an interrupted trip). */
+export const driverSeatMarked = (tripStatus: string, seat: string): boolean =>
+  seat === 'driver_no_show' || (seat === 'disputed' && tripStatus !== 'cancelled');

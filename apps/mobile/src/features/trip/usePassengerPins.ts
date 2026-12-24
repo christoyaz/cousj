@@ -7,12 +7,25 @@
 // that is not a UUID is notFound with no call. A read left behind (another trip, the page gone) is aborted and its
 // answer dropped. refetch() reads again and keeps the shown rows until the new answer comes; an error stays,
 // retrying, until then (07 ErrorState).
-import { searchPassengerRequests, type PassengerPin, type RpcResult } from '@cousj/api-client';
+// The pins are refined before they are shown (04 §2.6), so no row moves under the driver's finger: one
+// trip-quote `refine` call for the first ten, ranked by the refined detour, then the time fit. A pin the refine
+// leaves out (too far a detour) goes, unless the driver's invite to it is pending. A refine that fails, stalls or
+// answers with estimates only leaves the rows as the search gave them. The rows still show the search's cheap
+// estimate and never a late risk: that is said at Invite time only (the student, 18 Dec 2026).
+import {
+  getPinRefine,
+  searchPassengerRequests,
+  type PassengerPin,
+  type RpcResult,
+} from '@cousj/api-client';
+import { PIN_REFINE_MAX } from '@cousj/schemas';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
 
 export const PASSENGER_PINS_TIMEOUT_MS = 10_000;
+/** The longest the rows wait for the refine (04 §2.8: 800 ms warm), inside the read's own limit. */
+export const PIN_REFINE_TIMEOUT_MS = 5_000;
 
 export type PassengerPinsQuery =
   | { status: 'loading' }
@@ -33,6 +46,48 @@ function pinsQuery(result: RpcResult<PassengerPin[]>): PassengerPinsQuery {
   return { status: 'error', error: result.error, retrying: false };
 }
 
+async function refined(
+  tripId: string,
+  pins: PassengerPin[],
+  read: AbortSignal,
+): Promise<PassengerPin[]> {
+  const ids = pins.map((p) => p.id);
+  if (ids.length === 0) return pins;
+  const own = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => own.abort();
+  read.addEventListener('abort', stop);
+  try {
+    const answer = await Promise.race([
+      getPinRefine(getSupabase(), tripId, ids, own.signal),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => {
+          own.abort();
+          resolve(null);
+        }, PIN_REFINE_TIMEOUT_MS);
+      }),
+    ]);
+    if (answer === null || answer.error !== null || answer.data.mode !== 'refined') return pins;
+    const found = new Map(answer.data.results.map((r) => [r.id.toLowerCase(), r.detourS]));
+    const ranked: { pin: PassengerPin; detourS: number }[] = [];
+    const rest: PassengerPin[] = [];
+    pins.forEach((pin, index) => {
+      const detourS = found.get(pin.id.toLowerCase());
+      if (detourS !== undefined) ranked.push({ pin, detourS });
+      else if (index >= PIN_REFINE_MAX || pin.invited) rest.push(pin);
+    });
+    ranked.sort(
+      (a, b) => a.detourS - b.detourS || Math.abs(a.pin.timeDeltaS) - Math.abs(b.pin.timeDeltaS),
+    );
+    return [...ranked.map((r) => r.pin), ...rest];
+  } catch {
+    return pins;
+  } finally {
+    clearTimeout(timer);
+    read.removeEventListener('abort', stop);
+  }
+}
+
 export function usePassengerPins(tripId: string): {
   query: PassengerPinsQuery;
   refetch: () => void;
@@ -49,6 +104,10 @@ export function usePassengerPins(tripId: string): {
     const timer = setTimeout(() => controller.abort(), PASSENGER_PINS_TIMEOUT_MS);
     void searchPassengerRequests(getSupabase(), tripId, controller.signal)
       .then(pinsQuery, (): PassengerPinsQuery => FAILED)
+      .then(async (query): Promise<PassengerPinsQuery> => {
+        if (!live || query.status !== 'ready') return query;
+        return { ...query, pins: await refined(tripId, query.pins, controller.signal) };
+      })
       .then((query) => {
         if (live) setState({ tripId, query });
       })

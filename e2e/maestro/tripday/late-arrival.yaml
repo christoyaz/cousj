@@ -1,8 +1,8 @@
 # day-05 (05 §19.2, M36, M40; demo scene DS-10, the late-arrival mark): the driver (karim.haddad) arrives after the
-# promise on the seed's TODAY trip, and the wrap-up says the mark. Date the demo back first, so the trip left 49 minutes
-# ago and its promise passed 9 minutes ago (a mark needs more than 5): `pnpm demo:reset --target local --ago 53`, wait a
-# minute (the trip-tick moves the trip to in progress; Home does not offer it before), then this flow. The wrap-up then reads about 10 minutes late. The contest opens for 3 minutes in the demo seed; this flow
-# does not send it (arr-02 covers the contest sheet).
+# promise on the seed's TODAY trip, and the wrap-up says the mark. Date the demo back first, so the trip left 59 minutes
+# ago and its promise passed 9 minutes ago (a mark needs more than 5): `pnpm demo:reset --target local --ago 67`, wait a
+# minute (the trip-tick moves the trip to in progress; Home does not offer it before), then this flow. The wrap-up then reads about 10 minutes late. The contest opens for 3 minutes in the demo seed; the driver
+# sends one ("Why were you late?") and the mark reads as under review.
 # A RACE as it stands: the demo's auto-close (planned arrival + 5 min) is already due, so Arrived has to be tapped
 # before the next five-minute tick. Not tagged core: it needs its own reset. Android only (the permission dialogs of Start trip).
 # NOT RUN: never run on a device or an emulator. The server side was checked on the local stack on 24 Dec 2026: the
@@ -30,6 +30,24 @@ tags:
 - assertVisible: '\d+ min after your promise: a late-arrival mark'
 - assertVisible: 'Contest the mark.*'
 - takeScreenshot: day-05-late-mark
+# The driver's contest of the late mark.
+- tapOn:
+    id: 'wrapup.contest'
+- extendedWaitUntil:
+    visible: 'Why were you late\?'
+    timeout: 15000
+- tapOn:
+    id: 'contest.reason.road_closure'
+- tapOn:
+    id: 'contest.send'
+- extendedWaitUntil:
+    visible: '.*mark under review'
+    timeout: 30000
+- assertNotVisible:
+    id: 'contest.refusal'
+- assertNotVisible:
+    id: 'wrapup.contest'
+- takeScreenshot: day-05-contested
 - tapOn:
     id: 'wrapup.done'
 - extendedWaitUntil:

@@ -6,7 +6,7 @@
 # departure (about 12 min on the seed, departure 220 s after the reset), and the app's detector reports once. The
 # auto-close job closes the trip from about departure + 30 min, so the flow fails if the wrap-up comes later than
 # 28 min after Start trip (which assumes the tap came before the departure; see below).
-# State it needs: `pnpm demo:reset --target local`, then at once; an emulator that accepts mock positions and keeps its
+# State it needs: `pnpm demo:reset --target local --today-in 220`, then at once; an emulator that accepts mock positions and keeps its
 # screen on.
 # Start trip must be tapped before the departure: the flow does not check it (common/start-trip.yaml), and after a
 # late tap the auto-close can fall inside the 28 min.

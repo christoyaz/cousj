@@ -10,6 +10,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { draftOf, parseDraft, showValue, type Draft } from '../pages/settings/draft';
 import { takeLostFocus } from './focus';
+import { SETTING_HELP } from './setting-help';
 import { ReasonDialog, type ReasonResult } from './ReasonDialog';
 import { Button } from './ui/Button';
 import { Input, Textarea } from './ui/Field';
@@ -98,8 +99,10 @@ export function VersionedSettingsForm({
                 .filter((row) => row.group === group)
                 .map((row) => (
                   <div key={row.key} className="flex flex-wrap gap-2">
-                    <dt className="font-medium">{row.key}</dt>
-                    <dd className="font-mono text-muted-foreground">{showValue(row.value)}</dd>
+                    <dt className="font-medium wrap-anywhere">{row.key}</dt>
+                    <dd className="font-mono wrap-anywhere text-muted-foreground">
+                      {showValue(row.value)}
+                    </dd>
                   </div>
                 ))}
             </dl>
@@ -120,7 +123,7 @@ export function VersionedSettingsForm({
       {lost
         .filter((key) => key !== toldKey)
         .map((key) => (
-          <p key={key} role="alert" tabIndex={-1} ref={takeLostFocus}>
+          <p key={key} role="alert" tabIndex={-1} ref={takeLostFocus} className="wrap-anywhere">
             {t('console.settings.conflict', { key })}
           </p>
         ))}
@@ -166,8 +169,8 @@ export function VersionedSettingsForm({
             <ul className="grid gap-1">
               {edits.map(({ row, parsed }) => (
                 <li key={row.key} className="flex flex-wrap gap-2">
-                  <span className="font-medium">{row.key}</span>
-                  <span className="font-mono">
+                  <span className="font-medium wrap-anywhere">{row.key}</span>
+                  <span className="font-mono wrap-anywhere">
                     {t('console.settings.diff', {
                       old: showValue(row.value),
                       new: parsed.issue === null ? showValue(parsed.value) : '',
@@ -227,10 +230,8 @@ function SettingField({
   const schema = row.value_schema;
   const issue = parsed.issue;
   const unit = typeof schema['unit'] === 'string' ? schema['unit'] : null;
-  const help =
-    row.description_key !== null && i18n.exists(row.description_key)
-      ? t(row.description_key)
-      : null;
+  const helpKey = SETTING_HELP.get(row.description_key ?? '');
+  const help = helpKey !== undefined && i18n.exists(helpKey) ? t(helpKey) : null;
   const disabled = !row.editable;
   // The bounds show before a mistake (06 §8.2), on their own line.
   const bounds = [
@@ -321,14 +322,14 @@ function SettingField({
       {isSwitch ? (
         <label
           htmlFor={id}
-          className="flex min-h-12 w-fit cursor-pointer items-center gap-3 font-medium"
+          className="flex min-h-12 w-fit cursor-pointer items-center gap-3 font-medium wrap-anywhere"
         >
           {control}
           {row.key}
         </label>
       ) : (
         <>
-          <label htmlFor={id} className="font-medium">
+          <label htmlFor={id} className="font-medium wrap-anywhere">
             {row.key}
           </label>
           {control}

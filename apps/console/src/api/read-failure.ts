@@ -11,6 +11,21 @@ export class ReadFailure extends Error {
   }
 }
 
+/** Answers that say the caller may not read this: what that read returned before is dropped, and its refresh interval stops. */
+export const REFUSED: ReadonlySet<string> = new Set([
+  'forbidden',
+  'mfa_required',
+  'reauth_required',
+]);
+
+// Pages throw ReadFailure (its `code`) or their own failure with the code as the message.
+export const isRefusal = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  return REFUSED.has(
+    'code' in error && typeof error.code === 'string' ? error.code : error.message,
+  );
+};
+
 /** The answer's value, or a ReadFailure with its error code. */
 export function unwrap<T>(result: RpcResult<T>): T {
   if (result.error !== null) throw new ReadFailure(result.error.code);
