@@ -36,8 +36,8 @@ create index series_bookings_passenger_idx on public.series_bookings (passenger_
 alter table public.series_bookings enable row level security;
 -- 03 §3.18, SB-4 (B37 part 1b): a deleted passenger's seat rows are deleted with their profile, before the foreign keys act. Set null
 -- alone left each row readable to the driver after the passenger had blocked them, since the block row goes with its blocker and
--- the policy lets a row with no passenger through (08 §6.3: the pickup place is the passenger's); it also set a booking's
--- series_booking_id and passenger_id in one statement, which the foreign keys cannot both apply to the same row. A deleted
+-- the policy lets a row with no passenger through (08 §6.3: the pickup place is the passenger's); a cascade would instead set a
+-- booking's series_booking_id and passenger_id in one statement, which the foreign keys cannot both apply to the same row. A deleted
 -- driver's seats end with their series (deletion_effects) and go with it (trip_series.driver_id cascades).
 create function private.delete_member_seats() returns trigger
 language plpgsql volatile security definer set search_path = ''
