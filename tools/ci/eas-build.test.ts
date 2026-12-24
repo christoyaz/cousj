@@ -97,6 +97,7 @@ describe('the build', () => {
     ['ws', '8.23.0'],
     ['node-forge', '1.4.4'],
     ['uuid', '11.1.1'],
+    ['ts-deepmerge', '8.0.0'],
   ])('keeps every %s in that lockfile at %s or newer', (name, floor) => {
     const lock = JSON.parse(
       readFileSync(join(repoRoot, 'tools/ci/eas-cli/package-lock.json'), 'utf8'),
