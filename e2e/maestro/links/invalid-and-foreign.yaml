@@ -1,0 +1,100 @@
+# link-01 (05 §19.2): bad links and links to other members' things never show their content. Run it signed in as
+# MAESTRO_PERSONA_USERNAME=maya.khoury after `pnpm demo:reset`.
+# What the app does today, which is asserted as it is:
+# - an unknown route, and a chat id that is no id or not one of mine, open M68 ("Go to Home");
+# - the design's "another member's booking" has no route of its own (no booking link exists). Its nearest links are
+#   checked: another member's pending invite (Rita Hamdan's to Omar Haddad, seed d3600000-…-001; the seed's other
+#   pending requests have ids made by the database) shows "This request is no longer open.", another member's past
+#   trip (Karim's T0, d2300000-…-014) and a bad trip id show "This trip is no longer
+#   available.". Those three screens are not M68. The chat link with Léa's booking id (d3300000-…-002) is a valid
+#   UUID that is no conversation of Maya's, not a real foreign conversation (those ids are made by the database).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - links
+  - core
+---
+- runFlow: ../common/start-dev-client.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
+# Each wait for a closed page starts from home, so it cannot match a page left by the link before.
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+# A route the app does not have.
+- openLink: 'cousj-dev://booking/not-a-uuid'
+- extendedWaitUntil:
+    visible:
+      id: 'not-found'
+    timeout: 30000
+- assertVisible: 'This page isn.t available.*'
+- takeScreenshot: link-01-unknown-route
+- tapOn: 'Go to Home'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+# A bad id.
+- openLink: 'cousj-dev://chat/not-a-uuid'
+- extendedWaitUntil:
+    visible:
+      id: 'not-found'
+    timeout: 30000
+- takeScreenshot: link-01-bad-chat-id
+- tapOn: 'Go to Home'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+# A well-formed id that is not a conversation of mine.
+- openLink: 'cousj-dev://chat/d3300000-0000-4000-8000-000000000002'
+- extendedWaitUntil:
+    visible:
+      id: 'not-found'
+    timeout: 30000
+- assertNotVisible:
+    id: 'conversation-screen'
+- takeScreenshot: link-01-foreign-chat
+- tapOn: 'Go to Home'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+# Another member's pending invite.
+- openLink: 'cousj-dev://request/d3600000-0000-4000-8000-000000000001'
+- extendedWaitUntil:
+    visible:
+      id: 'request.closed'
+    timeout: 30000
+- assertVisible: 'This request is no longer open.'
+- assertNotVisible: '.*(Rita|Omar).*'
+- takeScreenshot: link-01-foreign-request
+- tapOn: 'Back to requests'
+- tapOn: 'Home.*'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+# Another member's past trip, then a bad trip id.
+- openLink: 'cousj-dev://trip/d2300000-0000-4000-8000-000000000014'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.unavailable'
+    timeout: 30000
+- assertNotVisible: '.*Léa.*'
+- takeScreenshot: link-01-foreign-trip
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+- openLink: 'cousj-dev://trip/not-a-uuid'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.unavailable'
+    timeout: 30000
+- takeScreenshot: link-01-bad-trip-id

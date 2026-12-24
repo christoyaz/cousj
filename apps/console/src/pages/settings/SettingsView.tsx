@@ -2,9 +2,11 @@
 // admin_list_settings, narrowed to the page's groups, drawn by VersionedSettingsForm and saved through
 // admin_update_settings. The server decides who may read and who may save (a moderator reads the rules groups and a
 // save is `forbidden`); useStaff only decides which controls to offer, and only an answer that says admin offers them.
-// After a save, or a `version_conflict` (someone else saved a key first), the registry is read again and the form
-// starts from the latest versions, so no value is saved over one nobody has seen.
+// A save's answer goes into the registry as read, so nothing asks to be saved twice when the read that follows fails.
+// After a save, or a `version_conflict` (someone else saved a key first), the registry is read again; the form keeps
+// what was typed over keys whose version has not moved, so no value is saved over one nobody has seen.
 import { adminListSettings, adminUpdateSettings, type SettingChange } from '@cousj/api-client';
+import type { SettingRow } from '@cousj/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +14,7 @@ import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { takeLostFocus } from '../../components/focus';
 import type { ReasonResult } from '../../components/ReasonDialog';
 import { VersionedSettingsForm } from '../../components/VersionedSettingsForm';
 
@@ -66,7 +69,15 @@ export function SettingsView({
       if (answer.error !== null) throw new SaveFailed(answer.error.code, answer.error.params);
       return answer.data;
     },
-    onSuccess: async () => {
+    onSuccess: async (data) => {
+      queryClient.setQueryData<SettingRow[]>(['settings'], (rows) =>
+        rows?.map((row) => {
+          const next = data.find((item) => item.key === row.key);
+          return next === undefined
+            ? row
+            : { ...row, value: next.value, version: next.version, updated_at: next.updated_at };
+        }),
+      );
       setSaved(true);
       await queryClient.invalidateQueries({ queryKey: ['settings'] });
     },
@@ -86,6 +97,8 @@ export function SettingsView({
     body =
       staff === undefined ? (
         <p role="status">{t('console.settings.loading')}</p>
+      ) : staff === null ? (
+        <ErrorMessage code="unknown" reference={reference} />
       ) : (
         <p>{t('console.settings.adminOnly')}</p>
       );
@@ -97,16 +110,20 @@ export function SettingsView({
     const rows = query.data.filter((row) => includes(row.group));
     body = (
       <>
-        {saved ? <p role="status">{t('console.settings.saved')}</p> : null}
+        {saved ? (
+          <p role="status" tabIndex={-1} ref={takeLostFocus}>
+            {t('console.settings.saved')}
+          </p>
+        ) : null}
         {conflict === null ? null : (
-          <p role="alert">
+          <p role="alert" tabIndex={-1} ref={takeLostFocus}>
             {t('console.settings.conflict', {
               key: typeof conflict.params['key'] === 'string' ? conflict.params['key'] : '',
             })}
           </p>
         )}
         <VersionedSettingsForm
-          key={rows.map((row) => `${row.key}:${String(row.version)}`).join()}
+          toldKey={typeof conflict?.params['key'] === 'string' ? conflict.params['key'] : undefined}
           rows={rows}
           canEdit={staff?.admin === true}
           pending={save.isPending}
@@ -114,6 +131,7 @@ export function SettingsView({
           onSave={(changes, result) => {
             if (inFlight.current) return;
             inFlight.current = true;
+            setSaved(false);
             save.mutate(
               { changes, result },
               {

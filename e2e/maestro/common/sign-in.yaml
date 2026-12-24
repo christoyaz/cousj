@@ -13,6 +13,14 @@ appId: app.cousj.dev
 - assertTrue:
     condition: ${!!(typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || typeof MAESTRO_PERSONA_PASSWORD !== 'undefined' && MAESTRO_PERSONA_PASSWORD)}
     label: 'A persona password was given (PERSONA_PASSWORD or MAESTRO_PERSONA_PASSWORD)'
+# An earlier run's persona keeps Keycloak's session in Chrome (the app's Sign out ends the phone's only), and another
+# persona is then refused. With CLEAR_CHROME=yes (or MAESTRO_CLEAR_CHROME=yes), on an emulator only, every sign-in
+# starts by clearing all of Chrome's data; without it Chrome is not touched. Leave it out for auth-03.
+- runFlow:
+    when:
+      true: ${!!(typeof CLEAR_CHROME !== 'undefined' && CLEAR_CHROME == 'yes' || typeof MAESTRO_CLEAR_CHROME !== 'undefined' && MAESTRO_CLEAR_CHROME == 'yes')}
+    commands:
+      - clearState: com.android.chrome
 - tapOn:
     id: 'welcome.signIn'
 # A fresh emulator's Chrome asks about an account and notifications before it shows the page.
