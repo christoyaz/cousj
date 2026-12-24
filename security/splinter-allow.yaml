@@ -71,6 +71,12 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_get_unread_counts_
     reason: the same template for the bell's count (05 §7.2); it counts only the caller's own unread rows, proved by the same pgTAP file (B25)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_my_home_point_
+    reason: the home point is in the private schema (02 S0-124b); it returns only auth.uid()'s own row, takes no argument and refuses a member being deleted, proved by supabase/tests/database/83-home-point.test.sql (B26)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_set_my_home_point_p_lat double precision, p_lng double precision
+    reason: the same template; it writes or removes only auth.uid()'s own row, checks the Lebanon box and stores nothing once deletion is asked, proved by the same pgTAP file (B26)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_my_profile_
     reason: by design (02 §5.5, §7.1; 05 M15, M44), the member reads its own profile, its own e-mail (S0-124) and its Verified mark as a boolean, which no column grant gives it; it reads only auth.uid()'s rows (never verified_at, the badge or an IdP id) and refuses a member being deleted, proved by supabase/tests/database/32-profile.test.sql (B26)
   - name: authenticated_security_definer_function_executable
@@ -268,6 +274,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_dismiss_report_p_report_id uuid, p_reason text
     reason: dismisses a report (06 §9.3); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses the report's target and its other parties, leaves an escalated report to an admin, tells the reporter report.closed and writes one report.dismiss audit row, proved by supabase/tests/database/53-report-triage.test.sql (B40)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_sanction_departed_p_report_id uuid, p_action text, p_reason text
+    reason: "decides a report about a member whose account was deleted while it was open (06 §9.3, B43 part 5c); it begins with private.require_staff('moderator') (a ban: an admin with a step-up), takes a reason of 10 to 500 characters, refuses the report's other parties, an escalated report to a moderator, a report whose member is still here and a report no kept code waits for; it writes one moderation.departed audit row, proved by the same pgTAP and the matrix test"
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_get_report_conversation_p_report_id uuid, p_reason text
     reason: the conversation attached to a report (06 §9.3); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses a party to the report, limits calls to 20 an hour and writes one report.conversation_view audit row, proved by supabase/tests/database/81-report-conversation.test.sql (B40)

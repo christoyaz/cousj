@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { takeLostFocus } from '../../components/focus';
 import type { ReasonResult } from '../../components/ReasonDialog';
@@ -110,13 +111,18 @@ export function SettingsView({
     const rows = query.data.filter((row) => includes(row.group));
     body = (
       <>
+        {/* The values stay on the page when a later read fails, so it says that they may be old. */}
+        {/* Always there, so that a screen reader hears the line arrive; a read paused offline says it too. */}
+        <p role="status" className={query.isError || query.isPaused ? undefined : 'sr-only'}>
+          {query.isError || query.isPaused ? t('console.settings.stale') : null}
+        </p>
         {saved ? (
           <p role="status" tabIndex={-1} ref={takeLostFocus}>
             {t('console.settings.saved')}
           </p>
         ) : null}
         {conflict === null ? null : (
-          <p role="alert" tabIndex={-1} ref={takeLostFocus}>
+          <p role="alert" tabIndex={-1} ref={takeLostFocus} className="wrap-anywhere">
             {t('console.settings.conflict', {
               key: typeof conflict.params['key'] === 'string' ? conflict.params['key'] : '',
             })}
@@ -127,7 +133,7 @@ export function SettingsView({
           rows={rows}
           canEdit={staff?.admin === true}
           pending={save.isPending}
-          failure={refused === null ? null : <ErrorMessage code={refused} reference={reference} />}
+          failure={refused === null ? null : <DialogRefusal code={refused} reference={reference} />}
           onSave={(changes, result) => {
             if (inFlight.current) return;
             inFlight.current = true;
