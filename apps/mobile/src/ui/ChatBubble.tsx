@@ -65,47 +65,53 @@ export function ChatBubble({
     failed: t('chat.message.failed'),
   };
   const label = t('chat.message.a11y', { name: author, time, message: text });
+  const spoken = shown === undefined ? label : `${label}, ${names[shown]}`;
+  const body = {
+    maxWidth: '80%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space['2'],
+    paddingVertical: theme.space['2'],
+    paddingHorizontal: theme.space['3'],
+    borderRadius: theme.radius.lg,
+    ...(mine ? { borderBottomEndRadius: theme.radius.xs } : {}),
+    backgroundColor: mine ? theme.colors.primaryContainer : theme.colors.chatBubbleTheirs,
+  } as const;
+  const content = (
+    <>
+      {quickReply ? (
+        <View testID={`${testID}-quick-reply`}>
+          <AppIcon name="quickReply" size="sm" color={mine ? 'onPrimaryContainer' : 'onSurface'} />
+        </View>
+      ) : null}
+      <AppText role="body" style={{ color: ink, flexShrink: 1 }}>
+        {text}
+      </AppText>
+    </>
+  );
   return (
     <View testID={testID} style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
-      <Pressable
-        accessible
-        onLongPress={onReport}
-        accessibilityActions={
-          onReport === undefined
-            ? undefined
-            : [{ name: REPORT_ACTION, label: t('chat.message.report') }]
-        }
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === REPORT_ACTION) onReport?.();
-        }}
-        accessibilityRole="text"
-        accessibilityLabel={shown === undefined ? label : `${label}, ${names[shown]}`}
-        style={{
-          maxWidth: '80%',
-          ...(onReport === undefined ? {} : { minHeight: theme.size.touchMin }),
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.space['2'],
-          paddingVertical: theme.space['2'],
-          paddingHorizontal: theme.space['3'],
-          borderRadius: theme.radius.lg,
-          ...(mine ? { borderBottomEndRadius: theme.radius.xs } : {}),
-          backgroundColor: mine ? theme.colors.primaryContainer : theme.colors.chatBubbleTheirs,
-        }}
-      >
-        {quickReply ? (
-          <View testID={`${testID}-quick-reply`}>
-            <AppIcon
-              name="quickReply"
-              size="sm"
-              color={mine ? 'onPrimaryContainer' : 'onSurface'}
-            />
-          </View>
-        ) : null}
-        <AppText role="body" style={{ color: ink, flexShrink: 1 }}>
-          {text}
-        </AppText>
-      </Pressable>
+      {onReport === undefined ? (
+        <View accessible accessibilityRole="text" accessibilityLabel={spoken} style={body}>
+          {content}
+        </View>
+      ) : (
+        // Not focusable: on Android a focusable Pressable is a tap target that does nothing.
+        <Pressable
+          accessible
+          focusable={false}
+          onLongPress={onReport}
+          accessibilityActions={[{ name: REPORT_ACTION, label: t('chat.message.report') }]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === REPORT_ACTION) onReport();
+          }}
+          accessibilityRole="text"
+          accessibilityLabel={spoken}
+          style={[body, { minWidth: theme.size.touchMin, minHeight: theme.size.touchMin }]}
+        >
+          {content}
+        </Pressable>
+      )}
       <View
         {...hiddenFromAccessibility}
         style={{
