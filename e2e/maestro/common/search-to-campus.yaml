@@ -1,0 +1,57 @@
+# Sub-flow: from a clean start, sign in as PERSONA_USERNAME and search the trips TO the campus CAMPUS_CODE on the day chip
+# DAY, arriving by 08:05 (find/search-request's steps, up to the results). Ends on results with rows or the empty state.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 24 Dec 2026. Android only
+# for the time (set-time.yaml).
+appId: app.cousj.dev
+---
+- runFlow: start-dev-client.yaml
+- runFlow: sign-in.yaml
+- runFlow:
+    file: open-pin-picker.yaml
+    env:
+      TO_CAMPUS: 'yes'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 15000
+- tapOn:
+    point: '50%,30%'
+# Confirm is inactive while the point is checked: try again until M22 is back.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible:
+      id: 'find.time'
+    timeout: 30000
+- repeat:
+    times: 4
+    while:
+      notVisible: '${DAY}'
+    commands:
+      - swipe:
+          from:
+            id: 'find.day'
+          direction: LEFT
+- tapOn: '${DAY}'
+- runFlow:
+    file: set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: '08'
+      MINUTE: '05'
+- tapOn:
+    id: 'find.action'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible:
+      id: 'results.list|results.empty'
+    timeout: 60000

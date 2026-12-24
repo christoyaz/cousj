@@ -20,6 +20,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse, parseAllDocuments } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
+import { psql } from '../security/db.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import { CRASHED } from './maestro-crash.ts';
 
@@ -32,25 +33,58 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   // Its second persona signs in on the same browser (its header).
   if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
-  if (file !== 'find/search-request.yaml') return {};
+  if (['requests/declined.yaml', 'requests/withdrawn.yaml', 'requests/expired.yaml'].includes(file))
+    return { CLEAR_CHROME: 'yes' };
+  const campuses = file === 'find/campus-separation.yaml';
+  if (file !== 'find/search-request.yaml' && !campuses) return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
   // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
-  // pin on Karim's way, which is where the pin picker opens.
+  // pin on Karim's way, which is where the pin picker opens. The campus flow also searches the day of his T2 (to
+  // CSM), the next such day.
   const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
-  const then = new Date(`${today}T12:00:00Z`);
-  then.setUTCDate(then.getUTCDate() + 1);
-  const skipped = then.getUTCDay() === 1;
-  if (skipped) then.setUTCDate(then.getUTCDate() + 1);
-  // The app names tomorrow "Tomorrow", and writes a later day as lib/time's formatDate does, with the device's own
-  // punctuation, so the comma is optional (Maestro reads a regex).
-  const day = new Intl.DateTimeFormat('en-GB', {
+  const first = notMondayAfter(new Date(`${today}T12:00:00Z`));
+  const env = {
+    PERSONA_USERNAME: 'rana.nassar',
+    SEARCH_DAY: first.tomorrow ? 'Tomorrow' : dayChip(first.date),
+  };
+  // It signs in once for each search, on the same browser.
+  return campuses
+    ? { ...env, SECOND_DAY: dayChip(notMondayAfter(first.date).date), CLEAR_CHROME: 'yes' }
+    : env;
+}
+
+/** The next day that is not a Monday, and whether it is the very next one. */
+function notMondayAfter(day: Date): { date: Date; tomorrow: boolean } {
+  const date = new Date(day);
+  date.setUTCDate(date.getUTCDate() + 1);
+  const skipped = date.getUTCDay() === 1;
+  if (skipped) date.setUTCDate(date.getUTCDate() + 1);
+  return { date, tomorrow: !skipped };
+}
+
+/**
+ * A later day's chip, as lib/time's formatDate writes it, with the device's own punctuation, so the comma is optional
+ * (Maestro reads a regex). The app names the first day after today "Tomorrow" instead.
+ */
+function dayChip(date: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'UTC',
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-  }).format(then);
-  const written = day.replace(/^(\w+),? /, '$1,? ');
-  return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
+  })
+    .format(date)
+    .replace(/^(\w+),? /, '$1,? ');
+}
+
+/**
+ * SQL run on the local database after the reset and before the flow (its header says why); only with --reset.
+ * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now.
+ */
+export function flowSql(file: string): string | undefined {
+  return file === 'requests/expired.yaml'
+    ? "select private.job_expire_requests(now() + interval '3 days');\n"
+    : undefined;
 }
 
 /** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
@@ -267,6 +301,15 @@ async function main(): Promise<void> {
     ) {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
+    }
+    const sql = flowSql(file);
+    if (options.reset && sql !== undefined) {
+      try {
+        psql(sql);
+      } catch {
+        console.error(`maestro-run: the SQL step before ${name} failed`);
+        return false;
+      }
     }
     if (!adb(CLEAR_BROWSER)) {
       console.error(`maestro-run: the browser could not be cleared before ${name}`);
