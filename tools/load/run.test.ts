@@ -154,10 +154,13 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
     ).toMatchObject({ profile: 'smoke' });
   });
 
-  it('refuses the design-size peak on staging until Christo allows it', () => {
-    expect(() => plan(parseArgs([...staging, '--profile', 'peak', '--full']), env, noon)).toThrow(
-      /not allowed on staging/,
-    );
+  it('refuses every other profile on staging until Christo allows a bigger run', () => {
+    for (const profile of ['peak', 'smoke']) {
+      expect(() =>
+        plan(parseArgs([...staging, '--profile', profile, '--full']), env, noon),
+      ).toThrow(/only the staging profile/);
+    }
+    expect(() => plan(parseArgs(staging), env, noon)).toThrow(/only the staging profile/);
   });
 
   it('names the container so one command stops it', () => {
