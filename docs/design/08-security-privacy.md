@@ -1498,6 +1498,8 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 | `private.job_purge_counters` | rate-limit counters 48 h after their window ends (amended Fri 13 Nov 2026, B11b cross-check); idempotency keys after 7 days |
 | `private.job_retention_exports` *(as built Tue 22 Dec 2026, B43 part 7; 02 §10.1)* | export files and rows (§20.10): a ready export is expired at `expires_at`, its file removed by the hourly Edge Function `export-sweep`, its row deleted 30 days after `expires_at`; `session_sso` rows of ended sessions |
 
+*As built Thu 24 Dec 2026, B43:* `private.job_retention_moderation` keeps a report while its trip has an open contest or its held chat exists, and a sanction while an open report names it; a lifted ban's subject hashes already go at the lift. The consents of deleted members have their own step, `private.job_retention_consents`, 12 Beirut calendar months after the `account.deleted` audit row.
+
 Tests T-RET-01..10: back-dated fixtures, run the job with `p_now`, assert counts; a held item survives; a job run twice changes nothing more.
 
 This schedule goes to USJ's RSSI as CoUSJ's row in USJ's « Calendrier de conservation » (§20.14; added Wed 7 Oct 2026, ADD-SEC-DP).
