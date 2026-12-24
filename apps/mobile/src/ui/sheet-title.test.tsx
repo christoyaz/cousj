@@ -14,7 +14,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
   return {
     ...jest.requireActual<Record<string, unknown>>('@gorhom/bottom-sheet/mock'),
     BottomSheetModal: React.forwardRef(function Modal(
-      props: { children?: ReactNode },
+      props: { children?: ReactNode; onChange?: (index: number) => void },
       ref: unknown,
     ) {
       mockModalProps(props);
