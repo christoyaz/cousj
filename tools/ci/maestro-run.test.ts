@@ -120,6 +120,17 @@ describe('what a flow is given', () => {
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
   });
 
+  // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after
+  // T1, whose one-off trip takes that day's place in the series.
+  it.each([
+    ['2026-08-30T09:00:00Z', 'Wed,? 2 Sept'],
+    ['2026-12-10T09:00:00Z', 'Tue,? 15 Dec'],
+    ['2027-01-13T09:00:00Z', 'Fri,? 15 Jan'],
+    ['2027-01-17T09:00:00Z', 'Wed,? 20 Jan'],
+  ])('searches a day of the weekly trip at %s', (at, day) => {
+    expect(flowEnv('find/weekly-request.yaml', new Date(at))).toEqual(searcher(day));
+  });
+
   it('lets the two-persona contest flow clear the browser between them', () => {
     expect(flowEnv('arrival/contest-no-show.yaml', now)).toEqual({ CLEAR_CHROME: 'yes' });
   });

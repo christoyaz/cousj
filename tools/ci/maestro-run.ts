@@ -32,15 +32,21 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   // Its second persona signs in on the same browser (its header).
   if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
-  if (file !== 'find/search-request.yaml') return {};
+  const weekly = file === 'find/weekly-request.yaml';
+  if (!weekly && file !== 'find/search-request.yaml') return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
   // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
-  // pin on Karim's way, which is where the pin picker opens.
+  // pin on Karim's way, which is where the pin picker opens. The weekly flow takes the first day of his seeded weekly
+  // trip (Tuesday to Friday, demo-series.json S1) after T1's day.
   const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
   const then = new Date(`${today}T12:00:00Z`);
-  then.setUTCDate(then.getUTCDate() + 1);
+  const next = (): void => then.setUTCDate(then.getUTCDate() + 1);
+  next();
   const skipped = then.getUTCDay() === 1;
-  if (skipped) then.setUTCDate(then.getUTCDate() + 1);
+  if (skipped) next();
+  if (weekly)
+    do next();
+    while (then.getUTCDay() < 2 || then.getUTCDay() > 5);
   // The app names tomorrow "Tomorrow", and writes a later day as lib/time's formatDate does, with the device's own
   // punctuation, so the comma is optional (Maestro reads a regex).
   const day = new Intl.DateTimeFormat('en-GB', {
@@ -50,7 +56,10 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
     month: 'short',
   }).format(then);
   const written = day.replace(/^(\w+),? /, '$1,? ');
-  return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
+  return {
+    PERSONA_USERNAME: 'rana.nassar',
+    SEARCH_DAY: weekly || skipped ? written : 'Tomorrow',
+  };
 }
 
 /** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
