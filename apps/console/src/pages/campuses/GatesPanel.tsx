@@ -104,8 +104,10 @@ export function GatesPanel({ campusId }: { campusId: string }) {
         setAction(null);
         setEditing(null);
         setNotice('conflict');
-      } else if (target.kind === 'save') return;
-      // A refused close or open may mean the gate changed under us: read it again.
+      }
+      // A refused close or open may mean the gate changed under us, and a save whose answer was lost may have been
+      // made: read the gates again.
+      else if (target.kind === 'save' && error.message !== 'unknown') return;
       await queryClient.invalidateQueries({ queryKey });
     },
   });
@@ -156,13 +158,22 @@ export function GatesPanel({ campusId }: { campusId: string }) {
     query.error !== null && 'code' in query.error && typeof query.error.code === 'string'
       ? query.error.code
       : 'unknown';
-  const invalid = editing !== null && Object.keys(checkGate(editing.draft)).length > 0;
+  const bad = editing === null ? {} : checkGate(editing.draft);
+  const invalid = Object.keys(bad).length > 0;
+  // An empty new form is not a list of mistakes: a field is flagged once it holds something or had a value.
+  const marked =
+    editing !== null &&
+    (Object.keys(bad) as (keyof GateDraft)[]).some(
+      (field) => editing.gate !== null || editing.draft[field] !== '',
+    );
   const changes =
     editing === null || invalid ? {} : gateChanges(campusId, editing.gate, editing.draft);
   const off = save.isPending
     ? t('console.campuses.off.pending')
     : invalid
-      ? t('console.campuses.off.invalid')
+      ? marked
+        ? t('console.campuses.off.invalid')
+        : t('console.campuses.gates.incomplete')
       : Object.keys(changes).length === 0
         ? t('console.campuses.off.nothing')
         : null;
@@ -206,6 +217,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
           <GateFields
             idPrefix={ids}
             draft={editing.draft}
+            existing={editing.gate !== null}
             onChange={(draft) => setEditing({ ...editing, draft })}
           />
           <div className="flex flex-wrap gap-3">
@@ -337,43 +349,65 @@ function GateTable({
 function GateFields({
   idPrefix,
   draft,
+  existing,
   onChange,
 }: {
   idPrefix: string;
   draft: GateDraft;
+  existing: boolean;
   onChange: (draft: GateDraft) => void;
 }) {
   const { t } = useTranslation();
   const bad = checkGate(draft);
+  const flagged = (field: keyof GateDraft) =>
+    bad[field] === true && (existing || draft[field] !== '');
+  const marks = (field: keyof GateDraft) => ({
+    'aria-invalid': flagged(field),
+    'aria-describedby': flagged(field) ? `${idPrefix}-problem-${field}` : undefined,
+  });
+  // Outside the label, so it is read as the field's description and not as part of its name.
+  const problem = (field: keyof GateDraft) =>
+    flagged(field) ? (
+      <span id={`${idPrefix}-problem-${field}`} className="text-sm text-destructive">
+        {t(`console.campuses.gates.problem.${field}`)}
+      </span>
+    ) : null;
   return (
     <>
       {(['name', 'locality', 'latitude', 'longitude'] as const).map((field) => (
-        <label key={field} className="grid gap-1 text-sm font-medium">
-          {t(`console.campuses.gates.field.${field}`)}
-          <Input
-            id={`${idPrefix}-field-${field}`}
-            value={draft[field]}
-            autoComplete="off"
-            aria-invalid={bad[field] === true && draft[field] !== ''}
-            onChange={(event) => onChange({ ...draft, [field]: event.target.value })}
-          />
-        </label>
+        <div key={field} className="grid gap-1">
+          <label className="grid gap-1 text-sm font-medium">
+            {t(`console.campuses.gates.field.${field}`)}
+            <Input
+              id={`${idPrefix}-field-${field}`}
+              value={draft[field]}
+              autoComplete="off"
+              {...marks(field)}
+              onChange={(event) => onChange({ ...draft, [field]: event.target.value })}
+            />
+          </label>
+          {problem(field)}
+        </div>
       ))}
-      <label className="grid gap-1 text-sm font-medium">
-        {t('console.campuses.gates.field.district')}
-        <select
-          className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          value={draft.district}
-          onChange={(event) => onChange({ ...draft, district: event.target.value })}
-        >
-          <option value="">{t('console.campuses.gates.chooseDistrict')}</option>
-          {DISTRICTS.map((district) => (
-            <option key={district} value={district}>
-              {district}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="grid gap-1">
+        <label className="grid gap-1 text-sm font-medium">
+          {t('console.campuses.gates.field.district')}
+          <select
+            className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            value={draft.district}
+            {...marks('district')}
+            onChange={(event) => onChange({ ...draft, district: event.target.value })}
+          >
+            <option value="">{t('console.campuses.gates.chooseDistrict')}</option>
+            {DISTRICTS.map((district) => (
+              <option key={district} value={district}>
+                {district}
+              </option>
+            ))}
+          </select>
+        </label>
+        {problem('district')}
+      </div>
     </>
   );
 }

@@ -475,6 +475,7 @@ describe('CampusDetailPage', () => {
   it('has a tab for the gates, and keeps the form’s edits while it shows', async () => {
     const { calls } = setup({ list: [row] });
     await type('Name', 'My edit');
+    expect(screen.getByRole('tablist', { name: 'Campus sections' })).toBeTruthy();
     const details = screen.getByRole('tab', { name: 'Campus details' });
     const gates = screen.getByRole('tab', { name: 'Gates and pickup points' });
     expect(details.getAttribute('aria-selected')).toBe('true');

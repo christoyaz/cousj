@@ -28,7 +28,11 @@ export function CampusTabs({ details, gates }: { details: ReactNode; gates: Reac
   };
   return (
     <div className="grid gap-4">
-      <div role="tablist" className="flex gap-2 border-b border-border">
+      <div
+        role="tablist"
+        aria-label={t('console.campuses.sections')}
+        className="flex gap-2 border-b border-border"
+      >
         {TABS.map((tab) => (
           <Button
             key={tab}

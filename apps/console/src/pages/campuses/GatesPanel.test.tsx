@@ -157,6 +157,43 @@ describe('GatesPanel', () => {
     );
   });
 
+  it('says under each wrong field what is wrong, a cleared one and the district too', async () => {
+    setup();
+    await press('Edit Main gate');
+    await type('Gate name', '');
+    fireEvent.change(screen.getByRole('combobox', { name: 'District' }), { target: { value: '' } });
+    await type('Latitude', '48');
+    for (const [role, name, said] of [
+      ['textbox', 'Gate name', 'Enter a gate name of 3 to 120 characters.'],
+      ['combobox', 'District', 'Choose a district.'],
+      ['textbox', 'Latitude', 'Enter a latitude from 33.05 to 34.70.'],
+    ] as const) {
+      const field = screen.getByRole(role, { name });
+      expect(field.getAttribute('aria-invalid'), name).toBe('true');
+      const described = field.getAttribute('aria-describedby') ?? '';
+      expect(document.getElementById(described)?.textContent, name).toBe(said);
+    }
+    expect(screen.getByText('Fix the marked fields first.')).toBeTruthy();
+  });
+
+  it('asks a new gate to be filled in rather than pointing at marks that are not there', async () => {
+    setup();
+    await press('Add gate');
+    expect(screen.getByText('Fill in every field first.')).toBeTruthy();
+    expect(screen.queryByText('Fix the marked fields first.')).toBeNull();
+    await type('Latitude', '48');
+    expect(screen.getByText('Fix the marked fields first.')).toBeTruthy();
+  });
+
+  it('reads the gates again after a save that may or may not have happened', async () => {
+    const { sent } = setup({ write: () => refusal('something_new') });
+    await fillNewGate();
+    await press('Save gate');
+    await confirm('Save gate');
+    await waitFor(() => expect(sent('admin_list_places')).toHaveLength(2));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
   it('closes a gate with a reason, and never offers to delete it', async () => {
     const { sent } = setup();
     await press('Close Main gate');
