@@ -5,4 +5,4 @@
 [[IgnoredVulns]]
 id = "GHSA-87mf-gv2c-c62c"
 ignoreUntil = 2027-01-22
-reason = "ts-deepmerge: the fixed 8.0.0 breaks a call in `eas init`, which the build never runs. Look again in the next dependency pass."
+reason = "ts-deepmerge: the fixed 8.0.0 breaks a call in `eas new`, which the build never runs. Look again in the next dependency pass."

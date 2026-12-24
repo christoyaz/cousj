@@ -91,7 +91,7 @@ describe('the build', () => {
     }
   });
 
-  // GitHub's alerts on this lockfile (24 Dec 2026). osv.ts scans pnpm-lock.yaml only, so this holds the floors.
+  // GitHub's alerts on this lockfile (24 Dec 2026). The scan (osv.ts) reads it too; this holds floors in unit tests.
   it.each([
     ['tar', '8.0.2'],
     ['ws', '8.23.0'],
