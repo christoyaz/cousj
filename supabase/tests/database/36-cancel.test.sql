@@ -153,7 +153,7 @@ select has_column('public', 'trips', 'cancel_reason_code', 'trips.cancel_reason_
 select has_column('public', 'bookings', 'cancel_lead_s', 'bookings.cancel_lead_s (02 §6.4.5)');
 select ok(not has_function_privilege('authenticated', 'private.end_booking(uuid, public.booking_status, public.cancel_reason, text, boolean, timestamptz)', 'execute'),
   'private.end_booking is owner only');
-select ok(not has_function_privilege('authenticated', 'private.cancel_trip_core(uuid, uuid, public.cancel_reason, text, boolean, timestamptz)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'private.cancel_trip_core(uuid, uuid, public.cancel_reason, text, boolean, timestamptz, uuid)', 'execute'),
   'private.cancel_trip_core is owner only');
 select ok(not has_function_privilege('authenticated', 'private.release_booking(uuid)', 'execute'),
   'private.release_booking is owner only');

@@ -5,11 +5,12 @@
 // snackbar (05 §4.4's mapped line). A suspended or banned member reaches the page too (05 §3.1).
 import type { Consent } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
+import { notePinConsent } from '../../../lib/pin-consent';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar } from '../../../ui';
 import { useMyConsents, withdraw } from '../queries';
@@ -30,6 +31,13 @@ export function ConsentsRoute() {
   // The guard is a ref, set before the call: two presses before the next render send one withdrawal.
   const running = useRef(false);
   const [refusal, setRefusal] = useState<string | null>(null);
+
+  // Each list read tells the app, so a withdrawal made elsewhere or with a lost answer reaches Home too.
+  useEffect(() => {
+    if (query.status !== 'ready') return;
+    const pins = query.consents.find((c) => c.purpose === 'location_pin');
+    if (pins !== undefined) notePinConsent(pins.state === 'withdrawn' ? 'withdrawn' : 'allowed');
+  }, [query]);
 
   let state: ConsentsState;
   if (query.status === 'ready') state = { status: 'ready', consents: query.consents };
@@ -53,11 +61,16 @@ export function ConsentsRoute() {
     void withdraw(consent.purpose, consent.version).then((result) => {
       running.current = false;
       setBusy(null);
-      if (result.error === null) reload();
-      else {
+      if (result.error === null) {
+        // The screens behind drop the position at once (lib/pin-consent).
+        if (consent.purpose === 'location_pin') notePinConsent('withdrawn');
+      } else {
         const { key, params } = errorText(result.error, REF);
         setRefusal(t(key, params));
       }
+      // Also after an error: the server may have withdrawn and only the answer was lost. After one, a read that
+      // fails leaves the list as it was.
+      reload(result.error !== null);
     });
   };
 
