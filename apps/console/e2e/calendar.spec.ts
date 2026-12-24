@@ -2,12 +2,13 @@
 // is counted by a dry run before the reason is given. The staff API is a stand-in (fake-calendar-api.ts).
 import { en, expect, expectAccessible, test } from './fixtures';
 import { fakeCalendarApi } from './fake-calendar-api';
+import { openSignedIn } from './rpc-stub';
 
 const t = (key: string) => en(`console.calendar.${key}`);
 
 test('a moderator reads the dates and is offered no change', async ({ page }) => {
   await fakeCalendarApi(page, ['moderator']);
-  await page.goto('/calendar');
+  await openSignedIn(page, '/calendar');
   await expect(page.getByRole('heading', { level: 1, name: t('title') })).toBeVisible();
   await expect(page.getByText('Matrix day')).toBeVisible();
   await expect(page.getByText('Campus closed: works')).toBeVisible();
@@ -17,7 +18,7 @@ test('a moderator reads the dates and is offered no change', async ({ page }) =>
 
 test('an admin adds a date: a dry run first, then the reason', async ({ page }) => {
   const calls = await fakeCalendarApi(page, ['admin']);
-  await page.goto('/calendar');
+  await openSignedIn(page, '/calendar');
   await page.getByRole('button', { name: t('add') }).click();
   const form = page.getByRole('dialog', { name: t('form.add') });
   const inTwentyDays = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
