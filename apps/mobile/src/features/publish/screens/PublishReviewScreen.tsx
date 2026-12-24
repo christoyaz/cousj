@@ -14,7 +14,7 @@ import { useAppTheme } from '../../../theme/theme';
 import { ActionBar, AppText } from '../../../ui';
 import { PublishTopBar } from '../components/PublishTopBar';
 import type { PublishForm } from '../form';
-import { beirutInstant, weekdayName } from '../when';
+import { beirutInstant, weekdayName, type LocalDate } from '../when';
 
 export interface PublishReviewScreenProps {
   form: PublishForm;
@@ -24,6 +24,8 @@ export interface PublishReviewScreenProps {
   map?: ReactNode;
   /** The publish is running. */
   publishing?: boolean;
+  /** The first date shown; a weekly trip inside the lead starts a week after the chosen day. */
+  firstDay?: LocalDate;
   onBack: () => void;
   onPublish: () => void;
 }
@@ -50,6 +52,7 @@ export function PublishReviewScreen({
   campus,
   map,
   publishing = false,
+  firstDay = form.day,
   onBack,
   onPublish,
 }: PublishReviewScreenProps) {
@@ -58,7 +61,7 @@ export function PublishReviewScreen({
   const toCampus = form.direction === 'to_campus';
   const place = form.place?.label ?? '';
   const leaveAt = form.leaveAt ?? '';
-  const date = formatDate(beirutInstant(form.day, '12:00'));
+  const date = formatDate(beirutInstant(firstDay, '12:00'));
   // A weekly trip reads "Tue 15 Dec, then every Tuesday" (05 S0-103).
   const day = form.repeat ? t('publish.review.repeat', { date, day: weekdayName(form.day) }) : date;
   const times = toCampus
