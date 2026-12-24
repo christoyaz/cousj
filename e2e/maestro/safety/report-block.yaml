@@ -3,7 +3,7 @@
 # The chat is the one with Rami Kassab, the driver of Maya's past ride, whose chat asks for cash (demo script DS-08:
 # never Karim or Maya); the category is "Asked for cash or more money". The flow ends on the chat's confirmation that
 # the report was sent and the driver blocked; it does not open the console, where the report appears (DS-08). It blocks
-# a seed member, so the run changes the seed: it needs `pnpm demo:reset` before another. It
+# a seed member, so the run changes the seed: it needs `pnpm demo:reset` before another.
 # By hand, give CLEAR_CHROME=yes on an emulator when the persona changes.
 # Not covered: that Rami's trips are gone from a search and the Blocked members list. UNVERIFIED: never run on a device;
 # the ids were checked against the code on 23 Dec.

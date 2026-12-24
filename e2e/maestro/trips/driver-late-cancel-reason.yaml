@@ -10,10 +10,10 @@
 # Persona: the driver's side is karim.haddad (the default, also under `--suite trips`); the passenger's side is
 # maya.khoury, run on its own with -e TRIPS_SIDE=passenger. By hand, give CLEAR_CHROME=yes on an emulator
 # when the persona changes (common/sign-in.yaml).
+# Not in the `core` suite: it must reach Cancel trip within 220 s of the reset, which a slow emulator may miss.
 appId: app.cousj.dev
 tags:
   - trips
-  - core
   - scene:DS-09
 ---
 - runFlow: ../common/start-dev-client.yaml
