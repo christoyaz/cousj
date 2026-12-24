@@ -2,6 +2,7 @@
 // Only a seat the driver cancelled, with a driver the member may see, counts; everything else is "none", so the
 // page keeps "no longer available". Switched off, it makes no call.
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { RETRY_AFTER_MS } from '../../../lib/retry-read';
 import { useCancelledSeat } from '../useCancelledSeat';
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
@@ -131,5 +132,41 @@ describe('useCancelledSeat', () => {
     const hook = await settled(TRIP, false);
     expect(mockCalls).toHaveLength(0);
     expect(hook.result.current.status).toBe('none');
+  });
+
+  it('reads again after a failure, and finds the seat when the second read answers', async () => {
+    jest.useFakeTimers();
+    try {
+      mockFail = 'reject';
+      const hook = await settled();
+      await waitFor(() => expect(hook.result.current.status).toBe('none'));
+      expect(mockCalls).toHaveLength(2);
+      mockFail = 'none';
+      mockRows = [row()];
+      await act(async () => {
+        jest.advanceTimersByTime(RETRY_AFTER_MS);
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(hook.result.current.status).toBe('cancelled'));
+      expect(mockCalls).toHaveLength(4);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('does not read again when the rows simply name no such seat', async () => {
+    jest.useFakeTimers();
+    try {
+      mockRows = [row({ trip_id: OTHER })];
+      const hook = await settled();
+      await waitFor(() => expect(hook.result.current.status).toBe('none'));
+      await act(async () => {
+        jest.advanceTimersByTime(RETRY_AFTER_MS * 5);
+        await Promise.resolve();
+      });
+      expect(mockCalls).toHaveLength(2);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
