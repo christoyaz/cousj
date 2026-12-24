@@ -104,7 +104,7 @@ export function PassengerCancelSheet({
               {t('trip.cancel.seat.weekly.note')}
             </AppText>
           ) : null}
-          {terms.status === 'loading' ? (
+          {terms.status === 'loading' || (weeklyRead.status === 'loading' && ready !== null) ? (
             <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
               {t('trip.cancel.seat.loading')}
             </AppText>
