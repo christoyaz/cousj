@@ -3,12 +3,14 @@
 B104, the core part of demo data v2 (design 02 §14.4): every campus has a driver already making the trip both ways, and
 there are two weeks of past commutes with their seats, chats and stops. 8 upcoming one-off trips leave CSM, CSH, CFDSS,
 CIS, CLN, CLS, CZB and CZB-TAA (CST has U12; the weekly series make no trip on a holiday, so they cannot be counted on); 5 completed trips reach back
-to 13 days, each with one completed seat of a generated member. No new trip goes to a campus
-and none leaves CST, so the search results of the demo scenes (DS-04, DS-06) are the ones they were. Drivers of the new
-past trips are generated drivers who already held the Verified mark, so no mark moves to a driver a scene reads
-(Jad and the find-01 driver stay unmarked). A reset stays at 3 s for the load itself (db reset 14 s; the Auth and
-Realtime steps make the rest) and gives the same counts and the same trips and seats when run twice for the same
-instant. Left out: ratings and wallet (extras, X4 and X6), which come with their own parts; a second CSH trip on a
+to 13 days, each with one completed seat of a generated member. No new upcoming trip goes to a campus (the 5 past ones
+do, and a search never lists a past trip), and the one new upcoming trip that leaves CSH (F02) leaves a campus, so the
+direction filter keeps it out of DS-06's search, which looks for trips to CSH. The search results of DS-04 and DS-06 are
+the ones they were. Drivers of the new past trips already held the Verified mark, so no mark moves to a driver a scene
+reads (Jad and the find-01 driver stay unmarked). Timing, measured on a cloud VM (not the student's PC): db reset 15 s,
+seed load 3 s, and the whole `pnpm demo:reset --target local` about 65 s; the seed is 3 s of it, the rest is the reset,
+Auth and Realtime steps, which this note leaves alone. The 30 s target is therefore not met by the whole command on that
+VM. Two runs for the same instant give the same counts, trips and seats. Left out: ratings and wallet (extras, X4 and X6), which come with their own parts; a second CSH trip on a
 Wednesday, which would change DS-06's result and is the demo script's question.
 
 ## CHANGELOG
