@@ -1616,7 +1616,17 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
       expect(stdin.includes("'auth.provider'")).toBe(written);
       expect(readFileSync(h.log, 'utf8').includes('-v provider=azure')).toBe(written);
       if (written) {
-        expect(stdin.indexOf(update)).toBeGreaterThan(stdin.indexOf('schema_migrations'));
+        // After the last migration (the table is there on a first install), before the stack is up.
+        expect(stdin.indexOf(update)).toBeGreaterThan(
+          stdin.lastIndexOf('insert into supabase_migrations.schema_migrations'),
+        );
+        const calls = readFileSync(h.log, 'utf8');
+        expect(calls.indexOf('-v provider=azure')).toBeLessThan(
+          calls.indexOf('up -d --wait --remove-orphans'),
+        );
+        // A statement that fails stops the deploy.
+        writeFileSync(join(h.root, 'docker-fails'), '-v provider=azure\n');
+        expect(h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir }).status).toBe(1);
       }
     }
   });
