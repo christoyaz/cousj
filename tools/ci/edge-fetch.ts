@@ -98,7 +98,7 @@ export function rawFetches(file: string, code: string): string[] {
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return [...lines].map((line) => `${file}:${line}`);
+  return [...lines].map((line) => `${file}:${String(line)}`);
 }
 
 export function scanEdgeFunctions(): { files: string[]; findings: string[] } {
