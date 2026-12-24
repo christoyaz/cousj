@@ -1073,7 +1073,7 @@ All device events are POST bodies (never URLs), carry `client_event_id` for idem
 - Harassment reports can be read as data about penal offences (Law 205/2020; Law 81 Art. 97 licence regime) [V, 05 §4.1]: reports hold the minimum (category, short text, snapshot), keep a short retention (§20.7) and point serious cases to USJ's own procedure outside the app [U].
 
 ### 13.3 Ban registry
-`private.banned_subjects.subject_hash = HMAC-SHA256(ban_hash_key, tid ‖ ':' ‖ oid)` (02 §6.1) is stored for an active ban; the key lives in Supabase Vault (`supabase_vault` ships with the image [V, 07 A.2 #5]); hook rule B8 refuses a new account with that hash; the hash is deleted when the ban is lifted. It survives account deletion only for the ban's duration (disclosed in the privacy notice).
+`private.banned_subjects.subject_hash = HMAC-SHA256(ban_hash_key, tid ‖ ':' ‖ oid)` (02 §6.1) is stored for an active ban; the key lives in Supabase Vault (`supabase_vault` ships with the image [V, 07 A.2 #5]); hook rule B8 refuses a new account with that hash; the hash is deleted when the ban is lifted. It survives account deletion only for the ban's duration (disclosed in the privacy notice). A suspension that outlasts the tenth day of an account deletion leaves the same keyed hash too, with an end date (`until`), until the suspension ends (B43, the student, 24 Dec 2026); the hourly deletion job removes it, and the privacy notice says so.
 
 ### 13.4 `audit_log` specification
 | Column | Type | Rule |

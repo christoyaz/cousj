@@ -36,6 +36,7 @@ alter table public.trips add constraint trips_driver_chk
 -- private.banned_subjects) stays until the suspension ends, so the member cannot come back as a fresh, active account meanwhile
 -- (the student, 24 Dec 2026). `until` is that end; a ban has none. The hourly deletion job removes a row past its `until`.
 alter table private.banned_subjects add column until timestamptz;
+comment on column private.banned_subjects.action_id is 'the moderation_actions row of the ban or of the suspension kept after a deletion (a random id when none is found; no FK)';
 comment on column private.banned_subjects.until is 'when a suspension kept after an account deletion ends (null: a ban, kept while it stands)';
 
 -- A mark still open to contest (pending) that involves the member as the claimant of a seat or as the driver of a trip (an arrived
@@ -204,6 +205,13 @@ begin
 
   -- A suspension still running on the day: the identity's keyed code stays until it ends (a missing ban_hash_key stops the
   -- deletion, as it stops a ban: the member waits and the job reports it).
+  if exists (select 1 from public.profile_private as pp where pp.user_id = p_user_id and pp.account_status = 'suspended'
+        and pp.suspended_until > p_now)
+     and not exists (select 1 from private.identity_links as l where l.user_id = p_user_id) then
+    -- No identity to keep a code of: the member would come back fresh. Fails closed: the member waits and the job reports it.
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'identity_missing')::text, hint = 'errors.invalid_state';
+  end if;
   insert into private.banned_subjects (subject_hash, action_id, until)
   select private.subject_hash(l.tid, l.oid),
     coalesce((select m.id from public.moderation_actions as m where m.target_user_id = p_user_id and m.action = 'suspend'

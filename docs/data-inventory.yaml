@@ -5805,7 +5805,7 @@ entries:
     tag: Core
   - table: private.banned_subjects
     column: action_id
-    purpose: 'the moderation_actions row of the ban (no foreign key)'
+    purpose: 'the moderation_actions row of the ban, or of the suspension kept after an account deletion (no foreign key)'
     sensitivity: S
     source: system
     visible_to: [system]
