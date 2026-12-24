@@ -1,6 +1,6 @@
 # G-C store check: Apple guidelines and Google Play policy
 
-**Read on Wed 23 Dec 2026; checked again against the code of `main` at `a7ed363f` on Thu 24 Dec 2026. Apple's pages were
+**Read on Wed 23 Dec 2026; checked again against the code of `main` at `13c856a8` on Thu 24 Dec 2026. Apple's pages were
 not read again. Not legal advice, and nothing here has been submitted.**
 Apple's text: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/), "Last Updated: October
 16, 2026" on the page. Read them again before any submission.
@@ -12,7 +12,7 @@ access), so the list below was built from Apple's guidelines directly.
 ## Gaps to close first
 
 1. **In-app account deletion is missing** (5.1.1(v)). The server takes the request and completes it; the app has no
-   delete screen (its client calls are in open PR 907).
+   delete screen (its client calls, PR 907, are on `main`).
 2. **Moderation contact** (1.2, 1.5): privacy@demo.usj.test (a made-up address) is written in the published draft legal
    texts. The help page's buttons use the server's `support.contact_email`, which ships empty.
 3. **No approved privacy policy and no checked public address for it** (5.1.1(i)). The repository holds public pages of
@@ -26,7 +26,7 @@ Closed since the first reading: the iOS privacy manifest now names each kind of 
 
 | Guideline                                      | What it asks                                                               | Where CoUSJ stands                                                                                                                                                                                         | State         |
 | ---------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| 1.2 User content                               | Filter, report with timely response, block, published contact              | Report and block are in the app (reporting one message is in PR 909); chat refuses listed terms, and the list ships **empty** until a moderator fills it                                                   | Partly        |
+| 1.2 User content                               | Filter, report with timely response, block, published contact              | Report and block are in the app (one chat message can be reported too, PR 909); chat refuses listed terms, and the list ships **empty** until a moderator fills it                                         | Partly        |
 | 1.5 Developer information                      | An easy way to contact you                                                 | Help page; its address setting ships empty                                                                                                                                                                 | Open          |
 | 2.1(a) Completeness                            | Demo account and a live back end                                           | Needs an account from USJ and a running server                                                                                                                                                             | Open          |
 | 2.3.6 Age rating                               | Honest answers                                                             | Draft answers in the G-C record                                                                                                                                                                            | Open          |

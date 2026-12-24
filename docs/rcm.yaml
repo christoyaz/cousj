@@ -7,7 +7,7 @@
 # status, every done row's evidence paths exist, and every ADD-DOC row has an existing evidence path.
 # tools/docs/rcm.ts builds the RCM of the TD appendix and the deck from this file (09 §9.3).
 version: 1
-# The F, S and C evidence and "Missing" lines were checked against main at a7ed363f (Thu 24 Dec 2026, B48).
+# The F, S and C evidence and "Missing" lines were checked against main at 13c856a8 (Thu 24 Dec 2026, B48).
 rows:
   # Research 01 §1.1: scope and audience (C-01..C-03), from the intro
   - id: C-01
@@ -82,7 +82,7 @@ rows:
       - apps/mobile/src/features/publish/__tests__/publish-flow.test.ts
       - e2e/maestro/publish/one-day-to-campus.yaml
       - e2e/maestro/publish/series-and-return.yaml
-    # Missing: both flows passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); not on a phone or iOS, not at a7ed363f.
+    # Missing: both flows passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); not on a phone or iOS, not at 13c856a8.
   - id: F-03
     source: brief
     text: '« …la modification … de trajets » — a driver edits their own trip'
@@ -129,7 +129,7 @@ rows:
       - apps/mobile/src/features/find/__tests__/ResultsRoute.test.tsx
       - apps/mobile/src/features/trip/__tests__/TripDetailSheet.test.tsx
       - e2e/maestro/find/search-request.yaml
-    # Missing: search-request passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); not on a phone or iOS, not at a7ed363f.
+    # Missing: search-request passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); not on a phone or iOS, not at 13c856a8.
   - id: F-07
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (a) — a passenger sends a request to join'
@@ -143,7 +143,7 @@ rows:
       - apps/mobile/src/features/find/__tests__/usePostRequest.test.tsx
       - e2e/maestro/find/search-request.yaml
       - e2e/maestro/find/post-pin-invited.yaml
-    # Missing: post-pin-invited has never run; no run at a7ed363f or on iOS.
+    # Missing: post-pin-invited has never run; no run at 13c856a8 or on iOS.
   - id: F-08
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (b) — the driver accepts or declines requests'
@@ -180,7 +180,7 @@ rows:
       - supabase/tests/database/35-conversation-topic.test.sql
       - apps/mobile/src/features/chat/__tests__/ConversationRoute.test.tsx
       - e2e/maestro/chat/quick-reply.yaml
-    # Missing: quick-reply passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); not on a phone or iOS, not at a7ed363f.
+    # Missing: quick-reply passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); not on a phone or iOS, not at 13c856a8.
   - id: F-11
     source: brief
     text: "« l'envoi de notifications relatives aux trajets … » — notifications about trips"
@@ -587,7 +587,7 @@ rows:
       - tools/ci/osv.ts
       - tools/checks/gitleaks-branch.ts
       - .github/workflows/nightly.yml
-    # Missing: a green nightly at a7ed363f (the last one, run 51503793813, ran on 4149e4ae); the full pentest (B99).
+    # Missing: a green nightly at 13c856a8 (the last one, run 51503793813, ran on 4149e4ae); the full pentest (B99).
   - id: S-22
     source: brief
     text: "« Fourniture d'une description des mesures de sécurité mises en œuvre dans la documentation du projet. » — describe the security measures in the project documentation"

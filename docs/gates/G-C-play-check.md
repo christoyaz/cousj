@@ -1,6 +1,6 @@
 # G-C Google Play check: what the Android app really declares and does
 
-**Read on Thu 24 Dec 2026 against `main` at `df8d5b7b`; checked again the same day against `a7ed363f`. Not legal advice. Nothing here has been submitted; the store texts
+**Read on Thu 24 Dec 2026 against `main` at `df8d5b7b`; checked again the same day against `a7ed363f` and `13c856a8`. Not legal advice. Nothing here has been submitted; the store texts
 stay drafts the student approves.** The Google pages below were read through a fetch tool that returns stored copies (the
 copy dates are in the last table). Store rules change: read each page again before submission.
 
@@ -12,7 +12,7 @@ here** (no Android SDK; `dl.google.com` is not reachable). The permission list, 
 (`:app:processReleaseMainManifest`) for staging and production and fails on any permission outside the allow-list
 (`ALLOWED_PERMISSIONS` in `tools/checks/cleartext-guard.ts`, design 08 §16.2), on cleartext traffic and on a network
 security config. The `static` job on `df8d5b7b` logged `native-guard: OK (staging and production native files and merged
-release manifests)` at 07:46Z, and again on `a7ed363f` at 12:30Z (run 51584287413). It does not look at services, receivers or `<queries>`: those were read by hand below.
+release manifests)` at 07:46Z, and again on `a7ed363f` at 12:30Z (run 51584287413), and on `13c856a8` at 13:55Z (run 51598375803). It does not look at services, receivers or `<queries>`: those were read by hand below.
 
 ## Method
 
@@ -120,15 +120,15 @@ The draft table is in the G-C record. Checks against the code:
 
 ## Other Play items
 
-| Item                        | What the app does                                                                                                                                                                                                            | State         |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| User-generated content      | In-app report and block on a member, from the 1:1 chat, the person card and the driver card (reporting one message is PR 909); chat refuses listed terms (the list ships empty); the help page's contact setting ships empty | Partly        |
-| App access (login required) | Production signs in with USJ's Microsoft accounts only, so Play's reviewer needs working credentials (page 9799150 says they must not have expired); needs an account from USJ                                               | Open (USJ)    |
-| Privacy policy              | Page 9799150: an active URL (no PDF), linked on the store listing and in the app, specifically covering user privacy. No approved text; draft pages are in `www/`, not seen on a public address                              | Open          |
-| Financial features          | `features.wallet` off in store builds, MockWallet only, no card field: declare "no financial features"                                                                                                                       | Met by design |
-| Target audience and content | Members confirm they are 18 or older; USJ community only; not for children (draft answers in the G-C record)                                                                                                                 | Draft answers |
-| Ads / in-app purchases      | None                                                                                                                                                                                                                         | Met           |
-| Target API level            | 36 by reading; the level Play requires at submission was not read here                                                                                                                                                       | [U]           |
+| Item                        | What the app does                                                                                                                                                                                                         | State         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| User-generated content      | In-app report and block on a member, from the 1:1 chat, the person card and the driver card (one chat message too, PR 909); chat refuses listed terms (the list ships empty); the help page's contact setting ships empty | Partly        |
+| App access (login required) | Production signs in with USJ's Microsoft accounts only, so Play's reviewer needs working credentials (page 9799150 says they must not have expired); needs an account from USJ                                            | Open (USJ)    |
+| Privacy policy              | Page 9799150: an active URL (no PDF), linked on the store listing and in the app, specifically covering user privacy. No approved text; draft pages are in `www/`, not seen on a public address                           | Open          |
+| Financial features          | `features.wallet` off in store builds, MockWallet only, no card field: declare "no financial features"                                                                                                                    | Met by design |
+| Target audience and content | Members confirm they are 18 or older; USJ community only; not for children (draft answers in the G-C record)                                                                                                              | Draft answers |
+| Ads / in-app purchases      | None                                                                                                                                                                                                                      | Met           |
+| Target API level            | 36 by reading; the level Play requires at submission was not read here                                                                                                                                                    | [U]           |
 
 ## Sources and dates (stored copies read Thu 24 Dec 2026)
 
