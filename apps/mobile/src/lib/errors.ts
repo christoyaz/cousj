@@ -50,6 +50,7 @@ const KEYS = {
   last_admin: tk('errors.last_admin'),
   late_fee_not_acknowledged: tk('errors.late_fee_not_acknowledged'),
   late_risk_not_acknowledged: tk('errors.late_risk_not_acknowledged'),
+  limit_reached: tk('errors.limit_reached'),
   live_consent_required: tk('errors.live_consent_required'),
   mfa_required: tk('errors.mfa_required'),
   not_found: tk('errors.not_found'),
@@ -69,6 +70,7 @@ const KEYS = {
   too_early: tk('errors.too_early'),
   too_late: tk('errors.too_late'),
   trip_full: tk('errors.trip_full'),
+  vehicle_in_use: tk('errors.vehicle_in_use'),
   version_conflict: tk('errors.version_conflict'),
   not_eligible: tk('errors.not_eligible'),
   'auth.cancelled': tk('errors.auth.cancelled'),
@@ -122,6 +124,7 @@ export const ERROR_PARAMS: Record<ErrorKey, readonly string[]> = {
     readonly string[]
   >),
   [KEYS.edge_blocked]: ['supportId'],
+  [KEYS.limit_reached]: ['max'],
   [EDGE_BLOCKED_NO_ID]: NONE,
   [COMMUNITY_RULES]: NONE,
   [PROMISE_DRIVE]: ['minutes', 'earliest'],

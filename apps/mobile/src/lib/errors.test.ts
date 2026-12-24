@@ -136,6 +136,7 @@ describe('errorText: the parameters', () => {
             ref: 'theirs',
             minutes: 22,
             earliest: 'x',
+            max: 3,
           },
         },
         REF,
@@ -314,6 +315,12 @@ describe('the sentences drafted for the codes the design does not word (B08b; un
       'To offer rides, agree to share your live location during the trip.',
     ],
     ['errors.too_late', 'The time to do this has passed.'],
+    // B57 part 2 (X1): the two codes of the car RPCs (review-log X1-3, X1-7).
+    ['errors.limit_reached', 'You can have up to {{max}}. Remove one to add another.'],
+    [
+      'errors.vehicle_in_use',
+      "This car is used by a ride that isn't over yet. You can remove it after that ride.",
+    ],
     ['errors.too_early', "It's too early for this. Try again closer to the time."],
   ])('%s has its drafted sentence', (key, sentence) => {
     expect(catalogue[key]).toBe(sentence);

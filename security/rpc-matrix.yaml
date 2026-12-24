@@ -2045,10 +2045,77 @@ rpcs:
       campus_closed_missing_or_null: not_found
       pin_not_lat_lng: invalid_input
       places_only_curated_landmarks_exits_and_meeting_points_within_the_radius_and_1_to_100_km_of_the_campus: at_most_3
+  # B57 part 2, extra X1's car RPCs (review-log X1-2, X1-3, X1-5, X1-7).
+  search_vehicle_models: # X1-7: an active member
+    call: "public.search_vehicle_models('yaris', 2020)"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      under_2_characters: invalid_input
+  list_my_vehicles: # X1-7: the caller's own active cars, with the plate
+    call: 'public.list_my_vehicles()'
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      account_deleting: account_inactive
+  upsert_vehicle: # X1-3, X1-5, X1-7: add or edit a car of the caller's
+    call: "public.upsert_vehicle(null, null, 'compact', 2020, 'grey', 'X424242', false, null)"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      another_members_or_an_archived_car: not_found
+      a_fourth_active_car: limit_reached
+      past_limits_vehicle_saves_per_day: rate_limited
+      a_key_reused_with_other_values: idempotency_key_reused
+  delete_vehicle: # X1-7: the owner archives a car
+    call: "public.delete_vehicle('a5700000-0000-4000-8000-000000000001')"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      another_members_or_an_unknown_car: not_found
+      used_by_a_coming_or_running_ride_or_a_series_not_ended: vehicle_in_use
+  get_trip_vehicle: # X1-2: the trip's car; the plate only to the driver and a confirmed or boarded passenger
+    call: "public.get_trip_vehicle('a2800000-0000-4000-8000-000000000001')"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: not_found
+      U-SUS: not_found
+      U-BAN: not_found
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      not_linked_blocked_or_a_suspended_or_banned_owner: not_found
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
   owner_only:
     - private.is_active_member(uuid)
+    - private.vehicle_row(uuid)
+    - private.assert_vehicles_on()
     - private.has_role(uuid, staff_role)
     - private.in_ride_context(uuid, uuid)
     - private.assert_recent_sso(interval)

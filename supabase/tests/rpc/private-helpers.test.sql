@@ -3,11 +3,17 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(665);
+select plan(674);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('service_role', 'private.is_active_member(uuid)', 'execute'), 'service_role may not execute private.is_active_member(uuid)');
+select ok(not has_function_privilege('anon', 'private.vehicle_row(uuid)', 'execute'), 'anon may not execute private.vehicle_row(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.vehicle_row(uuid)', 'execute'), 'authenticated may not execute private.vehicle_row(uuid)');
+select ok(not has_function_privilege('service_role', 'private.vehicle_row(uuid)', 'execute'), 'service_role may not execute private.vehicle_row(uuid)');
+select ok(not has_function_privilege('anon', 'private.assert_vehicles_on()', 'execute'), 'anon may not execute private.assert_vehicles_on()');
+select ok(not has_function_privilege('authenticated', 'private.assert_vehicles_on()', 'execute'), 'authenticated may not execute private.assert_vehicles_on()');
+select ok(not has_function_privilege('service_role', 'private.assert_vehicles_on()', 'execute'), 'service_role may not execute private.assert_vehicles_on()');
 select ok(not has_function_privilege('anon', 'private.has_role(uuid, staff_role)', 'execute'), 'anon may not execute private.has_role(uuid, staff_role)');
 select ok(not has_function_privilege('authenticated', 'private.has_role(uuid, staff_role)', 'execute'), 'authenticated may not execute private.has_role(uuid, staff_role)');
 select ok(not has_function_privilege('service_role', 'private.has_role(uuid, staff_role)', 'execute'), 'service_role may not execute private.has_role(uuid, staff_role)');
