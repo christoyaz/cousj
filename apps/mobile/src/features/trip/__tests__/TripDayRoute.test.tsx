@@ -1494,3 +1494,54 @@ describe('TripDayRoute: contesting the late-arrival mark from the wrap-up (M41)'
     expect(screen.queryByRole('button', { name: /^Contest the mark/ })).not.toBeOnTheScreen();
   });
 });
+
+describe('TripDayRoute: interrupting a running trip (03 TR-7; B38 leftovers)', () => {
+  const running = () => {
+    mockNow = new Date('2026-12-18T07:40:00+02:00');
+    current = page({ status: 'in_progress', started_at: T('07:25') });
+  };
+
+  it('offers "Interrupt trip" only while the trip runs', async () => {
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Next stop · 07:46');
+    expect(screen.queryByRole('button', { name: 'Interrupt trip' })).not.toBeOnTheScreen();
+    running();
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: 'Interrupt trip' })).toBeOnTheScreen();
+  });
+
+  it('offers "Interrupt trip" on a trip the clock started and the driver has not tapped yet', async () => {
+    // the server started the trip at departure: Start trip stays the primary (start_running), a breakdown still ends it
+    mockNow = new Date('2026-12-18T07:40:00+02:00');
+    current = page({ status: 'in_progress', started_at: T('07:25'), driver_started_at: null });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: 'Interrupt trip' })).toBeOnTheScreen();
+  });
+
+  it('asks first, sends interrupt_trip once, and reads the trip again', async () => {
+    running();
+    let interrupted = false;
+    serve({
+      interrupt_trip: () => {
+        interrupted = true;
+        return ok({
+          trip_id: TRIP,
+          status: 'cancelled',
+          cancelled_booking_ids: [BOOKING],
+          disputed_booking_ids: [],
+        });
+      },
+      get_trip: () => ok(interrupted ? page({ status: 'cancelled' }) : current),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Interrupt trip' }));
+    expect(await screen.findByRole('header', { name: 'Interrupt this trip?' })).toBeOnTheScreen();
+    expect(calls('interrupt_trip')).toHaveLength(0);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
+    // The sheet's own button is the one in the sheet: the screen's text button has the same name.
+    await fireEvent.press(screen.getByTestId('tripday.interrupt.sheet-confirm'));
+    await waitFor(() => expect(calls('interrupt_trip')).toHaveLength(1));
+    expect(calls('interrupt_trip')[0]?.args).toMatchObject({ p_trip_id: TRIP, p_reason: 'other' });
+    await waitFor(() => expect(calls('get_trip').length).toBeGreaterThan(1));
+  });
+});

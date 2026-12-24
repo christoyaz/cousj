@@ -151,6 +151,7 @@ export function TripDayRoute() {
           trip={query.trip}
           now={now}
           actions={actions}
+          onChanged={refetch}
           onBack={() => router.back()}
           onNavigate={() =>
             router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
