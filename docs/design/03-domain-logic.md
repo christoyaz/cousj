@@ -970,6 +970,8 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
 - **Errors:** `invalid_state`, `late_fee_not_acknowledged`, `invalid_input`.
 - **Notifications:** `trip.cancelled` (push) to passengers and pending requesters, with the reason (the code's label and any text) when late.
 
+*As built Wed 23 Dec 2026 (B36 follow-up; decisions log): the `holiday` exemption applies in `cancel_trip` and, before the trip is in progress, `remove_passenger`. `get_cancel_terms` does not know the reason yet, so on a holiday it still warns that the cancel counts as late.*
+
 #### `remove_passenger` (client RPC)
 - **Inputs:** `p_booking_id uuid`; `p_scope` ∈ `occurrence`, `weekly`; `p_reason_code`, `p_reason_text` (as `cancel_trip`); `p_ack_late boolean`; `p_client_request_id uuid`.
 - **Auth:** the driver of the booking's trip.
@@ -980,12 +982,14 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
 #### Series management (client RPCs, the driver of the series)
 | RPC | Inputs | Effects | Errors |
 |---|---|---|---|
-| `pause_trip_series` | `p_series_id`, `p_until date` (null = until resumed), `p_cancel_materialised boolean`, `p_reason_text`, `p_ack_late boolean` | SE-2 (plus TR-5 per materialised occurrence when asked) | `invalid_state`, `late_fee_not_acknowledged` |
+| `pause_trip_series` | `p_series_id`, `p_until date` (null = until resumed), `p_cancel_materialised boolean`, `p_reason_code`, `p_reason_text`, `p_ack_late boolean` | SE-2 (plus TR-5 per materialised occurrence when asked) | `invalid_state`, `late_fee_not_acknowledged` |
 | `resume_trip_series` | `p_series_id` | SE-3 plus inline materialisation | `invalid_state` |
 | `end_trip_series` | `p_series_id`, `p_cancel_materialised`, `p_reason_code`, `p_reason_text`, `p_ack_late` | SE-4 | as above |
 | `update_trip_series` | `p_series_id`, `p_patch` (weekdays, local times, seats, notes, price, pin, `ends_on`, `skip_holidays`), `p_apply_to_materialised boolean`, `p_route_quote_id`, `p_ack_late_risk` | The template is updated; optionally the `update_trip` logic runs on each future occurrence (all or nothing). Removing a weekday ends the standing bookings on it (SB-4, notified) | as `update_trip` |
 | `skip_series_date` | `p_series_id`, `p_local_date` | Not yet materialised → a `skip` exception; materialised → the `cancel_trip` logic for that occurrence (normal late rules) | `invalid_input` (not a series weekday) |
 | `restore_series_date` | `p_series_id`, `p_local_date` | Removes a `skip`, or adds `holiday_override` on a holiday; materialises now if inside the horizon | `invalid_input` |
+
+*As built Wed 23 Dec 2026 (B29 series management part a; decisions log): `pause_trip_series`, `resume_trip_series` and `end_trip_series` also take `p_client_request_id` (§1.4). Pause takes `p_reason_code`, which a late cancel needs. `p_until` is the Beirut date the series runs again from, after today; with `p_cancel_materialised`, a pause that has an end date cancels only the occurrences before it. A bulk cancel sends one push per passenger (DL-17). A suspended driver may end (the suspension has already paused the series). Resume needs a member who can drive and holds the live-location consent, and refuses a series past `ends_on`. `skip_series_date` and `restore_series_date` are not built yet. The series row is locked `FOR NO KEY UPDATE`: a cancel that updates a trip twice re-checks its series key (`FOR KEY SHARE`), which `FOR UPDATE` would block, a deadlock proved in two sessions.*
 
 #### `admin_security_cancel` (client RPC, moderator; section 06 §10 owns the contract)
 - **Inputs:** `p_trip_ids uuid[]` (a bulk security closure, research 07 R9), `p_reason text` (≥ 10 chars).
