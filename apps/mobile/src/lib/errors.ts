@@ -69,6 +69,7 @@ const KEYS = {
   too_early: tk('errors.too_early'),
   too_late: tk('errors.too_late'),
   trip_full: tk('errors.trip_full'),
+  upstream_timeout: tk('errors.upstream_timeout'),
   version_conflict: tk('errors.version_conflict'),
   not_eligible: tk('errors.not_eligible'),
   'auth.cancelled': tk('errors.auth.cancelled'),
