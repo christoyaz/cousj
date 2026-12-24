@@ -489,6 +489,61 @@ entries:
     on_account_deletion: delete
     tag: P1
   - table: public.profiles
+    column: avatar_path
+    purpose: the object name of the member's optional photo in the private bucket avatars (X1)
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: until the photo is replaced or removed, else the account lifetime
+    retention_job: the profiles_queue_photo trigger queues the object; the media job deletes it (B58)
+    on_account_deletion: delete
+    tag: X1
+  - table: private.storage_deletions
+    column: id
+    purpose: 'the queued deletion (X1-10)'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: until the object is deleted, within minutes
+    retention_job: the media job removes the row once the object is gone (B58)
+    on_account_deletion: delete
+    tag: X1
+  - table: private.storage_deletions
+    column: bucket
+    purpose: 'the bucket of the object to delete (X1-10)'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: until the object is deleted, within minutes
+    retention_job: the media job removes the row once the object is gone (B58)
+    on_account_deletion: delete
+    tag: X1
+  - table: private.storage_deletions
+    column: path
+    purpose: 'the object name, which starts with the member id (X1-10)'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: until the object is deleted, within minutes
+    retention_job: the media job removes the row once the object is gone (B58)
+    on_account_deletion: delete
+    tag: X1
+  - table: private.storage_deletions
+    column: queued_at
+    purpose: 'when the object was queued (X1-10)'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: until the object is deleted, within minutes
+    retention_job: the media job removes the row once the object is gone (B58)
+    on_account_deletion: delete
+    tag: X1
+  - table: public.profiles
     column: badge
     purpose: the member role, for console totals only (S0-19, S0-37), from the IdP role or the e-mail domain
     sensitivity: P

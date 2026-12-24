@@ -3162,3 +3162,25 @@ private:
   supabase_auth_admin:
     - private.hook_before_user_created(jsonb)
     - private.hook_custom_access_token(jsonb)
+  # B58 (review-log X1-8, X1-10): the photo. The rules are proven by supabase/tests/database/91-avatar.test.sql.
+  public.remove_avatar:
+    call: 'public.remove_avatar()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: account_inactive
+  svc.avatar_upload_begin: # media-upload's first call; refused while features.vehicles is off, as seeded
+    call: 'svc.avatar_upload_begin(:U-ACC)'
+    allow: []
+    deny:
+      anon: '42501'
+      svc: invalid_input
+    others: '42501'
+  svc.set_avatar:
+    call: "svc.set_avatar(:U-ACC, 'x')"
+    allow: []
+    deny:
+      anon: '42501'
+      svc: invalid_input
+    others: '42501'

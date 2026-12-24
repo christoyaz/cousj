@@ -1583,6 +1583,7 @@ export type Database = {
       };
       profiles: {
         Row: {
+          avatar_path: string | null;
           badge: Database['public']['Enums']['member_badge'] | null;
           created_at: string;
           faculty_code: string | null;
@@ -1596,6 +1597,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          avatar_path?: string | null;
           badge?: Database['public']['Enums']['member_badge'] | null;
           created_at?: string;
           faculty_code?: string | null;
@@ -1608,6 +1610,7 @@ export type Database = {
           verified_at?: string | null;
         };
         Update: {
+          avatar_path?: string | null;
           badge?: Database['public']['Enums']['member_badge'] | null;
           created_at?: string;
           faculty_code?: string | null;
@@ -3222,6 +3225,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      remove_avatar: { Args: Record<PropertyKey, never>; Returns: undefined };
       remove_passenger: {
         Args: {
           p_ack_late?: boolean;

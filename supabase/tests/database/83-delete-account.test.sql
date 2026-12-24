@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(55);
+select plan(56);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -79,6 +79,8 @@ select pg_temp.flip($q$ update public.reports set status = 'actioned', closed_at
 insert into public.vehicles (id, owner_id, vehicle_model_id, model_year, colour, plate, seats_max)
 select 'c5700000-0000-4000-8000-000000000083', (select drv from facts), m.id, m.model_year_to, 'grey', 'X8383', 4
 from public.vehicle_models as m where m.slug = 'fixture-hatch';
+update public.profiles set avatar_path = id::text || '/0a000000-0000-4000-8000-000000000083.jpg'
+where id = (select v.owner_id from public.vehicles as v where v.id = 'c5700000-0000-4000-8000-000000000083');
 select pg_temp.flip($q$ update public.trips set vehicle_id = 'c5700000-0000-4000-8000-000000000083'
   where driver_id = (select drv from facts) $q$);
 
@@ -216,7 +218,9 @@ select is((select count(*) from public.trips as t where t.id = 'a2800000-0000-40
 select is((select answer - 'user_id' from done_drv), '{"trips_cancelled": 1, "seats_cancelled": 0, "requests_cancelled": 0}'::jsonb,
   'the driver''s answer counts the trip the request left ahead');
 select is(pg_temp.found((select drv::text from facts)),
-  array['private.audit_log', 'public.arrival_events', 'public.consents', 'public.reports', 'public.trip_changes']::text[],
+  -- private.storage_deletions holds the photo's object name, which starts with the id, until the object is deleted.
+  array['private.audit_log', 'private.storage_deletions', 'public.arrival_events', 'public.consents', 'public.reports',
+    'public.trip_changes']::text[],
   'their id is left only where 02 §6 keeps it: the audit trail, the consent proof, the arrival and change trails, a report''s frozen evidence');
 select is((select count(*) from public.notifications as n where n.ctx ->> 'driver_name' = 'Zed Qwerty'), 1::bigint,
   'another driver''s name stays in the reminder of their own trip');
@@ -228,6 +232,9 @@ select is(pg_temp.found('Nassar') || pg_temp.found('rana.nassar') || pg_temp.fou
 
 -- B57: nothing of the car is left, plate included.
 select is(pg_temp.found('X8383'), '{}'::text[], 'the driver''s plate is nowhere');
+-- B58, X1-10: the photo's object is queued, and the sweep deletes it.
+select is((select count(*) from private.storage_deletions as d where d.path like '%/0a000000-0000-4000-8000-000000000083.jpg'),
+  1::bigint, 'the photo is queued for deletion');
 
 select * from finish();
 rollback;
