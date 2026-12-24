@@ -19,8 +19,10 @@ begin
   end if;
   -- A publish sends every member back through first run. The notice says it does not ask again when a new version is
   -- published, so those who had finished it are put back as they were; their consent records keep privacy@v1.
-  -- No one finishes first run between this reading and the publish.
-  lock table public.profile_private in share row exclusive mode;
+  -- No one finishes first run between this reading and the publish. The publish's own lock first, then the table, so an
+  -- admin's publish cannot deadlock it; exclusive, so no row lock is held under it (reads go on).
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('legal_publish', 0));
+  lock table public.profile_private in exclusive mode;
   select array_agg(pp.user_id), array_agg(pp.onboarded_at) into v_onboarded, v_stamps
   from public.profile_private as pp where pp.onboarded_at is not null;
   perform private.publish_legal_document(null, 'privacy_notice', 'privacy@v2', 'Privacy notice', $legal$CoUSJ is a carpool app for the USJ community. It is a student competition project. This text is a draft: USJ has not approved it, a lawyer has not reviewed it, and it does not claim that the app complies with any law.
