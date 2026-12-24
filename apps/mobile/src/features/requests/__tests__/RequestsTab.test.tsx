@@ -316,6 +316,30 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     expect(asked.size).toBe(7);
   });
 
+  it('retries the failed rows in turn, the longest waiting first', async () => {
+    mockRespond = boxes({ to_answer: seven });
+    mockQuote = () => Promise.resolve({ data: null, error: new Error('down') });
+    await Promise.resolve(renderRequests());
+    await waitFor(() => expect(mockQuotes).toHaveLength(5));
+    for (const total of [10, 15]) {
+      await comeBack();
+      await waitFor(() => expect(mockQuotes).toHaveLength(total));
+    }
+    const asked = mockQuotes.map((q) => (q as { request_id: string }).request_id.slice(-1));
+    expect(asked.join('')).toBe('012345601234560');
+  });
+
+  it('a row that met the limit keeps its turn', async () => {
+    mockRespond = boxes({ to_answer: seven });
+    mockQuote = rateLimited;
+    await Promise.resolve(renderRequests());
+    await waitFor(() => expect(mockQuotes).toHaveLength(1));
+    mockQuote = quoted(180);
+    await comeBack();
+    await waitFor(() => expect(mockQuotes).toHaveLength(6));
+    expect((mockQuotes[1] as { request_id: string }).request_id.slice(-1)).toBe('0');
+  });
+
   it('shows each box under its section; a To answer card opens its request (M29)', async () => {
     mockRespond = boxes({ to_answer: [toAnswer], sent: [sent], history: [accepted] });
     const rendered = renderRequests();
