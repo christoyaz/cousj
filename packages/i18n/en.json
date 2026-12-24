@@ -497,6 +497,7 @@
   "console.reason.cancel": "Cancel",
   "console.reason.counter": "{{count}} of {{max}} characters",
   "console.reason.description": "Give the reason for this decision. Members never see it.",
+  "console.reason.noPersonalData": "Leave out e-mails, phone numbers and coordinates. Write dates as 2026-12-23.",
   "console.reason.label": "Reason (staff only, 10 to 500 characters)",
   "console.reason.templates": "Ready-made reasons",
   "console.reason.typeToConfirm": "Type {{word}} to confirm",
