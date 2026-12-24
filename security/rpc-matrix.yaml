@@ -1515,6 +1515,24 @@ rpcs:
   # B38 trip-day reads (03 §4.7, 05 M37, M40; drafted by Claude from 03 §1.2: a read is not on the list of calls a
   # suspended or banned member may still make, so both check assert_active_member, as get_trip does). The rules rows
   # are proven by supabase/tests/database/48-trip-day-reads.test.sql.
+  # B79, X5 (03 §4.7 get_trip_share_card; 05 M50). features.urgence is off, so a participant is told not_available
+  # (checked after the participant, so a stranger learns nothing). The answers with the flag on are proven by
+  # supabase/tests/database/87-urgence.test.sql.
+  get_trip_share_card: # the trip's driver, or a passenger with a confirmed or boarded seat
+    call: "public.get_trip_share_card('a2800000-0000-4000-8000-000000000001')"
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      U-DRV: invalid_input # features.urgence off
+      U-ACC: invalid_input # B1's passenger, the same
+    others: not_found
+    rules:
+      a_block_between_the_passenger_and_the_driver: not_found
+      a_trip_that_has_ended_lapsed_or_was_cancelled: invalid_state
   get_navigation_stops: # 03 §4.7: the trip's driver only, for a scheduled, boarding or running trip
     call: "public.get_navigation_stops('a2800000-0000-4000-8000-000000000001')"
     allow: [U-DRV] # T1 is scheduled
