@@ -124,6 +124,7 @@ Caddyfile template variables, the EAS build profiles and the `features.*` defaul
 | `KC_DB_PASSWORD` | secret |
 | `KC_BOOTSTRAP_ADMIN_USERNAME` | idp-dev profile only |
 | `KC_BOOTSTRAP_ADMIN_PASSWORD` | secret |
+| `STAFF_PERSONA_PASSWORD` | secret, typed by hand; idp-dev profile only: the console staff personas' password on staging, never the public one (16 to 128 letters, digits and . _ ~ + = -). demo-reset.sh gives them a role only once it is set. |
 | `RELEASE_COOKIE` | Upstream's compose reads it though its example lists none: Realtime's Erlang cookie (empty: Realtime makes one) |
 | `REALTIME_TENANT_MAX_CONCURRENT_USERS` | Realtime (design 01 §12) mapped to Realtime's TENANT_MAX_* limits |
 | `EXPO_ACCESS_TOKEN` | Services secret; Expo enhanced push security |

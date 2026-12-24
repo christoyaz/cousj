@@ -1,11 +1,14 @@
 // Home's read (05 M11 Reads, §7.2 ['home']; B30): get_home through @cousj/api-client, under the 10 s limit,
-// read again each time Home is focused and each time the app returns to the foreground with Home on top (a request
-// answered, a seat booked, a trip edited or started elsewhere shows on return). A failed read keeps nothing: Home then draws the card at rest, which needs no read (S0-88).
+// read again each time Home is focused, each time the app returns to the foreground with Home on top and each time
+// a notification arrives or the user: topic joins (a request answered, a seat booked, a trip edited or started elsewhere
+// shows at once). A failed first read keeps nothing: Home then draws the card at rest, which needs no read (S0-88);
+// a failed re-read keeps the card shown.
 // useHomeBell is the bell's unread count (get_unread_counts, B25), read again on the same returns.
 import { getHome, type Home } from '@cousj/api-client';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { useNotificationTick } from '../../lib/notification-signal';
 import { getSupabase } from '../../lib/supabase';
 import { useBellCount } from '../notifications';
 
@@ -19,6 +22,17 @@ export type HomeQuery =
 
 export function useHome(): HomeQuery {
   const [query, setQuery] = useState<HomeQuery>({ status: 'loading' });
+  // A notification came in (the user: topic, 05 §8: most types refetch ['home']): read again, like a return to the
+  // foreground, so a failed read keeps the card shown. One read per signal; a signal raised before Home opened
+  // reads nothing more.
+  const readAgain = useRef<(() => void) | null>(null);
+  const tick = useNotificationTick();
+  const seenTick = useRef(tick);
+  useEffect(() => {
+    if (seenTick.current === tick) return;
+    seenTick.current = tick;
+    readAgain.current?.();
+  }, [tick]);
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -41,13 +55,16 @@ export function useHome(): HomeQuery {
           )
           .then((next) => {
             if (!live || controller !== own) return;
-            // A re-read on return to the foreground that fails leaves what Home already shows: the member may be
-            // offline at the kerb, and the next focus or return reads again. A failed read on focus keeps nothing.
-            if (foreground && next.status === 'error') return;
-            setQuery(next);
+            // A re-read (a return to the foreground, a notification) that fails leaves what Home already shows: the
+            // member may be offline at the kerb, and the next focus, return or signal reads again. A failed read on
+            // focus, with nothing shown yet, is the error.
+            setQuery((shown) =>
+              foreground && next.status === 'error' && shown.status === 'ready' ? shown : next,
+            );
           });
       };
       read(false);
+      readAgain.current = () => read(true);
       // Back from the background with Home still on top: the driver may have tapped Start trip meanwhile, and focus
       // does not fire again (the ride status line, S0-86).
       const subscription = AppState.addEventListener('change', (state) => {
@@ -58,13 +75,14 @@ export function useHome(): HomeQuery {
         controller?.abort();
         clearTimeout(timer);
         subscription.remove();
+        readAgain.current = null;
       };
     }, []),
   );
   return query;
 }
 
-/** Home's bell: the unread inbox rows, 0 until the first read answers; read again each time Home regains focus. */
+/** The bell of Home and Trips: the unread inbox rows, 0 until the first read answers; read again on each return. */
 export function useHomeBell(): number {
   const client = useMemo(() => getSupabase(), []);
   const { count, refetch } = useBellCount(client);

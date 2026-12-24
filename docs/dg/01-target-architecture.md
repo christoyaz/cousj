@@ -26,7 +26,7 @@ Three of the design's principles (design 01 §1) shape the deployment: TLS on ev
 
 ## What runs on the host
 
-The stack is Docker Compose. `infra/compose/docker-compose.cousj.yml` puts our services around the vendored upstream Supabase self-hosting files (`infra/supabase-docker`, pinned by commit). Each container image is pinned by digest in `infra/compose/images.lock`; chapter 11, a stub at this draft's date, is where changing one will be covered. Services are grouped in **profiles**, and `COMPOSE_PROFILES` in the host's environment file chooses which run.
+The stack is Docker Compose. `infra/compose/docker-compose.cousj.yml` puts our services around the vendored upstream Supabase self-hosting files (`infra/supabase-docker`, pinned by commit). Each container image is pinned by digest in `infra/compose/images.lock`; chapter 11, drafted since, is where changing one will be covered. Services are grouped in **profiles**, and `COMPOSE_PROFILES` in the host's environment file chooses which run.
 
 | Profile   | Services                                                                               | Role                                                                                                                                |
 | --------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -38,7 +38,7 @@ The stack is Docker Compose. `infra/compose/docker-compose.cousj.yml` puts our s
 
 Staging runs `core,pooler,studio,edge,idp-dev` (`infra/compose/staging.plain.env`). A production host runs `core` and `edge`, with the `pooler` and `studio` as STI chooses (UNVERIFIED: no production profile list has been run).
 
-Not in the stack, although the design lists them: the routing service (OSRM: the `infra/osrm` folder holds only a README, and with `OSRM_URL` unset every price quote is the straight-line estimate of design 04 §3.7), a test WAF (`waf` profile, B50a), a fictitious wallet partner (`mockwallet`, extra 6), an error-tracking server (none by decision of 15 Dec 2026) and an optional uptime monitor. The map files come from a build that the repository does not schedule yet (the design plans a quarterly refresh; the monthly one is the routing graph's): `deploy.sh` can receive them over the deploy key, and Caddy serves them (chapter 07).
+The routing service (`osrm`, profile `routing`) is in the compose file but **off**: its road graph is built off the host (`pnpm osrm:build`), the `route-data` workflow builds and checks it and can send it to staging (only while the repository variable `ROUTE_DATA_SEND` is `on`; it is not set), and with `OSRM_URL` empty (as in `staging.plain.env`) every price quote is the straight-line estimate of design 04 §3.7. Not in the deployed stack, although the design lists them: a test WAF (B50a; one runs locally only, `infra/waf/`, [waf-integration.md](waf-integration.md)), a fictitious wallet partner (`mockwallet`, extra 6), an error-tracking server (none by decision of 15 Dec 2026) and an optional uptime monitor. The map files come from the `map-data` workflow, which builds them monthly and sends them to staging while `STAGING_DEPLOY` is `on` (the design plans a quarterly refresh): `deploy.sh` receives them over the deploy key, and Caddy serves them (chapter 07).
 
 Beside the containers, the host has: the release folders (`/opt/cousj/releases/<commit>`, five kept), the host scripts (`/opt/cousj/bin`, chapter 06b), the root-only environment file `/opt/cousj/.env` (chapter 03), the data folder (`/opt/cousj/data`: the database, the storage files, the console) and the backups (chapter 09). Chapter 02 builds that layout.
 
@@ -106,7 +106,7 @@ The load-test targets: search p95 under 300 ms, publish p95 under 500 ms, a Real
 
 ## Where the limits are
 
-- **PostgreSQL:** the volume is small. The risk is a slow search, so the search functions must stay index-driven; watch `pg_stat_statements` (a slow-query log is set at 1 s by the design, UNVERIFIED in the repository: see the table above).
+- **PostgreSQL:** the volume is small. The risk is a slow search, so the search functions must stay index-driven; watch `pg_stat_statements` (a slow-query log is set at 1 s, in the compose file: see the table above).
 - **Connections:** REST, Auth, Storage and Realtime share the database's connection limit (100 in the image, an estimate). Keep REST's pool small; route any outside client through the pooler.
 - **Realtime** is the component to watch: each private channel join costs a query. The limits in the table above must be raised in production, as shown.
 - **Stateless services** (REST, Auth, Storage, Functions) scale by adding copies behind Envoy; this is documented, not built.

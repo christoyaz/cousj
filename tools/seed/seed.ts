@@ -6,6 +6,7 @@
 // tools/seed/seed-safety.ts, and the rest of 02 §14.4 arrives with its steps. Prints the script with `node tools/seed/seed.ts --now <iso>`.
 import { createHash } from 'node:crypto';
 import { read } from '../checks/lib/repo.ts';
+import { extrasSql } from './seed-extras.ts';
 import { ridesSql } from './seed-rides.ts';
 import { safetySql } from './seed-safety.ts';
 import { marksSql } from './seed-marks.ts';
@@ -58,6 +59,8 @@ interface DemoData {
   roles: Record<string, ('admin' | 'moderator')[]>;
   drivers: string[];
   homeCampus: Record<string, string>;
+  /** The faculty code (the B23 faculty migration) of each onboarded member; a PSG member may have none (02 §14.3). */
+  faculty: Record<string, string>;
   blocks: [string, string][];
   campuses: Record<string, Point>;
   points: Record<string, Point>;
@@ -77,6 +80,7 @@ export interface PlanMember {
   state: State;
   driver: boolean;
   homeCampus: string | null;
+  faculty: string | null;
   roles: ('admin' | 'moderator')[];
   verifiedAt: string | null;
 }
@@ -178,7 +182,7 @@ export function notMondayAfter(date: string): string {
 }
 
 /** The instant of a Beirut wall-clock time on a day (DST-safe: the offset is read at that instant). */
-function beirutInstant(date: string, time: string): Date {
+export function beirutInstant(date: string, time: string): Date {
   const guess = Date.parse(`${date}T${time}:00Z`);
   const p = parts(new Date(guess));
   const asUtc = Date.UTC(
@@ -364,6 +368,7 @@ export function demoPlan(now: Date, issuer: string = ISSUER): DemoPlan {
         state,
         driver: data.drivers.includes(p.username),
         homeCampus: state === 'not_onboarded' ? null : (data.homeCampus[p.username] ?? null),
+        faculty: state === 'not_onboarded' ? null : (data.faculty[p.username] ?? null),
         roles: (p.code === undefined ? undefined : data.roles[p.code]) ?? [],
         verifiedAt: verified.get(p.username) ?? null,
       };
@@ -440,11 +445,12 @@ ${rows(
   ]),
 )};
 `);
-  out.push(`insert into public.profiles (id, first_name, last_name, badge, is_demo, home_campus_id, verified_at)
-select v.id::uuid, v.first_name, v.last_name, v.badge::public.member_badge, true, c.id, v.verified_at::timestamptz
+  out.push(`insert into public.profiles (id, first_name, last_name, badge, is_demo, home_campus_id, verified_at, faculty_code)
+select v.id::uuid, v.first_name, v.last_name, v.badge::public.member_badge, true, c.id, v.verified_at::timestamptz,
+  v.faculty
 from (values
-${rows(plan.members.map((m) => [lit(m.sub), lit(m.first), lit(m.last), lit(m.group), lit(m.homeCampus), lit(m.verifiedAt)]))}
-) as v (id, first_name, last_name, badge, campus, verified_at)
+${rows(plan.members.map((m) => [lit(m.sub), lit(m.first), lit(m.last), lit(m.group), lit(m.homeCampus), lit(m.verifiedAt), lit(m.faculty)]))}
+) as v (id, first_name, last_name, badge, campus, verified_at, faculty)
 left join public.campuses as c on c.code = v.campus;
 `);
   out.push(`insert into public.profile_private (user_id, account_status, suspended_until, badge_source, onboarded_at)
@@ -575,6 +581,7 @@ where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[])
   out.push(seriesSql(plan, now));
   out.push(safetySql(plan, now));
   out.push(marksSql(plan, now));
+  out.push(extrasSql(plan, now));
   return out.join('\n');
 }
 

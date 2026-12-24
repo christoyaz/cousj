@@ -178,6 +178,7 @@ describe('parseDriverTrip', () => {
       pendingRequestsCount: 0,
       boardingAt: null,
       startedAt: null,
+      driverStartedAt: null,
       arrivedAt: null,
       seats: [],
     });
@@ -292,6 +293,14 @@ describe('parseDriverTrip', () => {
     ]) {
       expect(parseDriverTrip({ ...answer, seats: [{ ...seatAnswer, rider: bad }] })).toBeNull();
     }
+  });
+
+  it("reads the driver's Start trip tap (driver_started_at); absent or null is null", () => {
+    const at = '2026-12-16T05:32:00+00:00';
+    expect(parseDriverTrip({ ...answer, driver_started_at: at })?.driverStartedAt).toBe(at);
+    expect(parseDriverTrip({ ...answer, driver_started_at: null })?.driverStartedAt).toBeNull();
+    expect(parseDriverTrip(answer)?.driverStartedAt).toBeNull();
+    expect(parseDriverTrip({ ...answer, driver_started_at: 'soon' })).toBeNull();
   });
 
   it('is null for a malformed trip-day key, and drops a seat key the screens do not use', () => {

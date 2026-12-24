@@ -20,6 +20,16 @@ import { PublishDoneRoute } from '../screens/PublishDoneRoute';
 import { PublishReviewRoute } from '../screens/PublishReviewRoute';
 import { PublishRouteRoute } from '../screens/PublishRouteRoute';
 import { PublishSeatsRoute } from '../screens/PublishSeatsRoute';
+import { formatDate } from '../../../lib/time';
+
+// The notifications sheet is the push lane's (its own suites prove when it opens); here only that the page draws it.
+const mockPrompt = jest.fn<undefined, [{ show: boolean; context: string }]>();
+jest.mock('../../notifications/NotificationsPromptHost', () => ({
+  NotificationsPromptHost: (props: { show: boolean; context: string }) => {
+    mockPrompt(props);
+    return null;
+  },
+}));
 
 type Answer = { data: unknown; error: unknown; status: number };
 type Call = { name: string; args: unknown; signal: AbortSignal };
@@ -33,6 +43,8 @@ const mockDismissAll = jest.fn<undefined, []>();
 /** Every move, in order. */
 const mockMoves: string[] = [];
 let mockParams: Record<string, string> = {};
+let mockCampusPoints:
+  { status: 'loading' } | { status: 'error' } | { status: 'ready'; points: object[] };
 let mockNotice: { status: 'ready'; document: LegalDocument } | { status: 'loading' };
 
 function MockBottomSheetModal({ ref, children }: { ref?: Ref<unknown>; children?: ReactNode }) {
@@ -67,6 +79,17 @@ jest.mock('../../campuses', () => ({
     query: { status: 'ready', campuses: [mockCampus] },
     retry: jest.fn(),
   }),
+  useCampusPoints: () => mockCampusPoints,
+}));
+// M20's map is the map lane's: here only what the page hands it.
+const mockMap = jest.fn<undefined, [{ data: unknown }]>();
+jest.mock('../../../map', () => ({
+  TripRouteMap: (props: { data: unknown }) => {
+    mockMap(props);
+    const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+    const react = jest.requireActual<typeof import('react')>('react');
+    return react.createElement(View, { testID: 'm20-map' });
+  },
 }));
 jest.mock('expo-crypto', () => ({
   ...jest.requireActual<object>('expo-crypto'),
@@ -181,6 +204,18 @@ beforeEach(() => {
   mockMoves.length = 0;
   mockParams = {};
   mockNotice = { status: 'ready', document: NOTICE };
+  mockMap.mockClear();
+  mockCampusPoints = {
+    status: 'ready',
+    points: [
+      {
+        id: mockCampus.id,
+        code: mockCampus.code,
+        shortName: mockCampus.short_name,
+        at: { lat: 33.98, lng: 35.62 },
+      },
+    ],
+  };
   probe.mockClear();
   quoter.mockReset();
   quoter.mockResolvedValue({
@@ -205,6 +240,22 @@ describe('M16 wired', () => {
     mockParams = { campus: '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a' };
     await renderIn(<PublishRouteRoute />);
     expect(seen()?.campusId).toBeNull();
+  });
+
+  it('offers the recent campuses first in the campus picker (05 M16)', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        call.name === 'get_my_recent_campuses'
+          ? ok([{ campus_id: mockCampus.id, last_chosen_at: '2026-12-01T08:00:00Z' }])
+          : published,
+      );
+    await renderIn(<PublishRouteRoute />, filled());
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'To CST Mar Roukoz. Change the campus' }),
+    );
+    expect(
+      await screen.findByRole('radio', { name: 'CST Mar Roukoz, Mkalles, Mar Roukoz, recent' }),
+    ).toBeOnTheScreen();
   });
 
   it('opens M17 with the purpose, the direction and the campus', async () => {
@@ -266,6 +317,86 @@ describe('M19 wired', () => {
 
 describe('M20 wired', () => {
   const publish = () => screen.getByRole('button', { name: 'Publish' });
+
+  it("draws the quote's route on a small map, from the driver's start to the campus", async () => {
+    quoter.mockResolvedValue({
+      data: {
+        quoteId: QUOTE_ID,
+        durationS: 22 * 60,
+        expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+        route: '_p~iF~ps|U_ulLnnqC_mqNvxq`@',
+      },
+      error: null,
+    });
+    await renderIn(<PublishReviewRoute />, filled());
+    await waitFor(() =>
+      expect(mockMap).toHaveBeenLastCalledWith({
+        data: {
+          parts: [
+            [
+              { lat: 38.5, lng: -120.2 },
+              { lat: 40.7, lng: -120.95 },
+              { lat: 43.252, lng: -126.453 },
+            ],
+          ],
+          departure: { lat: 33.97512, lng: 35.61234 },
+          stops: [],
+          campus: { at: { lat: 33.98, lng: 35.62 }, code: mockCampus.code },
+        },
+      }),
+    );
+  });
+
+  it('keeps the map up while Publish asks a new quote for an expired one', async () => {
+    const route = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
+    const expired = new Date(Date.now() - 60_000).toISOString();
+    quoter.mockResolvedValueOnce({
+      data: { quoteId: QUOTE_ID, durationS: 1320, expiresAt: expired, route },
+      error: null,
+    });
+    // The second ask never answers while the test looks: the quote state is loading, as it is in a slow re-ask.
+    quoter.mockImplementationOnce(() => new Promise(() => undefined));
+    await renderIn(<PublishReviewRoute />, filled());
+    await waitFor(() => expect(screen.getByTestId('m20-map')).toBeOnTheScreen());
+    await fireEvent.press(publish());
+    await waitFor(() => expect(quoter).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('m20-map')).toBeOnTheScreen();
+  });
+
+  it('leaves the map out while the quote has no route', async () => {
+    await renderIn(<PublishReviewRoute />, filled());
+    await waitFor(() => expect(quoter).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('m20-map')).toBeNull();
+  });
+
+  it("leaves the map out when the quote's route does not decode", async () => {
+    quoter.mockResolvedValue({
+      data: {
+        quoteId: QUOTE_ID,
+        durationS: 1320,
+        expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+        route: '!!not a polyline!!',
+      },
+      error: null,
+    });
+    await renderIn(<PublishReviewRoute />, filled());
+    await waitFor(() => expect(quoter).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('m20-map')).toBeNull();
+  });
+
+  it('leaves the map out while the campus points are not read, and the page still publishes', async () => {
+    mockCampusPoints = { status: 'error' };
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(publish());
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/publish/done'));
+    expect(mockMap).not.toHaveBeenCalled();
+  });
 
   it('publishes the form with the quote and one key, then shows M21 alone in the stack', async () => {
     await renderIn(<PublishReviewRoute />, filled());
@@ -413,6 +544,14 @@ describe('M21 wired', () => {
     await screen.findByText('Your trip is published');
   }
 
+  it('asks the notifications question over the page, as the first-publish sheet (S0-78)', async () => {
+    mockPrompt.mockClear();
+    await publishThenDone();
+    expect(mockPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ show: true, context: 'publish' }),
+    );
+  });
+
   it("opens the trip's page with Done", async () => {
     await publishThenDone();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
@@ -454,6 +593,25 @@ describe('M21 wired', () => {
     expect(mockReplace).toHaveBeenLastCalledWith(`/trip/${TRIP_ID}`);
   });
 
+  it('names the first date the server made, not the chosen day it skipped', async () => {
+    const later = new Date(Date.parse(DEPARTURE) + 7 * 24 * 3600_000).toISOString();
+    mockRespond = () =>
+      Promise.resolve(ok({ series_id: SERIES_ID, trip_ids: [TRIP_ID], first_departure_at: later }));
+    await renderIn(
+      <>
+        <PublishReviewRoute />
+        <PublishDoneRoute />
+      </>,
+      filled({ repeat: true }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await screen.findByText('Your trip is published');
+    const date = formatDate(new Date(later));
+    expect(
+      screen.getByText(`${date}, then every ${weekday} · To CST Mar Roukoz`),
+    ).toBeOnTheScreen();
+  });
+
   it('opens My trips with Done when a series has no trip yet', async () => {
     mockRespond = () =>
       Promise.resolve(ok({ series_id: SERIES_ID, trip_ids: [], first_departure_at: null }));
@@ -466,6 +624,8 @@ describe('M21 wired', () => {
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     await screen.findByText('Your trip is published');
+    // No date is made yet (holidays, or it starts later), so the line names none.
+    expect(screen.getByText(`Every ${weekday} · To CST Mar Roukoz`)).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Find passengers now' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(mockReplace).toHaveBeenLastCalledWith('/trips');

@@ -19,14 +19,22 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, type AppError } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
+import { TripRouteMap } from '../../../map';
+import { useAppTheme } from '../../../theme/theme';
+import { useCampusPoints } from '../../campuses';
+import { repeatFirstDay } from '../form';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { PageSnackbar } from '../components/PageSnackbar';
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
-import { seriesInput, tripInput } from '../publish-server';
+import { DEFAULT_PUBLISH_RULES, seriesInput, tripInput } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
+import { publishRouteMap } from '../publish-map';
+import { useClock } from '../useClock';
 import { PublishReviewScreen } from './PublishReviewScreen';
 
 const REF = 'M20';
+/** The small map's height, in dp (05 M20: a preview above the facts, not a full page). */
+const MAP_HEIGHT = 200;
 
 // A draft that lost a part cannot be sent; M16's Next keeps this from happening.
 const INCOMPLETE: RpcResult<PublishedTrip> = {
@@ -37,7 +45,10 @@ const INCOMPLETE: RpcResult<PublishedTrip> = {
 export function PublishReviewRoute() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { form, campuses, fresh, setPublished } = usePublishDraft();
+  const theme = useAppTheme();
+  const { form, campuses, quote, fresh, setPublished } = usePublishDraft();
+  const campusPoints = useCampusPoints();
+  const now = useClock();
 
   const deps = useMemo<PublishFlowDeps>(
     () => ({
@@ -69,7 +80,7 @@ export function PublishReviewRoute() {
     if (handled.current === state) return;
     handled.current = state;
     if (state.step === 'published') {
-      setPublished({ tripId: state.tripId, form });
+      setPublished({ tripId: state.tripId, firstDepartureAt: state.firstDepartureAt, form });
       // M21 alone in the stack: back from it leaves the flow, never to a review that publishes again.
       if (router.canDismiss()) router.dismissAll();
       router.replace('/publish/done');
@@ -89,13 +100,50 @@ export function PublishReviewRoute() {
     campuses.status === 'ready'
       ? campuses.campuses.find(({ id }) => id === form.campusId)
       : undefined;
+
+  // M20's small map: the quote's route, the driver's start and the campus. It frames once, when it mounts, so it
+  // is keyed by the route it draws. The form cannot change on this page, so while Publish asks a new quote (an
+  // expired one, or after quote_expired) the last route stays up, and the facts do not jump; it is left out
+  // while the route, the campus point or a route that decodes is not known.
+  const [heldRoute, setHeldRoute] = useState<string | null>(null);
+  if (quote.status === 'ready' && quote.quote.route !== heldRoute) setHeldRoute(quote.quote.route);
+  const route = quote.status === 'ready' ? quote.quote.route : heldRoute;
+  const campusPoint =
+    campusPoints.status === 'ready'
+      ? campusPoints.points.find(({ id }) => id === campus?.id)
+      : undefined;
+  const mapData = useMemo(
+    () =>
+      publishRouteMap({
+        direction: form.direction,
+        place: form.place,
+        route,
+        campus:
+          campusPoint === undefined ? undefined : { code: campusPoint.code, at: campusPoint.at },
+      }),
+    [form.direction, form.place, route, campusPoint],
+  );
   if (campus === undefined) return null;
   const consentOpen = state.step === 'consent' || state.step === 'granting';
   return (
     <View style={{ flex: 1 }}>
       <PublishReviewScreen
         form={form}
+        firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
         campus={campus}
+        map={
+          mapData === null || mapData.parts.length === 0 || route === null ? null : (
+            <View
+              style={{
+                height: MAP_HEIGHT,
+                overflow: 'hidden',
+                borderRadius: theme.radius.md,
+              }}
+            >
+              <TripRouteMap key={route} data={mapData} />
+            </View>
+          )
+        }
         publishing={state.step === 'publishing' || state.step === 'granting'}
         onBack={() => router.back()}
         onPublish={() => void flow.publish()}

@@ -3,7 +3,7 @@
 // prospect). With a page it shows "Request pending" and Withdraw request. With none it shows the trip M23 showed,
 // from the find session, and Request a seat, which opens M27 in a sheet and sends create_ride_request with the
 // searched point and the trimmed note. After a send or a withdrawal the route reads get_trip again (onChanged). The
-// driver row opens M35 in a sheet: the name and the mark only, with no Report until B39 brings it. A trip neither
+// driver row opens M35 in a sheet, with the faculty, Report and Block once get_trip names the driver. A trip neither
 // read knows, or one whose driver the server hides, is "no longer available".
 import type {
   PassengerTrip as BookedTrip,
@@ -13,6 +13,7 @@ import type {
   SearchStop,
   SearchTrip,
 } from '@cousj/api-client';
+import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -23,12 +24,13 @@ import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '..
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
 import { prospectTrip, type Prospect } from '../../find';
-import { PersonCardScreen } from '../../profile';
+import { PersonCardScreen, usePersonCard } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
 import { changeRows } from '../trip-change';
 import { useBookingCancelTerms, useCancelBooking } from '../trip-writes';
 import { useKeepSeat, useTripChange, type ChangeQuery } from '../useTripChange';
 import { PassengerCancelSheet } from './PassengerCancelSheet';
+import { NotificationsPromptHost } from '../../notifications/NotificationsPromptHost';
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
 import { TripChangeSheet } from './TripChangeSheet';
 import { prospectStops, type ProspectStops } from '../prospect-stops';
@@ -69,6 +71,8 @@ type CardTrip = TripDetailSheetProps['trip'];
 interface Shown {
   trip: CardTrip;
   driver: { name: string; verified: boolean };
+  /** get_trip's driver id, for M35's faculty, Report and Block; null for a prospect, whose search row has none. */
+  driverId: string | null;
   /** "Monday" or "Mon · Wed · Fri": the weekdays the driver makes this trip, for the person card (B29); null for a one-off. */
   weeklyDays: string | null;
   /** The request sheet's stop, for a prospect only. */
@@ -128,6 +132,7 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
     ? {
         trip,
         driver,
+        driverId: page.driver.id,
         weeklyDays,
         stop: null,
         requestId: null,
@@ -139,6 +144,7 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
     : {
         trip,
         driver,
+        driverId: page.driver.id,
         weeklyDays,
         stop: null,
         requestId: page.myRequest.id,
@@ -191,6 +197,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
     return {
       trip: { ...base, direction: 'from_campus', departsAt: new Date(row.departureAt) },
       driver,
+      driverId: null,
       weeklyDays: formatWeekdays(row.seriesWeekdays),
       stop: { direction: 'from_campus', label: place.label },
       requestId: null,
@@ -210,6 +217,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
       latestArrivalAt: new Date(row.latestArrivalAt),
     },
     driver,
+    driverId: null,
     weeklyDays: formatWeekdays(row.seriesWeekdays),
     stop: {
       direction: 'to_campus',
@@ -224,6 +232,44 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
     pickup: place,
     stops,
   };
+}
+
+/** M35 for the trip's driver: the faculty comes from get_person_card, read only while the card is open. */
+function DriverCard({
+  driver,
+  driverId,
+  open,
+  weeklyDays,
+  onLeave,
+}: {
+  driver: Shown['driver'];
+  driverId: string | null;
+  open: boolean;
+  weeklyDays: string | null;
+  onLeave: () => void;
+}) {
+  const router = useRouter();
+  const { query } = usePersonCard(open && driverId !== null ? driverId : '');
+  // The sheet closes first, so it is not left over the page it opens.
+  const go = (to: Href) => {
+    onLeave();
+    router.push(to);
+  };
+  return (
+    <PersonCardScreen
+      fullName={driver.name}
+      verified={driver.verified}
+      faculty={query.status === 'ready' ? (query.card.faculty?.name ?? null) : null}
+      weeklyDays={weeklyDays}
+      onClose={onLeave}
+      {...(driverId === null
+        ? {}
+        : {
+            onReport: () => go(`/report/new?subject=user&id=${driverId}`),
+            onBlock: () => go(`/block/${driverId}`),
+          })}
+    />
+  );
 }
 
 export function PassengerTrip({
@@ -241,6 +287,8 @@ export function PassengerTrip({
   const withdrawRequest = useWithdrawRequest();
   const [card, setCard] = useState(showDriver);
   const [asking, setAsking] = useState(false);
+  /** A request was sent from this page: the notifications question may come (S0-95). */
+  const [requested, setRequested] = useState(false);
   const [requestError, setRequestError] = useState<ErrorText | null>(null);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -379,6 +427,7 @@ export function PassengerTrip({
       if (result === null) return;
       if (result.ok) {
         setAsking(false);
+        setRequested(true);
         onChanged();
         return;
       }
@@ -455,17 +504,20 @@ export function PassengerTrip({
             stop={shown.stop}
             now={now}
             onSubmit={onSubmit}
+            onClose={() => setAsking(false)}
             submitting={requestSeat.submitting}
             error={requestError === null ? undefined : t(requestError.key, requestError.params)}
           />
         </ModalSheet>
       )}
+      <NotificationsPromptHost show={requested} context="request" name={shown.driver.name} />
       <ModalSheet visible={card} onDismiss={() => setCard(false)} testID="trip.driver.sheet">
-        <PersonCardScreen
-          fullName={shown.driver.name}
-          verified={shown.driver.verified}
-          faculty={null}
+        <DriverCard
+          driver={shown.driver}
+          driverId={shown.driverId}
+          open={card}
           weeklyDays={shown.weeklyDays}
+          onLeave={() => setCard(false)}
         />
       </ModalSheet>
       {booked === null || !changed ? null : (

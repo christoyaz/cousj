@@ -3,6 +3,7 @@
 // (ListPageFrame: Back and "My reports"), MyReportsScreen fed by useMyReports, and Get help to M67. Read only.
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { OfflineNotice } from '../../connection/OfflineNotice';
 import { ListPageFrame } from '../components/ListPageFrame';
 import { useMyReports } from '../useMyReports';
 import { MyReportsScreen } from './MyReportsScreen';
@@ -17,6 +18,7 @@ export function MyReportsRoute() {
   };
   return (
     <ListPageFrame title={t('profile.row.reports')} onBack={goBack} testID="profile-reports">
+      <OfflineNotice loaded={reports.state.status === 'ready'} />
       <MyReportsScreen
         state={reports.state}
         onRetry={reports.retry}

@@ -15,6 +15,7 @@ import {
 } from 'expo-router/testing-library';
 import { View } from 'react-native';
 import { TestRootLayout } from '../../../test/TestRootLayout';
+import { expectTouchTarget } from '../../../test/touch-target';
 import { TabStack } from '../../shell';
 import { TripsScreen } from '../screens/TripsScreen';
 
@@ -25,13 +26,19 @@ type Call = {
   signal: AbortSignal;
 };
 
+afterEach(() => resetConnection());
+
 const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
+let mockUnread = 0;
 
+import { resetConnection, setConnection } from '../../../lib/connection';
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Call['args']) => ({
       abortSignal: (signal: AbortSignal) => {
+        // The bell's own read, beside the list's.
+        if (name === 'get_unread_counts') return ok({ notifications: mockUnread });
         const call = { name, args, signal };
         mockCalls.push(call);
         return mockRespond(call);
@@ -76,6 +83,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
   mockCalls.length = 0;
   mockRespond = answerUpcoming([]);
+  mockUnread = 0;
 });
 
 /** The router's render promise, with expo-router's helpers attached: keep it, and await it (SDK 57). */
@@ -87,6 +95,7 @@ function renderTrips() {
       'trips/index': TripsScreen,
       'find/index': () => <View testID="find-stub" />,
       'publish/index': () => <View testID="publish-stub" />,
+      notifications: () => <View testID="inbox-stub" />,
       help: () => <View testID="help-stub" />,
       'trip/[tripId]/index': () => <View testID="trip-stub" />,
     },
@@ -118,7 +127,41 @@ describe('TripsScreen (M12) with no trip', () => {
   });
 });
 
+describe("TripsScreen's bell (05 §3.3)", () => {
+  it.each([
+    ['with no trip', []],
+    ['with trips', [drive]],
+  ])(
+    '%s, the header has the bell with its unread count, which opens the inbox',
+    async (_, rows) => {
+      mockUnread = 3;
+      mockRespond = answerUpcoming(rows);
+      const rendered = renderTrips();
+      await Promise.resolve(rendered);
+      const bell = await screen.findByRole('button', { name: 'Notifications, 3 unread' });
+      expectTouchTarget(bell);
+      expect(screen.getAllByTestId('home.bell')).toHaveLength(1);
+      await fireEvent.press(bell);
+      expect(rendered.getPathname()).toBe('/notifications');
+    },
+  );
+
+  it('is there when the trips cannot be read', async () => {
+    mockRespond = () => Promise.resolve({ data: null, error: { message: 'x' }, status: 500 });
+    await Promise.resolve(renderTrips());
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
+  });
+});
+
 describe('TripsScreen (M12) wired to list_my_trips', () => {
+  it('has the offline strip above the list while offline (S-OFF)', async () => {
+    mockRespond = answerUpcoming([drive]);
+    setConnection({ offline: true });
+    await Promise.resolve(renderTrips());
+    expect(await screen.findByText("You're offline.")).toBeOnTheScreen();
+  });
+
   it("reads Upcoming and Past for all sides, and opens a row's trip", async () => {
     mockRespond = answerUpcoming([drive]);
     const rendered = renderTrips();

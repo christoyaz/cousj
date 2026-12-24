@@ -1,5 +1,64 @@
 # 03 · Reports and moderation
 
-> Sources: 09 §9.2 (AG, chapter 03); 06 §9.3; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete).
+> Sources: 09 §9.2 (AG, chapter 03); 06 §9.3; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/reports/`, `pages/sanctions/`, `packages/i18n/en.json` (`console.reports.*`, `console.sanctions.*`), migrations `b40_*` and `b46_admin_overview`.
 
-TODO(docs): handling reports and moderation in the console.
+**Draft status.** The queue, the report page and the sanctions are built. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots use stand-in demo data.
+
+**If someone is in danger, the console is not the tool.** A new report puts a notice in the app inbox of each moderator and administrator who is no party to it (only administrators for a report about a staff member), with at most one push every ten minutes. Nobody watches around the clock. Use the emergency services and USJ's own procedure. That escalation path is not written yet (open question OQ-EB-21).
+
+## Find your work
+
+The **Overview** page lists under **Needs you** the reports that are overdue (not yet taken after 48 hours), unassigned, assigned to you or escalated, and the contests. Each row opens its list.
+
+**Reports** shows Filed, Category, Source, Reported member, Reporter, Open on this member, Assignee and Status. You can filter by Status, Escalation, Category, Source and Assigned to.
+
+![Console Overview with the Needs you list and the Campuses this week table](img/03-overview.png)
+
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+
+![Reports queue with its filters and two open reports](img/03-reports-queue.png)
+
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+
+## Handle a report
+
+1. Open it. You see the reporter's text, the **Evidence snapshot** taken when it was filed (the trip, stops and captured messages), the history of the reported member, related reports and the **Audit trail**. Opening it is recorded.
+2. Press **Take**. The status goes from Open to In review. **Release** undoes this.
+3. Decide, with a reason:
+
+| Action                         | When                              | Result                                                              |
+| ------------------------------ | --------------------------------- | ------------------------------------------------------------------- |
+| **Dismiss**                    | in review; escalated: admin only  | Dismissed. The reporter is told it was reviewed, without the reason |
+| **Escalate to an admin**       | in review                         | only an admin decides it afterwards                                 |
+| **Reopen**                     | actioned or dismissed; admin only | back in review, or escalated if it had been                         |
+| **Warn or suspend the member** | in review; escalated: admin only  | the report closes as Actioned and the reporter is told              |
+
+For a report with a conversation, **View full conversation** shows it (the newest 500 messages) after you give a reason; the read is recorded. While the report is in review (escalated: admin only), **Remove message** hides one member message, with a reason: both members stop seeing it, its author is told and staff can still read it. A staff member's message, or a report about a staff member, needs an admin. You cannot do either on a report you are a party to.
+
+![A report in review with its evidence snapshot, history, audit trail and decision panels](img/03-report-detail.png)
+
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server). The HTML-like message is a test string, shown as plain text._
+
+## Sanctions
+
+The page suggests a next step; you may choose any step, with your reason. Before you confirm, it shows **What this step does** (trips and bookings cancelled, passengers affected, repeating trips paused, reports closed). You may add a message to the member; they never see your reason.
+
+| Step                                 | Who                  | Effect                                                                                                                                                                            |
+| ------------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Warn this member**                 | moderator            | restricts nothing; the member is told                                                                                                                                             |
+| **Suspend for 7 days** / **30 days** | moderator            | cancels their trips and seats that leave before the end date; ends by itself                                                                                                      |
+| **Ban this member** (type `BAN`)     | admin, fresh sign-in | no end; every ride function refused (the member can still sign in, sees **Account closed** and can download their data), future trips and bookings cancelled, staff roles removed |
+
+**Lift this suspension** (moderator) or **Lift this ban** (admin) ends it. Cancelled trips and removed staff roles are not restored.
+
+You can also act without a report: open the member (chapter 05), or open **Sanctions** in the menu (`/sanctions`).
+
+![Dialog to confirm a warning, with a staff-only reason and an optional message to the member](img/03-warn-dialog.png)
+
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+
+## When the server refuses you
+
+- You are the reported member, the reporter, or on the report's trip: another person handles the report.
+- To sanction a member (or lift), you must not have reported them in the last 90 days or shared a trip with them in the last 30 days or in the future (settings `moderation.involved_report_days` and `moderation.involved_ride_days`).
+- A report about, or a sanction on, a staff member is an admin's.
