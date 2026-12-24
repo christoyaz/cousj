@@ -351,6 +351,7 @@ $$;
 -- private.rls_trip_participant(p_trip) = rls_trip_driver(p_trip) or rls_trip_passenger(p_trip)
 --   (stricter than section 03's RPC helper: a cancelled passenger stops seeing the car's stops at once)
 --   *Amended Fri 18 Dec 2026 (B33 part 1b; decisions log):* as built, the passenger branch also needs an active caller and no block between the caller and the driver (DM-7, DM-8), the gate get_trip applies to a passenger; the driver stays a participant in any account state. `trip_stops_select` shows a passenger no removed stop, and no stop at all while any rider is hidden from them by `private.person` (`private.rls_trip_stops_shown`): the legs around a hidden pickup would place it, as get_trip drops the route for the same reason.
+--   *As built Thu 24 Dec 2026 (B47; decisions log):* the driver branch of `trip_stops_select` and of `get_trip` also applies DM-7 once a seat is no longer driven to (§6.4.3).
 -- private.rls_trip_requester(p_trip)   = exists ride_requests r where r.trip_id = p_trip
 --   and r.passenger_id = auth.uid() and r.status = 'pending'   (requests and invites; once accepted, the booking governs)
 --   Amended Sat 28 Nov 2026 (B31 part 1a, review round 1; decisions log): and r.driver_id not in rls_block_set() (DM-7) and the caller
@@ -849,7 +850,7 @@ create policy trip_series_select on public.trip_series for select to authenticat
 create policy trips_select on public.trips for select to authenticated using (
   driver_id = (select auth.uid()) or private.rls_trip_linked(id));
 ```
-- **Grants:** `select` on every column **except** `cap_total_minor` and `energy_cost_lbp` (the hidden ceiling and its input; admins read them through `admin_preview_seat_share`).
+- **Grants:** `select` on every column **except** `cap_total_minor` and `energy_cost_lbp` (the hidden ceiling and its input; admins read them through `admin_preview_seat_share`). *Amended Thu 24 Dec 2026 (decisions log): nor `cancel_reason_code`; `list_my_trips` gives a driver their own trip's reason, and a rider the booking's or, when the driver cancels the trip, the driver's, with private reasons shown as `other`.*
 - *As built Tue 1 Dec 2026 (B33 part 2b review round 1; decisions log): interim, fail closed; waits for the student (doc item 19 (f)):* `route_line` is not granted either, since after an accept it runs through every rider's exact pickup (08 V-4, V-9); the driver reads it through `get_trip`, a requester gets none.
 - **Retention:** `home_pin` and `route_line` nulled 30 days after the trip ends (labels and distances kept for statistics); after 12 months `driver_id` is set null (pseudonymised) and the row stays for Impact USJ.
 - **Inventory:** the offer, matching, history, Impact USJ · **L** (home-side pin, route) + **M** (the driver) · the car and its requesters; strangers through the capped search · membership.

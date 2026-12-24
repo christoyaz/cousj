@@ -3,8 +3,11 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(704);
+select plan(713);
 
+select ok(not has_function_privilege('anon', 'private.end_user_sessions(uuid)', 'execute'), 'anon may not execute private.end_user_sessions(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.end_user_sessions(uuid)', 'execute'), 'authenticated may not execute private.end_user_sessions(uuid)');
+select ok(not has_function_privilege('service_role', 'private.end_user_sessions(uuid)', 'execute'), 'service_role may not execute private.end_user_sessions(uuid)');
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('service_role', 'private.is_active_member(uuid)', 'execute'), 'service_role may not execute private.is_active_member(uuid)');
@@ -509,6 +512,9 @@ select ok(not has_function_privilege('service_role', 'private.is_report_party(uu
 select ok(not has_function_privilege('anon', 'private.refuse_report_party(uuid, uuid, uuid, uuid)', 'execute'), 'anon may not execute private.refuse_report_party(uuid, uuid, uuid, uuid)');
 select ok(not has_function_privilege('authenticated', 'private.refuse_report_party(uuid, uuid, uuid, uuid)', 'execute'), 'authenticated may not execute private.refuse_report_party(uuid, uuid, uuid, uuid)');
 select ok(not has_function_privilege('service_role', 'private.refuse_report_party(uuid, uuid, uuid, uuid)', 'execute'), 'service_role may not execute private.refuse_report_party(uuid, uuid, uuid, uuid)');
+select ok(not has_function_privilege('anon', 'private.report_thread_attached(uuid, text, jsonb)', 'execute'), 'anon may not execute private.report_thread_attached(uuid, text, jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.report_thread_attached(uuid, text, jsonb)', 'execute'), 'authenticated may not execute private.report_thread_attached(uuid, text, jsonb)');
+select ok(not has_function_privilege('service_role', 'private.report_thread_attached(uuid, text, jsonb)', 'execute'), 'service_role may not execute private.report_thread_attached(uuid, text, jsonb)');
 select ok(not has_function_privilege('anon', 'private.report_action_dto(uuid)', 'execute'), 'anon may not execute private.report_action_dto(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.report_action_dto(uuid)', 'execute'), 'authenticated may not execute private.report_action_dto(uuid)');
 select ok(not has_function_privilege('service_role', 'private.report_action_dto(uuid)', 'execute'), 'service_role may not execute private.report_action_dto(uuid)');
@@ -680,6 +686,9 @@ select ok(not has_function_privilege('service_role', 'private.rls_trip_passenger
 select ok(has_function_privilege('authenticated', 'private.rls_trip_stops_shown(uuid)', 'execute'), 'authenticated may execute private.rls_trip_stops_shown(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_trip_stops_shown(uuid)', 'execute'), 'anon may not execute private.rls_trip_stops_shown(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_trip_stops_shown(uuid)', 'execute'), 'service_role may not execute private.rls_trip_stops_shown(uuid)');
+select ok(has_function_privilege('authenticated', 'private.rls_trip_line_through_blocked(uuid)', 'execute'), 'authenticated may execute private.rls_trip_line_through_blocked(uuid)');
+select ok(not has_function_privilege('anon', 'private.rls_trip_line_through_blocked(uuid)', 'execute'), 'anon may not execute private.rls_trip_line_through_blocked(uuid)');
+select ok(not has_function_privilege('service_role', 'private.rls_trip_line_through_blocked(uuid)', 'execute'), 'service_role may not execute private.rls_trip_line_through_blocked(uuid)');
 select ok(has_function_privilege('authenticated', 'private.rls_can_watch_live(uuid)', 'execute'), 'authenticated may execute private.rls_can_watch_live(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_can_watch_live(uuid)', 'execute'), 'anon may not execute private.rls_can_watch_live(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_can_watch_live(uuid)', 'execute'), 'service_role may not execute private.rls_can_watch_live(uuid)');
