@@ -1,0 +1,44 @@
+// The demo scene steps that had no phone flow (B21): each has one now, and it looks for the step's own result.
+import { describe, expect, it } from 'vitest';
+import { read } from './checks/lib/repo.ts';
+
+const flow = (name: string) => read(`e2e/maestro/${name}.yaml`);
+
+describe.each([
+  [
+    'tripday/board-by-code',
+    'DS-07',
+    [
+      'visible: "Ride hasn\'t started yet"',
+      'copyTextFrom',
+      "id: 'tripday.here'",
+      "id: 'tripday.code.submit'",
+    ],
+  ],
+  [
+    'find/csh-wednesday',
+    'DS-06',
+    [
+      "CAMPUS_CODE: 'CSH'",
+      '.*going to .*CSH Humanities.*',
+      "assertNotVisible: '.*CST Mar Roukoz.*'",
+    ],
+  ],
+  ['auth/first-run', 'DS-01', ['yara.rizk', "id: 'charter-adult'", "id: 'home'"]],
+  [
+    'trips/edit-time',
+    'DS-09',
+    ["FIELD: 'trip.edit.leave-at'", '.*was 07:30, now 07:40.*', "id: 'trip.changes.keep'"],
+  ],
+  [
+    'privacy/pages-and-area',
+    'DS-11',
+    ["id: 'privacy-kept'", "id: 'privacy-consent-charter'", '.*approximate.*'],
+  ],
+])('%s', (name, scene, steps) => {
+  it(`carries the tag of ${scene} and looks for its steps`, () => {
+    const text = flow(name);
+    expect(text).toContain(`- scene:${scene}`);
+    for (const step of steps) expect(text).toContain(step);
+  });
+});
