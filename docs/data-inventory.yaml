@@ -6073,6 +6073,28 @@ entries:
     on_account_deletion: "kept until the report is closed, then the code goes, or stays until the end of the suspension or as a ban's does (ids of reports, no name; disclosed in the privacy notice)"
     tag: Core
   - table: private.banned_subjects
+    column: decided_report_ids
+    purpose: 'the reports whose decisions made a code kept after an account deletion a ban; lets an admin lift that decision (it has no moderation action to lift)'
+    sensitivity: S
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the ban's code, deleted with it when the ban is lifted (B43 part 5d); a ban's code has no end (02 §6.1.11; 08 §13.3)"
+    retention_job: 'public.admin_lift_departed_ban (B43 part 5d)'
+    on_account_deletion: 'kept with the code it belongs to (ids of reports, no name; disclosed in the privacy notice)'
+    tag: Core
+  - table: private.banned_subjects
+    column: underlying_action_id
+    purpose: 'the action id of an ordinary ban that was on the identity when a departed ban was decided over it; given back when that decision is lifted'
+    sensitivity: S
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the ban's code, until the decision is lifted or the ordinary ban is lifted and then the decision (B43 part 5d)"
+    retention_job: 'public.admin_lift_departed_ban and public.admin_lift_sanction (B43 part 5d)'
+    on_account_deletion: 'kept with the code it belongs to (an id of a moderation action, no name; disclosed in the privacy notice)'
+    tag: Core
+  - table: private.banned_subjects
     column: kind
     purpose: "whether the code is a ban's (kept while the ban stands) or a code kept after an account deletion for a suspension or open reports (removed when it waits for nothing)"
     sensitivity: S

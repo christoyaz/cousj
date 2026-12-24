@@ -108,7 +108,7 @@ Functions: 88.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 37.
+Functions: 38.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -122,6 +122,7 @@ Functions: 37.
 | `admin_get_report_conversation` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; caller_is_a_party: `not_found`; report_without_a_conversation: `conversation_not_attached`; more_than_20_calls_an_hour: `rate_limited` | `report.conversation_view` |
 | `admin_get_user` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_member: `not_found`; null_id: `invalid_input` | `user.view` |
 | `admin_grant_role` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `reauth_required`: ADM_stale_sso; `mfa_required`: ADM_aal1 | `forbidden` | self: `self_action_forbidden`; reason_outside_10_to_500: `reason_required`; unknown_target: `not_found`; target_not_active: `target_not_active`; role_already_held: `already_has_role` | `role.grant` |
+| `admin_lift_departed_ban` | none on the fixtures | `42501`: anon, svc; `forbidden`: MOD, U-SUS, MOD_aal1; `invalid_state`: ADM; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required` | `moderation.departed_lift` |
 | `admin_lift_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_action: `not_found`; action_not_a_suspension_or_already_lifted_or_ended: `invalid_state`; a_moderator_lifts_a_ban: `forbidden`; same_key_other_arguments: `idempotency_key_reused` | `moderation.lift` |
 | `admin_list_audit` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | caller_is_a_party: `left out or withheld` | `audit.view` |
 | `admin_list_campuses` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
