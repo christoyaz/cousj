@@ -102,6 +102,7 @@ async function setup(options: { expired: boolean; online: boolean; hangLogout?: 
     revoke: (token) => client.auth.admin.signOut(token, 'local'),
     store,
     storageKey: KEY,
+    prepareProviderSignOut: () => Promise.resolve(null),
   };
   return { store, order, events, ports, client, hung };
 }

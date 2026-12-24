@@ -8,7 +8,7 @@ const BACK = 'cousj-dev://auth/signed-out';
 
 const mockOrder: string[] = [];
 let mockStored = new Map<string, string>();
-let mockProvider: () => Promise<{ auth: { provider: string } } | null>;
+let mockProvider: () => Promise<{ provider: string } | null>;
 let mockEndSessionUrl: string | undefined;
 let mockAppEnv = 'development';
 const mockBrowser = jest.fn();
@@ -58,7 +58,7 @@ jest.mock('../../live/live-task', () => ({ stopLiveSharing: () => Promise.resolv
 beforeEach(() => {
   mockOrder.length = 0;
   mockStored = new Map([['session', '{}']]);
-  mockProvider = () => Promise.resolve({ auth: { provider: 'keycloak' } });
+  mockProvider = () => Promise.resolve({ provider: 'keycloak' });
   mockEndSessionUrl = END;
   mockAppEnv = 'development';
   mockBrowser.mockReset().mockImplementation(() => {
@@ -83,10 +83,7 @@ describe('the app’s Sign out and the sign-in server’s own session', () => {
       () => (mockProvider = () => Promise.resolve(null)),
     ],
     ['a read that throws', () => (mockProvider = () => Promise.reject(new TypeError('offline')))],
-    [
-      'Microsoft Entra',
-      () => (mockProvider = () => Promise.resolve({ auth: { provider: 'azure' } })),
-    ],
+    ['Microsoft Entra', () => (mockProvider = () => Promise.resolve({ provider: 'azure' }))],
     ['the production build', () => (mockAppEnv = 'production')],
     ['a build that names no logout page', () => (mockEndSessionUrl = undefined)],
   ])('%s: signs out on the phone and opens no page', async (_label, arrange) => {
