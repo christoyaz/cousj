@@ -253,14 +253,15 @@ begin
   end if;
 
   -- Only an approved, complete text is published. Refused: "draft" in the title; in the body, DRAFT or TODO in
-  -- capitals, a draft mark or status line, "is a draft", "draft, not approved", and a [blank] that is not a link.
+  -- capitals, a draft mark or status line, "draft, not approved", and a [blank] that is not a link. A sentence saying USJ
+  -- has not approved the text is not a draft mark: the approved demo texts carry it.
   if p_title ~* '\ydraft\y' then
     perform private.invalid_input('title', 'draft');
   end if;
   if v_body ~ '\y(DRAFT|TODO)\y'
      or v_body ~* '(^|\n)[>#*_\[ ]*draft([]:,.*]|[[:blank:]]*(\n|$))'
      or v_body ~* '\ystatus[^[:alnum:]\n]+draft\y'
-     or v_body ~* '\y(is +a +draft|draft, +not +approved)\y'
+     or v_body ~* '\ydraft, +not +approved\y'
      or v_body ~ '\[[^]\n]*\]([^(]|$)' then
     perform private.invalid_input('body_md', 'draft');
   end if;
@@ -325,3 +326,9 @@ revoke all on function public.admin_publish_legal_document(text, text, text, tex
 grant execute on function public.admin_publish_legal_document(text, text, text, text, text) to authenticated;
 comment on function public.admin_publish_legal_document(text, text, text, text, text) is
   'B45, 06 §10: publishes one new version of a legal text; a charter or privacy notice makes every member accept again; admin with MFA, a reason, audited.';
+
+-- Who saved a text is the console's to read, not a member's (the student, Thu 24 Dec 2026): the table-wide grant of
+-- B11a becomes a grant of every column but created_by.
+revoke select on public.legal_documents from authenticated;
+grant select (id, kind, version, title, body_md, requires_reacceptance, published_at, created_at)
+  on public.legal_documents to authenticated;
