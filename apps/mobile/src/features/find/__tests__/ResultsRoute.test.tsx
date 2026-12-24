@@ -44,7 +44,9 @@ let mockSubmitting = false;
 jest.mock('../usePostRequest', () => ({
   usePostRequest: () => ({ submitting: mockSubmitting, post: mockPost }),
 }));
+let mockWindowMin: number | null = null;
 jest.mock('../search-queries', () => ({
+  useSearchWindowMin: () => mockWindowMin,
   useSearchTrips: (query: unknown) => {
     mockAsked.push(query);
     return { query: mockQuery, retry: jest.fn() };
@@ -116,6 +118,19 @@ describe('ResultsRoute (M23 wired)', () => {
       await screen.findByLabelText('Loading drivers to CXA North Hill', {}, { timeout: 1000 }),
     ).toBeOnTheScreen();
   });
+
+  it.each([
+    [true, true],
+    [undefined, false],
+  ])(
+    'says the detours are estimates only when the search answer does (%s)',
+    async (estimated, shown) => {
+      startSearch(SEARCH);
+      mockQuery = { status: 'ready', trips: [FIRST], estimated };
+      await renderWithI18n(<ResultsRoute />);
+      expect(screen.queryByText('Detour estimated') !== null).toBe(shown);
+    },
+  );
 
   it("shows the rows in the server's order, keeps them for the trip page, and opens the trip or its driver", async () => {
     startSearch(SEARCH);
@@ -268,4 +283,19 @@ it('closes Post my request from its Close button', async () => {
   await fireEvent.press(screen.getByTestId('results.action-primary'));
   await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
   expect(screen.queryByTestId('find.post.submit')).toBeNull();
+});
+
+// 04 §2.5: the page names the window the server searched, not a fixed one.
+describe('ResultsRoute, the searched window', () => {
+  it.each([
+    [null, /07:25 .* 08:25/],
+    [45, /07:10 .* 08:40/],
+  ])('says the window of %j minutes in the empty line', async (minutes, range) => {
+    mockWindowMin = minutes;
+    mockQuery = { status: 'ready', trips: [] };
+    startSearch(SEARCH);
+    await renderWithI18n(<ResultsRoute />);
+    expect(screen.getByText(range)).toBeOnTheScreen();
+    mockWindowMin = null;
+  });
 });

@@ -60,6 +60,11 @@ export interface RecentCampusesClient {
   rpc(name: 'get_my_recent_campuses'): { abortSignal(signal: AbortSignal): Pending };
 }
 
+/** The part of a client getSearchTimeWindow uses. */
+export interface SearchTimeWindowClient {
+  rpc(name: 'get_search_time_window'): { abortSignal(signal: AbortSignal): Pending };
+}
+
 /**
  * How long the function may take before the search reads the RPC instead. The app's own limit for a whole search is
  * 10 s (find/search-queries.ts), so this leaves the RPC about 3 s; the function's own calls (search 2 s, refine 4.5 s
@@ -67,8 +72,11 @@ export interface RecentCampusesClient {
  */
 export const SEARCH_FUNCTION_TIMEOUT_MS = 7_000;
 
+/** The search's result. `estimated` when the rows are ranked by the server's estimated detours only (04 §2.9). */
+export type SearchTripsResult = RpcResult<readonly SearchTrip[]> & { estimated?: true };
+
 /** What the function gave: its answer or error, and whether searchTrips may still read the RPC instead. */
-type ViaFunction = { result: RpcResult<readonly SearchTrip[]>; final: boolean };
+type ViaFunction = { result: SearchTripsResult; final: boolean };
 
 async function textOf(response: Response): Promise<unknown> {
   try {
@@ -95,8 +103,11 @@ async function viaFunction(
   caller: AbortSignal,
 ): Promise<ViaFunction> {
   const campusId = query.campusId.toLowerCase();
+  // Set by parse (a holder, so the check after settle is not narrowed to its first value).
+  const seen = { estimated: false };
   const parse = (data: unknown): readonly SearchTrip[] | null => {
     const answer = parseSearchAnswer(data);
+    seen.estimated = answer?.mode === 'estimates_only';
     return answer?.trips.every(
       (t) => t.campusId.toLowerCase() === campusId && t.direction === query.direction,
     )
@@ -153,7 +164,11 @@ async function viaFunction(
     }
     // functions-js hands a body that is not JSON over as text: at 2xx that is a filter's page (05 §4.4).
     const data = typeof sent.data === 'string' ? null : sent.data;
-    return { result: settle({ data, error: null, status: 200 }, own.signal, parse), final: false };
+    const result = settle({ data, error: null, status: 200 }, own.signal, parse);
+    return {
+      result: seen.estimated && result.error === null ? { ...result, estimated: true } : result,
+      final: false,
+    };
   } finally {
     clearTimeout(timer);
     caller.removeEventListener('abort', stop);
@@ -170,7 +185,7 @@ export async function searchTrips(
   client: SearchTripsClient,
   query: SearchTripsQuery,
   signal: AbortSignal,
-): Promise<RpcResult<readonly SearchTrip[]>> {
+): Promise<SearchTripsResult> {
   if (client.functions !== undefined) {
     const refined = await viaFunction(client.functions, query, signal);
     if (refined.result.error === null || refined.final || signal.aborted) return refined.result;
@@ -186,7 +201,7 @@ export async function searchTrips(
     })
     .abortSignal(signal);
   const campusId = query.campusId.toLowerCase();
-  return settle(answer, signal, (data) => {
+  const result = settle(answer, signal, (data) => {
     const trips = parseSearchTrips(data);
     return trips?.every(
       (t) => t.campusId.toLowerCase() === campusId && t.direction === query.direction,
@@ -194,6 +209,7 @@ export async function searchTrips(
       ? trips
       : null;
   });
+  return result.error === null ? { ...result, estimated: true } : result;
 }
 
 /** Up to three campuses the caller chose, newest first; none is []. */
@@ -205,5 +221,15 @@ export async function getMyRecentCampuses(
     await client.rpc('get_my_recent_campuses').abortSignal(signal),
     signal,
     parseRecentCampuses,
+  );
+}
+
+/** The minutes each side of the asked time that a search covers (04 §2.5): a whole number of at least 1. */
+export async function getSearchTimeWindow(
+  client: SearchTimeWindowClient,
+  signal: AbortSignal,
+): Promise<RpcResult<number>> {
+  return settle(await client.rpc('get_search_time_window').abortSignal(signal), signal, (data) =>
+    typeof data === 'number' && Number.isInteger(data) && data >= 1 ? data : null,
   );
 }

@@ -1064,6 +1064,7 @@
   "find.post.title": "Post my request",
   "find.post.when.from": "{{day}}, leave at {{time}}",
   "find.post.when.to": "{{day}}, arrive by {{time}}",
+  "find.results.detourEstimated": "Detour estimated",
   "find.results.empty.from": "No driver matches yet for {{range}} from {{campus}}.",
   "find.results.empty.from.a11y": "No driver matches yet between {{from}} and {{to}} from {{campus}}.",
   "find.results.empty.to": "No driver matches yet for {{range}} to {{campus}}.",

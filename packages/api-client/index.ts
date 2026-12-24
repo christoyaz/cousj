@@ -181,11 +181,13 @@ export type {
 } from '@cousj/schemas';
 export {
   getMyRecentCampuses,
+  getSearchTimeWindow,
   SEARCH_FUNCTION_TIMEOUT_MS,
   searchTrips,
   type RecentCampusesClient,
   type SearchTripsClient,
   type SearchTripsQuery,
+  type SearchTripsResult,
 } from './src/search.ts';
 // B28: the publish write, the driver's trip page and the live-location grant.
 export type {
