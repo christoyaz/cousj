@@ -18,7 +18,7 @@
 
 **I dismissed a report wrongly.** An admin can **Reopen** it.
 
-**Can I add a holiday or close a campus?** Not from the console yet (chapter 06).
+**Can I add a holiday or close a campus?** An administrator can close a campus on its page. A holiday cannot be added from the console yet (chapter 06).
 
 **A member wants their account deleted.** Not built yet (chapter 09 (f)).
 

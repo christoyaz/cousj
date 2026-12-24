@@ -25,7 +25,7 @@ An admin can do everything a moderator can. Everyone else is a member and has no
 | Read the rules                                                      | yes                        | yes                        |
 | Change rules or app settings                                        | no                         | yes                        |
 | List staff, grant or revoke a role                                  | no                         | yes, after a fresh sign-in |
-| Campuses (read-only list) and places (server only)                  | read                       | read and change            |
+| Campuses and places (places: server only)                           | read                       | read and change            |
 
 ## Limits on everyone
 

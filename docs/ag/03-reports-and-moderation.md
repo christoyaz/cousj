@@ -33,7 +33,7 @@ _Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a 
 | **Reopen**                     | actioned or dismissed; admin only | back in review, or escalated if it had been                         |
 | **Warn or suspend the member** | in review; escalated: admin only  | the report closes as Actioned and the reporter is told              |
 
-You cannot read the whole conversation from the console: only the messages in the snapshot (**Not built yet**). Removing content is also **Not built yet**.
+Where the report has a conversation, **View full conversation** shows it after you give a reason, and the reading is recorded. On a report you have taken, **Remove message** hides a member's message and tells its author.
 
 ![A report in review with its evidence snapshot, history, audit trail and decision panels](img/03-report-detail.png)
 
