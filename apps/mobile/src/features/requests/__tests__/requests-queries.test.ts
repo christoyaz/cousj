@@ -36,7 +36,7 @@ function row(over: Partial<RideRequestRow>): RideRequestRow {
 }
 
 describe('toRequestsState', () => {
-  it('maps a request on my trip to a To answer card without an effect (the quote comes on M29)', () => {
+  it('maps a request on my trip to a To answer card without an effect (its quote gives it), with the promise', () => {
     const state = toRequestsState({ toAnswer: [row({})], sent: [], history: [] });
     expect(state).toEqual({
       status: 'ready',
@@ -51,6 +51,7 @@ describe('toRequestsState', () => {
             campus: 'CST Mar Roukoz',
             direction: 'to_campus',
           },
+          promiseAt: TRIP.latestArrivalAt,
         },
       ],
       sent: [],

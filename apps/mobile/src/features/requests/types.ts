@@ -27,10 +27,12 @@ export type ToAnswerItem =
       id: string;
       otherMember: OtherMember;
       trip: TripRef;
+      /** The driver's promise; a to-campus trip's only. */
+      promiseAt?: string;
       /**
        * The detour the stop adds, in whole minutes, and the new arrival at the campus with the stop. Both come
-       * from the insert quote (B15), which M29 asks for: the list's rows carry neither, so the card has no
-       * effect line until a caller has them (B33, Z2).
+       * from the insert quote (B15): the list's rows carry neither, so use-row-effects.ts asks it per request,
+       * and the card has no effect line until it answers.
        */
       extraMinutes?: number;
       campusEtaAt?: string;
