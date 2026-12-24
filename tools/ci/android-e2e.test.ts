@@ -101,4 +101,14 @@ describe('a failed run', () => {
     expect(build).toContain('set -euo pipefail');
     expect(build).toContain('exec > >(tee "$GITHUB_WORKSPACE/out/logs/build.log") 2>&1');
   });
+
+  it('tries the Gradle download again before building, since it comes from GitHub release files', () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    const retry = build.indexOf(
+      'for wait in 30 60 90; do ./gradlew --version && break; sleep "$wait"; done',
+    );
+    expect(retry).toBeGreaterThan(0);
+    expect(retry).toBeLessThan(build.indexOf('assembleDebug'));
+  });
 });
