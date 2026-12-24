@@ -1,30 +1,31 @@
 # 05 · Safety and privacy
 
-> Sources: 09 §9.2 (User guide, chapter 05); 05 (M09, M35, M58 to M63, M50, M64); 08 §20 (consents and retention); the app on `main` on Fri 18 Dec 2026, read in the code and its English strings. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), X5's mini-gate B80 (the Emergency part, if X5 ships), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 05); 05 (M09, M35, M58 to M63, M50, M64); 08 §20 (consents and retention); the app on `main` on Wed 23 Dec 2026, read in the code and its English strings. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), X5's mini-gate B80 (the Emergency part, if X5 ships), B109 (complete).
 
 This chapter says what CoUSJ does with your information, what you can control, and what to do when something goes wrong. It starts with what the app shows today and says, section by section, what is not connected yet.
 
-> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, its "What CoUSJ keeps about you" list and the Consents page (with the two withdrawals), the Profile rows, Settings, Help and contact, and the suspended or closed account page. **Not built yet:** Block and Report (the sheets exist but are not connected, so the buttons end on a "not found" page), the lists "Blocked members" and "My reports" (their two rows are on Profile but end on the same "not found" page), **Download my data**, **Delete my account**, and the Emergency screen. Each is marked where it comes up. This chapter is checked again against the app at B109.
+> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Report**, **Block**, **Blocked members**, **My reports**, the person card, Settings, Help & contact, and the suspended or closed account page. **Not built yet:** **Delete my account** (the row is on Profile but opens a "not found" page), and the Emergency screen. This chapter is checked again against the app at B109.
 
 ## 5.1 What others see about you
 
 - **Your name.** Another member's full name shows in every ride context (search, requests, the trip page, chat). Only the map chips and the list of stops shorten it, for example "Maya K.".
-- **✓ Verified.** A small mark that means you completed one ride, as a passenger, or as a driver with someone on board. It stays for good. A member without it shows nothing at all.
-- **Your faculty** is optional. You enter it on your own profile, and riders see it on your person card only, never on a trip card.
+- **✓ Verified.** A small mark that means you completed one ride, as a passenger, or as a driver with someone on board, with the passenger boarded by the pickup code (chapter 04). It stays for good. A member without it shows nothing at all.
+- **Your faculty** is optional in your profile (the first-run **About you** page asks for it). You enter it on your own profile, and riders see it on your person card only, never on a trip card.
 - **USJ membership** is plain text on the person card ("Signed in with a USJ account"). It is never a badge, and CoUSJ shows no role (student, teacher or staff) anywhere.
-- **Your pickup point.** People searching for a ride see only an approximate area. The driver and the people in the car see the exact point. Choose a nearby corner or a landmark, not your front door.
+- **Your pickup point.** People searching for a ride see only an approximate area. The driver and the people in the car see the exact point. A driver's **departure** pin is different: people searching for the trip see that exact point. Choose a nearby corner or a landmark, not your front door.
 - **Phone numbers and e-mail addresses** are never shown to other members.
 
 ## 5.2 Your location
 
-CoUSJ uses your position in two places, and only while the app is open on the screen.
+CoUSJ uses your position in three places.
 
 1. **Placing a pin.** **Use my location** places your pin near you once. The app says so before it asks: "CoUSJ can use your location once to place the pin near you. We store only the pin you confirm, never your location history. You can also drop the pin by hand." If you say no, tap the map or pick a common spot instead. The first time you allow it, your consent is recorded.
-2. **Driving.** A driver shares their position with the trip's booked passengers from **Start trip** until the trip ends. Accepting this is a condition of offering rides. Passengers never share theirs. The position is never stored: only a trip's start, end and arrival are recorded.
+2. **Driving.** A driver shares their position with the trip's booked passengers from **Start trip** until the trip ends (chapter 04). Accepting this is a condition of offering rides. Passengers never share theirs. No history of positions is kept: only a trip's start, end and arrival are recorded.
+3. **Home.** If you have already allowed location, Home reads the phone's last known position to choose what to show, and the map draws your own dot. It is neither stored nor sent.
 
-CoUSJ has no background location: if you leave the app, nothing is read.
+CoUSJ asks for no background location permission. While a trip is being shared, sharing continues with a visible notification; otherwise nothing is read when you leave the app.
 
-> **Built on `main`:** the pin's one-time location and its consent record, and the consent the driver gives when publishing (chapter 03). **Not built yet:** sharing the driver's position from **Start trip** (chapter 04).
+> **Built on `main`:** all three, and the consent records. Not seen on a phone.
 
 ### Consents: see them, withdraw them
 
@@ -61,54 +62,56 @@ Open **Profile**, then **Privacy centre**. The rows are:
    | Live position      | Never stored; only a trip's start, end and arrival are recorded                   |
 
 2. **Consents** (5.2).
-3. **Download my data.** Not built yet (below).
+3. **Download my data** (below).
 4. **Privacy notice.** The full text, with its version and date.
 5. **Contact the data-protection contact.** Opens your mail app with the support address. The row shows only when the app has an address to show.
 6. **Delete my account**, in red, apart from the others. Not built yet (below).
 
 ### Download my data
 
-Not built yet. The design: you ask once, the app says "Preparing your file", and a notification tells you when it is ready. You then save or share it (a JSON file with a short readme). One export is allowed per 24 hours, and the app keeps no copy of the file. On a suspended or closed account the same row is on the account page (5.6).
+Tap **Request my data**. The page says "Preparing your file. We'll notify you." When it is ready ("Your file is ready", available until the date and time shown, about 24 hours), tap **Save or share**: a ZIP file opens through your phone's browser. You can ask for one file per day. If it fails or expires, the page says so and you can ask again. A suspended or closed account can use it too.
+
+> **Built on `main`:** the page and the server side that builds the file. Not tried on a phone.
 
 ### Delete my account
 
-Not built yet, and the design still has open points, so this section only says what is settled:
+**Not built yet:** the row is there, but it opens a "not found" page. What the design says:
 
-- You can always start a deletion, including when your account is suspended.
-- You confirm by typing your USJ e-mail and signing in again; it cannot be undone.
-- Your profile, photo, cars, consents, push tokens, blocks and messages are deleted. Reports under review, and money records if the wallet is ever on, are kept without your name as the law requires.
-- Anything that cannot end at once (a trip in progress, an open contest, a held amount) delays the deletion until it clears. The page shows the expected date when there is one.
+- Seats and trips are cancelled and you are signed out at once; a driver in the middle of a trip can finish it.
+- You get a goodbye message in the app and no e-mail; deletion is done by day 10. An open dispute is kept without your name. A test-wallet balance does not block it.
 - Signing in again later creates a new, empty account.
 
 ## 5.4 Block and report
 
-> **Not built yet.** The Person card has **Report** and **Block** buttons, and the sheets are written, but the pages behind them are not connected: today a tap ends on a "not found" page. The server side exists. Until the app part lands, use **Help and contact** (5.7) to tell the team about a problem. In danger, call the emergency services (5.5).
+**Where to find them.** A person card has **Report** and **Block** (open it from a chat's header, the driver on your trip day, or a request). The **⋯** menu of a chat has **Report** only. The card of a driver you have not asked yet has neither.
 
-What the design says you will be able to do:
+**Block someone.** Tap **Block**. The sheet says "You won't see each other's trips, requests or messages." and lists your shared upcoming trips, which are cancelled with no penalty for either of you. Confirm with **Block**. To undo it, open **Profile**, **Blocked members**, and tap **Unblock**. Unblocking does not restore cancelled trips.
 
-**Block someone.** From a person card (a chat opens the card from its header), tap **Block**. The sheet says: "You won't see each other's trips, requests or messages." It lists your shared upcoming trips, which are cancelled with no penalty for either of you, and the other member is told only that a trip was cancelled, not why. Confirm with **Block**. To undo it, open **Profile**, then **Blocked members**, and tap **Unblock**. You can block someone you share a ride context with (a trip, a request or a chat).
-
-**Report someone.** Tap **Report** on a person card.
+**Report someone.** Tap **Report**.
 
 1. "What happened?" Pick one: _Unsafe driving_, _Harassment or threats_, _Inappropriate messages_, _Asked for cash or more money_, _Didn't respect the charter_, _Fake or impersonated profile_ or _Other_. (A _Payment problem_ row is added when the wallet is on.)
-2. Add details if you like (up to 1,000 characters), choose **Also block** if you want to, and tap **Send report**.
+2. Add details if you like, choose **Also block** if you want to, (from a chat, you can also attach your messages), and tap **Send report**.
 
-The sheet reminds you that a moderator reviews every report and that the member isn't told who reported. There is a daily limit; past it, the app says "You've sent too many reports today. Try again tomorrow." Under **Profile**, then **My reports**, each report shows only its status: _Received_, _Under review_ or _Closed_. You are not told what the moderator decided about the other member. A moderator can warn, suspend or close an account.
+A moderator reviews every report and the member isn't told who reported. There is a daily limit. A moderator can warn, suspend or close an account.
+
+**Your reports.** Open **Profile**, **My reports**. Each report shows its category, the date you sent it and one status: _Received_, _Under review_ or _Closed_. It never shows the member you reported or what was decided.
+
+> **Built on `main`:** report, block, unblock and **My reports**. **Not built yet:** reporting one particular trip or message.
 
 ## 5.5 In danger
 
 CoUSJ does not monitor trips and has no panic button that calls anyone. If you feel unsafe, **call the emergency services: 112 (police), 140 (Red Cross) or 125 (Civil Defence)**. Then, once you are safe, report the member.
 
-> **Not built yet:** the **Emergency** screen (extra 5): three large call buttons that work with no connection, and a **Share trip details** button that gives your driver's name, the car and the pickup in the phone's share sheet. It will be reachable from the trip pages and from Settings. It is not built. It will say "CoUSJ does not monitor trips. In danger, call 112."
+> **Not built yet:** the **Emergency** screen (extra 5): three large call buttons that work with no connection, and a **Share trip details** button that gives your driver's name, the car and the pickup in the phone's share sheet. It will be reachable from the trip pages and from Settings. It is not built. The design says "CoUSJ does not monitor trips. In danger, call 112."
 
 ## 5.6 If your account is suspended or closed
 
-Instead of the app you see **Account suspended** with the end date and the reason ("Until 12 Dec · Reason: unsafe driving"), or **Account closed** with the reason. Upcoming trips and bookings were cancelled. Only the reason category is shown, never a moderator's own words. The page has **Download my data**, **Delete my account**, **Help and contact** and **Sign out**. Today the first two rows end on a "not found" page (5.3).
+Instead of the app you see **Account suspended** with the end date ("Until 12 Dec"), or **Account closed**. _Not built yet:_ the page does not show the reason. Upcoming trips and bookings were cancelled. The page has **Download my data**, **Delete my account**, **Help & contact** and **Sign out**. **Download my data** works; **Delete my account** opens a "not found" page (5.3).
 
 ## 5.7 Settings, help and contact
 
 - **Settings** (Profile, then Settings): **Notifications** and **Location** show the phone's state and open the phone's settings; **Navigation app** remembers your choice (chapter 03); **Language** reads "English" with "More languages later" under it; **Privacy notice**; **About** (version, build, commit and environment; the licences and map credits are not added yet).
-- **Help and contact** (Profile; the welcome page shows a **Get help** link when sign-in fails): the questions first, each opening in place (chapter 09 has the same answers), then **Contact support** and **Report a problem with the app**. Both open your mail app with the support address. The message holds your app version and a support code (such as `staging-android-abc1234`) and nothing about you: no name, e-mail, id or trip.
+- **Help & contact** (Profile; the welcome page shows a **Get help** link when sign-in fails): the questions first, each opening in place (chapter 09 has the same answers), then **Contact support** and **Report a problem with the app**. Both open your mail app with the support address. The message holds your app version and a support code (such as `staging-android-abc1234`) and nothing about you: no name, e-mail, id or trip.
 - The **Community charter** is on Profile, and you accept it on your first run.
 
 Next: chapter 06, Extras.
