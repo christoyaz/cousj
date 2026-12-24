@@ -45,7 +45,7 @@ Edge Functions on main:
 
 | Function                           | Does                                                                                                                                                                                   |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting and pins. The function serves the `edit` mode (a driver's new departure); the app does not call it yet (step B36)              |
+| `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting and pins. The `edit` mode quotes a driver's new departure; the app calls it from Edit trip                                     |
 | `search-trips`                     | A search with the member's token: runs `search_trips` and asks `trip-quote` to refine the ranking; holds no service key ([chapter 09](09-matching-maps-routing.md#search-and-ranking)) |
 | `notify-dispatch`, `push-receipts` | Send due notifications through the Expo push service; drop dead tokens                                                                                                                 |
 | `eta-live`                         | Drive time of each leg for the driver of an active live session; the driver's app calls it while sharing (`live-task.test.ts`)                                                         |

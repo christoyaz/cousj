@@ -2,7 +2,7 @@
 
 > Sources: `docs/design/BUILD-STEPS.md` B55, design 09 §4.8 (R4), §9.4 and §10.2; `docs/gates/README.md`. Written at: B55. Drafted Thu 24 Dec 2026 against `main` at `ad04ed28`, by content. No test was re-run for this draft: GREEN rests on the file or the dated run named on the line.
 
-**This is a draft. The gate has not passed.** A gate passes when every line is green, or accepted with a reason (09 §4.8, R4). Tag `v0.3.0` and the decision are the student's (09 §7.1). The gate records of G-F (B22) and G-C (B48) are not on `main` either.
+**This is a draft. The gate has not passed.** A gate passes when every line is green, or accepted with a reason (09 §4.8, R4). Tag `v0.3.0` and the decision are the student's (09 §7.1). The G-F record ([G-F.md](G-F.md), B22) lands in the same pull request as this one; the G-C record (B48) is not written.
 
 Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and tests are on `main`, not run on a phone, a simulator or a host. **OPEN** = not done, with what it waits for.
 

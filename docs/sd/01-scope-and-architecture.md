@@ -70,12 +70,12 @@ The design planned a second staging provider, our own Entra test directory. It i
 
 ## Hosting and data location
 
-| Data                          | Location                                                                                                                                                  |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Staging database and files    | Google Cloud, zone `europe-west1-b` (ADR 0017). Fictitious data only                                                                                      |
-| Staging encrypted backups     | Azure Blob in a European region, on the student's storage ([runbook](../runbooks/backups.md)). The scripts are built; no run on the host is recorded here |
-| Production                    | To be hosted by USJ. Not decided or deployed                                                                                                              |
-| Push notifications in transit | Expo's service, then Google or Apple                                                                                                                      |
-| Source code and CI            | GitHub (public repository, no personal data)                                                                                                              |
+| Data                          | Location                                                                                                                                                                                                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Staging database and files    | Google Cloud, zone `europe-west1-b` (ADR 0017). Fictitious data only                                                                                                                                                                                                    |
+| Staging encrypted backups     | Azure Blob in a European region, on the student's storage ([runbook](../runbooks/backups.md)). The first scheduled staging backup that passed ran on 24 Dec 2026 at 00:30 UTC, as reported by the project owner (decisions log; no output kept). No restore on the host |
+| Production                    | To be hosted by USJ. Not decided or deployed                                                                                                                                                                                                                            |
+| Push notifications in transit | Expo's service, then Google or Apple                                                                                                                                                                                                                                    |
+| Source code and CI            | GitHub (public repository, no personal data)                                                                                                                                                                                                                            |
 
 TODO(docs): production hosting and data location once STI decides, B106.

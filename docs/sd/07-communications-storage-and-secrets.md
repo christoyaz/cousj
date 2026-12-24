@@ -60,7 +60,7 @@ Not inspected on a device or emulator file system (PT-MOB-03, B99). iOS behaviou
 - Data sits in Postgres and the Storage files on the host. Export files are in a private bucket. Encryption at rest of the host disk is the host provider's or STI's; the project configures none.
 - `infra/scripts/backup.sh` dumps the database and the storage folder into a **restic repository (encrypted)** in Azure Blob storage, keeps 7 daily and 4 weekly snapshots, and checks a sample weekly; `restore.sh` and `restore-drill.sh` restore it (ADR 0021, [runbook](../runbooks/backups.md)). The data export files are left out of the copy, so no snapshot taken after the release with this change is deployed holds them; older snapshots may hold export files until retention drops them (about 28 days).
 - Each deploy also writes a database dump to the host's own disk (owner-only file, the last 5 kept; `infra/scripts/deploy.sh`). The project does not encrypt these dumps.
-- A restore drill on the local stack is recorded (`pnpm drill:restore`, `evidence/steps/b17/restore-drill-local.md`): database only, fictitious data. No backup or restore run on a host, and no restore of the storage files, is recorded in the repository.
+- A restore drill on the local stack is recorded (`pnpm drill:restore`, `evidence/steps/b17/restore-drill-local.md`): database only, fictitious data. The first scheduled staging backup that passed ran on 24 Dec 2026 at 00:30 UTC, as reported by the project owner (decisions log; no output of that run is kept in the repository). No restore on the host, and no restore of the storage files, is recorded.
 
 ## Secrets
 
