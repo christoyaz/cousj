@@ -100,10 +100,11 @@ export function ConversationRow({
             testID={`${testID}-line1`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['2'] }}
           >
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+            {/* On the last line, so the check follows a name that takes two. */}
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end' }}>
               <AppText
                 role="cardTitle"
-                numberOfLines={1}
+                numberOfLines={2}
                 testID={`${testID}-name`}
                 style={{ flexShrink: 1, color: readOnly ? muted : ink }}
               >

@@ -49,11 +49,12 @@ describe('ConversationRow (05 M14, S0-119)', () => {
     expectTouchTarget(row);
   });
 
-  it('puts the name and the time on line 1 and the last message on line 2, one line each', async () => {
+  // A member's full name shows in every ride context, so it may wrap once; the message is a preview.
+  it('puts the name and the time on line 1 and the last message on line 2', async () => {
     await renderWithI18n(<ConversationRow {...base} />);
     const name = screen.getByText('Karim Haddad', hidden);
     const message = screen.getByText(base.message, hidden);
-    expect(name).toHaveProp('numberOfLines', 1);
+    expect(name).toHaveProp('numberOfLines', 2);
     expect(message).toHaveProp('numberOfLines', 1);
     expect(screen.getByTestId(`${ID}-line1`, hidden)).toContainElement(
       screen.getByText('07:12', hidden),
@@ -80,6 +81,12 @@ describe('ConversationRow (05 M14, S0-119)', () => {
     expect(
       screen.getByRole('button', { name: "Jad Tannous, I'll be at the bus stop at 07:40, 07:12" }),
     ).toBeOnTheScreen();
+  });
+
+  it('keeps the check at the end of the name’s last line', async () => {
+    await renderWithI18n(<ConversationRow {...base} testID="earned" />);
+    const name = screen.getByTestId('earned-name', hidden);
+    expect(name.parent).toHaveStyle({ alignItems: 'flex-end' });
   });
 
   it('starts my last message with "You: "', async () => {

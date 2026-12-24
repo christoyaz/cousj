@@ -1,5 +1,5 @@
 // NotificationRow (05 M43, S0-121): one row of the inbox. A 40 dp disc for its kind (the teal check only for
-// good news), the title on one full-width line, the description on the second line with the time at its
+// good news), the title in full across the row, the description on the second line with the time at its
 // end, the navy dot at the row's end while it is new, no tinted background. The whole row is one button
 // whose name reads it as one. It takes preformatted strings; the inbox screen (M43) writes them.
 import { tokens } from '@cousj/design-tokens';
@@ -65,10 +65,11 @@ describe('NotificationRow (05 M43, S0-121)', () => {
     expect(plain.fontWeight).toBe(tokens.font.role.body.ios.fontWeight);
   });
 
-  it('keeps the title and the description on one line each, the time beside the description', async () => {
+  // A time, a place or a warning must be read: at large text they wrap (07 §3.3).
+  it('lets the title and the description wrap, the time beside the description', async () => {
     await renderWithI18n(<NotificationRow {...base} />);
-    expect(screen.getByText(base.title)).toHaveProp('numberOfLines', 1);
-    expect(screen.getByText(base.description ?? '')).toHaveProp('numberOfLines', 1);
+    expect(screen.getByText(base.title).props.numberOfLines).toBeUndefined();
+    expect(screen.getByText(base.description ?? '').props.numberOfLines).toBeUndefined();
     expect(screen.getByText('07:05').parent).toBe(screen.getByText(base.description ?? '').parent);
   });
 

@@ -1,8 +1,8 @@
 // ListRow (05 §4.6): a whole-row press target whose one accessible name is its visible text, the title and
 // then the supporting line (WCAG 2.5.3), so the caller cannot name it otherwise. 56 dp with one line and 72
 // with two (layout.listRowOneLine and layout.listRowTwoLine, 07 §3.4), a leading node the screen reader
-// skips (an icon tile, an avatar), a title that wraps to two lines and then ends in an ellipsis (07 §3.3:
-// names and place labels; the full value stays in the name), and a chevron at the end. Press feedback is
+// skips (an icon tile, an avatar), a title that wraps in full, the row growing with it (07 §3.3: a button's
+// label is never cut), and a chevron at the end. Press feedback is
 // Paper's ripple (07 §3.8); disabled draws the whole content, the leading node and the chevron with it, at
 // 38 % (07 §3.8), as Card does. Two forms the S11-Profile board draws (B26): `overline`, a field shown as a
 // row (M44's Home), the label small and muted over the title and read first; `destructive`, an action that
@@ -82,7 +82,6 @@ export function ListRow({
           )}
           <AppText
             role="body"
-            numberOfLines={2}
             style={{ color: destructive ? theme.colors.error : theme.colors.onSurface }}
           >
             {title}

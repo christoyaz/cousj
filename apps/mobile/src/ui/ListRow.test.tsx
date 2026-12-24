@@ -90,11 +90,12 @@ describe('ListRow (05 §4.6)', () => {
     expect(screen.getByTestId('list-row-content')).toHaveStyle({ opacity: 1 });
   });
 
-  it('keeps a 40-character name in full in its name, on two lines at most on screen (07 §3.3)', async () => {
+  // The row is a button: a button's label is never cut (07 §3.3), so large text wraps it and the row grows.
+  it('keeps a long title in full, on screen and in its name', async () => {
     expect(LONG).toHaveLength(40);
     await renderWithI18n(<ListRow title={LONG} onPress={jest.fn()} />);
     expect(screen.getByRole('button', { name: LONG })).toBeOnTheScreen();
-    expect(screen.getByText(LONG).props.numberOfLines).toBe(2);
+    expect(screen.getByText(LONG).props.numberOfLines).toBeUndefined();
   });
 
   // A field shown as a row (M44's Home on the S11-Profile board): the label small and muted over the value.
