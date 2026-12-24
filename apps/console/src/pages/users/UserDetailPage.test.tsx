@@ -261,6 +261,7 @@ describe('UserDetailPage', () => {
       (call: Call): Answer => {
         const table: Record<string, (call: Call) => Answer> = {
           admin_get_user: () => ok(active),
+          admin_entity_audit: () => ok([]),
           admin_preview_sanction: () => ok(preview),
           ...over,
         };
@@ -316,6 +317,7 @@ describe('UserDetailPage', () => {
       });
       await screen.findByRole('heading', { level: 1, name: 'Maya 2' });
       expect(named(calls, 'admin_get_user')).toHaveLength(2);
+      await waitFor(() => expect(named(calls, 'admin_entity_audit')).toHaveLength(2));
     });
 
     it('lifts the standing suspension with the action id this read carries', async () => {
@@ -387,5 +389,28 @@ describe('UserDetailPage', () => {
       await screen.findByRole('alert');
       expect(screen.queryByRole('region', { name: 'Decide' })).toBeNull();
     });
+  });
+});
+
+describe('UserDetailPage audit trail (B20)', () => {
+  it("shows the member's own trail", async () => {
+    const { calls } = setup((call) =>
+      call.name === 'admin_entity_audit'
+        ? ok([
+            {
+              action: 'role.grant',
+              at: '2026-12-18T08:00:00+00:00',
+              actor: { user_id: ID, display_name: 'Joseph Chahine' },
+              diff: {},
+              reason: 'Moderation duty for the demo.',
+            },
+          ])
+        : ok(detail),
+    );
+    const trail = await block('Audit trail');
+    expect(await within(trail).findByText('Staff role granted')).toBeTruthy();
+    expect(calls.filter((c) => c.name === 'admin_entity_audit')).toEqual([
+      { name: 'admin_entity_audit', args: { p_entity: 'user', p_entity_id: ID } },
+    ]);
   });
 });
