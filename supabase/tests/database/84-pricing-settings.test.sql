@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(133);
+select plan(142);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as the owner in a subtransaction that is always rolled back: 'ok', else the name of the
@@ -122,6 +122,13 @@ from (values
   ('{"peak_windows": []}', 'ok'),
   ('{"peak_region": "POINT(35.5 33.9)"}', '22023'),
   ('{"frozen_fuel_price_id": -1}', 'pricing_settings_frozen_fuel_price_id_fkey'),
+  ('{"peak_region": "POLYGON EMPTY"}', 'pricing_settings_peak_region_chk'),
+  ('{"peak_region": "POLYGON((35.4 33.8, 35.6 34.0, 35.6 33.8, 35.4 34.0, 35.4 33.8))"}', 'pricing_settings_peak_region_chk'),
+  ('{"peak_region": "POLYGON((35.4 33.8, 35.5 33.9, 35.6 34.0, 35.4 33.8))"}', 'pricing_settings_peak_region_chk'),
+  ('{"peak_region": "POLYGON((NaN NaN, 35.6 33.8, 35.6 34.0, NaN NaN))"}', 'pricing_settings_peak_region_chk'),
+  ('{"peak_region": "POLYGON((33.75 35.44, 33.75 35.75, 34.07 35.75, 34.07 35.44, 33.75 35.44))"}', 'pricing_settings_peak_region_chk'),
+  ('{"peak_region": "POLYGON((35.44 33.75, 35.75 33.75, 35.75 34.07, 35.44 34.07, 35.44 33.75))"}', 'ok'),
+  ('{"peak_region": "POLYGON((35.47 33.87, 35.55 33.87, 35.51 33.91, 35.47 33.87))"}', 'ok'),
   ('{"full_cost_usd_per_km": null}', '23502'), ('{"full_cost_source": null}', '23502'), ('{"reason": null}', '23502')
 ) as x (over, want);
 select is(pg_temp.ins(jsonb_build_object(c, repeat('r', 500))), 'ok', c || ': 500 characters')
@@ -153,6 +160,8 @@ from (values
 select is(private.peak_windows_ok((select jsonb_agg(jsonb_build_object('days', '[1]'::jsonb, 'start', '0' || i || ':00',
     'end', '0' || i || ':30')) from generate_series(1, n) as i)), n <= 6, n || ' windows')
 from unnest(array[6, 7]) as n;
+select ok(private.peak_windows_ok('[{"days": [1], "start": "09:30", "end": "10:00"},
+    {"days": [1], "start": "06:30", "end": "09:30"}]'), 'two windows that touch, the later one listed first, are accepted');
 
 -- 5. Append-only (02 DM-12): the owner itself changes no column of a written version. The columns are read from the
 -- catalogue, so one added later is covered too; a type with no other value here raises, which also fails the test.
@@ -190,6 +199,13 @@ from (values
 set local cousj.retention_job = 'on';
 select is(pg_temp.state('delete from public.pricing_settings'), 'PT403', 'nor may a retention job delete one (02 §10)');
 reset cousj.retention_job;
+
+-- The version numbers: no API role reads, draws or sets the identity's sequence
+select is(
+  (select count(*)::int from unnest(array['anon', 'authenticated', 'service_role']) as r (role_name),
+     unnest(array['usage', 'select', 'update']) as p (priv)
+   where has_sequence_privilege(r.role_name, 'public.pricing_settings_version_seq', p.priv)),
+  0, 'no API role has a privilege on pricing_settings_version_seq');
 
 -- 6. Deleting the admin who wrote a version leaves the version, without their id
 select lives_ok($$delete from public.profiles where id = (select user_id from tests.personas where code = 'U-NEW')$$,
