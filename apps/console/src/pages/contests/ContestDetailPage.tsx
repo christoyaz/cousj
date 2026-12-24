@@ -111,10 +111,10 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
   const heading = useRef<HTMLHeadingElement>(null);
   // The button that opened the dialog went with the panel: focus the page's title, after the dialog lets go.
   useEffect(() => {
-    if (outcome !== 'done') return;
+    if (outcome === null || (d.status === 'open' && outcome !== 'done')) return;
     const timer = setTimeout(() => heading.current?.focus(), 0);
     return () => clearTimeout(timer);
-  }, [outcome]);
+  }, [outcome, d.status]);
   return (
     <div className="grid gap-4">
       {back}
