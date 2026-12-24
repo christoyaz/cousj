@@ -4,7 +4,7 @@
 
 **Draft status.** Answers follow chapters 01 to 09.
 
-**How do I sign in?** On a local stack, with a demo staff account and a code from an authenticator app (chapter 02). Nobody has signed in on a server yet.
+**How do I sign in?** With "Sign in with your USJ account", then a code from an authenticator app (chapter 02). So far this has been run only on a local stack, with a demo staff account.
 
 **What is in the menu?** **Overview**, **Reports**, **Contests**, **Members**, **Sanctions**, **Campuses**, **Rules** and, for admins only, **Staff and roles**, **Audit log** and **App settings**.
 

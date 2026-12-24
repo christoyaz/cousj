@@ -6,7 +6,7 @@
 
 Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Les chapitres 03, 04, 05 et 09 contiennent des captures d'écran faites avec des données de démonstration simulées, et non avec une connexion ni un serveur réels.
 
-**Point essentiel : la connexion à la console n'a jamais été essayée sur un serveur.** La page de connexion, la page de retour, la page « accès refusé » et la page de second facteur (MFA) existent, ainsi que la déconnexion. La connexion avec un compte du personnel de démonstration est testée en local seulement, jamais sur un serveur.
+**Point essentiel : la connexion à la console n'a jamais été essayée sur un serveur.** La page de connexion, la page de retour, la page « accès refusé » et la page de second facteur (MFA) existent, ainsi que la déconnexion. La connexion avec un compte du personnel de démonstration est testée en local seulement. La session se ferme après 15 minutes d’inactivité ou 8 heures.
 
 **En cas de danger pour une personne**, la console n'est pas l'outil : elle n'envoie aucune alerte. Appelez les secours et suivez la procédure de l'USJ, dont le circuit reste à définir.
 

@@ -84,7 +84,7 @@ Design 06 §4 describes the flow: `/login` with one button ("Sign in with your U
 
 The sign-in comes back only to `http://localhost:5173/auth/callback` (`pnpm console:dev`) and `http://localhost:8088/auth/callback` (the Caddy-served build), which `supabase/config.toml` lists. A stack that was already running must be restarted to read a changed `config.toml`.
 
-The automated version of these steps is `pnpm e2e:console -- --config playwright.stack.config.ts`, after step 1: it signs in as the moderator with a computed code and checks the Overview's counts (`apps/console/e2e-stack`).
+The automated version of these steps is `pnpm e2e:console -- --config playwright.stack.config.ts`, after step 1: it signs in as the moderator with a computed code and checks the Overview's counts (`apps/console/e2e-stack`). It first removes the authenticator of the staff account it uses, so an app you added by hand for that account must be added again afterwards.
 
 ## 7.6 Check it
 
