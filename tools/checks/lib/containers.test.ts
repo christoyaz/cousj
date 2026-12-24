@@ -26,11 +26,14 @@ describe('the local stack container names', () => {
   it('are written out nowhere else under tools/', () => {
     const copies = typescriptFiles(join(repoRoot, 'tools'))
       .map((path) => relative(repoRoot, path).replaceAll('\\', '/'))
-      .filter((path) => !path.startsWith('tools/checks/lib/containers'))
+      .filter(
+        (path) =>
+          !['tools/checks/lib/containers.ts', 'tools/checks/lib/containers.test.ts'].includes(path),
+      )
       // This one checks the workflow's own text, which names the container.
       .filter((path) => path !== 'tools/ci/gate-wiring.test.ts')
       .filter((path) =>
-        /supabase_(db|auth)_cousj/.test(readFileSync(join(repoRoot, path), 'utf8')),
+        /supabase_(db|auth)_(cousj|\$\{)/.test(readFileSync(join(repoRoot, path), 'utf8')),
       );
     expect(copies).toEqual([]);
   });
