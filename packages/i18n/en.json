@@ -1072,6 +1072,7 @@
   "find.results.title.to_one": "{{count}} driver going to {{campus}}",
   "find.results.title.to_other": "{{count}} drivers going to {{campus}}",
   "find.title": "Where to?",
+  "find.error.tooFar": "Choose a time within the next {{days}} days.",
   "find.trip.arriveBy.label": "Arrive at {{campus}} by",
   "find.trip.search": "Search",
   "find.trip.time.latest": "On this day, choose {{time}} or earlier.",
