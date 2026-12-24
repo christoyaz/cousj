@@ -203,3 +203,14 @@ describe('the help sentences', () => {
     ).toBeTruthy();
   });
 });
+
+describe('a description key the console does not know', () => {
+  it('shows the setting without a sentence, even when the key names an object member', async () => {
+    const odd = registry.map((r) => ({ ...r, description_key: 'constructor' }));
+    const { client } = fakeClient(asStaff(['admin'], () => ok(odd)));
+    renderPage(client, [{ path: '/', element: <RulesPage /> }], '/');
+    expect(
+      await screen.findByRole('spinbutton', { name: /cancel\.passenger_late_before/ }),
+    ).toBeTruthy();
+  });
+});
