@@ -15,6 +15,9 @@ import { signInBuild } from '../sign-in-build';
 import { WELCOME_REFUSED } from './welcome-answer';
 import { SigningInScreen } from './SigningInScreen';
 
+/** How long a refused callback waits for the stored session before it counts as none (B43). */
+const SESSION_READ_MS = 3000;
+
 /** The callback URL as the phone handed it over, from the route's parameters, every value of every name. */
 export function callbackUrl(
   redirectTo: string,
@@ -54,10 +57,18 @@ export function CallbackRoute() {
     // before this effect ran (a refusal needs no network) has the page that asked for it underneath.
     const leaveAfterRefusal = async (code: string) => {
       // A session that cannot be read counts as none: the member leaves for the welcome page, never stays on the splash.
-      const session = await getSupabase()
-        .auth.getSession()
-        .then(({ data }) => data.session)
-        .catch(() => null);
+      // A read that never answers (an expired session waiting on a refresh with no network) counts as none after a short wait.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const session = await Promise.race([
+        getSupabase()
+          .auth.getSession()
+          .then(({ data }) => data.session)
+          .catch(() => null),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), SESSION_READ_MS);
+        }),
+      ]);
+      clearTimeout(timer);
       if (session !== null && router.canGoBack()) router.back();
       else if (code === 'not_eligible') {
         router.dismissTo({ pathname: '/welcome', params: { answer: WELCOME_REFUSED } });
