@@ -458,7 +458,8 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     await waitFor(() => expect(mockCalls.length).toBeGreaterThan(callsBefore));
     await act(() => Promise.resolve());
     expect(screen.getByRole('button', { name: /Maya Khoury/ })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    // The acting strip of 05 §4.1 sits above the data.
+    expect(screen.getByRole('button', { name: /Couldn't refresh/ })).toBeOnTheScreen();
   });
 
   it('drops a request at its expiry time without a reload (05 M13 Accept)', async () => {
@@ -476,5 +477,47 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
       await cleanup();
       jest.useRealTimers();
     }
+  });
+
+  async function expiring(now: string, run: () => Promise<void>) {
+    jest.useFakeTimers({ now: new Date(now) });
+    try {
+      mockRespond = boxes({ to_answer: [toAnswer] }); // expires 2026-12-18T03:00:00Z
+      await Promise.resolve(renderRequests());
+      await screen.findByRole('button', { name: /Maya Khoury/ });
+      await run();
+    } finally {
+      await cleanup();
+      jest.useRealTimers();
+    }
+  }
+  const pass = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
+  const card = () => screen.queryByRole('button', { name: /Maya Khoury/ });
+
+  it('still drops an expired request after a read that failed', async () => {
+    await expiring('2026-12-18T02:59:00Z', async () => {
+      mockRespond = failed;
+      await act(async () => {
+        signalNotification();
+        await Promise.resolve();
+      });
+      await pass(70_000);
+      mockRespond = boxes({});
+      await pass(60_000);
+      expect(card()).toBeNull();
+    });
+  });
+
+  it('asks again when the server still has a request the phone counts as expired', async () => {
+    // The phone is ahead: the server keeps the row at first.
+    await expiring('2026-12-18T02:59:59Z', async () => {
+      await pass(3_000);
+      mockRespond = boxes({});
+      await pass(60_000);
+      expect(card()).toBeNull();
+    });
   });
 });
