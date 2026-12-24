@@ -159,7 +159,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe.each(['signed-in'])('%s.js refuses by itself', (script) => {
+describe.each(['signed-in', 'realtime', 'live'])('%s.js refuses by itself', (script) => {
   it.each([
     'https://example.com',
     'https://api.cousj-staging.duckdns.org',
@@ -223,6 +223,162 @@ describe('signed-in.js', () => {
     run(2);
     expect(recorded('rpc_ms')).toEqual([7]);
     expect(recorded('search_ms')).toEqual([7]);
+  });
+});
+
+describe('realtime.js', () => {
+  const start = async (): Promise<(typeof k6.state.sockets)[number]> => {
+    const mod = await load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '5' });
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    if (socket === undefined) throw new Error('no socket');
+    return socket;
+  };
+  const fire = (
+    socket: (typeof k6.state.sockets)[number],
+    name: string,
+    event: Record<string, unknown> = {},
+  ): void => {
+    for (const fn of socket.listeners[name] ?? []) fn(event);
+  };
+
+  it('joins its own private user topic over ws on the local stack, with the member token', async () => {
+    const socket = await start();
+    expect(socket.url.startsWith('ws://127.0.0.1:54321/realtime/v1/websocket?')).toBe(true);
+    fire(socket, 'open');
+    const join = JSON.parse(socket.sent[0] ?? '{}') as {
+      topic: string;
+      payload: { config: { private: boolean } };
+    };
+    expect(join.topic).toBe('realtime:user:11111111-1111-4111-8111-111111111111');
+    expect(join.payload.config.private).toBe(true);
+  });
+
+  it('counts a join that is never answered as failed when the hold ends', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('join_failed')).toEqual([1]);
+    expect(socket.closed).toBe(true);
+    fire(socket, 'close');
+    expect(recorded('closed_early')).toEqual([]);
+  });
+
+  it('counts an answered join, and then a clean end, as no failure', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', {
+      data: JSON.stringify({
+        topic: 'realtime:user:11111111-1111-4111-8111-111111111111',
+        event: 'phx_reply',
+        payload: { status: 'ok' },
+      }),
+    });
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('joined')).toEqual([1]);
+    expect(recorded('join_failed')).toEqual([]);
+    expect(recorded('closed_early')).toEqual([]);
+  });
+
+  it('counts a refused join, and a socket the server closes early, as failures', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', {
+      data: JSON.stringify({
+        topic: 'realtime:user:11111111-1111-4111-8111-111111111111',
+        event: 'phx_reply',
+        payload: { status: 'error' },
+      }),
+    });
+    expect(recorded('join_failed')).toEqual([1]);
+    fire(socket, 'close');
+    expect(recorded('closed_early')).toEqual([1]);
+  });
+});
+
+describe('live.js', () => {
+  const start = async (id: number): Promise<(typeof k6.state.sockets)[number]> => {
+    const mod = await load('live', { BASE_URL: LOCAL, PROFILE: 'smoke', POS_RATE: '10' });
+    k6.state.exec.vu.idInTest = id;
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    if (socket === undefined) throw new Error('no socket');
+    return socket;
+  };
+  const fire = (
+    socket: (typeof k6.state.sockets)[number],
+    name: string,
+    event: Record<string, unknown> = {},
+  ): void => {
+    for (const fn of socket.listeners[name] ?? []) fn(event);
+  };
+  const SESSION = '44444444-4444-4444-8444-444444444444';
+  const pos = (seq: number): { data: string } => ({
+    data: JSON.stringify({
+      topic: `realtime:live:${SESSION}`,
+      event: 'broadcast',
+      payload: { event: 'pos', payload: { seq, ts: Date.now() } },
+    }),
+  });
+
+  it('has the driver send positions on the session topic, and the riders send none', async () => {
+    const driver = await start(1);
+    fire(driver, 'open');
+    await vi.advanceTimersByTimeAsync(4_500);
+    const sends = driver.sent.map((text) => JSON.parse(text) as { topic: string; event: string });
+    expect(
+      sends.some((m) => m.event === 'broadcast' && m.topic === `realtime:live:${SESSION}`),
+    ).toBe(true);
+    expect(recorded('pos_sent').length).toBeGreaterThan(0);
+    k6.state.sockets.length = 0;
+    const rider = await start(2);
+    fire(rider, 'open');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(
+      rider.sent.every((text) => (JSON.parse(text) as { event: string }).event !== 'broadcast'),
+    ).toBe(true);
+  });
+
+  it('fails a rider that received nothing, even with no gap to count', async () => {
+    const rider = await start(2);
+    fire(rider, 'open');
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('rider_complete')).toEqual([false]);
+    expect(recorded('pos_missed')).toEqual([]);
+  });
+
+  it('passes a rider that received its share, and counts a gap in the numbering', async () => {
+    const rider = await start(2);
+    fire(rider, 'open');
+    fire(rider, 'message', {
+      data: JSON.stringify({
+        topic: `realtime:live:${SESSION}`,
+        event: 'phx_reply',
+        ref: '1',
+        payload: { status: 'ok' },
+      }),
+    });
+    expect(recorded('joined_ok')).toEqual([1]);
+    for (let seq = 1; seq <= 150; seq += 1) fire(rider, 'message', pos(seq === 50 ? 51 : seq));
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('rider_complete')).toEqual([true]);
+    expect(recorded('pos_missed').length).toBeGreaterThan(0);
+  });
+
+  it('counts a socket the server closes early as a failed join, and a refused join', async () => {
+    const rider = await start(2);
+    fire(rider, 'open');
+    fire(rider, 'close');
+    expect(recorded('join_failed')).toEqual([1]);
+    fire(rider, 'message', {
+      data: JSON.stringify({
+        topic: `realtime:live:${SESSION}`,
+        event: 'phx_reply',
+        ref: '1',
+        payload: { status: 'error' },
+      }),
+    });
+    expect(recorded('join_failed')).toEqual([1, 1]);
   });
 });
 
