@@ -45,17 +45,18 @@ tags:
             # The live-location notice comes first while the location permission is not given (08 `live.disclosure`).
             - extendedWaitUntil:
                 visible:
-                  text: 'Share my location'
+                  id: 'live-consent-confirm'
                   enabled: true
                 timeout: 15000
                 optional: true
             - runFlow:
                 when:
                   visible:
-                    text: 'Share my location'
+                    id: 'live-consent-confirm'
                     enabled: true
                 commands:
-                  - tapOn: 'Share my location'
+                  - tapOn:
+                      id: 'live-consent-confirm'
             # Sharing starts: the foreground location permission, then (Android 13 and up) notifications.
             - extendedWaitUntil:
                 visible: 'While using the app'
