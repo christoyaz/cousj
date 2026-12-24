@@ -1,7 +1,8 @@
 -- B40 (06 §9.3; 03 §3.17): a limit on what staff reach, found by the deep check of the merged moderation code.
 -- A message report filed without the reporter's yes shares the reported message only: the thread is not offered,
 -- read, or acted on, apart from that message.
--- And a report's audit trail leaves out a decision that also closed a report its reader is a party to (06 R-11).
+-- And a report's audit trail and detail leave out a decision, and its reason, when it also closed a report their reader
+-- is a party to (06 R-11). Who holds or held the report stays visible.
 -- Each function below is its current definition with those lines added.
 
 -- A report's thread is attached when the reporter said yes. A member or trip report names a thread only then; a
@@ -34,7 +35,14 @@ begin
   return jsonb_build_object(
     'id', v_report.id, 'target_kind', v_report.target_kind, 'category', v_report.category, 'source', v_report.source,
     'status', v_report.status, 'escalated', v_report.status = 'escalated', 'note', v_report.note,
-    'resolution_reason', v_report.resolution_reason, 'created_at', v_report.created_at,
+    -- 06 R-11: not when the decision that closed it also closed a report the reader is a party to, unless they took it.
+    'resolution_reason', case when not exists (
+        select 1 from public.moderation_actions as m
+        join public.reports as o on o.id = any (m.report_ids)
+        where v_report.id = any (m.report_ids) and m.starts_at = v_report.closed_at
+          and m.moderator_id is distinct from v_actor
+          and private.is_report_party(v_actor, o.reporter_id, o.target_user_id, o.trip_id))
+      then v_report.resolution_reason end, 'created_at', v_report.created_at,
     'updated_at', v_report.updated_at, 'closed_at', v_report.closed_at,
     'has_conversation',
       private.report_thread_attached(v_report.conversation_id, v_report.target_kind, v_report.evidence), 'trip_id', v_report.trip_id,
@@ -73,7 +81,7 @@ $function$;
 revoke all on function public.admin_get_report(uuid) from public, anon, service_role;
 grant execute on function public.admin_get_report(uuid) to authenticated;
 comment on function public.admin_get_report(uuid) is
-  'One report with its frozen evidence snapshot and the target''s history (06 §9.3): moderator or admin with MFA; every call is audited report.view; a party to the report gets not_found.';
+  'One report with its frozen evidence snapshot and the target''s history (06 §9.3): moderator or admin with MFA; every call is audited report.view; a party to the report gets not_found; the reason of a decision that also closed a report the reader is a party to is null.';
 
 create or replace function public.admin_get_report_conversation(p_report_id uuid, p_reason text)
  RETURNS jsonb
@@ -116,7 +124,7 @@ $function$;
 revoke all on function public.admin_get_report_conversation(uuid, text) from public, anon, service_role;
 grant execute on function public.admin_get_report_conversation(uuid, text) to authenticated;
 comment on function public.admin_get_report_conversation(uuid, text) is
-  'The conversation attached to a report (06 §9.3): moderator or admin with MFA, a reason, 20 calls an hour, never a party to the report; audited report.conversation_view.';
+  'The conversation attached to a report (06 §9.3): moderator or admin with MFA, a reason, 20 calls an hour, never a party to the report; only where the reporter shared it; audited report.conversation_view.';
 
 create or replace function public.admin_remove_message(p_report_id uuid, p_message_id bigint, p_reason text, p_client_request_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
@@ -256,4 +264,4 @@ $function$;
 revoke all on function public.admin_entity_audit(text, uuid) from public, anon, service_role;
 grant execute on function public.admin_entity_audit(text, uuid) to authenticated;
 comment on function public.admin_entity_audit(text, uuid) is
-  'The Audit trail of one report (06 §8.2, §10): moderator or admin with MFA; the 20 newest audit rows of the report and of the decisions that closed it, as {action, actor, at, diff, reason}, newest first, without report.view; a party to the report gets not_found; only the entity report for now (invalid_input otherwise); not audited.';
+  'The Audit trail of one report (06 §8.2, §10): moderator or admin with MFA; the 20 newest audit rows of the report and of the decisions that closed it, as {action, actor, at, diff, reason}, newest first, without report.view; a party to the report gets not_found; only the entity report for now (invalid_input otherwise); not audited.; a decision that also closed a report the reader is a party to is left out';

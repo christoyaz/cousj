@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(5 + 3 + 4);
+select plan(5 + 3 + 1 + 9);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -79,6 +79,14 @@ select ok((select count(*) from jsonb_array_elements(pg_temp.view_(:'shared') ->
   where (m ->> 'id')::bigint = :later) = 1, 'with the yes: the thread is read');
 select is(pg_temp.remove(:'shared', :later) ->> 'message_id', :'later', 'with the yes: another message can be removed');
 
+-- A yes in a thread with no other message is not told apart from a no (no column holds the yes): the staff get less.
+delete from public.messages where conversation_id = :'c1';
+insert into public.messages (conversation_id, sender_id, kind, body)
+values (:'c1', pg_temp.uid('U-DRV'), 'text', 'b40s the only line') returning id as only \gset
+select pg_temp.file(:only, true, 'discrimination') as single \gset
+select pg_temp.take(:'single') \g /dev/null
+select is(pg_temp.msg(pg_temp.view_(:'single')), 'conversation_not_attached', 'a one-message yes reads as a no');
+
 -- 2. The audit trail of a report whose decision also closed a report the reader filed.
 insert into public.user_roles (user_id, role, granted_by, reason)
 values (pg_temp.uid('U-SUS'), 'moderator', pg_temp.uid('ADM'), 'b40s fixture');
@@ -103,11 +111,27 @@ language sql as $$
     'select public.admin_entity_audit(''report'', ''a3900000-0000-4000-8000-0000000004a1'')')) as x
     where x ->> 'action' like 'moderation.%' order by 1)
 $$;
+create function pg_temp.said(p_code text) returns text
+language sql as $$
+  select pg_temp.run_as(p_code, 'select public.admin_get_report(''a3900000-0000-4000-8000-0000000004a1'')')
+    ->> 'resolution_reason'
+$$;
 select is((select v ->> 'action' from sanction), 'suspend_7d', 'one decision closes both reports');
+select is(pg_temp.said('MOD'), null, 'nor its reason, on the other''s detail');
 select is(pg_temp.trail('MOD'), '{}'::text[], 'a party to one of them is not told who decided, on the other''s trail');
 set local app.staff_mfa_required = 'off'; -- only MOD and ADM sign in with a second factor here
 select is(pg_temp.trail('U-SUS'), '{moderation.lift,moderation.suspend}'::text[], 'another moderator reads both rows');
 select is(pg_temp.trail('ADM'), '{moderation.lift,moderation.suspend}'::text[], 'the admin who decided reads them');
+select is(pg_temp.said('U-SUS'), 'Both reports describe the same conduct.', 'another moderator reads the reason');
+-- The one who decided, made a party to the other report afterwards, keeps what they wrote.
+update public.reports set reporter_id = pg_temp.uid('ADM') where id = 'a3900000-0000-4000-8000-0000000004b1';
+select is(pg_temp.trail('ADM'), '{moderation.lift,moderation.suspend}'::text[], 'their own decision stays on the trail');
+select is(pg_temp.said('ADM'), 'Both reports describe the same conduct.', 'and its reason on the detail');
+-- A report closed by itself hides nothing from a moderator who is a party to another one.
+select pg_temp.rep('a3900000-0000-4000-8000-0000000004c1', 'U-ACC') \g /dev/null
+select pg_temp.run_as('ADM', 'select public.admin_dismiss_report(''a3900000-0000-4000-8000-0000000004c1'', ''Nothing against the rules here.'')') \g /dev/null
+select is(pg_temp.run_as('MOD', 'select public.admin_get_report(''a3900000-0000-4000-8000-0000000004c1'')')
+  ->> 'resolution_reason', 'Nothing against the rules here.', 'a dismissal of one report is read as before');
 
 select * from finish();
 rollback;
