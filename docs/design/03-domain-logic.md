@@ -1156,7 +1156,7 @@ if private.wallet_on() and v_price > 0 then
 end if;                                                              -- a 23514 here (race) re-raises as insufficient_funds
 update public.ride_requests set status = 'accepted', booking_id = v_booking, decided_at = now() where id = v_req.id;
 perform private.withdraw_siblings(v_pax, v_trip, v_req.id);           -- RQ-4 + PR-2
-if v_req.scope = 'weekly' then perform private.create_series_booking(v_booking, v_quote); end if;   -- SB-1
+if v_req.scope = 'weekly' then perform private.create_series_booking(v_booking, v_req.id); end if;   -- SB-1
 perform private.emit(case v_kind when 'request' then 'request.accepted' else 'invite.accepted' end, v_other, …);
 perform private.audit(v_uid, 'booking.create', 'bookings', v_booking, …);
 return private.idem_finish(v_uid, p_client_request_id,

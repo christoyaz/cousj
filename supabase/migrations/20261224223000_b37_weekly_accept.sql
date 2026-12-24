@@ -55,7 +55,7 @@ revoke all on function private.create_series_booking(uuid, uuid) from public, an
 comment on function private.create_series_booking(uuid, uuid) is
   'B37, 03 SB-1: the standing weekly seat made by the accept of a weekly request; the series, trip and member locks are the caller''s.';
 
--- 03 §4.5 (step 5): create_ride_request.
+-- 03 §4.5, SB-1: accept_ride_request.
 create or replace function public.accept_ride_request(
   p_request_id uuid,
   p_route_quote_id uuid,
@@ -267,7 +267,7 @@ begin
       private.rules_snapshot())
     returning id into v_booking;
     v_version := private.apply_insertion_quote(v_trip.id, v_quote.id, v_booking, v_now);
-    -- B37, SB-1: a weekly request makes the standing seat beside its first booking (the other occurrences and the renewals: part 3).
+    -- B37, SB-1: a weekly request makes the standing seat beside its first booking (the other occurrences and the renewals: part 8e).
     if v.scope = 'weekly' then
       perform private.create_series_booking(v_booking, v.id);
     end if;
