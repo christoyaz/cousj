@@ -10,8 +10,6 @@ language sql stable as $$
   select p.user_id from tests.personas as p where p.code = p_code
 $$;
 
--- p_sql as a persona, then (as the owner) the probe query: {"ok": result, "probe": …} or {state, message, detail}.
--- Always rolled back unless p_keep.
 -- The test trips, written as the owner as accept would leave them (02 §12.1's shape), to CST: U-DRV drives TA in 3 h
 -- (BA, U-ACC, confirmed), TB started 10 min ago (BB, U-ACC, boarded), TC whose departure passed 2 h ago and has not
 -- lapsed yet (BC, U-ACC, confirmed) and TE in 5 h (BE, U-PAST, and U-ACC's pending request RQE); U-INV drives TF in
