@@ -211,6 +211,7 @@ export type Database = {
           confirmed_at: string;
           created_at: string;
           currency: string;
+          direct_distance_m: number | null;
           driver_id: string | null;
           driver_no_show_reported_at: string | null;
           edit_seq_seen: number;
@@ -248,6 +249,7 @@ export type Database = {
           confirmed_at?: string;
           created_at?: string;
           currency?: string;
+          direct_distance_m?: number | null;
           driver_id?: string | null;
           driver_no_show_reported_at?: string | null;
           edit_seq_seen: number;
@@ -284,6 +286,7 @@ export type Database = {
           confirmed_at?: string;
           created_at?: string;
           currency?: string;
+          direct_distance_m?: number | null;
           driver_id?: string | null;
           driver_no_show_reported_at?: string | null;
           edit_seq_seen?: number;
@@ -755,6 +758,83 @@ export type Database = {
           },
         ];
       };
+      impact_records: {
+        Row: {
+          booking_id: string;
+          campus_id: string;
+          co2_avoided_g: number;
+          created_at: string;
+          detour_share_m: number;
+          direct_m: number;
+          k: number;
+          l_cf_per_100km: number | null;
+          litres_avoided_ml: number;
+          method_version: string;
+          money_saved_minor: number | null;
+          occurred_on: string;
+          on_board_m: number;
+          s_p: number;
+          trip_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          booking_id: string;
+          campus_id: string;
+          co2_avoided_g: number;
+          created_at?: string;
+          detour_share_m: number;
+          direct_m: number;
+          k: number;
+          l_cf_per_100km?: number | null;
+          litres_avoided_ml: number;
+          method_version: string;
+          money_saved_minor?: number | null;
+          occurred_on: string;
+          on_board_m: number;
+          s_p: number;
+          trip_id: string;
+        };
+        Update: {
+          booking_id?: string;
+          campus_id?: string;
+          co2_avoided_g?: number;
+          created_at?: string;
+          detour_share_m?: number;
+          direct_m?: number;
+          k?: number;
+          l_cf_per_100km?: number | null;
+          litres_avoided_ml?: number;
+          method_version?: string;
+          money_saved_minor?: number | null;
+          occurred_on?: string;
+          on_board_m?: number;
+          s_p?: number;
+          trip_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'impact_records_booking_id_fkey';
+            columns: ['booking_id'];
+            isOneToOne: true;
+            referencedRelation: 'bookings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'impact_records_campus_id_fkey';
+            columns: ['campus_id'];
+            isOneToOne: false;
+            referencedRelation: 'campuses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'impact_records_trip_id_fkey';
+            columns: ['trip_id'];
+            isOneToOne: false;
+            referencedRelation: 'trips';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       legal_documents: {
         Row: {
           body_md: string;
@@ -1134,6 +1214,7 @@ export type Database = {
           accept_invites: boolean;
           account_status: Database['public']['Enums']['account_status'];
           badge_source: Database['public']['Enums']['badge_source'] | null;
+          commute_counterfactual: Database['public']['Enums']['commute_counterfactual'];
           created_at: string;
           deletion_requested_at: string | null;
           locale: string;
@@ -1148,6 +1229,7 @@ export type Database = {
           accept_invites?: boolean;
           account_status?: Database['public']['Enums']['account_status'];
           badge_source?: Database['public']['Enums']['badge_source'] | null;
+          commute_counterfactual?: Database['public']['Enums']['commute_counterfactual'];
           created_at?: string;
           deletion_requested_at?: string | null;
           locale?: string;
@@ -1161,6 +1243,7 @@ export type Database = {
           accept_invites?: boolean;
           account_status?: Database['public']['Enums']['account_status'];
           badge_source?: Database['public']['Enums']['badge_source'] | null;
+          commute_counterfactual?: Database['public']['Enums']['commute_counterfactual'];
           created_at?: string;
           deletion_requested_at?: string | null;
           locale?: string;
@@ -2507,6 +2590,8 @@ export type Database = {
         | 'interrupted'
         | 'renewal_unfunded'
         | 'seat_unavailable';
+      commute_counterfactual:
+        'drive_alone' | 'dropped_off' | 'bus_taxi_service' | 'walk_other' | 'not_answered';
       consent_action: 'grant' | 'withdraw';
       consent_purpose:
         | 'charter'
@@ -2728,6 +2813,13 @@ export const Constants = {
         'interrupted',
         'renewal_unfunded',
         'seat_unavailable',
+      ],
+      commute_counterfactual: [
+        'drive_alone',
+        'dropped_off',
+        'bus_taxi_service',
+        'walk_other',
+        'not_answered',
       ],
       consent_action: ['grant', 'withdraw'],
       consent_purpose: [
