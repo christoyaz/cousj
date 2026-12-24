@@ -1,0 +1,76 @@
+# priv-03 (05 §19.2, M58, M61; S0-143): deletion can always be started, even with an open item. Joëlle Hayek
+# (joelle.hayek, a generated member no other flow signs in as) has the seed's one open dispute (a contested no-show,
+# supabase/seed/demo-safety.json). Delete my account lists it under "Still going on" and does not block: after the
+# e-mail is typed, the request is accepted, the goodbye page gives the due date and Done leads to the sign-in page.
+# The server asks for a fresh sign-in only when the session's is older than wallet.step_up_max_age (10 minutes), and
+# this flow signs in moments before, so no second Keycloak page is expected and none is handled: a refusal would fail
+# the wait for the goodbye page.
+# Left out: "completes once the item clears". The deletion completes on the server's job, never before day 7, after
+# staff decide the dispute; a flow cannot move that clock (database tests cover the job).
+# State it needs: `pnpm demo:reset --target local` (the run deletes the account).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the app's code on 24 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - privacy
+  - core
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'joelle.hayek'
+- tapOn: 'Profile.*'
+- extendedWaitUntil:
+    visible:
+      id: 'profile-row-privacyCentre'
+    timeout: 30000
+- tapOn:
+    id: 'profile-row-privacyCentre'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-row-export'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'privacy-row-delete'
+- tapOn:
+    id: 'privacy-row-delete'
+- extendedWaitUntil:
+    visible: 'What happens right away'
+    timeout: 30000
+# The open item is listed, and the page still offers the deletion.
+- scrollUntilVisible:
+    element: 'Still going on'
+- scrollUntilVisible:
+    element: 'A disagreement you are part of is still open\..*'
+- takeScreenshot: priv-03-open-item
+- scrollUntilVisible:
+    element:
+      id: 'privacy-delete-email-input'
+- tapOn:
+    id: 'privacy-delete-email-input'
+- inputText: 'joelle.hayek@net.demo.usj.test'
+# Scrolling rather than hideKeyboard, which is Android's Back key.
+- scrollUntilVisible:
+    element:
+      id: 'privacy-delete-action'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-delete-action'
+      enabled: true
+    timeout: 15000
+- tapOn:
+    id: 'privacy-delete-action'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-goodbye'
+    timeout: 60000
+- assertVisible: 'Your account is being deleted'
+- assertVisible: 'You are signed out\. Your account is deleted by .*'
+- takeScreenshot: priv-03-scheduled
+- tapOn:
+    id: 'privacy-goodbye-done'
+- extendedWaitUntil:
+    visible:
+      id: 'welcome.signIn'
+    timeout: 30000
