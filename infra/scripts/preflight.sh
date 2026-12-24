@@ -13,7 +13,12 @@
 # - the AI assistant of Studio has a key (01 §5.4.3);
 # - on the demo identity provider, the console staff personas' password (STAFF_PERSONA_PASSWORD; 08 §5.1) is the
 #   public one, holds it or is weak. An empty one only warns here, so a deploy goes on: no staff role is given
-#   without it, because `preflight.sh staff-password`, which demo-reset.sh runs, refuses an empty one too.
+#   without it, because `preflight.sh staff-password`, which demo-reset.sh runs, refuses an empty one too;
+# - the sign-in settings leave 08 §5.1 and §5.3 (B16a part 5, the host half of the config check): GoTrue's
+#   providers and the hooks' AUTH_ALLOWED_PROVIDERS disagree; staging allows USJ's tenant or a domain that no
+#   enabled provider owns (Keycloak's demo domains, the Entra test directory's onmicrosoft.com one), so two
+#   providers could share one; production allows anything but USJ's tenant and domains; the redirect list
+#   holds another environment's app scheme or a wildcard; the token lifetime or session time-box differs.
 # The last-backup age check arrives with the backups (B17). No value is ever printed.
 set -uo pipefail
 
@@ -160,6 +165,70 @@ if on idp-dev; then
   [[ "$(env_get KEYCLOAK_ISSUER_URL)" == "https://idp.$domain/realms/usj-dev" ]] ||
     refuse 'KEYCLOAK_ISSUER_URL must be https://idp.<PUBLIC_BASE_DOMAIN>/realms/usj-dev'
 fi
+
+# Sign-in (08 §5.1, §5.3; B16a part 5): the providers, tenants, domains and redirects of this environment.
+usj_tid='2ad96934-43e5-41c2-9761-f335fe214cc3'
+guid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+list_of() { tr ',' '\n' <<<"$(env_get "$1")" | tr -d ' ' | sed '/^$/d'; }
+has() { grep -qxF -- "$2" <<<"$1"; }
+# other_than LIST REGEX: true when a non-empty entry of LIST does not match REGEX.
+other_than() { [[ -n "$(grep -vxE "$2" <<<"$1")" ]]; }
+providers="$(list_of AUTH_ALLOWED_PROVIDERS)"
+tids="$(list_of AUTH_ALLOWED_TIDS)"
+domains="$(list_of AUTH_ALLOWED_EMAIL_DOMAINS)"
+other_than "$providers" 'keycloak|azure' && refuse 'AUTH_ALLOWED_PROVIDERS may hold keycloak and azure only'
+has "$providers" "$(env_get AUTH_PROVIDER)" || refuse 'AUTH_PROVIDER must be one of AUTH_ALLOWED_PROVIDERS'
+for p in keycloak azure; do
+  upper="${p^^}"
+  # GoTrue reads 1, t and TRUE as true too: only true, false or empty (off) pass, so the rules below hold.
+  [[ "$(env_get "${upper}_ENABLED")" =~ ^(true|false|)$ ]] || refuse "${upper}_ENABLED must be true or false"
+  if has "$providers" "$p"; then [[ "$(env_get "${upper}_ENABLED")" == true ]]; else [[ "$(env_get "${upper}_ENABLED")" != true ]]; fi ||
+    refuse "${upper}_ENABLED must be true exactly when AUTH_ALLOWED_PROVIDERS holds $p"
+done
+other_than "$tids" "$guid" && refuse 'AUTH_ALLOWED_TIDS must hold lower-case tenant GUIDs'
+tenant=''
+if has "$providers" azure; then
+  tenant="$(env_get AZURE_TENANT_URL)"
+  tenant="${tenant#https://login.microsoftonline.com/}"
+  tenant="${tenant%/v2.0}"
+  [[ "$tenant" =~ ^$guid$ ]] && has "$tids" "$tenant" ||
+    refuse 'AZURE_TENANT_URL must be https://login.microsoftonline.com/<a tenant of AUTH_ALLOWED_TIDS>/v2.0'
+  [[ "$app_env" != production || "$tenant" == "$usj_tid" ]] || refuse "AZURE_TENANT_URL must name USJ's tenant in production"
+fi
+scheme=cousj-staging
+if [[ "$app_env" == production ]]; then
+  scheme=cousj
+  [[ "$tids" == "$usj_tid" ]] || refuse "production allows USJ's tenant only (AUTH_ALLOWED_TIDS)"
+  [[ -n "$domains" ]] && ! other_than "$domains" 'usj\.edu\.lb|net\.usj\.edu\.lb' ||
+    refuse 'production allows usj.edu.lb and net.usj.edu.lb only (AUTH_ALLOWED_EMAIL_DOMAINS)'
+else
+  has "$providers" keycloak || refuse 'staging must allow keycloak (AUTH_ALLOWED_PROVIDERS)'
+  has "$tids" "$usj_tid" && refuse "staging must never allow USJ's tenant (AUTH_ALLOWED_TIDS; 08 §5.1)"
+  # The realm's fixed tenant, plus the test directory's when azure is on (01 §8.1's table): no third one.
+  others="$(grep -vxF -- "${tenant:-none}" <<<"$tids" | sed '/^$/d')"
+  [[ "$(wc -l <<<"$others")" -le 1 ]] ||
+    refuse "AUTH_ALLOWED_TIDS on staging: the realm's tenant, and the test directory's with azure (no other)"
+  # Two populations on disjoint domains, so GoTrue can never link a Keycloak persona to an Entra user.
+  kc_domains="$(grep -xE 'demo\.usj\.test|net\.demo\.usj\.test' <<<"$domains")"
+  az_domains="$(grep -xE '[a-z0-9-]+\.onmicrosoft\.com' <<<"$domains")"
+  if other_than "$domains" 'demo\.usj\.test|net\.demo\.usj\.test|[a-z0-9-]+\.onmicrosoft\.com' ||
+    { [[ -n "$az_domains" ]] && ! has "$providers" azure; }; then
+    refuse 'AUTH_ALLOWED_EMAIL_DOMAINS on staging: each domain belongs to one enabled provider (demo.usj.test and net.demo.usj.test for keycloak, <directory>.onmicrosoft.com for azure)'
+  fi
+  if { has "$providers" keycloak && [[ -z "$kc_domains" ]]; } || { has "$providers" azure && [[ -z "$az_domains" ]]; }; then
+    refuse 'AUTH_ALLOWED_EMAIL_DOMAINS on staging needs a domain for each enabled provider'
+  fi
+fi
+# Exact entries only, with this environment's app scheme (08 §5.3: a staging build never gets a production code).
+has "$(list_of ADDITIONAL_REDIRECT_URLS)" "$scheme://auth/callback" ||
+  refuse "ADDITIONAL_REDIRECT_URLS must hold $scheme://auth/callback"
+for entry in $(list_of ADDITIONAL_REDIRECT_URLS); do
+  [[ "$entry" == "$scheme://auth/callback" || "$entry" == "https://console.$domain/auth/callback" ]] && continue
+  refuse "ADDITIONAL_REDIRECT_URLS may hold $scheme://auth/callback and https://console.<PUBLIC_BASE_DOMAIN>/auth/callback only"
+  break
+done
+[[ "$(env_get JWT_EXPIRY)" == 3600 ]] || refuse 'JWT_EXPIRY must be 3600 (08 §5.3)'
+[[ "$(env_get GOTRUE_SESSIONS_TIMEBOX)" == 720h ]] || refuse 'GOTRUE_SESSIONS_TIMEBOX must be 720h (the 30-day re-SSO, 08 §5.3)'
 
 # Sign-up only through SSO (01 §6.2); the compose override forces the same, this catches a wrong file early.
 for name in ENABLE_EMAIL_SIGNUP ENABLE_PHONE_SIGNUP ENABLE_ANONYMOUS_USERS ENABLE_EMAIL_AUTOCONFIRM ENABLE_PHONE_AUTOCONFIRM; do
