@@ -74,6 +74,15 @@ Nobody is an administrator until the host's owner makes one. The steps are in ch
 
 When the pages arrive, the rules are the ones for the rest of the repository: a page is in the repository, reviewed, and shipped by a release; none is edited on the host. The pages hold no personal data and no script from a third party.
 
+## The map files and the routing graph
+
+They are not part of a release. They arrive over the same SSH deploy key, through two commands of `deploy.sh` that the key's forced command accepts, each with one tar on standard input:
+
+- `deploy.sh mapdata tiles <yyyymmdd> <sha256 of the tar>` installs the map archive, fonts and sprites under the data folder's `tiles` folder;
+- `deploy.sh mapdata graph <yyyymmdd> <sha256 of the tar>` installs the routing graph; it refuses with "deploy first (nothing was changed)" until the deployed release has the routing service.
+
+Both take the deployment lock (`another deploy is running` means wait and send again), check the environment file, and refuse before changing anything unless the tar is within the size limit, matches the digest, holds only regular files and folders with the exact expected names, and is complete. The same date with other bytes is refused: send a new date. The `route-data` workflow builds and sends them for staging only while the variable `ROUTE_DATA_SEND` is `on` (chapter 15); a host's owner sending by hand uses the two commands above.
+
 ## Checks
 
 - [ ] `https://console.<domain>` answers the console's page over HTTPS with the headers above (`curl -sSI` shows `content-security-policy` and `strict-transport-security`); `https://console.<domain>/config.js` answers with the host's public values and no secret.
