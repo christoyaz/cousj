@@ -11,6 +11,7 @@ jest.mock('../queries', () => ({
   useChats: () => ({ query: { status: 'loading' }, retry: jest.fn(), refresh: mockRefresh }),
 }));
 jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
   Stack: { Screen: () => null },
   useFocusEffect: () => undefined,
   useRouter: () => ({ push: jest.fn() }),
