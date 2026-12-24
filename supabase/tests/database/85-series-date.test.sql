@@ -16,10 +16,12 @@ create function pg_temp.day(p_ahead integer) returns date
 language sql stable as $$ select (now() at time zone 'Asia/Beirut')::date + p_ahead $$;
 -- The fixture series S1 (U-DRV) on every weekday but that of today + 4, holidays included, as the job makes it
 -- today. The one-off trips T1 and T2 take today + 1 and + 2, so today + 4 holds no trip of U-DRV, and S1 has
--- occurrences on today + 3 and + 5, both inside the publish horizon at any hour.
+-- occurrences on today + 3 and + 5, both inside the publish horizon at any hour. The fixtures' one dated skip goes
+-- too, so no run day falls on it.
 update public.trip_series set skip_holidays = false,
     weekdays = array_remove('{1,2,3,4,5,6,7}'::smallint[], extract(isodow from pg_temp.day(4))::smallint)
   where id = 'a2900000-0000-4000-8000-000000000001';
+delete from public.trip_series_exceptions where series_id = 'a2900000-0000-4000-8000-000000000001';
 select private.job_materialise_series(now());
 create temp table occ on commit drop as
   select t.id, t.occurrence_date as day, t.departure_at from public.trips as t
