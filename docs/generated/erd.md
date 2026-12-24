@@ -26,6 +26,7 @@ erDiagram
     bytea subject_hash PK
     uuid action_id
     timestamptz banned_at
+    timestamptz until "nullable"
   }
   private_home_points {
     uuid user_id PK, FK

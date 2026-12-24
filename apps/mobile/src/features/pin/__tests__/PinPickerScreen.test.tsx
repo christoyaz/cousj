@@ -3,7 +3,11 @@
 // "Confirm this point" stays in the bar below the sheet. The screen draws what its route gives it.
 import BottomSheet from '@gorhom/bottom-sheet';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Ref } from 'react';
+import { type ImageStyle, StyleSheet } from 'react-native';
+import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { PinPickerScreen, type PinPickerScreenProps } from '../screens/PinPickerScreen';
 
@@ -99,6 +103,22 @@ describe('the pin and the tip', () => {
         'Only you see your home point. It fills in your pickup or start point: choose a nearby corner or landmark rather than your front door, because others see the point of a trip or request that uses it.',
       ),
     ).toBeOnTheScreen();
+  });
+
+  it("draws the passenger's pin as the map's teal teardrop, its tip on the centre", async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup' })} />);
+    const pin = screen.getByTestId('pin-placer-mine', HIDDEN);
+    // The marker file the map draws for "my pickup" (30 × 40 dp and a 6 dp shadow margin), at its own size.
+    const file = readFileSync(join(__dirname, '../../../../assets/map/markers/mk-pickup.png'));
+    const [width, height] = [file.readUInt32BE(16), file.readUInt32BE(20)];
+    expect([width, height]).toEqual([42, 52]);
+    expect((pin.props.source as { testUri: string }).testUri).toMatch(/mk-pickup\.png$/);
+    // Centred on the screen, then lifted so that the tip, PIN_TIP_OFFSET above the file's bottom, is on it.
+    expect(StyleSheet.flatten(pin.props.style as ImageStyle)).toEqual({
+      width,
+      height,
+      transform: [{ translateY: -(height / 2 - PIN_TIP_OFFSET) }],
+    });
   });
 
   it('after the first opens, the tip is an "About this point" row that opens it again', async () => {

@@ -1,12 +1,11 @@
 # b26-home-point
 
-The member's home point, database part (02 S0-124b). A new kind of personal data, in the design (02 S0-124b);
-go-ahead by the PC manager, 23 Dec. The student has not answered yet, and this does not land before they do: one
-private row per member, seen only by that member, used only to pre-fill points, removable, never sent to staff or
-other members.
+The member's home point (02 S0-124b). A new kind of personal data, in the design: one private row per member,
+seen only by that member, used only to pre-fill points, removable, never sent to staff or other members.
 
-Corrected Thu 24 Dec 2026: this note and the pull request first said the student had approved the home point. That
-yes was the PC manager's.
+Corrected Thu 24 Dec 2026: this note and the pull request first said the student had approved the home point,
+when that yes was the PC manager's. The student themselves approved it on Thu 24 Dec 2026 (row below). The
+privacy notice and the "what we keep" line are in the settings pages' notice pull request, with the approved text.
 
 ## CHANGELOG
 
@@ -23,7 +22,8 @@ yes was the PC manager's.
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                   | Recorded in full |
-| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Wed 23 Dec 2026 | B26 | Decided by Claude: the home point is in the private schema, read only through get_my_home_point, and deleted when account deletion is asked.                               | this note        |
-| Wed 23 Dec 2026 | B26 | Decided by Claude: a filled-in home point is named by its area, never "Home", since the name goes to the server and to other members; it opens before the last used point. | this note        |
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                         | Recorded in full |
+| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Wed 23 Dec 2026 | B26 | Decided by Claude: the home point is in the private schema, read only through get_my_home_point, and deleted when account deletion is asked.                                                                                                                                                                                                                                                                                     | this note        |
+| Wed 23 Dec 2026 | B26 | Decided by Claude: a filled-in home point is named by its area, never "Home", since the name goes to the server and to other members; it opens before the last used point.                                                                                                                                                                                                                                                       | this note        |
+| Thu 24 Dec 2026 | B26 | Decided by the student (question card, 08:10Z): the home point, yes, with this notice text: "If you save a home point, only you see it; it fills in your pickup or start, and we keep it until you remove it or ask to delete your account. A point you use on a trip or request is seen by others, like any point." In the list of kept data: "Home point, if you save one: until you remove it or ask to delete your account". | 02 S0-124b       |

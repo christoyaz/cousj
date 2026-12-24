@@ -17,7 +17,6 @@ import { PrivacyBar } from '../components/PrivacyBar';
 /** Each kind of data and how long it is kept. */
 const KEPT = [
   [tk('privacy.keeps.profile'), tk('privacy.keeps.profile.time')],
-  [tk('privacy.keeps.home'), tk('privacy.keeps.home.time')],
   [tk('privacy.keeps.trips'), tk('privacy.keeps.trips.time')],
   [tk('privacy.keeps.chats'), tk('privacy.keeps.chats.time')],
   [tk('privacy.keeps.live'), tk('privacy.keeps.live.time')],
