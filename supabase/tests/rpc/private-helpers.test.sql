@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(671);
+select plan(674);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -362,6 +362,9 @@ select ok(not has_function_privilege('service_role', 'private.passenger_cancel_t
 select ok(not has_function_privilege('anon', 'private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)', 'execute'), 'anon may not execute private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)', 'execute'), 'authenticated may not execute private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)', 'execute'), 'service_role may not execute private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)', 'execute'), 'anon may not execute private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)');
+select ok(not has_function_privilege('authenticated', 'private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)', 'execute'), 'authenticated may not execute private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)');
+select ok(not has_function_privilege('service_role', 'private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)', 'execute'), 'service_role may not execute private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)');
 select ok(not has_function_privilege('anon', 'private.not_found(text)', 'execute'), 'anon may not execute private.not_found(text)');
 select ok(not has_function_privilege('authenticated', 'private.not_found(text)', 'execute'), 'authenticated may not execute private.not_found(text)');
 select ok(not has_function_privilege('service_role', 'private.not_found(text)', 'execute'), 'service_role may not execute private.not_found(text)');
