@@ -18,6 +18,7 @@ import { AppSnackbar, ErrorState, ModalSheet, Skeleton } from '../../../ui';
 import { NotFoundRoute } from '../../boot';
 // Read from its own file, not the profile index (a cycle of barrels loads half-built modules).
 import { usePersonCard } from '../../profile/profile-reads-queries';
+import { CloseRow } from '../components/CloseRow';
 import { BlockSheet } from '../components/BlockSheet';
 import type { BlockEffect } from '../types';
 import { useBlockEffects } from '../useBlockEffects';
@@ -55,6 +56,7 @@ export function BlockRoute() {
     const message = query.status === 'error' ? errorText(query.error, REF) : null;
     return (
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.colors.surface }}>
+        <CloseRow onClose={goBack} />
         {message === null ? (
           <View testID="block-loading" style={{ paddingHorizontal: theme.space['4'] }}>
             <Skeleton screen={t('person.loading.screen')} rows={1} />

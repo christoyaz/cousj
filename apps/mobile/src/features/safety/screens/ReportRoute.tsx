@@ -22,6 +22,7 @@ import { NotFoundRoute } from '../../boot';
 import { usePersonCard } from '../../profile/profile-reads-queries';
 import { ReportSheet } from '../components/ReportSheet';
 import type { ReportSubmission } from '../types';
+import { CloseRow } from '../components/CloseRow';
 import { useReportMember, type ReportOutcome } from '../useReportMember';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
@@ -58,6 +59,7 @@ export function ReportRoute() {
     const message = query.status === 'error' ? errorText(query.error, REF) : null;
     return (
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.colors.surface }}>
+        <CloseRow onClose={goBack} />
         {message === null ? (
           <View testID="report-loading" style={{ paddingHorizontal: theme.space['4'] }}>
             <Skeleton screen={t('person.loading.screen')} rows={1} />

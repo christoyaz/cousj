@@ -5,6 +5,7 @@
 ### Fixed
 
 - Mobile: after a report that also blocks the member, the app goes to Home instead of back to their card (B39).
+- Mobile: the Report and Block pages can be closed while they load or after a failed load (B39).
 
 ## AI-USAGE
 
