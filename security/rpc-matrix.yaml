@@ -2853,6 +2853,18 @@ rpcs:
       anon: '42501'
       svc: invalid_input
     others: '42501'
+  svc.photo_sweep_due: # B58, review-log X1-10: media-sweep's read of the object names to delete
+    call: 'svc.photo_sweep_due()'
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+  svc.photo_sweep_done:
+    call: "svc.photo_sweep_done('{}')"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
 
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
@@ -2995,6 +3007,8 @@ private:
     - private.card_ratings(uuid, timestamp with time zone) # B76, the ratings part of get_person_card
     # B75 part 2, 03 §6: asks both sides of a completed seat to rate (cron ratings-prompt).
     - private.job_ratings_prompt(timestamp with time zone)
+    - private.job_media_sweep(timestamp with time zone) # B58, X1-10: the wake of media-sweep
+    - private.photos_due(timestamp with time zone) # B58, X1-10: the queued and orphaned photo objects
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
     # versions and the onboarding stamp the first-run RPCs share.
     - private.legal_version(legal_document_kind)
