@@ -9,7 +9,7 @@ create type public.price_mode as enum ('auto', 'lowered', 'free');
 -- 04 §7.1 and §7.4: the price of one seat, in whole US cents, when p_passengers seats are paid, with the rows it was
 -- computed from. The car's figure is one of the two consumptions (vehicle_models: a battery car has kWh, every other
 -- one litres), read by the caller from the car's row and never from a client. 0 is free: the switch is off, the driver
--- chose it, or an input is missing (breakdown.unavailable says which). Products come before the one division of each
+-- chose it (no car is looked at), or an input is missing (breakdown.unavailable says which). Products come before the one division of each
 -- line and div() cuts the exact quotient, so no rounding ever goes up.
 create function private.seat_price_for(
   p_base_distance_m integer, p_l_per_100km numeric, p_kwh_per_100km numeric, p_pending_review boolean, p_peak boolean,
@@ -49,10 +49,6 @@ begin
   if p_passengers is null or p_passengers < 1 then
     perform private.invalid_input('passengers', 'min');
   end if;
-  -- NaN sorts above every number, so the upper bound (the column's own size) refuses it.
-  if num_nonnulls(p_l_per_100km, p_kwh_per_100km) <> 1 or v_use <= 0 or v_use >= 1000 then
-    perform private.invalid_input('consumption', 'one_figure');
-  end if;
   if p_base_distance_m < 0 then
     perform private.invalid_input('base_distance_m', 'min');
   end if;
@@ -65,9 +61,18 @@ begin
     return next;
     return;
   end if;
+  -- NaN sorts above every number, so the upper bound (the column's own size) refuses it.
+  if num_nonnulls(p_l_per_100km, p_kwh_per_100km) > 1 or v_use <= 0 or v_use >= 1000 then
+    perform private.invalid_input('consumption', 'one_figure');
+  end if;
+  if v_use is null then
+    breakdown := breakdown || jsonb_build_object('unavailable', 'no_vehicle');
+    return next;
+    return;
+  end if;
 
-  -- The rows in force at p_at. Only 'approved' counts: a superseded, refused or waiting row never prices a trip. The
-  -- last approved table stays in force however old it is (04 §7.7.1 step 8: a badge in the console, no expiry).
+  -- The rows in force at p_at. Only 'approved' counts, and for a frozen fuel price also 'superseded': a refused or
+  -- waiting row never prices a trip. The last approved table stays in force however old it is (04 §7.7.1 step 8: a badge in the console, no expiry).
   select * into v_rules from public.pricing_settings as s
   where s.effective_from <= p_at order by s.version desc limit 1;
   select * into v_fx from public.fx_rates as x
@@ -79,9 +84,9 @@ begin
       and e.created_at <= p_at
     order by e.period_month desc limit 1;
   else
-    -- A frozen price stands alone: once a new table has superseded it there is no price, never the new one.
+    -- A freeze keeps its row after a newer table supersedes it (04 §7.4, 08 PR-3), and reads no other.
     select * into v_fuel from public.fuel_prices as f
-    where f.status = 'approved' and f.grade = v_rules.fuel_grade_default and f.effective_on <= v_day
+    where (f.status = 'approved' or (f.status = 'superseded' and f.id = v_rules.frozen_fuel_price_id)) and f.grade = v_rules.fuel_grade_default and f.effective_on <= v_day
       and f.decided_at <= p_at and f.id = coalesce(v_rules.frozen_fuel_price_id, f.id)
     order by f.effective_on desc limit 1;
   end if;
@@ -103,7 +108,8 @@ begin
   if v_electric then
     v_energy := div(p_base_distance_m * v_use * v_power.price_lbp_per_kwh, 100000);
   else
-    if p_pending_review then
+    -- An unknown review state is capped like a waiting one.
+    if coalesce(p_pending_review, true) then
       v_use := least(v_use, v_rules.review_default_l_per_100km);
     end if;
     if p_peak then
@@ -158,6 +164,9 @@ declare
 begin
   if num_nulls(p_home_pin, p_campus_id, p_departure_at, p_base_duration_s, p_at) > 0 then
     perform private.invalid_input('trip', 'required');
+  end if;
+  if p_base_duration_s < 0 then
+    perform private.invalid_input('base_duration_s', 'min');
   end if;
   select * into v_rules from public.pricing_settings as s
   where s.effective_from <= p_at order by s.version desc limit 1;

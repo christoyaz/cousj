@@ -23,7 +23,7 @@ select 'ron95', x.price, x.day, 'admin', 'https://prices.example.test/fuel', rep
 from (values (2845000, date '2030-07-01'), (5000000, date '2030-06-01')) as x (price, day);
 insert into public.fx_rates (rate_lbp_per_usd, effective_on, source_url, status, reason, created_at)
 select x.rate, x.day, 'https://prices.example.test/rate', 'approved', 'A test row.', x.made
-from (values (89500, date '2030-06-30', now()), (50000, date '2030-05-01', now()),
+from (values (89600, date '2030-06-30', now()), (50000, date '2030-05-01', now()),
   -- Entered after p_at: not known yet.
   (1000, date '2030-07-01', timestamptz '2030-07-02 00:00:00+00')) as x (rate, day, made);
 insert into public.electricity_prices (tier, period_month, price_lbp_per_kwh, source_url, status, reason, created_at)
@@ -34,7 +34,7 @@ from (values (date '2030-07-01', 48241, now()), (date '2030-05-01', 90000, now()
 -- 1. The newest row in force, by its own date, on the day it is in Beirut
 select is((select breakdown ->> 'price_lbp_per_20l' from pg_temp.price()), '2845000',
   'the newest fuel table, already in force on the Beirut date');
-select is((select breakdown ->> 'fx_lbp_per_usd' from pg_temp.price()), '89500.00',
+select is((select breakdown ->> 'fx_lbp_per_usd' from pg_temp.price()), '89600.00',
   'the newest exchange rate that was entered by then');
 select is((select breakdown ->> 'price_lbp_per_kwh' from pg_temp.price(null, 22.5)), '48241',
   'the newest tariff that was entered by then, for the Beirut month');
