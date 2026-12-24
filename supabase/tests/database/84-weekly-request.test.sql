@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(19);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -208,6 +208,31 @@ select is((select r.weekly_weekday::int from public.ride_requests as r
   extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::int,
   'it keeps the Beirut weekday, not the UTC one');
 rollback to savepoint after_midnight;
+
+-- The two guards read the Beirut weekday too: at 00:30 Beirut a series that runs only on that Beirut weekday is asked for
+-- fine, and a standing seat on that weekday refuses the request (a UTC weekday would be the evening before in both).
+savepoint after_midnight_guards;
+do $m$
+declare d interval;
+begin
+  select ((date_trunc('day', departure_at at time zone 'Asia/Beirut') + interval '30 minutes') at time zone 'Asia/Beirut') - departure_at into d
+  from public.trips where id = 'a2800000-0000-4000-8000-000000000001';
+  update public.trips set departure_at = departure_at + d, latest_arrival_at = latest_arrival_at + d,
+    planned_arrival_at = planned_arrival_at + d, window_end_at = window_end_at + d where id = 'a2800000-0000-4000-8000-000000000001';
+  update public.trip_series set weekdays = array[(select extract(isodow from t.departure_at at time zone 'Asia/Beirut')::smallint
+    from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001')]
+  where id = 'a2900000-0000-4000-8000-000000000001';
+end;
+$m$;
+savepoint after_midnight_seat;
+select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'ok', 'a series that runs only on the Beirut weekday is asked for at 00:30 Beirut');
+rollback to savepoint after_midnight_seat;
+insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+select 'a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-PIN'), pg_temp.uid('U-DRV'),
+  extract(isodow from t.departure_at at time zone 'Asia/Beirut')::smallint, 'Elsewhere', 60
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'booking_conflict', 'a seat on the Beirut weekday refuses the request at 00:30 Beirut');
+rollback to savepoint after_midnight_guards;
 
 select * from finish();
 rollback;
