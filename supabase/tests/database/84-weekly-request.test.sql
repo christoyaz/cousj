@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(38);
+select plan(39);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -192,6 +192,24 @@ rollback to savepoint keep_weekly;
 update public.ride_requests set scope = 'weekly', weekly_weekday = extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::smallint
   where id = 'a3100000-0000-4000-8000-000000000001';
 
+-- The weekday is the Beirut date's, not UTC's: a departure at 00:30 Beirut is still the evening before in UTC.
+savepoint after_midnight;
+do $m$
+declare d interval;
+begin
+  select ((date_trunc('day', departure_at at time zone 'Asia/Beirut') + interval '30 minutes') at time zone 'Asia/Beirut') - departure_at into d
+  from public.trips where id = 'a2800000-0000-4000-8000-000000000001';
+  update public.trips set departure_at = departure_at + d, latest_arrival_at = latest_arrival_at + d,
+    planned_arrival_at = planned_arrival_at + d, window_end_at = window_end_at + d where id = 'a2800000-0000-4000-8000-000000000001';
+end;
+$m$;
+select pg_temp.callk('U-PIN', $$select public.create_ride_request(p_trip_id => 'a2800000-0000-4000-8000-000000000001',
+    p_pickup_lat => 33.9708, p_pickup_lng => 35.6176, p_pickup_label => 'Jounieh highway exit', p_scope => 'weekly')$$);
+select is((select r.weekly_weekday::int from public.ride_requests as r
+    where r.passenger_id = pg_temp.uid('U-PIN') and r.trip_id = 'a2800000-0000-4000-8000-000000000001' and r.status = 'pending'),
+  extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::int,
+  'it keeps the Beirut weekday, not the UTC one');
+rollback to savepoint after_midnight;
 -- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1 by U-DRV.
 update public.ride_requests set scope = 'weekly', weekly_weekday = extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::smallint
   where id = 'a3100000-0000-4000-8000-000000000001';
@@ -273,13 +291,18 @@ select is((select r.weekly_weekday from public.ride_requests as r where r.id = '
 -- The accept holds the series row FOR NO KEY UPDATE (not FOR UPDATE) when the standing seat is written (03 §1.8).
 savepoint lock_mode;
 create extension pgrowlocks with schema extensions;
+-- A copy of the series that this transaction has never updated, so that only the accept can have locked its row.
+insert into public.trip_series select (jsonb_populate_record(null::public.trip_series,
+  to_jsonb(s) || '{"id": "a2900000-0000-4000-8000-0000000000f2"}'::jsonb)).* from public.trip_series as s
+  where s.id = 'a2900000-0000-4000-8000-000000000001';
+update public.trips set series_id = 'a2900000-0000-4000-8000-0000000000f2' where id = 'a2800000-0000-4000-8000-000000000001';
 create temp table sb_lock_modes (modes text[]);
 grant all on sb_lock_modes to public;
 create function pg_temp.log_sb_lock() returns trigger language plpgsql security definer set search_path = '' as $f$
 begin
   insert into pg_temp.sb_lock_modes
   select l.modes from extensions.pgrowlocks('public.trip_series') as l
-    join public.trip_series as s on s.ctid = l.locked_row where s.id = 'a2900000-0000-4000-8000-000000000001';
+    join public.trip_series as s on s.ctid = l.locked_row where s.id = 'a2900000-0000-4000-8000-0000000000f2';
   return new;
 end;
 $f$;
