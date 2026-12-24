@@ -19,6 +19,6 @@ device.
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                    | Recorded in full                                                      |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B50 | Decided by Claude: PT-INJ-04 runs under the hosts' database log level (`log`), its control: no ERROR line is written, so member text is never echoed into the database log. | A member cannot write into a log that does not record what they sent. |
+| Date            | Id  | Decision                                                                                                                                                                    | Recorded in full |
+| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B50 | Decided by Claude: PT-INJ-04 runs under the hosts' database log level (`log`), its control: no ERROR line is written, so member text is never echoed into the database log. | 08 §25.4         |     |
