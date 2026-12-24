@@ -9,13 +9,13 @@ import {
   BottomSheetBackdrop,
   BottomSheetHandle,
   BottomSheetModal,
-  BottomSheetView,
+  BottomSheetScrollView,
   type BottomSheetBackdropProps,
   type BottomSheetBackgroundProps,
   type BottomSheetHandleProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { hiddenFromAccessibility } from './state';
@@ -122,6 +122,9 @@ export function MandatorySheet({
       // The sheet is not dragged, and a drag on its content would take the scroll of a ScrollView inside it
       // (the contest, M41) and only over-drag the sheet.
       enableContentPanningGesture={false}
+      topInset={insets.top}
+      // iOS: back down once the keyboard goes (B06). Android resizes the window itself.
+      keyboardBlurBehavior={Platform.OS === 'ios' ? 'restore' : undefined}
       accessible={false}
       accessibilityRole={null}
       accessibilityLabel={NO_LABEL}
@@ -135,11 +138,12 @@ export function MandatorySheet({
         borderTopEndRadius: theme.radius.xl,
       }}
     >
-      <BottomSheetView>
+      {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
+      <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
         <View testID={testID} style={{ paddingBottom: insets.bottom }}>
           {children}
         </View>
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 }
