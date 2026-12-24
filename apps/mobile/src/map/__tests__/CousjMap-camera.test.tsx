@@ -86,13 +86,12 @@ it('keeps the zoom inside the range the app allows (5 to 20)', async () => {
 });
 
 it('jumps instead of gliding when the phone asks for reduced motion (07 §10; 05 §4.9)', async () => {
-  const reduced = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValueOnce(true);
   const { handle } = await renderMap();
   await act(() => handle.current?.easeTo({ lat: 33.9, lng: 35.6 }));
   expect(mockEaseTo).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 0 }));
   await act(() => handle.current?.zoomBy(1));
   expect(mockZoomTo).toHaveBeenLastCalledWith(16, { duration: 0 });
-  reduced.mockRestore();
 });
 
 it('glides otherwise', async () => {
