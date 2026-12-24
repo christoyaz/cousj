@@ -1,0 +1,54 @@
+# trips-02 (05 §19.2, S0-67; demo scene DS-09): a passenger cancelling a seat less than two hours before departure sees
+# the server's terms: the late-cancellation strip ("Departure is less than 2 hours away, so this counts as a late
+# cancellation. Karim Haddad will be notified."). The sheet shows no fee amount (the
+# server sends none; X6's line is not built). The flow stops at the sheet and taps Keep my seat, so the seat survives and the run can repeat. Run
+# it signed in as the passenger: MAESTRO_PERSONA_USERNAME=maya.khoury, soon after `pnpm demo:reset --target local --today-in 220`: the seed's TODAY
+# trip (Karim driving, Maya riding) leaves 220 s after the reset and is the one under two hours. The terms
+# come from the server (the app never computes them). Not covered: confirming the cancel (trips-01 does it free).
+# UNVERIFIED: never run on a device; the ids were checked against the code on 23 Dec.
+# Persona: maya.khoury (MAESTRO_PERSONA_USERNAME=maya.khoury).
+# By hand, give CLEAR_CHROME=yes on an emulator when the persona changes (common/sign-in.yaml).
+appId: app.cousj.dev
+tags:
+  - trips
+  - core
+  - scene:DS-09
+---
+- runFlow: ../common/start-dev-client.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
+- runFlow:
+    file: ../common/open-trip.yaml
+    env:
+      TRIP_ID: 'd2300000-0000-4000-8000-000000000003'
+# The row sits at the foot of the trip sheet (S0-110). At half height it is still under the Message bar, below "Open
+# trip day" (this trip is within the hour), and a row under the bar still counts as visible: go to full first.
+- tapOn:
+    id: 'trip.sheet-handle'
+- tapOn:
+    id: 'trip.sheet-handle'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet-handle'
+      text: 'Show less'
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: 'trip.cancelSeat'
+    timeout: 30000
+- tapOn:
+    id: 'trip.cancelSeat'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.cancel.sheet'
+    timeout: 30000
+- assertVisible: 'Cancel your seat\?'
+- assertVisible: 'Departure is less than 2 hours away, so this counts as a late cancellation.*'
+- takeScreenshot: trips-02-late-terms
+- tapOn:
+    id: 'trip.cancel.sheet-cancel'
+- assertVisible:
+    id: 'trip.sheet'

@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(173);
+select plan(176);
 set local search_path = "$user", public, extensions;
 
 -- T1, its stops, bookings and request, moved so that T1 departs at p_dep (as the owner).
@@ -120,14 +120,15 @@ begin
   where trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'done';
   update public.trip_stops set status = 'pending' where booking_id = 'a3300000-0000-4000-8000-000000000001';
   update public.bookings set status = p_b1::public.booking_status, status_before_dispute = null, completed_at = null,
-    arrival_source = null, boarded_at = case when p_b1 = 'boarded' then p_dep end, at_pickup_at = null,
+    arrival_source = null, late_by_s = null, boarded_at = case when p_b1 = 'boarded' then p_dep end, at_pickup_at = null,
     absent_marked_at = null, driver_no_show_reported_at = null, pickup_code_at = null,
     cancelled_at = case when p_b1 like 'cancelled%' then now() end, cancel_reason_code = null,
     cancel_reason_text = null, cancel_lead_s = null, late_cancel = null
   where id = 'a3300000-0000-4000-8000-000000000001';
   update public.trips set status = p_trip::public.trip_status, boarding_at = null,
     started_at = case when p_trip = 'in_progress' then p_dep end, arrived_at = null, completed_at = null,
-    arrival_source = null, cancelled_at = null, cancelled_by = null, cancel_reason_code = null,
+    arrival_source = null, late_status = null, late_by_s = null, cancelled_at = null, cancelled_by = null,
+    cancel_reason_code = null,
     cancel_reason_text = null, late_cancel = null,
     seats_booked = case when p_b1 in ('confirmed', 'boarded') then 1 else 0 end
   where id = 'a2800000-0000-4000-8000-000000000001';
@@ -194,7 +195,7 @@ select is((select schedule from cron.job where jobname = 'auto-close'), '2-59/5 
 select pg_temp.fresh(now() + interval '10 minutes', 'boarding', 'confirmed');
 select matches(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'driver_tap', 'c6000000-0000-4000-8000-000000000001', null)$$), '^PT409:too_early$',
-  'T-ARR-1: « Arrived » before the departure: too_early');
+  'T-ARR-1, PT-ARR-02: « Arrived » before the departure: too_early');
 select is((pg_temp.detail_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'driver_tap', 'c6000000-0000-4000-8000-000000000001', null)$$) ->> 'opens_at')::timestamptz,
   (pg_temp.t1()).departure_at, 'its detail.opens_at is the departure');
@@ -257,8 +258,10 @@ select is(pg_temp.verified('U-ACC'), now(), 'T-VER-2: B1''s passenger is verifie
 select is(pg_temp.verified('U-DRV'), null, 'T-VER-3: the driver is not, while the trip is only arrived');
 select is(pg_temp.notes('U-ACC', 'arrival.recorded'), 1, 'U-ACC is told arrival.recorded (confirm or contest)');
 select is(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
-    'driver_tap', 'c6000000-0000-4000-8000-000000000001', null, '{}', true)$$), 'ok', 'a replay is accepted');
-select is(pg_temp.events('a3300000-0000-4000-8000-000000000001', 'arrived'), 1, 'and stores nothing more');
+    'driver_tap', 'c6000000-0000-4000-8000-000000000001', null, '{}', true)$$), 'ok',
+  'PT-ARR-03: a replayed device event (the same client_event_id) is accepted');
+select is(pg_temp.events('a3300000-0000-4000-8000-000000000001', 'arrived'), 1,
+  'PT-ARR-03: and processed once: it stores nothing more');
 select is(pg_temp.notes('U-ACC', 'arrival.recorded'), 1, 'nor tells anyone again');
 select matches(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'driver_tap', 'c6000000-0000-4000-8000-000000000002', null, '{}', true)$$), '^PT409:invalid_state$',
@@ -288,6 +291,10 @@ select matches(pg_temp.run_as('U-INV', $$select public.confirm_arrival('a3300000
     'c7000000-0000-4000-8000-000000000001', null)$$), '^PT404:not_found$', 'nor a co-passenger');
 select matches(pg_temp.run_as('U-ACC', $$select public.confirm_arrival('a3300000-0000-4000-8000-000000000001',
     null, null)$$), '^PT400:invalid_input$', 'no client_event_id: invalid_input');
+-- The driver had tapped Start trip: the passenger's tap ends such a trip (88-arrived-needs-code has the other case).
+set local session_replication_role = replica;
+update public.trips set driver_started_at = departure_at where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
 select is(pg_temp.run_as('U-ACC', $$select public.confirm_arrival('a3300000-0000-4000-8000-000000000001',
     'c7000000-0000-4000-8000-000000000001', now() - interval '1 minute')$$), 'ok', 'U-ACC confirms their arrival');
 select is((pg_temp.b1()).status::text, 'completed', 'BK-6: B1 is completed');
@@ -529,6 +536,35 @@ select is((pg_temp.t1()).late_cancel, false,
   'with no seat on board the trip is not a late cancel, as no mark is written (review round 2, nit 4)');
 select is((select count(*)::int from public.reliability_events where trip_id = 'a2800000-0000-4000-8000-000000000001'
     and id > (select last_mark from baseline)), 0, 'and no mark');
+
+-- job_runs.error is capped at 1000 characters (02): with 30 failing trips the run still commits, closes the good
+-- trip, names the first 20 whole and counts the rest.
+select pg_temp.fresh(now() - interval '3 hours', 'in_progress', 'confirmed');
+set local session_replication_role = replica;
+insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at,
+  latest_arrival_at, planned_arrival_at, window_end_at, seats_total, status, started_at)
+select ('a2800000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0'))::uuid,
+  ((now() - make_interval(days => n + 5)) at time zone 'Asia/Beirut')::date, t.driver_id, t.campus_id, t.direction,
+  t.home_pin, t.home_label, now() - make_interval(days => n + 5), now() - make_interval(days => n + 5, mins => -40),
+  now() - make_interval(days => n + 5, mins => -30),
+  now() - make_interval(days => n + 5, mins => -60), t.seats_total, 'in_progress', now() - make_interval(days => n + 5)
+from public.trips as t, generate_series(1, 30) as n where t.id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+create function tests.refuse_many_arrivals() returns trigger language plpgsql as $$
+begin
+  if new.trip_id::text like 'a2800000-0000-4000-8000-0000000001%' then
+    raise exception using errcode = 'P0001', message = 'planted';
+  end if;
+  return new;
+end;
+$$;
+create trigger refuse_many_arrivals before insert on public.arrival_events
+  for each row execute function tests.refuse_many_arrivals();
+select lives_ok($q$ select private.job_auto_close(now()) $q$, '30 failing trips do not fail the auto-close run');
+select is((pg_temp.t1()).status::text, 'arrived', 'the good trip is closed');
+select is((select r.error from private.job_runs as r where r.job = 'auto-close' order by r.id desc limit 1),
+  (select string_agg('a2800000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0') || ': P0001', '; ' order by n desc)
+    from generate_series(11, 30) as n) || '; +10 more', 'the first 20 failures are named, the rest counted');
 
 select * from finish();
 rollback;

@@ -41,8 +41,15 @@ describe('the local osv-scanner run (B02a local-ci)', () => {
     expect(osvVersionMatches('', '2.6.0')).toBe(false);
   });
 
-  it('scans pnpm-lock.yaml alone, as CI does (the design-time tools never ship, B02b)', () => {
-    expect(osvArgs()).toEqual(['scan', 'source', '--lockfile=pnpm-lock.yaml']);
+  // The design-time tools never ship (B02b). eas-cli's lockfile is read since Thu 24 Dec 2026: the Android
+  // build job installs it with a secret in reach.
+  it("scans pnpm-lock.yaml and eas-cli's lockfile, as CI does", () => {
+    expect(osvArgs()).toEqual([
+      'scan',
+      'source',
+      '--lockfile=pnpm-lock.yaml',
+      '--lockfile=tools/ci/eas-cli/package-lock.json',
+    ]);
   });
 
   it('pins osv-scanner for the Linux runner and the Windows PC, from the same release', () => {

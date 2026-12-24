@@ -25,11 +25,14 @@ import {
   Avatar,
   ConfirmSheet,
 } from '../../../ui';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { formatDate, formatTime } from '../../../lib/time';
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE } from '../../../ui/state';
 import { MemberName } from '../components/parts';
 import type { InviteToQuote, RequestDetail, RequestToQuote } from '../types';
+import { useConnection } from '../../../lib/connection';
+import { OfflineNotice, OfflineNoticeAtTop, OfflineReason } from '../../connection';
 
 /** A request on my trip before its insert quote is in, or after it was refused. */
 export type QuotePending = { status: 'loading' } | { status: 'error'; error: AppError };
@@ -108,6 +111,7 @@ export function RequestDetailScreen({
 }: RequestDetailScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const [confirming, setConfirming] = useState(false);
   // The sheet closes when the accept it sent has its answer (busy goes from 'accept' to nothing).
   const [sent, setSent] = useState(busy);
@@ -188,6 +192,18 @@ export function RequestDetailScreen({
     });
   }
 
+  // TalkBack reads the live regions below; iOS has none, so what appears is announced (05 §14 4.1.3).
+  const words = (error: AppError | undefined, ref: string) => {
+    if (error === undefined) return null;
+    const { key, params } = errorText(error, ref);
+    return t(key, params);
+  };
+  useAnnounce(stale ? t('request.detail.stale') : null);
+  useAnnounce(words(pending?.status === 'error' ? pending.error : undefined, QUOTE_REF), {
+    interrupt: true,
+  });
+  useAnnounce(words(acceptError, ACCEPT_REF), { interrupt: true });
+
   const accept = () => {
     if (lateMinutes === undefined) onAccept(false);
     else setConfirming(true);
@@ -204,6 +220,8 @@ export function RequestDetailScreen({
             gap: theme.space['3'],
           }}
         >
+          {/* With no map above it, the strip is the first thing under the status bar. */}
+          {map === undefined || map === null ? <OfflineNoticeAtTop /> : <OfflineNotice />}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
             <Avatar name={otherMember.name} />
             <View style={{ flex: 1, gap: theme.space['1'] }}>
@@ -306,19 +324,20 @@ export function RequestDetailScreen({
             </View>
           )}
         </ScrollView>
+        <OfflineReason />
         <ActionBar
           start={{
             label: t('request.actions.decline'),
             onPress: onDecline,
             loading: busy === 'decline',
-            disabled: busy === 'accept',
+            disabled: busy === 'accept' || offline,
           }}
           primary={{
             label: t('request.actions.accept'),
             icon: 'accept',
             onPress: accept,
             loading: busy === 'accept',
-            disabled: busy === 'decline' || pending !== undefined,
+            disabled: busy === 'decline' || pending !== undefined || offline,
           }}
         />
       </View>
@@ -340,8 +359,10 @@ export function RequestDetailScreen({
           label: t('request.acceptLate.confirm'),
           icon: 'accept',
           busy: busy === 'accept',
+          disabled: offline,
           onPress: () => onAccept(true),
         }}
+        content={<OfflineReason />}
         cancelLabel={t('common.cancel')}
         onCancel={() => setConfirming(false)}
         testID="accept-anyway"

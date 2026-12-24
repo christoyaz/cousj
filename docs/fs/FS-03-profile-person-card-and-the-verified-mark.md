@@ -28,11 +28,13 @@
 
 <!-- hand:flows -->
 
-- Own profile (M15): name and e-mail come from the sign-in and cannot be edited. The member edits the optional faculty and home campus (`update_my_profile`).
-- Person card (M35): opened by tapping a name (`get_person_card`). It shows full name, the Verified mark if earned, and the faculty if the member entered one.
-- No ride context, a block, or a suspended, banned or deleting subject: `not_found`.
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
 
-Not built: a control in the app to stop receiving invites. The server has `update_my_preferences(locale, accept_invites)`, but the app has no call for it.
+- Own profile (M15): name and e-mail come from the sign-in and cannot be edited. The member edits the faculty and home campus (`update_my_profile`). The app requires a faculty (there is no "None"); the server still accepts none. (`database/32-profile.test.sql`, `profile/__tests__/EditProfileScreen.test.tsx`, `profile/__tests__/EditProfileFaculty.test.tsx`)
+- Person card (M35): opened by tapping a name (`get_person_card`). It shows full name, the Verified mark if earned, and the faculty if the member entered one. (`database/32-profile.test.sql`, `profile/__tests__/PersonCardRoute.test.tsx`)
+- No ride context, a block, or a suspended, banned or deleting subject: `not_found`. (`database/32-profile.test.sql`, `database/28-suspended-context.test.sql`, `database/68-in-ride-context-bookings.test.sql`)
+
+Not built: a control in the app to stop receiving invites. The server has `update_my_preferences(locale, accept_invites)`, but the app has no call for it. (no test)
 
 <!-- /hand:flows -->
 
@@ -42,16 +44,16 @@ Not built: a control in the app to stop receiving invites. The server has `updat
 
 A ride context exists when any of these holds, and no block separates the two (`private.in_ride_context`):
 
-- a pending request or invite links them;
-- they have a conversation that is not past its purge date;
-- one is the driver and the other a passenger of a trip, or both are passengers of the same trip (a cancelled seat counts for 24 hours).
+- a pending request or invite links them; (`database/34-conversations.test.sql` for the request; invite: no test)
+- they have a conversation that is not past its purge date; (`database/34-conversations.test.sql`)
+- one is the driver and the other a passenger of a trip, or both are passengers of the same trip (a cancelled seat counts for 24 hours). (`database/68-in-ride-context-bookings.test.sql`)
 
 The Verified mark (`private.mark_verified_all`):
 
-- Passenger: one completed booking boarded with the pickup code.
-- Driver: one completed trip with at least one completed booking boarded with the pickup code.
-- It is stored once (`profiles.verified_at`) and never removed. Others get only the boolean `verified`; nothing shows when it is false.
-- No member role is returned by these reads.
+- Passenger: one completed booking boarded with the pickup code. (`database/40-arrival.test.sql`, `database/41-pickup-code.test.sql`)
+- Driver: one completed trip with at least one completed booking boarded with the pickup code. (`database/40-arrival.test.sql`, `database/41-pickup-code.test.sql`)
+- It is stored once (`profiles.verified_at`) and never removed. Others get only the boolean `verified`; nothing shows when it is false. (`database/40-arrival.test.sql`, `database/55-sanctions.test.sql`, `database/32-profile.test.sql`)
+- No member role is returned by these reads. (`database/32-profile.test.sql`)
 
 `app_settings` keys: none.
 
@@ -83,9 +85,9 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `not_found` | the card is not visible to the caller |
-| `invalid_input` (`faculty_code`, `home_campus_id`, `locale`) | unknown or inactive value |
-| `account_inactive` | the caller is not allowed to read or write |
+| `not_found` | the card is not visible to the caller (`database/32-profile.test.sql`) |
+| `invalid_input` (`faculty_code`, `home_campus_id`, `locale`) | unknown or inactive value (`database/32-profile.test.sql`) |
+| `account_inactive` | the caller is not allowed to read or write (`database/32-profile.test.sql`) |
 
 No rate limit on these calls. Faculties are not seeded by any migration, so the list is empty on a fresh host. Sources: `supabase/migrations/20261128120000_b26_profile.sql`; test `supabase/tests/database/32-profile.test.sql`.
 

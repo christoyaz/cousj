@@ -9,13 +9,17 @@
 // The server's session is then ended best effort with the access token read before the removal (the call
 // `signOut` itself makes): it changes nothing on the phone, so it may be left pending, and it is skipped for a token
 // that has run out (GoTrue refuses it; the refresh token then expires on its own). It never rejects, so the screen can
-// always go to the index. This phone only: the server's own live session is left to its stop rules (03 §3.16).
+// always go to the index. This phone only: the server's own live session is left to its stop rules (03 §3.16). Last, on the test server, the
+// sign-in server's logout page opens (provider-sign-out.ts); it waits for the person, so nothing comes after it.
 import type { SupabaseClient, SupportedStorage } from '@cousj/api-client';
+import { removeExportCopy } from '../../lib/export-file';
 import { LargeSecureStore } from '../../lib/large-secure-store';
 import { unregisterPush } from '../../lib/push-native';
+import { clearWaitingSends } from '../chat/waiting-sends';
 import { SESSION_STORAGE_KEY, getSupabase } from '../../lib/supabase';
 import { endLiveSharing, liveSharingTripId } from '../live/live-start';
 import { stopLiveSharing } from '../live/live-task';
+import { prepareProviderSignOut } from './provider-sign-out';
 import { removeStoredSession } from './sign-in';
 
 /** What each step may take before the sign-out goes on without it. */
@@ -28,12 +32,16 @@ export interface SignOutHerePorts {
   endSharing(): Promise<void>;
   removeChannels(): Promise<unknown>;
   unregisterPush(): Promise<void>;
+  /** Removes the data export the phone may still hold (05 M60); needs no network. */
+  removeExport(): void;
   auth: Pick<SupabaseClient['auth'], 'signOut'>;
   /** Ends this session on GoTrue with the access token the phone held; best effort, never awaited for long. */
   revoke(accessToken: string): Promise<unknown>;
   /** The client's session store (LargeSecureStore) and its key (lib/supabase.ts SESSION_STORAGE_KEY). */
   store: Pick<SupportedStorage, 'getItem' | 'removeItem'>;
   storageKey: string;
+  /** Gives what opens the provider's logout page, or null when there is none to open (provider-sign-out.ts). */
+  prepareProviderSignOut(): Promise<(() => Promise<void>) | null>;
 }
 
 /** Waits for `work`, at most `ms`; true only when it answered clean (no throw, no `error`) in time. */
@@ -82,11 +90,14 @@ export async function signOutOnThisPhone(
   ports: SignOutHerePorts = productionPorts(),
   now: () => number = Date.now,
 ): Promise<void> {
+  // A message still waiting to be sent is this member's: dropped before anything can send it.
+  clearWaitingSends();
   // Sharing first: nothing below may keep the position going.
   await clean(() => ports.endSharing(), STEP_WAIT_MS);
   await clean(() => ports.removeChannels(), STEP_WAIT_MS);
   // The push token goes while the session still holds it (B25): best effort under 3 s.
   await clean(() => ports.unregisterPush(), STEP_WAIT_MS);
+  await clean(() => Promise.resolve(ports.removeExport()), STEP_WAIT_MS);
   const token = await liveAccessToken(ports.store, ports.storageKey, now());
   // Twice at most: a refresh that was already writing when the first removal ran can put its session back.
   for (let pass = 0; pass < 2; pass += 1) {
@@ -103,6 +114,12 @@ export async function signOutOnThisPhone(
       .then(() => ports.revoke(token))
       .catch(() => undefined);
   }
+  // Only now: the read goes through supabase-js, which asks auth-js for the session first. With one still stored
+  // and run out, that refreshes it, and a refresh racing the removal can store a session again.
+  const openProviderPage = await Promise.resolve()
+    .then(() => ports.prepareProviderSignOut())
+    .catch(() => null);
+  await openProviderPage?.().catch(() => undefined);
 }
 
 /** Ends the position's sharing: the shared trip through live-start, then the task itself. Needs no network. */
@@ -120,9 +137,11 @@ function productionPorts(): SignOutHerePorts {
     endSharing: endSharingNow,
     removeChannels: () => getSupabase().removeAllChannels(),
     unregisterPush,
+    removeExport: removeExportCopy,
     auth: getSupabase().auth,
     revoke: (accessToken) => getSupabase().auth.admin.signOut(accessToken, 'local'),
     store: new LargeSecureStore(),
     storageKey: SESSION_STORAGE_KEY,
+    prepareProviderSignOut,
   };
 }

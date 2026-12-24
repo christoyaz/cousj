@@ -6,14 +6,16 @@
 // under the card opens M36 (B38); it is a button of its own, never inside the card's. On a booked seat the T−60
 // status line sits above it: "Ride hasn't started yet" until the driver's own Start trip tap (driver_started_at),
 // then "On the way · live" with the red dot. Home reads on focus, so the line changes at the next read.
+// Offline, neither the line nor the button shows (S0-88).
 // A seat whose driver the server hides draws nothing.
 import type { HomeOccurrence } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useConnection } from '../../../lib/connection';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppIcon, AppText, Card, StatusStrip, TripCard } from '../../../ui';
+import { AppButton, AppIcon, AppText, Card, StatusStrip, TripCard, useAnnounce } from '../../../ui';
 import { tripDay } from '../../trip';
 import { opensTripDay, rideStatusLine } from '../trip-day-entry';
 
@@ -33,6 +35,12 @@ export interface NextRideProps {
 export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: NextRideProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  // Offline, the T−60 line and Open trip day wait for the connection (05 M11, S0-88).
+  const { offline } = useConnection();
+  const status = offline ? 'none' : rideStatusLine(next, clock);
+  // Said only when the card with that line is drawn.
+  const drawn = next.side !== 'riding' || next.driver !== null;
+  useAnnounce(drawn && status === 'live' ? t('tripday.live') : null);
   if (next.side === 'riding' && next.driver === null) return null;
   const departs = new Date(next.departsAt);
   const campus = next.campus.shortName;
@@ -49,15 +57,15 @@ export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: Next
     overflow: 'hidden' as const,
   };
   const grey = { color: theme.colors.onSurfaceVariant };
-  const status = rideStatusLine(next, clock);
-  const openDay = opensTripDay(next, clock) ? (
-    <AppButton
-      label={t('home.nextRide.openDay')}
-      variant="secondary"
-      onPress={onOpenDay}
-      testID="home.nextRide.openDay"
-    />
-  ) : null;
+  const openDay =
+    !offline && opensTripDay(next, clock) ? (
+      <AppButton
+        label={t('home.nextRide.openDay')}
+        variant="secondary"
+        onPress={onOpenDay}
+        testID="home.nextRide.openDay"
+      />
+    ) : null;
 
   if (next.side === 'riding' && next.driver !== null) {
     const driver = {

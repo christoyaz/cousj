@@ -3,6 +3,7 @@
 // the direction and the campus, and the point M17 confirmed (lib/pin-result.ts) is taken when M22 is focused
 // again; Search keeps the search in the find session and pushes the results. Nothing calls the server on its own.
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 import type { Campus } from '@cousj/api-client';
 import { putPinResult, takePinResult } from '../../../lib/pin-result';
 import { renderWithI18n } from '../../../test/render';
@@ -22,6 +23,7 @@ jest.mock('../../../lib/supabase', () => ({
     },
   }),
 }));
+const mockEffects: (() => unknown)[] = [];
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({
@@ -34,6 +36,7 @@ jest.mock('expo-router', () => ({
   // M22 takes the point when it is focused: the tests focus it by hand.
   useFocusEffect: (effect: () => void) => {
     mockFocus = effect;
+    mockEffects.push(effect);
   },
 }));
 
@@ -56,6 +59,9 @@ jest.mock('../../campuses', () => ({
 }));
 // The newest recent pin (get_my_recent_pins), as the hook gives it: null while loading, on failure and with none.
 let mockPickup: { label: string; lat: number; lng: number } | null = null;
+// The home point as the pin feature offers it (home-point.test.ts): none unless a test gives one.
+let mockHome: unknown = { status: 'none' };
+jest.mock('../../pin', () => ({ useHomePlace: () => mockHome }));
 jest.mock('../search-queries', () => ({
   useRecentCampuses: () => ({ query: { status: 'ready', campuses: [] }, retry: jest.fn() }),
   useRecentPickup: () => mockPickup,
@@ -63,19 +69,48 @@ jest.mock('../search-queries', () => ({
 
 const POINT = { label: 'Zouk Mosbeh, main road', lat: 33.96512, lng: 35.61234 };
 
+// Wed 16 Dec 2026, 06:00 in Beirut, before the times the tests pick: a past time is refused (03 §4.4).
+const MORNING = new Date('2026-12-16T04:00:00Z');
+
+/** Only the date is faked: the render and its promises keep running. */
+function fakeDate(now: Date) {
+  jest.useFakeTimers({
+    now,
+    doNotFake: [
+      'nextTick',
+      'setImmediate',
+      'clearImmediate',
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'hrtime',
+      'performance',
+    ],
+  });
+}
+
 async function setTime(iso: string) {
   const [field] = screen
     .getAllByRole('button')
     .filter((b) => /^(Arrive at|Leave) CXA North Hill/.test(String(b.props.accessibilityLabel)));
   if (field === undefined) throw new Error('no time field');
-  await fireEvent.press(field);
+  // The iOS wheels stay open after a pick, and a second press would close them.
+  if (screen.queryByTestId('find.time-picker') === null) await fireEvent.press(field);
   await fireEvent(screen.getByTestId('find.time-picker'), 'change', {
     nativeEvent: { timestamp: Date.parse(iso), utcOffset: 180 },
   });
 }
 
 describe('FindRoute (M22 wired)', () => {
+  afterEach(() => jest.useRealTimers());
   beforeEach(() => {
+    fakeDate(MORNING);
     mockPush.mockClear();
     mockParams = {};
     mockFocus = null;
@@ -250,13 +285,16 @@ describe('FindRoute: the direction of the session (demo gap 9, DS-03 and DS-06)'
   });
 });
 
-// 05 M22 Accept: "the last used values prefill (from get_my_recent_pins() ...)". No Home point exists (02 has no
-// row for it yet), so the newest recent point is the pickup: DS-03 and DS-06 start from Maya's "Kaslik exit".
+// 05 M22 Accept: "the last used values prefill (from get_my_recent_pins() ...)". The home point comes first (02
+// S0-124b); with none, the newest recent point is the pickup: DS-03 and DS-06 start from Maya's "Kaslik exit".
 describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
   const KASLIK = { label: 'Kaslik exit', lat: 33.9795, lng: 35.6191 };
+  afterEach(() => jest.useRealTimers());
   beforeEach(() => {
+    fakeDate(MORNING);
     mockParams = {};
     mockPickup = null;
+    mockHome = { status: 'none' };
     forgetFind();
     takePinResult('pickup');
     takePinResult('dropoff');
@@ -282,6 +320,23 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
     expect(await screen.findByText('Kaslik exit')).toBeOnTheScreen();
   });
 
+  it('opens at the home point, before the last used one', async () => {
+    mockParams = { campus: CXA };
+    mockPickup = KASLIK;
+    mockHome = { status: 'ready', place: { label: 'Zouk Mosbeh', lat: 33.95, lng: 35.62 } };
+    await renderWithI18n(<FindRoute />);
+    expect(await screen.findByText('Zouk Mosbeh')).toBeOnTheScreen();
+    expect(screen.queryByText('Kaslik exit')).toBeNull();
+  });
+
+  it('waits for the home point before falling back to the last used one', async () => {
+    mockParams = { campus: CXA };
+    mockPickup = KASLIK;
+    mockHome = { status: 'loading' };
+    await renderWithI18n(<FindRoute />);
+    expect(screen.queryByText('Kaslik exit')).toBeNull();
+  });
+
   it('shows no point when there is no recent one', async () => {
     mockParams = { campus: CXA };
     await renderWithI18n(<FindRoute />);
@@ -299,5 +354,113 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
     await act(() => mockFocus?.());
     expect(await screen.findByText(POINT.label)).toBeOnTheScreen();
     expect(screen.queryByText('Kaslik exit')).toBeNull();
+  });
+});
+
+// Screen check, Thu 24 Dec 2026. The clock is Wed 16 Dec 2026, 14:00 in Beirut (UTC+2); search_trips takes a time
+// from now to now + 7 days (03 §4.4) and refuses any other with horizon_exceeded.
+describe('FindRoute: times the server refuses, and Back from the campus list', () => {
+  const AFTERNOON = new Date('2026-12-16T12:00:00Z');
+
+  beforeEach(() => {
+    mockParams = { campus: CXA, direction: 'to_campus' };
+    mockPickup = POINT;
+    mockBack.mockClear();
+    mockCampuses = { status: 'ready', campuses: CAMPUSES };
+    forgetFind();
+    jest.useFakeTimers({
+      now: AFTERNOON,
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'hrtime',
+        'performance',
+      ],
+    });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const searchButton = () => screen.getByRole('button', { name: 'Search' });
+
+  it('a time already past today keeps Search off and says so', async () => {
+    await renderWithI18n(<FindRoute />);
+    await setTime('2026-12-16T07:00:00Z'); // 09:00 today
+    expect(searchButton()).toBeDisabled();
+    expect(screen.getByText('That time has passed. Choose a later one.')).toBeOnTheScreen();
+  });
+
+  it('a time past the 7-day limit on the last day keeps Search off and names the latest time', async () => {
+    await renderWithI18n(<FindRoute />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Wed 23 Dec' }));
+    await setTime('2026-12-23T14:00:00Z'); // 16:00, two hours past the limit
+    expect(searchButton()).toBeDisabled();
+    expect(screen.getByText('On this day, choose 14:00 or earlier.')).toBeOnTheScreen();
+    await setTime('2026-12-23T11:00:00Z'); // 13:00
+    expect(searchButton()).toBeEnabled();
+  });
+
+  it('Back from the campus list returns to the trip step, keeping the point and the time', async () => {
+    await renderWithI18n(<FindRoute />);
+    await setTime('2026-12-16T14:00:00Z');
+    const [campusRow] = screen
+      .getAllByRole('button')
+      .filter(
+        (b) =>
+          /^(To|From|Campus).*CXA|CXA.*campus/i.test(String(b.props.accessibilityLabel)) &&
+          !/^(Arrive|Leave)/.test(String(b.props.accessibilityLabel)),
+      );
+    if (campusRow === undefined) throw new Error('no campus row');
+    await fireEvent.press(campusRow);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(screen.getByText(POINT.label)).toBeOnTheScreen();
+    expect(searchButton()).toBeEnabled();
+  });
+
+  it('Android’s Back from the campus list returns to the trip step too, only while M22 is focused', async () => {
+    const add = jest.spyOn(BackHandler, 'addEventListener');
+    await renderWithI18n(<FindRoute />);
+    await setTime('2026-12-16T14:00:00Z');
+    mockEffects.length = 0;
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'To CXA North Hill. Change the campus' }),
+    );
+    // Nothing listens until the screen's focus effect runs.
+    expect(add).not.toHaveBeenCalled();
+    await act(() => {
+      mockEffects.forEach((effect) => effect());
+    });
+    const listener = add.mock.calls.at(-1)?.[1] as () => boolean;
+    await act(() => {
+      expect(listener()).toBe(true);
+    });
+    expect(searchButton()).toBeEnabled();
+    add.mockRestore();
+  });
+
+  it('a time that passes while the page is open turns Search off', async () => {
+    // The page's own clock must be on the fake timers for this one.
+    jest.useFakeTimers({
+      now: new Date(),
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
+    await renderWithI18n(<FindRoute />);
+    await setTime('2026-12-16T12:05:00Z'); // 14:05, five minutes ahead
+    expect(searchButton()).toBeEnabled();
+    await act(() => {
+      jest.advanceTimersByTime(10 * 60_000);
+    });
+    expect(screen.getByText('That time has passed. Choose a later one.')).toBeOnTheScreen();
+    expect(searchButton()).toBeDisabled();
   });
 });

@@ -3,7 +3,7 @@
 > Sources: design 04. Written at: B51 (core), B105 (complete).
 > Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-The design is [design 04](../design/04-matching-maps-pricing.md). The largest difference today: **no deployed host runs a routing engine.** The code, a graph build tool and a compose service are on main ([ADR 0024](../adr/0024-routing-engine-image.md)), but `OSRM_URL` is empty in `infra/compose/staging.plain.env`, so there `trip-quote` takes its fallback and every route is a straight-line estimate (step B15).
+The design is [design 04](../design/04-matching-maps-pricing.md). The largest difference today: **no deployed host runs a routing engine.** The code, a graph build tool, a compose service, the host's graph install and a workflow that builds and sends the graph are on main ([ADR 0024](../adr/0024-routing-engine-image.md)), but the repository records no run of that workflow and no graph on a host. `OSRM_URL` is empty in `infra/compose/staging.plain.env`, so until a graph is installed `trip-quote` takes its fallback and every route is a straight-line estimate (step B15).
 
 ## Areas and campuses
 
@@ -22,17 +22,19 @@ A trip has one campus and one direction (`to_campus` or `from_campus`). Campuses
 
 The routing engine, as on main:
 
-| Part        | State                                                                                                                                                                              |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Image       | `osrm-backend` v26.9.0-debian, pinned by digest (`infra/compose/images.lock`)                                                                                                      |
-| Graph build | `pnpm osrm:build` (`tools/osrm/build.ts`, tests in `build.test.ts`): Geofabrik's Lebanon extract, MD5 check, extract, partition and customise, a trial load, then `.osrm/current/` |
-| Service     | `osrm` in both compose files, behind the `routing` profile; no published port; warnings only in its log                                                                            |
-| Local use   | optional: `pnpm dev:routing` after the build, with `OSRM_URL=http://osrm:5000` in `supabase/functions/.env`                                                                        |
-| Callers     | `trip-quote`, `eta-live`, and the liveness probe of `ops-health`                                                                                                                   |
+| Part         | State                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Image        | `osrm-backend` v26.9.0-debian, pinned by digest (`infra/compose/images.lock`)                                                                                                                                                                                                                                                                                                                                                                   |
+| Graph build  | `pnpm osrm:build` (`tools/osrm/build.ts`, tests in `build.test.ts`): Geofabrik's Lebanon extract, MD5 check, extract, partition and customise, a trial load, then `.osrm/current/`                                                                                                                                                                                                                                                              |
+| Service      | `osrm` in both compose files, behind the `routing` profile; no published port; warnings only in its log                                                                                                                                                                                                                                                                                                                                         |
+| Local use    | optional: `pnpm dev:routing` after the build, with `OSRM_URL=http://osrm:5000` in `supabase/functions/.env`                                                                                                                                                                                                                                                                                                                                     |
+| Host install | `deploy.sh mapdata graph <date> <sha256>`: takes the built graph as one tar over the deploy key, installs it, restarts `osrm`, asks it for one route and records `route.osrm_dataset_version`; if it fails, the last recorded one is put back, or routing goes off if there is none (`tools/checks/host-mapdata.test.ts`). While a graph is there the deploy turns the `routing` profile on and sets `OSRM_URL` (`infra/scripts/lib/common.sh`) |
+| Callers      | `trip-quote`, `eta-live`, and the liveness probe of `ops-health`                                                                                                                                                                                                                                                                                                                                                                                |
+| Workflow     | `.github/workflows/route-data.yml` (4th of each month, or by hand): builds the graph, asks it two golden routes and checks every campus is near a road and reachable (`tools/osrm/check.ts`, `check.test.ts`), reports its size, packs it. It sends it to staging only while the repository variable `ROUTE_DATA_SEND` is `on` (`tools/ci/route-data.test.ts`). A staging deploy that meets the upload's lock tries again                       |
 
-Not built yet (step B15): `deploy.sh` and the workflows neither build nor send the graph nor turn the profile on; no dated graph folders or monthly refresh; no golden routes; no `route-retry` job. The container has not run yet, nor has the real Lebanon build ([ADR 0024](../adr/0024-routing-engine-image.md), "What is not proven"). CI does not run OSRM.
+Not built yet (step B15): no `route-retry` job. The repository records no run of the container on a host; [ADR 0024](../adr/0024-routing-engine-image.md), "What is not proven", lists what was not proven when it was written. CI does not run OSRM.
 
-Live ETAs (step B38b): the `eta-live` function returns the drive time of each leg to the driver of an active live session (`supabase/functions/eta-live/handler.ts`). The app does not call it yet, and with no route server running it answers `route_unavailable`.
+Live ETAs (step B38b): the `eta-live` function returns the drive time and stop kind of each leg, the hour's traffic factor and the pickup dwell to the driver of an active live session (`supabase/functions/eta-live/handler.ts`, `handler.test.ts`). While sharing, the driver's app calls it every 60 s or 500 m and broadcasts the arrival times (`apps/mobile/src/features/live/live-eta.ts`, `live-eta.test.ts`); the passenger's trip-day screen shows them as a live pickup range and "Running late" (`PassengerDayScreen.tsx`); other screens keep planned times. With no route server running it answers `route_unavailable` and no times are sent.
 
 ## Search and ranking
 
@@ -45,7 +47,9 @@ Live ETAs (step B38b): the `eta-live` function returns the drive time of each le
 
 Ranking is by estimated detour, then time difference, then departure. The detour is an estimate from the straight distance to the visible route (`2 × distance × 1.4 / 8.33` seconds), not a routed insertion.
 
-Not built yet (step B30): the routed refinement (`trip-quote` mode `refine`) with detour buckets and `match.max_detour_s`. A routed insertion is computed only when the driver quotes one request (`trip-quote` mode `insert`, `insert.ts`).
+The app searches through the `search-trips` Edge Function and reads the RPC itself if the function cannot answer (`packages/api-client/src/search.ts`). The function runs `search_trips` with the member's token, asks `trip-quote` to refine the first ten rows, and ranks by the detour in whole buckets, then time difference, departure and trip id (`supabase/functions/search-trips/rank.ts`, `rank.test.ts`). A candidate missing from a refined answer is dropped, and rows past the first ten keep their order. If the refine gives nothing usable, the rows come back as `search_trips` gave them (`estimates_only`).
+
+Not built yet (step B30): the served refine mode. The calculation exists (`trip-quote/refine.ts`, `refine.test.ts`), but `trip-quote` does not serve it yet, so every search is `estimates_only` today. The "Detour estimated" caption is not built either. A routed insertion is computed when the driver quotes one request (`trip-quote` mode `insert`, `insert.ts`). No timing of the function on a host is recorded.
 
 ## What a searcher sees
 
@@ -69,6 +73,6 @@ CoUSJ builds no turn-by-turn navigation. `apps/mobile/src/features/trip/navigate
 | Waze                    | the next stop only                                                                          |
 | Other map app (Android) | the next stop, as a `geo:` link                                                             |
 
-Only coordinates (5 decimals) leave the phone, never a label or a name. The stops come from `get_navigation_stops`, for the driver only. The preferred app is remembered on the phone.
+Only coordinates (5 decimals) leave the phone, never a label or a name (`features/trip/__tests__/navigate.test.ts`). The stops come from `get_navigation_stops`, for the driver only. The preferred app is remembered on the phone.
 
-TODO(docs): OSRM sizing, data refresh, golden route results and the first run on a host, B15.
+TODO(docs): OSRM sizing, golden route results and the first run on a host, B15.

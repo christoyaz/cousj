@@ -7,7 +7,10 @@
 // B32) is the first row under the header while the trip is scheduled and has a seat left (M28 sends any other
 // trip back here; the matching-pin count of 05 M26 is not shown: the search is rate-limited, 08 §14.2). At the foot (S0-110, T1; B36 part 4c): Edit trip (→ M30) while the trip is scheduled, and Cancel
 // trip (red, last; → M31) while it is scheduled or boarding, as get_cancel_terms allows; each only when the
-// screen gives its action.
+// screen gives its action. Under the header, each confirmed passenger has a red "Remove {{name}}" row while the trip is
+// scheduled or boarding (B36, 03 §4.2 remove_passenger: 05 draws no such row, decisions log); it hands the booking
+// and the full name to `onRemovePassenger`.
+import type { ReactNode } from 'react';
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
@@ -23,12 +26,18 @@ export interface DriverTripSheetProps {
   now: Date;
   /** Opens the requests waiting (the Requests tab). */
   onRequests: () => void;
+  /** Opens M36, the trip day; given from T-60 while the trip is live (05 M26 Actions). */
+  onTripDay?: () => void;
   /** Opens M28, Find passengers. */
   onFindPassengers?: () => void;
   /** Opens M30, Edit trip. */
   onEdit?: () => void;
   /** Opens M31, the driver's Cancel trip sheet. */
   onCancel?: () => void;
+  /** The route's word about the page itself (05 §4.1 S-ERR), in the sheet's head. */
+  notice?: ReactNode;
+  /** Opens M31's sheet for one passenger. */
+  onRemovePassenger?: (seat: { bookingId: string; name: string }) => void;
 }
 
 const EDITABLE: ReadonlySet<DriverTrip['status']> = new Set(['scheduled']);
@@ -38,9 +47,12 @@ export function DriverTripSheet({
   trip,
   now,
   onRequests,
+  onTripDay,
   onFindPassengers,
   onEdit,
   onCancel,
+  notice,
+  onRemovePassenger,
 }: DriverTripSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -92,6 +104,7 @@ export function DriverTripSheet({
         >
           {titleOf(tripDay(t, departure, now))}
         </AppText>
+        {notice}
         {state === null ? null : <StatusStrip kind="neutral" icon="time" text={state} />}
         <AppText role="body" accessibilityLabel={line.spoken}>
           {line.text}
@@ -105,6 +118,22 @@ export function DriverTripSheet({
         }
         testID="trip.driver.passengers"
       />
+      {onRemovePassenger !== undefined && CANCELLABLE.has(trip.status)
+        ? trip.seats.map((seat) => {
+            if (seat.status !== 'confirmed' || seat.rider === null || seat.rider === undefined)
+              return null;
+            const name = `${seat.rider.firstName} ${seat.rider.lastName}`;
+            return (
+              <ListRow
+                key={seat.bookingId}
+                title={t('trip.driver.seat.remove', { name })}
+                destructive
+                onPress={() => onRemovePassenger({ bookingId: seat.bookingId, name })}
+                testID={`trip.driver.seat.${seat.bookingId}`}
+              />
+            );
+          })
+        : null}
       {onFindPassengers !== undefined && trip.status === 'scheduled' && trip.seatsLeft > 0 ? (
         <ListRow
           title={t('trip.driver.findPassengers')}
@@ -119,6 +148,9 @@ export function DriverTripSheet({
           testID="trip.driver.requests"
         />
       ) : null}
+      {onTripDay === undefined ? null : (
+        <ListRow title={t('trip.actions.tripDay')} onPress={onTripDay} testID="trip.driver.day" />
+      )}
       {onEdit !== undefined && EDITABLE.has(trip.status) ? (
         <ListRow title={t('trip.driver.edit')} onPress={onEdit} testID="trip.driver.edit" />
       ) : null}
