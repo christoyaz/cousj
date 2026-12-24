@@ -2,8 +2,7 @@
 # install: Profile shows Elie's name, and Maya's trips and chats are not there (the seed gives Elie none).
 # Sign out also opens Keycloak's logout page (#775; test builds only), which asks for one confirm tap. Chrome is not
 # cleared between the two personas: that is what this flow tests.
-# State it needs: `pnpm demo:reset --target local`, and a clean Chrome (no persona signed in). Clear Chrome's data by
-# hand before another persona signs in (on an emulator).
+# State it needs: `pnpm demo:reset --target local`, and a clean Chrome (no persona signed in). The flow ends signed out.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
 appId: app.cousj.dev
 tags:
