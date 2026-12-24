@@ -12,24 +12,32 @@ const TRIP = 'a2800000-0000-4000-8000-000000000001';
 
 function client(answer: { data: unknown; error: unknown; status: number }) {
   const calls: string[] = [];
+  const signals: AbortSignal[] = [];
   const fake: AccountDeletionClient = {
     rpc(name) {
       calls.push(name);
-      return { abortSignal: () => Promise.resolve(answer) };
+      return {
+        abortSignal: (signal: AbortSignal) => {
+          signals.push(signal);
+          return Promise.resolve(answer);
+        },
+      };
     },
   };
-  return { fake, calls };
+  return { fake, calls, signals };
 }
 
 describe('getDeletionBlockers', () => {
   it('calls get_deletion_blockers() once and parses the answer', async () => {
-    const { fake, calls } = client({
+    const { fake, calls, signals } = client({
       data: [{ kind: 'trip_in_progress', id: TRIP, action: 'finish_trip' }],
       error: null,
       status: 200,
     });
-    const result = await getDeletionBlockers(fake, new AbortController().signal);
+    const own = new AbortController().signal;
+    const result = await getDeletionBlockers(fake, own);
     expect(calls).toEqual(['get_deletion_blockers']);
+    expect(signals).toEqual([own]);
     expect(result).toEqual({
       data: [{ kind: 'trip_in_progress', id: TRIP, action: 'finish_trip' }],
       error: null,
@@ -47,7 +55,7 @@ describe('getDeletionBlockers', () => {
 
 describe('requestAccountDeletion', () => {
   it('calls request_account_deletion() once and parses the dates and the blockers', async () => {
-    const { fake, calls } = client({
+    const { fake, calls, signals } = client({
       data: {
         requested_at: '2026-12-24T09:00:00+00:00',
         due_at: '2027-01-03T09:00:00+00:00',
@@ -56,8 +64,10 @@ describe('requestAccountDeletion', () => {
       error: null,
       status: 200,
     });
-    const result = await requestAccountDeletion(fake, new AbortController().signal);
+    const own = new AbortController().signal;
+    const result = await requestAccountDeletion(fake, own);
     expect(calls).toEqual(['request_account_deletion']);
+    expect(signals).toEqual([own]);
     expect(result).toEqual({
       data: {
         requestedAt: '2026-12-24T09:00:00+00:00',
