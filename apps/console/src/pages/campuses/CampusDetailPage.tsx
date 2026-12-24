@@ -144,7 +144,9 @@ function CampusEditor({
     rows.find(
       (row) => !unsettled.current?.known.has(row.id) && row.code === unsettled.current?.code,
     );
-  const holdsTheForm = (row: CampusRow) => Object.keys(campusChanges(row, draft)).length === 0;
+  // The code too: campusChanges leaves it out for a stored campus, where it cannot change.
+  const holdsTheForm = (row: CampusRow) =>
+    row.code === draft.code.trim() && Object.keys(campusChanges(row, draft)).length === 0;
 
   const startFrom = (row: CampusRow) => {
     setBase(row);

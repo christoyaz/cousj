@@ -570,4 +570,22 @@ describe('CampusDetailPage, a creation whose answer is lost', () => {
     expect(router.state.location.pathname).toBe('/campuses/new');
     expect(writes()).toHaveLength(1);
   });
+
+  it('never calls a corrected code saved', async () => {
+    const { writes, reads } = await create({ down: 1 });
+    await waitFor(() => expect(reads().length).toBeGreaterThanOrEqual(2));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Save campus' }).hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await type('Code', 'OTHER');
+    await press('Create campus');
+    await confirm('Save campus');
+    expect(await screen.findByText(/Your earlier save went through/)).toBeTruthy();
+    expect(screen.queryByText('The campus was saved.')).toBeNull();
+    expect(writes()).toHaveLength(1);
+  });
 });

@@ -152,6 +152,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       await queryClient.invalidateQueries({ queryKey });
       const rows = queryClient.getQueryData<PlaceRow[]>(queryKey) ?? [];
       if (target.kind === 'save') {
+        if (editing?.gate != null) return;
         const twin = unsettled.current === null ? undefined : twinIn(rows);
         if (twin === undefined || !holdsTheForm(twin)) return;
         unsettled.current = null;

@@ -452,6 +452,34 @@ describe('GatesPanel, a save whose answer is lost', () => {
     expect(screen.queryByText('The gate was saved.')).toBeNull();
   });
 
+  it('keeps a refused edit of another gate refused', async () => {
+    const stored: unknown[] = [gate];
+    let adds = 0;
+    let failing = 0;
+    const { client, calls } = fakeClient(
+      asStaff(['admin'], (call) => {
+        if (call.name === 'admin_list_places') return failing-- > 0 ? lost : ok([...stored]);
+        if (adds++ > 0) return refusal('gate_too_far');
+        stored.push({ ...gate, ...(call.args as Sent).p_place, id: `${GATE.slice(0, -1)}2` });
+        failing = 1;
+        return lost;
+      }),
+    );
+    renderPage(client, [{ path: '/', element: <GatesPanel campusId={CAMPUS} /> }], '/');
+    const sent = (name: string) => calls.filter((call) => call.name === name);
+    await lose(sent);
+    await press('Cancel');
+    await press('Edit Main gate');
+    await type('Gate name', 'Car park P2');
+    await type('Latitude', '33.861');
+    await type('Longitude', '35.561');
+    await press('Save gate');
+    await confirm('Save gate');
+    expect(await screen.findByText('A gate must be within 1 km of its campus point.')).toBeTruthy();
+    await waitFor(() => expect(sent('admin_list_places').length).toBeGreaterThanOrEqual(3));
+    expect(screen.queryByText('The gate was saved.')).toBeNull();
+  });
+
   it('sends it again when it was not stored', async () => {
     const { sent } = flaky({ store: false });
     await fillNewGate();
