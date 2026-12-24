@@ -28,35 +28,51 @@ characters when it writes, and writes one audit row. None takes a timestamp from
 | Call | Does | Audit action |
 | --- | --- | --- |
 | `admin_list_fuel_prices(p_before date, p_limit int)` | weeks, newest first (every status, decider's name, reason, notes), plus `health`: last good fetch, last failure, `stale` (over 7 days) | |
-| `admin_enter_fuel_price(p_grade, p_price_lbp_per_20l, p_effective_on, p_source_url, p_decision_no, p_reason)` | the manual override; the same hard checks as the reader (one SQL function, called by both), the other grades read from the latest approved rows; supersedes the approved row of that grade and date, then inserts `source = 'admin'` as approved | `fuel_price.enter` |
+| `admin_enter_fuel_price(p_grade, p_price_lbp_per_20l, p_effective_on, p_source_url, p_decision_no, p_reason)` | manual entry; the reader's value checks (range, no future date, `ron98_below_ron95`, `diesel_ratio`, the other grades read from the latest approved rows), in one SQL function called by both. It is exempt from `date_decided` and `not_newer` (and from the jump bound): a person correcting a past date is the point. Supersedes the approved row of that grade and date, then inserts `source = 'admin'` as approved | `fuel_price.enter` |
+| `admin_approve_fuel_price(p_fuel_price_id, p_reason)`, `admin_reject_fuel_price(p_fuel_price_id, p_reason)` | the decision on a held table (below). One row's id decides every `pending` row of the same date and page hash, since a table is applied whole. Approval supersedes each grade's approved row; a table older than the approved one is refused (`stale_price`, 06 §9.12); only `pending` rows (`invalid_state`) | `fuel_price.approve`, `fuel_price.reject` |
 | `admin_list_electricity_prices()`, `admin_set_electricity_price(p_period_month, p_tier, p_price_lbp_per_kwh, p_source_url, p_reason)` | as 02 §6.11.4; a month in the future is refused | `electricity_price.set` |
 | `admin_list_fx_rates()`, `admin_set_fx_rate(p_rate, p_effective_on, p_source_url, p_reason)` | approved on entry; a date in the future is refused | `fx_rate.set` |
 | `admin_get_pricing_settings()` | the version in force, with the hidden cap and its source, and the frozen row | |
-| `admin_publish_pricing_settings(p_body jsonb, p_expected_version int, p_reason)` | a new version from a closed list of keys, with 06 §9.12's bounds; `effective_from = now()` always; a `frozen_fuel_price_id` must be approved and of `fuel_grade_default`; a stale version is `version_conflict` | `pricing_settings.publish` |
-| `admin_preview_seat_share(p_body jsonb, p_sample jsonb)` | runs the production formula with the draft rules | |
+| `admin_publish_pricing_settings(p_body jsonb, p_expected_version int, p_reason)` | a new version from a closed list of keys, with 06 §9.12's bounds; `effective_from = now()` always; a `frozen_fuel_price_id` must be of `fuel_grade_default` and either approved, or the row the version in force already freezes (superseded since), so that changing another rule keeps the freeze; a stale version is `version_conflict` | `pricing_settings.publish` |
+| `admin_preview_seat_share(p_body jsonb, p_sample jsonb)` | runs the production formula with the draft rules; adds `ceiling_minor` and `trip_total_minor` (06 §9.12's "trip total vs the legal ceiling") | |
 
-- **`admin_approve_fuel_price` and `admin_reject_fuel_price` are not built.** The reader approves or refuses a table
-  whole (S0-139), so no `pending` row exists for them to act on, and `rejected` is final. The manual override is
-  `admin_enter_fuel_price`. This also makes stale: `staff.fuel_price_pending` (only `staff.fuel_price_failed` is
-  sent), 04 §7.10's "approve a pending table" clip, and 08 PR-3's "every new value waits for an admin approval".
-- **A second correction of one date** is refused, since `(grade, effective_on, source)` is unique. The admin enters
-  it under the next day's date.
+- **A jump beyond the bound (S0-139: "keeps the last price and notifies the admins").** The bound is a change of more
+  than 20 % for any grade against its latest approved row (Claude's choice: above the 5 % soft note, below the 25 % jump
+  of 06 §9.12's acceptance). The reader then stores the whole table as `pending` rows with the note `jump_over_bound`,
+  audits `fuel_price.hold` (a new action in the audit catalogue) and alerts every admin with `staff.fuel_price_failed`
+  (check `jump`). No `pending` row prices anything, and the next hourly read of the same values is `unchanged`. An admin
+  approves or rejects it. The reader on `step/B69-fuel-fetch` has no such check yet: it is owed before the flag goes on,
+  on that branch or in a later migration from the function's newest text.
+- **No approval of passing tables** (S0-139): a table that passes every check applies at once;
+  `admin_approve_fuel_price` acts only on a held row, and `admin_enter_fuel_price` is the override when the fetch is
+  down. `staff.fuel_price_pending` is not sent. 04 §7.10's "approve a pending table" clip shows a held table or a manual
+  entry. 08 PR-3 and AC-21 still say "every new value (table) waits for an admin approval": the wording owed in 08 (§9)
+  is "a value that passes the hard checks applies automatically; one past the jump bound waits for an admin".
+- **Several admin revisions of one date** are allowed: `unique (grade, effective_on, source)` becomes a unique index
+  where `source <> 'admin'` (`fuel_prices_approved_key` still allows one approved row per grade and date). Change it on
+  the price-tables branch before it lands, or in a later migration.
 - **An admin entry's `raw_sha256`** is the hash of the entry's own canonical text (grade, price, date, URL), since no
   page was read. `source = 'admin'` says so.
 - **The preview** needs the formula to take its rules as an argument. `private.seat_price_for` gains
   `p_rules public.pricing_settings default null` (null reads the version in force). Do it on the B70 branch before
   it lands, or in a later migration that drops the old signature.
+- **The ceiling is shown to an admin only.** The formula computes it inline and keeps it out of its breakdown. It
+  moves to `private.full_cost_ceiling_minor(p_base_distance_m, p_rules)`, called by the formula and by the preview.
+  Only `admin_preview_seat_share` returns it; a test asserts that no key of `get_trip_price_breakdown`,
+  `preview_seat_share` or `get_trip_prices` carries it, and that no role but the owner may execute the helper.
 
 ### 2.2 Page C12 (`/pricing`, admin)
 
 The S13-Ops board: tabs Fuel, Electricity, Exchange rate, Cost-share rules.
 
-- **Fuel:** the price in use with its date, then past weeks, read only. A badge: "Up to date", "Older than 7 days" or
-  "Fetch failed since {{date}}". One button, "Enter a price", opens the form of the manual override.
+- **Fuel:** the price in use with its date, then past weeks, read only. A badge: "Up to date", "Older than 7 days",
+  "Fetch failed since {{date}}" or "Held for review". A held table is shown above the history with its change in %,
+  and **Approve** / **Reject** with a reason. One button, "Enter a price", opens the form of the manual override.
+- **Download snapshot** on a fetched row (06 §9.12): a `storage.objects` select policy on `fuel-snapshots` for admins,
+  then a signed URL with the download option, so the page is saved as a file and never rendered.
 - **Electricity, Exchange rate:** the history and one form each. Electricity warns after 45 days without a new month.
 - **Cost-share rules:** 06 §9.12's fields, the preview under them, "Freeze prices" as the frozen-row select, one save
   with a reason.
-- No snapshot download in v1: it would need a storage policy on `fuel-snapshots`. The copy stays as evidence.
 
 ### 2.3 Before the flag can go on
 
@@ -65,6 +81,7 @@ The S13-Ops board: tabs Fuel, Electricity, Exchange rate, Cost-share rules.
    gate use an admin entry with its cited source (§7).
 2. Snapshot retention: the retention job deletes objects in `fuel-snapshots` over 13 months old.
 3. The User-Agent's contact address (the student's, already asked).
+4. The jump bound of §2.1 and its held rows.
 
 ## 3. B70 part 2: after the car tables (B57)
 
@@ -79,9 +96,18 @@ Nothing is added before something writes it (B70's decision).
 | `ride_requests` | `price_seen_minor` |
 | `bookings` | `price_locked_minor`, `price_final_minor`, `pricing_settings_version`, `fuel_price_id`, `electricity_price_id`, `fx_rate_id` |
 
-02's four row-id columns on `trips` are not added: the booking holds the frozen rows. `vehicles.declared_l_per_100km`
-is not built: M47 has no such field, and no screen may take a typed consumption (PR-2). Each column gets its
-inventory row and matrix cells; a member reads its own booking's amounts only as 02 §5.3 allows the booking.
+02's four row-id columns on `trips` are not added: the booking holds the frozen rows.
+`vehicles.declared_l_per_100km` (02 §6.11.2, nullable, lower than the model's figure only) stays in scope until §8 Q5
+is answered: the formula takes `least(model figure, declared)`. No screen writes it: M47 allows no free-text
+consumption (05, PR-2), so a field there waits for the same answer.
+
+Each column gets its inventory row and matrix cells. Who reads them:
+
+- `bookings` is granted whole, so its new amounts are read by whoever reads the booking (02 §5.3).
+- `trips` has column grants: none of its new columns is granted; members read prices through §4.1.
+- `trip_series` has a table-wide grant (`grant select on public.trip_series`), so `price_mode` and `price_cap_minor`
+  are read by its driver and its standing passengers (the matrix's `trip_series` row, unchanged). That is the choice
+  they are priced by; the inventory rows say it.
 
 ### 3.2 The two price functions
 
@@ -92,26 +118,63 @@ inventory row and matrix cells; a member reads its own booking's amounts only as
   - A car with `review_status = 'rejected'` gives 0, `breakdown.unavailable = 'vehicle_rejected'`.
   - **With `p_booking_id`** it prices from the rows named on the booking (approved or superseded), not from the rows in
     force. This is how settlement is deterministic (B70 review L1). It replaces 04 §7.4's `p_at => arrived_at`.
-    `seat_price_for` gains the four row ids as optional arguments.
+    `seat_price_for` gains the four row ids as optional arguments. **For the member:** a table, rate or rule changed
+    after acceptance no longer moves that seat, up or down; only the roster and the driver's own changes do, so a fuel
+    drop between acceptance and arrival is not passed on.
+  - **Fallback electricity or fuel row:** if the car's energy differs from the rows the booking names (the driver moved
+    from a petrol to an electric car, or the reverse), the missing row is the one in force at the booking's
+    `confirmed_at`; with none, the seat is free (`unavailable`).
 - The car's distance, consumption and the driver's choice are always the trip's current ones; `least(locked, …)` keeps
   an accepted seat from rising.
 
 ### 3.3 Wiring: triggers first
 
 Several branches have re-created a function from older text and lost work. So the amounts are written by triggers
-wherever one can do it, and only a function whose arguments or answer change is re-created, from `main`'s newest text,
-with the two texts compared in its critique.
+wherever one can do it, and only a function whose behaviour or arguments must change is re-created, from `main`'s newest
+text, with the two texts compared in its critique:
+
+| Function | X3's change | Re-created? |
+| --- | --- | --- |
+| `publish_trip` | accepts `p_price_mode`, `p_price_cap_minor` (today `not_available`); the vehicle rule; `peak_applied` | yes |
+| `update_trip` (and `update_trip_series` once it exists; `main` has none) | the two patch keys, `peak_applied`, the lock rule below | yes |
+| `create_ride_request` | accepts `p_expected_price_minor` (today `not_available`), raises `price_changed`, answers `price_seen_minor` | yes |
+| `create_invite`, `accept_ride_request` | their answers carry `price_seen_minor` / `price_locked_minor` as `null` today | **no**: the triggers write the columns and the app reads them through `get_trip_prices` (03's dated line) |
+| `private.push_catalogue` | the entry `booking.renewed_price_up` (push `push.trip_update`, priority `high`) | yes, in a migration after B69's ingest one, which re-creates it for `staff.fuel_price_failed`; with the app's notification string and inbox route |
+| `private.freeze_impact` | §5 item 2 | yes |
 
 | Moment | How |
 | --- | --- |
 | Request or invite | before insert on `ride_requests` with a trip: `price_seen = seat_price(active seats + 1)` |
+| Series materialise | before insert on `trips` with a series: copy the series' `price_mode` and `price_cap_minor`, compute `peak_applied` (the job is not re-created) |
 | Acceptance, instant booking | before insert on `bookings`: `price_locked = least(request's price_seen, seat_price(active seats + 1))`, and the row ids used |
-| Weekly renewal | the same trigger (no request: locked = today's price). If it is higher than the last locked price of that passenger on that series: `free_cancel_until = departure_at` and `booking.renewed_price_up` |
-| Publish, series materialise | `publish_trip` accepts `p_price_mode` and `p_price_cap_minor` (it refuses them today); `peak_applied = private.peak_applies(...)`; materialised trips copy the series' two columns and compute their own `peak_applied` |
-| Edit | `update_trip` and `update_trip_series` accept the two patch keys; a time or pin change recomputes `peak_applied`; then each active booking takes `least(locked, seat_price(active))` (03 §3.8) |
+| Weekly renewal | the same trigger (no request: locked = today's price). If it is higher than the last locked price of that passenger on that series: `free_cancel_until = departure_at` and `booking.renewed_price_up` (needs the catalogue entry above first) |
+| Publish | `publish_trip` stores the mode and cap and `peak_applied = private.peak_applies(...)` |
+| Edit | a time or pin change recomputes `peak_applied`. **Only when a price input changed** (base distance, `peak_applied`, mode, cap, car) each active booking takes `least(locked, seat_price(1, p_booking_id))`. Never the price for today's roster: that would write the roster's drop into the lock, and golden L4 (A's final 380 after B leaves) would fail |
 | `price_changed` | `create_ride_request` accepts `p_expected_price_minor` (it refuses it today) and answers `price_seen_minor` |
-| Settlement | a **deferred** constraint trigger on `trips` when the status becomes `arrived` (so every seat of the same transaction is final): set `final_paid_seats` once, the count of `completed` and `no_show` seats, then `price_final = least(locked, seat_price(final_paid_seats, p_booking_id))` on those seats |
+| Settlement | a plain `after update of status` trigger on `trips` when the status becomes `arrived` (below) |
+| Settlement after a dispute | a plain `after update of status` trigger on `bookings` leaving `disputed` (below) |
 | Late cancel fee | `private.late_cancel_fee(p_booking_id)` (03 §2), tested with L1; nothing stores or shows it before X6, since no money moves |
+
+**Settlement.** Both trigger functions are `security definer`, `set search_path = ''`, revoked from `public`, `anon`,
+`authenticated` and `service_role`.
+
+- **At arrival.** `private.arrive_trip` is the one writer of `arrived`, and it runs only when no seat is `confirmed` or
+  `boarded`, so the roster is already final. The trigger sets `final_paid_seats` once (the count of `completed` and
+  `no_show` seats), then `price_final = least(locked, seat_price(greatest(final_paid_seats, 1), p_booking_id))` on
+  those seats. It is not deferred: a deferred one would run at commit, outside `job_auto_close`'s per-trip
+  `begin ... exception` block, and one failing trip would undo the whole run. Test: a trip whose settlement raises
+  stays `in_progress`, and the other trips of the same run arrive and settle.
+- **After a dispute.** A seat `disputed` at arrival is not in the roster. When it leaves `disputed` on a trip that is
+  no longer running (`arrived`, `completed`, or `cancelled` after an interruption): to `completed` or `no_show`, the
+  same formula with the **frozen** roster; to `driver_no_show` or `cancelled_by_system`, `price_final` is null. The
+  roster and the other seats do not move. On a trip that has not arrived yet, nothing: arrival will count the seat.
+- **Zero roster** (every seat was disputed at arrival, or the trip never arrived, so `final_paid_seats` is null): the
+  seat is priced as the only rider, `greatest(coalesce(final_paid_seats, 0), 1)`.
+- **Tests:** for a `passenger_no_show` and for a conflicting claim, resolved to `completed` and to `no_show`, each with
+  other riders and with a zero roster; resolved to `driver_no_show` and `cancelled_by_system` (null); resolved before
+  arrival (settled once, at arrival).
+- **Flag off at settlement:** `seat_price` answers 0, so every seat not yet settled settles at 0 for good; turning
+  `features.pricing` on again does not restore it. Settled seats keep their amount.
 
 - A lowered price is checked at publish and edit: `100 <= cap <= seat_price(1)`, a multiple of the rounding step, else
   `invalid_input` (04 §7.9). Below US$1.00 only `free` is offered.
@@ -131,14 +194,29 @@ and the fee.
 
 Two member calls instead of re-creating `search_trips`, `get_trip` and `list_my_trips`:
 
-- `get_trip_prices(p_trip_ids uuid[])`, at most 50, rate limited. One row per trip the caller may see: `trip_id`,
+- `get_trip_prices(p_trip_ids uuid[])`, at most 50. One row per trip the caller may see: `trip_id`,
   `state` (`priced` | `free` | `unavailable`), `per_seat_minor`, `per_seat_lbp` (server computed, down to 1,000),
-  and `my_locked_minor` when the caller holds a seat or a request. May see: the driver, a linked passenger or invitee,
-  or, for a scheduled trip still to leave, any active member with no block between the two. Other ids are left out.
+  `my_locked_minor` when the caller holds a seat or a request (a request: the price seen), and `my_final_minor` once
+  the caller's seat is settled. May see: the driver; anyone else (a passenger, requester, invitee, or a member looking
+  at a scheduled trip still to leave) only as an active member with **no block** between them and the driver. Other
+  ids are left out.
 - `get_trip_price_breakdown(p_trip_id)`, same rule: `seat_price`'s breakdown plus the car's model, year and source,
-  and the fuel row's source and date. Never the ceiling.
+  and the fuel row's source and date. Never the ceiling. A caller holding a seat gets the breakdown from **the
+  booking's rows** (`p_booking_id`), so the M57 receipt agrees with the amount locked and settled.
 - `preview_seat_share(p_route_quote_id, p_vehicle_id, p_departure_at)` for M19 before publishing: the caller's own
   publish quote and own car; amount and breakdown for 1 passenger. The client sends no price and no consumption.
+
+**The roster `n` both reads price for**, by who asks:
+
+| Caller | `n` |
+| --- | --- |
+| the driver | active seats, at least 1 |
+| a passenger with an active seat | active seats |
+| a requester, invitee or any other member | active seats + 1 |
+| anyone, once the trip is `arrived` or `completed` | `greatest(final_paid_seats, 1)` |
+
+**Rate limits** (per member, `private.rl_hit`, 08 §14's pattern, numbers as settings): `get_trip_prices` 120 per
+10 min; the breakdown and the preview 60 per 10 min each; `admin_preview_seat_share` 60 per 10 min.
 
 With the flag off each answers nothing and the app draws no price element (05 M19 "Accept").
 
@@ -159,9 +237,15 @@ price (07 §8.3), and the banned-words check covers the new keys.
 
 ### 4.3 Car review (C13)
 
-- Columns `vehicles.review_status`, `review_reasons`, `reviewed_by`, `reviewed_at` (02 §6.11.2). A trigger on
-  `vehicles` sets `pending` with `category_fallback` when a fallback model is chosen (S0-139: the only reason), so
-  `upsert_vehicle` is not re-created.
+- Columns `vehicles.review_status` (default `not_required`), `review_reasons`, `reviewed_by`, `reviewed_at`
+  (02 §6.11.2). A `before insert or update of vehicle_model_id` trigger on `vehicles` (so `upsert_vehicle` is not
+  re-created): a category default model (`is_category_default`; S0-139: the only reason) sets `pending` with
+  `category_fallback`; a change to any other model resets to `not_required`, clears the reasons, reviewer and date.
+  It does nothing when the same write sets `reviewed_at`: that is the admin's own decision, whose "lower the category"
+  also writes a category default model.
+- The migration backfills: every live car already on a category default becomes `pending` with `category_fallback`
+  (cars saved between X1 and this migration). Test: backfill, the trigger on both changes, and a downgrade that stays
+  `downgraded`.
 - `admin_list_vehicle_reviews()`, `admin_decide_vehicle_review(p_vehicle_id, p_decision, p_category, p_reason)`,
   moderator or admin (06 §9.13); audit `vehicle_review.decide`; the driver gets `vehicle.review_decided`.
 - The page: the list (driver, category chosen, year) and the Decide panel. No plate: the decision does not need it.
@@ -174,8 +258,12 @@ price (07 §8.3), and the banned-words check covers the new keys.
    yet".
 2. **Figures that use the price and the car** (after B70 and B57), one new migration from the newest text of the
    records function: `k` from `trips.peak_applied`; `l_cf` from the passenger's own car (EV: no CO₂ claim), else
-   8.0; the detour from the driver's car; `money_saved_minor` from the booking's `fuel_price_id` and `fx_rate_id`;
-   `method_version` 2. Old records are never recomputed. The "How is this calculated?" lines change with it, and the
+   8.0; the detour from the driver's car; `money_saved_minor` from the fuel row (an electric car: the electricity row)
+   and exchange rate **in force at arrival**, whatever the seat cost, so a free ride saves money too (the booking of a
+   free seat names no row); `method_version` `v2`. Old records are never recomputed. A `v1` record has no money and
+   counts as unpriced: it stays in rides, km and CO₂, and "Money saved" reads "Not available yet" for any total that
+   holds one (the rule as built: shown only when every ride is priced), so the semester pricing starts in shows no
+   money if it already has rides. The "How is this calculated?" lines change with it, and the
    footer becomes "Estimated from each ride's distance and car." (S0-130).
 3. **C14, Impact block** (below).
 
@@ -189,6 +277,11 @@ Impact USJ · this semester (since 1 Sep 2026) · published up to 27 Dec
 [ Rides 42 ] [ Km shared 610 ] [ CO₂ avoided 96 kg, estimate ] [ Money saved US$38 ]
 How it's calculated  ▸  method version, factors, sources
 ```
+
+The block above is a sketch, not an artboard. States: loading (skeleton tiles), error (message and Retry), nothing
+published yet (each tile "Not available yet"), and published. Accessibility: a heading for the block; each tile read
+as one group, label then value, "estimate" in words; the disclosure is a button that says open or closed; keyboard
+order follows the reading order; checked by the page's axe run.
 
 `admin_stats` (admin, 06 §10) returns, for X3, exactly `private.impact_community(now())` and the closed day, so the
 app's figure and the console's are equal by construction (06 §9.14's acceptance). Money with any unpriced ride, and
@@ -251,6 +344,15 @@ Playwright and axe; core suite; UG, TD and SD sections; clip; remaining-work not
 | Q2 | C14's Impact block: the published semester totals only, or periods and campuses with a new small-group design? | semester only for the competition |
 | Q3 | Who reads IPT's real page, and may the demo show an admin-entered table if nobody can? | a PC session reads it; else the admin entry, and M57's line changes in the script |
 | Q4 | Legal texts: does the privacy notice mention Impact USJ and the cost share, and does USJ's legal service confirm the ceiling (02 DQ-1)? | add one notice line each; ask USJ, keep "indicative" wording meanwhile |
+| Q5 | Cut any of these three from v1? (a) `admin_approve_fuel_price` / `admin_reject_fuel_price`; (b) C12's "Download snapshot" (a storage policy); (c) `vehicles.declared_l_per_100km` (no screen may take a typed consumption). All three stay in scope until answered. | keep (a): a held table needs a decision, and a manual entry would be the only other way. Cut (b) and (c): the snapshot stays as evidence in the bucket, and (c) has no screen |
 
 No new kind of personal data: every column above is in design 02, or is the steps table the student already accepted.
 No money moves and no paid service is added.
+
+## 9. Where this file amends the designs
+
+Dated lines added with this file: 02 §6.11.2 and §6.11.3 (the unique key, held rows), 03 §3.8 (the edit's price rule,
+settlement, the invite and accept answers), 04 §7.4, §7.7.1 and §8.1, 06 §9.12 and §9.14.
+
+Owed in design 08, a rule file (its own critical pull request): PR-3 and AC-21 (§2.1's wording) and §14's rows for the
+rate limits of §4.1.

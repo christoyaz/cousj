@@ -1532,10 +1532,14 @@ create policy vehicles_select on public.vehicles for select to authenticated usi
 ```
 - **Grants:** `select (id, owner_id, vehicle_model_id, model_year, colour, plate_hint, seats_max, review_status, is_default, archived_at, created_at, updated_at)`; the owner reads `plate` and `declared_l_per_100km` through `list_my_vehicles()`.
 - **Retention:** archived vehicles deleted 12 months after `archived_at` (trips keep `vehicle_id = null`). **Inventory:** recognition at pickup, consumption for pricing · **M** (model, colour, plate hint) + **P** (full plate) · the owner; ride context; the plate to the car only · membership.
+
+*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* `declared_l_per_100km` stays nullable and unwritten until the student answers that file's §8 Q5.
 - *Amended Tue 15 Dec 2026 (B56, the X1 design pass, `docs/design/review-log.md` X1-1 to X1-7):* the plate is stored normalised (`^[A-Z][0-9]{1,6}$`, the RPC strips spaces) and masked as "•• " and the last two digits; before confirmation others see model and colour only; the client grant narrows to `id, owner_id, vehicle_model_id, model_year, colour`, and the policy hides archived cars from non-owners; at most three active cars (`limit_reached`); `seats_max` counts passenger seats and keeps its default (no seat field on M47); a category fallback points at that category's default `vehicle_models` row. `search_trips` returns `has_photo` for the driver and no car (X1-11).
 
 #### 6.11.3 `fuel_prices` (public, X3, status-only updates)
 **Purpose:** the official 95/98/diesel price per 20 L, read from IPT, cross-checked, approved by an admin (research 11 §1.6; section 04 §7.7.1).
+
+*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* a passing table is approved automatically (S0-139); one past the jump bound is stored `pending`; `(grade, effective_on, source)` stays unique except for `source = 'admin'`, which may be revised.
 
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|

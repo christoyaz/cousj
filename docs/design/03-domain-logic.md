@@ -580,6 +580,8 @@ Every accepted edit:
 6. price changes: `price_locked_minor = min(price_locked_minor, new price)` on every active booking (a hold is never raised; X6 returns the difference at settlement);
 7. reminders follow automatically, because the reminder scan reads the current times (§3.20).
 
+*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* item 6's "new price" is `seat_price(trip, 1)` from the booking's rows, applied only when a price input changed. A seat leaving `disputed` for `completed` or `no_show` after the trip stopped running settles on the frozen roster. `create_invite` and `accept_ride_request` keep answering null amounts; the app reads them with `get_trip_prices`.
+
 ### 3.9 Arrival and release
 
 **Trip-day timeline.** Every trip-day fact is an append-only `arrival_events` row per booking: `at_pickup`, `boarded`, `absent_marked`, `driver_no_show_reported`, `arrived` (driver tap or geofence), `passenger_confirmed`, `auto_closed`, `interrupted`, `contest_opened`, `admin_resolved`. Columns: `source` (`driver_tap`, `geofence`, `passenger_tap`, `cron`, `admin`), `actor_id`, `client_event_id`, `client_ts`, `received_at`, `effective_ts`, `flags text[]`, `evidence jsonb` (the research 12 §5.3 whitelist CHECK: distance and accuracy buckets, dwell in 10 s steps, `mocked_seen`, `teleport_seen`, `live_share`, `app_version`; **no coordinate can be stored**). The console's dispute view reads this timeline.
