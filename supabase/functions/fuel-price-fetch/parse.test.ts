@@ -34,10 +34,10 @@ Deno.test('reads the same table in the harmless variants of its HTML', () => {
       heading: `<h1>Weekly Fuel Prices</h1>${HEADING}`,
     }),
     'another table before the heading': syntheticPage({
-      heading: `${table([['Gas', '1,000,000']])}${HEADING}`,
+      heading: `${table([['Gas', 'cylinders']])}${HEADING}`,
     }),
     'another table after it': syntheticPage({
-      table: `${table()}${table([['Gas', '1,000,000']])}`,
+      table: `${table()}${table([['Gas', '12,000']])}`,
     }),
     'hidden things that are closed before the heading, or come after the table': syntheticPage({
       heading: `<div hidden><div>menu</div></div><div style="display: none">x</div><del>old</del>${HEADING}`,
@@ -446,4 +446,122 @@ Deno.test('a deep page with end tags that match nothing is read in one pass', ()
     parseFuelPage(page);
     assert.ok(performance.now() - started < 3000, open);
   }
+});
+
+// The third review: nothing in a cell is dropped, and the rest of the page is judged by the shape of its figures.
+Deno.test('a cell outside a row gives no table', () => {
+  const head = '<thead><tr><th>Type</th><th>Price</th></tr></thead>';
+  const headed = (text: string) => syntheticPage({ table: table().replace(head, text) });
+  refused({
+    'before the first row': syntheticPage({
+      table: table().replace('<thead><tr>', '<thead><th>CANCELLED</th><tr>'),
+    }),
+    'directly in the table': headed(`<td>Old prices</td>${head}`),
+    'a header without a row': headed('<thead><th>Type</th><th>OLD price</th></thead>'),
+    'after the end of a row': headed(head.replace('</tr>', '</tr><td>Old</td>')),
+    'after a section that ends its row': headed('<thead><tr></thead><th>Old</th>'),
+    'an empty cell outside a row': headed(`<td></td>${head}`),
+  });
+});
+
+Deno.test('a figure of the size of a price elsewhere on the page gives no table', () => {
+  const after = (text: string) => syntheticPage({ table: `${table()}${text}` });
+  const before = (text: string) => syntheticPage({ heading: `${text}${HEADING}` });
+  const pages: Record<string, string> = {
+    'a table of other names': after(table([['Super 95', '2,945,000']])),
+    'a price before its name': after('<p>2,945,000 L.L. for UNL 95</p>'),
+    'a textarea': before('<textarea>2,945,000</textarea>'),
+    'an xmp': before('<xmp>2,945,000</xmp>'),
+  };
+  for (const figure of [
+    '2,945,000',
+    '2.945.000',
+    '2 945 000',
+    '2\u00a0945\u00a0000',
+    '2\u202f945\u202f000',
+    '2, 945, 000',
+    '2945000',
+    '12945000',
+    '2&nbsp;945&nbsp;000',
+    '2&nbsp945&nbsp000',
+    '2&#44;945&#x2c;000',
+    '2&#44 945&#44 000',
+    '2&comma;945&comma;000',
+    '&#50;945000',
+    '2,9<!---->45,000',
+    '<span>2</span>,945,000',
+    '2,9&#173;45,000',
+    '2,9\u200b45,000',
+  ]) {
+    pages[`after ${figure}`] = after(`<p>Now ${figure}</p>`);
+    pages[`before ${figure}`] = before(`<p>Now ${figure}</p>`);
+  }
+  for (const entity of ['&unknown;', '&sbquo;', '&#130;', '&#99999999;']) {
+    pages[`an entity not decoded ${entity}`] = after(`<p>2${entity}945</p>`);
+  }
+  refused(pages);
+});
+
+Deno.test('smaller figures, dates and common entities elsewhere are let be', () => {
+  const page = syntheticPage({
+    table: `${table()}<p>&copy; 2026 &amp; R&D&nbsp;&ndash; 945,000 km, 25.09.2026, 1&#44;000</p>`,
+  });
+  assert.deepEqual(parseFuelPage(page), EXPECTED);
+});
+
+Deno.test('a fuel price title with a figure nearby anywhere else gives no table', () => {
+  const before = (text: string) => syntheticPage({ heading: `<p>${text}</p>${HEADING}` });
+  refused({
+    'a month named': before('<b>Weekly Fuel Prices - October 2, 2026</b>'),
+    'one price': before('Weekly fuel price as of 2 October'),
+    'parted by tags': before('Weekly <b>Fuel</b> Prices: <i>new</i> from 02/10'),
+    'spelled with entities': before('Weekly&#32;Fuel&#32;Prices 02/10/2026'),
+  });
+});
+
+Deno.test('a shadow root gives no table', () => {
+  const pages: Record<string, string> = {};
+  for (const name of ['shadowrootmode', 'SHADOWROOTMODE', 'shadowroot']) {
+    pages[name] = syntheticPage({
+      heading: `<div><template ${name}="open"><p>new</p></template>${HEADING}`,
+      table: `${table()}</div>`,
+    });
+  }
+  refused(pages);
+});
+
+Deno.test('a colour or ground attribute on, around or in what is read gives no table', () => {
+  const pages: Record<string, string> = {};
+  for (const mark of ['bgcolor=black', 'text=white', 'background=x.png']) {
+    pages[`table ${mark}`] = syntheticPage().replace('<table', `<table ${mark}`);
+    pages[`cell ${mark}`] = syntheticPage().replace('<td>', `<td ${mark}>`);
+    pages[`row ${mark}`] = syntheticPage().replace('<tr', `<tr ${mark}`);
+    pages[`heading ${mark}`] = syntheticPage().replace('<h5 class', `<h5 ${mark} class`);
+    pages[`in the heading ${mark}`] = syntheticPage({
+      heading: HEADING.replace('<span>', `<span ${mark}>`),
+    });
+    pages[`around ${mark}`] = wrap(`<div ${mark}>`, '</div>');
+    pages[`body ${mark}`] = syntheticPage().replace('<body>', `<body ${mark}>`);
+    pages[`a late body ${mark}`] = `${syntheticPage()}<body ${mark}>`;
+  }
+  refused(pages);
+});
+
+Deno.test('a self-closed tag in svg or math closes itself', () => {
+  const before = (text: string) => syntheticPage({ heading: `${text}${HEADING}` });
+  for (const text of [
+    '<nav><a href=#><svg viewBox="0 0 1 1"><path d="M0"/></svg></a></nav>',
+    '<svg><g><path d=M0 /><circle r="1"/></g></svg><svg/>',
+    '<math><mspace/></math>',
+    '<svg><style/></svg>',
+  ]) {
+    assert.deepEqual(parseFuelPage(before(text)), EXPECTED, text);
+  }
+  refused({
+    'a slash that ends a value': before('<svg><g data-x=a/></svg>'),
+    'HTML that leaves the svg': before('<svg><div hidden/></svg>'),
+    'an end tag that leaves the svg': before('<svg></p><g/></svg>'),
+    'HTML inside the svg': before('<svg><foreignObject><i/></foreignObject></svg>'),
+    'a self-closed hidden div outside': before('<div hidden/>'),
+  });
 });
