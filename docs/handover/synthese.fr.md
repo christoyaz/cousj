@@ -35,7 +35,7 @@ La proposition : la STI ne reprend pas les comptes de l'étudiant. Elle crée le
 
 ## Ce qui n'est pas encore construit
 
-Parmi les principaux points : les procédures écrites de rotation des clés, d'incident et de mise à jour ; l'automatisation des versions ; l'analyse des images de conteneurs ; l'outil de restauration de la sauvegarde prise avant un déploiement ; la suppression de compte. Il n'existe aucun serveur de production, et la connexion avec le vrai annuaire de l'USJ n'a jamais été essayée.
+Parmi les principaux points : les procédures écrites de rotation des clés, d'incident et de mise à jour ; l'automatisation des versions ; l'analyse des images de conteneurs ; l'outil de restauration de la sauvegarde prise avant un déploiement ; pour la suppression de compte (la partie serveur existe), les pages de l'application et du web, la procédure pour le personnel et la réexécution après une restauration. Il n'existe aucun serveur de production, et la connexion avec le vrai annuaire de l'USJ n'a jamais été essayée.
 
 ## Décisions attendues de la STI et du service juridique
 
