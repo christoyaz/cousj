@@ -6,8 +6,8 @@
 // campus unchanged (the RPC writes both; a null clears one), so it waits for a change; while it runs it is busy;
 // a refusal is a snackbar with its line and the page stays; success goes back, M15 already holding the saved
 // profile (useSaveMyProfile hands it over, 05 §7.3). A faculty the member holds that the list no longer shows
-// (it closed; 02 §6.1.1 lets them keep it) is listed so it stays checked. The Home row and the campus choice
-// are not drawn (decisions log, B26).
+// (it closed; 02 §6.1.1 lets them keep it) is listed so it stays checked. The Home row sets and
+// removes the home point (02 S0-124b); the campus choice is not drawn (decisions log, B26).
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
