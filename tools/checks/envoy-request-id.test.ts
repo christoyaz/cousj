@@ -18,7 +18,9 @@ const template = readFileSync(
 const entrypoint = join(repoRoot, 'infra/envoy/entrypoint.sh');
 const sedScript = join(repoRoot, 'infra/envoy/request-id.sed');
 const temp = mkdtempSync(join(tmpdir(), 'envoy-rid-'));
-afterAll(() => rmSync(temp, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(temp, { recursive: true, force: true });
+});
 
 function run(dir: string, upstream: string) {
   const work = join(dir, 'work');
@@ -100,7 +102,7 @@ describe('the staging overlay', () => {
   const block = compose.slice(compose.indexOf('\n  api-gw:'), compose.indexOf('\n  auth:'));
 
   it('starts api-gw through the wrapper and mounts its two files read-only', () => {
-    expect(block).toContain('entrypoint: ["/bin/sh", "/cousj-envoy/entrypoint.sh"]');
+    expect(block).toContain("entrypoint: ['/bin/sh', '/cousj-envoy/entrypoint.sh']");
     expect(block).toContain('../envoy/entrypoint.sh:/cousj-envoy/entrypoint.sh:ro');
     expect(block).toContain('../envoy/request-id.sed:/cousj-envoy/request-id.sed:ro');
   });

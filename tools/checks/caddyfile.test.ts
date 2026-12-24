@@ -258,7 +258,14 @@ describe('the api site (01 §7.2)', () => {
     for (const proxy of proxies) expect(proxy).toContain('header_down -X-Request-Id');
     // On every answer of the site (the limiter's 429 and the 404 too), whatever the upstream wrote; a browser
     // (the console) may read it.
-    expect(api).toMatch(/\n\theader \{[^}]*X-Request-Id \{http\.request\.uuid\}[^}]*\}/);
+    // The block's exact body: a delete or a `defer` added to it would lose the id on the limiter's 429 and a 502.
+    expect(api).toContain(
+      '\n\theader {\n\t\tX-Request-Id {http.request.uuid}\n\t\t+Access-Control-Expose-Headers "X-Request-Id"\n\t}\n',
+    );
+    // log_append at the site, so every route is logged with its id; no later rule undoes a header.
+    expect(api).not.toMatch(
+      /header_up -X-Request-Id|header_up \?X-Request-Id|header \+X-Request-Id/,
+    );
     expect(api).toContain('+Access-Control-Expose-Headers "X-Request-Id"');
     expect(api).toContain('log_append request_id {http.request.uuid}');
   });
