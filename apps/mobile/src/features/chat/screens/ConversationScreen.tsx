@@ -29,6 +29,7 @@ import { AppButton, AppText, ChatComposer, QuickReplies, StatusStrip } from '../
 import { ChatHeader, type ChatTrip } from '../components/ChatHeader';
 import { MessageThread, type ChatMessage } from '../components/MessageThread';
 import { quickReplyKey, quickReplySet, type QuickReplyCode, type RideSide } from '../quick-replies';
+import { OfflineNotice } from '../../connection';
 
 /** A scroll this close to the top reads the older page; this close to the bottom follows new messages. */
 const EDGE = 120;
@@ -136,6 +137,7 @@ export function ConversationScreen({
           />
         </View>
       )}
+      <OfflineNotice />
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
