@@ -2250,8 +2250,8 @@ describe('the nightly runs the pull request suite on main (branches need not be 
   });
 
   // B21: the Android flows each night (design 09 §5.3, §5.6). Off until the student sets the variable
-  // ANDROID_NIGHTLY, once a run by hand has passed: a red scheduled run on main stops the line.
-  it('runs the Android flows only when the variable is on and the gate says main moved', () => {
+  // ANDROID_NIGHTLY, once runs by hand have passed on API 34 and 36: a red scheduled run on main stops the line.
+  it('runs the Android flows only when the variable is on and the gate says to run', () => {
     const android = nightly.jobs['android-e2e'];
     expect(android?.uses).toBe('./.github/workflows/android-e2e.yml');
     expect(android?.needs).toBe('gate');

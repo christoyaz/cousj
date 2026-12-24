@@ -7,7 +7,7 @@ The nightly run can also run the Android flows (B21).
 ### Added
 
 - B21: the nightly runs the Android flows on an emulator whenever it runs the pull request suite, once the repository
-  variable `ANDROID_NIGHTLY` is `on`. After a red Android run the next night runs again, on the other API level.
+  variable `ANDROID_NIGHTLY` is `on`. After a red Android run the next night runs again, at that night's API level.
 
 ## AI-USAGE
 
