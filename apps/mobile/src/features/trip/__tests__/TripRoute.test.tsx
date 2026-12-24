@@ -9,6 +9,8 @@
 // trip is read again; the page reads the trip again when it comes back into view (after M30).
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { AppState } from 'react-native';
+import { signalNotification } from '../../../lib/notification-signal';
 import { renderWithI18n } from '../../../test/render';
 import { TripRoute } from '../screens/TripRoute';
 
@@ -20,7 +22,7 @@ let mockRespond: (call: Call) => Promise<Answer>;
 const mockPush = jest.fn<undefined, [unknown]>();
 let mockParams: Record<string, string> = {};
 const mockPassenger = jest.fn<null, [Record<string, unknown>]>(() => null);
-let mockFocus: (() => void) | undefined;
+let mockFocus: (() => void | (() => void)) | undefined;
 let mockKeys = 0;
 
 // The library's modal draws its children in place and, once dismissed, says so as the library does at the end
@@ -76,7 +78,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => mockParams,
   // The page reads the trip again when it comes back into view: the tests focus it by hand.
-  useFocusEffect: (effect: () => void) => {
+  useFocusEffect: (effect: () => void | (() => void)) => {
     mockFocus = effect;
   },
 }));
@@ -172,6 +174,8 @@ const noAnswer: Answer = {
 const lastPassenger = () => mockPassenger.mock.lastCall?.[0];
 
 beforeEach(() => {
+  // jest's AppState has no subscription to hand back.
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
   mockCalls.length = 0;
   mockRespond = () => Promise.resolve(ok(driverPage));
   mockPush.mockClear();
@@ -524,6 +528,125 @@ describe('TripRoute (M26 wired)', () => {
     await waitFor(() => expect(mockCalls).toHaveLength(2));
   });
 
+  describe("a requester's page while it stays open (05 §8: no trip topic, so the member's own)", () => {
+    it('reads again on a new notification: an accepted request shows the booked page', async () => {
+      mockRespond = () => Promise.resolve(ok(requesterPage));
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() =>
+        expect(lastPassenger()).toMatchObject({ page: { relation: 'requester' } }),
+      );
+      await act(() => {
+        mockFocus?.();
+      });
+      mockRespond = () => Promise.resolve(ok(passengerPage));
+      await act(() => signalNotification());
+      await waitFor(() =>
+        expect(lastPassenger()).toMatchObject({ page: { relation: 'passenger' } }),
+      );
+      expect(mockCalls).toHaveLength(2);
+    });
+
+    it('reads again when the app comes back to the front', async () => {
+      const listeners = new Set<(state: string) => void>();
+      jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+        _type: string,
+        listener: (state: string) => void,
+      ) => {
+        listeners.add(listener);
+        return { remove: () => listeners.delete(listener) };
+      }) as never);
+      mockRespond = () => Promise.resolve(ok(requesterPage));
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() =>
+        expect(lastPassenger()).toMatchObject({ page: { relation: 'requester' } }),
+      );
+      await act(() => {
+        mockFocus?.();
+      });
+      await act(() => listeners.forEach((listener) => listener('background')));
+      expect(mockCalls).toHaveLength(1);
+      await act(() => listeners.forEach((listener) => listener('active')));
+      await waitFor(() => expect(mockCalls).toHaveLength(2));
+    });
+
+    it("a driver's page does too: a new request reaches the user: topic alone, the trip topic says nothing of it", async () => {
+      await renderWithI18n(<TripRoute />);
+      await screen.findByRole('button', { name: 'Edit trip' });
+      await act(() => mockFocus?.());
+      await act(() => signalNotification());
+      await waitFor(() => expect(mockCalls).toHaveLength(2));
+    });
+
+    /** A get_trip whose answer the test gives. */
+    function held() {
+      let answer: (value: Answer) => void = () => undefined;
+      mockRespond = () => new Promise<Answer>((resolve) => (answer = resolve));
+      return (value: Answer) => act(() => answer(value));
+    }
+    const inView = () =>
+      act(() => {
+        mockFocus?.();
+      });
+
+    it('reads again for a notification that came while the first read was out', async () => {
+      const answer = held();
+      await renderWithI18n(<TripRoute />);
+      await inView();
+      await act(() => signalNotification());
+      expect(mockCalls).toHaveLength(1);
+      await answer(ok(requesterPage));
+      await waitFor(() => expect(mockCalls).toHaveLength(2));
+    });
+
+    it('reads again for a notification that came during the read after a send', async () => {
+      mockRespond = () => Promise.resolve(raised('not_found', 404, { field: 'trip_id' }));
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() => expect(mockPassenger).toHaveBeenCalled());
+      await inView();
+      const answer = held();
+      await act(() => (lastPassenger()?.['onChanged'] as () => void)());
+      await act(() => signalNotification());
+      expect(mockCalls).toHaveLength(2);
+      await answer(ok(requesterPage));
+      await waitFor(() => expect(mockCalls).toHaveLength(3));
+    });
+
+    it('reads again when the read after a send got no answer and the page still shows it pending', async () => {
+      mockRespond = () => Promise.resolve(raised('not_found', 404, { field: 'trip_id' }));
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() => expect(mockPassenger).toHaveBeenCalled());
+      await inView();
+      mockRespond = () => Promise.resolve(noAnswer);
+      await act(() => (lastPassenger()?.['onChanged'] as () => void)());
+      await waitFor(() => expect(lastPassenger()?.['unreadWrite']).toBe(true));
+      mockRespond = () => Promise.resolve(ok(passengerPage));
+      await act(() => signalNotification());
+      await waitFor(() =>
+        expect(lastPassenger()).toMatchObject({ page: { relation: 'passenger' } }),
+      );
+    });
+
+    it('reads nothing while another screen covers the page', async () => {
+      mockRespond = () => Promise.resolve(ok(requesterPage));
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() =>
+        expect(lastPassenger()).toMatchObject({ page: { relation: 'requester' } }),
+      );
+      let leave: void | (() => void);
+      await act(() => {
+        leave = mockFocus?.();
+      });
+      await act(() => {
+        leave?.();
+      });
+      await act(() => signalNotification());
+      expect(mockCalls).toHaveLength(1);
+      // Back in view it reads again.
+      await inView();
+      await waitFor(() => expect(mockCalls.length).toBeGreaterThan(1));
+    });
+  });
+
   it('makes no call for an id that is not a UUID, and shows no page', async () => {
     mockParams = { tripId: 'not-a-trip' };
     await renderWithI18n(<TripRoute />);
@@ -699,6 +822,32 @@ describe('TripRoute (M26 wired)', () => {
       expect(screen.queryByRole('header', { name: 'Cancel your trip?' })).toBeNull();
     });
 
+    it('reads the trip again when the cancel is refused with invalid_state (05 §4.4)', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        get_cancel_terms: () =>
+          ok({
+            ...lateTerms,
+            reason: 'window',
+            free: true,
+            counts_as_late: false,
+            reason_required: false,
+          }),
+        cancel_trip: () => raised('invalid_state', 409, { state: 'in_progress' }),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Cancel trip' }));
+      await fireEvent.press(await screen.findByRole('button', { name: /^Cancel trip: / }));
+      await waitFor(() =>
+        expect(mockCalls.map((c) => c.name)).toEqual([
+          'get_trip',
+          'get_cancel_terms',
+          'cancel_trip',
+          'get_trip',
+        ]),
+      );
+    });
+
     it('shows a refused cancel in the sheet, and reads the terms again when they changed', async () => {
       mockRespond = byName({
         get_trip: () => ok(driverPage),
@@ -814,10 +963,38 @@ describe('TripRoute when a later read gets no answer', () => {
     expect(screen.queryByText('Your change is saved.')).toBeNull();
   });
 
+  it('a driver cancel refused as out of date, then no answer, claims nothing was saved', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(ok(call.name === 'get_trip' ? driverPage : cancelTerms));
+    await renderWithI18n(<TripRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel trip' }));
+    const confirm = await screen.findByRole('button', { name: /^Cancel trip: / });
+    mockRespond = (call) =>
+      Promise.resolve(
+        call.name === 'cancel_trip'
+          ? raised('invalid_state', 409, { state: 'in_progress' })
+          : noAnswer,
+      );
+    await fireEvent.press(confirm);
+    expect(await screen.findByText("Couldn't refresh.")).toBeOnTheScreen();
+    expect(screen.queryByText('Your change is saved.')).toBeNull();
+  });
+
   // A prospect's get_trip is not_found: the page shown is the find session's.
   const unknown = raised('not_found', 404, { field: 'trip_id' });
   const noticeText = () =>
     (lastPassenger()?.['notice'] as { props: { text: string } } | undefined)?.props.text;
+
+  it('a refusal that reads the trip again, then no answer, claims nothing was saved', async () => {
+    mockRespond = () => Promise.resolve(ok(requesterPage));
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(mockPassenger).toHaveBeenCalled());
+    mockRespond = () => Promise.resolve(noAnswer);
+    // Withdraw answered invalid_state (PassengerTrip's own test): the page asks for a read only.
+    await act(() => (lastPassenger()?.['onClosed'] as () => void)());
+    await waitFor(() => expect(noticeText()).toBe("Couldn't refresh."));
+    expect(lastPassenger()?.['unreadWrite']).toBe(false);
+  });
 
   it("keeps a prospect's page, and says a request that worked is saved", async () => {
     mockRespond = () => Promise.resolve(unknown);
@@ -846,5 +1023,60 @@ describe('TripRoute when a later read gets no answer', () => {
     await readAgain();
     await waitFor(() => expect(noticeText()).toBe("Couldn't refresh."));
     expect(screen.queryByTestId('trip.error')).toBeNull();
+  });
+});
+
+describe('TripRoute, the way to the trip day (05 M26 Actions, from T-60)', () => {
+  const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+  const leaving = (minutes: number, status = 'scheduled') => {
+    mockRespond = () =>
+      Promise.resolve(
+        ok({
+          ...driverPage,
+          status,
+          departure_at: inMinutes(minutes),
+          latest_arrival_at: inMinutes(minutes + 40),
+          planned_arrival_at: inMinutes(minutes + 22),
+        }),
+      );
+  };
+  const openDay = () => screen.queryByRole('button', { name: 'Open trip day' });
+
+  it.each(['scheduled', 'boarding', 'in_progress', 'arrived'])(
+    "opens M36 from the driver's page of a %s trip within the hour",
+    async (status) => {
+      leaving(30, status);
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Open trip day' }));
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/trip/[tripId]/day',
+        params: { tripId: TRIP },
+      });
+    },
+  );
+
+  it.each([
+    ['more than an hour ahead', 90, 'scheduled'],
+    ['cancelled', 30, 'cancelled'],
+    ['completed', -90, 'completed'],
+  ])('offers no trip day for a trip %s', async (_case, minutes, status) => {
+    leaving(minutes, status);
+    await renderWithI18n(<TripRoute />);
+    await screen.findByRole('header', { name: /To CST Mar Roukoz$/ });
+    expect(openDay()).toBeNull();
+  });
+
+  it('shows the action on a page left open as the hour begins', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      leaving(61);
+      await renderWithI18n(<TripRoute />);
+      await screen.findByRole('button', { name: 'Edit trip' });
+      expect(openDay()).toBeNull();
+      await act(() => jest.advanceTimersByTimeAsync(90_000));
+      expect(openDay()).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

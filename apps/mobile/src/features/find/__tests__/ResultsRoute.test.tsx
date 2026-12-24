@@ -117,6 +117,19 @@ describe('ResultsRoute (M23 wired)', () => {
     ).toBeOnTheScreen();
   });
 
+  it.each([
+    [true, true],
+    [undefined, false],
+  ])(
+    'says the detours are estimates only when the search answer does (%s)',
+    async (estimated, shown) => {
+      startSearch(SEARCH);
+      mockQuery = { status: 'ready', trips: [FIRST], estimated };
+      await renderWithI18n(<ResultsRoute />);
+      expect(screen.queryByText('Detour estimated') !== null).toBe(shown);
+    },
+  );
+
   it("shows the rows in the server's order, keeps them for the trip page, and opens the trip or its driver", async () => {
     startSearch(SEARCH);
     mockQuery = { status: 'ready', trips: [FIRST, SECOND] };
@@ -223,6 +236,31 @@ describe('ResultsRoute (M23 wired)', () => {
     expect(await screen.findByText('Request posted')).toBeOnTheScreen();
     expect(screen.queryByTestId('find.post.submit')).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("words the horizon refusal for a passenger, not with the driver's sentence", async () => {
+    startSearch(SEARCH);
+    mockQuery = {
+      status: 'error',
+      error: { code: 'horizon_exceeded', params: { rule: 'horizon', days: 7 } },
+      retrying: false,
+    };
+    await renderWithI18n(<ResultsRoute />);
+    expect(screen.getByText('Choose a time within the next 7 days.')).toBeOnTheScreen();
+    expect(screen.queryByText(/published/)).toBeNull();
+  });
+
+  it('words a horizon refusal of Post my request for a passenger too', async () => {
+    startSearch(SEARCH);
+    mockQuery = { status: 'ready', trips: [FIRST] };
+    mockPost.mockResolvedValue({
+      ok: false,
+      error: { code: 'horizon_exceeded', params: { rule: 'horizon', days: 7 } },
+    });
+    await renderWithI18n(<ResultsRoute />);
+    await fireEvent.press(screen.getByTestId('results.action-primary'));
+    await fireEvent.press(await screen.findByTestId('find.post.submit'));
+    expect(await screen.findByText('Choose a time within the next 7 days.')).toBeOnTheScreen();
   });
 
   it('keeps the sheet open and shows the refusal when the post fails', async () => {

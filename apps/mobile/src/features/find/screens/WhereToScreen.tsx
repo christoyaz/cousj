@@ -12,7 +12,7 @@ import { tokens } from '@cousj/design-tokens';
 import { useState, type Dispatch } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { formatDate } from '../../../lib/time';
+import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
@@ -27,6 +27,8 @@ import { canSearch, type FindForm, type FindFormAction } from '../form';
 
 /** 05 M22: the date is today or one of the 7 days after it. */
 export const FIND_HORIZON_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PICKER_LEAD_MS = 5 * 60 * 1000;
 
 export interface WhereToScreenProps {
   form: FindForm;
@@ -40,6 +42,9 @@ export interface WhereToScreenProps {
   onPressPlace: () => void;
   /** Runs the search with the form (→ M23). */
   onSearch: () => void;
+  /** The campus list is open over a chosen campus; held by the caller so its Back can close it. */
+  choosingCampus?: boolean;
+  onChoosingCampus?: (open: boolean) => void;
 }
 
 export function WhereToScreen({
@@ -50,10 +55,14 @@ export function WhereToScreen({
   now,
   onPressPlace,
   onSearch,
+  choosingCampus: held,
+  onChoosingCampus: onHeld,
 }: WhereToScreenProps) {
+  const [own, setOwn] = useState(false);
+  const choosingCampus = held ?? own;
+  const onChoosingCampus = onHeld ?? setOwn;
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const [choosingCampus, setChoosingCampus] = useState(false);
   const campus = campuses.find((row) => row.id === form.campusId);
 
   if (campus === undefined || choosingCampus) {
@@ -66,7 +75,7 @@ export function WhereToScreen({
             selectedId={campus?.id ?? null}
             onSelect={(campusId) => {
               dispatch({ type: 'campus', campusId });
-              setChoosingCampus(false);
+              onChoosingCampus(false);
             }}
             testID="find.campus"
           />
@@ -86,6 +95,19 @@ export function WhereToScreen({
           : formatDate(beirutInstant(day, '12:00')),
   }));
 
+  // search_trips takes a time from now to the horizon, 7 × 24 h ahead (03 §4.4), and refuses any other: said here,
+  // so the last day's later times and today's past ones are never sent.
+  const needed = form.time === null ? null : beirutInstant(form.day, form.time);
+  const latest = new Date(now.getTime() + FIND_HORIZON_DAYS * DAY_MS);
+  const timeError =
+    needed === null
+      ? undefined
+      : needed < now
+        ? t('find.trip.time.past')
+        : needed > latest
+          ? t('find.trip.time.latest', { time: formatTime(latest) })
+          : undefined;
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <ScrollView
@@ -98,7 +120,7 @@ export function WhereToScreen({
           place={form.place?.label ?? null}
           onChangeDirection={(direction) => dispatch({ type: 'direction', direction })}
           onPressPlace={onPressPlace}
-          onPressCampus={() => setChoosingCampus(true)}
+          onPressCampus={() => onChoosingCampus(true)}
           testID="find.route"
         />
         <DateChips
@@ -114,13 +136,23 @@ export function WhereToScreen({
               : t('trip.time.leaveCampusAt.label', { campus: campus.short_name })
           }
           value={form.time}
-          pickerStart={form.time === null ? now : beirutInstant(form.day, form.time)}
+          // With no time yet the picker starts a little ahead: the current minute is already past for today.
+          pickerStart={
+            form.time === null
+              ? new Date(now.getTime() + PICKER_LEAD_MS)
+              : beirutInstant(form.day, form.time)
+          }
           onChange={(time) => dispatch({ type: 'time', time })}
+          error={timeError}
           testID="find.time"
         />
       </ScrollView>
       <ActionBar
-        primary={{ label: t('find.trip.search'), onPress: onSearch, disabled: !canSearch(form) }}
+        primary={{
+          label: t('find.trip.search'),
+          onPress: onSearch,
+          disabled: !canSearch(form) || timeError !== undefined,
+        }}
         testID="find.action"
       />
     </View>

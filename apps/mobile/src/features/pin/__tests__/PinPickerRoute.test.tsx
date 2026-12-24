@@ -4,7 +4,7 @@ import type { Campus } from '@cousj/api-client';
 import type { Ref } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking } from 'react-native';
+import { AccessibilityInfo, Linking } from 'react-native';
 import { notePinConsent } from '../../../lib/pin-consent';
 import { takePinResult } from '../../../lib/pin-result';
 import { platformLocationPorts } from '../../../map/map-location-ports';
@@ -322,6 +322,18 @@ describe('the sheet while it checks and when it is refused', () => {
 });
 
 describe('Confirm', () => {
+  it('checks a home point as a pickup, the server knowing no home purpose (02 S0-124b)', async () => {
+    await open({ purpose: 'home', direction: 'to_campus', campus: CAMPUS.id });
+    await wait(400);
+    await settle();
+    expect(nth(mockCalls, 0)).toMatchObject({
+      body: { purpose: 'pickup', direction: 'to_campus' },
+    });
+    expect(
+      screen.getByText(/^Only you see your home point\..*rather than your front door/),
+    ).toBeOnTheScreen();
+  });
+
   it('hands the snapped point, its place and the drive back for the purpose, then goes back', async () => {
     await open({ purpose: 'pickup', direction: 'to_campus', campus: CAMPUS.id });
     await wait(400);
@@ -993,5 +1005,94 @@ describe('the consent while the picker is open', () => {
     expect(
       screen.getByText('No connection. Check your network and try again.', HIDDEN),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('M17, when the sheet opens at full (05 M17 States and Accept)', () => {
+  beforeEach(() => {
+    mockCampuses = { status: 'ready', campuses: [CAMPUS] };
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('with a screen reader on, so the lists are there without a drag', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    await open();
+    expect(await screen.findByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  it('when the map cannot load: "Map unavailable" and the lists', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    await open();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    });
+    expect(screen.getByText('Map unavailable')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  it('with no map, a row of the lists still sets the point that is checked and confirmed', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    mockPlaces = () =>
+      Promise.resolve({
+        data: [
+          {
+            id: '5a1c2f10-0000-4000-8000-000000000002',
+            name: 'Kaslik roundabout',
+            kind: 'landmark',
+            point: { lat: 33.9856, lng: 35.6211 },
+          },
+        ],
+        error: null,
+      });
+    await open();
+    await settle();
+    await settle();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Kaslik roundabout' }));
+    // No camera answers: nothing rests, and the check still runs for the row's point.
+    await wait(400);
+    expect(nth(mockCalls, mockCalls.length - 1).body).toMatchObject({
+      mode: 'pin',
+      point: { lat: 33.9856, lng: 35.6211 },
+    });
+  });
+
+  it('a map that fails while the location explainer is up does not paint over its buttons', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    Object.assign(mockLoc, { asked: false, granted: false });
+    await open();
+    await settle();
+    await settle();
+    await settle();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    });
+    const order = JSON.stringify(screen.toJSON());
+    expect(order.indexOf('"map-unavailable"')).toBeGreaterThan(-1);
+    expect(order.indexOf('"map-unavailable"')).toBeLessThan(
+      order.indexOf('"map-location-explainer"'),
+    );
+  });
+
+  it('with no map, "Use my location" still sets the point that is checked', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    Object.assign(mockLoc, { asked: true, granted: true });
+    mockLoc.position = { lat: 33.9, lng: 35.5, accuracyM: 5 };
+    await open();
+    await settle();
+    await settle();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Use my location' }));
+    await settle();
+    await settle();
+    await wait(400);
+    expect(nth(mockCalls, mockCalls.length - 1).body).toMatchObject({
+      mode: 'pin',
+      point: { lat: 33.9, lng: 35.5 },
+    });
   });
 });
