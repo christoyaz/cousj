@@ -1731,7 +1731,7 @@ Annexes: A. Privacy notice · B. Charter · C. Pre-filled Law 81 Art. 96 declara
 - Load and burst tests (k6) run only against the self-hosted staging host, never against third parties; on the PC option they run from the PC's own network, never through the tunnel (01 §5.6.3).
 - If real personal data ever appears, stop, record, and report it to the student.
 - Evidence is sanitised (no tokens, keys or cookies) and stored in `evidence/pentest/<date>/`.
-- The WAF lane (added Wed 7 Oct 2026, ADD-SEC): the PT-WAF cases run against the `waf-*` hostnames; every other case, ZAP and `demo-attacks.sh` run against the normal hostnames, which have no WAF, so they test the application itself. (The recorded SEC clip runs on the local stack, §25.7.)
+- The WAF lane (added Wed 7 Oct 2026, ADD-SEC): the PT-WAF cases run against the `waf-*` hostnames; every other case, ZAP and `demo-attacks.sh` run against the normal hostnames, which have no WAF, so they test the application itself. (Only the recorded SEC clip runs on the local stack, §25.7.)
 
 ### 25.3 Method
 - Authorization testing with each persona's own token over raw HTTP (curl / a REST client), following the persona matrix; automated scans (ZAP, MobSF, testssl, Trivy, Semgrep, osv-scanner, gitleaks, Splinter); traffic inspection of the app on the Android emulator with a local intercepting proxy we control, to confirm what the server sends (e.g. that no unnamed stop carries an identity, that no response carries an identifier); MASTG tests for the MAS-L1 controls.
@@ -1786,7 +1786,7 @@ Every fix gets a regression test (pgTAP, unit or Maestro) and a retest of the or
 
 ### 25.7 Reviewer kit
 - `pnpm security:all`: Semgrep, gitleaks, osv-scanner, pnpm audit, zizmor, Splinter, the pgTAP suite with the RLS matrix, the config check, the inventory check, and (with staging credentials) ZAP baseline and testssl; outputs to `security/reports/<date>/` with a `README.md` giving the command, the commit SHA and the date.
-- `security/demo-attacks.sh` (the SEC clip): runs a set of refused attempts against **the local stack** (amended Thu 24 Dec 2026, decisions log; was: our own staging) and prints each refusal: anonymous read, cross-member read, direct status write, self-granted role, forged and replayed wallet events, a double-spend race, a foreign live topic, an arrival event with a coordinate, a client-sent price.
+- `security/demo-attacks.sh` (the SEC clip): runs a set of refused attempts against our own stack and prints each refusal. The gate runs stay on staging (§25.2); the **recorded clip** runs on the local stack (amended Thu 24 Dec 2026, decisions log). The attempts: anonymous read, cross-member read, direct status write, self-granted role, forged and replayed wallet events, a double-spend race, a foreign live topic, an arrival event with a coordinate, a client-sent price.
 
 ---
 

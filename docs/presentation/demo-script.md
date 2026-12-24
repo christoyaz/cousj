@@ -593,7 +593,7 @@ recommended option and is recorded for the Step 0 log (§9 OQ-DS-9); the 02 text
    never shows "Running late"), 3 seats, with Maya Khoury's confirmed booking (one of the 18 upcoming confirmed),
    pickup Kaslik exit. The reset and the sign-ins after it are over about 30 s before DS-02, so the departure falls 15 s after
    DS-07 starts (DS-07 starts about 2:55 into the demo, the trip departs about 3:10): after Start trip and before the arrival (DS-07 Timing). B112
-   tunes the offset.
+   tunes the offset, and adds the time the devices take to sign in again after the reset (§2 Data).
 4. **Maya's past ride with a generated driver**, for DS-08: one of the 5 completed past trips that are not
    Karim's (02 §14.4 "8 completed (T0, T3 and T4 among them)"), to CST, 2 days ago, driven by a generated member
    (not the one of §8.2 (1)); Maya's completed booking on it is one of the 3 unnamed completed bookings, and its
