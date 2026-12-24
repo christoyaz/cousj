@@ -16,7 +16,7 @@ import type {
 } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { useRouter, type Href } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +25,7 @@ import { formatWeekdays } from '../../../lib/time';
 import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
+import { useChats } from '../../chat';
 import { prospectTrip, type Prospect } from '../../find';
 import { PersonCardScreen, usePersonCard } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
@@ -245,6 +246,29 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
   };
 }
 
+/** The booked seat's chat: its id once found, or the way to read the chats again after a failed read. */
+type FoundChat = { id: string } | { retry: () => void } | null;
+
+/**
+ * Finds the booked seat's chat among the member's own (M14's read), as the trip day does. Drawn for a booked seat
+ * only, so a prospect's or a requester's page reads no chats.
+ */
+function DriverChat({ tripId, onFound }: { tripId: string; onFound: (chat: FoundChat) => void }) {
+  const { query, retry } = useChats();
+  const id =
+    query.status === 'ready'
+      ? (query.conversations.find(
+          (c) => c.trip.id.toLowerCase() === tripId.toLowerCase() && c.role === 'passenger',
+        )?.id ?? null)
+      : null;
+  const failed = query.status === 'error' && query.retrying !== true;
+  useEffect(
+    () => onFound(id !== null ? { id } : failed ? { retry } : null),
+    [id, failed, retry, onFound],
+  );
+  return null;
+}
+
 /** M35 for the trip's driver: the faculty comes from get_person_card, read only while the card is open. */
 function DriverCard({
   driver,
@@ -297,6 +321,8 @@ export function PassengerTrip({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  const router = useRouter();
+  const [chat, setChat] = useState<FoundChat>(null);
   const requestSeat = useRequestSeat();
   const withdrawRequest = useWithdrawRequest();
   const [card, setCard] = useState(showDriver);
@@ -493,6 +519,16 @@ export function PassengerTrip({
       ? {
           role: 'booked',
           status: shown.seat,
+          onMessage:
+            chat === null
+              ? null
+              : 'retry' in chat
+                ? chat.retry
+                : () =>
+                    router.push({
+                      pathname: '/chat/[conversationId]',
+                      params: { conversationId: chat.id },
+                    }),
           onCancel: () => {
             setCancelError(null);
             setCancelling(true);
@@ -522,6 +558,7 @@ export function PassengerTrip({
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
+      {shown.seat === null ? null : <DriverChat tripId={tripId} onFound={setChat} />}
       <TripDetailSheet
         notice={notice}
         trip={shown.trip}

@@ -69,6 +69,29 @@ jest.mock('../../profile/profile-reads-queries', () => ({
   usePersonCard: (userId: string) => ({ query: mockCard(userId), retry: jest.fn() }),
 }));
 
+// The member's chats (useChats): the booked seat's chat is found by the trip, as the trip day finds it.
+const mockChatsRetry = jest.fn();
+let mockChatsFailed = false;
+jest.mock('../../chat', () => ({
+  ...jest.requireActual<object>('../../chat'),
+  useChats: () => ({
+    query: mockChatsFailed
+      ? { status: 'error', error: { code: 'network' }, retrying: false }
+      : {
+          status: 'ready',
+          conversations: [
+            {
+              id: 'chat-1',
+              role: 'passenger',
+              trip: { id: '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e' },
+            },
+          ],
+        },
+    retry: mockChatsRetry,
+    refresh: jest.fn(),
+  }),
+}));
+
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const CAMPUS = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const REQUEST = '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c';
@@ -681,7 +704,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
     // The pickup is the seat's planned 07:40 (Beirut) with its promise 07:45, not the trip's 07:20 departure.
     // The range centres on the later of the two (03 §3.7): 07:43 to 07:47.
     expect(screen.getByText('07:43\u2009\u2060\u2013\u2009\u206007:47')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: /Karim Haddad/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Karim Haddad/ }));
     expect(screen.getByText('Signed in with a USJ account')).toBeOnTheScreen();
   });
 
@@ -1206,5 +1229,39 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByText('Signed in with a USJ account')).toBeNull();
+  });
+});
+
+// Screen check, Thu 24 Dec 2026 (S0-110: the passenger's main action in the bar is Message {{driver}}).
+describe('PassengerTrip, a booked seat messages the driver', () => {
+  it('Message in the bar opens the chat of this trip', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Message Karim Haddad' }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/chat/[conversationId]',
+      params: { conversationId: 'chat-1' },
+    });
+  });
+});
+
+describe('PassengerTrip: the chats cannot be read', () => {
+  afterEach(() => {
+    mockChatsFailed = false;
+  });
+
+  // 05 §4.1 S-ERR: a failed read leaves a way to try again; the bar's only button must not stay grey.
+  it('keeps "Message" on, and a press reads the chats again', async () => {
+    mockChatsFailed = true;
+    mockPush.mockClear();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    const button = screen.getByRole('button', { name: 'Message Karim Haddad' });
+    expect(button).toBeEnabled();
+    await fireEvent.press(button);
+    expect(mockChatsRetry).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });
