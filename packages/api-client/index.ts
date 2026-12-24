@@ -181,10 +181,12 @@ export type {
 } from '@cousj/schemas';
 export {
   getMyRecentCampuses,
+  SEARCH_FUNCTION_TIMEOUT_MS,
   searchTrips,
   type RecentCampusesClient,
   type SearchTripsClient,
   type SearchTripsQuery,
+  type SearchTripsResult,
 } from './src/search.ts';
 // B28: the publish write, the driver's trip page and the live-location grant.
 export type {
@@ -258,11 +260,14 @@ export {
 } from './src/my-passenger-requests.ts';
 export type { PinQuotePlace } from '@cousj/schemas';
 export {
+  quoteEdit,
   quoteInsert,
   quoteInvite,
   quoteInviteForRequest,
   quotePin,
   quotePublish,
+  type EditQuote,
+  type EditQuoteInput,
   type InsertQuote,
   type InviteQuote,
   type InviteQuoteInput,

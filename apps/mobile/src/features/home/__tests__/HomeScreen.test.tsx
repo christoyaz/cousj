@@ -13,13 +13,36 @@ import { HomeScreen } from '../screens/HomeScreen';
 afterEach(() => resetConnection());
 
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn(), canGoBack: () => true }),
+  useRouter: () => ({
+    push: mockPush,
+    back: jest.fn(),
+    replace: mockReplace,
+    canGoBack: () => true,
+  }),
+  // Home is in front.
+  useFocusEffect: (effect: () => void) => {
+    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
+  },
 }));
 let mockQuery: HomeQuery = { status: 'loading' };
 let mockBell = 0;
 const READ_AT = new Date('2026-12-15T16:00:00Z');
+// The own profile, which says whether the first run's About you is still owed (about-you-required.test.ts).
+let mockProfile: unknown = { kind: 'loading' };
+jest.mock('../../profile', () => ({
+  useMyProfile: () => ({ state: mockProfile, retry: jest.fn() }),
+  useFaculties: () => ({
+    query: { status: 'ready', faculties: [{ code: 'FTEST', name: 'Faculty of Testing' }] },
+    retry: jest.fn(),
+  }),
+}));
+// The boot gate (about-you-required.test.ts, AboutYouRoute.test.tsx): the member is in the app.
+jest.mock('../../boot', () => ({
+  useBoot: () => ({ state: { kind: 'active', offline: false }, retry: jest.fn() }),
+}));
 jest.mock('../home-queries', () => ({ useHome: () => mockQuery, useHomeBell: () => mockBell }));
 // The campuses' points and the map that draws them (CampusesMap has its own test): a stub that gives a campus's id
 // when one is tapped.
@@ -167,6 +190,17 @@ describe('HomeScreen (M11)', () => {
     mockAttributionBottom = undefined;
     mockZoomBy.mockReset();
     mockOnLoadState = undefined;
+  });
+
+  it('sends a member who never gave a faculty and a campus back to About you (S0-124b)', async () => {
+    mockReplace.mockReset();
+    mockProfile = { kind: 'ready', profile: { faculty: null, homeCampusId: null } };
+    try {
+      await renderWithI18n(<HomeScreen />);
+      expect(mockReplace).toHaveBeenCalledWith('/about-you');
+    } finally {
+      mockProfile = { kind: 'loading' };
+    }
   });
 
   it('has the offline strip on its card while offline (S0-88)', async () => {

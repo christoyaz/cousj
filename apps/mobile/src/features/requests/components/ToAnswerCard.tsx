@@ -46,20 +46,31 @@ function useLines(item: ToAnswerItem): Lines {
     };
   }
   if (item.kind === 'invite') {
+    const asked = {
+      asked: t('requests.row.invitesYou.to', ask),
+      askedSpoken: t('requests.row.invitesYou.to.a11y', askSpoken),
+    };
+    // The list's rows have no pickup: it comes with the invite quote on M29.
+    if (
+      item.pickupFrom === undefined ||
+      item.pickupTo === undefined ||
+      item.arrivesBy === undefined
+    ) {
+      return asked;
+    }
     const values = {
       from: formatTime(new Date(item.pickupFrom)),
       to: formatTime(new Date(item.pickupTo)),
       time: formatTime(new Date(item.arrivesBy)),
     };
     return {
-      asked: t('requests.row.invitesYou.to', ask),
-      askedSpoken: t('requests.row.invitesYou.to.a11y', askSpoken),
+      ...asked,
       effect: t('invite.pickupLine', values),
       effectSpoken: t('invite.pickupLine.a11y', values),
     };
   }
   const { extraMinutes, campusEtaAt } = item;
-  // The list's rows have no effect: it comes with the insert quote on M29 (B33, Z2).
+  // The list's rows have no effect: use-row-effects.ts asks each one's insert quote.
   if (extraMinutes === undefined || campusEtaAt === undefined) {
     return {
       asked: t('requests.row.asksForSeat.to', ask),
