@@ -20,7 +20,7 @@
 <!-- hand:preconditions -->
 
 - A signed-in account that is not being deleted (FS-01).
-- A charter and a privacy notice are published in `legal_documents`. A migration publishes demo drafts on staging and local only (`20261223137000_b45_demo_legal_texts.sql`). On a host without them no member can finish first run until an admin publishes texts (`admin_publish_legal_document`, no console page).
+- A charter and a privacy notice are published in `legal_documents`. A migration (`20261223137000_b45_demo_legal_texts.sql`) publishes demo drafts only on a database whose `app.env` was already `staging` or `local` when it ran, so a new database gets none; the normal local stack gets only a placeholder live-location notice (`supabase/seed/local-placeholders.sql`). Without the texts no member can finish first run, and the first ones cannot go through `admin_publish_legal_document` (it needs an onboarded admin): they need a forward migration.
 
 <!-- /hand:preconditions -->
 

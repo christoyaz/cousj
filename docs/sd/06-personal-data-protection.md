@@ -5,7 +5,7 @@
 
 This chapter is not legal advice. It gives USJ's legal service what it needs to decide. The design is [08 §20](../design/08-security-privacy.md); this chapter says what the code does today.
 
-**Summary of the gaps.** Access and export are built. Account deletion can only be requested in the database, not completed (B43), several retention periods have no job yet (B43), and the only legal texts published are demo drafts on staging and local. All data used so far is fictitious (08 §22).
+**Summary of the gaps.** Access and export are built. Account deletion can only be requested in the database, not completed (B43), several retention periods have no job yet (B43), and the only legal texts a migration publishes are demo drafts, on a database already marked as staging or local. All data used so far is fictitious (08 §22).
 
 ## Roles and law
 
@@ -16,7 +16,7 @@ In the competition build no real personal data is processed, so no controller du
 | 85 rights apply to all              | Export is self-service. Deletion: the request exists in the database, completion and screen do not (B43).                                                                                                            |
 | 86 no solely automated judgement    | Sanctions and late-arrival contests are decided by staff (`supabase/tests/database/55-sanctions.test.sql`, `75-late-decision.test.sql`). Late marks are recorded automatically and can be contested; no money moves. |
 | 87, 91 minimisation, sensitive data | No column for phone, gender, birth date or health (see "Not collected"). Every column is listed in the inventory, checked in CI (`security/inventory-check.ts`).                                                     |
-| 88, 89 information                  | A demo draft of the privacy notice is published on staging and local only; none is approved for real use.                                                                                                            |
+| 88, 89 information                  | A migration publishes a demo draft of the privacy notice where the database is already marked as staging or local; none is approved for real use.                                                                    |
 | 90 retention                        | Partly built (see "Retention").                                                                                                                                                                                      |
 | 93 security                         | This dossier.                                                                                                                                                                                                        |
 | 94(7) consent                       | Versioned, append-only consent records (below). Whether this exempts from declaration is for USJ's counsel.                                                                                                          |
@@ -82,7 +82,7 @@ The in-app page "What CoUSJ keeps about you" states the chat and 12-month period
 - `public.consents` is append-only; each row has a purpose, a text version, grant or withdraw, and a time. Purposes: charter, privacy notice, pin location, live location, notifications, wallet terms. `record_consent` is limited per day.
 - The Consents page shows and withdraws them (`apps/mobile/src/features/privacy/screens/ConsentsScreen.tsx`). Withdrawing live location blocks future publishing; it does not stop a trip under way.
 - 18+ and driver attestations are stored with their text version.
-- **The legal texts are the student's to write.** An admin call to publish a new version exists (`80-admin-reference-data.test.sql`), with no console page. Demo drafts of the charter, privacy notice and live-location notice (`charter@v1`, `privacy@v1`, `live_location@v2`) are published on staging and local only, for use with invented data (`20261223137000_b45_demo_legal_texts.sql`); USJ has not approved them and no lawyer has reviewed them, and production gets none.
+- **The legal texts are the student's to write.** An admin call to publish a new version exists (`80-admin-reference-data.test.sql`), with no console page. A migration (`20261223137000_b45_demo_legal_texts.sql`) publishes demo drafts of the charter, privacy notice and live-location notice (`charter@v1`, `privacy@v1`, `live_location@v2`) only on a database whose `app.env` was already `staging` or `local` when it ran, so a new database gets none; the normal local stack has only a placeholder live-location notice (`supabase/seed/local-placeholders.sql`). USJ has not approved the drafts and no lawyer has reviewed them.
 
 ## Export
 

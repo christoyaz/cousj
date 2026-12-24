@@ -42,7 +42,7 @@ Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name 
 Not built yet:
 
 - About has no licences list, map credits or authors' credit (row M-07 of this card) (B26). (no test)
-- A migration publishes demo drafts on staging and local only (`20261223137000_b45_demo_legal_texts.sql`); USJ has not approved them, and production gets none.
+- A migration (`20261223137000_b45_demo_legal_texts.sql`) publishes demo drafts only on a database whose `app.env` was already `staging` or `local` when it ran; USJ has not approved them. The normal local stack gets only a placeholder live-location notice (`supabase/seed/local-placeholders.sql`).
 
 TODO(docs): the About page's licences and credits, B26.
 
