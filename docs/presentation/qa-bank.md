@@ -102,9 +102,9 @@ Not proven: nothing stops a member from typing a number. The chat is not end-to-
 
 ### 14. Does it respect Lebanon's Law 81?
 
-It is designed against it, with gaps we state: data export works; a deletion request exists on the server only, with no app screen, and nothing erases the account yet; the privacy notice and the declaration are not final.
+It is designed against it, with gaps we state: data export works; account deletion is built on the server (between the seventh and the tenth day after the request, with stated holds), with no app screen or web page yet; the privacy notice and the declaration are not final.
 
-Proof: `docs/sd/06-personal-data-protection.md` (the article table, 2026); `supabase/tests/database/52-export-account.test.sql`, `80-account-deletion-request.test.sql`.
+Proof: `docs/sd/06-personal-data-protection.md` (the article table, 2026); `supabase/tests/database/52-export-account.test.sql`, `80-account-deletion-request.test.sql`, `85-deletion-job.test.sql`.
 Not proven: no legal review.
 
 ### 15. How long do you keep messages and trips?
@@ -201,7 +201,7 @@ Proof: `docs/AI-USAGE.md` (dated session log).
 
 ### 28. What is not built?
 
-Among others: USJ sign-in, account deletion (only a server request exists), weekly seat booking, ratings, profile photo and car details, fair pricing and CO2 figures, wallet, emergency screen, and anything proven on iOS. No money moves in this version.
+Among others: USJ sign-in, account deletion in the app (built on the server only), weekly seat booking, ratings, profile photo and car details, fair pricing and CO2 figures, wallet, emergency screen, and anything proven on iOS. No money moves in this version.
 
 Proof: `docs/td/17-limitations-and-roadmap.md`, `docs/td/11-extras.md` (drafts, 2026); `security/pt-coverage.yaml`.
 
