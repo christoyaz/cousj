@@ -456,6 +456,14 @@ select 'e4300000-0000-4000-8000-000000000004', p.user_id, 'requested', now() - i
   now() - interval '1 second'
 from tests.personas as p where p.code = 'U-DRV';
 
+-- IR1 (B72, 02 §6.11.7): B1's frozen Impact USJ figure, for who may read it. The figures are golden I1's.
+insert into public.impact_records (booking_id, trip_id, campus_id, occurred_on, on_board_m, direct_m,
+  detour_share_m, s_p, l_cf_per_100km, k, litres_avoided_ml, co2_avoided_g, method_version)
+select b.id, b.trip_id, t.campus_id, (t.departure_at at time zone 'Asia/Beirut')::date, 20300, 20300, 0, 1, 6.8796, 1.14,
+  1592, 3738, 'v1'
+from public.bookings as b join public.trips as t on t.id = b.trip_id
+where b.id = 'a3300000-0000-4000-8000-000000000001';
+
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with
 -- a wrong policy, and this keeps that one.
