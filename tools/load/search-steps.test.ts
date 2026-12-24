@@ -1,5 +1,7 @@
 // B101: the stepped first-search run on staging (5, 10, 20, then the same 20 again). Nothing here touches a network.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { repoRoot } from '../checks/lib/repo.ts';
 import { personaNames } from './tokens.ts';
 import {
   IDLE_SECONDS,
@@ -164,5 +166,13 @@ describe('runSearchSteps', () => {
     expect(text).toContain('200:estimates_only');
     expect(text).not.toMatch(/tok-|public-key/);
     for (const name of names) expect(text).not.toContain(name);
+  });
+});
+
+describe('the script itself', () => {
+  it('follows no redirect and bounds every request, so a host cannot lead it elsewhere', () => {
+    const text = readFileSync(`${repoRoot}tools/load/search-steps.ts`, 'utf8');
+    expect(text).toContain("redirect: 'error'");
+    expect(text).toContain('AbortSignal.timeout(REQUEST_TIMEOUT_MS)');
   });
 });
