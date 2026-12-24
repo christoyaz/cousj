@@ -404,6 +404,12 @@ describe('a run', () => {
     }
   });
 
+  it('says in the reports that unit tests the register cites are not run here', async () => {
+    const w = world();
+    expect(await go(w)).toBe(0);
+    expect(w.summary()).toContain('The unit tests cited by security/pt-coverage.yaml');
+  });
+
   it('refuses a register proof that is missing or that no step runs', async () => {
     const base = ['tools/pentest', 'security/pt-coverage.yaml'];
     const other = 'tools/seed/seed.int.test.ts';

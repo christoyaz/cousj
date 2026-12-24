@@ -137,6 +137,7 @@ const SIGN_IN_PROOFS = ['tools/keycloak/gotrue.int.test.ts', 'tools/keycloak/hoo
 const filterOf = (path: string): string => path.replace(/^tools\/|\.int\.test\.ts$/g, '');
 
 const NOT_HERE = [
+  'The unit tests cited by security/pt-coverage.yaml (apps, tools, Edge Functions): pnpm test and pnpm functions:test run them. The attack steps run its live tests, and pgtap its SQL tests.',
   'ZAP baseline and API scan, and testssl: they need the staging host.',
   'MobSF: it needs a built APK.',
   'Trivy on the container images: not pinned in tools/ci/versions.json yet.',
