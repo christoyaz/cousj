@@ -36,6 +36,7 @@ import {
   SEATS_MIN,
   TimeField,
 } from '../../../ui';
+import { useTopOffset } from '../../../ui/RibbonFrame';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { useEditQuote, useUpdateTrip, type EditPatch } from '../trip-writes';
 import { useTrip } from '../useTrip';
@@ -168,6 +169,7 @@ function ShownRow({ name, value }: { name: string; value: string }) {
 
 export function EditTripRoute() {
   const router = useRouter();
+  const topOffset = useTopOffset();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
@@ -313,6 +315,7 @@ export function EditTripRoute() {
   return (
     <KeyboardAvoidingView
       behavior="padding"
+      keyboardVerticalOffset={topOffset}
       style={{ flex: 1, backgroundColor: theme.colors.surface }}
       testID="trip.edit"
     >
