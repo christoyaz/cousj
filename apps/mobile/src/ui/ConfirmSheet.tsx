@@ -122,6 +122,14 @@ export function ConfirmSheet({
   useEffect(() => {
     latest.current = { visible, busy, onCancel };
   }, [visible, busy, onCancel]);
+  // The library ends the close of an unmounted sheet later: it has nothing left to report.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   const focusTitle = useCallback(() => {
     if (heading.current !== null)
       AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
@@ -152,7 +160,7 @@ export function ConfirmSheet({
   // end of the closing animation that `visible` false started.
   const dismissed = useCallback(() => {
     setMounted(false);
-    if (latest.current.visible) latest.current.onCancel();
+    if (!gone.current && latest.current.visible) latest.current.onCancel();
   }, []);
 
   const backdrop = useCallback(

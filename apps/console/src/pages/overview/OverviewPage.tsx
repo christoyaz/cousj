@@ -154,35 +154,42 @@ function Counts({ overview, now }: { overview: AdminOverview; now: Date }) {
         {overview.campuses.length === 0 ? (
           <p>{t('console.overview.campuses.empty')}</p>
         ) : (
-          <table className="w-full max-w-3xl border-collapse text-start">
-            <caption className="sr-only">{t('console.overview.campuses.caption')}</caption>
-            <thead>
-              <tr className="border-b border-border">
-                <th scope="col" className="p-2 text-start">
-                  {t('console.overview.campuses.col.campus')}
-                </th>
-                <th scope="col" className="p-2 text-end">
-                  {t('console.overview.campuses.col.trips')}
-                </th>
-                <th scope="col" className="p-2 text-end">
-                  {t('console.overview.campuses.col.seats')}
-                </th>
-                <th scope="col" className="p-2 text-end">
-                  {t('console.overview.campuses.col.pins')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {overview.campuses.map((campus) => (
-                <tr key={campus.campus_id} className="border-b border-border">
-                  <td className="p-2">{campus.short_name}</td>
-                  <td className="p-2 text-end">{campus.trips_next_7d}</td>
-                  <td className="p-2 text-end">{campus.booked_seats}</td>
-                  <td className="p-2 text-end">{campus.open_pins}</td>
+          <div
+            role="region"
+            aria-label={t('console.overview.campuses.title')}
+            tabIndex={0}
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <table className="w-full max-w-3xl border-collapse text-start">
+              <caption className="sr-only">{t('console.overview.campuses.caption')}</caption>
+              <thead>
+                <tr className="border-b border-border">
+                  <th scope="col" className="p-2 text-start">
+                    {t('console.overview.campuses.col.campus')}
+                  </th>
+                  <th scope="col" className="p-2 text-end">
+                    {t('console.overview.campuses.col.trips')}
+                  </th>
+                  <th scope="col" className="p-2 text-end">
+                    {t('console.overview.campuses.col.seats')}
+                  </th>
+                  <th scope="col" className="p-2 text-end">
+                    {t('console.overview.campuses.col.pins')}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {overview.campuses.map((campus) => (
+                  <tr key={campus.campus_id} className="border-b border-border">
+                    <td className="p-2">{campus.short_name}</td>
+                    <td className="p-2 text-end">{campus.trips_next_7d}</td>
+                    <td className="p-2 text-end">{campus.booked_seats}</td>
+                    <td className="p-2 text-end">{campus.open_pins}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>

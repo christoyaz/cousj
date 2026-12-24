@@ -100,7 +100,7 @@ $$;
 select pg_temp.rep('a3900000-0000-4000-8000-0000000004a1', 'U-ACC') \g /dev/null
 select pg_temp.rep('a3900000-0000-4000-8000-0000000004b1', 'MOD') \g /dev/null
 create temp table sanction as select pg_temp.run_as('ADM', format(
-  'select public.admin_apply_sanction(%L, ''suspend_7d'', %L, null, %L)', pg_temp.uid('U-BLK'),
+  'select public.admin_apply_sanction(%L, ''suspend_7d'', %L, null, %L, null, ''other'')', pg_temp.uid('U-BLK'),
   'Both reports describe the same conduct.',
   array['a3900000-0000-4000-8000-0000000004a1', 'a3900000-0000-4000-8000-0000000004b1']::uuid[])) as v;
 select pg_temp.run_as('ADM', format('select public.admin_lift_sanction(%L, %L)', (select v ->> 'action_id' from sanction),

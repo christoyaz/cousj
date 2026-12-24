@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(51);
+select plan(52);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -94,7 +94,12 @@ select is(pg_temp.refusal(format('select svc.delete_account(%L, null)', (select 
 insert into auth.sessions (id, user_id) select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-DRV')
 on conflict (id) do nothing; -- the fixtures already insert them for the staff guard (B19)
 select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
+-- B26 (S0-124b): a home point goes the moment the deletion is asked.
+insert into private.home_points (user_id, location)
+values ((select inv from facts), extensions.st_setsrid(extensions.st_makepoint(35.62, 33.98), 4326)::extensions.geography);
 select pg_temp.request('U-INV');
+select is((select count(*) from private.home_points as h where h.user_id = (select inv from facts)), 0::bigint,
+  'the home point is gone as soon as the deletion is asked');
 select pg_temp.request('U-DRV');
 select is(private.deletion_ready((select inv from facts), now()), true, 'a member with only a pin is ready at once');
 select is(private.deletion_ready((select acc from facts), now()), false, 'a member who did not ask is not ready');

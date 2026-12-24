@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { DateTime } from '../../components/DateTime';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -119,7 +120,7 @@ export function StaffPage() {
   };
   const failure = save.error instanceof CallFailed ? save.error.message : 'unknown';
   const refusal =
-    save.error === null ? null : <ErrorMessage code={failure} reference={reference} />;
+    save.error === null ? null : <DialogRefusal code={failure} reference={reference} />;
 
   useEffect(() => {
     if (done === null) return;

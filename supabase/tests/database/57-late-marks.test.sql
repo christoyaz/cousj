@@ -80,6 +80,7 @@ begin
   select now() - interval '20 minutes' - t.departure_at into d from public.trips as t
   where t.id = 'a2800000-0000-4000-8000-000000000001';
   update public.trips set status = 'in_progress', started_at = now() - interval '20 minutes', boarding_at = null,
+    driver_started_at = now() - interval '20 minutes', -- the driver tapped Start trip: I've arrived may end it
     arrived_at = null, completed_at = null, arrival_source = null, late_status = null, late_by_s = null,
     seats_booked = 1, departure_at = departure_at + d, planned_arrival_at = planned_arrival_at + d,
     window_end_at = window_end_at + d, occurrence_date = ((departure_at + d) at time zone 'Asia/Beirut')::date,
@@ -272,8 +273,9 @@ do $$ begin perform pg_temp.tap(); end $$;
 select is(pg_temp.marks(), 1, 'a half band marks the driver once');
 select pg_temp.event('geofence', '{}', '{"dist_bucket": "le150", "dwell_s": 40}', interval '1 minute');
 do $$ begin perform private.evaluate_late('a2800000-0000-4000-8000-000000000001', now()); end $$;
-select is((select r.status::text from public.reliability_events as r where r.kind::text = 'late_arrival'), 'voided',
-  'a re-evaluation inside the window that finds the arrival on time voids the pending mark');
+select is((select r.status::text || ':' || (pg_temp.t1()).late_status || ':' || (pg_temp.t1()).late_by_s
+    from public.reliability_events as r where r.kind::text = 'late_arrival'), 'pending:half:340',
+  'a re-evaluation inside the window that finds an earlier arrival lowers nothing: the mark stays pending');
 do $$ begin perform private.evaluate_late('a2800000-0000-4000-8000-000000000001', now()); end $$;
 select is(pg_temp.marks(), 1, 'and the evaluation is idempotent');
 

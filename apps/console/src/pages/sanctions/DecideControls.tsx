@@ -13,6 +13,7 @@ import {
   SANCTION_ACTIONS,
   type SanctionAction,
   type SanctionApplied,
+  type SanctionReasonCode,
 } from '@cousj/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
@@ -20,6 +21,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -35,7 +37,7 @@ import {
 } from './decide-shared';
 
 export type { DecideMember };
-import { statusLabel, stepLabel } from './labels';
+import { categoryChoice, statusLabel, stepLabel } from './labels';
 
 // What a staff member may sanction from here: ban, deleting and unknown states are refused by the server too.
 const SANCTIONABLE = ['active', 'suspended'];
@@ -109,6 +111,9 @@ export function DecideControls({
           action,
           reason: result.reason,
           userMessage: result.userMessage,
+          ...(result.category === undefined
+            ? {}
+            : { reasonCode: result.category as SanctionReasonCode }),
           reportIds,
           clientRequestId: result.clientRequestId,
         },
@@ -299,6 +304,7 @@ export function DecideControls({
           suspension ? t('console.sanctions.confirm.suspend') : t('console.sanctions.confirm.warn')
         }
         allowUserMessage
+        {...(suspension ? { category: categoryChoice(t) } : {})}
         pending={apply.isPending}
         consequence={
           <div className="grid gap-1">
@@ -306,7 +312,7 @@ export function DecideControls({
             {impact}
             <p>{t('console.sanctions.dialog.informed')}</p>
             {apply.error === null ? null : (
-              <ErrorMessage code={failure(apply.error)} reference={reference} />
+              <DialogRefusal code={failure(apply.error)} reference={reference} />
             )}
           </div>
         }
@@ -332,7 +338,7 @@ export function DecideControls({
                 : t('console.sanctions.lift.summary')}
             </p>
             {lift.error === null ? null : (
-              <ErrorMessage code={failure(lift.error)} reference={reference} />
+              <DialogRefusal code={failure(lift.error)} reference={reference} />
             )}
           </div>
         }

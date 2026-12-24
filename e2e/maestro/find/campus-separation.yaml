@@ -1,0 +1,39 @@
+# proof-campus (row O-13, multi-campus): a campus's search returns only that campus's trips. A passenger
+# (rana.nassar) searches three times with the same pin and time. Karim Haddad drives to CST on the seed's first trip
+# day (T1) and to CSM on the second (T2), never to CSM on the first:
+#   1. CST, first day: Karim is there (the CST trip exists and the search finds it);
+#   2. CSM, first day: Karim is not there (the CST trip does not show under another campus);
+#   3. CSM, second day: Karim is there (the CSM search does find his trips, so 2 is not an empty search by accident).
+# The runner gives PERSONA_USERNAME, SEARCH_DAY, SECOND_DAY and CLEAR_CHROME=yes (each search signs in again: an
+# emulator only; it deletes all of Chrome's data). State it needs: `pnpm demo:reset --target local`. Not covered:
+# the console's campus, gates and places pages (B44). NOT RUN: never run on a device or an emulator. Android only.
+appId: app.cousj.dev
+tags:
+  - proof
+---
+- assertTrue:
+    condition: ${typeof SEARCH_DAY !== 'undefined' && !!SEARCH_DAY && typeof SECOND_DAY !== 'undefined' && !!SECOND_DAY}
+    label: 'SEARCH_DAY and SECOND_DAY were given'
+- runFlow:
+    file: ../common/search-to-campus.yaml
+    env:
+      CAMPUS_CODE: 'CST'
+      DAY: '${SEARCH_DAY}'
+- assertVisible: '.*Karim Haddad.*'
+- assertVisible: '\d+ drivers? going to .*CST.*'
+- takeScreenshot: proof-campus-cst
+- runFlow:
+    file: ../common/search-to-campus.yaml
+    env:
+      CAMPUS_CODE: 'CSM'
+      DAY: '${SEARCH_DAY}'
+- assertNotVisible: '.*Karim Haddad.*'
+- takeScreenshot: proof-campus-csm-first-day
+- runFlow:
+    file: ../common/search-to-campus.yaml
+    env:
+      CAMPUS_CODE: 'CSM'
+      DAY: '${SECOND_DAY}'
+- assertVisible: '.*Karim Haddad.*'
+- assertVisible: '\d+ drivers? going to .*CSM Medical Sciences.*'
+- takeScreenshot: proof-campus-csm

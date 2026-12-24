@@ -9,6 +9,7 @@ tags:
   - pin
   - core
   - scene:DS-11
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
@@ -32,8 +33,8 @@ tags:
 # swipe). The handle steps peek, half, full, peek.
 - tapOn:
     id: 'app-bottom-sheet-handle'
-# "About this point" opens the hint, unless the first-time tip is already open; the open tip is closed again so
-# "Use my location", the last row, is not under the action bar.
+# "About this point" opens the hint, unless the first-time tip is already open; the open tip is then closed again.
+# "Use my location" is the first of the tools (05 M17).
 - runFlow:
     when:
       visible:
@@ -47,7 +48,7 @@ tags:
       visible: 'Got it'
     commands:
       - tapOn: 'Got it'
-# Full height shows every row, then "Use my location" with the permission refused.
+# Full height, then "Use my location" with the permission refused.
 - tapOn:
     id: 'app-bottom-sheet-handle'
 - tapOn:
