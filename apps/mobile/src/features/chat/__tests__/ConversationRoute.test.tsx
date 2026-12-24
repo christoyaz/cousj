@@ -24,6 +24,7 @@ const mockRouter = {
   back: jest.fn(),
   canGoBack: jest.fn(() => true),
   replace: jest.fn(),
+  dismissTo: jest.fn(),
   push: jest.fn(),
 };
 jest.mock('expo-router', () => ({
@@ -411,6 +412,25 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
       includeConversation: true,
     });
     expect(await screen.findByText(text)).toBeOnTheScreen();
+  });
+
+  // A block hides the thread from both (03 §1.3, 05 P8): the screen must not stay on the blocked member's
+  // messages with an open composer. It leaves when the confirmation goes, as M62 does from a profile.
+  it.each([
+    ['sent_blocked', 1],
+    ['sent_block_failed', 0],
+    ['sent', 0],
+  ] as const)('leaves the thread for Chats after %s: %i times', async (outcome, times) => {
+    jest.useFakeTimers();
+    reads();
+    mockReportHook.submit.mockResolvedValue(outcome);
+    await renderWithI18n(<ConversationRoute />);
+    await openReport();
+    await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.dismissTo.mock.calls).toEqual(times === 1 ? [['/chats']] : []);
+    jest.useRealTimers();
   });
 
   it('a failed send keeps the sheet open with the error, and reopening starts clean', async () => {
