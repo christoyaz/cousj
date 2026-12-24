@@ -1,4 +1,4 @@
-// golden/routes.json (design 04 §3.9, 09 §9.4, 01 OQ-8): the three golden routes of the design and one snapshot route
+// packages/test-fixtures/golden/routes.json (design 04 §3.9, 09 §4.7, 01 OQ-8): the three golden routes of the design and one snapshot route
 // per campus from a seed place in its area. The file is only ever the output of tools/golden/routes.ts. A distance is
 // asserted only where the design recorded it with its start and end points (Kaslik exit → CST, 20.3 km); Jounieh and
 // Dora carry the design's figures as information (their start points were not recorded), and the snapshot routes stay
@@ -13,7 +13,7 @@ const demo = JSON.parse(read('supabase/seed/demo.json')) as {
   campuses: Record<string, [number, number]>;
 };
 
-describe('golden/routes.json', () => {
+describe('packages/test-fixtures/golden/routes.json', () => {
   it('is exactly what the generator writes', () => {
     expect(read(ROUTES_FILE)).toBe(buildRoutes());
     expect(checkRoutes()).toEqual([]);
