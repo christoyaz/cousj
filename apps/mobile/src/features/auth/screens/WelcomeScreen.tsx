@@ -5,6 +5,7 @@
 // again starts the sign-in again. Membership is plain text, never a badge. A pure screen: the caller runs
 // the sign-in and gives the state. Help sits at the bottom (S0-76) and "cancelled" is said aloud (07 4.1.3).
 // The Privacy notice and Community charter links wait for the bundled copy M66 shows before sign-in (Q84 b).
+import { tokens } from '@cousj/design-tokens';
 import { useEffect } from 'react';
 import { AccessibilityInfo, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
