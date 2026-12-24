@@ -6,6 +6,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import { renderWithI18n } from '../../../test/render';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { TripDayRoute } from '../screens/TripDayRoute';
+import * as ribbon from '../../../ui/RibbonFrame';
 
 type Answer = { data: unknown; error: unknown; status: number };
 type Call = { name: string; args: Record<string, unknown> };
@@ -1387,6 +1388,22 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
     });
     expect(screen.getByRole('header', { name: 'What happened at the pickup?' })).toBeOnTheScreen();
     expect(screen.getByDisplayValue('I waited')).toBeOnTheScreen();
+  });
+
+  it('bounds the contest sheet by the page under the ribbon (05 §4.7)', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    const height = async () => {
+      await open();
+      const style = screen.getByTestId('contest.sheet').props.style as { maxHeight: number };
+      await screen.unmount();
+      return style.maxHeight;
+    };
+    const without = await height();
+    const offset = jest.spyOn(ribbon, 'useTopOffset').mockReturnValue(72);
+    const under = await height();
+    offset.mockRestore();
+    expect(under).toBe(without - 72);
   });
 
   it('leaves the contest for the result on the back button, and bounds its height', async () => {

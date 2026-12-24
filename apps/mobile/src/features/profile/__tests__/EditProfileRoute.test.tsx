@@ -9,6 +9,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import type { CampusesQuery } from '../../campuses';
+import { putPinResult, takePinResult } from '../../../lib/pin-result';
 import type { AppError } from '../../../lib/errors';
 import type { FacultiesQuery } from '../profile-reads-queries';
 import type { MyProfileQuery, MyProfileState, SaveMyProfile } from '../queries';
@@ -44,8 +45,22 @@ const mockRouter = {
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => mockRouter,
+  // There is no navigator here: a focus is the page being drawn.
+  useFocusEffect: (effect: () => void) => {
+    mockFocus = effect;
+    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
+  },
 }));
 
+// The home point (02 S0-124b) and the campus its picker checks it against.
+let mockFocus: (() => void) | null = null;
+const mockSaveHome = jest.fn<Promise<boolean>, [unknown]>();
+const mockSetPinStart = jest.fn<undefined, [string, unknown]>();
+let mockHome: unknown = { status: 'loading' };
+jest.mock('../../pin', () => ({
+  useMyHomePoint: () => ({ query: mockHome, busy: false, save: mockSaveHome }),
+  setPinStart: (purpose: string, point: unknown) => mockSetPinStart(purpose, point),
+}));
 const mockRetryProfile = jest.fn();
 const mockRetryFaculties = jest.fn();
 let mockProfile: MyProfileState = { kind: 'ready', profile: MAYA };
@@ -77,6 +92,8 @@ beforeEach(() => {
   resetConnection();
   save.mockResolvedValue(MAYA);
   mockSave = { busy: false, error: null, save };
+  mockHome = { status: 'loading' };
+  mockSaveHome.mockResolvedValue(true);
 });
 
 // The page has two radio groups, the faculty's and the campus's.
@@ -250,5 +267,55 @@ describe('EditProfileRoute: M44', () => {
         'Locked to your USJ account',
       );
     }
+  });
+});
+
+describe('EditProfileRoute: the home point (02 S0-124b)', () => {
+  const home = { lat: 33.98, lng: 35.62 };
+
+  it('with none saved, Home opens the picker at the member’s campus', async () => {
+    mockHome = { status: 'ready', home: null };
+    await renderWithI18n(<EditProfileRoute />);
+    expect(screen.queryByRole('button', { name: 'Remove home point' })).toBeNull();
+    await fireEvent.press(screen.getByTestId('profile-edit-home'));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/pin',
+      params: { purpose: 'home', direction: 'to_campus', campus: CAMPUS },
+    });
+  });
+
+  it('saves the point the picker this page opened hands back', async () => {
+    mockHome = { status: 'ready', home: null };
+    await renderWithI18n(<EditProfileRoute />);
+    await fireEvent.press(screen.getByTestId('profile-edit-home'));
+    putPinResult('home', { ...home, label: 'Kaslik' });
+    await act(() => mockFocus?.());
+    expect(mockSaveHome).toHaveBeenCalledWith(home);
+  });
+
+  it('never saves a point left behind from before this page opened the picker (another account’s)', async () => {
+    mockHome = { status: 'ready', home: null };
+    putPinResult('home', { ...home, label: 'Kaslik' });
+    await renderWithI18n(<EditProfileRoute />);
+    expect(mockSaveHome).not.toHaveBeenCalled();
+    expect(takePinResult('home')).toBeNull();
+  });
+
+  it('shows a saved point, opens the picker on it, and removes it', async () => {
+    mockHome = { status: 'ready', home };
+    await renderWithI18n(<EditProfileRoute />);
+    expect(screen.getByText('Saved point')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('profile-edit-home'));
+    expect(mockSetPinStart).toHaveBeenCalledWith('home', home);
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove home point' }));
+    expect(mockSaveHome).toHaveBeenCalledWith(null);
+  });
+
+  it('says so when the server does not take the change', async () => {
+    mockHome = { status: 'ready', home };
+    mockSaveHome.mockResolvedValue(false);
+    await renderWithI18n(<EditProfileRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove home point' }));
+    expect(await screen.findByText("Couldn't save your home point. Try again.")).toBeOnTheScreen();
   });
 });
