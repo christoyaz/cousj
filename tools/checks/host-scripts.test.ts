@@ -2598,6 +2598,23 @@ esac`;
       expect(out).toContain('production must not allow a demo domain (AUTH_ALLOWED_EMAIL_DOMAINS)');
     });
 
+    // A demo domain is demo.usj.test itself or anything under it, wherever it stands in the list.
+    it.each([
+      ['demo.usj.test', true],
+      ['usj.edu.lb,DEMO.usj.test', true],
+      ['net.demo.usj.test,usj.edu.lb', true],
+      ['usj.edu.lb', false],
+      ['mydemo.usj.test', false],
+      ['demo.usj.test.example', false],
+      ['demoxusj.test', false],
+    ])('preflight reads %s as holding a demo domain: %s', (domains, refusedForIt) => {
+      const out = host(stagingEnv({ APP_ENV: 'production', AUTH_ALLOWED_EMAIL_DOMAINS: domains }), {
+        curl: 'exit 1',
+        docker: database('', 't', 'none'),
+      }).run('preflight.sh').out;
+      expect(out.includes('production must not allow a demo domain')).toBe(refusedForIt);
+    });
+
     it('preflight does not ask on staging, which holds the demo data', () => {
       const out = run('preflight.sh', 'staging', database('abc', 't', 'demo_profile:40'));
       expect(out).toContain('preflight: OK');
