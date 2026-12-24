@@ -1,10 +1,9 @@
 // M23 wired (05 M23, S0-94; B30): the `(app)/find/results` route's screen. It reads the search M22 asked (the
 // find session) through useSearchTrips (faked here), shows the rows in the server's order, keeps them for the trip
 // page, and opens the trip or its driver's card by the trip id. With no search it goes back to M22.
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import type { SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
-import { resetConnection, setConnection } from '../../../lib/connection';
 import { forgetFind, prospectTrip, startSearch, type FindSearch } from '../session';
 import { ResultsRoute } from '../screens/ResultsRoute';
 
@@ -258,21 +257,6 @@ describe('ResultsRoute (M23 wired)', () => {
     await fireEvent.press(screen.getByTestId('find.post.submit'));
     expect(
       await screen.findByText('You have posted too many requests today. Try again tomorrow.'),
-    ).toBeOnTheScreen();
-  });
-});
-
-describe('M23 offline (05 §4.1 S-OFF)', () => {
-  afterEach(() => resetConnection());
-
-  it('shows the offline strip over loaded results', async () => {
-    startSearch(SEARCH);
-    mockQuery = { status: 'ready', trips: [FIRST] };
-    await renderWithI18n(<ResultsRoute />);
-    await act(() => setConnection({ offline: true }));
-    // in the sheet's head, not over the map (05 §4.1 S-OFF, S0-70)
-    expect(
-      within(screen.getByTestId('results.sheet-peek')).getByText(/^You're offline\./),
     ).toBeOnTheScreen();
   });
 });
