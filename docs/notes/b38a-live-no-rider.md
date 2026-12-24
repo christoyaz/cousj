@@ -16,6 +16,6 @@ Live location review: a trip from a campus stops sharing once no passenger is le
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                                                                            |
-| --------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B38a | Decided by Claude (privacy; 08 L-5): from a campus, sharing ends once no seat is live: no restart, and `start_live_session` refuses (`no_rider_left`). To a campus it goes on to the campus, where the arrival detector runs and nobody can listen. |
+| Date            | Id   | Decision                                                                                                                                                                                                                                            | Record                    |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Thu 24 Dec 2026 | B38a | Decided by Claude (privacy; 08 L-5): from a campus, sharing ends once no seat is live: no restart, and `start_live_session` refuses (`no_rider_left`). To a campus it goes on to the campus, where the arrival detector runs and nobody can listen. | 03 §3.16; 83-live-no-seat |
