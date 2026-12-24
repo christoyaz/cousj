@@ -361,4 +361,12 @@ describe('SearchResultsScreen, said on iPhone (07 §9.2)', () => {
       queue: true,
     });
   });
+
+  it('is a live line on Android too, for the heading and for none found', async () => {
+    await show();
+    expect(screen.getByRole('header').props.accessibilityLiveRegion).toBe('polite');
+    await screen.unmount();
+    await show({ state: { status: 'ready', results: [] } });
+    expect(screen.getByText(/^No driver matches/u).props.accessibilityLiveRegion).toBe('polite');
+  });
 });
