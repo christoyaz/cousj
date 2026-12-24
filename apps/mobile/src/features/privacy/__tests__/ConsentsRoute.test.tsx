@@ -2,8 +2,9 @@
 // charter and the notice in M66 (`/legal/charter`, `/legal/privacy_notice`) and the phone's settings, and
 // withdraws a consent with record_consent at the version its grant named, then reads the list again. A failed
 // withdrawal keeps the consent and says why in a snackbar. lib/supabase is a fake; the data is fictitious.
-import { fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { notePinConsent, usePinWithdrawn } from '../../../lib/pin-consent';
 import { renderWithI18n } from '../../../test/render';
 import { ConsentsRoute } from '../screens/ConsentsRoute';
@@ -62,6 +63,7 @@ jest.mock('expo-router', () => ({
 const LIVE_GIVEN = 'Live location sharing, Needed to offer rides · given Mon 12 Oct';
 
 beforeEach(() => {
+  resetConnection();
   mockLive = 'granted';
   mockPins = 'none';
   mockOffline = false;
@@ -228,6 +230,27 @@ describe('ConsentsRoute (M59 wired)', () => {
         name: 'Live location sharing, Needed to offer rides · withdrawn Mon 12 Oct',
       }),
     ).toBeOnTheScreen();
+  });
+
+  it('offline, shows the offline strip alone over the kept list (05 §4.1 S-OFF)', async () => {
+    await renderWithI18n(<ConsentsRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: LIVE_GIVEN }));
+    mockWithdraw = () => {
+      mockLive = 'withdrawn';
+      mockOffline = true;
+      return {
+        data: { purpose: 'live_location', action: 'withdraw', recorded: true },
+        error: null,
+        status: 200,
+      };
+    };
+    await fireEvent.press(screen.getByTestId('privacy-consents-withdraw-confirm'));
+    expect(await screen.findByText("Couldn't refresh.")).toBeOnTheScreen();
+    await act(() => setConnection({ offline: true }));
+    expect(screen.queryByText("Couldn't refresh.")).toBeNull();
+    expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
+    await act(() => setConnection({ offline: false }));
+    expect(screen.getByText("Couldn't refresh.")).toBeOnTheScreen();
   });
 
   // Last in the file: two presses in one batch overlap React's act() scopes, which would spoil the next test.

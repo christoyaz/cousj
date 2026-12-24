@@ -10,6 +10,7 @@
 // terms (X6) show only while the server lists them. S-LOAD and S-ERR as 05 §4.1. What each action does is
 // the caller's.
 import type { Consent } from '@cousj/api-client';
+import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -182,13 +183,16 @@ export function ConsentsScreen({
               paddingBottom: bottom + theme.space['6'],
             }}
           >
-            {state.stale === true ? (
-              <ErrorState
-                loaded
-                onRetry={onRetry}
-                retrying={retrying}
-                testID="privacy-consents-refresh"
-              />
+            {/* Offline, the offline strip above says it all: no retry then (05 §4.1 S-OFF). */}
+            {!offline && state.stale === true ? (
+              <View style={{ paddingHorizontal: tokens.layout.gutter }}>
+                <ErrorState
+                  loaded
+                  onRetry={onRetry}
+                  retrying={retrying}
+                  testID="privacy-consents-refresh"
+                />
+              </View>
             ) : null}
             {state.consents.map((c) => {
               const action = press(c);
