@@ -2512,6 +2512,8 @@ private:
     # B33 part 1b, 02 §5.3 (drafted by Claude from 02 §5.1's RLS-helper family): every rider of the trip's live stops is the
     # caller or one private.person shows them; the passenger branch of trip_stops_select.
     - private.rls_trip_stops_shown(uuid)
+    # B47: the driver's branch of trip_stops_select (02 DM-7, §6.4.3): no leg through a blocked member's past or removed stop.
+    - private.rls_trip_line_through_blocked(uuid)
     # B38a part 1, 02 §5.3 (drafted by Claude from 02 §5.1's RLS-helper family): an active session the caller may
     # watch (a confirmed or boarded seat on its trip); live_sessions_select.
     - private.rls_can_watch_live(uuid)

@@ -24,7 +24,15 @@ tags:
     file: ../common/open-trip.yaml
     env:
       TRIP_ID: 'd2300000-0000-4000-8000-000000000003'
-- tapOn: 'Cancel my seat'
+# The row sits at the foot of the trip sheet (S0-110), behind the bar at the peek: open the sheet first.
+- tapOn:
+    id: 'trip.sheet-handle'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.cancelSeat'
+    timeout: 30000
+- tapOn:
+    id: 'trip.cancelSeat'
 - extendedWaitUntil:
     visible:
       id: 'trip.cancel.sheet'

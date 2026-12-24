@@ -6,7 +6,7 @@ oldest request first, at most 200 a run, and calls `svc.delete_account` for each
 block: a failure never stops the others or undoes a member already done, and a member already gone is not a failure. One
 `job_runs` row per run: the count completed, and an error that names only counts and SQLSTATEs (`deletions_failed: n (state)`;
 `deletions_overdue: n` for members still there a day after the tenth day, for example a trip that will not end), so someone looks.
-No Edge Function and no secret: `svc.delete_account` removes the sign-in account in its own transaction. Fictitious data only; run
+Accepted low (attack read of 57ff27eb): the ready filter (`deletion_ready` in the list's WHERE) runs outside the per-member block, so if it ever raised for one member the whole run would stop; no real data makes it raise (it only reads), and the next run is the same, so the run row would show the error. No Edge Function and no secret: `svc.delete_account` removes the sign-in account in its own transaction. Fictitious data only; run
 on the local stack only. The M61 screen and the web delete-account page come in later parts.
 
 The same job removes the one-way codes a deletion kept (parts 5b, 5c): a `kept` code whose end has passed and that waits for no report
