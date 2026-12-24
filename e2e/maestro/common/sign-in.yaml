@@ -54,6 +54,13 @@ appId: app.cousj.dev
     timeout: 60000
 - tapOn: 'Username or email'
 - inputText: "${typeof PERSONA_USERNAME !== 'undefined' && PERSONA_USERNAME || typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'karim.haddad'}"
+# At large text the iOS keyboard covers the password field: its Done button closes it.
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Done'
+    commands:
+      - tapOn: 'Done'
 - tapOn: 'Password'
 - inputText: "${typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || MAESTRO_PERSONA_PASSWORD}"
 # Enter sends the form; the keyboard may hide the button, and Android's hideKeyboard is the Back key, which

@@ -256,6 +256,80 @@ function flowsDir(variant: 'staging' | undefined, out: string): string {
   return target;
 }
 
+/** One flow of a run, with what it is told (maestro's -e). */
+export interface Step {
+  flow: string;
+  env?: Record<string, string>;
+}
+/** One simulator's share of a run: its device, a text size when not the device's own, and its flows in order. */
+export interface Pass {
+  device: string;
+  contentSize?: string;
+  steps: Step[];
+}
+
+const passenger = { PERSONA_USERNAME: 'maya.khoury' };
+
+/**
+ * The rest of the DS-12 set, one flow at a time so that each has its persona. Two runs, so that each build stays
+ * under the lane's 60 minutes. The order matters in the first: the arrival needs the seed's trip of today, and the
+ * search looks for the trip published just before it, from the campus at the time the wheels show.
+ */
+export const RUNS: Record<string, Pass[]> = {
+  'ios-ds12-actions': [
+    {
+      device: 'iPhone 17',
+      steps: [
+        { flow: 'arrival/arrived-wrap-up.yaml' },
+        { flow: 'arrival/arrived-wrap-up.yaml', env: { ...passenger, ARR_SIDE: 'passenger' } },
+        { flow: 'publish/ios-from-campus.yaml' },
+        { flow: 'find/ios-from-campus.yaml', env: passenger },
+        { flow: 'chat/quick-reply.yaml', env: passenger },
+      ],
+    },
+  ],
+  'ios-ds12-sizes': [
+    {
+      // About twice the default size: the design's 200 %.
+      device: 'iPhone 17',
+      contentSize: 'accessibility-large',
+      steps: [{ flow: 'a11y/font-scale-2.yaml' }],
+    },
+    { device: 'iPhone 17', steps: [{ flow: 'pins/no-permission-no-drag.yaml' }] },
+    {
+      device: 'small',
+      steps: [
+        { flow: 'auth/sign-in.yaml' },
+        { flow: 'home/where-to-campus.yaml' },
+        { flow: 'pins/no-permission-no-drag.yaml' },
+      ],
+    },
+  ],
+};
+
+/** One flow on one simulator: no tag filter, its own report, its own values. */
+export function stepArgs(
+  udid: string,
+  flows: string,
+  step: Step,
+  junit: string,
+  sha: string,
+): string[] {
+  return [
+    '--device',
+    udid,
+    'test',
+    join(flows, step.flow),
+    '--format',
+    'junit',
+    '--output',
+    junit,
+    '-e',
+    `COMMIT=${sha}`,
+    ...Object.entries(step.env ?? {}).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
+  ];
+}
+
 export function maestroArgs(
   udid: string,
   suite: string,
@@ -346,7 +420,7 @@ interface DeviceResult {
 }
 
 async function runDevice(
-  plan: DevicePlan,
+  plan: DevicePlan & { steps?: Step[] },
   context: { options: RunOptions; runtime: Runtime; app: string; sha: string },
   deps: Deps,
 ): Promise<DeviceResult> {
@@ -375,11 +449,22 @@ async function runDevice(
     simctl(['install', udid, app]);
     const recording = options.record ? deps.record(udid, files.video) : undefined;
     try {
-      const maestro = deps.run(
-        deps.maestro ?? 'maestro',
-        maestroArgs(udid, options.suite, files.junit, sha, deps.flows),
-      );
-      result.maestro = maestro.status === 0 ? 'passed' : 'failed';
+      const flows = deps.flows ?? join(repoRoot, 'e2e/maestro');
+      const calls =
+        plan.steps === undefined
+          ? [maestroArgs(udid, options.suite, files.junit, sha, flows)]
+          : plan.steps.map((step, index) =>
+              stepArgs(
+                udid,
+                flows,
+                step,
+                files.junit.replace(/\.xml$/, `-${String(index + 1)}-${slug(step.flow)}.xml`),
+                sha,
+              ),
+            );
+      // Every flow runs, whatever the one before it did.
+      const failed = calls.filter((args) => deps.run(deps.maestro ?? 'maestro', args).status !== 0);
+      result.maestro = failed.length === 0 ? 'passed' : 'failed';
       result.junit = files.junit;
       simctl(['io', udid, 'screenshot', files.screenshot]);
       result.screenshot = files.screenshot;
@@ -398,7 +483,7 @@ async function runDevice(
 export async function runLane(options: RunOptions, sha: string, deps: Deps): Promise<number> {
   const notes: string[] = [];
   let runtime: Runtime;
-  let plans: DevicePlan[];
+  let plans: (DevicePlan & { steps?: Step[] })[];
   let app: string;
   try {
     app = findApp(options.app, deps.list);
@@ -411,7 +496,19 @@ export async function runLane(options: RunOptions, sha: string, deps: Deps): Pro
     const picked = pickRuntime(listed.stdout, options.runtime);
     runtime = picked.runtime;
     if (picked.note !== undefined) notes.push(picked.note);
-    plans = planDevices(options.devices, runtime);
+    const passes = RUNS[options.suite];
+    plans =
+      passes === undefined
+        ? planDevices(options.devices, runtime)
+        : passes.flatMap((pass) =>
+            planDevices([pass.device], runtime).map((plan) => ({
+              ...plan,
+              steps: pass.steps,
+              ...(pass.contentSize === undefined
+                ? {}
+                : { contentSize: pass.contentSize, label: `${plan.label} large text` }),
+            })),
+          );
     for (const plan of plans) if (plan.note !== undefined) notes.push(plan.note);
   } catch (error) {
     deps.log((error as Error).message);

@@ -60,7 +60,8 @@ workflows:
   # `ios_lane` (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and MAESTRO_PERSONA_PASSWORD of a
   # member persona, never a staff one). It sets none of them here. A workflow of its own, so the About run above
   # needs no group; codemagic-trigger.ts picks it for the suite `ios-signed-in`. Before a run: reset the demo data.
-  # Not run yet.
+  # The suites `ios-ds12-actions` and `ios-ds12-sizes` (the rest of DS-12) use it too: tools/ci/ios-sim-run.ts RUNS
+  # names their simulators and flows. Not run yet.
   ios-sim-signed-in:
     name: iOS simulator lane, signed in
     instance_type: mac_mini_m2

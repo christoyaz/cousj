@@ -7,9 +7,9 @@
 import { appendFileSync } from 'node:fs';
 
 export const WORKFLOW_ID = 'ios-sim-lane';
-/** The signed-in suite has its own workflow, the only one that takes the variable group `ios_lane`. */
+/** The signed-in suites have their own workflow, the only one that takes the variable group `ios_lane`. */
 export const workflowFor = (suite: string): string =>
-  suite === 'ios-signed-in' ? 'ios-sim-signed-in' : WORKFLOW_ID;
+  /^ios-(signed-in|ds12-[a-z]+)$/.test(suite) ? 'ios-sim-signed-in' : WORKFLOW_ID;
 const API = 'https://api.codemagic.io/builds';
 
 const fail = (message: string): never => {
