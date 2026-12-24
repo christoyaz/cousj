@@ -2,7 +2,8 @@
 // three-height sheet and the ActionBar below it at every height (S0-66). The peek is the next stop only: "Next stop ·
 // 07:46", its place, and two buttons: « I'm here » (open from the pickup − 15 min) and « Absent » (greyed as "Absent ·
 // 07:51" until its time); On board is not a button. Half lists the other stops as plain rows, then the campus with its
-// planned arrival and the promise. The bar is Start trip, then Navigate (→ M37) with Arrived beside it, then Close
+// planned arrival and the promise. The bar is Start trip, then Navigate (→ M37) with Arrived beside it (all three on
+// a trip the clock started before the driver's tap), then Close
 // once the trip is over. The instants are the server's (trip-day-driver.ts); a refusal shows in the peek, the early
 // Arrived as a strip that records it anyway. Fed by props; calls no server. The passenger's view is part 2.
 import type { DriverTrip } from '@cousj/api-client';
@@ -30,6 +31,7 @@ import { VerifiedBadge } from '../../../ui/VerifiedBadge';
 import { driverDay, type DayStop } from '../trip-day-driver';
 import { AbsentSheet } from './AbsentSheet';
 import { CodeEntry } from './CodeEntry';
+import { InterruptTripHost } from './InterruptTripHost';
 import type { TripDayActions } from '../useTripDayActions';
 
 export interface TripDayScreenProps {
@@ -38,6 +40,8 @@ export interface TripDayScreenProps {
   actions: TripDayActions;
   onBack: () => void;
   onNavigate: () => void;
+  /** The trip was read as changed by the day itself (Interrupt trip): the route reads it again. */
+  onChanged?: () => void;
 }
 
 const TRIP_OVER: Record<string, string> = {
@@ -54,6 +58,7 @@ function pointOf(trip: DriverTrip, seq: number): LatLng | undefined {
 
 /** The longest one sharing session runs (04 §5.2). */
 const SHARE_LIMIT_MS = 2 * 3_600_000;
+const SHARE_AFTER_ARRIVAL_MS = 30 * 60_000;
 
 /** Absent asks first (05 M39): the sheet is drawn beside the day, which is hidden from the screen reader while it is up. */
 export function TripDayScreen(props: TripDayScreenProps) {
@@ -62,6 +67,8 @@ export function TripDayScreen(props: TripDayScreenProps) {
     null,
   );
   const [open, setOpen] = useState(false);
+  // Interrupt trip asks first too (03 TR-7): its sheet is drawn beside the day, like Absent's.
+  const [interrupting, setInterrupting] = useState(false);
   const { actions } = props;
   return (
     <>
@@ -71,7 +78,17 @@ export function TripDayScreen(props: TripDayScreenProps) {
           setAbsentFor({ bookingId, name });
           setOpen(true);
         }}
-        asking={open}
+        onInterrupt={() => setInterrupting(true)}
+        asking={open || interrupting}
+      />
+      <InterruptTripHost
+        tripId={props.trip.id}
+        visible={interrupting}
+        onClose={() => setInterrupting(false)}
+        onDone={() => {
+          setInterrupting(false);
+          props.onChanged?.();
+        }}
       />
       <AbsentSheet
         visible={open}
@@ -90,6 +107,8 @@ export function TripDayScreen(props: TripDayScreenProps) {
 interface TripDayViewProps extends TripDayScreenProps {
   /** The driver tapped Absent for this seat: the sheet asks. */
   onAbsent: (bookingId: string, name: string | null) => void;
+  /** The driver tapped Interrupt trip: the sheet asks. */
+  onInterrupt: () => void;
   /** The sheet is up: the day behind it is not read out. */
   asking: boolean;
 }
@@ -101,6 +120,7 @@ function TripDayView({
   onBack,
   onNavigate,
   onAbsent,
+  onInterrupt,
   asking,
 }: TripDayViewProps) {
   const theme = useAppTheme();
@@ -156,25 +176,38 @@ function TripDayView({
       ? t('tripday.row.noTime', { n: stop.n })
       : t('tripday.row', { n: stop.n, time: at });
   };
-  // A session lasts 2 h at most (04 §5.2): a trip 2 h old has used its limit, so no second window is invited.
+  // A session lasts 2 h at most and never past the arrival + 30 min (04 §5.2): no window is invited after either.
+  // The 2 h count from the driver's own tap: on a trip the clock started, a session cannot begin before it.
+  const sharingFrom = trip.driverStartedAt ?? trip.startedAt;
+  const arrivalAt = trip.latestArrivalAt ?? trip.plannedArrivalAt;
   const withinShareLimit =
-    trip.startedAt === null || now.getTime() < Date.parse(trip.startedAt) + SHARE_LIMIT_MS;
+    (sharingFrom === null || now.getTime() < Date.parse(sharingFrom) + SHARE_LIMIT_MS) &&
+    (arrivalAt === null || now.getTime() < Date.parse(arrivalAt) + SHARE_AFTER_ARRIVAL_MS);
   const over = TRIP_OVER[trip.status];
   const next = day.next;
   const notice = actions.notice;
 
+  const arrivedAction = {
+    label: t('tripday.arrived'),
+    onPress: () => actions.arrived(),
+    disabled: !day.arrived || actions.busy,
+  };
   const bar =
-    day.bar === 'over' ? (
+    day.bar === 'start_running' ? (
+      // The clock started the trip: the driver's tap is still what shares the position (TR-3, 04 §5.1).
+      <ActionBar
+        testID="tripday.action"
+        primary={{ label: t('tripday.start'), onPress: actions.start, loading: actions.busy }}
+        start={{ label: t('tripday.navigate'), icon: 'navigate', onPress: onNavigate }}
+        text={arrivedAction}
+      />
+    ) : day.bar === 'over' ? (
       <ActionBar testID="tripday.action" primary={{ label: t('common.close'), onPress: onBack }} />
     ) : day.bar === 'navigate' ? (
       <ActionBar
         testID="tripday.action"
         primary={{ label: t('tripday.navigate'), icon: 'navigate', onPress: onNavigate }}
-        text={{
-          label: t('tripday.arrived'),
-          onPress: () => actions.arrived(),
-          disabled: !day.arrived || actions.busy,
-        }}
+        text={arrivedAction}
       />
     ) : (
       <ActionBar
@@ -369,6 +402,15 @@ function TripDayView({
               <AppText role="body">{campusLine}</AppText>
             </View>
           )}
+          {day.bar === 'navigate' || day.bar === 'start_running' ? (
+            // A running trip can be ended (also one the clock started and the driver has not tapped yet) (03 TR-7): never beside Arrived, so a tap on it is a choice, and it asks first.
+            <AppButton
+              variant="text"
+              label={t('tripday.interrupt')}
+              onPress={onInterrupt}
+              testID="tripday.interrupt"
+            />
+          ) : null}
         </View>
       </AppBottomSheet>
     </View>
