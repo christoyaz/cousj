@@ -34,10 +34,14 @@ function report(status: string, hasConversation = true) {
       captured_at: AT,
       target: null,
       trip: null,
-      messages: [
-        { id: 2, sender: 'reporter', sent_at: AT, body: 'See you at eight.' },
-        { id: 3, sender: 'target', sent_at: AT, body: 'A rude fictitious line.' },
-      ],
+      // Without the reporter's yes the snapshot holds the reported message alone (`report_thread_attached`).
+      messages: !hasConversation
+        ? [{ id: 3, sender: 'target', sent_at: AT, body: 'A rude fictitious line.' }]
+        : [
+            { id: 1, sender: 'other', sent_at: AT, body: 'Trip accepted.' },
+            { id: 2, sender: 'reporter', sent_at: AT, body: 'See you at eight.' },
+            { id: 3, sender: 'target', sent_at: AT, body: 'A rude fictitious line.' },
+          ],
       request_note: null,
     },
     target_history: {
@@ -77,7 +81,7 @@ interface Setup {
   roles?: string[];
   hasConversation?: boolean;
   conversation?: () => Answer;
-  remove?: () => Answer;
+  remove?: (messageId: unknown) => Answer;
 }
 
 function setup({
@@ -85,14 +89,15 @@ function setup({
   roles = ['moderator'],
   hasConversation = true,
   conversation = () => ok(CONVERSATION),
-  remove = () => ok({ action_id: ID, message_id: 3 }),
+  remove = (messageId) => ok({ action_id: ID, message_id: messageId }),
 }: Setup = {}) {
   const { client, calls } = fakeClient(
     asStaff(roles, (call: Call) => {
       if (call.name === 'admin_get_report')
         return ok(report(typeof status === 'function' ? status() : status, hasConversation));
       if (call.name === 'admin_get_report_conversation') return conversation();
-      if (call.name === 'admin_remove_message') return remove();
+      if (call.name === 'admin_remove_message')
+        return remove((call.args as { p_message_id: unknown }).p_message_id);
       if (call.name === 'admin_entity_audit') return ok({ rows: [] });
       return refused('not_found', 404);
     }),
@@ -142,6 +147,8 @@ const removeButtons = (list: HTMLElement) =>
 async function removeFromEvidence(index: number) {
   const list = await evidence();
   const button = await within(itemAt(list, index)).findByRole('button', { name: 'Remove message' });
+  // As a browser does on a click: the dialog gives the keyboard back to what had it.
+  button.focus();
   fireEvent.click(button);
   await confirmWithReason(/^remove message$/i);
   return list;
@@ -150,7 +157,7 @@ async function removeFromEvidence(index: number) {
 describe('removing a message from the evidence', () => {
   it('removes the reported message of a report with no shared conversation, and marks it', async () => {
     const calls = setup({ hasConversation: false });
-    const list = await removeFromEvidence(1);
+    const list = await removeFromEvidence(0);
     await screen.findByText('Message removed.');
     expect(named(calls, 'admin_remove_message').map((c) => c.args)).toEqual([
       {
@@ -160,15 +167,15 @@ describe('removing a message from the evidence', () => {
         p_client_request_id: expect.any(String) as string,
       },
     ]);
-    expect(itemAt(list, 1).textContent).toContain('Removed');
-    expect(itemAt(list, 1).textContent).toContain('A rude fictitious line.');
-    expect(removeButtons(list)).toHaveLength(1);
+    expect(itemAt(list, 0).textContent).toContain('Removed');
+    expect(itemAt(list, 0).textContent).toContain('A rude fictitious line.');
+    expect(removeButtons(list)).toHaveLength(0);
   });
 
   it('shows the chosen words in the dialog', async () => {
     setup();
     const list = await evidence();
-    fireEvent.click(await within(itemAt(list, 1)).findByRole('button', { name: 'Remove message' }));
+    fireEvent.click(await within(itemAt(list, 2)).findByRole('button', { name: 'Remove message' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('A rude fictitious line.');
   });
@@ -188,7 +195,7 @@ describe('removing a message from the evidence', () => {
   it('marks the same message in the full conversation', async () => {
     setup();
     const conversation = await openConversation();
-    await removeFromEvidence(1);
+    await removeFromEvidence(2);
     await screen.findByText('Message removed.');
     expect(itemAt(conversation, 2).textContent).toContain('Removed');
     expect(within(itemAt(conversation, 2)).queryByRole('button')).toBeNull();
@@ -196,7 +203,7 @@ describe('removing a message from the evidence', () => {
 
   it('keeps the dialog with the refusal when the server says no', async () => {
     setup({ remove: () => refused('forbidden', 403) });
-    const list = await removeFromEvidence(1);
+    const list = await removeFromEvidence(2);
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByRole('alert');
     // The page behind the dialog is hidden from role queries.
@@ -205,8 +212,37 @@ describe('removing a message from the evidence', () => {
 
   it('marks a message another moderator removed first', async () => {
     setup({ remove: () => refused('invalid_state', 409) });
-    const list = await removeFromEvidence(1);
-    await waitFor(() => expect(itemAt(list, 1).textContent).toContain('Removed'));
+    const list = await removeFromEvidence(2);
+    await waitFor(() => expect(itemAt(list, 2).textContent).toContain('Removed'));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers nothing on a system line, which the server refuses', async () => {
+    setup();
+    const list = await evidence();
+    await waitFor(() => expect(removeButtons(list)).toHaveLength(2));
+    expect(within(itemAt(list, 0)).queryByRole('button')).toBeNull();
+  });
+
+  it('says the removal once, above the list it happened in, and keeps the keyboard there', async () => {
+    setup();
+    const conversation = await openConversation();
+    fireEvent.click(
+      within(itemAt(conversation, 1)).getByRole('button', { name: 'Remove message' }),
+    );
+    await confirmWithReason(/^remove message$/i);
+    await screen.findByText('Message removed.');
+    const list = await removeFromEvidence(2);
+    await waitFor(() => expect(document.activeElement).toBe(list));
+    const done = screen.getAllByText('Message removed.');
+    expect(done).toHaveLength(1);
+    expect(done[0]?.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(itemAt(list, 1).textContent).toContain('Removed');
+  });
+
+  it('keeps the keyboard on the list when another moderator removed it first', async () => {
+    setup({ remove: () => refused('invalid_state', 409) });
+    const list = await removeFromEvidence(2);
+    await waitFor(() => expect(document.activeElement).toBe(list));
   });
 });

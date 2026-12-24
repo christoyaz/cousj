@@ -120,6 +120,11 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
   // Messages removed on this page: the evidence and the conversation hold the same ones.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const onRemoved = (messageId: string) => setRemoved((ids) => new Set(ids).add(messageId));
+  const [doneIn, setDoneIn] = useState<'evidence' | 'conversation' | null>(null);
+  const doneProps = (list: 'evidence' | 'conversation') => ({
+    isDone: doneIn === list,
+    setDone: (done: boolean) => setDoneIn(done ? list : null),
+  });
   return (
     <>
       <h1 tabIndex={-1} className="text-2xl font-semibold">
@@ -175,9 +180,20 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
                 </>
               )}
             </Section>
-            <Evidence d={d} now={now} removed={removed} onRemoved={onRemoved} />
+            <Evidence
+              d={d}
+              now={now}
+              removed={removed}
+              onRemoved={onRemoved}
+              {...doneProps('evidence')}
+            />
             {d.hasConversation ? (
-              <ReportConversationPanel d={d} removed={removed} onRemoved={onRemoved} />
+              <ReportConversationPanel
+                d={d}
+                removed={removed}
+                onRemoved={onRemoved}
+                {...doneProps('conversation')}
+              />
             ) : null}
             <History d={d} now={now} />
             {d.related.length === 0 ? null : (
@@ -215,11 +231,15 @@ function Evidence({
   now,
   removed,
   onRemoved,
+  isDone,
+  setDone,
 }: {
   d: ReportDetail;
   now: Date;
   removed: ReadonlySet<string>;
   onRemoved: (messageId: string) => void;
+  isDone: boolean;
+  setDone: (done: boolean) => void;
 }) {
   const { t } = useTranslation();
   const e = d.evidence;
@@ -254,7 +274,14 @@ function Evidence({
         </div>
       )}
       {e.messages.length === 0 ? null : (
-        <EvidenceMessages d={d} messages={e.messages} removed={removed} onRemoved={onRemoved} />
+        <EvidenceMessages
+          d={d}
+          messages={e.messages}
+          removed={removed}
+          onRemoved={onRemoved}
+          isDone={isDone}
+          setDone={setDone}
+        />
       )}
       {e.requestNote === null ? null : (
         <>

@@ -27,11 +27,15 @@ export function ReportConversationPanel({
   d,
   removed,
   onRemoved,
+  isDone,
+  setDone,
 }: {
   d: ReportDetail;
   /** Messages removed on this page, here or in the evidence. */
   removed: ReadonlySet<string>;
   onRemoved: (messageId: string) => void;
+  isDone: boolean;
+  setDone: (done: boolean) => void;
 }) {
   const { t } = useTranslation();
   const client = useConsoleClient();
@@ -91,6 +95,8 @@ export function ReportConversationPanel({
     },
     onRemoved,
     onDone: () => setFocusHeading((n) => n + 1),
+    isDone,
+    setDone,
   });
 
   // Inside a dialog, with the way on when the refusal is about the sign-in.
@@ -120,6 +126,7 @@ export function ReportConversationPanel({
         </>
       ) : (
         <>
+          {remove.done}
           {conversation.truncated ? (
             <p className="text-muted-foreground">{t('console.reports.conversation.truncated')}</p>
           ) : null}
@@ -140,7 +147,7 @@ export function ReportConversationPanel({
               ))}
             </ul>
           )}
-          {remove.outcome}
+          {remove.refused}
         </>
       )}
       <ReasonDialog

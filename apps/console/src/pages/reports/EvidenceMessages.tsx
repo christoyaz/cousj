@@ -14,11 +14,15 @@ export function EvidenceMessages({
   messages,
   removed,
   onRemoved,
+  isDone,
+  setDone,
 }: {
   d: ReportDetail;
   messages: NonNullable<ReportDetail['evidence']>['messages'];
   removed: ReadonlySet<string>;
   onRemoved: (messageId: string) => void;
+  isDone: boolean;
+  setDone: (done: boolean) => void;
 }) {
   const { t } = useTranslation();
   const baseId = useId();
@@ -31,12 +35,15 @@ export function EvidenceMessages({
       return m === undefined ? undefined : text(m.body);
     },
     onRemoved,
+    isDone,
+    setDone,
     // The button that opened the dialog is gone: the keyboard goes to the list, after the dialog's own focus return.
     onDone: () => setTimeout(() => list.current?.focus()),
   });
 
   return (
     <>
+      {remove.done}
       <ul
         ref={list}
         tabIndex={-1}
@@ -57,7 +64,7 @@ export function EvidenceMessages({
             <span id={`${baseId}-${m.id}`} className="whitespace-pre-wrap">
               {text(m.body)}
             </span>
-            {remove.ask === null || removed.has(m.id) ? null : (
+            {remove.ask === null || m.sender === 'other' || removed.has(m.id) ? null : (
               <Button
                 variant="outline"
                 className="justify-self-start"
@@ -70,7 +77,7 @@ export function EvidenceMessages({
           </li>
         ))}
       </ul>
-      {remove.outcome}
+      {remove.refused}
       {remove.dialog}
     </>
   );

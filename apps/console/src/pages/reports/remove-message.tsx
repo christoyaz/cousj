@@ -20,8 +20,10 @@ export function failureCode(error: unknown): string {
 export interface RemoveMessage {
   /** Opens the reason dialog for a message; null when no removal is offered. */
   ask: ((messageId: string) => void) | null;
-  /** The dialog, a refusal of a closed dialog and the "removed" line. */
-  outcome: ReactNode;
+  /** The "removed" line, shown above the list it happened in. */
+  done: ReactNode;
+  /** A refusal whose dialog is closed. */
+  refused: ReactNode;
   dialog: ReactNode;
 }
 
@@ -31,10 +33,15 @@ export function useRemoveMessage(
     textOf,
     onRemoved,
     onDone,
+    isDone,
+    setDone,
   }: {
     textOf: (messageId: string) => string | undefined;
     onRemoved: (messageId: string) => void;
     onDone: () => void;
+    /** Whether the page's last removal was made here: one "removed" line for both lists. */
+    isDone: boolean;
+    setDone: (done: boolean) => void;
   },
 ): RemoveMessage {
   const { t } = useTranslation();
@@ -43,7 +50,6 @@ export function useRemoveMessage(
   const staff = useStaff();
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   const [removing, setRemoving] = useState<string | null>(null);
-  const [removedDone, setRemovedDone] = useState(false);
   const inFlight = useRef(false);
 
   const mayRemove =
@@ -77,7 +83,7 @@ export function useRemoveMessage(
     onSuccess: ({ messageId }) => {
       markRemoved(messageId);
       setRemoving(null);
-      setRemovedDone(true);
+      setDone(true);
       onDone();
       // The removal writes an audit row, which the trail below the page shows.
       void queryClient.invalidateQueries({ queryKey: ['report', d.id, 'audit'] });
@@ -99,6 +105,7 @@ export function useRemoveMessage(
       if (code === 'invalid_state' && (status === 'in_review' || status === 'escalated')) {
         markRemoved(messageId);
         setRemoving(null);
+        onDone();
       }
     },
     onSettled: () => {
@@ -110,18 +117,15 @@ export function useRemoveMessage(
     ask: mayRemove
       ? (messageId) => {
           remove.reset();
-          setRemovedDone(false);
+          setDone(false);
           setRemoving(messageId);
         }
       : null,
-    outcome: (
-      <>
-        {removedDone ? <p role="status">{t('console.reports.conversation.removedDone')}</p> : null}
-        {target !== null || remove.error === null ? null : (
-          <ErrorMessage code={failureCode(remove.error)} reference={reference} />
-        )}
-      </>
-    ),
+    done: isDone ? <p role="status">{t('console.reports.conversation.removedDone')}</p> : null,
+    refused:
+      target !== null || remove.error === null ? null : (
+        <ErrorMessage code={failureCode(remove.error)} reference={reference} />
+      ),
     dialog: (
       <ReasonDialog
         open={target !== null}
