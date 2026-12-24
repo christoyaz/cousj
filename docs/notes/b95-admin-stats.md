@@ -1,19 +1,19 @@
 # b95-admin-stats
 
-B95, part 1 (X7): `admin_stats`, the console's operational numbers for a period. Aggregates only, for a moderator or
-an admin with MFA. No page yet.
+B95 (X7): the console's Stats page and `admin_stats`, its operational numbers for a period. Aggregates only, for a
+moderator or an admin with MFA. The Impact USJ block is X3's.
 
 ## CHANGELOG
 
 ### Added
 
-- B95: the numbers behind the console's Stats page (members, trips, seats, requests, reports, by campus).
+- B95: a Stats page in the console (members, trips, seats, requests, reports, by campus), aggregates only.
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                    |
-| --------------- | ---- | ---------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B95  | Cloud thread (Claude Sonnet): the `admin_stats` RPC, test-first. |
+| Date            | Step | What was done                                                                         |
+| --------------- | ---- | ------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B95  | Cloud thread (Claude Sonnet): the `admin_stats` RPC and the console page, test-first. |
 
 ## decisions-log
 
@@ -24,6 +24,7 @@ an admin with MFA. No page yet.
 | Thu 24 Dec 2026 | B95 | Decided by Claude: a sanction carries no trip, so it counts for a campus through a report it names; admin stats has no `features.*` flag, as the design names none.                                                                |                  |
 | Thu 24 Dec 2026 | B95 | Decided by Claude after review: with a small role cell, every cell of 5 or more is "hidden"; the all-campus role split ignores the period; no sanction that names a report the caller is a party to is counted.                    |                  |
 | Thu 24 Dec 2026 | B95 | Accepted by Claude: a campus's trips, seats, requests, events and reports can be had by subtraction (how many, not who); narrow periods or two days compared can still narrow down a role split.                                   |                  |
+| Thu 24 Dec 2026 | B95 | Decided by Claude: the role split reads "Studying, Teaching, PSG staff", because the wording check bans "student" in every string; the check is unchanged.                                                                         |                  |
 
 ## steps-status
 
@@ -31,5 +32,5 @@ an admin with MFA. No page yet.
 steps:
   B95:
     status: in-progress
-    notes: 'the admin_stats RPC; the console page is left'
+    notes: 'the admin_stats RPC and the console Stats page; landing and the Impact USJ block (X3) are left'
 ```

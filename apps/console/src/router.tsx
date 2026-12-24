@@ -107,6 +107,12 @@ export function createRoutes(
           }),
         },
         {
+          path: 'stats',
+          lazy: async () => ({
+            Component: (await import('./pages/stats/StatsPage')).StatsPage,
+          }),
+        },
+        {
           path: 'users/:id',
           lazy: async () => ({
             Component: (await import('./pages/users/UserDetailPage')).UserDetailPage,

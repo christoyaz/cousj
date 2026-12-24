@@ -27,6 +27,7 @@ const SECTIONS = [
   { to: '/sanctions', label: tk('console.sanctions.title') },
   { to: '/campuses', label: tk('console.campuses.title') },
   { to: '/staff', label: tk('console.staff.title'), admin: true },
+  { to: '/stats', label: tk('console.stats.title') },
   { to: '/rules', label: tk('console.rules.title') },
   { to: '/audit', label: tk('console.auditLog.title'), admin: true },
   { to: '/settings', label: tk('console.settings.title'), admin: true },
