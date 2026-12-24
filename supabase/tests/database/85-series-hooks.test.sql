@@ -1,12 +1,13 @@
 -- B37 part 3a (design 03 §3.6 SB-2, SB-3, SB-4, §4.9, §1.8): the standing weekly seats follow their series and their pair.
 -- A series paused pauses its standing seats; resumed, the seats of members who are still active and not blocked come back
 -- (a suspended passenger's stays paused); ended, they end (reason series_ended, the passenger told). A block between the
--- passenger and the driver ends the standing seats between them, silently (a notice would show the block). Every path that
--- changes a series' status is covered, because the hook is a trigger on trip_series. Fictitious people only; everything rolls back.
+-- passenger and the driver leaves them as they are (block_user is not touched; the policy hides them and the renewal ends them).
+-- Every path that changes a series' status is covered, because the hook is a trigger on trip_series. The hourly job's end-date
+-- step and a member's deletion lock their series in one ascending pass (§1.8 level 1). Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(24);
+select plan(30);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -222,6 +223,56 @@ select is(pg_temp.call('U-ACC', $$select to_jsonb((select count(*) from public.s
 select is(pg_temp.call('U-DRV', $$select to_jsonb((select count(*) from public.series_bookings where passenger_id is not null))$$) #>> '{ok}', '1',
   'while the driver still reads the other passenger''s seat on the series (only that pair is hidden)');
 rollback to savepoint block_leaves_seat;
+
+
+-- The hourly job: SE-4 ends the due series one by one, ascending, and the standing seats follow.
+savepoint job_end;
+update public.trip_series set ends_on = (now() at time zone tz)::date - 1 where id in
+  ('a2900000-0000-4000-8000-000000000001', 'a2900000-0000-4000-8000-0000000000f1');
+select private.job_materialise_series(now());
+select is(pg_temp.sb(), 'ended:series_ended:true', 'the hourly job''s end-date step ends the standing seat with its series');
+select is(pg_temp.sb('a3700000-0000-4000-8000-0000000000f1'), 'ended:series_ended:true', 'for each due series');
+select is((select count(*) from public.notifications as n where n.type = 'series_booking.ended'), 2::bigint, 'and tells each passenger');
+rollback to savepoint job_end;
+savepoint job_end_one;
+update public.trip_series set ends_on = (now() at time zone tz)::date - 1 where id = 'a2900000-0000-4000-8000-000000000001';
+select private.job_materialise_series(now());
+select is(pg_temp.sb('a3700000-0000-4000-8000-0000000000f1'), 'active:-:false', 'a series not yet due keeps its seat');
+rollback to savepoint job_end_one;
+
+-- §1.8 level 1: a member's deletion holds the series where the member has a live standing seat, FOR NO KEY UPDATE, before its first
+-- user lock (a resume or an end of that series takes its seats and then its driver's user lock, so the other order deadlocks).
+-- U-CXL's seat is on the copy F1, which nothing above updates, so its row carries no lock mode from this test's own writes.
+savepoint deletion_locks_series;
+create extension pgrowlocks with schema extensions;
+create temp table series_modes (series_id uuid not null, modes text[] not null);
+grant all on series_modes to public;
+create temp table lock_log (seq bigserial primary key, id uuid not null);
+grant all on lock_log to public;
+grant usage on sequence lock_log_seq_seq to public;
+create or replace function private.lock_key(p_kind text, p_id uuid) returns bigint
+language plpgsql volatile set search_path = ''
+as $f$
+begin
+  if p_kind is null or p_id is null then
+    raise exception using errcode = 'XX000', message = 'lock_key_null';
+  end if;
+  if p_kind = 'user' then
+    if not exists (select 1 from pg_temp.lock_log) then
+      insert into pg_temp.series_modes
+        select s.id, r.modes from extensions.pgrowlocks('public.trip_series') as r join public.trip_series as s on s.ctid = r.locked_row;
+    end if;
+    insert into pg_temp.lock_log (id) values (p_id);
+  end if;
+  return ('x' || left(md5(p_kind || ':' || p_id::text), 16))::bit(64)::bigint;
+end;
+$f$;
+select private.deletion_effects(pg_temp.uid('U-CXL'), now());
+select ok(exists (select 1 from series_modes as m where m.series_id = 'a2900000-0000-4000-8000-0000000000f1'
+    and m.modes && array['For No Key Update', 'No Key Update']),
+  'a deletion holds the series of the member''s standing seat FOR NO KEY UPDATE when its first user lock starts');
+select is(pg_temp.sb('a3700000-0000-4000-8000-0000000000f1'), 'ended:member_deleted:true', 'and ends that seat as the member is deleted');
+rollback to savepoint deletion_locks_series;
 
 select * from finish();
 rollback;

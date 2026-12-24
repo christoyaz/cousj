@@ -70,3 +70,59 @@ $$;
 revoke all on function private.trip_series_standing_seats() from public, anon, authenticated, service_role;
 create trigger trip_series_standing_seats after update of status on public.trip_series
   for each row when (old.status is distinct from new.status) execute function private.trip_series_standing_seats();
+
+-- 03 §1.8 level 1, review round 2: the end-date step of the hourly job updated every due series in one statement, in scan order, so
+-- two due series of a driver could be locked in the opposite order to a deletion that locks a member's series ascending
+-- (the new trigger locks each series' seats after it). Each due series is now locked, ascending, one at a time (a series held
+-- by someone else is left for the next hour, as the run's own loop below already does with `skip locked`), and ended on its own,
+-- which fires the trigger once per series. The rest of the function is main's text (20261217040000).
+create or replace function private.job_materialise_series(p_now timestamptz default now()) returns integer
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_run bigint;
+  v_made integer := 0;
+  v_errors text[] := '{}';
+  v_series public.trip_series;
+  v_due uuid;
+begin
+  insert into private.job_runs (job, started_at) values ('materialise-series', pg_catalog.clock_timestamp())
+  returning id into v_run;
+
+  -- SE-4: ends_on has passed (03 §3.2); the standing bookings end with it (the trigger on trip_series.status, B37).
+  for v_due in
+    select s.id from public.trip_series as s
+    where s.status in ('active', 'paused') and s.ends_on < (p_now at time zone s.tz)::date
+    order by s.id for no key update skip locked
+  loop
+    update public.trip_series as s set status = 'ended', paused_until = null, ended_at = p_now where s.id = v_due;
+  end loop;
+
+  for v_series in
+    select * from public.trip_series as s
+    where s.status = 'active'
+       or (s.status = 'paused' and s.paused_until is not null and s.paused_until <= (p_now at time zone s.tz)::date)
+    -- Review round 1 (Opus): the drivers' advisory locks are taken in ascending driver id (03 §1.8), as
+    -- accept_ride_request takes its two, so the job and an accept never wait on each other in a cycle.
+    order by s.driver_id, s.id
+    for update skip locked
+  loop
+    begin
+      if v_series.status = 'paused' then
+        update public.trip_series as s set status = 'active', paused_until = null where s.id = v_series.id; -- SE-3
+      end if;
+      v_made := v_made + cardinality(private.materialise_series(v_series.id, p_now));
+    exception when others then
+      v_errors := v_errors || (v_series.id::text || ': ' || sqlstate);
+    end;
+  end loop;
+
+  update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_made,
+    error = nullif(array_to_string(v_errors, '; '), '')
+  where r.id = v_run;
+  return v_made;
+end;
+$$;
+revoke all on function private.job_materialise_series(timestamptz) from public, anon, authenticated, service_role;
+comment on function private.job_materialise_series(timestamptz) is
+  '03 §3.2, §6: the hourly job. SE-4 first: each due series is locked ascending and ended on its own (B37, so the standing seats follow); then each active series, and each paused one whose paused_until has come, runs materialise_series in its own block.';
