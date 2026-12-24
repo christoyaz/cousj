@@ -16,7 +16,7 @@ import type {
 } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -351,6 +351,19 @@ export function PassengerTrip({
   useEffect(() => {
     if (seated) forgetProspect(tripId);
   }, [seated, tripId]);
+  // With a request seen or sent here, the search row goes too once the page is left (a cancel or removal notice must
+  // not offer it again); a withdrawal on this page keeps it, so the member can ask again.
+  const requesting = page?.relation === 'requester' || sent !== null;
+  const stale = useRef(false);
+  useEffect(() => {
+    if (requesting) stale.current = true;
+  }, [requesting]);
+  useEffect(
+    () => () => {
+      if (stale.current) forgetProspect(tripId);
+    },
+    [tripId],
+  );
   const shown =
     page !== null
       ? fromPage(page, unnamedArea)
@@ -432,7 +445,7 @@ export function PassengerTrip({
         <EmptyState
           icon="status.info"
           text={t('trip.unavailable')}
-          primary={{ label: t('notFound.goHome'), onPress: () => router.replace('/') }}
+          primary={{ label: t('notFound.goHome'), onPress: () => router.dismissTo('/') }}
           testID="trip.unavailable"
         />
         {snackbarAt(bottom)}
@@ -519,6 +532,7 @@ export function PassengerTrip({
     void withdrawRequest.withdraw(requestId).then((result) => {
       if (result === null) return;
       if (result.ok) {
+        stale.current = false;
         setSent(null);
         onChanged();
         return;
