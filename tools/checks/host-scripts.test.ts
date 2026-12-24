@@ -2247,6 +2247,7 @@ case "$path" in
     if [[ "$*" == *"-H @-"* ]] && grep -q '^x-ops-token: .' ; then
       printf 'HTTP/2 503\\r\\n\\r\\n{"ok":false,"env":"staging","version":"%s","checks":{"db":true}}' "\${OPS_VERSION:-${releaseName}}"
     else printf 'HTTP/2 401\\r\\n\\r\\n{"error":"forbidden"}'; fi ;;
+  /functions/v1/search-trips|/functions/v1/trip-quote) printf 'HTTP/2 401\\r\\n\\r\\n{"message":"BODYMARKER"}' ;;
   /auth/v1/settings) printf 'HTTP/2 200\\r\\n\\r\\n{"external":{"email":false,"phone":false,"anonymous_users":false,"keycloak":true,"azure":false}}' ;;
   /realms/usj-dev/.well-known/openid-configuration) printf 'HTTP/2 200\\r\\n\\r\\n{"issuer":"https://idp.${DOMAIN}/realms/usj-dev"}' ;;
   *) printf 'HTTP/2 404\\r\\n\\r\\n' ;;
@@ -2272,6 +2273,50 @@ esac`;
     expect(out).toContain('smoke: OK');
     expect(out).not.toContain('FAIL');
     expect(status).toBe(0);
+  });
+
+  // B101 (24 Dec 2026): the first search after a deploy met a cold functions runtime (its router loads a function and
+  // its imports on the first call; the smoke test called only push-receipts and ops-health). One call each now loads search-trips and trip-quote, as nobody: the publishable key only.
+  it('warms search-trips and trip-quote once each, with the publishable key and no member, and never fails on it', () => {
+    const log = join(mkdtempSync(join(tmpdir(), 'cousj-curl-')), 'args.log');
+    const logging = `printf '%s\\n' "$*" >> '${log.split('\\').join('/')}'\n${healthyCurl()}`;
+    const h = host(stagingEnv(), { curl: logging, docker: healthyDocker });
+    const { status, out } = h.run('smoke.sh');
+    expect(status).toBe(0);
+    expect(out).toContain('smoke: OK');
+    expect(out).toMatch(/^WARM search-trips answered \d+$/m);
+    expect(out).toMatch(/^WARM trip-quote answered \d+$/m);
+    // Exactly these lines, and the body of an answer (it carries a marker here) and the key are never printed.
+    expect(out.split('\n').filter((l) => l.startsWith('WARM '))).toEqual([
+      'WARM search-trips answered 401',
+      'WARM trip-quote answered 401',
+    ]);
+    expect(out).not.toContain(PUBLISHABLE);
+    expect(out).not.toContain('BODYMARKER');
+    const calls = readFileSync(log, 'utf8').split('\n');
+    for (const fn of ['search-trips', 'trip-quote']) {
+      const call = calls.filter((c) => c.includes(`/functions/v1/${fn}`));
+      expect(call).toHaveLength(1);
+      expect(call[0]).toContain('-X POST');
+      expect(call[0]).toContain(`apikey: ${PUBLISHABLE}`);
+      expect(call[0]).toContain(`Authorization: Bearer ${PUBLISHABLE}`);
+      expect(call[0]).not.toMatch(/x-ops-token|cookie/i);
+    }
+    // After the functions runtime answers, before ops-health asks for its token.
+    const at = (needle: string) => calls.findIndex((c) => c.includes(needle));
+    expect(at('/functions/v1/search-trips')).toBeGreaterThan(at('/functions/v1/push-receipts'));
+    expect(at('/functions/v1/search-trips')).toBeLessThan(at('/functions/v1/ops-health'));
+  });
+
+  it('does not fail the smoke test when the warm-up calls fail or hang', () => {
+    const failing = `case "\${@: -1}" in */functions/v1/search-trips|*/functions/v1/trip-quote) exit 28 ;; esac\n${healthyCurl()}`;
+    const h = host(stagingEnv(), { curl: failing, docker: healthyDocker });
+    const { status, out } = h.run('smoke.sh');
+    expect(status).toBe(0);
+    expect(out).toContain('smoke: OK');
+    expect(out).not.toContain('FAIL');
+    expect(out).toContain('WARM search-trips answered nothing');
+    expect(out).toContain('WARM trip-quote answered nothing');
   });
 
   it('in http mode calls the bind address on port 80, never TLS, and still passes', () => {

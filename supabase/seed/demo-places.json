@@ -1,0 +1,251 @@
+{
+  "$comment": "Reference places of the demo seed beyond the demo layer's own points (design 02 §14.4, B23): public places only (a town centre, a neighbourhood), never a home and never a campus gate. Each point is the OpenStreetMap place node of that name, rounded to four decimals (about 10 m), so it is an approximate public point; the file is read by tools/seed/seed.ts and checked by tools/seed/seed-places.test.ts. Ajaltoun is in Kesrouan; Mina, Bramiyeh and Ksara were chosen so that no regional place sits within about 400 m of an older one; Sodeco, in the design's list, has no place node in the extract, so Gemmayzeh (next to it) stands in; Sassine, Dora, Zalka, Antelias, Jal el Dib and the others of the list are already in demo.json.",
+  "source": {
+    "licence": "ODbL-1.0",
+    "attribution": "© OpenStreetMap contributors",
+    "origin": "https://tiles.openfreemap.org/planet (OpenFreeMap vector tiles of OpenStreetMap, place layer)",
+    "fetched": "2026-12-24"
+  },
+  "places": [
+    {
+      "name": "Jounieh centre",
+      "kind": "landmark",
+      "locality": "Jounieh",
+      "district": "Kesrouan",
+      "lon": 35.6201,
+      "lat": 33.9742
+    },
+    {
+      "name": "Zouk Mikael",
+      "kind": "landmark",
+      "locality": "Zouk Mikael",
+      "district": "Kesrouan",
+      "lon": 35.6214,
+      "lat": 33.9701
+    },
+    {
+      "name": "Sahel Alma",
+      "kind": "landmark",
+      "locality": "Sahel Alma",
+      "district": "Kesrouan",
+      "lon": 35.6563,
+      "lat": 33.9941
+    },
+    {
+      "name": "Haret Sakhr",
+      "kind": "landmark",
+      "locality": "Haret Sakhr",
+      "district": "Kesrouan",
+      "lon": 35.6428,
+      "lat": 33.989
+    },
+    {
+      "name": "Adma",
+      "kind": "landmark",
+      "locality": "Adma",
+      "district": "Kesrouan",
+      "lon": 35.654,
+      "lat": 34.0266
+    },
+    {
+      "name": "Kfar Yassine",
+      "kind": "landmark",
+      "locality": "Kfar Yassine",
+      "district": "Kesrouan",
+      "lon": 35.6361,
+      "lat": 34.025
+    },
+    {
+      "name": "Bzoummar",
+      "kind": "landmark",
+      "locality": "Bzoummar",
+      "district": "Kesrouan",
+      "lon": 35.6804,
+      "lat": 33.9866
+    },
+    {
+      "name": "Bsalim",
+      "kind": "landmark",
+      "locality": "Bsalim",
+      "district": "Metn",
+      "lon": 35.6045,
+      "lat": 33.8993
+    },
+    {
+      "name": "Fanar",
+      "kind": "landmark",
+      "locality": "Fanar",
+      "district": "Metn",
+      "lon": 35.5748,
+      "lat": 33.8804
+    },
+    {
+      "name": "Rabieh",
+      "kind": "landmark",
+      "locality": "Rabieh",
+      "district": "Metn",
+      "lon": 35.6056,
+      "lat": 33.9191
+    },
+    {
+      "name": "Sin el Fil",
+      "kind": "landmark",
+      "locality": "Sin el Fil",
+      "district": "Metn",
+      "lon": 35.5377,
+      "lat": 33.8779
+    },
+    {
+      "name": "Dekwaneh",
+      "kind": "landmark",
+      "locality": "Dekwaneh",
+      "district": "Metn",
+      "lon": 35.5466,
+      "lat": 33.8804
+    },
+    {
+      "name": "Mkalles",
+      "kind": "landmark",
+      "locality": "Mkalles",
+      "district": "Metn",
+      "lon": 35.5564,
+      "lat": 33.8608
+    },
+    {
+      "name": "Bikfaya",
+      "kind": "landmark",
+      "locality": "Bikfaya",
+      "district": "Metn",
+      "lon": 35.6844,
+      "lat": 33.9222
+    },
+    {
+      "name": "Baabdat",
+      "kind": "landmark",
+      "locality": "Baabdat",
+      "district": "Metn",
+      "lon": 35.6675,
+      "lat": 33.8873
+    },
+    {
+      "name": "Ajaltoun",
+      "kind": "landmark",
+      "locality": "Ajaltoun",
+      "district": "Kesrouan",
+      "lon": 35.6856,
+      "lat": 33.9651
+    },
+    {
+      "name": "Mar Mikhael",
+      "kind": "landmark",
+      "locality": "Mar Mikhael",
+      "district": "Beirut",
+      "lon": 35.5252,
+      "lat": 33.8969
+    },
+    {
+      "name": "Badaro",
+      "kind": "landmark",
+      "locality": "Badaro",
+      "district": "Beirut",
+      "lon": 35.516,
+      "lat": 33.8758
+    },
+    {
+      "name": "Gemmayzeh",
+      "kind": "landmark",
+      "locality": "Gemmayzeh",
+      "district": "Beirut",
+      "lon": 35.5097,
+      "lat": 33.897
+    },
+    {
+      "name": "Hamra",
+      "kind": "landmark",
+      "locality": "Hamra",
+      "district": "Beirut",
+      "lon": 35.482,
+      "lat": 33.8955
+    },
+    {
+      "name": "Baabda centre",
+      "kind": "landmark",
+      "locality": "Baabda",
+      "district": "Baabda",
+      "lon": 35.5446,
+      "lat": 33.8335
+    },
+    {
+      "name": "Hadath",
+      "kind": "landmark",
+      "locality": "Hadath",
+      "district": "Baabda",
+      "lon": 35.5363,
+      "lat": 33.835
+    },
+    {
+      "name": "Ras el Matn",
+      "kind": "landmark",
+      "locality": "Ras el Matn",
+      "district": "Baabda",
+      "lon": 35.6616,
+      "lat": 33.8489
+    },
+    {
+      "name": "Mina",
+      "kind": "landmark",
+      "locality": "Mina",
+      "district": "Tripoli",
+      "lon": 35.8146,
+      "lat": 34.4511
+    },
+    {
+      "name": "Amioun",
+      "kind": "landmark",
+      "locality": "Amioun",
+      "district": "Koura",
+      "lon": 35.8167,
+      "lat": 34.3001
+    },
+    {
+      "name": "Kousba",
+      "kind": "landmark",
+      "locality": "Kousba",
+      "district": "Koura",
+      "lon": 35.8503,
+      "lat": 34.2984
+    },
+    {
+      "name": "Kfar Hata",
+      "kind": "landmark",
+      "locality": "Kfar Hata",
+      "district": "Koura",
+      "lon": 35.7486,
+      "lat": 34.2834
+    },
+    {
+      "name": "Bramiyeh",
+      "kind": "landmark",
+      "locality": "Bramiyeh",
+      "district": "Saida",
+      "lon": 35.3922,
+      "lat": 33.574
+    },
+    {
+      "name": "Haret Saida",
+      "kind": "landmark",
+      "locality": "Haret Saida",
+      "district": "Saida",
+      "lon": 35.3956,
+      "lat": 33.5563
+    },
+    {
+      "name": "Ksara",
+      "kind": "landmark",
+      "locality": "Ksara",
+      "district": "Zahle",
+      "lon": 35.8955,
+      "lat": 33.828
+    }
+  ]
+}
