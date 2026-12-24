@@ -501,17 +501,17 @@ export function deployedAuthFindings(env: Record<string, string>): string[] {
   return findings;
 }
 
-/** An exact redirect entry: one of our app schemes or an https address, with no glob. */
-const exactEntry = (entry: string): boolean =>
-  /^(cousj[a-z-]*|https):\/\//.test(entry) && !GLOB.test(entry);
-
-/** The auth values staging.plain.env commits; env-assemble.sh copies them into the host's .env. */
-const PLAIN_AUTH: [string, (value: string) => boolean, string][] = [
-  ['SITE_URL', (v) => /^https:\/\/[a-z0-9.-]+$/.test(v), 'an https address with no path'],
+/** The auth values staging.plain.env commits; env-assemble.sh copies them into the host's .env. Each address is
+ * on the file's own domain, with staging's app scheme (08 §5.3: a staging build never gets a production code). */
+const PLAIN_AUTH: [string, (value: string, domain: string) => boolean, string][] = [
+  ['SITE_URL', (v, domain) => v === `https://www.${domain}`, 'https://www.<PUBLIC_BASE_DOMAIN>'],
   [
     'ADDITIONAL_REDIRECT_URLS',
-    (v) => v.split(',').every(exactEntry),
-    'exact entries (no wildcard)',
+    (v, domain) => {
+      const allowed = ['cousj-staging://auth/callback', `https://console.${domain}/auth/callback`];
+      return v.split(',').every((entry) => allowed.includes(entry));
+    },
+    'cousj-staging://auth/callback and https://console.<PUBLIC_BASE_DOMAIN>/auth/callback only',
   ],
   ['JWT_EXPIRY', (v) => v === '3600', '3600'],
   ['GOTRUE_SESSIONS_TIMEBOX', (v) => v === '720h', '720h'],
@@ -519,8 +519,11 @@ const PLAIN_AUTH: [string, (value: string) => boolean, string][] = [
 
 export function stagingPlainFindings(text: string): string[] {
   const where = 'infra/compose/staging.plain.env';
+  const read = (name: string): string | undefined =>
+    new RegExp(`^${name}=(.*)$`, 'm').exec(text)?.[1]?.trim();
+  const domain = read('PUBLIC_BASE_DOMAIN') ?? '<none>';
   return PLAIN_AUTH.flatMap(([name, ok, rule]) => {
-    const value = new RegExp(`^${name}=(.*)$`, 'm').exec(text)?.[1];
-    return value !== undefined && ok(value.trim()) ? [] : [`${where}: ${name} must be ${rule}`];
+    const value = read(name);
+    return value !== undefined && ok(value, domain) ? [] : [`${where}: ${name} must be ${rule}`];
   });
 }
