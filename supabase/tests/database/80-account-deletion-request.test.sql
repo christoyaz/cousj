@@ -117,7 +117,8 @@ select pg_temp.flip($q$ update public.profile_private set account_status = 'acti
 -- 2. A member with a pin: asked, scheduled, signed out, nothing new
 -- ================================================================================================================
 insert into auth.sessions (id, user_id)
-select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-ACC');
+select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-ACC')
+on conflict (id) do nothing; -- the fixtures already hold them
 create temp table asked as select pg_temp.request('U-INV') as answer;
 grant select on asked to public;
 select is((select answer -> 'blockers' from asked), '[]'::jsonb, 'the request answers with no blocker left');

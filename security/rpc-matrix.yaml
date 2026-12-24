@@ -1983,6 +1983,20 @@ rpcs:
       unknown_export: not_found
       not_requested_or_asked_before_the_build_window: invalid_state
       account_deleting: account_inactive
+  # B43 part 5b (03 §3.18): the completion of a requested account deletion. It names a member whose deletion was requested
+  # (never a caller's own id) and runs only for the service (the day-10 job). The matrix call uses the fixture member
+  # who asked 11 days ago and has nothing left (not a persona); the rules rows are proven by the hand-written
+  # supabase/tests/database/83-delete-account.test.sql, which also deletes members for real (everything rolls back).
+  svc.delete_account:
+    call: "svc.delete_account('b4300000-0000-4000-8000-0000000000de', now())"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      unknown_member: not_found
+      deletion_not_requested_a_trip_running_or_an_open_dispute_before_the_tenth_day: invalid_state
+      a_null_member_or_time: invalid_input
   # B43 part 7 (01 §11, 02 §6.1.10): export-sweep's read of what to keep in the exports bucket, the paths of the exports
   # that are ready and not due. It takes no argument, names no member and returns paths only; the keep list is proven by
   # supabase/tests/database/78-privacy-retention.test.sql.
@@ -2412,6 +2426,9 @@ private:
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
     - private.deletion_effects(uuid, timestamp with time zone) # B43: what a scheduled deletion ends at once (trips, seats, requests, pins, series)
+    - private.deletion_held(uuid, timestamp with time zone) # B43: a running suspension or an open report holds a requested deletion back
+    - private.deletion_marks_open(uuid) # B43: a mark involving the member is still open to contest (the member waits for it)
+    - private.deletion_ready(uuid, timestamp with time zone) # B43: a requested deletion can complete (no trip running, no seat under a contest, no mark open to contest; before day 10 no open dispute; a suspension or an open report keeps a one-way code)
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
     - private.sanction_involved(uuid, uuid, timestamp with time zone) # 06 §5.3: a report filed or a trip shared with the target
     - private.sanction_notify(text, uuid, jsonb, text) # a notice sent as the system's own (no acting member)
@@ -2473,6 +2490,8 @@ private:
     # B33 part 1b, 02 §5.3 (drafted by Claude from 02 §5.1's RLS-helper family): every rider of the trip's live stops is the
     # caller or one private.person shows them; the passenger branch of trip_stops_select.
     - private.rls_trip_stops_shown(uuid)
+    # B47: the driver's branch of trip_stops_select (02 DM-7, §6.4.3): no leg through a blocked member's past or removed stop.
+    - private.rls_trip_line_through_blocked(uuid)
     # B38a part 1, 02 §5.3 (drafted by Claude from 02 §5.1's RLS-helper family): an active session the caller may
     # watch (a confirmed or boarded seat on its trip); live_sessions_select.
     - private.rls_can_watch_live(uuid)
