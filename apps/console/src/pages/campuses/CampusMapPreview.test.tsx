@@ -60,6 +60,7 @@ describe('the map preview', () => {
   ])('says the map is not available when %s', async (_, rows) => {
     show(rows);
     expect(await screen.findByText('The map preview is not available here.')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(map.open).not.toHaveBeenCalled();
   });
 

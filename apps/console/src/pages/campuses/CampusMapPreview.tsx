@@ -88,8 +88,7 @@ export function CampusMapPreview({
       className="h-[340px] w-full max-w-[340px] overflow-hidden rounded-md border [&_.maplibregl-ctrl-group_button]:size-12!"
     />
   ) : (
-    <p role="status" className="max-w-[340px] text-sm text-muted-foreground">
-      {note}
-    </p>
+    // Not a live region: the page's status is what a save says.
+    <p className="max-w-[340px] text-sm text-muted-foreground">{note}</p>
   );
 }
