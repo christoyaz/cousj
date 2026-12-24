@@ -2,9 +2,10 @@
 // reads get_trip and passes its requester page, or null when the server answers not_found (it does for a
 // prospect). With a page it shows "Request pending" and Withdraw request. With none it shows the trip M23 showed,
 // from the find session, and Request a seat, which opens M27 in a sheet and sends create_ride_request with the
-// searched point and the trimmed note. After a send or a withdrawal the route reads get_trip again (onChanged). The
-// driver row opens M35 in a sheet, with the faculty, Report and Block once get_trip names the driver. A trip neither
-// read knows, or one whose driver the server hides, is "no longer available".
+// searched point and the trimmed note. After a send or a withdrawal, or a refusal that says the request changed
+// elsewhere, the route reads get_trip again (onChanged). The driver row opens M35 in a sheet, with the faculty,
+// Report and Block once get_trip names the driver. A trip neither read knows, or one whose driver the server
+// hides, is "no longer available".
 import type {
   PassengerTrip as BookedTrip,
   RequesterTrip,
@@ -13,6 +14,7 @@ import type {
   SearchStop,
   SearchTrip,
 } from '@cousj/api-client';
+import { tk } from '@cousj/i18n';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -41,6 +43,9 @@ const REF_REQUEST = 'M27';
 const REF_PAGE = 'M26';
 const REF_CANCEL = 'M31';
 const REF_CHANGES = 'M32';
+/** The refusals that mean the request shown was answered, taken back or closed elsewhere (05 §4.4). */
+const CLOSED: ReadonlySet<string> = new Set(['invalid_state', 'too_late']);
+const CLOSED_TEXT = { key: tk('request.closed.text'), params: {} } as const;
 /** The refusal that means the terms shown are no longer the server's (cancel_booking, BK-9). */
 const TERMS_CHANGED = 'late_fee_not_acknowledged';
 const SECONDS_PER_MINUTE = 60;
@@ -289,7 +294,7 @@ export function PassengerTrip({
   /** A request was sent from this page: the notifications question may come (S0-95). */
   const [requested, setRequested] = useState(false);
   const [requestError, setRequestError] = useState<ErrorText | null>(null);
-  const [refusal, setRefusal] = useState<ErrorText | null>(null);
+  const [refusal, setRefusal] = useState<ErrorText | typeof CLOSED_TEXT | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<ErrorText | null>(null);
   /** "Seat cancelled…": kept at the page level, since the next read of get_trip no longer finds the seat. */
@@ -317,6 +322,10 @@ export function PassengerTrip({
     const { trip, campus, place } = prospect;
     return searchTripMap([trip], trip.tripId, campus.code, place);
   }, [page, prospect]);
+
+  // A request the server now holds (a first answer that was lost, or asked on another phone) closes M27, so it does
+  // not open again unasked once that request is taken back.
+  if (page !== null && asking) setAsking(false);
 
   const bookingId = shown?.bookingId ?? null;
   const cancelTerms = useBookingCancelTerms(bookingId ?? '', cancelling && bookingId !== null);
@@ -430,7 +439,15 @@ export function PassengerTrip({
         onChanged();
         return;
       }
-      setRequestError(errorText(result.error, REF_REQUEST));
+      const refused = errorText(result.error, REF_REQUEST);
+      // Already asked for (05 §4.4: open the existing request): the page read again shows it.
+      if (result.error.code === 'duplicate_request') {
+        setAsking(false);
+        setRefusal(refused);
+        onChanged();
+        return;
+      }
+      setRequestError(refused);
     });
   };
 
@@ -440,6 +457,11 @@ export function PassengerTrip({
     void withdrawRequest.withdraw(shown.requestId).then((result) => {
       if (result === null) return;
       if (result.ok) {
+        onChanged();
+        return;
+      }
+      if (CLOSED.has(result.error.code)) {
+        setRefusal(CLOSED_TEXT);
         onChanged();
         return;
       }
