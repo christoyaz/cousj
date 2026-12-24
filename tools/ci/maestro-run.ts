@@ -40,7 +40,9 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   // trip (Tuesday to Friday, demo-series.json S1) after T1's day.
   const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
   const then = new Date(`${today}T12:00:00Z`);
-  const next = (): void => then.setUTCDate(then.getUTCDate() + 1);
+  const next = (): void => {
+    then.setUTCDate(then.getUTCDate() + 1);
+  };
   next();
   const skipped = then.getUTCDay() === 1;
   if (skipped) next();
