@@ -8,12 +8,13 @@
 import { adminListSettings, adminUpdateSettings, type SettingChange } from '@cousj/api-client';
 import type { SettingRow } from '@cousj/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { takeLostFocus } from '../../components/focus';
 import type { ReasonResult } from '../../components/ReasonDialog';
 import { VersionedSettingsForm } from '../../components/VersionedSettingsForm';
 
@@ -52,8 +53,6 @@ export function SettingsView({
   const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
   const blocked = adminOnly && staff?.admin !== true;
-  // The "saved" line takes the focus when it appears: the button that had it is disabled after a save.
-  const takeFocus = useCallback((line: HTMLParagraphElement | null) => line?.focus(), []);
 
   const query = useQuery({
     queryKey: ['settings'],
@@ -112,12 +111,12 @@ export function SettingsView({
     body = (
       <>
         {saved ? (
-          <p role="status" tabIndex={-1} ref={takeFocus}>
+          <p role="status" tabIndex={-1} ref={takeLostFocus}>
             {t('console.settings.saved')}
           </p>
         ) : null}
         {conflict === null ? null : (
-          <p role="alert" tabIndex={-1} ref={takeFocus}>
+          <p role="alert" tabIndex={-1} ref={takeLostFocus}>
             {t('console.settings.conflict', {
               key: typeof conflict.params['key'] === 'string' ? conflict.params['key'] : '',
             })}

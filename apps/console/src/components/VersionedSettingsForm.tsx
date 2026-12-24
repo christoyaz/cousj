@@ -6,9 +6,10 @@
 // plain text. The server checks every value, pair and rule again.
 import type { SettingChange } from '@cousj/api-client';
 import type { SettingRow } from '@cousj/schemas';
-import { useCallback, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { draftOf, parseDraft, showValue, type Draft } from '../pages/settings/draft';
+import { takeLostFocus } from './focus';
 import { ReasonDialog, type ReasonResult } from './ReasonDialog';
 import { Button } from './ui/Button';
 import { Input, Textarea } from './ui/Field';
@@ -37,13 +38,12 @@ export function VersionedSettingsForm({
   // A draft remembers the version of the row it was typed over. When the registry is read again and the key has a new
   // version (another admin saved it, or this save landed), the draft is dropped and the new value shown, so a stale
   // edit is never sent with a newer version (that would defeat `version_conflict`).
-  const [drafts, setDrafts] = useState<Record<string, { draft: Draft; version: number }>>({});
+  const [drafts, setDrafts] = useState<
+    Record<string, { draft: Draft; version: number; base: unknown }>
+  >({});
   const [open, setOpen] = useState(false);
   // The keys whose typed value was dropped because someone else saved them.
   const [lost, setLost] = useState<readonly string[]>([]);
-  // The line that says so takes the focus: the control that had it may be gone or disabled.
-  const takeFocus = useCallback((line: HTMLParagraphElement | null) => line?.focus(), []);
-
   // A draft typed over a version that has since moved is dropped. When it asked for something else than the value now
   // shown, the page says so and the review closes: what is left is reviewed again, never saved as a part unseen.
   const stale = rows.filter((row) => {
@@ -51,9 +51,14 @@ export function VersionedSettingsForm({
     return entry !== undefined && entry.version !== row.version;
   });
   if (stale.length > 0) {
+    // Overtaken: it asked for a change to the value it was typed over, and for something else than the value now.
     const overtaken = stale.filter((row) => {
-      const parsed = parseDraft(row, drafts[row.key]?.draft ?? draftOf(row));
-      return parsed.issue !== null || canonical(parsed.value) !== canonical(row.value);
+      const entry = drafts[row.key];
+      if (entry === undefined) return false;
+      const parsed = parseDraft(row, entry.draft);
+      if (parsed.issue !== null) return true;
+      const typed = canonical(parsed.value);
+      return typed !== canonical(row.value) && typed !== canonical(entry.base);
     });
     setDrafts((all) =>
       Object.fromEntries(Object.entries(all).filter(([key]) => !stale.some((r) => r.key === key))),
@@ -115,7 +120,7 @@ export function VersionedSettingsForm({
       {lost
         .filter((key) => key !== toldKey)
         .map((key) => (
-          <p key={key} role="alert" tabIndex={-1} ref={takeFocus}>
+          <p key={key} role="alert" tabIndex={-1} ref={takeLostFocus}>
             {t('console.settings.conflict', { key })}
           </p>
         ))}
@@ -135,14 +140,10 @@ export function VersionedSettingsForm({
                   }
                   onChange={(draft) => {
                     setLost((keys) => keys.filter((key) => key !== row.key));
-                    setDrafts((all) => {
-                      const next = { ...all, [row.key]: { draft, version: row.version } };
-                      // Put back to the saved value: there is no edit to keep.
-                      const parsed = parseDraft(row, draft);
-                      if (parsed.issue === null && canonical(parsed.value) === canonical(row.value))
-                        delete next[row.key];
-                      return next;
-                    });
+                    setDrafts((all) => ({
+                      ...all,
+                      [row.key]: { draft, version: row.version, base: row.value },
+                    }));
                   }}
                 />
               ))}
@@ -178,7 +179,10 @@ export function VersionedSettingsForm({
             {failure}
           </div>
         }
-        onConfirm={(result) => onSave(changes, result)}
+        onConfirm={(result) => {
+          setLost([]);
+          onSave(changes, result);
+        }}
       />
     </form>
   );
