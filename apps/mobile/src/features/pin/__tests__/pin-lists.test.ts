@@ -37,12 +37,7 @@ afterEach(() => jest.useRealTimers());
 
 const run = () =>
   renderHook(() =>
-    usePinLists(
-      readPlaces as never,
-      readRecent as never,
-      'c1c1c1c1-0000-4000-8000-000000000001',
-      true,
-    ),
+    usePinLists(readPlaces as never, readRecent, 'c1c1c1c1-0000-4000-8000-000000000001', true),
   );
 
 describe('usePinLists', () => {

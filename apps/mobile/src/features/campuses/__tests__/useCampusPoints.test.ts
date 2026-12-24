@@ -115,6 +115,32 @@ describe('useCampusPoints', () => {
     }
   });
 
+  it('does not cut a try short that is still under way, and shows its late answer', async () => {
+    jest.useFakeTimers();
+    try {
+      const { result } = await renderHook(() => useCampusPoints());
+      await act(() => {
+        calls[0]?.fail(new Error('network down'));
+      });
+      await act(() => {
+        jest.advanceTimersByTime(RETRY_AFTER_MS);
+      });
+      expect(calls).toHaveLength(2);
+      // The try has most of its 10 s: the 4 s of the first wait must not abort it or start another.
+      await act(() => {
+        jest.advanceTimersByTime(RETRY_AFTER_MS * 2);
+      });
+      expect(calls).toHaveLength(2);
+      expect(calls[1]?.signal.aborted).toBe(false);
+      await act(() => {
+        calls[1]?.answer({ data: [CST], error: null });
+      });
+      expect(result.current).toEqual({ status: 'ready', points: [CST] });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('gives up after the tries and stays error', async () => {
     jest.useFakeTimers();
     try {
