@@ -17,7 +17,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
-import { unwrap } from '../../api/read-failure';
+import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { DialogRefusal, isSignInRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
@@ -209,7 +209,8 @@ function CampusEditor({
     },
     onError: async (error) => {
       // Refused for the sign-in: nothing was written, and a read refused the same way would leave the dialog.
-      if (error instanceof SaveFailed && isSignInRefusal(error.code)) return;
+      // The message is the code, whether the write was refused or the read a retry makes first.
+      if (isSignInRefusal(error.message)) return;
       if (base === null && unsettled.current !== null) {
         try {
           await queryClient.refetchQueries({ queryKey: ['campuses'] }, { throwOnError: true });
@@ -295,7 +296,10 @@ function CampusEditor({
           })}
         </p>
       ) : (
-        <DialogRefusal code={failed?.code ?? 'unknown'} reference={reference} />
+        <DialogRefusal
+          code={failed?.code ?? (save.error instanceof ReadFailure ? save.error.code : 'unknown')}
+          reference={reference}
+        />
       );
   }
 

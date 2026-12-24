@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
-import { unwrap } from '../../api/read-failure';
+import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { DialogRefusal, isSignInRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
@@ -329,7 +329,13 @@ export function GatesPanel({ campusId }: { campusId: string }) {
               </p>
             ) : (
               <DialogRefusal
-                code={save.error instanceof SaveFailed ? save.error.message : 'unknown'}
+                code={
+                  save.error instanceof SaveFailed
+                    ? save.error.message
+                    : save.error instanceof ReadFailure
+                      ? save.error.code
+                      : 'unknown'
+                }
                 reference={reference}
               />
             )}

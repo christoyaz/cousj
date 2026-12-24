@@ -7,6 +7,7 @@
 import { useContext, useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '../auth/AuthProvider';
+import { holdSignIn } from '../auth/sign-in-hold';
 import { ErrorMessage } from './ErrorMessage';
 import { Button } from './ui/Button';
 import { Input } from './ui/Field';
@@ -26,6 +27,9 @@ export function DialogRefusal({ code, reference }: { code: string; reference: st
   const [step, setStep] = useState<Step>('ask');
   const [typed, setTyped] = useState('');
   const field = useId();
+  // For as long as this refusal is on screen, a refused re-read does not take the page away.
+  const holds = auth !== null && isSignInRefusal(code);
+  useEffect(() => (holds ? holdSignIn() : undefined), [holds]);
   // After a code that did not pass, the box takes the focus again (06 §8.3).
   useEffect(() => {
     if (step === 'rejected' || step === 'failed') document.getElementById(field)?.focus();
