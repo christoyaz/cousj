@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(35);
+select plan(36);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -122,11 +122,15 @@ rollback to savepoint l3;
 savepoint l4;
 -- An ordinary ban of the same identity (admin_lift_sanction's) is not a departed one: this call leaves it alone.
 select pg_temp.flip($q$ insert into private.banned_subjects (subject_hash, action_id, kind) values ((select h from code), gen_random_uuid(), 'ban') $q$);
+select pg_temp.second_report();
 do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
 select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
 select is((select cardinality(b.decided_report_ids) from private.banned_subjects as b where b.subject_hash = (select h from code)), 0, 'a ban already on file is not marked as a departed one');
 select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'state', 'PT409', 'so this call refuses it');
 select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code) and b.kind = 'ban'), 1::bigint, 'and the ordinary ban stays');
+select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'suspend_7d');
+select is((select b.until from private.banned_subjects as b where b.subject_hash = (select h from code)), null,
+  'a departed suspension gives an ordinary ban no end date (it has no marks)');
 rollback to savepoint l4;
 
 savepoint l5;

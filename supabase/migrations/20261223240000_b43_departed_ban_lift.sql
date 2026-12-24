@@ -94,7 +94,7 @@ $$;
 revoke all on function public.admin_sanction_departed(uuid, text, text) from public, anon, service_role;
 grant execute on function public.admin_sanction_departed(uuid, text, text) to authenticated;
 comment on function public.admin_sanction_departed(uuid, text, text) is
-  'B43 part 5c (06 §9.3): decides a report about a member whose account was deleted while it was open (a warning, a suspension or a ban): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters; the kept code takes the suspension''s end, a ban''s stays; the reporter is told report.closed.';
+  'B43 part 5c (06 §9.3): decides a report about a member whose account was deleted while it was open (a warning, a suspension or a ban): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters; the kept code takes the suspension''s end (a departed ban keeps it for its lift), an ordinary ban''s stays; the reporter is told report.closed.';
 
 
 -- A code turned back into a kept one forgets the decisions that made it a ban (a suspension's end on it stays).

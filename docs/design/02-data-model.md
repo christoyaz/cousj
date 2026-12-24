@@ -648,7 +648,7 @@ create policy profile_private_select on public.profile_private for select to aut
 | `kind` | text | no | `'ban'` | *(B43 part 5c)* `ban` (a ban's code, B40) or `kept` (a code kept after an account deletion for a suspension or open reports) |
 | `decided_report_ids` | uuid[] | no | `'{}'` | *(B43 part 5d)* the reports whose decisions (`admin_sanction_departed`, ban) made a kept code a ban; empty for every other code. `admin_lift_departed_ban` finds the ban by one of them (no FK: a report can be purged first, and the lift still names it) and takes only that decision back; the ban ends with the last one. A suspension's end already on the code stays in `until` while it is a ban (the hourly job leaves a ban alone) and comes back as a kept code when the ban is lifted |
 
-- **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands; a row with an `until` goes when the date has passed. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
+- **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands; a kept code with an `until` goes when the date has passed (a ban's code never does; an `until` on a ban is the suspension its lift gives back, set when the suspension was decided before or after the ban). **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
 
 ### 6.2 Places and calendar
 

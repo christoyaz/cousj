@@ -5832,7 +5832,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: 'a row with a date is deleted by the hourly deletion job once the date has passed (B43 part 6); a ban row has none (02 §6.1.11; 08 §13.3)'
+    retention: "a kept code with a date is deleted by the hourly deletion job once the date has passed (B43 part 6); a ban's code is never deleted by it (02 §6.1.11; 08 §13.3), and a date on a ban is only the suspension to give back at its lift"
     retention_job: 'private.job_complete_deletions (B43 part 6)'
     on_account_deletion: 'kept until the suspension ends, at most the length of the suspension (a keyed hash, not an identifier; disclosed in the privacy notice)'
     tag: Core
