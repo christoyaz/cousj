@@ -221,6 +221,12 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   stack is up; after a database restart outside a deploy, or a manual `alter database ... set`, run
   `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml restart rest`.
 
+## Failed sign-ins
+
+Auth's own container log holds errors only, so a refused sign-in is not found there. Look in the database's log for
+the lines `cousj.auth.refused hook=... rule=...` (they carry a rule code, never a name) and in `auth.audit_log_entries`
+for the member's own events.
+
 ## Rollback
 
 Nothing here changes data. Running the script again puts every file it owns back as it should be (not `bin`, once deploys keep it). A wrong value: fix the file and deploy the same commit again. A lost or leaked key:

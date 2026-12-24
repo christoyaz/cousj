@@ -2,13 +2,14 @@
 // read again each time Home is focused, each time the app returns to the foreground with Home on top and each time
 // a notification arrives or the user: topic joins (a request answered, a seat booked, a trip edited or started elsewhere
 // shows at once). A failed first read keeps nothing: Home then draws the card at rest, which needs no read (S0-88);
-// a failed re-read keeps what is shown.
+// a failed re-read keeps what is shown and says so (`refresh`, 05 §4.1 S-ERR).
 // useHomeBell is the bell's unread count (get_unread_counts, B25), read again on the same returns.
 import { getHome, type Home } from '@cousj/api-client';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useNotificationTick } from '../../lib/notification-signal';
+import { getConnection, useConnection } from '../../lib/connection';
 import { getSupabase } from '../../lib/supabase';
 import { useBellCount } from '../notifications';
 
@@ -18,7 +19,13 @@ export type HomeQuery =
   | { status: 'loading' }
   | { status: 'error' }
   // readAt: when the answer came, Home's clock for "Today" and "Tomorrow" (a tab left open overnight).
-  | { status: 'ready'; home: Home; readAt: Date };
+  // refresh: the last re-read failed, so what is shown is older; `retry` reads again.
+  | { status: 'ready'; home: Home; readAt: Date; refresh?: HomeRefresh };
+
+export interface HomeRefresh {
+  retry: () => void;
+  retrying: boolean;
+}
 
 export function useHome(): HomeQuery {
   const [query, setQuery] = useState<HomeQuery>({ status: 'loading' });
@@ -62,10 +69,23 @@ export function useHome(): HomeQuery {
             // draws the card at rest, which needs no read.
             setQuery((shown) =>
               next.status === 'error' && shown.status === 'ready'
-                ? { ...shown, readAt: new Date() }
+                ? {
+                    ...shown,
+                    readAt: new Date(),
+                    // Offline the offline strip says why, so nothing is kept to show on reconnecting.
+                    refresh: getConnection().offline ? undefined : { retry, retrying: false },
+                  }
                 : next,
             );
           });
+      };
+      const retry = () => {
+        setQuery((shown) =>
+          shown.status === 'ready' && shown.refresh !== undefined
+            ? { ...shown, refresh: { ...shown.refresh, retrying: true } }
+            : shown,
+        );
+        readAgain.current?.();
       };
       read();
       readAgain.current = read;
@@ -83,6 +103,17 @@ export function useHome(): HomeQuery {
       };
     }, []),
   );
+  // Back online the app reconnects by itself (05 §4.1 S-OFF): Home is read again.
+  const { offline } = useConnection();
+  // A read that failed before offline was confirmed is the offline strip's too: kept, it would be said again on
+  // reconnecting, also over another screen. Dropped while rendering (React: adjust state when a value changes).
+  if (offline && query.status === 'ready' && query.refresh !== undefined)
+    setQuery({ ...query, refresh: undefined });
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (wasOffline.current && !offline) readAgain.current?.();
+    wasOffline.current = offline;
+  }, [offline]);
   return query;
 }
 

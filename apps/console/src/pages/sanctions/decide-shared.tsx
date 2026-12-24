@@ -24,6 +24,8 @@ function mayHaveChanged(error: unknown): boolean {
  * open reads it on its next visit, so it never shows or acts on the state from before a change.
  */
 export async function refreshMember(queryClient: QueryClient): Promise<void> {
+  // The member's Audit trail too, but nothing waits for it: a slow trail must not hold a button.
+  void queryClient.invalidateQueries({ queryKey: ['audit', 'user'] });
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ['sanction'] }),
     queryClient.invalidateQueries({ queryKey: ['user'] }),
@@ -43,7 +45,7 @@ export function useReadAfterFailure() {
     failed: (error: unknown) => {
       if (!mayHaveChanged(error)) return;
       owed.current = true;
-      for (const key of ['user', 'sanction', 'report'])
+      for (const key of ['user', 'sanction', 'report', 'audit'])
         void queryClient.invalidateQueries({ queryKey: [key], refetchType: 'none' });
     },
     /** A retry went through, and its success read everything again: nothing is owed. */
