@@ -73,7 +73,8 @@ begin
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('state', v.status, 'allowed', array['confirmed'])::text, hint = 'errors.invalid_state';
   end if;
-  if p_scope = 'weekly' and (v_seat.status not in ('active', 'paused') or v.series_booking_id is distinct from v_seat.id) then
+  if p_scope = 'weekly' and (v_seat.id is null or v_seat.status not in ('active', 'paused')
+    or v.series_booking_id is distinct from v_seat.id) then
     perform private.invalid_input('scope', 'not_weekly');
   end if;
   if v_trip.status not in ('scheduled', 'boarding', 'in_progress') then
@@ -143,7 +144,7 @@ begin
   if not found or not exists (select 1 from public.trips as t where t.id = v.trip_id and t.driver_id = v_uid) then
     perform private.not_found('booking_id');
   end if;
-  -- B37: the weekly scope ends the seat that renewed this booking (not_weekly when there is none). 03 §1.8: the series (1,
+  -- B37: the weekly scope ends the seat that renewed this booking (not_weekly when there is none). 03 §1.8: the series (level 2,
   -- FOR NO KEY UPDATE), the trip (3), the passenger (4), the seat (6), the booking (6).
   if p_scope = 'weekly' then
     -- A block either way answers not_found before anything about the seat shows.
@@ -173,7 +174,8 @@ begin
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('state', v.status, 'allowed', array['confirmed'])::text, hint = 'errors.invalid_state';
   end if;
-  if p_scope = 'weekly' and (v_seat.status not in ('active', 'paused') or v.series_booking_id is distinct from v_seat.id) then
+  if p_scope = 'weekly' and (v_seat.id is null or v_seat.status not in ('active', 'paused')
+    or v.series_booking_id is distinct from v_seat.id) then
     perform private.invalid_input('scope', 'not_weekly');
   end if;
   if v_trip.status not in ('scheduled', 'boarding', 'in_progress') then
@@ -303,6 +305,3 @@ revoke all on function public.get_cancel_terms(uuid, uuid, text) from public, an
 grant execute on function public.get_cancel_terms(uuid, uuid, text) to authenticated;
 comment on function public.get_cancel_terms(uuid, uuid, text) is
   'B36, 03 §4.6: the cancel terms (free, why, late, the reason needed) for the passenger or the driver; read only. B37: weekly adds the seat the cancel would end.';
-
--- 03 §4.6, SB-4: the seat's passenger or its series' driver ends it. A stranger, an unknown id, a block between the two:
--- not_found, as the seat reads (series_bookings_select). Level 1 (the series) before level 6 (the seat); no user lock

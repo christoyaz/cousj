@@ -1179,7 +1179,7 @@ return private.idem_finish(v_uid, p_client_request_id,
 | RPC | Inputs | Auth | Effects |
 |---|---|---|---|
 | `end_series_booking` | `p_series_booking_id` | its passenger or the series' driver | SB-4, always free; `series_booking.ended` (push to the other side) |
-| `get_cancel_terms` (read; section 05 M31) | `p_booking_id` (passenger) or `p_trip_id` (driver); `p_scope` ∈ `occurrence`, `weekly`, `series_future` | the booking's passenger or the trip's driver | No effect. Runs the same late computation as `cancel_booking` (BK-9) or `cancel_trip` (TR-5) and returns `{free, reason ∈ window · trip_edited · late, counts_as_late, fee_pct, fee_minor (X6), reason_required, passengers_affected}`; the cancel call recomputes and still needs `p_ack_late` when late |
+| `get_cancel_terms` (read; section 05 M31) | `p_booking_id` (passenger) or `p_trip_id` (driver); `p_scope` ∈ `occurrence`, `weekly`, `series_future` | the booking's passenger or the trip's driver | No effect. Runs the same late computation as `cancel_booking` (BK-9) or `cancel_trip` (TR-5) and returns `{free, reason ∈ window · trip_edited · late, counts_as_late, fee_pct, fee_minor (X6), reason_required, passengers_affected, weekly}`, where `weekly` is `{series_booking_id, weekday}` for the `weekly` scope on a booking with a live standing seat and null otherwise (B37); the cancel call recomputes and still needs `p_ack_late` when late |
 
 ### 4.7 Trip day (Core, with live sharing, the geofence source and the late marks since S0-58; X6 adds the money)
 

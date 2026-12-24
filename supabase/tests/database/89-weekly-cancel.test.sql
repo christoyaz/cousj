@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(43);
+select plan(46);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -238,6 +238,19 @@ begin
 end;
 $$;
 select pg_temp.mk(9), pg_temp.mk(8), pg_temp.mk(7);
+-- SB-4: the booked future weeks stay, and a paused seat can be ended too.
+savepoint futureweeks;
+update public.bookings set series_booking_id = pg_temp.sb() where id = pg_temp.id('a3300000', 9);
+create temp table w7 as select pg_temp.call('U-ACC', pg_temp.cb('weekly'), pg_temp.probe()
+  || ' || jsonb_build_object(''later'', (select b.status from public.bookings as b where b.id = ' || quote_literal(pg_temp.id('a3300000', 9)) || '))') as r;
+select is((select r #>> '{probe,seat}' from w7), 'ended,ended_by_passenger,true', 'a seat with a later linked booking ends on a weekly cancel');
+select is((select r #>> '{probe,later}' from w7), 'confirmed', 'and the booked future week stays confirmed');
+rollback to savepoint futureweeks;
+savepoint pausedseat;
+update public.series_bookings set status = 'paused' where id = pg_temp.sb();
+select is((select pg_temp.call('U-ACC', pg_temp.cb('weekly'), pg_temp.probe()) #>> '{probe,seat}'), 'ended,ended_by_passenger,true',
+  'a paused seat is ended by a weekly cancel too');
+rollback to savepoint pausedseat;
 savepoint lk1;
 select tests.authenticate_as('U-ACC');
 select public.cancel_booking('a3300000-0000-4000-8000-000000000009', 'weekly', false);
@@ -249,7 +262,7 @@ select (exists (select 1 from series_modes as m where m.series_id = 'a2900000-00
 rollback to savepoint lk1;
 select ok(:'ran'::boolean, 'set-up: the lock probe saw the weekly cancel take a user lock');
 select ok(:'ok_series'::boolean,
-  'the series row is held FOR NO KEY UPDATE before the passenger''s user lock (§1.8 level 1), never FOR UPDATE');
+  'the series row is held FOR NO KEY UPDATE before the passenger''s user lock (§1.8 level 2), never FOR UPDATE');
 select ok(:'ok_trip'::boolean, 'and the trip FOR UPDATE (level 3)');
 savepoint lk2;
 select tests.authenticate_as('U-DRV');
