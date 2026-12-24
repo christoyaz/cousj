@@ -137,6 +137,8 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `wallet_limit_exceeded` | 409 | `detail = {"limit": ..., "max_minor": ...}`, where `limit` is `balance`, `monthly_inflow` or `paid_trips_per_day` |
 | `deletion_blocked` | 409 | `detail = {"blockers": [...]}` (§3.18) |
 | `idempotency_key_reused` | 422 | The same `client_request_id` with different arguments |
+| `limit_reached` | 409 | A cap on what a member may hold; `detail = {"max": ...}` (X1: a fourth active car; *added Thu 24 Dec 2026, B57 part 2*) |
+| `vehicle_in_use` | 409 | `delete_vehicle` while a ride not yet over, or a series not ended, uses the car; `detail = {"departure_at": ...}` (null when only a series holds it) (X1; *added Thu 24 Dec 2026, B57 part 2*) |
 | `rate_limited` | 429 | `detail = {"limit": ..., "retry_after_s": ...}` |
 | (Postgres `40P01` deadlock, `40001`) | 500 | The client retries with the **same** `client_request_id`; the lock order (§1.8) makes this rare |
 | (Postgres `23P01` exclusion violation) | — | Never reaches the client: every RPC that inserts or moves a `trips` or `bookings` window catches `exclusion_violation` from the overlap constraints (02 §6.3.3, §6.4.5) and re-raises `booking_conflict` (409). Critic pass |
@@ -230,6 +232,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `moderation.denylist` (staff, editable; *as built, B35 part 2c*) | [] | — | 08 §9.4, send_message |
 | `limits.trips_per_day` / `limits.reports_per_day` / `limits.exports_per_day` | 10 / 10 / 1 | — | rate limits |
 | `limits.quotes_per_min` | 30 | — | `trip-quote` (§4.3; added Tue 15 Dec 2026, B15 part 3c) |
+| `limits.vehicle_saves_per_day` | 20 | — | `upsert_vehicle`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B57 part 2; X1) |
 | `wallet.enabled` | false | true | kill switch §3.19 |
 | `wallet.legal.max_balance_minor` / `wallet.legal.max_inflow_month_minor` | 300000 / 1000000 (US$3,000 / US$10,000, BD 13790 Art. 35) [V, 10 §1.3] | — | read-only |
 | `wallet.max_balance_minor` / `wallet.max_inflow_month_minor` | = legal | — | limits |
@@ -1253,6 +1256,17 @@ return private.idem_finish(v_uid, p_client_request_id,
 | `admin_grant_role` / `admin_revoke_role` | `p_user_id`, `p_role` ∈ `moderator`, `admin`; `p_reason` | admin (step-up) | Cannot revoke the last admin (`last_admin`); `audit_log` | `invalid_state` |
 
 These moderation and role RPCs are specified in full by section 06 §10; the names above are 06's.
+
+#### Cars (extra X1; client RPCs, as built Thu 24 Dec 2026, B57 part 2)
+All five check the caller first, then `features.vehicles`: while it is off each answers `invalid_input` (`field: vehicles`, `rule: not_available`). `publish_trip` and `update_trip` do not take `p_vehicle_id` yet (a later part of B57).
+
+| Operation | Inputs → returns | Auth | Rules | Errors |
+|---|---|---|---|---|
+| `search_vehicle_models` | `p_q`, `p_year` (optional) → at most 20 `{id, make, model, variant, model_year_from, model_year_to, powertrain, category, consumption_source, l_per_100km, kwh_per_100km, co2_g_per_km}` | active member | 2 to 60 characters; active models whose make and model hold the text or come close to it (trigrams), the text never a pattern; a year must be inside the model's range; an alias keeps its name and id and answers with its twin's powertrain, category and figures | `account_inactive`, `invalid_input` (`q`) |
+| `list_my_vehicles` | → `[{id, vehicle_model_id, make, model, variant, category, powertrain, model_year, colour, plate, seats_max, is_default}]` | active member | The caller's cars not archived, the default first; the full plate | `account_inactive` |
+| `upsert_vehicle` | `p_id` (null: a new car), `p_vehicle_model_id` or `p_fallback_category` (exactly one), `p_model_year`, `p_colour`, `p_plate`, `p_is_default`, `p_client_request_id` → the owner's row | active member | Idempotency (the stored replay holds the id only, so no copy of the plate); the caller's lock (§1.8 level 4); an edit only of the caller's active car; the model active, the category's default row for a fallback; the year in the model's range; the twelve colours; the plate without spaces, upper-cased, `^[A-Z][0-9]{1,6}$` (X1-1); at most three active cars; then `limits.vehicle_saves_per_day`. The first car is the default; `p_is_default` true moves the default, false leaves it | `invalid_input`, `not_found`, `limit_reached`, `rate_limited`, `idempotency_key_reused` |
+| `delete_vehicle` | `p_id` → `{id}` | the owner, active | Archives. Refused while a trip `scheduled`, `boarding` or `in_progress`, or a series not `ended` (a paused one included), uses it. A repeat on an archived car answers the same; a deleted default passes to the oldest car left | `not_found`, `vehicle_in_use` |
+| `get_trip_vehicle` | `p_trip_id` → `{make, model, colour, plate}`, or null when the trip has no car | the trip's driver, or a member linked to the trip (`private.rls_trip_linked`) | X1-2: `plate` only to the driver and a `confirmed`, `boarded` or `completed` seat, while the trip is `scheduled`, `boarding` or `in_progress`, or up to 1 h after `arrived_at` (else `completed_at`); null otherwise. A suspended or banned caller or driver, and a blocked pair, get `not_found` | `not_found` |
 
 ### 4.10 Privacy centre and account deletion (Core)
 

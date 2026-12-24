@@ -1127,6 +1127,7 @@ All device events are POST bodies (never URLs), carry `client_event_id` for idem
 | Blocks | member | 50 per day | `limits.blocks_per_day` (new) |
 | Contests | member | 5 per week | `limits.contests_per_week` (new) |
 | Data export | member | 1 per 24 h | `limits.exports_per_day` [03] |
+| Car saves (extra 1: `upsert_vehicle`, adds and edits; *added Thu 24 Dec 2026, B57*) | member | 20 per day | `limits.vehicle_saves_per_day` |
 | Photo uploads (extra 1) | member | 10 per day | `limits.uploads_per_day` (new) |
 | Top-up requests (extra 6) | member | 10 per day | `limits.topups_per_day` (new) |
 | Withdrawal requests (extra 6) | member | 3 per day | `limits.withdrawals_per_day` (new) |
