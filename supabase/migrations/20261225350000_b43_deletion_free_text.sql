@@ -2,8 +2,8 @@
 -- rows that stay (the trips they drove, the seats they booked). A BEFORE DELETE trigger on public.profiles, as private.delete_member_seats
 -- is, so svc.delete_account's text is not touched (it is rebuilt by other pending parts) and no other way of deleting a profile can forget it.
 --  - a typed place name (NOT NULL with a non-empty check, so it becomes the one neutral character '—') is cleared unless somebody
---    really rode: a trip with a completed seat keeps its place name, and a completed seat its pickup name, as design 08 keeps labels
---    for statistics (the coordinator's word of 24 Dec 2026); a trip nobody rode, or a seat that never completed, loses it;
+--    really rode: a trip with a completed seat keeps its place name, and a completed seat its pickup name, as design 02 keeps labels
+--    for statistics ; a trip nobody rode, or a seat that never completed, loses it;
 --  - stops they own: label becomes '—' by the same rule (a stop's label is a copy of the typed place name, and a passenger who rode reads it);
 --  - trips they drove: notes and cancel_reason_text become null always, home_label by the rule above;
 --  - seats they booked: pickup_label by the rule above; cancel_reason_text becomes null when the passenger made that cancel (status
@@ -18,7 +18,7 @@ create function private.clear_member_free_text() returns trigger
 language plpgsql volatile security definer set search_path = ''
 as $$
 begin
-  -- A trip somebody rode (a completed seat) keeps its place name, as design 08 keeps labels for statistics; the words go always.
+  -- A trip somebody rode (a completed seat) keeps its place name, as design 02 keeps labels for statistics; the words go always.
   update public.trips as t set notes = null, cancel_reason_text = null,
     home_label = case when exists (select 1 from public.bookings as c where c.trip_id = t.id and c.status = 'completed')
       then t.home_label else '—' end
