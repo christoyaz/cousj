@@ -50,9 +50,11 @@ deploy and lands in the server order. Its proof is in that pull request.
   would not close the excepted advisory; a build tool with a secret in reach moves with a device build to prove it).
 - Majors, none proposed (the pass takes none; the coordinator is told first if one is wanted): `i18next` 27, `react-i18next`
   18, `react-router` 8, `jsdom` 31, `typescript` 7, `@types/node` 26, `@maplibre/maplibre-gl-style-spec` 27 (an exact
-  pin of 26.11.0 in `tools/package.json`) and `@react-native-async-storage/async-storage` 3 (Expo's).
-- Exact pins behind their latest, not moved: the `supabase` CLI 3.4.0 (3.7.0 exists), `@fontsource-variable/inter` 5.3.0
-  (5.3.2) and `@expo/plist` 0.10.1 (0.10.2); the CLI moves with the stack, the other two sit with the mobile app.
+  pin of 26.11.0 in `tools/package.json`) and, besides the mobile app's own Expo 58, Jest 30 and gesture-handler 3
+  majors, `@react-native-async-storage/async-storage` 3 (Expo's).
+- Exact pins that `pnpm update` leaves alone, each behind the newest version the 7-day rule allows: the `supabase` CLI
+  3.4.0 (3.7.0), `@fontsource-variable/inter` 5.3.0 (5.3.2, the console's font) and `@expo/plist` 0.10.1 (0.10.2, in
+  `tools/`, read by native-guard). They are not moved in this pass.
 - Keycloak 26.8.4 (23 Dec) is under 7 days old.
 - GitHub Actions pins: `actions/setup-node` has v7.2.0 (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`, tagged commit
   dated Tue 1 Dec 2026) and `actions/create-github-app-token` has v3.5.0 (`acaece7d8da19e4b5d04e168913c70a76932682e`,
