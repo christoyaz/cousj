@@ -923,6 +923,7 @@ export type Database = {
           lifts_action_id: string | null;
           moderator_id: string;
           reason: string;
+          reason_code: string | null;
           report_ids: string[];
           starts_at: string;
           suspend_days: number | null;
@@ -942,6 +943,7 @@ export type Database = {
           lifts_action_id?: string | null;
           moderator_id: string;
           reason: string;
+          reason_code?: string | null;
           report_ids?: string[];
           starts_at?: string;
           suspend_days?: number | null;
@@ -960,6 +962,7 @@ export type Database = {
           lifts_action_id?: string | null;
           moderator_id?: string;
           reason?: string;
+          reason_code?: string | null;
           report_ids?: string[];
           starts_at?: string;
           suspend_days?: number | null;
@@ -2181,6 +2184,7 @@ export type Database = {
           p_action: string;
           p_client_request_id?: string;
           p_reason: string;
+          p_reason_code?: string;
           p_report_ids?: string[];
           p_user_id: string;
           p_user_message?: string;
@@ -2206,6 +2210,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_lift_departed_ban: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_lift_sanction: {
         Args: { p_client_request_id?: string; p_moderation_action_id: string; p_reason: string };
         Returns: Json;
@@ -2307,6 +2312,10 @@ export type Database = {
         Returns: Json;
       };
       begin_invite_quote_for_request: { Args: { p_request_id: string }; Returns: Json };
+      begin_pin_refine: {
+        Args: { p_passenger_request_ids: string[]; p_trip_id: string };
+        Returns: Json;
+      };
       begin_trip_quote: {
         Args: {
           p_campus_id: string;
@@ -2432,6 +2441,7 @@ export type Database = {
       get_pickup_code: { Args: { p_booking_id: string }; Returns: Json };
       get_public_config: { Args: Record<PropertyKey, never>; Returns: Json };
       get_ride_request: { Args: { p_request_id: string }; Returns: Json };
+      get_search_time_window: { Args: Record<PropertyKey, never>; Returns: number };
       get_series_booking: { Args: { p_series_booking_id: string }; Returns: Json };
       get_trip: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_wrap_up: { Args: { p_trip_id: string }; Returns: Json };

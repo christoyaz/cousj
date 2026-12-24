@@ -104,6 +104,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_begin_trip_quote_p_mode text, p_campus_id uuid, p_direction text, p_pin_lat double precision, p_pin_lng double precision
     reason: by design (03 §4.3), the trip-quote function's call with the member's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller, a known mode, an active campus, a pin inside E11's area and limits.quotes_per_min a minute; it answers only the caller's own id, proved by 34-trip-quote and the generated matrix (B15)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_begin_pin_refine_p_trip_id uuid, p_passenger_request_ids uuid[]
+    reason: by design (03 §4.3; 04 §2.6), the trip-quote function's pin refine call with the driver's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller who drives the trip (else not_found), the trip scheduled, one to ten distinct ids and limits.quotes_per_min a minute shared with the other quotes; it answers only the caller's own id and the trip's, proved by 83-refine-pins-context and the generated matrix (B32)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_begin_edit_quote_p_trip_id uuid
     reason: by design (03 §4.3), the trip-quote function's edit-mode call with the member's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller who drives the trip (else not_found), the trip scheduled, and limits.quotes_per_min a minute shared with the other quotes; it answers only the caller's own id and the trip's, proved by 40-edit-quote and the generated matrix (B36)
   - name: authenticated_security_definer_function_executable
@@ -121,6 +124,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_list_places_p_campus_id uuid
     reason: by design (05 M17; 02 §6.2.2), the pin picker's Common spots, a reference list every member already reads through places_select; any member but a deleting one, the active places that can be a point for one active campus (no campus gate, inside trip.pin_distance_km), a fixed set of fields, proved by 45-places-pins and the generated matrix (B27)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_search_time_window_
+    reason: by design (04 §2.5), the minutes each side of the asked time that search_trips searches, so M23 can name them; an active caller, one integer, the setting stays staff, proved by 89-search-time-window, 21-search-trips and the generated matrix (B30)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_my_recent_pins_
     reason: by design (05 M17; 02 §7.1), the pin picker's Recent pins are derived from the caller's own rows only (its trips as driver and its requests until B29, B32 and B37), an active caller, at most 3 points with their labels and a date, proved by 45-places-pins and the generated matrix (B27)
@@ -275,6 +281,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_dismiss_report_p_report_id uuid, p_reason text
     reason: dismisses a report (06 §9.3); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses the report's target and its other parties, leaves an escalated report to an admin, tells the reporter report.closed and writes one report.dismiss audit row, proved by supabase/tests/database/53-report-triage.test.sql (B40)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_lift_departed_ban_p_report_id uuid, p_reason text
+    reason: "lifts a ban decided on a deleted member's report (06 §9.3, B43 part 5d); it begins with private.require_staff('admin') and a recent sign-in (10 minutes), takes a reason of 10 to 500 characters, refuses a party of the report, deletes only a code marked as decided by that report, and writes one moderation.departed_lift audit row"
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_sanction_departed_p_report_id uuid, p_action text, p_reason text
     reason: "decides a report about a member whose account was deleted while it was open (06 §9.3, B43 part 5c); it begins with private.require_staff('moderator') (a ban: an admin with a step-up), takes a reason of 10 to 500 characters, refuses the report's other parties, an escalated report to a moderator, a report whose member is still here and a report no kept code waits for; it writes one moderation.departed audit row, proved by the same pgTAP and the matrix test"
   - name: authenticated_security_definer_function_executable
@@ -323,7 +332,7 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_preview_sanction_p_user_id uuid, p_action text
     reason: previews a sanction (06 §9.3); it begins with private.require_staff('moderator'), refuses the actor's own account, a banned or deleting member and a staff target for a moderator, and writes nothing, proved by supabase/tests/database/55-sanctions.test.sql (B40)
   - name: authenticated_security_definer_function_executable
-    cache_key: authenticated_security_definer_function_executable_public_admin_apply_sanction_p_user_id uuid, p_action text, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid
+    cache_key: authenticated_security_definer_function_executable_public_admin_apply_sanction_p_user_id uuid, p_action text, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid, p_reason_code text
     reason: warns or suspends a member (06 §9.3, 03 §3.17); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses the actor's own account and a staff target for a moderator, leaves an escalated report to an admin, closes the reports it names and ends what a suspension covers (trips, seats, requests, pins, series, live sharing) and writes one moderation.warn or moderation.suspend audit row, proved by supabase/tests/database/55-sanctions.test.sql and 56-sanctions-suspend.test.sql (B40)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_lift_sanction_p_moderation_action_id uuid, p_reason text, p_client_request_id uuid

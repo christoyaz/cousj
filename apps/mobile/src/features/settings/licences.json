@@ -1,0 +1,149 @@
+{
+  "libraries": [
+    {
+      "name": "@expo/vector-icons",
+      "licence": "MIT"
+    },
+    {
+      "name": "@gorhom/bottom-sheet",
+      "licence": "MIT"
+    },
+    {
+      "name": "@maplibre/maplibre-react-native",
+      "licence": "MIT"
+    },
+    {
+      "name": "@react-native-async-storage/async-storage",
+      "licence": "MIT"
+    },
+    {
+      "name": "@react-native-community/datetimepicker",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-application",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-build-properties",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-constants",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-crypto",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-dev-client",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-device",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-file-system",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-linking",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-location",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-notifications",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-router",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-secure-store",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-sharing",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-splash-screen",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-status-bar",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-system-ui",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-task-manager",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-web-browser",
+      "licence": "MIT"
+    },
+    {
+      "name": "i18next",
+      "licence": "MIT"
+    },
+    {
+      "name": "react",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-dom",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-i18next",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-native",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-native-gesture-handler",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-native-paper",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-native-reanimated",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-native-safe-area-context",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-native-screens",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-native-worklets",
+      "licence": "MIT"
+    },
+    {
+      "name": "zod",
+      "licence": "MIT"
+    }
+  ],
+  "mapStyleNotices": "The licence notices of the map style that tools/map-style/build.ts adapts (B14a; design 07 §6.1 (4)).\nEach section is the upstream file, copied on Wed 9 Dec 2026 from the address above it, unchanged but for trailing spaces.\nCoUSJ's changes to the style are listed in tools/map-style/overrides.ts and design 07 §6.3.\n\n==============================================================================\nOSM Bright GL Style: https://github.com/openmaptiles/osm-bright-gl-style/blob/master/LICENSE.md\n==============================================================================\n\nCopyright (c) 2024, MapTiler.com & OpenMapTiles contributors.\nCopyright (c) 2014, Mapbox.\nAll rights reserved.\n\nModifications by MapTiler.com & OpenMapTiles contributors.\nDerived from \"Mapbox Open Styles\" https://github.com/mapbox/mapbox-gl-styles\n\n# Code license: BSD 3-Clause License\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n* Redistributions of source code must retain the above copyright notice, this\n  list of conditions and the following disclaimer.\n\n* Redistributions in binary form must reproduce the above copyright notice,\n  this list of conditions and the following disclaimer in the documentation\n  and/or other materials provided with the distribution.\n\n* Neither the name of the copyright holder nor the names of its\n  contributors may be used to endorse or promote products derived from\n  this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n# Design license: CC-BY 4.0\n\nThe visual design features of the style (also known as the \"look and feel\" of\nthe map) are licensed under the Creative Commons Attribution 4.0 license.\n\nTo view a copy of the license, visit https://creativecommons.org/licenses/by/4.0/.\n\nAttribution for the design defined in this repository needs not to be provided\non map images, but should be reasonably accessible from maps based on this style\n(for example, in a webpage linked from copyright notice on the map).\n\nProducts or services using maps derived from OpenMapTiles schema need to visibly\ncredit \"OpenMapTiles.org\" or reference \"OpenMapTiles\" with a link to\nhttps://openmaptiles.org/.\n\nFor a browsable electronic map based on OpenMapTiles and OpenStreetMap data, the\ncredit should appear in the corner of the map. For example:\n\n[© OpenMapTiles](https://openmaptiles.org/)\n[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)\n\nFor printed and static maps a similar attribution should be made in a textual\ndescription near the image, in the same fashion as if you cite a photograph.\n\nExceptions to OpenMapTiles attribution requirement can be in a written form granted\nby MapTiler AG (info@maptiler.com).\nThe project contributors grant MapTiler AG the license to give such\nexceptions on a commercial basis.\n\n==============================================================================\nOSM Liberty: https://github.com/maputnik/osm-liberty/blob/gh-pages/LICENSE.md\n==============================================================================\n\n## Code License\n\nThe Mapbox GL Style JSON file is originally derived from [OSM Bright from Mapbox Open Styles](https://github.com/mapbox/mapbox-gl-styles/blob/master/LICENSE.md). The modified Mapbox GL Style JSON retains the same BSD license.\n\n> Redistribution and use in source and binary forms, with or without modification,\nare permitted provided that the following conditions are met:\n\n> * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n* Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n* Neither the name of Mapbox nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.\n\n> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n## Design License\n\nThe look and feel of the OSM liberty map design is also derived (although heavily altered) from [OSM Bright from Mapbox Open Styles](https://github.com/mapbox/mapbox-gl-styles/blob/master/LICENSE.md) which is licensed under the Creative Commons Attribution 3.0 license.\n\nThe map is displaying and styling the data from [OpenMapTiles](https://openmaptiles.org/) with [CC-BY 4.0 design license](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md).\n\nThe products or services using this map style need to visibly credit \"OpenMapTiles.org\" or reference \"OpenMapTiles\" with a link to http://openmaptiles.org/. For a browsable electronic map based on OpenMapTiles and OpenStreetMap data, the credit should appear in the corner of the map. For example:\n\n[© OpenMapTiles](https://openmaptiles.org/)\n[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)\n\nFor printed and static maps a similar attribution should be made in a textual description near the image, in the same fashion as if you cite a photograph.\n\n## Icons\n\nOSM Liberty is using the [Maki POI icon set](https://github.com/mapbox/maki/blob/master/LICENSE.txt) which is licensed under CC0 1.0 Universal.\n\nThe right arrow was derived from [Wikipedia][wiki_arrow] which is in the public domain.\n\n[wiki_arrow]: https://commons.wikimedia.org/wiki/File:Arrowright.svg\n\n## Fonts\n\nOSM Liberty is using the Roboto font family (Copyright 2011 Google).\nRoboto is licensed under the [Apache License, Version 2.0](https://github.com/google/roboto/blob/master/LICENSE).\n\n==============================================================================\nOpenFreeMap styles: https://github.com/hyperknot/openfreemap-styles/blob/main/LICENSE.md\n==============================================================================\n\n## Licenses\n\nThe license of this project is [MIT](https://www.tldrlegal.com/license/mit-license).\n\nMap data is from [OpenStreetMap](https://www.openstreetmap.org/copyright).\n\n[OpenMapTiles](https://github.com/openmaptiles/openmaptiles) code is released under the [BSD 3-Clause License](<https://tldrlegal.com/license/bsd-3-clause-license-(revised)>), design under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [LICENSE.md](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md).\n\n### Styles\n\n#### Bright\n\nFork from [openmaptiles/osm-bright-gl-style](https://github.com/openmaptiles/osm-bright-gl-style). The OSM Bright GL Style is derived from [Mapbox Open Styles](https://github.com/mapbox/mapbox-gl-styles). The OSM Bright GL Style’s code is released under the [BSD 3-Clause License](<https://tldrlegal.com/license/bsd-3-clause-license-(revised)>). The OSM Bright GL Style’s design is released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [LICENSE.md](https://github.com/openmaptiles/osm-bright-gl-style/blob/master/LICENSE.md).\n\n#### Liberty\n\nFork from [maputnik/osm-liberty](https://github.com/maputnik/osm-liberty). OSM Liberty is a fork of OSM Bright. The OSM Bright GL Style is derived from [Mapbox Open Styles](https://github.com/mapbox/mapbox-gl-styles). The OSM Bright GL Style’s code is released under the [BSD 3-Clause License](<https://tldrlegal.com/license/bsd-3-clause-license-(revised)>). The OSM Bright GL Style’s design is released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [LICENSE.md](https://github.com/maputnik/osm-liberty/blob/gh-pages/LICENSE.md).\n\n#### Positron\n\nFork from [openmaptiles/positron-gl-style](https://github.com/openmaptiles/positron-gl-style). The Positron GL Style is derived from [CartoDB Basemaps](https://github.com/CartoDB/CartoDB-basemaps) designed by Stamen and Paul Norman for CartoDB Inc., licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The Positron GL style’s code is released under the [BSD 3-Clause License](<https://tldrlegal.com/license/bsd-3-clause-license-(revised)>). The Positron GL Style’s design is released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [LICENSE.md](https://github.com/openmaptiles/positron-gl-style/blob/master/LICENSE.md).\n\n### Fonts\n\n[Noto Sans](https://www.google.com/get/noto/) is released under the [SIL Open Font License, Version 1.1](https://openfontlicense.org/)\n\n### **Icons**\n\nThe [Maki POI icon set](https://github.com/mapbox/maki/blob/master/LICENSE.txt) is licensed under CC0 1.0 Universal.\n\nThe right arrow was derived from [Wikipedia](https://commons.wikimedia.org/wiki/File:Arrowright.svg), it is public domain.\n\n### Natural Earth\n\n[Natural Earth](https://www.naturalearthdata.com/) map data is in the public domain.\n\n### Tools\n\nspritezero-cli is from [mapbox/spritezero-cli](https://github.com/mapbox/spritezero-cli), licensed [ISC](https://github.com/mapbox/spritezero-cli/blob/master/LICENSE.md).\n\n---\n\n## Licence of this repo\n\nMIT License\n\nCopyright (c) 2023 Zsolt Ero\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+}

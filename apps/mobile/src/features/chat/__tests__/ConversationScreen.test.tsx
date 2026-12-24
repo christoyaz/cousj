@@ -451,17 +451,3 @@ describe('ConversationScreen under the ribbon', () => {
     draw.mockRestore();
   });
 });
-
-describe('ConversationScreen under the ribbon', () => {
-  it('counts what the ribbon takes when it clears the keyboard (05 §4.7)', async () => {
-    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
-    await renderWithI18n(
-      <TopOffset.Provider value={72}>
-        <ConversationScreen {...props()} />
-      </TopOffset.Provider>,
-    );
-    const view = draw.mock.contexts.at(-1) as { props: { keyboardVerticalOffset?: number } };
-    expect(view.props.keyboardVerticalOffset).toBe(72);
-    draw.mockRestore();
-  });
-});

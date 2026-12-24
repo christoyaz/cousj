@@ -111,6 +111,15 @@ describe('the run', () => {
     expect(upload?.if).toBe('always()');
     expect(upload?.with?.['path']).toContain('out/');
   });
+
+  it('keeps the green scene videos on their own, as long as GitHub lets it (90 days)', () => {
+    const uploads = steps.filter((s) => s.uses?.startsWith('actions/upload-artifact@'));
+    const scenes = uploads.find((s) => s.with?.['path'] === 'out/scenes/');
+    expect(scenes?.if).toBe('always()');
+    expect(scenes?.with?.['name']).toBe('android-scenes-${{ matrix.part }}');
+    expect(scenes?.with?.['retention-days']).toBe(90);
+    expect(scenes?.with?.['if-no-files-found']).toBe('ignore');
+  });
 });
 
 describe('a failed run', () => {

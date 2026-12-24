@@ -375,6 +375,7 @@ Every card has: **Phase** and **depends on** (the step whose output it needs; th
 - **Scope:** page **C01** (`/login`, `/auth/callback`, `/mfa`, `/no-access`); `admin_whoami`, `admin_session_start`, `private.require_staff`; GUC `app.staff_mfa_required`; idle 15 min, absolute 8 h; `consoleAuthStorage` (session in memory, verifier only in `sessionStorage`); spike S-CON-1 (OQ-SP-9).
 - **Done when:** a non-staff persona lands on `/no-access`; MOD and ADM reach only their pages; the timeouts pass with a mocked clock; the storage assertions of 06 R-5 pass; session recorded.
 - **Added Wed 7 Oct 2026 (ADD-AUTH; §10):** console sign-out also redirects to the identity provider's end-session URL (06 §4.4, `VITE_IDP_END_SESSION_URLS`); the console requests `openid profile email` only. **Done when** also: the Playwright sign-out test confirms Keycloak's logout page (06 §4.4 sends `client_id`, not `id_token_hint`, so Keycloak asks before it logs out) and then ends on `/login` after the end-session redirect (verifier fix, Wed 7 Oct 2026).
+- *As built, Thu 24 Dec 2026 (B19-T1):* the Playwright sign-out test uses a stand-in identity provider page. The console takes only an https end-session address, so Keycloak's own logout page is still to be seen on staging.
 - *Amended Fri 27 Nov 2026 (S0-166; Claude's reading of the real need, from the plan of Mon 23 Nov 2026):* B19 depends on B18b, the local console setup, not on B18 as a whole (the B18 split above).
 
 #### B20 · Console audit log
