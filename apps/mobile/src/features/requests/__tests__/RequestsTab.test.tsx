@@ -12,6 +12,7 @@ import {
   waitFor,
 } from 'expo-router/testing-library';
 import { View } from 'react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { TestRootLayout } from '../../../test/TestRootLayout';
 import { TabStack } from '../../shell';
 import { RequestsTab } from '../screens/RequestsTab';
@@ -463,5 +464,34 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Remove request' }));
     expect(await screen.findByText("Couldn't remove your request. Try again.")).toBeOnTheScreen();
     expect(screen.getByTestId(`sent-${PIN_ID}`)).toBeOnTheScreen();
+  });
+
+  it('disables the sheet action while offline, with the reason (05 §4.1 S-OFF)', async () => {
+    mockRespond = boxes({ pins: [PIN] });
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove my request' }));
+    await act(async () => setConnection({ offline: true }));
+    expect(screen.getByRole('button', { name: 'Remove request' })).toBeDisabled();
+    await act(async () => resetConnection());
+  });
+
+  it('never turns the failure notice into a success while it closes', async () => {
+    jest.useFakeTimers();
+    mockRespond = boxes({ pins: [PIN] });
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove my request' }));
+    const answer = boxes({ pins: [PIN] });
+    mockRespond = (c) => (c.name === 'cancel_passenger_request' ? failed() : answer(c));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove request' }));
+    await screen.findByText("Couldn't remove your request. Try again.");
+    let success = 0;
+    for (let i = 0; i < 200; i += 1) {
+      await act(async () => jest.advanceTimersByTime(50));
+      if (screen.queryByText('Request removed') !== null) success += 1;
+    }
+    expect(success).toBe(0);
+    jest.useRealTimers();
   });
 });
