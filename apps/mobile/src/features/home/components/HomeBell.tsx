@@ -1,6 +1,7 @@
 // Home's bell (05 M11 header row, S0-62: a white round 48 dp button at the top end with its unread count in the
 // red badge, never straight on the map). It opens the inbox (M43); named "Notifications", or "Notifications,
-// 3 unread" when the count is above 0 (the badge itself is read with the button, 07 §5.7).
+// 3 unread" when the count is above 0 (the badge itself is read with the button, 07 §5.7). BellButton is the
+// button alone, which the Trips header holds too (05 §3.3), there with no outline.
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,21 +13,17 @@ export interface HomeBellProps {
   onOpen: () => void;
 }
 
-export function HomeBell({ count, onOpen }: HomeBellProps) {
+export function BellButton({
+  count,
+  onOpen,
+  outlined = false,
+}: HomeBellProps & { outlined?: boolean }) {
   const { t } = useTranslation();
-  const theme = useAppTheme();
-  const { top } = useSafeAreaInsets();
   return (
-    <View
-      style={{
-        position: 'absolute',
-        top: top + theme.space['2'],
-        end: theme.space['4'],
-      }}
-    >
+    <View>
       <AppIconButton
         icon="inbox"
-        outlined
+        outlined={outlined}
         color="onSurface"
         testID="home.bell"
         accessibilityLabel={
@@ -39,6 +36,22 @@ export function HomeBell({ count, onOpen }: HomeBellProps) {
           <CountBadge count={count} testID="home.bell.badge" />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+export function HomeBell(props: HomeBellProps) {
+  const theme = useAppTheme();
+  const { top } = useSafeAreaInsets();
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        top: top + theme.space['2'],
+        end: theme.space['4'],
+      }}
+    >
+      <BellButton {...props} outlined />
     </View>
   );
 }

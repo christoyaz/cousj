@@ -1,6 +1,6 @@
 // pnpm docs:check (design 09 §9.4): the docs gates that exist from B01b: rcm-check, fs-coverage (with the
 // shape of docs/features.yaml and no orphan card), the step status file, and the generated docs being up
-// to date (steps.md, the FS cards, the configuration reference), the shared logs that only grow (shared-logs.ts)
+// to date (steps.md, the FS cards, the configuration reference, the RPC catalogue, the data inventory), the shared logs that only grow (shared-logs.ts)
 // and are written only from note files (notes.ts). It also counts the TODO(docs) stubs
 // (informational until G-Q).
 // Usage: node tools/docs/check.ts
@@ -15,7 +15,9 @@ import {
   readFeaturesDoc,
   type Feature,
 } from './features.ts';
+import { generateInventory } from './inventory.ts';
 import { checkNotes } from './notes.ts';
+import { generateRpcCatalogue } from './rpc.ts';
 import { checkSharedLogs, type Result as SharedLogs } from './shared-logs.ts';
 import { checkStepStatus, generateSteps, loadStepStatusWithNotes, loadSteps } from './steps.ts';
 
@@ -120,6 +122,8 @@ export function generatedFiles(features: Feature[] = loadFeatures()): Map<string
   const files = new Map<string, string>([
     ['docs/steps.md', generateSteps()],
     ['docs/generated/config-reference.md', generateConfigReference()],
+    ['docs/generated/rpc-catalogue.md', generateRpcCatalogue()],
+    ['docs/generated/data-inventory.md', generateInventory()],
   ]);
   for (const [path, text] of generateCards(features)) files.set(path, text);
   return files;

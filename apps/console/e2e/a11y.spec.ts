@@ -86,6 +86,9 @@ const markControls = (page: Page) =>
         if (radios.has(element.name)) continue;
         radios.add(element.name);
       }
+      // A tab not selected is reached with the arrow keys, not Tab (the tabs pattern): walked by `arrows`.
+      if (element.getAttribute('role') === 'tab' && element.getAttribute('tabindex') === '-1')
+        continue;
       element.dataset['a11y'] = String(count);
       count += 1;
     }
@@ -123,6 +126,31 @@ async function tabThrough(page: Page, count: number) {
   return { reached: reached.size, missed, unmarked: [...new Set(unmarked)] };
 }
 
+/** From the selected tab of each tab list, the arrow keys reach every other tab, and each shows the focus. */
+async function arrows(page: Page) {
+  for (const list of await page.getByRole('tablist').all()) {
+    const tabs = list.getByRole('tab');
+    const count = await tabs.count();
+    await list.locator('[role="tab"][aria-selected="true"]').focus();
+    const seen = new Set<string>();
+    for (let presses = 0; presses < count; presses += 1) {
+      await page.keyboard.press('ArrowRight');
+      const focus = await page.evaluate(() => {
+        const element = document.activeElement as HTMLElement;
+        const style = getComputedStyle(element);
+        return {
+          role: element.getAttribute('role'),
+          name: element.textContent ?? '',
+          outlined: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
+        };
+      });
+      expect(focus).toMatchObject({ role: 'tab', outlined: true });
+      seen.add(focus.name);
+    }
+    expect(seen.size).toBe(count);
+  }
+}
+
 /** Every control on screen is reached by Tab, and each shows where the focus is. */
 async function walk(page: Page) {
   // Chromium only: whether Tab reaches links is a browser setting in WebKit and Firefox, so the walk would test that.
@@ -157,6 +185,7 @@ async function check(page: Page, [heading, loaded]: ReturnType<Ready>) {
     (document.activeElement as HTMLElement | null)?.blur();
   });
   await walk(page);
+  await arrows(page);
 }
 
 for (const [name, path, serve, ready] of PAGES) {

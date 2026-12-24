@@ -2,7 +2,7 @@
 
 > Sources: design 01 §5.2.1 (the WSL memory cap), §5.2.3 (the single issuer host and the router DNS-rebinding fallback); `tools/checks/memory-check.ts`, `tools/doctor.ts`, `tools/keycloak/auth-gucs.ts`, `tools/realtime/tenant.ts`, `tools/seed/demo-reset.ts`, `tools/e2e-console.ts`; `infra/compose/docker-compose.dev.yml`; `supabase/config.toml`; `.gitattributes`; chapters 01 to 04 and 07, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete: every stumble of the stranger test fixed in the IG).
 
-**Draft status.** Every row below comes from reading the scripts, the compose file and the design. **None was reproduced on a machine**: the stack was not started and no failure was provoked. Where a cause is general knowledge about Docker, WSL or a router rather than something the repository proves, the row says so (UNVERIFIED). B107's stranger test will replace guesses with what a first-time reader really hits.
+**Draft status.** Every row below comes from reading the scripts, the compose file and the design. The unresolved name of section 9.3 (symptom B) was met and cured in a run, and symptom A's allow-list reset was seen and put right (no refused sign-in was observed) (a Linux cloud machine, Wed 23 Dec 2026, [the Linux transcript](transcript-linux-cloud-2026-12-23.md)); no other failure was provoked. Where a cause is general knowledge about Docker, WSL or a router rather than something the repository proves, the row says so (UNVERIFIED). B107's stranger test will replace guesses with what a first-time reader really hits.
 
 Start here whatever the symptom:
 
@@ -54,7 +54,7 @@ The connection pooler's port 54329 is configured but the pooler is switched off 
 
 **Find who holds a port.**
 
-- Linux or macOS: `ss -ltnp | grep :8080` (Linux) or `lsof -iTCP:8080 -sTCP:LISTEN` (macOS, Linux).
+- Linux or macOS: `ss -ltnp | grep :8080` (Linux, from the `iproute2` package, which a minimal system may not have) or `lsof -iTCP:8080 -sTCP:LISTEN` (macOS, Linux).
 - Windows PowerShell: `Get-NetTCPConnection -LocalPort 8080 | Select-Object OwningProcess` and then `Get-Process -Id <that number>`. Inside WSL, use the Linux command.
 
 **Fix.** Stop the other program, or, when it is an earlier CoUSJ stack, `pnpm dev:down`. A second Supabase project on the same machine uses the same default ports: stop it first (`supabase stop --project-id <its id>`). Do not use `supabase stop --all`, which stops every project on the machine, yours or not. The ports are fixed in `supabase/config.toml` and the compose file; changing them is possible but then every address in these chapters changes too, so prefer freeing the port.
@@ -65,18 +65,18 @@ CoUSJ's local sign-in has **one issuer URL** that three parties must all see ide
 
 **Symptom A: every sign-in is refused right after a reset.** Cause: `pnpm db:reset` (and `supabase db reset`) drops the three database settings the sign-in hooks read, and `pnpm dev:up` sets them again. **Fix:** `pnpm dev:up`; the doctor's line "local sign-in allow-lists" says `ok` when they are set (chapter 03, section 3.7; chapter 04, section 4.5). `pnpm demo:reset --target local` already puts them back.
 
-**Symptom B: the name does not resolve.** Test it:
+**Symptom B: the name does not resolve** (`pnpm idp:test` says `getaddrinfo ENOTFOUND`, although `pnpm dev:up` succeeded). Test it:
 
 ```text
 nslookup idp.127.0.0.1.sslip.io
 ```
 
-The answer should contain `127.0.0.1`. If it says the name does not exist, or gives another address, there are two usual causes:
+The answer should contain `127.0.0.1`. A minimal Linux system has no `nslookup`; `getent hosts idp.127.0.0.1.sslip.io` asks the same question, and prints nothing when the name does not resolve. If it says the name does not exist, or gives another address, there are two usual causes:
 
 - **No internet, or a blocked DNS service.** `sslip.io` is answered by the public internet; a machine that is offline, or whose network blocks it, cannot resolve it.
 - **A router with DNS-rebinding protection** (design 01 §5.2.3, `[I]`). Many routers throw away a public name's answer when it points to a private or loopback address, which is exactly what `sslip.io` returns. Design 01 names the cause but not an as-built cure.
 
-**What to try, in order** (none of this was run, UNVERIFIED):
+**What to try, in order** (only step 2 was run, on Linux; the others are UNVERIFIED):
 
 1. Ask a public DNS resolver directly: `nslookup idp.127.0.0.1.sslip.io 1.1.1.1`. If that answers `127.0.0.1`, point your machine's (or only your Wi-Fi's) DNS at that resolver. This avoids the router's filter. Changing a network setting is a machine setting you own; do it only on a machine you administer.
 2. Or write the two names in your machine's hosts file, both to `127.0.0.1`: `idp.127.0.0.1.sslip.io` and `api.127.0.0.1.sslip.io` (the second is the callback host, `GOTRUE_CALLBACK_URL`, which `supabase/config.toml` reads from the environment). On Windows the file is `C:\Windows\System32\drivers\etc\hosts` (edit it as administrator); on Linux and macOS `/etc/hosts`. Containers need no entry: the compose file gives the Keycloak container the network alias `idp.127.0.0.1.sslip.io` on the stack's Docker network, so GoTrue reaches it by name. Remove the two lines when you clean up (chapter 10). This works only for a browser on the same machine; a phone or an emulator reaches the PC under another name and is chapter 06's business (section 6.8 for a phone on the Wi-Fi).

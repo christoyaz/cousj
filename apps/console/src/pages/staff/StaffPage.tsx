@@ -76,7 +76,14 @@ export function StaffPage() {
       );
       setChange(null);
       if (target.kind === 'grant') setGrants((count) => count + 1);
-      await queryClient.invalidateQueries({ queryKey: ['staff'] });
+      // The member's page and search hits show the roles too: neither may keep the old ones. The searches are
+      // not sent again (the server counts and audits each one): their hits are dropped or left as they are.
+      queryClient.removeQueries({ queryKey: ['user', 'search'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['staff'] }),
+        queryClient.invalidateQueries({ queryKey: ['user', 'detail'] }),
+        queryClient.invalidateQueries({ queryKey: ['sanction', 'member'] }),
+      ]);
     },
     // The roles changed under this admin (another admin acted first): read the list again so the table is true.
     onError: async (error) => {

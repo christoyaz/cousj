@@ -1,7 +1,8 @@
 // The console's route guard (design 06 §4.2, §4.4): the shell is shown only to a staff session that has started; a
 // member with no session goes to /login (with the reason the last session ended, so the page can say it), one still
-// owing the second factor to /mfa. A read or a write the server refuses with reauth_required (the sign-in is older
-// than 8 hours) ends the session with `reason=expired`; any other refusal does not. Queried by role and name (09 §4.10).
+// owing the second factor to /mfa. A read the server refuses with reauth_required (the sign-in is older than 8 hours)
+// ends the session with `reason=expired`; a write refused with it (the step-up refusal) and any other refusal do not.
+// Queried by role and name (09 §4.10).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
@@ -93,6 +94,21 @@ describe('the route guard', () => {
     });
   });
 
+  it('leads to /mfa when a read is refused with mfa_required (06 §4.2 step 6)', async () => {
+    const { auth, queries } = mount({ staff: STAFF, startedAt: STARTED });
+    await act(async () => {
+      await queries
+        .fetchQuery({
+          queryKey: ['m'],
+          queryFn: () => Promise.reject(new ReadFailure('mfa_required')),
+          retry: false,
+        })
+        .catch(() => undefined);
+    });
+    expect((await screen.findByTestId('where')).textContent).toBe('/mfa');
+    expect(auth.endLocal).not.toHaveBeenCalled(); // the session is kept: the member answers the code, not signs in
+  });
+
   it('keeps the session when a write is refused with reauth_required (the step-up refusal)', async () => {
     const { auth, queries } = mount({ staff: STAFF, startedAt: STARTED });
     await act(async () => {
@@ -119,9 +135,9 @@ describe('the route guard', () => {
     expect(auth.endLocal).not.toHaveBeenCalled();
   });
 
-  it('stops listening once the session has gone', async () => {
-    const { auth, queries } = mount({});
-    await screen.findByTestId('where');
+  it('stops listening once the guard has gone', async () => {
+    const { auth, queries } = mount({ staff: STAFF, startedAt: STARTED });
+    cleanup();
     await act(async () => {
       await queries
         .fetchQuery({

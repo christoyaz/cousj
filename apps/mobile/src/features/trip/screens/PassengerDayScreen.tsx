@@ -5,7 +5,8 @@
 // the buttons (I'm on board; Driver didn't come, greyed with its time until it opens) and the quick replies. The
 // bar is I've arrived once it opens, else Message the driver. The instants are the server's (trip-day-passenger.ts);
 // a refusal shows in the peek. Fed by props; calls no server. The live car (B38a: the marker on the map and the
-// status line under "On the way · live") comes in as `car`; the live range is JB2's.
+// status line under "On the way · live") comes in as `car`, with the driver's arrival times: the pickup range moves
+// with my stop's, and "Running late" shows once the campus time passes the promise (B38b, 04 §5.6.1).
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
@@ -20,6 +21,7 @@ import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
   AppButton,
+  AppIcon,
   AppIconButton,
   AppText,
   PersonRow,
@@ -101,9 +103,14 @@ export function PassengerDayScreen({
   const campusAt = latLng(
     trip.stops.find((s) => s.kind === (toCampus ? 'destination' : 'origin'))?.point,
   );
-  const mine = trip.stops.find(
+  const named = trip.stops.filter(
     (s) => (s.kind === 'pickup' || s.kind === 'dropoff') && s.label === trip.myBooking.pickupLabel,
   );
+  // two stops can share a name (the nearest place): my promised time then tells mine apart
+  const promisedMine = named.filter((s) => s.promisedAt === trip.myBooking.promisedAt);
+  const mine = named.length > 1 ? (promisedMine[0] ?? named[0]) : named[0];
+  // a live time only of a stop surely mine: never another rider's
+  const mySeq = named.length === 1 || promisedMine.length === 1 ? mine?.seq : undefined;
   const myStop = latLng(mine?.point);
   const departure = toCampus
     ? latLng(trip.stops.find((s) => s.kind === 'origin')?.point)
@@ -113,6 +120,19 @@ export function PassengerDayScreen({
   const over = TRIP_OVER[trip.status];
   const notice = actions.notice;
   const by = day.arrivesBy === null ? null : formatTime(day.arrivesBy);
+  // the driver's live times, once they have started the trip (04 §5.6.1)
+  const liveTimes = day.status === 'live' ? car?.eta : undefined;
+  const liveStopAt = liveTimes?.stops.find((s) => s.seq === mySeq)?.at;
+  // to a campus only: late once the live time, to the minute, passes the promise
+  const liveCampusAt =
+    liveTimes?.campusAt == null ? null : Math.round(liveTimes.campusAt / 60_000) * 60_000;
+  const lateAt =
+    (liveLine.kind === 'live' || liveLine.kind === 'stale') &&
+    liveCampusAt !== null &&
+    day.arrivesBy !== null &&
+    liveCampusAt > day.arrivesBy.getTime()
+      ? new Date(liveCampusAt)
+      : null;
   const card = {
     campus: trip.campus,
     driver: { name, verified: driver?.verified ?? false },
@@ -139,6 +159,14 @@ export function PassengerDayScreen({
         }}
       />
     );
+
+  // how old the last position is, once it is old (04 §5.7)
+  const staleText =
+    liveLine.kind !== 'stale'
+      ? null
+      : liveLine.elapsedMs < 60_000
+        ? t('tripday.live.stale.seconds', { seconds: Math.floor(liveLine.elapsedMs / 1000) })
+        : t('tripday.live.stale.minutes', { minutes: Math.floor(liveLine.elapsedMs / 60_000) });
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
@@ -194,7 +222,7 @@ export function PassengerDayScreen({
               <TripCard
                 {...card}
                 direction="to_campus"
-                pickupEtaAt={day.pickup.etaAt}
+                pickupEtaAt={liveStopAt === undefined ? day.pickup.etaAt : new Date(liveStopAt)}
                 {...(day.pickup.promisedAt === undefined
                   ? {}
                   : { promisedPickupAt: day.pickup.promisedAt })}
@@ -225,6 +253,8 @@ export function PassengerDayScreen({
               ) : day.status === 'live' ? (
                 <View
                   accessible
+                  // not while the line counts seconds up: a reader would say it again and again
+                  accessibilityLiveRegion={liveLine.kind === 'stale' ? 'none' : 'polite'}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -232,7 +262,9 @@ export function PassengerDayScreen({
                     minHeight: theme.size.touchMin,
                   }}
                 >
-                  {liveLine.kind === 'ended' || liveLine.kind === 'notShared' ? null : (
+                  {lateAt !== null ? (
+                    <AppIcon name="promise.risk" size="sm" color="warning" />
+                  ) : liveLine.kind === 'ended' || liveLine.kind === 'notShared' ? null : (
                     <View
                       style={{
                         width: DOT,
@@ -244,22 +276,31 @@ export function PassengerDayScreen({
                       }}
                     />
                   )}
-                  <AppText role="body">
-                    {liveLine.kind === 'ended'
-                      ? t('tripday.live.ended')
-                      : liveLine.kind === 'notShared'
-                        ? t('tripday.live.notShared')
-                        : liveLine.kind === 'stale'
-                          ? liveLine.elapsedMs < 60_000
-                            ? t('tripday.live.stale.seconds', {
-                                seconds: Math.floor(liveLine.elapsedMs / 1000),
+                  <View style={{ flexShrink: 1 }}>
+                    <AppText
+                      role="body"
+                      {...(lateAt === null ? {} : { style: { color: theme.colors.warning } })}
+                    >
+                      {liveLine.kind === 'ended'
+                        ? t('tripday.live.ended')
+                        : liveLine.kind === 'notShared'
+                          ? t('tripday.live.notShared')
+                          : lateAt !== null
+                            ? t('tripday.live.late', {
+                                campus: trip.campus.code,
+                                time: formatTime(lateAt),
                               })
-                            : t('tripday.live.stale.minutes', {
-                                minutes: Math.floor(liveLine.elapsedMs / 60_000),
-                              })
-                          : t('tripday.live')}
-                  </AppText>
+                            : (staleText ?? t('tripday.live'))}
+                    </AppText>
+                    {lateAt === null || staleText === null ? null : (
+                      <AppText role="caption">{staleText}</AppText>
+                    )}
+                  </View>
                 </View>
+              ) : null}
+              {day.status === 'live' && carAt !== undefined ? (
+                // the driver's position is on screen: what the passenger may do with it (08 L-10)
+                <AppText role="caption">{t('live.passenger_notice')}</AppText>
               ) : null}
             </View>
             {pickupCode.kind === 'none' ? null : (
