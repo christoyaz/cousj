@@ -69,8 +69,9 @@ export function DecideControls({
   const admin = staff?.admin === true;
   // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
   const inFlight = useRef(false);
-  // Called by the mutations themselves, not by mutate(): opening the next dialog resets a mutation, which drops
-  // mutate()'s callbacks while it still reads the member again, and Confirm would then send nothing.
+  // Released as soon as the write is answered, by the mutations themselves and not by mutate(): opening the next
+  // dialog resets a mutation (dropping mutate()'s callbacks) while it still reads the member again, and Confirm
+  // would then send nothing.
   const release = () => {
     inFlight.current = false;
   };
@@ -116,9 +117,12 @@ export function DecideControls({
       if (answer.error !== null) throw new CallFailed(answer.error.code);
       return answer.data;
     },
-    onError: readAfter.failed,
-    onSettled: () => release(),
+    onError: (error) => {
+      release();
+      readAfter.failed(error);
+    },
     onSuccess: async (data) => {
+      release();
       readAfter.succeeded();
       setOutcome({ kind: 'applied', data });
       setDialog(null);
@@ -144,9 +148,12 @@ export function DecideControls({
       if (answer.error !== null) throw new CallFailed(answer.error.code);
       return answer.data;
     },
-    onError: readAfter.failed,
-    onSettled: () => release(),
+    onError: (error) => {
+      release();
+      readAfter.failed(error);
+    },
     onSuccess: async (data) => {
+      release();
       readAfter.succeeded();
       setOutcome({ kind: 'lifted', status: data.status, ban: isBan });
       setDialog(null);

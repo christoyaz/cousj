@@ -51,6 +51,12 @@ export function StaffPage() {
     queryFn: async ({ signal }) => unwrap(await adminListStaff(client, signal)),
   });
 
+  // Released as soon as the write is answered, by the mutation itself and not by mutate(): opening the next dialog
+  // resets the mutation (dropping mutate()'s callbacks) while this one still reads the list again, and Confirm
+  // would then send nothing.
+  const release = () => {
+    inFlight.current = false;
+  };
   const save = useMutation({
     onMutate: ({ result }: { change: RoleChange; result: ReasonResult }) =>
       setReference(result.clientRequestId.slice(0, 8)),
@@ -71,6 +77,7 @@ export function StaffPage() {
       return target;
     },
     onSuccess: async (target) => {
+      release();
       setDone(
         target.kind === 'grant'
           ? t('console.staff.grant.done', values(target))
@@ -87,13 +94,9 @@ export function StaffPage() {
         queryClient.invalidateQueries({ queryKey: ['sanction', 'member'] }),
       ]);
     },
-    // Here and not on mutate(): opening the next dialog resets the mutation, which drops mutate()'s callbacks
-    // while this one still reads the list again, and Confirm would then send nothing.
-    onSettled: () => {
-      inFlight.current = false;
-    },
     // The roles changed under this admin (another admin acted first): read the list again so the table is true.
     onError: async (error) => {
+      release();
       if (
         error instanceof CallFailed &&
         (error.message === 'invalid_state' || error.message === 'already_has_role')

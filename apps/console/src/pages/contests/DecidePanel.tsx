@@ -113,7 +113,8 @@ export function DecidePanel({
     // The contest changed under the moderator (another decision, a mark moved): read it again, or every retry
     // would repeat the refusal from the marks it was opened with. The dialog and its text stay.
     onError: async (error) => {
-      owed.current = !(error instanceof DecisionFailed) || UNSURE.includes(error.message);
+      // A later, definite refusal says nothing about an earlier lost answer: the read stays owed.
+      if (!(error instanceof DecisionFailed) || UNSURE.includes(error.message)) owed.current = true;
       if (error instanceof DecisionFailed && error.message === 'invalid_state') onChanged();
       if (
         error instanceof DecisionFailed &&
