@@ -35,8 +35,10 @@ export type ConsentsQuery =
 const UNKNOWN: ReadError = { code: 'unknown', params: {}, hint: null };
 
 /** The caller's consents (M59), and a way to read them again. */
-export function useMyConsents(): { query: ConsentsQuery; reload: () => void } {
+export function useMyConsents(): { query: ConsentsQuery; reload: (keep?: boolean) => void } {
   const [attempt, setAttempt] = useState(0);
+  // A reload after an action: if it fails, the list already on screen stays.
+  const keepHeld = useRef(false);
   const [query, setQuery] = useState<ConsentsQuery>({ status: 'loading' });
 
   useEffect(() => {
@@ -46,14 +48,19 @@ export function useMyConsents(): { query: ConsentsQuery; reload: () => void } {
     listMyConsents(getSupabase(), controller.signal)
       .then((result) => {
         if (!live) return;
-        setQuery(
+        setQuery((held) =>
           result.error === null
             ? { status: 'ready', consents: result.data }
-            : { status: 'error', error: result.error },
+            : keepHeld.current && held.status === 'ready'
+              ? held
+              : { status: 'error', error: result.error },
         );
       })
       .catch(() => {
-        if (live) setQuery({ status: 'error', error: UNKNOWN });
+        if (!live) return;
+        setQuery((held) =>
+          keepHeld.current && held.status === 'ready' ? held : { status: 'error', error: UNKNOWN },
+        );
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -64,7 +71,10 @@ export function useMyConsents(): { query: ConsentsQuery; reload: () => void } {
   }, [attempt]);
 
   // A reload keeps the list on screen until the new answer replaces it (a withdrawal's refresh).
-  const reload = useCallback(() => setAttempt((count) => count + 1), []);
+  const reload = useCallback((keep?: boolean) => {
+    keepHeld.current = keep === true;
+    setAttempt((count) => count + 1);
+  }, []);
   return { query, reload };
 }
 
