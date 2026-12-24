@@ -2,18 +2,23 @@
 // an empty runner by the host's own deploy.sh, then deployed again by the script the first run installed, then the
 // edge's per-client limits behind a trusted proxy (the bucket half of PT-RATE-06). What the workflow says and the
 // script's pure parts are pinned here; the run itself is the workflow's.
-import { readFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import {
   DOMAIN,
+  call,
   ciSettings,
+  deploy,
   deployScripts,
   moveDomain,
   patchEnv,
   rateFindings,
   refusal,
+  run,
 } from './compose-smoke.ts';
 
 const read = (path: string): string =>
@@ -126,5 +131,72 @@ describe('the script', () => {
     ['the first client was never let through', [...Array<number>(30).fill(502), 429], 200, '502'],
   ])('reports when %s', (_, first, second, message) => {
     expect(rateFindings(first, second, 30).join('\n')).toContain(message);
+  });
+});
+
+describe('the commands of the run, against stand-ins', () => {
+  let bin = '';
+  const stub = (name: string, body: string): void => {
+    writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}\n`);
+    chmodSync(join(bin, name), 0o755);
+  };
+  beforeEach(() => {
+    bin = mkdtempSync(join(tmpdir(), 'cousj-smoke-'));
+    vi.stubEnv('PATH', `${bin}:${process.env['PATH'] ?? ''}`);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    rmSync(bin, { recursive: true, force: true });
+  });
+
+  it('gives a command’s output, and names the one that failed', () => {
+    stub('works', 'echo "  done  "');
+    stub('breaks', 'exit 3');
+    expect(run('works', [])).toBe('done');
+    expect(() => run('breaks', ['first', 'second'])).toThrow('breaks first failed');
+    expect(() => run('breaks', [])).toThrow('breaks  failed');
+  });
+
+  it('calls Auth through the edge as the client it is given', () => {
+    stub('curl', `printf '%s\\n' "$@" > "${bin}/args"; printf 429`);
+    expect(call('/ca.pem', 'public-key', '203.0.113.9')).toBe(429);
+    const args = readFileSync(join(bin, 'args'), 'utf8');
+    expect(args).toContain('X-Forwarded-For: 203.0.113.9');
+    expect(args).toContain(`https://api.${DOMAIN}/auth/v1/settings`);
+    expect(args).toContain('--cacert\n/ca.pem');
+  });
+
+  it('counts a call that nothing answered as 0', () => {
+    stub('curl', 'exit 7');
+    expect(call('/ca.pem', 'public-key', '203.0.113.9')).toBe(0);
+  });
+
+  it('passes a deploy that succeeds', async () => {
+    const script = join(bin, 'deploy.sh');
+    writeFileSync(script, '[ "$1" = abc ] && [ "$COUSJ_ROOT" = here ]\n');
+    await expect(deploy(script, 'abc', { COUSJ_ROOT: 'here' })).resolves.toBeUndefined();
+  });
+
+  it('shows the last log lines of the containers when a deploy fails', async () => {
+    stub(
+      'docker',
+      '[ "$1" = ps ] && echo "c1 auth-1 Exited (1)" && exit 0; echo "a log line of $4"',
+    );
+    stub('df', 'echo disk');
+    stub('free', 'echo memory');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const script = join(bin, 'deploy.sh');
+    // Waits until the test has let the collector run once.
+    writeFileSync(script, `while [ ! -e "${bin}/go" ]; do sleep 0.05; done; exit 1\n`);
+    const failed = expect(deploy(script, 'abc', {})).rejects.toThrow('deploy.sh abc failed');
+    vi.advanceTimersByTime(10_000);
+    writeFileSync(join(bin, 'go'), '');
+    await failed;
+    const shown = log.mock.calls.map((args) => String(args[0])).join('\n');
+    expect(shown).toContain('auth-1 c1 (Exited (1))\na log line of c1');
+    expect(shown).toContain('disk');
   });
 });

@@ -76,7 +76,7 @@ export function rateFindings(first: number[], second: number, cap: number): stri
   ];
 }
 
-function run(command: string, args: string[], env?: Record<string, string>): string {
+export function run(command: string, args: string[], env?: Record<string, string>): string {
   const done: SpawnSyncReturns<string> = spawnSync(command, args, {
     encoding: 'utf8',
     env: { ...process.env, ...env },
@@ -119,7 +119,11 @@ function certificates(root: string): string {
 
 /** deploy.sh of `sha`, its output shown as it comes. A failed first deploy removes its containers, so their
  * logs are read while it runs and printed if it fails; a container made again (a rollback) keeps both. */
-async function deploy(script: string, sha: string, env: Record<string, string>): Promise<void> {
+export async function deploy(
+  script: string,
+  sha: string,
+  env: Record<string, string>,
+): Promise<void> {
   const logs = new Map<string, string>();
   const collect = setInterval(() => {
     const list = spawnSync('docker', ['ps', '-a', '--format', '{{.ID}} {{.Names}} {{.Status}}'], {
@@ -154,7 +158,7 @@ function machine(): void {
 }
 
 /** One call of the edge's Auth zone as the client `address`: its status, 0 when nothing answered. */
-function call(ca: string, key: string, address: string): number {
+export function call(ca: string, key: string, address: string): number {
   const host = `api.${DOMAIN}`;
   const done = spawnSync(
     'curl',
@@ -169,6 +173,7 @@ function call(ca: string, key: string, address: string): number {
   return Number(done.stdout) || 0;
 }
 
+/* v8 ignore next -- @preserve */
 async function main(): Promise<void> {
   const refused = refusal(process.env);
   if (refused !== undefined) throw new Error(refused);
