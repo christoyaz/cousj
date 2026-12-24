@@ -1,16 +1,14 @@
-# Not tagged core: two personas, and it is expected to fail in the Android lane (below).
 # auth-03 (05 §19.2, M15; §6.1): Maya Khoury signs in, signs out from Profile, and Elie Karam signs in on the same
 # install: Profile shows Elie's name, and Maya's trips and chats are not there (the seed gives Elie none).
-# EXPECTED TO FAIL on Keycloak outside the e2e build (the lane runs the development build), until the app ends the
-# provider session: Sign out ends the
-# session on the phone only (features/auth/sign-out-here.ts), Chrome keeps Maya's Keycloak session and Elie gets no
-# sign-in form. Chrome is deliberately not cleared between the two: that is what this flow tests.
+# Sign out also opens Keycloak's logout page (#775; test builds only), which asks for one confirm tap. Chrome is not
+# cleared between the two personas: that is what this flow tests.
 # State it needs: `pnpm demo:reset --target local`, and a clean Chrome (no persona signed in). Clear Chrome's data by
 # hand before another persona signs in (on an emulator).
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
 appId: app.cousj.dev
 tags:
   - auth
+  - core
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow:
@@ -43,6 +41,11 @@ tags:
     timeout: 15000
 - tapOn:
     id: 'sign-out-sheet-confirm'
+# Keycloak's own page (no id token is sent, so it asks).
+- extendedWaitUntil:
+    visible: 'Do you want to log out\?'
+    timeout: 60000
+- tapOn: 'Logout'
 - extendedWaitUntil:
     visible:
       id: 'welcome.signIn'
@@ -81,6 +84,11 @@ tags:
     timeout: 15000
 - tapOn:
     id: 'sign-out-sheet-confirm'
+# Keycloak's own page (no id token is sent, so it asks).
+- extendedWaitUntil:
+    visible: 'Do you want to log out\?'
+    timeout: 60000
+- tapOn: 'Logout'
 - extendedWaitUntil:
     visible:
       id: 'welcome.signIn'

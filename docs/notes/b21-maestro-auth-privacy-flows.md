@@ -6,7 +6,7 @@ The Maestro flows `auth-02`, `auth-03`, `priv-02` and `a11y-02` (design 05 §19.
 
 ### Added
 
-- B21: the Maestro flows `auth-02` (a refused account), `auth-03` (sign out and sign in as another member), `priv-02` (the data export up to "Your file is ready") and `a11y-02` (core screens in landscape), and `privacy/` in the workspace `config.yaml`. They are written from the screens on main and have not run on a device or an emulator. `auth-02`, `priv-02` and `a11y-02` are tagged `core` for the Android lane; `auth-03` is not, as it is expected to fail on Keycloak outside the e2e build until the app's Sign out ends the provider session. `common/reset-browser.yaml` is still in the folder, but no flow calls it. Left out: `priv-03` (the app has no account-deletion page yet) and, in `priv-02`, the share sheet.
+- B21: the Maestro flows `auth-02` (a refused account), `auth-03` (sign out and sign in as another member), `priv-02` (the data export up to "Your file is ready") and `a11y-02` (core screens in landscape) (the workspace already lists `privacy/`). They are written from the screens on main and have not run on a device or an emulator. `auth-02`, `auth-03` and `priv-02` are tagged `core` for the Android lane; `a11y-02` is not yet, as its pin picker step may need a scroll in landscape. `common/reset-browser.yaml` is still in the folder, but no flow calls it. Left out: `priv-03` (the app has no account-deletion page yet) and, in `priv-02`, the share sheet.
 
 ## AI-USAGE
 
