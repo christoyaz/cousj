@@ -13,6 +13,7 @@ import { adminGetUser, type UserDetail } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { tk } from '@cousj/i18n';
 import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
@@ -200,10 +201,10 @@ function Detail({ member }: { member: UserDetail }) {
 }
 
 const RATING_TAGS = [
-  ['punctual', 'console.users.ratings.punctual'],
-  ['safe_driving', 'console.users.ratings.safeDriving'],
-  ['friendly', 'console.users.ratings.friendly'],
-  ['clean_car', 'console.users.ratings.cleanCar'],
+  ['punctual', tk('console.users.ratings.punctual')],
+  ['safe_driving', tk('console.users.ratings.safeDriving')],
+  ['friendly', tk('console.users.ratings.friendly')],
+  ['clean_car', tk('console.users.ratings.cleanCar')],
 ] as const;
 
 /** 06 §9.5 Ratings (X4): the average from the third rating, the count and the tag counts. */
