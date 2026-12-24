@@ -1091,6 +1091,23 @@ const REALTIME_STUB = [
   'fi',
 ];
 
+/**
+ * The same for the Storage service and its storage.buckets table, which a migration inserts into (01 §5.4.5): there
+ * unless the marker `storage-absent` is (a fresh database); starting the storage service makes it, unless
+ * `storage-stuck` is also there.
+ */
+const STORAGE_STUB = [
+  'if [[ "$*" == *"table_schema = \'storage\'"* ]]; then',
+  '  echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
+  '  [[ -e "$COUSJ_ROOT/storage-psql-fails" ]] && exit 1',
+  '  if [[ -e "$COUSJ_ROOT/storage-absent" ]]; then echo f; else echo t; fi',
+  '  exit 0',
+  'fi',
+  'if [[ "$*" == *" up -d --wait storage" && ! -e "$COUSJ_ROOT/storage-stuck" ]]; then',
+  '  rm -f "$COUSJ_ROOT/storage-absent"',
+  'fi',
+];
+
 /** deploy.sh's question whether BAN_HASH_KEY differs from the Vault's while bans stand: no, unless a case says so. */
 const BAN_GUARD_STUB = [
   'if grep -q "private.banned_subjects" <<<"$input"; then',
@@ -1205,6 +1222,7 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
           'if [[ "$*" == "compose version --short" ]]; then echo "${COMPOSE_STUB_VERSION:-2.30.1}"; exit 0; fi',
           ...DOCKER_RUN_STUB,
           ...REALTIME_STUB,
+          ...STORAGE_STUB,
           'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
           'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
           ...BAN_GUARD_STUB,
@@ -1513,6 +1531,81 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
   });
 
+  // A migration inserts into storage.buckets, which only the Storage service's own migrations make: on a fresh host
+  // the deploy stopped there (found by a fresh install, 24 Dec 2026).
+  it('starts Storage before the first migration on a fresh database, and waits for its table', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'storage-absent'), '');
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_STORAGE_WAIT_SECONDS: '0',
+    });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    const compose = `releases/${a}/infra/compose/docker-compose.yml`;
+    const up = calls.indexOf(`${compose} up -d --wait storage`);
+    expect(up).toBeGreaterThan(-1);
+    expect(calls.indexOf(`${compose} up -d --wait storage`, up + 1)).toBe(-1);
+    expect(calls.indexOf(`${compose} up -d --wait db`)).toBeLessThan(up);
+    expect(up).toBeLessThan(calls.indexOf('-U postgres'));
+    const asks = calls.split('\n').filter((line) => line.includes("table_schema = 'storage'"));
+    expect(asks.length).toBeGreaterThanOrEqual(2);
+    // The columns the migration writes, which Storage adds one migration at a time.
+    for (const column of ['id', 'name', 'public', 'file_size_limit', 'allowed_mime_types']) {
+      expect(asks[0]).toContain(`'${column}'`);
+    }
+    expect(calls.indexOf(asks[0] ?? '')).toBeLessThan(up);
+    expect(calls.lastIndexOf(asks[asks.length - 1] ?? '')).toBeGreaterThan(up);
+  });
+
+  it('leaves Storage alone when its table is already there (a later deploy)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    expect(calls).toContain("table_schema = 'storage'");
+    expect(calls).not.toContain('up -d --wait storage');
+  });
+
+  it.each([
+    ['never make their table', 'storage-stuck', 'Storage did not create storage.buckets'],
+    [
+      'cannot be asked about',
+      'storage-psql-fails',
+      'could not read the Storage tables from the database',
+    ],
+  ])('stops before any migration when the Storage tables %s', (_, marker, message) => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'storage-absent'), '');
+    writeFileSync(join(h.root, marker), '');
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_STORAGE_WAIT_SECONDS: '0',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(message);
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
+    expect(existsSync(join(h.root, 'current'))).toBe(false);
+  });
+
+  it('refuses a Storage wait that is not a number of seconds', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_STORAGE_WAIT_SECONDS: 'soon',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('COUSJ_STORAGE_WAIT_SECONDS must be a number of seconds');
+  });
+
   it('changes nothing when the Realtime tables are already there (a later deploy)', () => {
     const repo = origin();
     const a = repo.commit('A');
@@ -1688,6 +1781,7 @@ describe(
             'if [[ "$*" == "compose version --short" ]]; then echo 2.30.1; exit 0; fi',
             ...DOCKER_RUN_STUB,
             ...REALTIME_STUB,
+            ...STORAGE_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
             ...BAN_GUARD_STUB,
@@ -3108,6 +3202,7 @@ describe(
             'if [[ "$*" == "compose version --short" ]]; then echo 2.30.1; exit 0; fi',
             ...DOCKER_RUN_STUB,
             ...REALTIME_STUB,
+            ...STORAGE_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
             ...BAN_GUARD_STUB,
