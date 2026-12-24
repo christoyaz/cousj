@@ -34,9 +34,10 @@ given setting is changed.
    | Deploys  | `pnpm dev:up`                                        | pull-request checks | automatic after each change lands on `main`, until the student's rc.1 tag (ADR 0020) | only after the student's approval |
 
    The code is the same in all four: an environment differs by `.env` values, by `APP_ENV` and by public-config
-   rows (01 §1.3 item 3). Code may read `APP_ENV` to refuse or enable something (the seeds and the demo reset
-   refuse `production`; some settings changes are refused in production; production builds leave the
-   identity provider's end-session off). By design (01 §1.3 item 4) production also refuses seed sentinels;
+   rows (01 §1.3 item 3). Code may read the environment to refuse or enable something (the demo reset runs on local and
+   staging only and refuses `production`; some settings changes are refused in production; production mobile
+   builds leave the identity provider's end-session off). The seed script itself has no environment check yet:
+   it only refuses a database that already has accounts. By design (01 §1.3 item 4) production also refuses seed sentinels;
    no code check of that exists yet. Staging has no Entra test directory today (`AZURE_ENABLED=false` in
    `infra/compose/staging.plain.env`; runbook `staging-host.md`), unlike the plan of 01 §5.1. The guards that
    keep a development convenience out of the hosted environments run in CI: `cleartext-guard` (plain HTTP only
