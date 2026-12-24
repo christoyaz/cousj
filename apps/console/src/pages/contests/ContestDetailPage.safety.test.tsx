@@ -100,13 +100,13 @@ function setup(
 ) {
   const store: Record<string, unknown> = { [A]: detail(A), [B]: detail(B) };
   const calls: { name: string; args: Record<string, unknown> }[] = [];
+  let held: Promise<void> = Promise.resolve();
   const client = {
     rpc: (name: string, args: Record<string, unknown>) => ({
       abortSignal: () => {
         calls.push({ name, args });
-        return Promise.resolve(
-          name === 'admin_get_dispute' ? ok(store[String(args['p_dispute_id'])]) : resolve(store),
-        );
+        if (name !== 'admin_get_dispute') return Promise.resolve(resolve(store));
+        return held.then(() => ok(store[String(args['p_dispute_id'])]));
       },
     }),
   } as unknown as ConsoleClient;
@@ -130,6 +130,8 @@ function setup(
   return {
     router,
     store,
+    /** Keeps the reads that follow waiting. */
+    hold: (until: Promise<void>) => (held = until),
     reads: () => named('admin_get_dispute'),
     decisions: () => named('admin_resolve_dispute'),
   };
@@ -212,7 +214,37 @@ describe('after a decision', () => {
     fireEvent.click(confirm());
     await screen.findByText(t('console.contests.decide.done'));
     await settle();
-    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('radio', { hidden: true })).toBeNull();
+  });
+
+  it('does not take the focus back when a slow re-read lands', async () => {
+    let land: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => (land = resolve));
+    const { store, hold } = setup(() => {
+      hold(slow);
+      store[B] = detail(B, {
+        status: 'decided',
+        decision: 'uphold',
+        resolved_at: AT,
+        resolved_by: karim,
+        resolution_reason: REASON,
+      });
+      return answerFor(B);
+    });
+    const confirm = await write();
+    fireEvent.click(confirm());
+    await screen.findByText(t('console.contests.decide.done'));
+    await settle();
+    const back = screen.getByRole('link', { name: t('console.contests.back') });
+    back.focus();
+    await act(async () => {
+      land();
+      await slow;
+    });
+    await screen.findByRole('heading', { name: t('console.contests.section.decision') });
+    await settle();
+    expect(document.activeElement).toBe(back);
   });
 
   it('does not read, and audit, the contest again on reconnect', async () => {
