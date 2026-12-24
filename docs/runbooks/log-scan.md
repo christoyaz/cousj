@@ -11,6 +11,9 @@
 **Before you start:** the sign-in service's log level change of B50 must be on `main` and deployed. Without it the
 search goes red after any sign-in, and rightly so.
 
+**The search stays off until the `host-audit.sh` change that allows the sudo line of step 3 is on the host.** Do not
+add the key, the sudo line or the variable before: `host-audit.sh` would fail on that line.
+
 Do this once `/opt/cousj/bin/log-scan.sh` exists (`ls -l /opt/cousj/bin/log-scan.sh`): the second deploy after the
 script lands installs it, and it must be a deploy of a newer commit, not the same one again.
 
