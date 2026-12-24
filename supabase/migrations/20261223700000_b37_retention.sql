@@ -3,7 +3,8 @@
 -- calendar months after (the bookings that named it lose the link: bookings.series_booking_id is set null); a live seat is never
 -- touched; a series deleted 30 days after it ends takes its seats with it (cascade, 02 §6.3.1; that job is B43's). The step joins
 -- the nightly job as its own block. private.job_pseudonymise_history is 20261222600000's but for the two lines marked B37: the
--- link to the standing seat comes off a booking with its member ids (the seat names the passenger). private.export_data is
+-- link to the standing seat comes off a booking with its member ids (the seat names the passenger), and the seat's link to the
+-- request it was made from comes off with the request's ids. private.export_data is
 -- 20261223530000's with one key, standing_seats (the passenger's own pickup; the driver's list has no passenger and no pickup, and
 -- leaves out a seat a block hides from them). private.job_privacy_retention is 20261222600000's with one block added.
 -- Whoever lands after another migration re-creating one of these three functions rebuilds from the first one's text.
@@ -52,6 +53,9 @@ begin
         or exists (select 1 from public.bookings as b
                    where b.trip_id = t.id
                      and (b.passenger_id is not null or b.driver_id is not null or b.series_booking_id is not null))
+        -- B37: a standing seat made from a request of this trip still names the passenger through it
+        or exists (select 1 from public.series_bookings as sb join public.ride_requests as q on q.id = sb.created_from_request_id
+                   where q.trip_id = t.id)
         or exists (select 1 from public.ride_requests as q
                    where q.trip_id = t.id and (q.passenger_id is not null or q.driver_id is not null)))
       and not exists (select 1 from public.bookings as b
@@ -66,6 +70,13 @@ begin
   ) as d;
 
   update public.ride_requests as q set passenger_id = null, driver_id = null where q.trip_id = any (v_due);
+  -- B37: the seat a weekly request made names the passenger, and the booking names the request: the link goes too (level 6
+  -- of 03 §1.8: the seats, then the bookings below).
+  update public.series_bookings as sb set created_from_request_id = null
+  where sb.id in (
+    select x.id from public.series_bookings as x
+    where x.created_from_request_id in (select q.id from public.ride_requests as q where q.trip_id = any (v_due))
+    order by x.id for update);
   -- B37: a booking that renewed a standing seat names it, and the seat names the passenger: the link goes with the ids.
   update public.bookings as b set passenger_id = null, driver_id = null, series_booking_id = null
   where b.trip_id = any (v_due);

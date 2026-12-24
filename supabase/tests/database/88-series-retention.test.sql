@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(37);
+select plan(41);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -123,17 +123,28 @@ update public.bookings set series_booking_id = 'a3700000-0000-4000-8000-00000000
 where id = (select id from public.bookings where trip_id = pg_temp.t1() order by id limit 1);
 select is((select count(series_booking_id) from public.bookings where trip_id = pg_temp.t1()), 1::bigint,
   'set-up: a booking of T1 names the live seat');
+-- The seat made from a weekly request of T1 names that request, and the request's booking names the passenger through it.
+update public.series_bookings set created_from_request_id = (select q.id from public.ride_requests as q
+  where q.trip_id = pg_temp.t1() order by q.id limit 1) where id = 'a3700000-0000-4000-8000-000000000084';
+select is((select count(*) from public.series_bookings as sb join public.ride_requests as q on q.id = sb.created_from_request_id
+  where q.trip_id = pg_temp.t1()), 1::bigint, 'set-up: the live seat was made from a request of T1');
 select is(private.job_pseudonymise_history(now() + interval '12 months 1 day'), 1, 'T1 is due');
 select is((select count(series_booking_id) + count(passenger_id) + count(driver_id)
   from public.bookings where trip_id = pg_temp.t1()), 0::bigint, 'its bookings name no member and no standing seat');
 select is((select count(*) from public.series_bookings where id = 'a3700000-0000-4000-8000-000000000084'
   and passenger_id is not null), 1::bigint, 'the standing seat itself stays');
 select is(private.job_pseudonymise_history(now() + interval '12 months 1 day'), 0, 'a second run is empty');
+select is((select count(*) from public.series_bookings as sb join public.ride_requests as q on q.id = sb.created_from_request_id
+  where q.trip_id = pg_temp.t1()), 0::bigint, 'the seat no longer names the request, so the booking cannot lead to the passenger');
 -- A link left on a booking whose ids are already off (the guard of "something is left to take off") is taken off too.
 update public.bookings set series_booking_id = 'a3700000-0000-4000-8000-000000000084'
 where id = (select id from public.bookings where trip_id = pg_temp.t1() order by id limit 1);
 select is(private.job_pseudonymise_history(now() + interval '12 months 1 day'), 1, 'a link alone makes the trip due again');
 select is((select count(series_booking_id) from public.bookings where trip_id = pg_temp.t1()), 0::bigint, 'and goes');
+-- And a seat link alone brings the trip back, too.
+update public.series_bookings set created_from_request_id = (select q.id from public.ride_requests as q
+  where q.trip_id = pg_temp.t1() order by q.id limit 1) where id = 'a3700000-0000-4000-8000-000000000084';
+select is(private.job_pseudonymise_history(now() + interval '12 months 1 day'), 1, 'a seat''s link to a request alone makes the trip due again');
 
 -- The export: a member's own standing seats.
 create function pg_temp.seats(p_code text) returns jsonb
@@ -142,12 +153,16 @@ select is(jsonb_array_length(pg_temp.seats('U-REQ')), 1, 'the passenger''s expor
 select is(pg_temp.seats('U-REQ') -> 0 ->> 'as', 'passenger', 'as the passenger');
 select is(pg_temp.seats('U-REQ') -> 0 -> 'pickup_point', '[35.5, 33.9]'::jsonb, 'with their own pickup point');
 select is(jsonb_array_length(pg_temp.seats('U-DRV')), 5, 'the driver''s export lists the five seats of their series (the fixtures'' and these four)');
-select ok(not (pg_temp.seats('U-DRV') -> 0 ? 'pickup_point' or pg_temp.seats('U-DRV') -> 0 ? 'pickup_label'
-  or pg_temp.seats('U-DRV') -> 0 ? 'passenger_id'), 'and shows no passenger, pickup label or point');
+select ok(not exists (select 1 from jsonb_array_elements(pg_temp.seats('U-DRV')) as e
+  where e ?| array['pickup_point', 'pickup_label', 'pickup_offset_s', 'passenger_id', 'created_from_request_id']),
+  'and none of them shows a passenger, a pickup or the request it was made from');
 select is(jsonb_array_length(pg_temp.seats('U-UNR')), 0, 'an outsider''s export has none');
 insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-REQ'), pg_temp.uid('U-DRV'));
 select is(jsonb_array_length(pg_temp.seats('U-DRV')), 4, 'a block hides that passenger''s seat from the driver''s export');
 select is(jsonb_array_length(pg_temp.seats('U-REQ')), 1, 'but not from the passenger''s own');
+delete from public.blocks;
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-DRV'), pg_temp.uid('U-REQ'));
+select is(jsonb_array_length(pg_temp.seats('U-DRV')), 4, 'a block the driver made hides it the same way');
 
 select * from finish();
 rollback;

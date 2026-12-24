@@ -4196,7 +4196,7 @@ entries:
     source: system
     visible_to: [self (the passenger), self (the series' driver)]
     legal_basis: membership
-    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; the pickup point goes 30 days after ended_at (02 §6.4.4)'
+    retention: 'deleted 12 months after ended_at, or with its series 30 days after the series ends (cascade, 02 §6.3.1), whichever is first; set null when the trip of that request is pseudonymised at 12 months; the pickup point goes 30 days after ended_at (02 §6.4.4)'
     retention_job: 'private.job_privacy_retention, its standing-seat sub-step private.job_retention_standing_seats (08 §20.7; B37)'
     on_account_deletion: "the deleting member's id (passenger_id or driver_id) is set null; the standing booking is ended first (03 §3.18, SB-4)"
     tag: Core
@@ -4240,7 +4240,7 @@ entries:
     source: system
     visible_to: [self (the passenger), the trip's driver]
     legal_basis: membership
-    retention: 'kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5)'
+    retention: 'kept; set null with the member ids when the trip is pseudonymised at 12 months, and when the standing seat is deleted (02 §6.4.5)'
     retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
     on_account_deletion: "kept; the deleting member's id (passenger_id or driver_id) is set null, future bookings cancelled first (03 §3.18, 08 §20.11)"
     tag: Core
