@@ -231,6 +231,10 @@ begin
   return v_dto;
 end;
 $function$;
+revoke all on function public.admin_get_user(uuid) from public, anon, service_role;
+grant execute on function public.admin_get_user(uuid) to authenticated;
+comment on function public.admin_get_user(uuid) is
+  'Staff member detail (06 §9.5): moderator or admin with MFA; the e-mail key for an admin only; verified and the staff-only verified_on; the id of the sanction that stands now (active_action_id); the 20 newest report links each way and the confirmed no-show, late-cancellation and late-arrival counts of the reliability window; the 50 newest moderation rows (reason and actor withheld on the caller''s own page and when the decision closed a report the caller is a party to); no badge, no location; audited as user.view.';
 
 -- The audit page reads live reports and decisions: rows naming a deleted report are left out, and a decision whose
 -- report or own row is gone is withheld, also for the role a ban took.
@@ -420,6 +424,10 @@ begin
   return jsonb_build_object('rows', v_rows, 'next_cursor', v_next);
 end;
 $function$;
+revoke all on function public.admin_list_audit(jsonb, jsonb, integer) from public, anon, service_role;
+grant execute on function public.admin_list_audit(jsonb, jsonb, integer) to authenticated;
+comment on function public.admin_list_audit(jsonb, jsonb, integer) is
+  'The audit log (06 §9.11): an admin with MFA; newest first, keyset on (at, id), at most 50 rows, filtered by Beirut date range (default 7 days, at most 366), actor, action prefix, entity and id; rows about a report, contest, block or decision the reader is a party to are left out or withheld; audited as audit.view.';
 
 -- One report's audit rows name the decisions that closed it, which may have closed a report since deleted.
 CREATE OR REPLACE FUNCTION public.admin_entity_audit(p_entity text, p_entity_id uuid)
@@ -487,6 +495,10 @@ begin
   ), '[]'::jsonb);
 end;
 $function$;
+revoke all on function public.admin_entity_audit(text, uuid) from public, anon, service_role;
+grant execute on function public.admin_entity_audit(text, uuid) to authenticated;
+comment on function public.admin_entity_audit(text, uuid) is
+  'The Audit trail of one report (06 §8.2, §10): moderator or admin with MFA; the 20 newest audit rows of the report and of the decisions that closed it, as {action, actor, at, diff, reason}, newest first, without report.view; a party to the report gets not_found; only the entity report for now (invalid_input otherwise); a decision that also closed a report the reader is a party to is left out; not audited.';
 
 -- The report page shows the resolution reason, which the decision shared with every report it closed.
 CREATE OR REPLACE FUNCTION public.admin_get_report(p_report_id uuid)
@@ -554,3 +566,7 @@ begin
             order by x.created_at limit 20) as o), '[]'::jsonb));
 end;
 $function$;
+revoke all on function public.admin_get_report(uuid) from public, anon, service_role;
+grant execute on function public.admin_get_report(uuid) to authenticated;
+comment on function public.admin_get_report(uuid) is
+  'One report with its frozen evidence snapshot and the target''s history (06 §9.3): moderator or admin with MFA; every call is audited report.view; a party to the report gets not_found; the reason of a decision that also closed a report the reader is a party to is null.';
