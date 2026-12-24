@@ -10,12 +10,14 @@ import {
   cancelBooking,
   cancelTrip,
   getCancelTerms,
+  getWeeklySeat,
   quoteEdit,
   removePassenger,
   updateTrip,
   type CancelTerms,
   type DriverCancelReason,
   type EditQuote,
+  type WeeklySeat,
 } from '@cousj/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../lib/errors';
@@ -88,6 +90,42 @@ function useTermsRead(
   }, [kind, id, open, read]);
   const refetch = useCallback(() => setAttempt((count) => count + 1), []);
   return { query: state?.read === read ? state.query : { status: 'loading' }, refetch };
+}
+
+/**
+ * The seat's standing weekly booking, read each time `open` turns true. Null while it loads, for a seat that does not
+ * renew and when the read fails: the sheet then offers only this day.
+ */
+export function useWeeklySeat(bookingId: string, open: boolean): WeeklySeat | null {
+  const [opens, setOpens] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpens((count) => count + 1);
+  }
+  const read = `${bookingId}:${String(opens)}`;
+  const [state, setState] = useState<{ read: string; seat: WeeklySeat | null } | null>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), LIMIT_MS);
+    void getWeeklySeat(getSupabase(), bookingId, controller.signal)
+      .then(
+        (result) => (result.error === null ? result.data.seat : null),
+        () => null,
+      )
+      .then((seat) => {
+        if (live) setState({ read, seat });
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [bookingId, open, read]);
+  return state?.read === read ? state.seat : null;
 }
 
 export type UpdateTripResult =
@@ -276,13 +314,17 @@ export type CancelBookingResult = { ok: true; late: boolean } | { ok: false; err
 /** M31's Cancel my seat for the passenger: the late acknowledgement is true only once the notice was shown. */
 export function useCancelBooking(): {
   submitting: boolean;
-  cancel: (input: { bookingId: string; ackLate: boolean }) => Promise<CancelBookingResult | null>;
+  cancel: (input: {
+    bookingId: string;
+    ackLate: boolean;
+    weekly?: boolean;
+  }) => Promise<CancelBookingResult | null>;
 } {
   const { submitting, run } = useWrite();
   const cancel = useCallback(
-    (input: { bookingId: string; ackLate: boolean }) =>
+    (input: { bookingId: string; ackLate: boolean; weekly?: boolean }) =>
       run(
-        JSON.stringify([input.bookingId, input.ackLate]),
+        JSON.stringify([input.bookingId, input.ackLate, input.weekly === true]),
         async (clientRequestId, signal): Promise<CancelBookingResult> => {
           try {
             const result = await cancelBooking(

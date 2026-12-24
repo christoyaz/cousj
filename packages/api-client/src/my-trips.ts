@@ -12,6 +12,7 @@ import {
   parseMyTrips,
   parsePassengerRemoved,
   parseTripCancelled,
+  parseWeeklySeat,
   parseTripChange,
   parseTripChangeAcknowledged,
   parseTripUpdated,
@@ -23,6 +24,7 @@ import {
   type TripChange,
   type TripChangeAcknowledged,
   type TripUpdated,
+  type WeeklySeat,
 } from '@cousj/schemas';
 import type { Database, Json } from './database.types.ts';
 import { settle, type Pending, type RpcResult } from './first-run-reads.ts';
@@ -86,16 +88,31 @@ export async function getCancelTerms(
   return settle(answer, signal, parseCancelTerms);
 }
 
+/**
+ * The standing weekly seat this booking belongs to. A seat that does not renew answers a refusal (`not_weekly`), so
+ * an error here only means there is no weekly stop to offer.
+ */
+export async function getWeeklySeat(
+  client: MyTripsClient,
+  bookingId: string,
+  signal: AbortSignal,
+): Promise<RpcResult<{ seat: WeeklySeat }>> {
+  const answer = await client
+    .rpc('get_cancel_terms', { p_booking_id: bookingId, p_scope: 'weekly' })
+    .abortSignal(signal);
+  return settle(answer, signal, parseWeeklySeat);
+}
+
 /** The passenger cancels their seat; `ackLate` is true only once a late cancel's notice was shown. */
 export async function cancelBooking(
   client: MyTripsClient,
-  input: { bookingId: string; ackLate: boolean; clientRequestId: string },
+  input: { bookingId: string; ackLate: boolean; clientRequestId: string; weekly?: boolean },
   signal: AbortSignal,
 ): Promise<RpcResult<BookingCancelled>> {
   const answer = await client
     .rpc('cancel_booking', {
       p_booking_id: input.bookingId,
-      p_scope: 'occurrence',
+      p_scope: input.weekly === true ? 'weekly' : 'occurrence',
       p_ack_late: input.ackLate,
       p_client_request_id: input.clientRequestId,
     })

@@ -440,6 +440,7 @@ export type {
   TripChangeAcknowledged,
   TripChangeField,
   TripUpdated,
+  WeeklySeat,
 } from '@cousj/schemas';
 export { DRIVER_CANCEL_REASONS } from '@cousj/schemas';
 export {
@@ -447,6 +448,7 @@ export {
   cancelBooking,
   cancelTrip,
   getCancelTerms,
+  getWeeklySeat,
   getLastTripChange,
   listMyTrips,
   removePassenger,

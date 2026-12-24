@@ -5,12 +5,13 @@
 // repeating the consequence, 05 M31 A11y) over Keep my seat. The terms are the server's (05 M31 Accept): until they
 // come, or when they could not be read (an error strip with Try again), Cancel my seat cannot run. Fed by props:
 // the page reads the terms and sends the cancel. Without the wallet (X6 off, the default) the notice has no fee
-// amount: the amount line is X6's, with the wallet; the weekly seat's scope comes with B29.
+// amount: the amount line is X6's, with the wallet. On a weekly seat the sheet first asks the scope (S0-111):
+// "Only Mon 12 Oct" or "Stop my weekly seat", which cancels this day too and books no new week (B37).
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, ConfirmSheet, StatusStrip } from '../../../ui';
+import { AppText, ConfirmSheet, StatusStrip, ToggleChip } from '../../../ui';
 import type { TermsQuery } from '../trip-writes';
 
 const REF = 'M31';
@@ -30,6 +31,8 @@ export interface PassengerCancelSheetProps {
   onKeep: () => void;
   /** Reads the terms again after a failed read. */
   onRetry: () => void;
+  /** The seat renews weekly: this trip's date, and whether the weekly seat stops too. */
+  weekly?: { date: string; stop: boolean; onStop: (stop: boolean) => void };
 }
 
 export function PassengerCancelSheet({
@@ -41,6 +44,7 @@ export function PassengerCancelSheet({
   onConfirm,
   onKeep,
   onRetry,
+  weekly,
 }: PassengerCancelSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -58,6 +62,41 @@ export function PassengerCancelSheet({
       title={t('trip.cancel.seat.title')}
       content={
         <View style={{ gap: theme.space['3'] }}>
+          {weekly === undefined ? null : (
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel={t('trip.cancel.seat.scope')}
+              testID="trip.cancel.scopes"
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: theme.space['2'],
+                paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
+              }}
+            >
+              <ToggleChip
+                kind="radio"
+                label={t('trip.cancel.seat.scope.one', { date: weekly.date })}
+                checked={!weekly.stop}
+                onChange={() => weekly.onStop(false)}
+                disabled={submitting}
+                testID="trip.cancel.scope.occurrence"
+              />
+              <ToggleChip
+                kind="radio"
+                label={t('trip.cancel.seat.scope.weekly')}
+                checked={weekly.stop}
+                onChange={() => weekly.onStop(true)}
+                disabled={submitting}
+                testID="trip.cancel.scope.weekly"
+              />
+            </View>
+          )}
+          {weekly?.stop === true ? (
+            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('trip.cancel.seat.weekly.note')}
+            </AppText>
+          ) : null}
           {terms.status === 'loading' ? (
             <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
               {t('trip.cancel.seat.loading')}
