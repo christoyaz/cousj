@@ -590,9 +590,10 @@ export type {
   SanctionLifted,
   SanctionMember,
   SanctionPreview,
+  SanctionReasonCode,
   SanctionSearch,
 } from '@cousj/schemas';
-export { SANCTION_ACTIONS } from '@cousj/schemas';
+export { SANCTION_ACTIONS, SANCTION_REASON_CODES } from '@cousj/schemas';
 export {
   adminApplySanction,
   adminGetMember,

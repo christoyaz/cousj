@@ -525,7 +525,7 @@ rpcs:
       unknown_member: not_found
       banned_or_deleting_member: invalid_state
       a_moderator_previews_staff: forbidden
-  admin_apply_sanction: # 06 §9.3: warn, suspend_7d, suspend_30d (ban is the next part); moderator, staff targets an admin's
+  admin_apply_sanction: # 06 §9.3: warn, suspend_7d, suspend_30d, ban; moderator (ban: admin), staff targets an admin's; p_reason_code on suspend and ban (S0-82)
     call: "public.admin_apply_sanction(:U-UNR, 'warn', 'matrix check of the warning')"
     allow: [MOD, ADM]
     deny:
