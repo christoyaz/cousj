@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(15);
+select plan(16);
 set local search_path = "$user", public, extensions;
 
 delete from public.push_tokens;
@@ -56,6 +56,12 @@ update public.trips set departure_at = departure_at + interval '20 minutes',
   latest_arrival_at = latest_arrival_at + interval '20 minutes' where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.claimed(), '', 'no reminder for a departure that moved since');
 select is(pg_temp.statuses(), 'cancelled no_longer_applies', 'and its row says why');
+
+-- A departure moved while this rider's pick-up time did not: their reminder is still right (and its key is taken,
+-- so the job would not write it again).
+select pg_temp.remind(interval '15 minutes', 15, 'U-ACC');
+update public.trips set departure_at = departure_at - interval '5 minutes' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.claimed(), 'reminder.t15', 'a passenger''s reminder follows the pick-up time, not the departure');
 
 -- A pick-up moved by another accepted rider, the departure unchanged: the old reminder is not sent.
 select pg_temp.remind(interval '15 minutes', 15, 'U-ACC');
