@@ -26,6 +26,19 @@ export interface SavePorts {
 
 type Side = OfflineCard['side'];
 
+const OWNER_WAIT_MS = 3_000;
+
+/** `work`'s answer, or null after OWNER_WAIT_MS. */
+function soon<T>(work: Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    work,
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), OWNER_WAIT_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 // Saves are numbered as they start: a side keeps what the newest finished save read, never an older one's.
 let saves = 0;
 const written: Record<Side, number> = { riding: 0, driving: 0 };
@@ -80,7 +93,8 @@ export async function saveOfflineCards(
       now,
       async (held) => {
         // A sign-out or another member while it was reading: nothing of this is written.
-        if ((await ports.owner()) !== owner || clearCount() !== clears) return null;
+        // In the turn, so under a limit: a stalled session read must not hold up a sign-out's clear.
+        if ((await soon(ports.owner())) !== owner || clearCount() !== clears) return null;
         const fresh = read.filter((side) => written[side] < mine);
         if (fresh.length === 0) return null;
         const cards = held.filter((card) => !fresh.includes(card.side));

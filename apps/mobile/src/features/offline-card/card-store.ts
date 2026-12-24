@@ -87,13 +87,24 @@ export function updateOfflineCards(
   });
 }
 
+function asJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 /** Deletes the cards that are past, and a value that is no cards (05 §9.3: gone 24 h after the trip). */
 export function pruneOfflineCards(now: Date, store: CardStore = defaultStore()): Promise<void> {
   return inTurn(async () => {
     const raw = await store.getItem(OFFLINE_CARDS_KEY);
     if (raw === null) return;
-    const parsed = held.safeParse(JSON.parse(raw));
-    if (!parsed.success) return;
+    const parsed = held.safeParse(asJson(raw));
+    if (!parsed.success) {
+      await store.removeItem(OFFLINE_CARDS_KEY);
+      return;
+    }
     const { owner, cards } = parsed.data;
     const due = cards.filter((card) => now.getTime() - Date.parse(card.departsAt) <= CARD_HOURS_MS);
     if (due.length === cards.length) return;

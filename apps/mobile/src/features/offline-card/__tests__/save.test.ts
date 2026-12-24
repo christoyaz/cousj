@@ -220,4 +220,28 @@ describe('saveOfflineCards', () => {
     await pruneOfflineCards(new Date('2026-12-22T05:21:00Z'), store);
     expect(held.size).toBe(0);
   });
+
+  it('a session read that never answers does not hold up a clear', async () => {
+    jest.useFakeTimers();
+    const { ports, store, held } = setup();
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    let asked = 0;
+    ports.owner = () => (++asked > 1 ? new Promise(() => {}) : Promise.resolve('u1'));
+    void saveOfflineCards([row('a')], 'all', NOW, ports);
+    await jest.advanceTimersByTimeAsync(0);
+    const clearing = clearOfflineCards(store);
+    await jest.advanceTimersByTimeAsync(3_000);
+    await clearing;
+    expect(held.size).toBe(0);
+    jest.useRealTimers();
+  });
+
+  it('pruning deletes a value that is no cards', async () => {
+    const { store, held } = setup();
+    for (const value of ['nope', '{"v":0,"owner":"u1","cards":[]}']) {
+      held.set('offline.v1', value);
+      await pruneOfflineCards(NOW, store);
+      expect(held.size).toBe(0);
+    }
+  });
 });
