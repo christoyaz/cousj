@@ -1,6 +1,6 @@
 # b52-console-signin-guide
 
-The install guide's console chapter says how to sign in on the local stack.
+The install guide (chapter 07, its French summary and its index) says how to sign in to the console on the local stack, and chapter 07 lists the audit log and campus pages.
 
 ## CHANGELOG
 
