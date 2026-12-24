@@ -24,3 +24,10 @@ ships is MIT.
   (`docs/runbooks/eas-keystores.md`) must exist before the first run.
 - `npm audit` on the lockfile, 24 Dec 2026: 3 high (`tar`, `ws`, eas-cli through them), 15 moderate, 2 low. The job only
   talks to Expo and packs this repository; the lockfile is checked again at each milestone dependency pass.
+- Amended Thu 24 Dec 2026: the lockfile's `package.json` overrides four packages under `eas-cli` to fixed versions:
+  `tar` 8.0.2 (a major version; `eas-cli` uses only `create`, `list` and `extract`, and packs the same entries with
+  it as with 7.5.22), `ws` 8.23.0, `node-forge` 1.4.4 and `semver` 7.8.6 (7.x only). `npm audit` then reports 1 low
+  and 14 moderate, no high. Left as they are: `glob`, `minimatch`, `ts-deepmerge`, `uuid` and `diff`, whose fixes are
+  major versions under libraries that pin them, and whose input here is this repository's own files and settings.
+  `tools/ci/eas-build.test.ts` holds the four floors. The overrides go when an `eas-cli` release carries the fixes
+  (28.5.0 does not).
