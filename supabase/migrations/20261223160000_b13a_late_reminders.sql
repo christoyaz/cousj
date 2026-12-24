@@ -33,8 +33,10 @@ begin
         where t.id = (n.ctx ->> 'trip_id')::uuid
           -- A driver who has started is not told to leave; a passenger still waits for the car.
           and (t.status in ('scheduled', 'boarding') or (t.status = 'in_progress' and n.ctx ? 'booking_id'))
-          and pg_catalog.to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-            = n.ctx ->> 'departure_at'
+          -- A driver's reminder follows the departure; a passenger's follows their own pick-up time, below.
+          and (n.ctx ? 'booking_id'
+            or pg_catalog.to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+              = n.ctx ->> 'departure_at')
           and exists (select 1 from public.bookings as b
             left join public.trip_stops as s on s.id = b.pickup_stop_id
             where b.trip_id = t.id and b.status = 'confirmed'
