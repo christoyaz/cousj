@@ -9,6 +9,6 @@
     "checkJs": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "scripts", "e2e", "e2e-stack", "*.ts"],
+  "include": ["src", "scripts", "e2e", "e2e-stack", "e2e-shots", "*.ts"],
   "exclude": ["node_modules", "dist"]
 }

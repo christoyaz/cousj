@@ -4,8 +4,8 @@
 // needed (WCAG 2.5.7), and + and − zoom it. The sheet (AppBottomSheet) shows at peek the place and the drive
 // time, read as one sentence ("Selected point: near Kaslik, 22 minutes to CST"); the privacy tip (open the
 // first 3 times with Got it, then an "About this point" row, which the route counts); a refused point at the
-// top; "Use my location". "Confirm this point" is the bar's. The map is hidden from screen readers, whose
-// path is Use my location, the place, then Confirm. No coordinate is ever shown. The route (B27 part 2) owns
+// top; "Use my location", first of the tools. "Confirm this point" is the bar's. The map is hidden from
+// screen readers, whose path is Use my location, the place, then Confirm. No coordinate is ever shown. The route (B27 part 2) owns
 // the point check, the location flow and the hand-back; this screen only draws what it is given.
 // Pin centre: the pin sits at the map's own centre, so the point under it is the camera's centre with no
 // padding to reconcile; at half and full height the sheet covers it while the member uses the lists.
@@ -13,8 +13,9 @@ import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import pickupMarker from '../../../../assets/map/markers/mk-pickup.png';
 import type { PinPurpose } from '../../../lib/pin-result';
 import {
   CousjMap,
@@ -23,6 +24,7 @@ import {
   type LocateOutcome,
   type MapUrls,
 } from '../../../map';
+import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { useAppTheme } from '../../../theme/theme';
 import { ActionBar } from '../../../ui/ActionBar';
 import { AppBottomSheet, type SheetIndex } from '../../../ui/AppBottomSheet';
@@ -33,9 +35,14 @@ import { AppText } from '../../../ui/AppText';
 import { ListRow } from '../../../ui/ListRow';
 import { MapControls } from '../../../ui/MapControls';
 import { PermissionState } from '../../../ui/PermissionState';
+import { useScreenReader } from '../../../lib/useScreenReader';
+import { MapUnavailable } from '../../../ui/MapUnavailable';
 import { StatusStrip } from '../../../ui/StatusStrip';
 import { hiddenFromAccessibility } from '../../../ui/state';
 
+/** mk-pickup's size in dp: the 30 × 40 teardrop and its shadow margin (tools/markers). */
+const PICKUP_WIDTH = 42;
+const PICKUP_HEIGHT = 52;
 /** The driver's point marker (S0-100): a 28 dp navy circle with a 16 dp car. */
 const DEPARTURE_SIZE = 28;
 /** Past this, the peek says the point moves to the nearest road (05 M17 States). */
@@ -128,7 +135,6 @@ const isDriverPoint = (purpose: PinPurpose) => purpose === 'departure' || purpos
 
 function PinPlacer({ driver }: { driver: boolean }) {
   const theme = useAppTheme();
-  const height = tokens.size.pinHeight;
   return (
     <View
       pointerEvents="none"
@@ -150,13 +156,16 @@ function PinPlacer({ driver }: { driver: boolean }) {
           <AppIcon name="pin.driver" size="strip" color="onPrimary" />
         </View>
       ) : (
-        // The teardrop's tip is on the point: the glyph sits above the centre by its own height.
-        <View
+        // The map's own "my pickup" marker at its size in dp, lifted so that its tip is on the point.
+        <Image
           testID="pin-placer-mine"
-          style={{ height, justifyContent: 'flex-end', transform: [{ translateY: -height / 2 }] }}
-        >
-          <AppIcon name="pickup" size="lg" color="success" />
-        </View>
+          source={pickupMarker}
+          style={{
+            width: PICKUP_WIDTH,
+            height: PICKUP_HEIGHT,
+            transform: [{ translateY: -(PICKUP_HEIGHT / 2 - PIN_TIP_OFFSET) }],
+          }}
+        />
       )}
     </View>
   );
@@ -223,23 +232,45 @@ export function PinPickerScreen({
   confirming = false,
   onConfirm,
   onBack,
-  sheetOpensAt = 0,
+  sheetOpensAt: asked = 0,
 }: PinPickerScreenProps) {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const map = useRef<CousjMapHandle>(null);
+  // 05 M17: at full with a screen reader on, and when the map cannot load ("Map unavailable", the lists still usable).
+  const screenReader = useScreenReader();
+  const [mapFailed, setMapFailed] = useState(false);
+  const sheetOpensAt: SheetIndex = screenReader || mapFailed ? 2 : asked;
   const [sheetIndex, setSheetIndex] = useState<SheetIndex>(sheetOpensAt);
+  const [openedAt, setOpenedAt] = useState(sheetOpensAt);
+  if (openedAt !== sheetOpensAt) {
+    setOpenedAt(sheetOpensAt);
+    setSheetIndex(sheetOpensAt);
+  }
   const [sheetHeight, setSheetHeight] = useState(FIRST_SHEET);
   const driver = isDriverPoint(purpose);
 
-  // Use my location: centre on the point the route found, each time it gives a new one.
+  // Use my location: centre on the point the route found, each time it gives a new one. With no map no camera moves
+  // and nothing comes to rest, so the point is set directly; a map already moved away from it keeps its own place.
   const focusSeq = focus?.seq;
+  const restedSince = useRef(false);
   useEffect(() => {
+    restedSince.current = false;
     if (focus !== undefined) map.current?.easeTo({ lat: focus.lat, lng: focus.lng });
   }, [focusSeq]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (mapFailed && focus !== undefined && !restedSince.current) {
+      onCenterChange?.({ lat: focus.lat, lng: focus.lng });
+    }
+  }, [focusSeq, mapFailed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const hint = driver ? tk('pin.departure_hint') : tk('pin.search_pickup_hint');
+  const hint =
+    purpose === 'home'
+      ? tk('pin.home_hint')
+      : driver
+        ? tk('pin.departure_hint')
+        : tk('pin.search_pickup_hint');
   const minutes =
     check.status === 'ready' && check.driveS !== null
       ? Math.max(1, Math.round(check.driveS / 60))
@@ -272,9 +303,14 @@ export function PinPickerScreen({
         onLocationGranted={onLocationGranted}
         attributionBottom={sheetHeight + ABOVE_SHEET}
         onPress={(point) => map.current?.easeTo(point)}
-        onMoveEnd={onCenterChange}
+        onMoveEnd={(at) => {
+          restedSince.current = true;
+          onCenterChange?.(at);
+        }}
+        onLoadState={(state) => setMapFailed(state === 'failed')}
+        cover={mapFailed ? <MapUnavailable bottomInset={sheetHeight} /> : null}
       />
-      <PinPlacer driver={driver} />
+      {mapFailed ? null : <PinPlacer driver={driver} />}
       <View
         style={{
           position: 'absolute',
@@ -301,12 +337,13 @@ export function PinPickerScreen({
         pointerEvents="box-none"
       >
         <MapControls
-          hidden={sheetIndex === 2}
+          hidden={mapFailed || sheetIndex === 2}
           onZoomIn={() => map.current?.zoomBy(1)}
           onZoomOut={() => map.current?.zoomBy(-1)}
         />
       </View>
       <AppBottomSheet
+        key={sheetOpensAt}
         initialIndex={sheetOpensAt}
         onIndexChange={(index, height) => {
           setSheetIndex(index);
@@ -368,8 +405,36 @@ export function PinPickerScreen({
           ) : locationNotice === 'approximate' ? (
             <StatusStrip kind="info" text={t('pin.location.approximate')} />
           ) : locationNotice === 'servicesOff' ? (
-            <StatusStrip kind="warning" text={t('pin.location.servicesOff')} />
+            <>
+              <StatusStrip kind="warning" text={t('pin.location.servicesOff')} />
+              {Platform.OS === 'ios' && onOpenSettings ? (
+                <AppButton
+                  label={t('common.openSettings')}
+                  variant="text"
+                  onPress={onOpenSettings}
+                />
+              ) : null}
+            </>
           ) : null}
+          {/* First of the tools (05 M17), so the first-time tip and the lists never push it off screen. */}
+          <AppButton
+            label={t('pin.useMyLocation')}
+            icon="locate"
+            variant="secondary"
+            onPress={() => {
+              const locate = () =>
+                void map.current?.locate().then((outcome) => {
+                  // With no map no camera moves to the position: the point is set directly, as for a row.
+                  if (mapFailed && outcome.kind === 'found') onCenterChange?.(outcome.point);
+                  onLocated?.(outcome);
+                });
+              const allowed = onUseMyLocation();
+              if (allowed instanceof Promise) void allowed.then((yes) => yes && locate());
+              else if (allowed !== false) locate();
+            }}
+            disabled={locating}
+            testID="pin-use-my-location"
+          />
           {tip === 'open' ? (
             <View
               style={{
@@ -398,20 +463,6 @@ export function PinPickerScreen({
             spots={recent}
             onPick={onPickSpot}
             testID="pin-recent"
-          />
-          <AppButton
-            label={t('pin.useMyLocation')}
-            icon="locate"
-            variant="secondary"
-            onPress={() => {
-              const locate = () =>
-                void map.current?.locate().then((outcome) => onLocated?.(outcome));
-              const allowed = onUseMyLocation();
-              if (allowed instanceof Promise) void allowed.then((yes) => yes && locate());
-              else if (allowed !== false) locate();
-            }}
-            disabled={locating}
-            testID="pin-use-my-location"
           />
         </View>
       </AppBottomSheet>

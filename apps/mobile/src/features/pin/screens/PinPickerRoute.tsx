@@ -44,7 +44,7 @@ import { PinPickerScreen, type PinCheck, type PinSpot } from './PinPickerScreen'
 const RECORD_TIMEOUT_MS = 10_000;
 const REF = 'M17';
 const INVALID: AppError = { code: 'invalid_input', params: {} };
-const PURPOSES: readonly PinPurpose[] = ['departure', 'destination', 'pickup', 'dropoff'];
+const PURPOSES: readonly PinPurpose[] = ['departure', 'destination', 'pickup', 'dropoff', 'home'];
 const DIRECTIONS = ['to_campus', 'from_campus'] as const;
 /** Where the map opens: Beirut (the area the app serves); the member moves it from there. */
 const START: LatLng = { lat: 33.8938, lng: 35.5018 };
@@ -145,7 +145,13 @@ export function PinPickerRoute() {
     () =>
       purpose === undefined || direction === undefined || campus === undefined
         ? null
-        : { campusId: campus.id, direction, purpose, point: pin },
+        : {
+            campusId: campus.id,
+            direction,
+            // The server knows no home purpose: the point is checked as a pickup to the campus.
+            purpose: purpose === 'home' ? 'pickup' : purpose,
+            point: pin,
+          },
     [campus, direction, purpose, pin],
   );
   const state = usePinCheck(quoter, request, attempt);

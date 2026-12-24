@@ -15,6 +15,8 @@ export interface PublishRules {
   localTimeWindow: { start: string; end: string };
   /** `trip.max_promise_span`, in hours. */
   maxPromiseSpanHours: number;
+  /** `trip.publish_horizon`, in days of 24 h from now. */
+  publishHorizonDays: number;
 }
 
 export interface TripDraftTimes {
@@ -24,6 +26,8 @@ export interface TripDraftTimes {
   latestArrivalAt?: Date;
   /** The quote's `duration_s`; absent until `trip-quote` answers. */
   usualDurationS?: number;
+  /** A weekly draft: the horizon bounds what the server materialises, never what it accepts. */
+  weekly?: boolean;
 }
 
 export type DraftTimeField = 'departure' | 'latestArrival';
@@ -35,6 +39,13 @@ export type DraftTimeIssue =
       rule: 'min_lead';
       minutes: number;
       earliest: Date;
+    }
+  | {
+      field: 'departure';
+      code: 'horizon_exceeded';
+      rule: 'horizon';
+      days: number;
+      latest: Date;
     }
   | { field: DraftTimeField; code: 'invalid_input'; rule: 'local_time_window' }
   | { field: 'latestArrival'; code: 'invalid_input'; rule: 'max_promise_span' }
@@ -79,6 +90,17 @@ export function validateDraftTimes(
       rule: 'min_lead',
       minutes: rules.minLeadMinutes,
       earliest: nextMinute(now.getTime() + rules.minLeadMinutes * MINUTE_MS),
+    });
+  }
+  const horizon = now.getTime() + rules.publishHorizonDays * 24 * 60 * MINUTE_MS;
+  if (draft.weekly !== true && departure > horizon) {
+    issues.push({
+      field: 'departure',
+      code: 'horizon_exceeded',
+      rule: 'horizon',
+      days: rules.publishHorizonDays,
+      // The time fields hold minutes: the last whole one at or before the horizon.
+      latest: new Date(Math.floor(horizon / MINUTE_MS) * MINUTE_MS),
     });
   }
   if (outsideWindow(draft.departureAt, rules.localTimeWindow)) {

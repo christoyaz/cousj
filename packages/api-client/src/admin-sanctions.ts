@@ -10,6 +10,7 @@ import {
   parseSanctionPreview,
   parseSanctionSearch,
   type SanctionAction,
+  type SanctionReasonCode,
   type SanctionApplied,
   type SanctionLifted,
   type SanctionMember,
@@ -37,6 +38,7 @@ export type ApplySanctionClient = Call<
     p_user_message?: string;
     p_report_ids: string[];
     p_client_request_id: string;
+    p_reason_code?: string;
   }
 >;
 export type LiftSanctionClient = Call<
@@ -88,6 +90,8 @@ export interface SanctionInput {
   userMessage: string | null;
   /** The reports this step closes; they must name the member (at most 20). */
   reportIds: readonly string[];
+  /** The category the member is shown: a suspension or a ban; a warning has none. */
+  reasonCode?: SanctionReasonCode;
   /** Made when the reason dialog opens and kept for each retry, so a repeat replays the request (03 §1.4). */
   clientRequestId: string;
 }
@@ -106,6 +110,7 @@ export async function adminApplySanction(
       ...(input.userMessage === null ? {} : { p_user_message: input.userMessage }),
       p_report_ids: [...input.reportIds],
       p_client_request_id: input.clientRequestId,
+      ...(input.reasonCode === undefined ? {} : { p_reason_code: input.reasonCode }),
     })
     .abortSignal(signal);
   return settle(answer, signal, parseSanctionApplied);

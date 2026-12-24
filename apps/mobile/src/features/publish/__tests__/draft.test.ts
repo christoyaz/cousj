@@ -8,6 +8,7 @@ const RULES: PublishRules = {
   minLeadMinutes: 30,
   localTimeWindow: { start: '05:00', end: '22:59' },
   maxPromiseSpanHours: 3,
+  publishHorizonDays: 7,
 };
 const MIN = 60_000;
 const at = (iso: string) => new Date(iso);
@@ -172,5 +173,21 @@ describe('validateDraftTimes: the minimum lead (trip.publish_min_lead, 03 DL-16)
         (issue) => `${issue.field}:${issue.code}`,
       ),
     ).toEqual(['departure:horizon_exceeded', 'latestArrival:promise_impossible']);
+  });
+});
+
+describe('validateDraftTimes: the publish horizon (trip.publish_horizon, 03 §4.2 step 6)', () => {
+  const now = at('2026-12-01T05:00:00Z');
+  const last = plus(now, 7 * 24 * 60);
+
+  it('takes a departure exactly 7 days ahead and refuses a minute later', () => {
+    expect(validateDraftTimes(from(last), now, RULES)).toEqual([]);
+    expect(validateDraftTimes(from(plus(last, 1)), now, RULES)).toEqual([
+      { field: 'departure', code: 'horizon_exceeded', rule: 'horizon', days: 7, latest: last },
+    ]);
+  });
+
+  it('leaves a weekly draft alone', () => {
+    expect(validateDraftTimes({ ...from(plus(last, 60)), weekly: true }, now, RULES)).toEqual([]);
   });
 });

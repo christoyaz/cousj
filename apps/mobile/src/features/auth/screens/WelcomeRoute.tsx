@@ -4,8 +4,9 @@
 // session (never a WebView), the build's callback and, in the e2e build, an ephemeral session; the button is
 // busy until the answer and a second tap is ignored. The answer becomes M02's state: cancelled, refused (the
 // error box, the button signs in again with select_account), offline (S-OFF) or S-ERR; signed in, M03's
-// "Signing you in…" shows until the gate, re-run on SIGNED_IN, moves on. The app has no connection listener,
-// so offline the page checks again every 10 s and when the app comes back to the front: an attempt's offline
+// "Signing you in…" shows until the gate, re-run on SIGNED_IN, moves on. While the app knows it is offline
+// (lib/connection.ts) the page is S-OFF and comes back by itself. For an offline that only this page or the gate
+// met, the page checks again every 10 s and when the app comes back to the front: an attempt's offline
 // clears (the button works again), and the gate's own offline (no provider known) asks the gate again.
 // M03's route may bring a refusal (welcome-answer.ts): the red box shows for a signed-out member until the next
 // Sign in, also over "cancelled", which is all the browser says when the router took the link first.
@@ -14,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppState } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
+import { useConnection } from '../../../lib/connection';
 import { getSupabase } from '../../../lib/supabase';
 import { BOOT_TIMEOUT_MS, useBoot, type BootState } from '../../boot';
 import { signIn } from '../sign-in';
@@ -25,7 +27,7 @@ import { WelcomeScreen, welcomeStateFor, type WelcomeState } from './WelcomeScre
 /** The code errors.unknown shows: the page's ID. */
 const REF = 'M02';
 
-/** How often an offline page checks again (no connection listener in the app). */
+/** How often an offline page checks again. */
 export const OFFLINE_RECHECK_MS = 10_000;
 
 /** `returned`: the browser came back and the code is being exchanged. */
@@ -52,8 +54,14 @@ export function WelcomeRoute() {
 
   const gateOffline = known?.kind === 'signedOut' && (known.offline || known.provider === null);
   const own: Attempt = attempt ?? fromBoot(known);
-  const shown: Attempt =
+  const online: Attempt =
     refused && known?.kind === 'signedOut' && own.kind === 'ready' ? { kind: 'refused' } : own;
+  // Only a page waiting for Sign in turns offline: a sign-in that is running gives its own answer.
+  const { offline: noConnection } = useConnection();
+  const shown: Attempt =
+    noConnection && (online.kind === 'ready' || online.kind === 'refused')
+      ? { kind: 'offline' }
+      : online;
   const offline = shown.kind === 'offline';
 
   const recheck = useCallback(() => {

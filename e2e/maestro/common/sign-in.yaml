@@ -13,7 +13,7 @@ appId: app.cousj.dev
 - assertTrue:
     condition: ${!!(typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || typeof MAESTRO_PERSONA_PASSWORD !== 'undefined' && MAESTRO_PERSONA_PASSWORD)}
     label: 'A persona password was given (PERSONA_PASSWORD or MAESTRO_PERSONA_PASSWORD)'
-# An earlier run's persona keeps Keycloak's session in Chrome (the app's Sign out ends the phone's only), and another
+# An earlier run's persona keeps Keycloak's session in Chrome (clearing the app does not end it; the app's Sign out does), and another
 # persona is then refused. With CLEAR_CHROME=yes (or MAESTRO_CLEAR_CHROME=yes), on an emulator only, every sign-in
 # starts by clearing all of Chrome's data; without it Chrome is not touched. Leave it out for auth-03.
 - runFlow:
@@ -39,6 +39,10 @@ appId: app.cousj.dev
     timeout: 60000
 - tapOn: 'Username or email'
 - inputText: "${typeof PERSONA_USERNAME !== 'undefined' && PERSONA_USERNAME || typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'karim.haddad'}"
+# At double text size (a11y-01) the keyboard covers this field: scroll to it, which does nothing when it shows.
+- scrollUntilVisible:
+    element: 'Password'
+    direction: DOWN
 - tapOn: 'Password'
 - inputText: "${typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || MAESTRO_PERSONA_PASSWORD}"
 # Enter sends the form; the keyboard may hide the button, and Android's hideKeyboard is the Back key, which

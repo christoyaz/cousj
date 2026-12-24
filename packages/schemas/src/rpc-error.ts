@@ -57,7 +57,11 @@ export const RPC_ERROR_CODES = [
  * raises them, so they stay out of RPC_ERROR_CODES (tools/checks/error-catalogue.test.ts compares that list with
  * the migrations). Each has its `errors.<code>` string.
  */
-export const FUNCTION_ERROR_CODES = ['pin_off_road', 'route_too_short'] as const;
+export const FUNCTION_ERROR_CODES = [
+  'pin_off_road',
+  'route_too_short',
+  'upstream_timeout',
+] as const;
 
 export type RpcErrorCode = (typeof RPC_ERROR_CODES)[number] | (typeof FUNCTION_ERROR_CODES)[number];
 

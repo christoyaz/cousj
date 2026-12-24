@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, AttestationItem } from '../../../ui';
+import { OfflineNotice } from '../../connection';
 import { LegalMarkdown } from '../../legal';
 import { PageHeadline } from '../components/PageHeadline';
 
@@ -64,6 +65,7 @@ export function CharterScreen({
           {t('onboarding.charter.intro')}
         </AppText>
       </View>
+      <OfflineNotice />
       <View
         testID="charter-terms-box"
         style={{
@@ -109,7 +111,10 @@ export function CharterScreen({
         </ScrollView>
       </View>
       {/* The padding holds the rows' hitSlop: Android gives a view no touch outside its parent. */}
-      <View testID="charter-ticks" style={{ paddingVertical: theme.space['2'] }}>
+      <View
+        testID="charter-ticks"
+        style={{ paddingVertical: theme.space['2'], gap: theme.space['3'] }}
+      >
         <AttestationItem
           dense
           label={t('onboarding.charter.acceptTerms')}

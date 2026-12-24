@@ -920,7 +920,7 @@ Rules: WCAG 3.3.4 applies to anything with money or reliability consequences: ac
 
 *Amended Fri 9 Oct 2026 (S0-59): the Title and Body columns are merged word for word into the one Line column. The row "Home, no trips (M11)" ("No upcoming trips" / "Find a ride to your campus or offer one.", with Find a ride (opens "Where to?") · Offer a ride) is removed, because the map-first Home has no empty card: a new member's Home shows the map, the "Where to?" card and "How CoUSJ works" (05 M11, S0-31). The row "My trips, Upcoming (M12)" takes its place. Amended Fri 9 Oct 2026, same day (S0-59 fix round): the M26 line, merged word for word, made three sentences ("No requests yet. Your trip is visible to USJ members. You can also invite passengers near your route."), against the one-or-two-sentence rule above, so it now reads "No requests yet. Your trip is visible to USJ members, and you can invite passengers near your route."; its action is unchanged.*
 
-*Amended Sat 28 Nov 2026 (B25, as built):* the tab shells show these lines with no action yet: Find a ride opens M22 "Where to?" (B30) and Offer a ride opens M16 (B28), and a dead link is not allowed; those steps add the actions.
+*Amended Sat 28 Nov 2026 (B25, as built):* the tab shells show these lines with no action yet: Find a ride opens M22 "Where to?" (B30) and Offer a ride opens M16 (B28), and a dead link is not allowed; those steps add the actions. *As built Thu 24 Dec 2026:* Requests and Chats have Find a ride.
 
 **`ErrorState` and error mapping** (section 03 §1.3 codes; the app maps `hint = errors.<code>` to strings):
 

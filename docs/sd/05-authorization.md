@@ -38,7 +38,9 @@ Two files are the source of truth for who may do what:
 
 `security/rls-gen.ts` turns them into pgTAP tests (`supabase/tests/rls/`, `supabase/tests/rpc/`). CI fails if the generated tests are stale, if they fail, or if a table or function is missing from the matrices (`security/matrix-coverage.ts`). A canary run gives one test table a wrong policy and must fail. Splinter lints run in the same job.
 
-The design also asks for a rendered copy of the matrices and their results in this chapter. The documentation mode of the generator is **not built**, and no result figures are pasted here.
+A catalogue of the functions of the matrix (83 member, 36 console and 19 server functions) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The design also asks for a rendered copy of both matrices and their results in this chapter. That is **not built**, and no result figures are pasted here.
+
+Attack tests on top of the matrices are listed in [`security/pt-coverage.yaml`](../../security/pt-coverage.yaml) ([chapter 16](16-security-testing-and-evidence.md)).
 
 ## Visibility per table
 
@@ -54,6 +56,7 @@ The design also asks for a rendered copy of the matrices and their results in th
 | Conversations, messages                    | The two participants, until the retention date; a removed message is no longer shown to them (its author still finds it in their own data export). Moderators have no row access to these tables: they read a report's frozen evidence, and the conversation attached to a report only through `admin_get_report_conversation` (reason, 20 calls an hour, audited) |
 | Reports                                    | The reporter (status only). The frozen evidence only through a staff function, audited                                                                                                                                                                                                                                                                             |
 | Moderation actions                         | The person concerned, without the internal reason or the moderator                                                                                                                                                                                                                                                                                                 |
+| Pickup code                                | Shown to the seat’s passenger only; the driver’s trip answer does not hold it (`41-pickup-code.test.sql`, `49-get-trip-seat-code-state.test.sql`)                                                                                                                                                                                                                  |
 | Live sessions                              | The driver, and booked passengers while active                                                                                                                                                                                                                                                                                                                     |
 | Audit log                                  | No client; append-only and hash-chained                                                                                                                                                                                                                                                                                                                            |
 
@@ -81,13 +84,13 @@ Not built: the daily search-volume flag for moderators, and coarsening exact coo
 
 ## Sanctions
 
-| Capability                     | Suspended (7 or 30 days)                                                                            | Banned                                |
-| ------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Search, publish, request, chat | No                                                                                                  | No                                    |
-| Own data and export            | Yes                                                                                                 | Yes                                   |
-| Future trips and bookings      | Those that start before the suspension ends are cancelled by the system; repeating trips are paused | Cancelled by the system; series ended |
-| Staff roles                    | Not usable                                                                                          | Revoked                               |
-| Sessions ended                 | **Not built**                                                                                       | **Not built**                         |
+| Capability                     | Suspended (7 or 30 days)                                                                            | Banned                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Search, publish, request, chat | No                                                                                                  | No                                                       |
+| Own data and export            | Yes                                                                                                 | Yes                                                      |
+| Future trips and bookings      | Those that start before the suspension ends are cancelled by the system; repeating trips are paused | Cancelled by the system; series ended                    |
+| Staff roles                    | Not usable                                                                                          | Revoked                                                  |
+| Sessions ended                 | Built (#860); a token already issued lives up to an hour                                            | Built (#860); a token already issued lives up to an hour |
 
 A moderator may warn or suspend; only an admin with a fresh sign-in may ban or lift a ban. A reason is required and the action is audited.
 

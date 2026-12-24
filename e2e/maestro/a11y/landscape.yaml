@@ -1,0 +1,86 @@
+# a11y-02 (05 §19.2): core screens in landscape, their primary buttons visible and, where a tap moves on, tappable.
+# Signed in upright, then turned: Home, Offer a ride's first step, the Trips, Requests, Chats and Profile tabs, the pin
+# picker from "Where to?" and M22 with its Search. The phone is turned back at the end. As a11y-01: Publish's Next and
+# M22's Search are checked as visible only. Screenshots are for a person to read for cut-off text, and to see that the
+# screen did turn: no assertion here can see either.
+# Not covered: the request sheet, the chat composer, the trip day and the wrap-up (they need a booked trip).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
+# Not tagged core: the pin picker's campus row can sit below a landscape screen, and open-pin-picker does not scroll.
+appId: app.cousj.dev
+tags:
+  - a11y
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+- assertVisible:
+    id: 'home.whereTo'
+- assertVisible:
+    id: 'home.offerRide'
+- takeScreenshot: a11y-02-home
+- tapOn:
+    id: 'home.offerRide'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route-action-primary'
+    timeout: 30000
+- takeScreenshot: a11y-02-publish
+- tapOn:
+    id: 'publish-back'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+- tapOn: 'Trips.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trips'
+    timeout: 30000
+- takeScreenshot: a11y-02-trips
+- tapOn: 'Requests.*'
+- extendedWaitUntil:
+    visible:
+      id: 'requests|requests.empty'
+    timeout: 30000
+- takeScreenshot: a11y-02-requests
+- tapOn: 'Chats.*'
+- extendedWaitUntil:
+    visible:
+      id: 'chats'
+    timeout: 30000
+- takeScreenshot: a11y-02-chats
+- tapOn: 'Profile.*'
+- extendedWaitUntil:
+    visible:
+      id: 'profile-edit'
+    timeout: 30000
+- takeScreenshot: a11y-02-profile
+- tapOn: 'Home.*'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000
+- runFlow: ../common/open-pin-picker.yaml
+- assertVisible:
+    id: 'pin.action'
+- takeScreenshot: a11y-02-pin
+- tapOn:
+    point: '50%,30%'
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- assertVisible:
+    id: 'find.action-primary'
+- takeScreenshot: a11y-02-find

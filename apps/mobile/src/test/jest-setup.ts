@@ -42,3 +42,13 @@ jest.mock('expo-font', () => ({
   ...jest.requireActual<typeof import('expo-font')>('expo-font'),
   useFonts: jest.fn(() => [false, null]),
 }));
+
+// React Native Testing Library's waits (`waitFor`, `findBy*`) give up after 1 s by default, which a stalled CI
+// runner passes (PR 841, 24 Dec); 5 s, inside the 30 s a test may take. A wait ends as soon as it holds, and one
+// that never holds still fails. From the `pure` entry: the main one registers clean-up hooks, which need the
+// framework that is not there yet.
+jest
+  .requireActual<typeof import('@testing-library/react-native/pure')>(
+    '@testing-library/react-native/pure',
+  )
+  .configure({ asyncUtilTimeout: 5_000 });

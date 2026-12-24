@@ -5,6 +5,7 @@
 // load: S-ERR (ErrorState, the caller's mapped line, Try again and Get help, which opens M67, 05 §4.1).
 // What loads, and what Back and Try again do, are the caller's.
 import { Platform, ScrollView, View } from 'react-native';
+import { OfflineNotice } from '../../connection/OfflineNotice';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDate } from '../../../lib/time';
@@ -79,6 +80,7 @@ export function LegalDocumentScreen({
           {title}
         </AppText>
       </View>
+      <OfflineNotice loaded={state.status === 'ready'} />
       {state.status === 'ready' ? (
         <ScrollView
           testID="legal-document-body"
