@@ -760,7 +760,7 @@ Section 02 §6.8.1 stores a mark as `kind` (`late_cancel`, `no_show`, `late_arri
 | `trip_in_progress` | The trip arrives |
 | `open_dispute` (either side) | An admin resolves it |
 | `unsettled_hold` (as payer or payee) | The release job settles it (the list shows `release_at`) |
-| `wallet_balance` (`available > 0`) | The member withdraws it |
+| ~~`wallet_balance` (`available > 0`)~~ | ~~The member withdraws it~~ Superseded: the student, Wed 23 Dec 2026, a test balance does not block; `docs/design/review-log.md`, X6-7 |
 | `pending_withdrawal`, `pending_topup` | The provider confirms or fails it |
 
 *(Notes as built, B43 part 5b, Thu 24 Dec 2026: a block hides a pair's thread, seat and exact locations while its row exists; when the blocker is deleted the row goes and the other id on those rows becomes null, so the completion keeps a thread a block closed, and the seat a block ended, hidden for the blocked member, and takes the deleted member's own exact locations off the rows that stay: the pin and the route line of their trips, the stops they own, and the ride requests they made as the passenger. Their trips' labels stay.)*
@@ -777,7 +777,7 @@ Section 02 §6.8.1 stores a mark as `kind` (`late_cancel`, `no_show`, `late_arri
 ### 3.19 Wallet (X6, MockWallet in « MODE TEST »)
 
 *Amended Thu 24 Dec 2026 (B81, the X6 design pass):* `docs/design/review-log.md`, X6 (the call shapes, the enum
-migration order, the re-created functions and, once the student answers, account deletion with test money).
+migration order, the re-created functions, and how an account with test money is deleted, X6-7).
 
 **Accounts** (`wallet_accounts`, one row per owner, kind and currency; v1 currency USD, cents):
 | Kind (02 `wallet_account_kind`) | Owner | Sign rule |

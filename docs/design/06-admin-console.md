@@ -870,8 +870,8 @@ The console shows exactly what `impact_totals` returns; the acceptance test chec
 
 ### 9.15 Wallet: overview, kill switch, limits (X6, admin)
 
-*Amended Thu 24 Dec 2026 (B81; `docs/design/review-log.md`, X6-6):* no X6 migration turns `features.wallet` on; G-X6
-does, for staging, with its own reviewed change. This replaces "set by the X6 step's migration" below.
+*Amended Thu 24 Dec 2026 (B81; `docs/design/review-log.md`, X6-6):* no build step turns `features.wallet` on; the gate
+G-X6 does, for staging only. This replaces "set by the X6 step's migration" below.
 **Header:** « MODE TEST — fictitious money (MockWallet) » whenever the provider is the mock (R-14).
 
 **Kill switch** (`wallet.enabled`, 03 §3.19, DL-15):

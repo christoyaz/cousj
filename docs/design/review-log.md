@@ -386,11 +386,27 @@ X6 is built, in full or in a smaller form, is the student's call (due Sun 27 Dec
 **Against:** `main` at `ab039f466`. The card's order (B81 after B80) is not met: this pass is written early so that the
 decision can use it. It is re-read against `main` when B82 starts.
 
-**Boards re-checked** (docs/design/screens): M50, M51, M52, M56 and C15. **Drawn by this pass** (07 §12.6 item 4,
+**Boards re-checked** (docs/design/screens): M27, M31, M40, M51, M52, M56 and C15. **Drawn by this pass** (07 §12.6 item 4,
 S0-161: they had no artboard): M53, M54, M55, M55b, M56b (Android) and C16, C17 (web).
 
 The domain, data, security and console design of X6 already exists (02 §6.12, 03 §3.19 and §4.11, 05 §5.I, 06 §9.15
 to §9.17, 08 §10) and is not repeated here. This section holds only what was missing or did not agree.
+
+**What was compared on the screens X6 adds to** (board against 05):
+- M27 (Android): no price or balance line yet, and it still shows the request's expiry line, which S0-160 dropped. X6
+  adds "Available $X (test)" and, when short, Top up.
+- M31 (Android, with wallet): the TEST MODE strip, the title, the $0.80 (test) fee and both buttons agree; it still has
+  a trip line under the title, which S0-111b removed.
+- M40 (driver on Android, passenger on iOS): both show the money line; neither has the TEST MODE strip (the built
+  screen adds it, X6-1); the passenger line says "Karim" where 05 says "Karim Haddad".
+- M61: there is no board file; 05's text was read. Its settle-first wallet rows are replaced by X6-7.
+
+**Owed on C16** (06 §9.16 asks for more than the board shows): the current share at the final roster, both members'
+dispute counts, the booking timeline, the "How it's calculated" details locked at acceptance, the target time, the
+amount field of Split, and the content of the Blocked releases tab.
+
+**Owed in 08 §20.11** (a rule file, so not edited here): "a positive wallet balance (withdraw it)" and "a tombstone
+id" for the wallet owner are replaced by X6-7; 08 §10.8's second-admin rule needs X6-7's system write-off named.
 
 ### What `main` already has
 
@@ -427,21 +443,47 @@ suffix; the built screens add it. The visible English string is "TEST MODE" (as 
 migration of their own, before any migration that uses them (PostgreSQL refuses a new enum value inside the
 transaction that added it).
 
-**X6-5 · Re-created functions** are the largest risk of X6. On `ab039f466`, 46 functions name the live seat states
-`'confirmed', 'boarded'`; B84 must decide for each whether `awaiting_funds` belongs, and B84 to B86 also change
-`open_contest`, `admin_resolve_dispute`, the accept and cancel paths, `get_deletion_blockers`, deletion and export.
-Each migration starts from the newest text of the function on `main`, changes only its own lines, and its critique
-compares the two texts. The list is taken again by query when B84 starts.
+**X6-5 · Re-created functions** are the largest risk of X6. On `main` at `ee30de2e8`, the newest text of at least 63
+functions tests for a `'confirmed'` seat; B84 must decide for each whether `awaiting_funds` belongs, and B84 to B86
+also change `open_contest`, `admin_resolve_dispute`, the accept and cancel paths, `get_deletion_blockers`, deletion and
+export. Each migration starts from the newest text of the function on `main`, changes only its own lines, and its
+critique compares the two texts. The list is taken again by query when B84 starts. X7's instant booking (B90) takes
+the same hold as B84, so it is checked with them if X6 is built first.
 
-**X6-6 · The flag.** No X6 migration turns `features.wallet` or `wallet.enabled` on. G-X6 turns them on for staging
-with its own reviewed change (B88). This corrects 06 §9.15 ("set by the X6 step's migration").
+**X6-6 · The flags.** No build step (B82 to B87) turns a wallet flag on. The gate B88 does, for staging only:
+- `features.wallet`: one reviewed migration sets it to true only where `app.env` is `staging` (the guard the demo legal
+  texts use), so local and production databases stay off;
+- `wallet.enabled`: an admin turns it on in the console, through `admin_set_wallet_enabled`. No migration ever sets
+  it. On staging this is the student's action, since Claude does not sign in as an admin there.
 
-**X6-7 · Deleting an account with test money** (proposed; it waits for the student). 03 §3.18 holds a deletion until
-the member withdraws a positive balance. Since Thu 24 Dec a deletion signs the member out at once and completes by
-the tenth day, so they could never withdraw. Proposed for the mock provider only: M61 shows the balance and offers
-Withdraw before the member confirms; at completion what is left is written off with a balanced `admin_adjust`
-journal to `platform_writeoff`. Holds and disputes still hold the deletion as today. With a real provider this is a
-legal question for go-live.
+**X6-7 · Deleting an account with test money** (decided by Claude, Thu 24 Dec 2026). The student decided on Wed 23 Dec
+that a test-wallet balance does not block deletion; this is how that is carried out. M61 shows the balance and says it
+will be cancelled. The request moves no money. At completion, `svc.delete_account` does this, in its one transaction
+and in this order:
+1. **Holds.** Seats on trips not started end at the request, and a trip in progress or a seat under contest still
+   holds the deletion back (23 Dec), so few holds are left. A `scheduled` hold is settled by its own rule. A
+   `release_blocked` hold where the member is payer or payee is tried once more; if it is still blocked, it goes back to
+   the payer (`hold_return`).
+2. **Pending withdrawal and top-up.** A `requested` withdrawal is failed (`withdrawal_fail`) and marked `cancelled`; a
+   `pending` top-up is marked `cancelled`.
+3. **Write-off.** One `admin_adjust` journal moves all of `user_available` to `platform_writeoff`, with no actor (the
+   system) and the fixed reason `account_deleted`. It is exempt from the second-admin rule above US$20 (08 §10.8):
+   `private.post_journal` posts it, not `admin_wallet_adjustment`, with no `wallet_adjustments` row. It writes one
+   `audit_log` row, `wallet.deletion_writeoff` (account id and amount, no personal data).
+4. **Close.** Every account of the member (available, held, withdraw pending, and receivable if one exists) is now at
+   zero and gets `closed_at`. 02 §6.12.1's CHECK needs this before `owner_id` can become null.
+
+A provider event that arrives later for a cancelled top-up or withdrawal is stored as `ignored` and moves no money.
+With a real provider, cancelling money is a legal question for go-live.
+
+**X6-8 · If the student chooses the smaller version** (no top-up, no withdrawal, no payment disputes page):
+- A contested no-show is still decided, by an admin, on the existing contest page. The money follows the booking's
+  final state: `completed` or `no_show` gives the driver the whole price; `driver_no_show` or `cancelled_by_system`
+  gives it all back. An interrupted trip takes release or refund only. No split.
+- An uncontested "driver didn't come" still refunds the passenger after the 24 h window (DL-5).
+- A short balance reads "Your balance is too low for this seat." (to the driver: "{{name}}'s balance is too low for
+  this seat."), with no Top up link.
+- X6-7 keeps steps 1, 3 and 4.
 
 ### The new boards
 
@@ -464,4 +506,4 @@ and M55 empty ("No money is held.", "No entries yet.").
 - DR-14: TEST MODE on every board and "(test)" after every amount.
 - DR-3 to DR-6 and DR-8 are checked on the built screens (S0-161).
 
-No second model has read this pass yet; the pull request's critique is that read.
+A critique of the first draft (Thu 24 Dec 2026) led to X6-6 to X6-8 as they read now.

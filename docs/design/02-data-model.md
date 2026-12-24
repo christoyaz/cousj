@@ -1680,6 +1680,8 @@ create policy app_settings_select on public.app_settings for select to authentic
 In production the licensed partner's books are authoritative and these tables **mirror** the instructions sent and the confirmations received; in every environment we run, the MockWallet plays the partner and these tables are the fictitious money (research 10 §4.1; PLAN PAY-2). The `wallet` schema is not exposed (research 10 §4.3, section 08 AZ-1): **no direct reads, no policies, no grants**. Members read through `get_wallet_summary()`, `list_wallet_holds()`, `list_wallet_history(p_cursor)`, `get_topup(id)`, `get_withdrawal(id)`; staff through audited `admin_*` wallet RPCs. Every movement is a `SECURITY DEFINER` function or a `svc.*` function called by `wallet-webhook`. RLS is still enabled on every table (defence in depth if the schema is ever exposed by mistake, AZ-2).
 
 #### 6.12.1 `wallet.wallet_accounts`
+*Amended Thu 24 Dec 2026 (B81):* what deletion does to a member's accounts (write off, close, then `owner_id` null) is in `docs/design/review-log.md`, X6-7.
+
 **Purpose:** the ledger accounts: per member `user_available`, `user_held`, `user_withdraw_pending`, `user_receivable`; system `ext_topup_clearing`, `ext_withdraw_clearing`, `platform_suspense`, `platform_writeoff` (research 10 §4.3).
 
 | Column | Type | Null | Default | Constraint / note |
