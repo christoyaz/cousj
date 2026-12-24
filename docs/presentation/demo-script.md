@@ -351,7 +351,7 @@ then screenshots.
   "Has completed a trip on CoUSJ" (she keeps it after her confirmed no-show RE1, S0-38; with X4 the counts show
   "1 no-show" beside it, DS-X4-1). Back → Jad Tannous's request → his card: "Signed in with a USJ account" and
   nothing where the mark would be. Trip day: Absent opens 1 min after the pickup in the demo profile (5 min
-  otherwise) → "Mark … as absent?" with "… can contest within 3 min." (S0-115; the demo is set to 3 minutes; on Thu 24 Dec the app's sheet still reads "24 h", a fixed text) → the passenger contests ("Under
+  otherwise) → "Mark … as absent?" with "… can contest within 3 min." (S0-115; the demo is set to 3 minutes) → the passenger contests ("Under
   review") → the console's contests (C04). A car that reaches CST 6 min after the promise gets the late-arrival
   mark in the wrap-up; Karim can contest it ("Why were you late?").
 - **Proves:** reliability is recorded fairly, with a 24-hour contest and a human decision; the Verified mark is
