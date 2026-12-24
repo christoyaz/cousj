@@ -49,6 +49,8 @@ describe('where a persona’s password may be typed', () => {
   it.each([
     'http://8.8.8.8.sslip.io/x',
     'http://evil.sslip.io/x',
+    'http://8.8.8.8.10.0.0.1.sslip.io/x',
+    'http://8-8-8-8.10.0.0.1.sslip.io/x',
     'http://idp.172.40.0.1.sslip.io/x',
     'ftp://localhost/x',
   ])('refuses %s for the local stack', (url) => {
@@ -98,6 +100,7 @@ describe('the sign-in, against a stand-in GoTrue and Keycloak', () => {
     code?: boolean;
     token?: number;
     authorize?: number;
+    status?: Partial<Record<'/login' | '/do' | '/back', number>>;
     backHost?: string;
     tokenTo?: string;
   }) {
@@ -112,7 +115,11 @@ describe('the sign-in, against a stand-in GoTrue and Keycloak', () => {
           response.writeHead(302, { location });
           response.end();
         };
-        if (url.pathname === '/auth/v1/authorize' && change.authorize !== undefined) {
+        const status = change.status?.[url.pathname as '/do'];
+        if (status !== undefined) {
+          response.writeHead(status);
+          response.end();
+        } else if (url.pathname === '/auth/v1/authorize' && change.authorize !== undefined) {
           response.writeHead(change.authorize);
           response.end();
         } else if (url.pathname === '/auth/v1/token' && change.tokenTo !== undefined) {
@@ -183,6 +190,16 @@ describe('the sign-in, against a stand-in GoTrue and Keycloak', () => {
   it('calls a rate limit a rate limit', async () => {
     const { target } = await stack({ authorize: 429 });
     await expect(signIn(target, 'k', 'karim.haddad')).rejects.toThrow(/rate limited/);
+  });
+
+  it.each(['/login', '/do', '/back'] as const)('calls a 429 on %s a rate limit', async (path) => {
+    const { target } = await stack({ status: { [path]: 429 } });
+    await expect(signIn(target, 'k', 'karim.haddad')).rejects.toThrow(/rate limited/);
+  });
+
+  it('says the login was not accepted when Keycloak shows its page again', async () => {
+    const { target } = await stack({ status: { '/do': 200 } });
+    await expect(signIn(target, 'k', 'karim.haddad')).rejects.toThrow(/login was not accepted/);
   });
 
   it.each([

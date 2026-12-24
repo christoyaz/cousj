@@ -70,6 +70,15 @@ describe('PT-RATE-05: a spoofed forwarding header opens no new bucket', () => {
     expect(result.reason).toMatch(/too slow/);
   });
 
+  it('calls a slow run slow, also when a late request got through', async () => {
+    let n = 0;
+    const { api } = await limiter(30, () => ((n += 1) === 35 ? 'fresh' : 'one'));
+    let clock = 0;
+    const result = await spoofedRun({ api, limit: 30, now: () => (clock += 70_000) });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/too slow/);
+  });
+
   it('notes a refusal that came before the cap', async () => {
     const { api } = await limiter(5, () => 'one');
     const result = await spoofedRun({ api, limit: 30 });
