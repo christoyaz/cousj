@@ -31,6 +31,7 @@ const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
 
 import { resetConnection, setConnection } from '../../../lib/connection';
+import { signalNotification } from '../../../lib/notification-signal';
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Call['args']) => ({
@@ -185,5 +186,25 @@ describe('M12 states', () => {
     await goAndReturn();
     await screen.findByText(/You're offline/);
     expect(screen.queryByText(/Couldn't refresh/)).toBeNull();
+  });
+});
+
+// 05 §8: as Requests and Chats, My trips reads again by itself. The shell raises the signal on each notification
+// and on each join of the topic, which a reconnect brings.
+describe('My trips reading again by itself', () => {
+  it('clears the failed refresh when the topic is joined again, with no tap', async () => {
+    mockRespond = answerUpcoming([drive]);
+    await renderTrips();
+    mockRespond = () => Promise.resolve({ data: null, error: { code: 'x' }, status: 500 });
+    await goAndReturn();
+    expect(screen.getByRole('button', { name: /Try again/ })).toBeOnTheScreen();
+
+    mockRespond = answerUpcoming([drive]);
+    await act(async () => {
+      signalNotification();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull());
   });
 });
