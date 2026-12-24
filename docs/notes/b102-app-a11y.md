@@ -20,6 +20,6 @@ The app faults the B102 accessibility pass proved without a phone.
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                         |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------ |
-| Thu 24 Dec 2026 | B102 | Decided by Claude: one step of the pin's move actions (05 §14 2.1.1 gives no size) is 25 metres. |
+| Date            | Id   | Decision                                                                                         | Recorded in full |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------ | ---------------- |
+| Thu 24 Dec 2026 | B102 | Decided by Claude: one step of the pin's move actions (05 §14 2.1.1 gives no size) is 25 metres. | here             |
