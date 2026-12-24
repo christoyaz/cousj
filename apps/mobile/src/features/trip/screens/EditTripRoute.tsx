@@ -18,7 +18,7 @@ import type { DriverTrip, SeriesPatch, TripSeries } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -234,6 +234,24 @@ export function EditTripRoute() {
     query.trip.status === 'scheduled'
       ? query.trip
       : null;
+  // The version on screen now, for an answer that comes after the trip was read again.
+  const latestSeq = useRef<number | null>(null);
+  useEffect(() => {
+    latestSeq.current = trip?.editSeq ?? null;
+  }, [trip?.editSeq]);
+  // A newer version of the trip fills the page again, so nothing chosen for the old one still applies: the choice
+  // is back on this day alone, and a "Save anyway?" judged on the old version closes unsent.
+  const [seenSeq, setSeenSeq] = useState<number | null>(null);
+  if (trip !== null && trip.editSeq !== seenSeq) {
+    setSeenSeq(trip.editSeq);
+    if (seenSeq !== null) {
+      setScope('occurrence');
+      if (late !== null && !save.submitting && !saveSeries.submitting) {
+        setLate(null);
+        setNotice(errorText({ code: 'version_conflict' }, REF));
+      }
+    }
+  }
   // The form follows the trip's version: a newer trip (after S-STALE) fills it again.
   const shown =
     trip === null ? null : form !== null && form.editSeq === trip.editSeq ? form : formOf(trip);
@@ -406,6 +424,11 @@ export function EditTripRoute() {
       })
       .then((answer) => {
         if (answer === null) return;
+        // The trip was read again meanwhile: this quote belongs to the old page, and nothing of it is sent.
+        if (latestSeq.current !== trip.editSeq) {
+          setNotice(errorText({ code: 'version_conflict' }, REF));
+          return;
+        }
         if (!answer.ok) {
           stale(answer.error.code);
           setNotice(errorText(answer.error, REF));

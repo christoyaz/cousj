@@ -1006,6 +1006,122 @@ describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
     expect(names()).toEqual(['get_trip', 'update_trip_series']);
   });
 
+  it('a newer trip read behind "Save anyway?" closes it, and nothing is sent for the old one', async () => {
+    const LEAVE = '2026-12-16T05:45:00.000Z';
+    let reads = 0;
+    let quotes = 0;
+    let release: (answer: Answer) => void = () => undefined;
+    mockRespond = (call) => {
+      if (call.name === 'get_trip') {
+        reads += 1;
+        if (reads === 1) return Promise.resolve(ok(driverPage));
+        return new Promise<Answer>((resolve) => {
+          release = resolve;
+        });
+      }
+      if (call.name !== 'trip-quote') return Promise.resolve(raised('version_conflict', 409));
+      quotes += 1;
+      return Promise.resolve(
+        editQuote(LEAVE, quotes === 1 ? '2026-12-16T06:05:00.000Z' : '2026-12-16T06:20:00.000Z'),
+      );
+    };
+    await renderWithI18n(<EditTripRoute />);
+    await every();
+    await pick('Leave at', 'trip.edit.leave-at', LEAVE);
+    await fireEvent.press(save());
+    await waitFor(() => expect(reads).toBe(2));
+    await waitFor(() => expect(save()).toBeEnabled());
+    await fireEvent.press(await every());
+    await fireEvent.press(save());
+    await screen.findByRole('button', { name: 'Save anyway' });
+    const sent = mockCalls.length;
+    await act(async () => {
+      release(ok({ ...driverPage, edit_seq: 5, seats_total: 4, seats_left: 3 }));
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
+    expect(await refusal()).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: /^Only / })).toBeChecked();
+    expect(mockCalls).toHaveLength(sent);
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a late', '2026-12-16T06:20:00.000Z'],
+    ['an on-time', '2026-12-16T06:05:00.000Z'],
+  ])('a newer trip read while %s quote is on its way sends nothing', async (_name, arrival) => {
+    const LEAVE = '2026-12-16T05:45:00.000Z';
+    let reads = 0;
+    let quotes = 0;
+    let readAgain: (answer: Answer) => void = () => undefined;
+    let answerQuote: (answer: Answer) => void = () => undefined;
+    mockRespond = (call) => {
+      if (call.name === 'get_trip') {
+        reads += 1;
+        if (reads === 1) return Promise.resolve(ok(driverPage));
+        return new Promise<Answer>((resolve) => {
+          readAgain = resolve;
+        });
+      }
+      if (call.name !== 'trip-quote') return Promise.resolve(raised('version_conflict', 409));
+      quotes += 1;
+      if (quotes === 1) return Promise.resolve(editQuote(LEAVE, '2026-12-16T06:05:00.000Z'));
+      return new Promise<Answer>((resolve) => {
+        answerQuote = resolve;
+      });
+    };
+    await renderWithI18n(<EditTripRoute />);
+    await every();
+    await pick('Leave at', 'trip.edit.leave-at', LEAVE);
+    await fireEvent.press(save());
+    await waitFor(() => expect(reads).toBe(2));
+    await waitFor(() => expect(save()).toBeEnabled());
+    await fireEvent.press(await every());
+    await fireEvent.press(save());
+    await waitFor(() => expect(quotes).toBe(2));
+    const sent = mockCalls.length;
+    await act(async () => {
+      readAgain(ok({ ...driverPage, edit_seq: 5, seats_total: 4, seats_left: 3 }));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      answerQuote(editQuote(LEAVE, arrival));
+      await Promise.resolve();
+    });
+    expect(await refusal()).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
+    expect(mockCalls).toHaveLength(sent);
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('a newer trip puts the choice back on this day alone, also after a lost answer', async () => {
+    let reads = 0;
+    let updates = 0;
+    mockRespond = (call) => {
+      if (call.name === 'get_trip') {
+        reads += 1;
+        return Promise.resolve(ok({ ...driverPage, edit_seq: 3 + reads }));
+      }
+      if (call.name !== 'update_trip') return Promise.resolve(updated);
+      updates += 1;
+      return Promise.resolve(
+        updates === 1
+          ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+          : raised('version_conflict', 409),
+      );
+    };
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    await refusal();
+    await fireEvent.press(await every());
+    await fireEvent.press(save());
+    await waitFor(() => expect(reads).toBe(2));
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Only / })).toBeChecked());
+    expect(save()).toBeDisabled();
+  });
+
   it('offers no choice on a one-off trip or an ended series', async () => {
     mockSeries = { ...series, status: 'ended' };
     await renderWithI18n(<EditTripRoute />);
