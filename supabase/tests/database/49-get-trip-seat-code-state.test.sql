@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(20);
+select plan(23);
 set local search_path = "$user", public, extensions;
 -- The fixtures are moved by hand below (as the owner), past the transition triggers; the read needs none of them.
 set local session_replication_role = replica;
@@ -45,9 +45,9 @@ $$;
 create function pg_temp.state() returns text
 language sql as $$ select pg_temp.t1('U-DRV') #>> '{seats,0,code_state}' $$;
 
--- Whether an answer holds the code: a whole value or key at any depth (number or string), or a token of a text. Digits
--- alone are not enough: the page carries now()-derived timestamps and uuids that can hold the same four by chance, so
--- those are cut out of a text before it is read, and a longer number is another number.
+-- Whether an answer holds the code, at any depth: a number equal to it, or a string or key with its digits anywhere in
+-- it, even glued to other digits. The page carries now()-derived timestamps and uuids that can hold the same four by
+-- chance, so those are cut out of a string or key before it is read; a longer JSON number is another number.
 create function pg_temp.holds_code(p_doc jsonb, p_code text) returns boolean
 language sql immutable as $$
   with node(v) as (select jsonb_path_query(p_doc, 'strict $.**')),
@@ -59,8 +59,8 @@ language sql immutable as $$
   select exists (select 1 from node where v = to_jsonb(p_code::numeric))
     or exists (select 1 from word where regexp_replace(w,
         '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
-        '|[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?([+-][0-9]{2}(:?[0-9]{2})?|Z)?', ' ', 'g')
-      ~ ('(^|[^0-9])' || p_code || '($|[^0-9])'))
+        '|[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?([+-][0-9]{2}(:[0-9]{2})?|Z)?', ' ', 'g')
+      like '%' || p_code || '%')
 $$;
 select ok(pg_temp.holds_code('{"code": "4821"}', '4821'), 'holds_code: the code as a string');
 select ok(pg_temp.holds_code('{"a": 4821}', '4821'), 'holds_code: the code as a number');
@@ -70,7 +70,11 @@ select ok(pg_temp.holds_code('{"seats": [{"4821": true}]}', '4821'), 'holds_code
 select ok(pg_temp.holds_code('{"note": "5b000000-4821-4000-8000-000000000001 at 2026-12-24T02:08:36.004821+00:00: 4821"}', '4821'),
   'holds_code: beside a uuid and a timestamp in one text');
 select ok(not pg_temp.holds_code('{"at": "2026-12-24T02:08:36.004821+00:00", "id": "5b000000-4821-4000-8000-000000004821",
-  "lat": 33.4821, "n": 48210, "s": "148210"}', '4821'), 'holds_code: not the digits of a timestamp, a uuid or a longer number');
+  "lat": 33.4821, "n": 48210}', '4821'), 'holds_code: not the digits of a timestamp, a uuid or a longer number');
+select ok(pg_temp.holds_code('{"s": "148210"}', '4821'), 'holds_code: inside longer digits of a string');
+select ok(pg_temp.holds_code('{"s": "48210"}', '4821') and pg_temp.holds_code('{"s": "004821"}', '4821'),
+  'holds_code: glued to a digit after it, or zeros before it');
+select ok(pg_temp.holds_code('{"at": "2026-12-24 02:08:36.12+004821"}', '4821'), 'holds_code: glued to a timestamp''s offset');
 
 -- 1. B1 is confirmed and the fixtures gave it a code row with no wrong try: open.
 select is(pg_temp.state(), 'open', 'a confirmed seat with its code unused is open');

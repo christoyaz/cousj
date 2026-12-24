@@ -1,6 +1,6 @@
 # b38c-code-leak-test
 
-The pgTAP check that the driver's `get_trip` answer never holds the pickup code (`49-get-trip-seat-code-state`) searched the whole answer for the code's digits, so a timestamp or a uuid with the same digits failed it by chance. It now looks for the code as a value or a key at any depth, and as a token of a text, with uuids and timestamps cut out first; the helper has its own leak and false-alarm assertions.
+The pgTAP check that the driver's `get_trip` answer never holds the pickup code (`49-get-trip-seat-code-state`) searched the whole answer for the code's digits, so a timestamp or a uuid with the same digits failed it by chance. It now looks for the code at any depth, as a number equal to it or inside a string or key, with uuids and timestamps cut out first; the helper has its own leak and false-alarm assertions.
 
 ## CHANGELOG
 
