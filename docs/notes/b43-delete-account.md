@@ -40,7 +40,7 @@ is not asserted; `staff.admin_granted` notifications of other admins keep the id
 Attack read (24 Dec, local stack): a block hid the pair's thread from the blocked member only while the block row named the blocker.
 When the blocker was deleted the row cascaded, the thread's other id became null and a null counted as "not blocked", so the blocked
 member saw the thread again. `private.conversation_member` (text of 20261219130001) now keeps a thread that a block closed
-(`closed_reason = 'blocked'`) hidden when the other member is gone (test 88, red first, saved in `red-block-hidden.txt`). The
+(`closed_reason = 'blocked'`) hidden when the other member is gone (test 88, red first, saved in `red-block-hidden.txt`). The seat the block ended (`cancelled_by_system`, no reason) in My trips came back the same way (driver null); `public.list_my_trips` (text of 20261223460000, B29, so this part must land after it) hides it, red in `red-block-seat.txt`. The
 price: a thread left read-only after an unblock also disappears from the remaining member when the other deletes. A minimum wait before completion is decided separately and built in the day-10 job.
 
 ## CHANGELOG
