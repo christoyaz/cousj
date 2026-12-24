@@ -6,9 +6,9 @@
 import { adminOverview } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { useConsoleClient } from '../api/client-context';
 import { ReadFailure, unwrap } from '../api/read-failure';
 import { useStaff } from '../auth/useStaff';
@@ -62,6 +62,7 @@ function Sections() {
   );
   // A failed re-read keeps the old answer in the cache: a count the caller may no longer see is not shown.
   const counts = overview.isError ? undefined : overview.data;
+  const unknown = overview.isError;
   const waiting = {
     reports: counts?.reports.queue_total ?? 0,
     contests: counts?.contests.open ?? 0,
@@ -78,7 +79,19 @@ function Sections() {
               className="flex min-h-12 items-center justify-between gap-2 rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
             >
               {t(section.label)}
-              {count === 0 ? null : (
+              {'queue' in section && unknown ? (
+                // A failed count is not an empty queue: say it is unknown (the old answer is not shown).
+                <>
+                  {' '}
+                  <span
+                    aria-hidden="true"
+                    className="rounded-full border border-border px-2 text-sm"
+                  >
+                    {t('console.shell.nav.countUnknownMark')}
+                  </span>
+                  <span className="sr-only">{t('console.shell.nav.countUnknown')}</span>
+                </>
+              ) : count === 0 ? null : (
                 <>
                   {' '}
                   <span
@@ -101,16 +114,26 @@ function Sections() {
 export function Shell({
   appEnv,
   idpEndSessionUrls,
+  children,
 }: {
   appEnv: AppEnv;
   idpEndSessionUrls: Config['idpEndSessionUrls'];
+  /** What the content area shows instead of the routed page (the route error screen). */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const navId = useId();
+  // Each page names itself in the window title (WCAG 2.4.2); the overview and unknown pages keep the product name.
+  const { pathname } = useLocation();
+  const page = SECTIONS.find(
+    (section) =>
+      section.to !== '/' && (pathname === section.to || pathname.startsWith(`${section.to}/`)),
+  );
+  const product = t('console.shell.productName');
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
-      <title>{t('console.shell.productName')}</title>
+      <title>{page === undefined ? product : `${t(page.label)} · ${product}`}</title>
       <header className="flex items-center gap-3 border-b border-border px-4 py-2">
         <button
           type="button"
@@ -135,9 +158,7 @@ export function Shell({
         >
           <Sections />
         </nav>
-        <main className="min-w-0 flex-1 p-6">
-          <Outlet />
-        </main>
+        <main className="min-w-0 flex-1 p-6">{children ?? <Outlet />}</main>
       </div>
     </div>
   );
