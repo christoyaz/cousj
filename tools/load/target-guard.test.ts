@@ -90,7 +90,8 @@ describe('the pattern inside the k6 script', () => {
   it('has the script follow no redirect and fail the run when a request does not answer 200', () => {
     const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
     expect(script).toMatch(/redirects:\s*0/);
-    expect(script).toMatch(/checks:\s*\['rate>0\.995'\]/);
+    expect(script).toMatch(/checks:\s*CHECKS/);
+    expect(script).toMatch(/: \['rate>0\.995'\]/);
   });
 
   it('is the same text as the one the script carries, so the script refuses by itself too', () => {

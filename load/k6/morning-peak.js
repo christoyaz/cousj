@@ -37,6 +37,7 @@ const STAGING = {
   executor: 'constant-vus',
   vus: 20,
   duration: '5m',
+  gracefulStop: '5s',
 };
 const PEAK = {
   executor: 'ramping-arrival-rate',
@@ -55,11 +56,12 @@ const PEAK = {
 };
 
 const SCENARIO = PROFILE === 'peak' ? PEAK : PROFILE === 'staging' ? STAGING : SMOKE;
-// Christo's stop rule for staging (23 Dec 2026): more than 1 % errors ends the run at once.
-const FAILED =
-  PROFILE === 'staging'
-    ? [{ threshold: 'rate<0.01', abortOnFail: true, delayAbortEval: '10s' }]
-    : ['rate<0.005'];
+// Christo's stop rule for staging (23 Dec 2026): more than 1 % errors ends the run at once. A redirect or any other
+// wrong answer is a failed check, not a failed request, so the checks abort too; a request that hangs fails after 5 s.
+const ABORT = { abortOnFail: true, delayAbortEval: '10s' };
+const FAILED = PROFILE === 'staging' ? [{ threshold: 'rate<0.01', ...ABORT }] : ['rate<0.005'];
+const CHECKS =
+  PROFILE === 'staging' ? [{ threshold: 'rate>0.99', ...ABORT }, 'rate>0.995'] : ['rate>0.995'];
 
 export const options = {
   scenarios: { public_config: SCENARIO },
@@ -67,7 +69,7 @@ export const options = {
   thresholds: {
     http_req_failed: FAILED,
     // A redirect or any other answer than 200 is not a pass (k6 counts a 3xx as not failed).
-    checks: ['rate>0.995'],
+    checks: CHECKS,
     'http_req_duration{kind:rpc}': ['p(95)<500'],
   },
 };
@@ -76,6 +78,7 @@ export default function () {
   const response = http.post(`${BASE_URL}/rest/v1/rpc/get_public_config`, '{}', {
     headers: { apikey: KEY, 'content-type': 'application/json' },
     tags: { kind: 'rpc' },
+    timeout: PROFILE === 'staging' ? '5s' : '60s',
     // Never follow a redirect: it could leave our own hosts, with the key (08 §25.2).
     redirects: 0,
   });

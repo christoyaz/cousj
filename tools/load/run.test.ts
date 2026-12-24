@@ -108,13 +108,30 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
     expect(() =>
       plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--profile', 'staging']), env, noon),
     ).toThrow(/needs --staging/);
+    expect(() =>
+      plan(
+        parseArgs(['--target', 'http://127.0.0.1:54321', '--staging', '--profile', 'staging']),
+        env,
+        noon,
+      ),
+    ).toThrow(/its address/);
     expect(plan(parseArgs([...staging, '--profile', 'staging']), env, noon)).toMatchObject({
       profile: 'staging',
     });
   });
 
   it('refuses to start in the backup window or near the nightly, and not on the local stack', () => {
-    for (const time of ['00:10', '00:15', '00:44', '01:15', '01:20', '03:30', '03:46', '04:15']) {
+    for (const time of [
+      '00:00',
+      '00:10',
+      '00:15',
+      '00:44',
+      '01:15',
+      '01:20',
+      '03:30',
+      '03:46',
+      '04:15',
+    ]) {
       expect(quietWindow(new Date(`2026-12-24T${time}:00Z`)), time).not.toBeNull();
       expect(() =>
         plan(
@@ -124,7 +141,7 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
         ),
       ).toThrow(/no run against staging now/);
     }
-    for (const time of ['00:09', '01:21', '03:29', '04:16', '12:00', '23:59']) {
+    for (const time of ['23:59', '01:21', '03:29', '04:16', '12:00']) {
       expect(quietWindow(new Date(`2026-12-24T${time}:00Z`)), time).toBeNull();
     }
     // The local stack is not the host: no window there.
@@ -135,6 +152,12 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
         new Date('2026-12-24T00:30:00Z'),
       ),
     ).toMatchObject({ profile: 'smoke' });
+  });
+
+  it('refuses the design-size peak on staging until Christo allows it', () => {
+    expect(() => plan(parseArgs([...staging, '--profile', 'peak', '--full']), env, noon)).toThrow(
+      /not allowed on staging/,
+    );
   });
 
   it('names the container so one command stops it', () => {
@@ -150,7 +173,18 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
   it("the script keeps to Christo's limits: 20 users, 5 minutes, abort above 1 % errors", () => {
     const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
     expect(script).toMatch(/executor: 'constant-vus',\s+vus: 20,\s+duration: '5m'/);
-    expect(script).toMatch(/threshold: 'rate<0\.01', abortOnFail: true/);
+    expect(script).toMatch(/threshold: 'rate<0\.01', \.\.\.ABORT/);
     expect(script).toMatch(/PROFILE === 'staging'\) sleep\(1\)/);
+    // The pieces are wired to the profile, not only present: the scenario, both aborts, the request timeout.
+    expect(script).toMatch(/PROFILE === 'staging' \? STAGING/);
+    expect(script).toMatch(/const ABORT = \{ abortOnFail: true, delayAbortEval: '10s' \}/);
+    expect(script).toMatch(
+      /FAILED = PROFILE === 'staging' \? \[\{ threshold: 'rate<0\.01', \.\.\.ABORT \}\]/,
+    );
+    expect(script).toMatch(
+      /PROFILE === 'staging'\s+\? \[\{ threshold: 'rate>0\.99', \.\.\.ABORT \}/,
+    );
+    expect(script).toMatch(/timeout: PROFILE === 'staging' \? '5s'/);
+    expect(script).toMatch(/gracefulStop: '5s'/);
   });
 });

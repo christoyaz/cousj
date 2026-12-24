@@ -6,10 +6,10 @@
 // this part calls the public config RPC; the signed-in morning peak is the next part.
 //   smoke  a few requests a second for 20 s: the default, small enough for the local stack.
 //   peak   design 01 §15.1: about 10 requests a second, a burst of 100; on the local stack only with --full, and
-//          against staging only with --staging --full (and Christo knowing of the run first).
+//          against staging not at all yet (Christo allowed only the staging profile below).
 //   staging  the one small run Christo allowed on our staging host (23 Dec 2026): 20 virtual users for 5 minutes,
 //          aborted by k6 itself above 1 % errors; only with --staging, and never in the host's backup window
-//          (00:15 to 01:15 UTC) or near its nightly (03:46 UTC), see quietWindow. Stop it at once with
+//          (00:00 to 01:20 UTC, the backup) or near its nightly (03:46 UTC), see quietWindow. Stop it at once with
 //          `docker stop cousj-load-k6` (the container's name).
 import { execFileSync } from 'node:child_process';
 import { repoRoot } from '../checks/lib/repo.ts';
@@ -65,13 +65,13 @@ export interface Plan {
 
 /**
  * Why a run against staging may not start at this moment, or null (Christo, 23 Dec 2026: not between 00:15 and
- * 01:15 UTC, the host's backup, and not near the 03:46 UTC nightly; each with a quarter of an hour of margin). It
+ * 01:15 UTC (the check starts at 00:00, since a run lasts 5 minutes and a half), the host's backup, and not near the 03:46 UTC nightly; each with a quarter of an hour of margin). It
  * cannot see a deploy: whoever starts the run reads the deploy workflow first (runbook).
  */
 export function quietWindow(now: Date): string | null {
   const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
-  if (minutes >= 0 * 60 + 10 && minutes <= 1 * 60 + 20) {
-    return "it is the staging host's backup window (00:15 to 01:15 UTC)";
+  if (minutes >= 0 && minutes <= 1 * 60 + 20) {
+    return "it is the staging host's backup window (00:15 to 01:15 UTC; checked from 00:00 to 01:20)";
   }
   if (minutes >= 3 * 60 + 30 && minutes <= 4 * 60 + 15) {
     return "it is close to the staging host's nightly (03:46 UTC)";
@@ -87,8 +87,18 @@ export function plan(
 ): Plan {
   const checked = checkTarget(options.target, { staging: options.staging });
   if (!checked.ok) throw new Error(`target not allowed: ${checked.reason}`);
-  if (options.profile === 'staging' && !options.staging) {
-    throw new Error('the staging profile is for our staging host: it needs --staging');
+  if (
+    options.profile === 'staging' &&
+    (!options.staging || !checked.origin.includes('cousj-staging'))
+  ) {
+    throw new Error(
+      'the staging profile is for our staging host: it needs --staging and its address',
+    );
+  }
+  if (options.staging && options.profile === 'peak') {
+    throw new Error(
+      'the peak profile is not allowed on staging yet: Christo allowed one small run (profile staging)',
+    );
   }
   if (options.staging) {
     const reason = quietWindow(now);
