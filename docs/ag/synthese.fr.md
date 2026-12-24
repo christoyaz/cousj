@@ -6,7 +6,7 @@
 
 Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Les chapitres 03, 04, 05 et 09 contiennent des captures d'écran faites avec des données de démonstration simulées, et non avec une connexion ni un serveur réels.
 
-**Point essentiel : la connexion à la console n'est pas terminée.** La page de connexion, la page de retour, la page « accès refusé » et la page de second facteur (MFA) existent ; la déconnexion de la barre supérieure est NON CONSTRUITE. La connexion avec un compte du personnel de démonstration est testée en local seulement, jamais sur un serveur.
+**Point essentiel : la connexion à la console n'a jamais été essayée sur un serveur.** La page de connexion, la page de retour, la page « accès refusé » et la page de second facteur (MFA) existent, ainsi que la déconnexion. La connexion avec un compte du personnel de démonstration est testée en local seulement, jamais sur un serveur.
 
 **En cas de danger pour une personne**, la console n'est pas l'outil : elle n'envoie aucune alerte. Appelez les secours et suivez la procédure de l'USJ, dont le circuit reste à définir.
 
@@ -27,7 +27,7 @@ Le menu donne accès à toutes les pages ; « Personnel et rôles » et les rég
 
 ## Ce qui est NON CONSTRUIT
 
-La modification des campus, les pages des lieux et du calendrier (les fonctions serveur des campus et des lieux existent, pas celles du calendrier) ; la page du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
+La modification des campus, les pages des lieux et du calendrier (les fonctions serveur des campus et des lieux existent, pas celles du calendrier) ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
 
 ## Administration du système
 

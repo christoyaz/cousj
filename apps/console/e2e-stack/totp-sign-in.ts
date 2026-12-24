@@ -43,8 +43,21 @@ export function assertLocal(url: string): void {
   }
 }
 
+/** Refuses a Docker that is not this machine's socket, for the same reason (as tools/ops/restore-drill-local.ts). */
+export function assertLocalDocker(endpoint: string, dockerHost: string | undefined): void {
+  const used = dockerHost ?? endpoint;
+  if (!used.startsWith('unix://') && !used.startsWith('npipe://')) {
+    throw new Error(`totp sign-in: ${used} is not this machine’s Docker`);
+  }
+}
+
 function deleteFactors(username: string): void {
   if (!/^[a-z]+\.[a-z]+$/.test(username)) throw new Error('totp sign-in: not a persona name');
+  const context = ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'];
+  assertLocalDocker(
+    execFileSync('docker', context, { encoding: 'utf8', timeout: 30_000 }).trim(),
+    process.env['DOCKER_HOST'],
+  );
   execFileSync(
     'docker',
     [
