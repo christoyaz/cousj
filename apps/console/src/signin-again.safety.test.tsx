@@ -48,7 +48,8 @@ async function refusedRevoke(code: string, auth = fakeAuth()) {
   const sent = () => calls.filter((call) => call.name === 'admin_revoke_role').length;
   return { dialog, reason, auth, sent };
 }
-const answer = (dialog: ReturnType<typeof within>, code: string) => {
+type InDialog = Awaited<ReturnType<typeof refusedRevoke>>['dialog'];
+const answer = (dialog: InDialog, code: string) => {
   fireEvent.change(dialog.getByRole('textbox', { name: t('console.stepup.code') }), {
     target: { value: code },
   });
