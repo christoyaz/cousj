@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from 'expo-router/testing-library';
-import { View } from 'react-native';
+import { AccessibilityInfo, View } from 'react-native';
 import { signalNotification } from '../../../lib/notification-signal';
 import { TestRootLayout } from '../../../test/TestRootLayout';
 import { RequestRoute } from '../screens/RequestRoute';
@@ -243,6 +243,10 @@ it('my own Accept got no answer, and the next read finds it accepted: the trip o
           error: { code: 'PT408', message: 'timeout', details: null, hint: 'errors.timeout' },
           status: 408,
         });
+  const said = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+    .mockImplementation(() => undefined);
+  said.mockClear();
   const rendered = renderRequest();
   await Promise.resolve(rendered);
   await fireEvent.press(await readyAccept());
@@ -251,6 +255,9 @@ it('my own Accept got no answer, and the next read finds it accepted: the trip o
   await signalAndSettle();
   expect(screen.queryByTestId('request.closed')).toBeNull();
   await waitFor(() => expect(rendered.getPathname()).toBe(`/trip/${TRIP_ID}`));
+  // The page is left without a tap: it says what happened (05 §14 4.1.3).
+  expect(said).toHaveBeenCalledWith('Request accepted', { queue: true });
+  said.mockRestore();
 });
 
 it('accepted on another phone first: my Accept is refused, the page stays closed when a read finds it accepted', async () => {
