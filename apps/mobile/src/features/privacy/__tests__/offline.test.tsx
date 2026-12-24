@@ -93,7 +93,14 @@ describe('offline strip', () => {
         state={{
           status: 'ready',
           consents: [
-            { purpose: 'location_pin', state: 'granted', at: null, document: null } as never,
+            {
+              purpose: 'location_pin',
+              state: 'granted',
+              version: 'location_pin@v1',
+              currentVersion: 'location_pin@v1',
+              upToDate: true,
+              at: '2026-12-01T10:00:00+02:00',
+            } as never,
           ],
         }}
         busy={null}
