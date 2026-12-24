@@ -35,8 +35,9 @@
 			request>remote_ip ip_mask 16 32
 			request>client_ip ip_mask 16 32
 			# Caddy's `query { delete * }` deletes only a parameter named "*", so the whole query goes:
-			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2).
-			request>uri regexp \?.*$ ?redacted
+			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2). A photo's object name, which
+			# holds its owner's id, goes too (review-log X1-15).
+			request>uri regexp (/avatars/)[^?]*|(\?).*$ ${1}${2}redacted
 			request>headers>Authorization delete
 			request>headers>Apikey delete
 			request>headers>Cookie delete
@@ -81,8 +82,9 @@
 			request>remote_ip ip_mask 16 32
 			request>client_ip ip_mask 16 32
 			# Caddy's `query { delete * }` deletes only a parameter named "*", so the whole query goes:
-			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2).
-			request>uri regexp \?.*$ ?redacted
+			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2). A photo's object name, which
+			# holds its owner's id, goes too (review-log X1-15).
+			request>uri regexp (/avatars/)[^?]*|(\?).*$ ${1}${2}redacted
 			request>headers>Authorization delete
 			request>headers>Apikey delete
 			request>headers>Cookie delete
