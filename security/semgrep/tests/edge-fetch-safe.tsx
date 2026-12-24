@@ -30,7 +30,7 @@ function aliased() {
 }
 
 // Second review: fetch taken as a value is a raw fetch too.
-function passedOn(options: { fetch?: typeof globalThis.fetch }) {
+function passedOn(options: { fetch?: typeof fetch }) {
   // ruleid: edge-fetch-safe
   const fetcher = options.fetch ?? fetch;
   // ruleid: edge-fetch-safe
@@ -52,7 +52,30 @@ function defaultedGlobal(send = globalThis.fetch) {
   return send(url);
 }
 
-async function safe(options: { fetch?: typeof globalThis.fetch }) {
+// Targeted check: globalThis.fetch, self.fetch and window.fetch are the same function in any position.
+function handedOn(o: { fetch?: typeof fetch }, c: boolean) {
+  // ruleid: edge-fetch-safe
+  const held = { fetch: globalThis.fetch, ...o };
+  // ruleid: edge-fetch-safe
+  const picked = c ? o.fetch : globalThis.fetch;
+  // ruleid: edge-fetch-safe
+  const bound = globalThis.fetch.bind(globalThis);
+  // ruleid: edge-fetch-safe
+  const arrow = (send = globalThis.fetch) => send(url);
+  // ruleid: edge-fetch-safe
+  const own = o.fetch ?? self.fetch;
+  // ruleid: edge-fetch-safe
+  deps.use(window.fetch, url);
+  // ruleid: edge-fetch-safe
+  return [held, picked, bound, arrow, own, globalThis['fetch']];
+}
+
+// ruleid: edge-fetch-safe
+function destructured({ fetch: send = fetch }) {
+  return send(url);
+}
+
+async function safe(options: { fetch?: typeof fetch }) {
   // ok: edge-fetch-safe
   await safeFetch(url, { fetch: options.fetch });
   // ok: edge-fetch-safe
