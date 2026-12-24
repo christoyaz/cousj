@@ -1,8 +1,8 @@
 # android-e2e (design 09 §5.6; B21): the Maestro flows of e2e/maestro on an Android emulator in Actions. The design
 # targets staging; this first version needs no secret, so the whole local stack (the Supabase CLI, Keycloak, the demo
 # data, all fictitious) runs on the same runner and the emulator reaches it through `adb reverse`. The app is a
-# development build (debug), loading its code from Metro. The local stack has no tile server, so the run sets the map
-# to OpenFreeMap (the admin's fallback) after each reset; no routing graph is started. Started by hand or called; no schedule until a run has passed, since a red scheduled
+# development build (debug), loading its code from Metro. The local stack has no tile server, so the run serves a
+# tiny map of its own (tools/ci/test-map.ts) and points the local database at it after each reset; no routing graph. Started by hand or called; no schedule until a run has passed, since a red scheduled
 # run on main stops the line.
 name: android-e2e
 
@@ -142,14 +142,17 @@ jobs:
             http://127.0.0.1:8081/ | jq -r '.launchAsset.url')" || bundle=''
           [[ -n "$bundle" ]] && curl -sf --max-time 900 "$bundle" -o /dev/null ||
             echo 'the bundle could not be warmed: the first flow builds it'
-          for port in 8081 54321 8080; do adb reverse "tcp:$port" "tcp:$port"; done
+          # The stack has no tile server: a tiny map of our own (tools/ci/test-map.ts).
+          nohup node tools/ci/test-map.ts > "$RUNNER_TEMP/test-map.log" 2>&1 &
+          timeout 30 bash -c 'until curl -sf http://127.0.0.1:8091/sprite.json > /dev/null; do sleep 1; done'
+          for port in 8081 54321 8080 8091; do adb reverse "tcp:$port" "tcp:$port"; done
           adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Run the flows
         env:
           # The one password of every fictitious persona of the local realm (infra/keycloak/personas.example.md).
           MAESTRO_PERSONA_PASSWORD: cousj-demo
-        run: node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map openfreemap --out out
+        run: node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map test --out out
 
       # Every command here has a limit: `adb logcat` waits for ever when no emulator was made.
       - name: Keep the logs

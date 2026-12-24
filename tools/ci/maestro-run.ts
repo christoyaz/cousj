@@ -6,7 +6,7 @@
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
-// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map openfreemap] [--out <folder>]
+// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -22,6 +22,7 @@ import { parse, parseAllDocuments } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import { CRASHED } from './maestro-crash.ts';
+import { TEST_MAP_URL } from './test-map.ts';
 
 const MAX_QUARANTINED = 2;
 /** The flows the run of 24 Dec never reached: each part starts with one of them. */
@@ -55,7 +56,7 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
 }
 
-/** The fallback an admin can choose (map-config.ts), in the local stack's database; a reset puts "self" back. */
+/** The local stack's database pointed at the test map (test-map.ts); a reset empties the URLs again. */
 export const MAP_SETTING_ARGS = [
   'exec',
   'supabase_db_cousj',
@@ -67,8 +68,22 @@ export const MAP_SETTING_ARGS = [
   '-v',
   'ON_ERROR_STOP=1',
   '-c',
-  `update public.app_settings set value = '"openfreemap"' where key = 'map.tiles_source'`,
+  Object.entries({
+    'map.tiles_source': 'self',
+    'map.tiles_url': `pmtiles://${TEST_MAP_URL}/test.pmtiles`,
+    'map.glyphs_url': `${TEST_MAP_URL}/fonts`,
+    'map.sprite_url': `${TEST_MAP_URL}/sprite`,
+  })
+    .map(
+      ([key, value]) => `update public.app_settings set value = '"${value}"' where key = '${key}'`,
+    )
+    .join('; '),
 ];
+
+/** A flow tagged nomap runs as it is, so "Map unavailable" stays covered. */
+export function wantsMap(flow: Flow, map: Options['map']): boolean {
+  return map !== undefined && !flow.tags.includes('nomap');
+}
 
 /** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
 export function recordScript(folder: string): string {
@@ -92,8 +107,8 @@ export interface Options {
   reset: boolean;
   minutes: number;
   part?: Part;
-  /** The map source to set after each reset: a run with no tile server draws no map otherwise. */
-  map?: 'openfreemap';
+  /** The map to set after each reset: a run with no tile server draws no map otherwise. */
+  map?: 'test';
 }
 
 /** One of the runs that share a suite side by side: every flow is in exactly one. */
@@ -149,7 +164,7 @@ export function parseArgs(argv: string[]): Options {
     else if (name === '--out' && value !== '') options.out = value;
     else if (name === '--minutes' && /^[1-9][0-9]{0,2}$/.test(value))
       options.minutes = Number(value);
-    else if (name === '--map' && value === 'openfreemap') options.map = value;
+    else if (name === '--map' && value === 'test') options.map = value;
     else if (name === '--part' && /^[1-9]\/[1-9]$/.test(value)) {
       const [number, of] = value.split('/').map(Number) as [number, number];
       if (number > of) fail(`no such part: ${value}`);
@@ -311,7 +326,7 @@ async function main(): Promise<void> {
       return false;
     }
     if (
-      options.map !== undefined &&
+      wantsMap(flows.find((f) => f.file === file) ?? { file, tags: [] }, options.map) &&
       spawnSync('docker', MAP_SETTING_ARGS, { stdio: 'inherit', timeout: 60_000 }).status !== 0
     ) {
       console.error(`maestro-run: the map setting before ${name} failed`);

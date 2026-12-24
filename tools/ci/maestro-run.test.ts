@@ -13,6 +13,7 @@ import {
   parseQuarantine,
   partFlows,
   MAP_SETTING_ARGS,
+  wantsMap,
   readFlows,
   recordScript,
   runSuite,
@@ -335,14 +336,15 @@ describe('the two parts of a run, side by side (B21)', () => {
 });
 
 describe('the map of a run with no tile server', () => {
-  it('is named on the command line, and only OpenFreeMap is taken', () => {
-    expect(parseArgs(['--suite', 'core', '--map', 'openfreemap']).map).toBe('openfreemap');
+  it('is named on the command line, and only the test map is taken', () => {
+    expect(parseArgs(['--suite', 'core', '--map', 'test']).map).toBe('test');
     expect(parseArgs(['--suite', 'core']).map).toBeUndefined();
-    expect(() => parseArgs(['--suite', 'core', '--map', 'self'])).toThrow(/maestro-run/);
+    for (const other of ['self', 'openfreemap'])
+      expect(() => parseArgs(['--suite', 'core', '--map', other])).toThrow(/maestro-run/);
   });
 
-  it('is set in the local database only, in the setting the app reads', () => {
-    expect(MAP_SETTING_ARGS).toEqual([
+  it('points the local database, and only it, at the test map on this machine', () => {
+    expect(MAP_SETTING_ARGS.slice(0, -1)).toEqual([
       'exec',
       'supabase_db_cousj',
       'psql',
@@ -353,7 +355,20 @@ describe('the map of a run with no tile server', () => {
       '-v',
       'ON_ERROR_STOP=1',
       '-c',
-      `update public.app_settings set value = '"openfreemap"' where key = 'map.tiles_source'`,
     ]);
+    const sql = MAP_SETTING_ARGS.at(-1) ?? '';
+    for (const [key, value] of [
+      ['map.tiles_url', 'pmtiles://http://127.0.0.1:8091/test.pmtiles'],
+      ['map.glyphs_url', 'http://127.0.0.1:8091/fonts'],
+      ['map.sprite_url', 'http://127.0.0.1:8091/sprite'],
+    ])
+      expect(sql).toContain(`set value = '"${String(value)}"' where key = '${String(key)}'`);
+    expect(sql).toContain(`set value = '"self"' where key = 'map.tiles_source'`);
+  });
+
+  it('leaves a flow tagged nomap with no map, so "Map unavailable" stays covered', () => {
+    expect(wantsMap({ file: 'a.yaml', tags: ['core'] }, 'test')).toBe(true);
+    expect(wantsMap({ file: 'b.yaml', tags: ['core', 'nomap'] }, 'test')).toBe(false);
+    expect(wantsMap({ file: 'a.yaml', tags: ['core'] }, undefined)).toBe(false);
   });
 });
