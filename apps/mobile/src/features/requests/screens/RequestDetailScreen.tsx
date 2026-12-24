@@ -25,6 +25,7 @@ import {
   Avatar,
   ConfirmSheet,
 } from '../../../ui';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { formatDate, formatTime } from '../../../lib/time';
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE } from '../../../ui/state';
@@ -190,6 +191,18 @@ export function RequestDetailScreen({
       label: t('trip.leavesCampus.a11y', { campus: trip.campus, time }),
     });
   }
+
+  // TalkBack reads the live regions below; iOS has none, so what appears is announced (05 §14 4.1.3).
+  const words = (error: AppError | undefined, ref: string) => {
+    if (error === undefined) return null;
+    const { key, params } = errorText(error, ref);
+    return t(key, params);
+  };
+  useAnnounce(stale ? t('request.detail.stale') : null);
+  useAnnounce(words(pending?.status === 'error' ? pending.error : undefined, QUOTE_REF), {
+    interrupt: true,
+  });
+  useAnnounce(words(acceptError, ACCEPT_REF), { interrupt: true });
 
   const accept = () => {
     if (lateMinutes === undefined) onAccept(false);

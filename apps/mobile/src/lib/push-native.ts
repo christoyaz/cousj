@@ -4,7 +4,7 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { getBuildInfo } from './buildInfo';
 import {
   createPushRegistrar,
@@ -96,6 +96,27 @@ export function expoPushPort(): PushPort {
   };
 }
 
+/**
+ * What a push does while the app runs (05 §11 Handler). With no handler expo-notifications drops one that comes
+ * while the app is open; with this one it is only listed then, with no banner and no sound.
+ */
+function handlePushes(): void {
+  Notifications.setNotificationHandler({
+    handleNotification: () => {
+      const away = AppState.currentState !== 'active';
+      return Promise.resolve({
+        shouldShowBanner: away,
+        shouldShowList: true,
+        shouldPlaySound: away,
+        shouldSetBadge: true,
+      });
+    },
+  });
+}
+
+/** 05 §12.3: a tap that waited for the sign-in longer than this is dropped. */
+const TAP_EXPIRY_MS = 10 * 60_000;
+
 /** A response that is a tap on the push itself (not an action button or a dismissal), as a PushTap. */
 function tapOf(response: unknown): PushTap | null {
   if (typeof response !== 'object' || response === null) return null;
@@ -113,18 +134,37 @@ function tapOf(response: unknown): PushTap | null {
  * The taps on delivered pushes (05 §11 Tap; B25): the push's data is read by the shell, never logged. One
  * delivery is handed over once for the port's life (the app's run): the library keeps its last response, warm
  * taps included, so a tap the listener opened would otherwise come back as the "launch" tap of a later sign-in
- * (lane review, 15 Dec 2026). Each tap handed over is also cleared from the library.
+ * (lane review, 15 Dec 2026). Each tap handed over is also cleared from the library. A tap older than 10 minutes
+ * is not handed over (05 §12.3), counted from when this run first got it, so the port listens from the start,
+ * signed out too; the push's own delivery time says nothing about when it was tapped.
  */
 export function expoTapPort(): PushTapPort {
   const handed = new Set<string>();
+  const firstGot = new Map<string, number>();
+  const got = (tap: PushTap): number => {
+    const at = firstGot.get(tap.key) ?? Date.now();
+    firstGot.set(tap.key, at);
+    return at;
+  };
+  const note = (response: unknown) => {
+    const tap = tapOf(response);
+    if (tap !== null) got(tap);
+  };
+  try {
+    Notifications.addNotificationResponseReceivedListener(note);
+    note(Notifications.getLastNotificationResponse());
+  } catch {
+    // No library to listen to: takeLaunchTap answers null.
+  }
   const hand = (tap: PushTap | null): PushTap | null => {
     if (tap === null) return null;
+    const at = got(tap);
     try {
       Notifications.clearLastNotificationResponse();
     } catch {
       // The library's own store; nothing else to do.
     }
-    if (handed.has(tap.key)) return null;
+    if (handed.has(tap.key) || Date.now() - at > TAP_EXPIRY_MS) return null;
     handed.add(tap.key);
     return tap;
   };
@@ -153,7 +193,10 @@ export function expoTapPort(): PushTapPort {
 let sharedTaps: PushTapPort | null = null;
 /** The app's tap port, made on first use. */
 export function appPushTaps(): PushTapPort {
-  sharedTaps ??= expoTapPort();
+  if (sharedTaps === null) {
+    handlePushes();
+    sharedTaps = expoTapPort();
+  }
   return sharedTaps;
 }
 
