@@ -215,7 +215,10 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
   // a driver reported by a passenger (« A passenger says you didn't come »); a mark under review that the viewer
   // gave, or any other seat, gets the neutral title, and a passenger dropped off the usual one without a time.
   // An interrupted trip (cancelled) never arrived: its marked seats read as mid-trip ones.
-  const underWay = wrapUp.tripStatus === 'in_progress' || wrapUp.tripStatus === 'cancelled';
+  // The viewer's side of a mark reads the same on an interrupted trip; the neutral « still under way » title and the
+  // driver's outcome-only list are for a running trip only: an interrupted one also answers the seats that completed.
+  const running = wrapUp.tripStatus === 'in_progress';
+  const underWay = running || wrapUp.tripStatus === 'cancelled';
   const outcome = (seat: WrapUpBooking) =>
     seat.status === 'no_show' || seat.status === 'driver_no_show' || seat.status === 'disputed';
   const marked = seats.filter(outcome);
@@ -224,7 +227,7 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
       ? { key: TITLE_ABSENT, params: {} }
       : underWay && viewer === 'driver' && marked.some((seat) => seat.noShow?.by === 'driver')
         ? { key: TITLE_DRIVER_MARK, params: {} }
-        : underWay && marked.length > 0
+        : running && marked.length > 0
           ? { key: TITLE_UNDER_WAY, params: {} }
           : // interrupted after a seat completed (TR-7): no arrival at the campus to claim
             wrapUp.tripStatus === 'cancelled'
@@ -239,7 +242,7 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
   return {
     title,
     // the driver's sheet mid-trip lists the seats that have an outcome, not the riders still ahead
-    seats: (underWay && viewer === 'driver' ? seats.filter(outcome) : seats).map((seat) => ({
+    seats: (running && viewer === 'driver' ? seats.filter(outcome) : seats).map((seat) => ({
       bookingId: seat.bookingId,
       rider:
         viewer === 'driver' && seat.rider !== null

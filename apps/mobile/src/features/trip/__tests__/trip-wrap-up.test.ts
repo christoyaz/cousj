@@ -74,6 +74,51 @@ describe('wrapUpView title of an interrupted trip (TR-7)', () => {
   });
 });
 
+describe('wrapUpView of an interrupted trip on which a seat completed and another is marked (TR-7, B38)', () => {
+  const view = (viewer: 'driver' | 'passenger', bookings: WrapUpBooking[]) =>
+    wrapUpView(wrapUp(bookings, { tripStatus: 'cancelled', arrivedAt: null }), {
+      viewer,
+      campus: 'CST',
+      direction: 'to_campus',
+      now: NOW,
+    });
+  const marked = seat({
+    bookingId: 'b2',
+    status: 'no_show',
+    arrival: null,
+    noShow: {
+      by: 'passenger',
+      at: '2026-12-18T07:30:00+02:00',
+      contestUntil: '2026-12-19T07:30:00+02:00',
+      status: 'pending',
+    },
+  });
+
+  it("keeps the driver's completed seat in the list and says nothing is empty", () => {
+    const v = view('driver', [seat()]);
+    expect(v.seats.map((s) => [s.bookingId, s.line.key])).toEqual([
+      [seat().bookingId, 'wrapup.seat.dropped'],
+    ]);
+  });
+
+  it('keeps both rows and the finished title when a completed seat and a marked seat are answered together', () => {
+    const v = view('driver', [seat(), marked]);
+    expect(v.seats).toHaveLength(2);
+    expect(v.title).toEqual({ key: 'wrapup.title.from.noTime', params: {} });
+  });
+
+  it('still reads « still under way » for the same two seats while the trip runs', () => {
+    const v = wrapUpView(wrapUp([seat(), marked], { tripStatus: 'in_progress', arrivedAt: null }), {
+      viewer: 'driver',
+      campus: 'CST',
+      direction: 'to_campus',
+      now: NOW,
+    });
+    expect(v.seats).toHaveLength(1);
+    expect(v.title).toEqual({ key: 'wrapup.title.underWay', params: {} });
+  });
+});
+
 describe('wrapUpView seat lines', () => {
   it('a dropped-off seat that was not measured says only that', () => {
     expect(lineOf(wrapUp([seat()]), 'driver')).toEqual({ key: 'wrapup.seat.dropped', tone: 'ok' });
