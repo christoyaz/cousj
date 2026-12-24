@@ -6,7 +6,7 @@ B101, part 1: the load test's runner, its target guard and the public-config smo
 
 ### Added
 
-- B101: `node tools/load/run.ts` runs the k6 morning-peak script in its pinned container (ADR 0025) against the local stack, or against our own staging host with `--staging`. It refuses every other target, in the runner and again in the script; the default is a 20-second smoke, the design load needs `--full`. Part 1 calls the public config RPC; the signed-in steps and the Realtime connections come next.
+- B101: `node tools/load/run.ts` runs the k6 morning-peak script in its pinned container (ADR 0025) against the local stack, or against our own staging host with `--staging`. It refuses every other target, in the runner and again in the script; the default is a 20-second smoke, the design load needs `--full`. Part 1 calls the public config RPC; the signed-in steps and the Realtime connections come next. The `staging` profile is the one small run Christo allowed on staging (20 virtual users, 5 minutes, one request a second each, k6 aborts above 1 % errors); the runner refuses the backup window and the nightly, and `docker stop cousj-load-k6` stops it.
 
 ## AI-USAGE
 

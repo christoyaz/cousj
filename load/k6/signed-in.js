@@ -5,6 +5,12 @@
 // signs them in), the runner refuses every other target and this script refuses it again by itself.
 // Reads only; the writes (request, accept, chat) are not in this scenario (see docs/runbooks/load-test.md).
 //   PROFILE=smoke  5 requests a second for 20 s.   PROFILE=peak  the ramp and burst of morning-peak.js.
+//   PROFILE=staging  Christo's one small run on our staging host (23 Dec 2026): 20 virtual users for 5 minutes, each
+//                    one is its own member (20 different fictitious members, never a staff one), and makes ONE read
+//                    every 4 seconds in turn: search, My trips, trip detail (of the first trip in that My trips answer, when the member has one).
+//                    About 5 requests a second in all and 25 searches a member in the run, far inside the 60 in 10
+//                    minutes of 08 §14.2. Reads only: no request, seat, message or position. k6 aborts at once above
+//                    1 % failed requests or failed checks; a request without an answer fails after 5 s.
 // Each request picks one call by weight: search 50 %, home 20 %, account state 15 %, conversations 15 %. A search
 // is the first thing a signed-in member does (one of the 10 to-campus corridors of the demo data) and the member
 // is the token the request number lands on, so the 60 searches in 10 minutes each member may make (08 §14.2) are
@@ -13,28 +19,36 @@
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { SharedArray } from 'k6/data';
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
 
-// Local stack only: no staging host here, unlike morning-peak.js (a test compares the pattern).
+// The local stack; our staging host's API only for PROFILE=staging (a test compares the pattern).
 const ALLOWED_TARGET = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/;
+const STAGING_ORIGIN = 'https://api.cousj-staging.duckdns.org';
+const STAGING_VUS = 20;
 const BASE_URL = __ENV.BASE_URL || '';
 const PROFILE = __ENV.PROFILE || 'smoke';
 const KEY = __ENV.COUSJ_LOAD_APIKEY || '';
 const DAY = __ENV.SEARCH_DATE || '';
 
-if (!ALLOWED_TARGET.test(BASE_URL)) {
+if (!ALLOWED_TARGET.test(BASE_URL) && !(PROFILE === 'staging' && BASE_URL === STAGING_ORIGIN)) {
   throw new Error(
-    'refused: BASE_URL is not the local stack (the signed-in scenario never runs elsewhere)',
+    'refused: BASE_URL is not the local stack (the signed-in scenario runs on our staging host only with PROFILE=staging)',
   );
 }
-if (PROFILE !== 'smoke' && PROFILE !== 'peak') throw new Error('refused: PROFILE is smoke or peak');
+if (PROFILE !== 'smoke' && PROFILE !== 'peak' && PROFILE !== 'staging') {
+  throw new Error('refused: PROFILE is smoke, peak or staging');
+}
 if (KEY === '') throw new Error('refused: COUSJ_LOAD_APIKEY is not set');
 if (!/^\d{4}-\d{2}-\d{2}$/.test(DAY)) throw new Error('refused: SEARCH_DATE is not a day');
 
 // The runner mounts the token file here, read-only.
 const members = new SharedArray('members', () => JSON.parse(open('/tokens/tokens.json')));
 if (members.length < 1) throw new Error('refused: the token file holds no member');
+// The staging run is 20 virtual users and each is a different member: fewer tokens would put two on one member.
+if (PROFILE === 'staging' && members.length < STAGING_VUS) {
+  throw new Error('refused: the staging run needs 20 different members in the token file');
+}
 
 // One search per to-campus corridor of the demo data: campus code, the pin of the demo trip and its arrival time.
 const CASES = [
@@ -50,6 +64,7 @@ const CASES = [
   { code: 'CZB-TAA', lat: 33.819, lng: 35.855, time: '07:55' },
 ];
 
+const STAGING = { executor: 'constant-vus', vus: STAGING_VUS, duration: '5m', gracefulStop: '5s' };
 const SMOKE = {
   executor: 'constant-arrival-rate',
   rate: 5,
@@ -80,12 +95,20 @@ const searchRows = new Trend('search_rows');
 // The other calls' time, kept apart from the searches and from the rate-limited answers (which are quick).
 const rpcMs = new Trend('rpc_ms', true);
 
+const SCENARIO = PROFILE === 'peak' ? PEAK : PROFILE === 'staging' ? STAGING : SMOKE;
+// Christo's stop rule for staging: more than 1 % failed requests, or failed checks (a wrong answer that is not a 4xx or
+// 5xx), ends the run at once. Elsewhere the thresholds only judge the run at its end.
+const ABORT = { abortOnFail: true, delayAbortEval: '10s' };
+const FAILED = PROFILE === 'staging' ? [{ threshold: 'rate<0.01', ...ABORT }] : ['rate<0.005'];
+const CHECKS =
+  PROFILE === 'staging' ? [{ threshold: 'rate>0.99', ...ABORT }, 'rate>0.995'] : ['rate>0.995'];
+
 export const options = {
-  scenarios: { signed_in: PROFILE === 'peak' ? PEAK : SMOKE },
+  scenarios: { signed_in: SCENARIO },
   // 01 §15.1: search p95 < 300 ms, other RPCs p95 < 500 ms, errors < 0.5 %; a rate-limited answer is not an error.
   thresholds: {
-    http_req_failed: ['rate<0.005'],
-    checks: ['rate>0.995'],
+    http_req_failed: FAILED,
+    checks: CHECKS,
     search_ms: ['p(95)<300'],
     rpc_ms: ['p(95)<500'],
   },
@@ -115,10 +138,69 @@ function rpc(name, body, token, kind) {
     redirects: 0,
     // 429 is the server's own rate limit, handled below; every other 4xx or 5xx is a failed request.
     responseCallback: http.expectedStatuses(200, 429),
+    timeout: PROFILE === 'staging' ? '5s' : '60s',
   });
 }
 
+// The staging run's trip detail follows the first trip of this member's own My trips answer (get_trip is the trip page of
+// a member linked to the trip, so a trip a search found would answer not_found); k6 gives each VU its own copy.
+let lastTrip = null;
+
+// One read, then a pause of 4 s: the staging profile's turn (search, My trips, trip detail), reads only.
+function stagingTurn(data) {
+  const member = members[(exec.vu.idInTest - 1) % members.length];
+  const step = exec.vu.iterationInScenario % 3;
+  let name = 'search_trips';
+  let response;
+  if (step === 0) {
+    const c =
+      CASES[(exec.vu.idInTest + Math.floor(exec.vu.iterationInScenario / 3)) % CASES.length];
+    response = rpc(
+      name,
+      {
+        p_direction: 'to_campus',
+        p_campus_id: data.ids[c.code],
+        p_pin_lat: c.lat,
+        p_pin_lng: c.lng,
+        p_local_date: DAY,
+        p_local_time: c.time,
+      },
+      member.token,
+      'search',
+    );
+    if (response.status === 200) {
+      searchMs.add(response.timings.duration);
+      const rows = response.json();
+      searchRows.add(rows.length);
+    }
+  } else if (step === 2 && lastTrip !== null) {
+    name = 'get_trip';
+    response = rpc(name, { p_trip_id: lastTrip }, member.token, 'rpc');
+  } else {
+    name = 'list_my_trips';
+    const from = new Date(new Date(`${DAY}T00:00:00Z`).getTime() - 24 * 3600 * 1000);
+    const to = new Date(from.getTime() + 9 * 24 * 3600 * 1000);
+    response = rpc(
+      name,
+      { p_from: from.toISOString(), p_to: to.toISOString(), p_role: 'all' },
+      member.token,
+      'rpc',
+    );
+    if (response.status === 200) {
+      const rows = response.json();
+      lastTrip = rows.length > 0 ? rows[0].trip_id : null;
+    }
+  }
+  if (response.status === 429) rateLimited.add(1);
+  else {
+    if (name !== 'search_trips' && response.status === 200) rpcMs.add(response.timings.duration);
+    check(response, { [`${name} answers 200`]: (r) => r.status === 200 });
+  }
+  sleep(4);
+}
+
 export default function (data) {
+  if (PROFILE === 'staging') return stagingTurn(data);
   const n = exec.scenario.iterationInTest;
   const member = members[n % members.length];
   const pick = (n * 7 + 3) % 20;

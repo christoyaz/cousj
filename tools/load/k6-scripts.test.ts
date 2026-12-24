@@ -9,6 +9,7 @@ type Listener = (event: Record<string, unknown>) => void;
 const k6 = vi.hoisted(() => {
   const state = {
     calls: [] as { method: string; url: string; params: Record<string, unknown> }[],
+    sleeps: [] as number[],
     answers: [] as { status: number; timings: { duration: number }; json: () => unknown }[],
     metrics: new Map<string, unknown[]>(),
     sockets: [] as {
@@ -17,7 +18,10 @@ const k6 = vi.hoisted(() => {
       closed: boolean;
       listeners: Record<string, Listener[]>;
     }[],
-    exec: { scenario: { iterationInTest: 0, startTime: 0 }, vu: { idInTest: 1 } },
+    exec: {
+      scenario: { iterationInTest: 0, startTime: 0 },
+      vu: { idInTest: 1, iterationInScenario: 0 },
+    },
   };
   const metric = class {
     private readonly name: string;
@@ -49,7 +53,12 @@ vi.mock('k6/http', () => {
     };
   return { default: { get: record('get'), post: record('post'), expectedStatuses: () => null } };
 });
-vi.mock('k6', () => ({ check: vi.fn(), sleep: vi.fn() }));
+vi.mock('k6', () => ({
+  check: vi.fn(),
+  sleep: (seconds: number) => {
+    k6.state.sleeps.push(seconds);
+  },
+}));
 vi.mock('k6/metrics', () => ({
   Counter: class extends k6.metric {},
   Trend: class extends k6.metric {},
@@ -99,12 +108,14 @@ const LIVE = JSON.stringify({
   ],
 });
 const LOCAL = 'http://127.0.0.1:54321';
+const STAGING_API = 'https://api.cousj-staging.duckdns.org';
+let tokenFile = TOKENS;
 
 async function load(script: string, env: Record<string, string>): Promise<Record<string, unknown>> {
   vi.resetModules();
   vi.stubGlobal('__ENV', { COUSJ_LOAD_APIKEY: 'public', SEARCH_DATE: '2026-12-25', ...env });
   vi.stubGlobal('__VU', 1);
-  vi.stubGlobal('open', (path: string) => (path.endsWith('live.json') ? LIVE : TOKENS));
+  vi.stubGlobal('open', (path: string) => (path.endsWith('live.json') ? LIVE : tokenFile));
   return (await import(`../../load/k6/${script}.js`)) as Record<string, unknown>;
 }
 const recorded = (name: string): unknown[] => k6.state.metrics.get(name) ?? [];
@@ -112,12 +123,15 @@ const recorded = (name: string): unknown[] => k6.state.metrics.get(name) ?? [];
 beforeEach(() => {
   vi.useFakeTimers();
   k6.state.calls.length = 0;
+  k6.state.sleeps.length = 0;
   k6.state.answers.length = 0;
   k6.state.metrics.clear();
   k6.state.sockets.length = 0;
   k6.state.exec.scenario.iterationInTest = 0;
   k6.state.exec.vu.idInTest = 1;
+  k6.state.exec.vu.iterationInScenario = 0;
   k6.state.exec.scenario.startTime = Date.now();
+  tokenFile = TOKENS;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -344,5 +358,110 @@ describe('live.js', () => {
       }),
     });
     expect(recorded('join_failed')).toEqual([1, 1]);
+  });
+});
+
+describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5 minutes, reads only)', () => {
+  const twenty = JSON.stringify(
+    Array.from({ length: 20 }, (_, i) => ({
+      user: `m${String(i)}`,
+      token: jwt(`sub-${String(i)}`),
+    })),
+  );
+  const env = { BASE_URL: STAGING_API, PROFILE: 'staging' };
+  const answer = (json: unknown, status = 200): (typeof k6.state.answers)[number] => ({
+    status,
+    timings: { duration: 7 },
+    json: () => json,
+  });
+
+  it('reaches our staging API only with the staging profile, and refuses every look-alike', async () => {
+    tokenFile = twenty;
+    await expect(load('signed-in', { BASE_URL: STAGING_API })).rejects.toThrow(/refused/);
+    for (const target of [
+      `${STAGING_API}.evil.test`,
+      `${STAGING_API}/`,
+      'http://api.cousj-staging.duckdns.org',
+      'https://cousj-staging.duckdns.org',
+      'https://example.com',
+    ]) {
+      await expect(load('signed-in', { ...env, BASE_URL: target })).rejects.toThrow(/refused/);
+    }
+    await expect(load('signed-in', env)).resolves.toBeDefined();
+  });
+
+  it('needs 20 different members, and is 20 users for 5 minutes with both aborts and a 5 s timeout', async () => {
+    await expect(load('signed-in', env)).rejects.toThrow(/20 different members/);
+    tokenFile = twenty;
+    const mod = await load('signed-in', env);
+    const options = mod['options'] as {
+      scenarios: { signed_in: Record<string, unknown> };
+      thresholds: Record<string, unknown[]>;
+    };
+    expect(options.scenarios.signed_in).toMatchObject({
+      executor: 'constant-vus',
+      vus: 20,
+      duration: '5m',
+    });
+    expect(options.thresholds['http_req_failed']).toEqual([
+      { threshold: 'rate<0.01', abortOnFail: true, delayAbortEval: '10s' },
+    ]);
+    expect(options.thresholds['checks']).toEqual([
+      { threshold: 'rate>0.99', abortOnFail: true, delayAbortEval: '10s' },
+      'rate>0.995',
+    ]);
+  });
+
+  it('reads only: search, My trips, trip detail in turn, each member on its own token, 25 searches in the run', async () => {
+    tokenFile = twenty;
+    const mod = await load('signed-in', env);
+    const run = mod['default'] as (data: unknown) => void;
+    const data = {
+      ids: {
+        CFDSS: 'c1',
+        CIS: 'c2',
+        CLN: 'c3',
+        CLS: 'c4',
+        CSH: 'c5',
+        CSM: 'c6',
+        CST: 'c7',
+        CZB: 'c8',
+        'CZB-TAA': 'c9',
+      },
+    };
+    const names: string[] = [];
+    const seen = new Set<string>();
+    for (let vu = 1; vu <= 20; vu += 1) {
+      k6.state.exec.vu.idInTest = vu;
+      for (let turn = 0; turn < 75; turn += 1) {
+        k6.state.exec.vu.iterationInScenario = turn;
+        if (turn % 3 === 1) k6.state.answers.push(answer([{ trip_id: `trip-${String(vu)}` }]));
+        run(data);
+      }
+    }
+    for (const call of k6.state.calls) {
+      expect(call.method).toBe('post');
+      expect(call.url.startsWith(`${STAGING_API}/rest/v1/rpc/`)).toBe(true);
+      expect(call.params['redirects']).toBe(0);
+      expect(call.params['timeout']).toBe('5s');
+      names.push(call.url.split('/').pop() ?? '');
+      seen.add(String((call.params['headers'] as Record<string, string>)['authorization']));
+    }
+    expect([...new Set(names)].sort()).toEqual(['get_trip', 'list_my_trips', 'search_trips']);
+    expect(seen.size).toBe(20);
+    // One virtual user is one member: 75 turns of 4 s, a search in every third, far under 60 in 10 minutes.
+    expect(names.filter((n) => n === 'search_trips')).toHaveLength(20 * 25);
+    const detail = k6.state.calls.filter((c) => c.url.endsWith('/get_trip'));
+    expect(detail.length).toBe(20 * 25);
+  });
+
+  it('pauses 4 seconds after every turn, and counts a rate-limited answer apart', async () => {
+    tokenFile = twenty;
+    const mod = await load('signed-in', env);
+    const run = mod['default'] as (data: unknown) => void;
+    k6.state.answers.push(answer([], 429));
+    run({ ids: { CFDSS: 'c1' } });
+    expect(k6.state.sleeps).toEqual([4]);
+    expect(recorded('rate_limited')).toEqual([1]);
   });
 });

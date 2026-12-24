@@ -1,9 +1,15 @@
-// B101 part 2: the token minter signs in fictitious personas of the local stack only (ADR 0025).
+// B101 part 2: the token minter signs in fictitious member personas of the local stack, and for Christo's one small
+// staging run (23 Dec 2026) of our staging API only (ADR 0025).
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { repoRoot } from '../checks/lib/repo.ts';
 import {
   LOCAL_API,
+  STAFF_CODES,
+  STAGING_API,
   cliEnv,
-  loopbackOnly,
+  hopAllowed,
+  redirectFor,
   parseTokenArgs,
   personaNames,
   tokenFileText,
@@ -16,6 +22,7 @@ describe('parseTokenArgs', () => {
       api: LOCAL_API,
       out: '/tmp/t.json',
       count: 12,
+      pauseMs: 0,
     });
   });
   it('refuses a missing output file, a bad count and an unknown flag', () => {
@@ -24,14 +31,18 @@ describe('parseTokenArgs', () => {
     expect(() => parseTokenArgs(['--out', 'x', '--count', '99'])).toThrow(/--count/);
     expect(() => parseTokenArgs(['--out', 'x', '--bogus'])).toThrow(/unknown/);
   });
-  it('refuses every API that is not the local stack, staging included', () => {
+  it('refuses every API that is neither the local stack nor our staging API', () => {
     for (const api of [
-      'https://api.cousj-staging.duckdns.org',
+      'https://api.cousj-staging.duckdns.org.evil.test',
+      'https://cousj-staging.duckdns.org',
+      'http://api.cousj-staging.duckdns.org',
       'http://example.com:54321',
       'http://127.0.0.2:54321',
       'http://localhost',
     ]) {
-      expect(() => parseTokenArgs(['--out', 'x', '--count', '3', '--api', api])).toThrow(/local/);
+      expect(() => parseTokenArgs(['--out', 'x', '--count', '3', '--api', api])).toThrow(
+        /local stack or our staging/,
+      );
     }
   });
 });
@@ -82,14 +93,10 @@ describe('cliEnv', () => {
   });
 });
 
-describe('loopbackOnly (review L3)', () => {
-  it('lets a loopback URL through and refuses any other host, so a persona password goes nowhere else', () => {
-    expect(() => {
-      loopbackOnly('http://127.0.0.1:8080/realms/x');
-    }).not.toThrow();
-    expect(() => {
-      loopbackOnly('http://localhost:54321/auth/v1/token');
-    }).not.toThrow();
+describe('hopAllowed (review L3)', () => {
+  it('on the local stack lets a loopback URL through and refuses any other host', () => {
+    expect(hopAllowed(LOCAL_API, 'http://127.0.0.1:8080/realms/x')).toBe(true);
+    expect(hopAllowed(LOCAL_API, 'http://localhost:54321/auth/v1/token')).toBe(true);
     for (const url of [
       'https://idp.example.com/login',
       'http://127.0.0.1.evil.example/login',
@@ -98,9 +105,60 @@ describe('loopbackOnly (review L3)', () => {
       'not a url',
       '',
     ]) {
-      expect(() => {
-        loopbackOnly(url);
-      }).toThrow(/local/);
+      expect(hopAllowed(LOCAL_API, url), url).toBe(false);
+    }
+  });
+  it('on staging lets only our API and identity provider through, over https and the default port', () => {
+    expect(
+      hopAllowed(STAGING_API, 'https://api.cousj-staging.duckdns.org/auth/v1/authorize?a=1'),
+    ).toBe(true);
+    expect(hopAllowed(STAGING_API, 'https://idp.cousj-staging.duckdns.org/realms/usj-dev/x')).toBe(
+      true,
+    );
+    for (const url of [
+      'http://api.cousj-staging.duckdns.org/auth/v1',
+      'https://api.cousj-staging.duckdns.org:8443/x',
+      'https://cousj-staging.duckdns.org/x',
+      'https://console.cousj-staging.duckdns.org/x',
+      'https://api.cousj-staging.duckdns.org.evil.test/x',
+      'https://evil.test/api.cousj-staging.duckdns.org',
+      'https://user@evil.test/',
+      'http://127.0.0.1:54321/auth/v1',
+      'login.microsoftonline.com',
+      '',
+    ]) {
+      expect(hopAllowed(STAGING_API, url), url).toBe(false);
+    }
+  });
+});
+
+describe('the staging sign-in (Christo, 23 Dec 2026)', () => {
+  const staging = ['--api', STAGING_API, '--out', '/tmp/t.json'];
+  it('takes at most 20 members, one every 3 seconds at least, with the staging app redirect', () => {
+    expect(parseTokenArgs([...staging, '--count', '20'])).toEqual({
+      api: STAGING_API,
+      out: '/tmp/t.json',
+      count: 20,
+      pauseMs: 3000,
+    });
+    expect(parseTokenArgs([...staging, '--count', '5', '--pause-ms', '5000']).pauseMs).toBe(5000);
+    expect(() => parseTokenArgs([...staging, '--count', '21'])).toThrow(/--count/);
+    expect(() => parseTokenArgs([...staging, '--count', '5', '--pause-ms', '500'])).toThrow(
+      /--pause-ms/,
+    );
+    expect(redirectFor(STAGING_API)).toBe('cousj-staging://auth/callback');
+    expect(redirectFor(LOCAL_API)).toBe('cousj-dev://auth/callback');
+  });
+  it('never signs a staff, banned or suspended persona in', () => {
+    expect(STAFF_CODES).toEqual(expect.arrayContaining(['ADM', 'MOD', 'U-BAN', 'U-SUS']));
+    const names = personaNames(44);
+    expect(names.length).toBeGreaterThanOrEqual(20);
+    const codes = JSON.parse(
+      readFileSync(`${repoRoot}packages/test-fixtures/personas.json`, 'utf8'),
+    ) as { personas: { username: string; code?: string }[] };
+    for (const p of codes.personas) {
+      if (p.code !== undefined && STAFF_CODES.includes(p.code))
+        expect(names).not.toContain(p.username);
     }
   });
 });

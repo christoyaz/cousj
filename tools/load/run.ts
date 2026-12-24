@@ -6,7 +6,11 @@
 // this part calls the public config RPC; the signed-in morning peak is the next part.
 //   smoke  a few requests a second for 20 s: the default, small enough for the local stack.
 //   peak   design 01 §15.1: about 10 requests a second, a burst of 100; on the local stack only with --full, and
-//          against staging only with --staging --full (and Christo knowing of the run first).
+//          against staging not at all yet (Christo allowed only the staging profile below).
+//   staging  the one small run Christo allowed on our staging host (23 Dec 2026): 20 virtual users for 5 minutes,
+//          aborted by k6 itself above 1 % errors; only with --staging, and never in the host's backup window
+//          (00:00 to 01:20 UTC, the backup) or near its nightly (03:46 UTC), see quietWindow. Stop it at once with
+//          `docker stop cousj-load-k6` (the container's name).
 import { execFileSync } from 'node:child_process';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { assertOutsideRepository } from './paths.ts';
@@ -16,7 +20,10 @@ import { checkTarget } from './target-guard.ts';
 export const K6_IMAGE =
   'grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276';
 
-const PROFILES = ['smoke', 'peak'] as const;
+const PROFILES = ['smoke', 'peak', 'staging'] as const;
+
+/** The container's name, so one command stops the run at once: `docker stop cousj-load-k6`. */
+export const CONTAINER_NAME = 'cousj-load-k6';
 export type Profile = (typeof PROFILES)[number];
 
 const SCENARIOS = ['public', 'signed-in', 'realtime', 'live'] as const;
@@ -30,11 +37,11 @@ const SCRIPT: Record<Scenario, string> = {
 
 /** Driver positions a second: design 01 §15.1 has 400 drivers sending one every 10 s, 40 a second at the peak. */
 export const MAX_RATE = 1000;
-const DEFAULT_RATE: Record<Profile, number> = { smoke: 10, peak: 40 };
+const DEFAULT_RATE: Record<Profile, number> = { smoke: 10, peak: 40, staging: 10 };
 
 /** Design 01 §15.1: about 2,000 Realtime connections at the morning peak; smoke and peak default far lower. */
 export const MAX_CONNECTIONS = 2000;
-const DEFAULT_CONNECTIONS: Record<Profile, number> = { smoke: 50, peak: 500 };
+const DEFAULT_CONNECTIONS: Record<Profile, number> = { smoke: 50, peak: 500, staging: 50 };
 
 export interface Options {
   target: string;
@@ -131,10 +138,47 @@ function outsideRepository(path: string, what: string): string {
   return assertOutsideRepository(path, what);
 }
 
-/** Every refusal, before Docker starts. */
-export function plan(options: Options, env: Record<string, string | undefined>): Plan {
+/**
+ * Why a run against staging may not start at this moment, or null (Christo, 23 Dec 2026: not between 00:15 and
+ * 01:15 UTC (the check starts at 00:00, since a run lasts 5 minutes and a half), the host's backup, and not near the 03:46 UTC nightly; the backup's check starts at 00:00 and ends at 01:20, the nightly's runs from 03:30 to 04:45). It
+ * cannot see a deploy: whoever starts the run reads the deploy workflow first (runbook).
+ */
+export function quietWindow(now: Date): string | null {
+  const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+  if (minutes >= 0 && minutes <= 1 * 60 + 20) {
+    return "it is the staging host's backup window (00:15 to 01:15 UTC; checked from 00:00 to 01:20)";
+  }
+  if (minutes >= 3 * 60 + 30 && minutes <= 4 * 60 + 45) {
+    return "it is close to the staging host's nightly (03:46 UTC)";
+  }
+  return null;
+}
+
+/** Every refusal, before Docker starts. `now` is injected for the tests. */
+export function plan(
+  options: Options,
+  env: Record<string, string | undefined>,
+  now: Date = new Date(),
+): Plan {
   const checked = checkTarget(options.target, { staging: options.staging });
   if (!checked.ok) throw new Error(`target not allowed: ${checked.reason}`);
+  if (
+    options.profile === 'staging' &&
+    (!options.staging || !checked.origin.includes('cousj-staging'))
+  ) {
+    throw new Error(
+      'the staging profile is for our staging host: it needs --staging and its address',
+    );
+  }
+  if (options.staging && options.profile !== 'staging') {
+    throw new Error(
+      'on staging only the staging profile may run (Christo allowed one small run): use --profile staging',
+    );
+  }
+  if (options.staging) {
+    const reason = quietWindow(now);
+    if (reason !== null) throw new Error(`no run against staging now: ${reason}`);
+  }
   if (options.profile === 'peak' && !options.full) {
     throw new Error(
       'the peak profile is the design load (100 requests a second at its burst): it needs --full',
@@ -148,10 +192,12 @@ export function plan(options: Options, env: Record<string, string | undefined>):
   }
   let tokens: string | null = null;
   if (options.scenario !== 'public') {
-    // The signed-in members are the local stack's fictitious personas: no token of theirs goes near staging.
-    if (!/^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/.test(checked.origin)) {
+    // The signed-in members are fictitious personas. Their tokens go to the local stack, or to our staging host for
+    // Christo's one small run only (profile staging, the signed-in reads): never the Realtime or live scenarios there.
+    const local = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/.test(checked.origin);
+    if (!local && !(options.profile === 'staging' && options.scenario === 'signed-in')) {
       throw new Error(
-        'the signed-in and Realtime scenarios run on the local stack only (a staging run waits for Christo)',
+        'the signed-in and Realtime scenarios run on the local stack; on staging only the staging profile runs, and only the signed-in reads',
       );
     }
     if (options.tokens === null) {
@@ -192,7 +238,7 @@ export function plan(options: Options, env: Record<string, string | undefined>):
     profile: options.profile,
     scenario: options.scenario,
     tokens,
-    searchDate: options.scenario === 'signed-in' ? beirutTomorrow(new Date()) : null,
+    searchDate: options.scenario === 'signed-in' ? beirutTomorrow(now) : null,
     connections,
     live,
     rate,
@@ -206,6 +252,8 @@ export function dockerArgs(planned: Plan, root: string, user: string | null = nu
     '--rm',
     // The token file is the caller's own (mode 0600): k6 reads it as the caller, not as its image's user.
     ...(planned.tokens === null || user === null ? [] : ['--user', user]),
+    '--name',
+    CONTAINER_NAME,
     '--network',
     'host',
     '-v',

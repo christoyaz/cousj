@@ -15,9 +15,36 @@ The runner refuses any target but the local stack and our staging host, before D
 
 ## Staging
 
-Never without Christo knowing of the run first. Then: `--target https://api.cousj-staging.duckdns.org --staging`
-(add `--profile peak --full` for the design load), from the PC's own network, never through a tunnel (01 §5.6.3).
-Record the run in `evidence/load/<date>/` (the k6 summary, the host size) and the measured profile in the STI sheet.
+Never without Christo knowing of the run first; the one small run he allowed (23 Dec 2026) is the `staging` profile, and
+he gives the go on the day. It is **20 virtual users for 5 minutes**, and it comes in two forms:
+
+- **Signed-in reads (the one planned):** 20 different fictitious member personas (never a staff, banned or suspended one)
+  are signed in once, 3 seconds apart, before the 5 minutes; then each user makes one read every 4 seconds in turn: search,
+  My trips, trip detail (of the first trip in its own My trips answer). About 5 requests a second in all, 25 searches a member
+  (the limit is 60 in 10 minutes). Reads only: no request, seat, message or position.
+- **Public config only:** `--scenario public` (the default): one call a second for each of the 20 users.
+
+k6 ends either by itself when more than 1 % of the requests (or of the checks) fail, counted over the run so far and not
+before its first 10 s; a request that gets no answer fails after 5 s, so a hung host trips it within about 20 s. The person
+watching the host's memory also stops it. The runner accepts no other profile on staging.
+
+Before it starts: (1) read the deploy workflow, no `deploy-staging` run in progress
+(`gh api repos/christoyaz/cousj/actions/workflows/deploy-staging.yml/runs?status=in_progress`) and none queued soon; the
+runner refuses 00:00 to 01:20 UTC (the host's backup, with room for the run's 5 and a half minutes) and 03:30 to 04:45 UTC
+(the nightly); (2) someone watches the host's free memory and says stop under 1 GB (k6 cannot see it); (3) the staging public
+key (public by design: the staging console's `/config.js` carries it) is in a file outside the repository, mode 0600.
+
+Steps (the key stays in the environment, never on a command line):
+
+1. `export COUSJ_LOAD_APIKEY="$(cat /tmp/lt/staging-key)"`
+2. `node tools/load/tokens.ts --api https://api.cousj-staging.duckdns.org --out /tmp/lt/staging-tokens.json --count 20`
+   (the minter's every hop stays on our staging API and identity provider; the sign-in is the app's own PKCE flow)
+3. Start, in the background: `node tools/load/run.ts --target https://api.cousj-staging.duckdns.org --staging --profile staging --scenario signed-in --tokens /tmp/lt/staging-tokens.json`
+4. Stop at once: `docker stop cousj-load-k6`.
+
+Run it from a machine that is not the host, never through a tunnel (01 §5.6.3). Record the run in `evidence/load/<date>/` (the
+k6 summary, the host size) and the measured profile in the STI sheet. The runner refuses `--profile peak` on staging until
+Christo allows that size and the runner is changed.
 
 ## The signed-in scenarios (local stack only, part 2)
 

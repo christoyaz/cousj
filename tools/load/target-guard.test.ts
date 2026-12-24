@@ -90,7 +90,8 @@ describe('the pattern inside the k6 script', () => {
   it('has the script follow no redirect and fail the run when a request does not answer 200', () => {
     const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
     expect(script).toMatch(/redirects:\s*0/);
-    expect(script).toMatch(/checks:\s*\['rate>0\.995'\]/);
+    expect(script).toMatch(/checks:\s*CHECKS/);
+    expect(script).toMatch(/: \['rate>0\.995'\]/);
   });
 
   it('is the same text as the one the script carries, so the script refuses by itself too', () => {
@@ -139,14 +140,18 @@ describe('the pattern inside the k6 script', () => {
 describe('the signed-in k6 script', () => {
   const script = (): string => readFileSync(`${repoRoot}load/k6/signed-in.js`, 'utf8');
 
-  it('refuses every target but the local stack by itself: no staging host in its pattern', () => {
+  it('refuses every target but the local stack, and our staging API only for the staging profile', () => {
     expect(script()).toContain('^http:\\/\\/(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):\\d{1,5}$');
-    expect(script()).not.toContain('duckdns');
+    // One staging origin, compared whole, and only with PROFILE=staging: no pattern that a look-alike host could match.
+    expect(script()).toContain("const STAGING_ORIGIN = 'https://api.cousj-staging.duckdns.org';");
+    expect(script()).toContain("PROFILE === 'staging' && BASE_URL === STAGING_ORIGIN");
+    expect(script().match(/duckdns/g)).toHaveLength(1);
   });
 
   it('follows no redirect, counts a rate-limited answer apart and fails the run on any other answer', () => {
     expect(script()).toMatch(/redirects:\s*0/);
-    expect(script()).toMatch(/checks:\s*\['rate>0\.995'\]/);
+    expect(script()).toMatch(/checks:\s*CHECKS/);
+    expect(script()).toMatch(/: \['rate>0\.995'\]/);
     expect(script()).toMatch(/rate_limited/);
   });
 
