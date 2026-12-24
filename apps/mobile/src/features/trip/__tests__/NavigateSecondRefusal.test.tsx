@@ -6,8 +6,8 @@
 // the test lets it go, as the real modal does.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { BackHandler, Linking, Platform } from 'react-native';
-import { renderWithI18n, visibleTexts } from '../../../test/render';
+import { Linking, Platform } from 'react-native';
+import { renderWithI18n } from '../../../test/render';
 import { NAV_APP_KEY } from '../nav-preference';
 import { NavigateRoute } from '../screens/NavigateRoute';
 
@@ -80,7 +80,6 @@ const reads = (answer: () => Answer) => (call: Call) =>
   Promise.resolve(call.name === 'get_navigation_stops' ? answer() : raised('unexpected', 500));
 
 const google = () => screen.findByRole('button', { name: 'Google Maps, All 2 stops' });
-const waze = () => screen.findByRole('button', { name: 'Waze, Next stop only' });
 
 let openURL: jest.SpiedFunction<typeof Linking.openURL>;
 
@@ -120,8 +119,7 @@ describe('NavigateRoute: a second app refused while the sheet closes', () => {
     await act(() => {
       refuse(new Error('no app'));
     });
-    // The library reports whatever close it was asked for, now (there was one: choosing hid the sheet).
-    expect(mockLateClose).toBeDefined();
+    // The library reports whatever close it was asked for, now (before the fix choosing hid the sheet, so there was one).
     await act(() => mockLateClose?.());
     expect(mockBack).not.toHaveBeenCalled();
     expect(await screen.findByText(SENTENCE)).toBeOnTheScreen();
