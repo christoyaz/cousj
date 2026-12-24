@@ -3,7 +3,8 @@
 // `networkMode: 'always'`: offline they fail at once instead of waiting, so a decision is never sent later without
 // a new click. Queries keep the default: a read paused offline resumes, and lists are read again on reconnect.
 import { QueryCache, QueryClient } from '@tanstack/react-query';
-import { isRefusal } from './read-failure';
+import { signInHeld } from '../auth/sign-in-hold';
+import { isRefusal, ReadFailure } from './read-failure';
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -11,7 +12,13 @@ export function createQueryClient(): QueryClient {
     // later passing fault: only a read that succeeds brings data back.
     queryCache: new QueryCache({
       onError: (error, query) => {
-        if (isRefusal(error) && query.state.data !== undefined)
+        // The page under a dialog that asks the caller to sign in again keeps its rows: dropping them would take
+        // the dialog with them. Every other refusal drops them.
+        const heldSignIn =
+          signInHeld() &&
+          error instanceof ReadFailure &&
+          (error.code === 'mfa_required' || error.code === 'reauth_required');
+        if (!heldSignIn && isRefusal(error) && query.state.data !== undefined)
           query.setState({ data: undefined, dataUpdatedAt: 0 });
       },
     }),

@@ -17,6 +17,7 @@ import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { DateTime } from '../../components/DateTime';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -111,7 +112,8 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
     // Another moderator acted first: the report is read again so the buttons follow. The server refuses the state for
     // the report or for the message; if the report read now still takes a removal, the message is the one already gone.
     onError: async (error, { messageId }) => {
-      if (failureCode(error) !== 'invalid_state') return;
+      const code = failureCode(error);
+      if (code !== 'invalid_state' && code !== 'forbidden') return;
       try {
         await queryClient.invalidateQueries(
           { queryKey: ['report', d.id], exact: true },
@@ -121,7 +123,7 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
         return;
       }
       const status = queryClient.getQueryData<ReportDetail>(['report', d.id])?.status;
-      if (status === 'in_review' || status === 'escalated') {
+      if (code === 'invalid_state' && (status === 'in_review' || status === 'escalated')) {
         markRemoved(messageId);
         setRemoving(null);
       }
@@ -145,6 +147,12 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
   const error = (mutationError: unknown) =>
     mutationError === null ? null : (
       <ErrorMessage code={failureCode(mutationError)} reference={reference} />
+    );
+
+  // Inside a dialog, with the way on when the refusal is about the sign-in.
+  const refusal = (mutationError: unknown) =>
+    mutationError === null ? null : (
+      <DialogRefusal code={failureCode(mutationError)} reference={reference} />
     );
 
   return (
@@ -207,7 +215,7 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
         consequence={
           <div className="grid gap-1">
             <p>{t('console.reports.conversation.viewConsequence')}</p>
-            {error(view.error)}
+            {refusal(view.error)}
           </div>
         }
         onConfirm={(result) => {
@@ -232,7 +240,7 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
                 {words(t, chosen.quickReply, chosen.body)}
               </blockquote>
             )}
-            {error(remove.error)}
+            {refusal(remove.error)}
           </div>
         }
         onConfirm={(result) => {

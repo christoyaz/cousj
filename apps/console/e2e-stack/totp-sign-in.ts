@@ -69,7 +69,7 @@ function deleteFactors(username: string): void {
 }
 
 /** A code with at least 3 seconds of its window left, so it is still good when the server reads it. */
-async function freshCode(page: Page, key: string): Promise<string> {
+export async function freshCode(page: Page, key: string): Promise<string> {
   const left = STEP_S - ((Date.now() / 1000) % STEP_S);
   if (left < 3) await page.waitForTimeout((left + 0.5) * 1000);
   return totp(key, Date.now());
