@@ -1,5 +1,5 @@
 # find-02 (05 §19.2: post a request pin; a driver invites; the passenger accepts; the stop appears). B32 M28-P5
-# writes the DRIVER half: from My trips the driver opens the trip, opens Find passengers, invites the best match
+# writes the DRIVER half: the driver opens the trip, opens Find passengers, invites the best match
 # and sees "Invite sent". NOT RUN: it cannot pass yet, for two reasons: no sign-in flow exists (auth-01, issue #184),
 # and the passenger half (post the pin as the seeded passenger, then accept) needs the scripted `runScript`
 # calls of §19.2 and M24's client, which are not built. Tagged `find` only, so no lane picks it up; since 22 Dec 2026
@@ -10,14 +10,12 @@ appId: app.cousj.dev
 tags:
   - find
 ---
-- openLink: 'cousj-dev://trips'
-- extendedWaitUntil:
-    visible:
-      id: 'trips\.row\..*'
-    timeout: 30000
-# The first trip card on My trips is the driver's own scheduled trip.
-- tapOn:
-    id: 'trips\.row\..*'
+# T1 by its link: the first card of My trips is today's trip, already boarding after a demo reset (03 §4.5).
+- runFlow:
+    file: ../common/open-trip.yaml
+    env:
+      TRIP_ID: 'a2800000-0000-4000-8000-000000000001'
+      WAIT_ID: 'trip.driver.sheet'
 - extendedWaitUntil:
     visible:
       id: 'trip.driver.find'
