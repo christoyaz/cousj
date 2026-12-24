@@ -241,6 +241,22 @@ describe('M16 wired', () => {
     expect(seen()?.campusId).toBeNull();
   });
 
+  it('offers the recent campuses first in the campus picker (05 M16)', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        call.name === 'get_my_recent_campuses'
+          ? ok([{ campus_id: mockCampus.id, last_chosen_at: '2026-12-01T08:00:00Z' }])
+          : published,
+      );
+    await renderIn(<PublishRouteRoute />, filled());
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'To CST Mar Roukoz. Change the campus' }),
+    );
+    expect(
+      await screen.findByRole('radio', { name: 'CST Mar Roukoz, Mkalles, Mar Roukoz, recent' }),
+    ).toBeOnTheScreen();
+  });
+
   it('opens M17 with the purpose, the direction and the campus', async () => {
     await renderIn(<PublishRouteRoute />, filled({ place: null }));
     await fireEvent.press(
