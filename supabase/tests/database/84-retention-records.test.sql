@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(31);
+select plan(33);
 set local search_path = "$user", public, extensions;
 
 alter table public.reports disable trigger user;
@@ -203,6 +203,12 @@ select is(pg_temp.n('public.notifications') + pg_temp.n('public.disputes'), 0,
   'privacy-retention runs them');
 select is((select r.error from private.job_runs as r where r.job = 'privacy-retention' order by r.id desc limit 1),
   null::text, 'with no error');
+
+-- Marks go at 12 months, so the window they are counted over cannot be longer.
+select is((select s.value_schema ->> 'maximum' from public.app_settings as s where s.key = 'reliability.window'), '12',
+  'the reliability window is at most 12 months');
+select ok(not private.value_matches('13', (select s.value_schema from public.app_settings as s
+  where s.key = 'reliability.window')), 'and 13 is refused');
 
 select * from finish();
 rollback;

@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(41);
+select plan(50);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.t1() returns uuid
@@ -107,6 +107,54 @@ select private.job_retention_locations(now() + interval '721 hours');
 select ok(not exists (select 1 from public.trip_series where id = 'a2900000-0000-4000-8000-000000000000'), 'gone');
 rollback to savepoint series;
 
+-- 5b. Standing seats (B37): an ended one loses its pickup point after 30 days and is deleted at 12 Beirut months;
+-- an active or paused one is left alone.
+savepoint seats;
+alter table public.bookings enable trigger user;
+insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
+  local_departure_time, local_latest_arrival_time, seats_total, starts_on, route_line, route_distance_m,
+  route_duration_s)
+select 'a2900000-0000-4000-8000-000000000000', t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label,
+  '{1,2,3}', '07:30', '07:55', 3, '2026-11-30', t.route_line, t.route_distance_m, t.route_duration_s
+from public.trips as t where t.id = pg_temp.t1();
+insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_point, pickup_label,
+  pickup_offset_s, status, ended_at)
+select x.id::uuid, 'a2900000-0000-4000-8000-000000000000', b.passenger_id, b.driver_id, x.weekday, t.home_pin,
+  'Kaslik', 0, x.status::public.series_booking_status, case when x.status = 'ended' then now() end
+from (select * from public.bookings where trip_id = pg_temp.t1() and passenger_id is not null order by id limit 1) as b
+  join public.trips as t on t.id = b.trip_id,
+  (values ('a2a00000-0000-4000-8000-000000000001', 1, 'ended'),
+    ('a2a00000-0000-4000-8000-000000000002', 2, 'active'),
+    ('a2a00000-0000-4000-8000-000000000003', 3, 'paused')) as x(id, weekday, status);
+update public.bookings set series_booking_id = 'a2a00000-0000-4000-8000-000000000001'
+where id = (select id from public.bookings where trip_id = pg_temp.t1() and passenger_id is not null
+  order by id limit 1);
+create function pg_temp.seats() returns text
+language sql volatile as $$
+  select string_agg(s.status::text || ':' || (s.pickup_point is not null)::int, ' ' order by s.weekday)
+  from public.series_bookings as s where s.series_id = 'a2900000-0000-4000-8000-000000000000'
+$$;
+create temp table year_ as
+  select ((now() at time zone 'Asia/Beirut') + interval '12 months') at time zone 'Asia/Beirut' as due;
+select is(pg_temp.seats(), 'ended:1 active:1 paused:1', 'three seats, each with a pickup point');
+select private.job_retention_locations(now() + interval '719 hours');
+select is(pg_temp.seats(), 'ended:1 active:1 paused:1', 'an ended seat keeps its point for 30 days');
+select private.job_retention_locations(now() + interval '720 hours');
+select is(pg_temp.seats(), 'ended:0 active:1 paused:1', 'then loses it; active and paused seats keep theirs');
+select private.job_retention_locations((select due from year_) - interval '1 hour');
+select is(pg_temp.seats(), 'ended:0 active:1 paused:1', 'an ended seat stays for 12 months');
+select private.job_retention_locations((select due from year_));
+select is(pg_temp.seats(), 'active:1 paused:1', 'then it is deleted; active and paused seats stay');
+select is((select count(*)::int from public.bookings
+  where series_booking_id = 'a2a00000-0000-4000-8000-000000000001'), 0, 'and its bookings stay without the link');
+rollback to savepoint seats;
+
+-- A declined request keeps a new one between the pair away, so the cool-down is at most the 30 days it is kept.
+select is((select s.value_schema ->> 'maximum' from public.app_settings as s
+  where s.key = 'request.decline_cooldown_days'), '30', 'the cool-down is at most 30 days');
+select ok(not private.value_matches('31', (select s.value_schema from public.app_settings as s
+  where s.key = 'request.decline_cooldown_days')), 'and 31 is refused');
+
 -- 6. Requests that came to nothing, 30 days after they were decided or expired.
 create function pg_temp.left_requests(p_status public.ride_request_status, p_after interval) returns integer
 language plpgsql volatile as $$
@@ -173,12 +221,13 @@ select 'a2800000-0000-4000-8000-000000000002', a.kind, a.source, a.client_ts, a.
 select throws_ok($$ delete from public.arrival_events $$, 'PT403', 'forbidden', 'the append-only guard is back on');
 rollback to savepoint events;
 
--- 8. Every way a trip ends. An arrived one (a case still open keeps it from completing) loses every exact point but
--- the driver's pin, which the trips CHECK holds until it completes; one still running keeps everything.
+-- 8. Every way a trip ends. An arrived one (a case still open keeps it from completing) loses every exact point too;
+-- one still running keeps everything.
 savepoint arrived;
 update public.trips set status = 'arrived', arrived_at = now(), completed_at = null where id = pg_temp.t1();
 select private.job_retention_locations(now() + interval '721 hours');
-select is(pg_temp.points(), '1 0 0', 'arrived: the stop and pickup points and the route go, the pin waits');
+select is(pg_temp.points(), '0 0 0', 'arrived: the pin goes too');
+select is(private.job_retention_locations(now() + interval '721 hours'), 0, 'and a second run finds nothing');
 rollback to savepoint arrived;
 savepoint cancelled;
 update public.trips set status = 'cancelled', completed_at = null, cancelled_at = now(), cancel_reason_code = 'other'
