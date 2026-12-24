@@ -7,8 +7,7 @@ The nightly job deletes old places, requests and trip-day records (B43 part 7d).
 ### Added
 
 - B43: exact places are removed 30 days after a trip, saved route calculations after a day, ride requests that came
-  to nothing and trip-day records after 30 days. A standing seat loses its pickup place 30 days after it ends and is
-  deleted after 12 months.
+  to nothing and trip-day records after 30 days.
 
 ## AI-USAGE
 
@@ -22,6 +21,6 @@ The nightly job deletes old places, requests and trip-day records (B43 part 7d).
 | --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | Wed 23 Dec 2026 | B43 | Decided by Claude: a ride request is dated from `decided_at`, else `expires_at`; trip events wait while a trip is boarding or in progress; a passenger request waits while a pending invite names it. |     |
 | Wed 23 Dec 2026 | B43 | Owed low: `export_data` writes `[null, null]`, not `null`, for a removed start point (the fix copies the whole function, so it waits for its next change).                                            |     |
-| Thu 24 Dec 2026 | B43 | Decided by Claude: a trip still `arrived` loses the driver's pin at 30 days too. A standing seat loses its pickup point 30 days after it ended and is deleted after 12 Beirut months.                 |     |
+| Thu 24 Dec 2026 | B43 | Decided by Claude: a trip still `arrived` loses the driver's pin at 30 days too. Standing seats (`series_bookings`) are not handled here: B37's `job_retention_series` owns them and lands first.     |     |
 | Thu 24 Dec 2026 | B43 | Decided by Claude: `request.decline_cooldown_days` is at most 30, the time a declined request is kept, and `reliability.window` at most 12 months, the time a mark is kept.                           |     |
 | Thu 24 Dec 2026 | B43 | Decided by Claude: deleting unsuccessful requests at 30 days ends the pair's right to report through that request.                                                                                    |     |

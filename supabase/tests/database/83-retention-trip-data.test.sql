@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(50);
+select plan(44);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.t1() returns uuid
@@ -106,48 +106,6 @@ select ok(exists (select 1 from public.trip_series where id = 'a2900000-0000-400
 select private.job_retention_locations(now() + interval '721 hours');
 select ok(not exists (select 1 from public.trip_series where id = 'a2900000-0000-4000-8000-000000000000'), 'gone');
 rollback to savepoint series;
-
--- 5b. Standing seats (B37): an ended one loses its pickup point after 30 days and is deleted at 12 Beirut months;
--- an active or paused one is left alone.
-savepoint seats;
-alter table public.bookings enable trigger user;
-insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
-  local_departure_time, local_latest_arrival_time, seats_total, starts_on, route_line, route_distance_m,
-  route_duration_s)
-select 'a2900000-0000-4000-8000-000000000000', t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label,
-  '{1,2,3}', '07:30', '07:55', 3, '2026-11-30', t.route_line, t.route_distance_m, t.route_duration_s
-from public.trips as t where t.id = pg_temp.t1();
-insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_point, pickup_label,
-  pickup_offset_s, status, ended_at)
-select x.id::uuid, 'a2900000-0000-4000-8000-000000000000', b.passenger_id, b.driver_id, x.weekday, t.home_pin,
-  'Kaslik', 0, x.status::public.series_booking_status, case when x.status = 'ended' then now() end
-from (select * from public.bookings where trip_id = pg_temp.t1() and passenger_id is not null order by id limit 1) as b
-  join public.trips as t on t.id = b.trip_id,
-  (values ('a2a00000-0000-4000-8000-000000000001', 1, 'ended'),
-    ('a2a00000-0000-4000-8000-000000000002', 2, 'active'),
-    ('a2a00000-0000-4000-8000-000000000003', 3, 'paused')) as x(id, weekday, status);
-update public.bookings set series_booking_id = 'a2a00000-0000-4000-8000-000000000001'
-where id = (select id from public.bookings where trip_id = pg_temp.t1() and passenger_id is not null
-  order by id limit 1);
-create function pg_temp.seats() returns text
-language sql volatile as $$
-  select string_agg(s.status::text || ':' || (s.pickup_point is not null)::int, ' ' order by s.weekday)
-  from public.series_bookings as s where s.series_id = 'a2900000-0000-4000-8000-000000000000'
-$$;
-create temp table year_ as
-  select ((now() at time zone 'Asia/Beirut') + interval '12 months') at time zone 'Asia/Beirut' as due;
-select is(pg_temp.seats(), 'ended:1 active:1 paused:1', 'three seats, each with a pickup point');
-select private.job_retention_locations(now() + interval '719 hours');
-select is(pg_temp.seats(), 'ended:1 active:1 paused:1', 'an ended seat keeps its point for 30 days');
-select private.job_retention_locations(now() + interval '720 hours');
-select is(pg_temp.seats(), 'ended:0 active:1 paused:1', 'then loses it; active and paused seats keep theirs');
-select private.job_retention_locations((select due from year_) - interval '1 hour');
-select is(pg_temp.seats(), 'ended:0 active:1 paused:1', 'an ended seat stays for 12 months');
-select private.job_retention_locations((select due from year_));
-select is(pg_temp.seats(), 'active:1 paused:1', 'then it is deleted; active and paused seats stay');
-select is((select count(*)::int from public.bookings
-  where series_booking_id = 'a2a00000-0000-4000-8000-000000000001'), 0, 'and its bookings stay without the link');
-rollback to savepoint seats;
 
 -- A declined request keeps a new one between the pair away, so the cool-down is at most the 30 days it is kept.
 select is((select s.value_schema ->> 'maximum' from public.app_settings as s

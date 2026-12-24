@@ -1,7 +1,7 @@
 -- B43 part 7d (design 02 §10.1; 08 §20.4, §20.7; T-RET-01): three more steps of private.job_privacy_retention.
 -- Trip end is 02 §10.1's coalesce(completed_at, arrived_at, cancelled_at, window_end_at). Periods are counted in
--- hours, so nothing depends on the session time zone, except a standing seat's 12 months (series_bookings, B37):
--- those are Beirut calendar months before p_now.
+-- hours, so nothing depends on the session time zone. series_bookings (B37) has its own step, job_retention_series,
+-- in B37's migration.
 
 create function private.job_retention_locations(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
@@ -35,13 +35,6 @@ begin
       where q.passenger_request_id = p.id and q.status = 'pending');
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
   delete from public.trip_series as s where s.status = 'ended' and s.ended_at <= p_now - interval '720 hours';
-  get diagnostics v_n = row_count; v_rows := v_rows + v_n;
-  -- Standing seats: only an ended one has an ended_at. Its bookings stay, without the link (set null).
-  update public.series_bookings as sb set pickup_point = null
-  where sb.ended_at <= p_now - interval '720 hours' and sb.pickup_point is not null;
-  get diagnostics v_n = row_count; v_rows := v_rows + v_n;
-  delete from public.series_bookings as sb
-  where sb.ended_at <= ((p_now at time zone 'Asia/Beirut') - interval '12 months') at time zone 'Asia/Beirut';
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
   return v_rows;
 end;
