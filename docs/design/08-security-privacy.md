@@ -1348,7 +1348,7 @@ CodeQL is **not** used: its licence forbids CI use on a private, non-open-source
 ### 19.1 Log inventory (ASVS 16.1.1)
 | Source | Content | Personal-data rule | Retention | Access |
 |---|---|---|---|---|
-| `audit_log` | §13.4 | member ids only; `meta` whitelisted | 12 months (money actions with the ledger) | admins (reads audited); *as built Mon 21 Dec 2026, B20:* a moderator reads the 20 newest rows of one report they may open through `admin_entity_audit` (06 §10), as a DTO, unaudited like the report page's other reads |
+| `audit_log` | §13.4 | member ids only; `meta` whitelisted | 12 months (money actions with the ledger) | admins (reads audited); *as built Mon 21 Dec 2026, B20:* a moderator reads the 20 newest rows of one report, contest or member they may open through `admin_entity_audit` (06 §10), as a DTO, unaudited like the report page's other reads |
 | Edge Function logs | JSON lines: `ts`, `request_id`, `fn`, `user_id`, `action`, `outcome`, `error_code`, `duration_ms` | no bodies, tokens, e-mails, names, coordinates, message text, wallet references | Cloud: platform default; self-host: ≈ 14 days, the Docker log rotation (01 §14.1; amended Wed 7 Oct 2026, ADD-SEC-RECON: was 30 days) | operators |
 | Reverse proxy access log | method, route template, status, duration, `request_id`; **no query string**, no `Authorization`, no body; client IP masked to /16 (IPv4) or /32 (IPv6) by Caddy's `ip_mask 16 32` (01 §7.2; amended Wed 7 Oct 2026, ADD-SEC-RECON: was /24 and /48) | as stated | 14 days (`roll_keep_for 336h`, 01 §14.1; was 30 days) | operators |
 | OSRM | access log **off** (coordinates are in its URLs) [V, 09 §3.5] | — | — | — |

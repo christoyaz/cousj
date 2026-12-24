@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(19);
+select plan(25);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -105,6 +105,29 @@ select pg_temp.log('MOD', 'moderation.warn', 'user', pg_temp.uid('U-DRV')) \g /d
 select is(pg_temp.actions('ADM', pg_temp.uid('U-DRV'), 'user'), '',
   'a decision whose report was deleted is not named to another reader');
 select is(pg_temp.actions('MOD', pg_temp.uid('U-DRV'), 'user'), 'moderation.warn', 'the deciding moderator reads it');
+
+-- A ban that closed the reader's report takes the role.revoke it writes with it.
+insert into public.moderation_actions (target_user_id, moderator_id, action, reason, user_message, report_ids)
+values (pg_temp.uid('U-PAST'), pg_temp.uid('MOD'), 'ban', 'A fictitious reason for the test.', 'A ban.',
+  array['a2000000-0000-4000-8000-000000000901']::uuid[]);
+select pg_temp.log('MOD', 'moderation.ban', 'user', pg_temp.uid('U-PAST')) \g /dev/null
+select pg_temp.log('MOD', 'role.revoke', 'user', pg_temp.uid('U-PAST')) \g /dev/null
+select is(pg_temp.actions('ADM', pg_temp.uid('U-PAST'), 'user'), '', 'the reporter reads neither the ban nor its role change');
+select is(pg_temp.actions('MOD', pg_temp.uid('U-PAST'), 'user'), 'moderation.ban', 'the banning moderator reads the ban');
+
+-- A lift follows the report of the decision it lifts.
+insert into public.moderation_actions (target_user_id, moderator_id, action, reason, user_message, lifts_action_id)
+select m.target_user_id, m.moderator_id, 'lift', 'A fictitious reason for the test.', 'A lift.', m.id
+from public.moderation_actions as m where m.target_user_id = pg_temp.uid('U-REQ') and m.action = 'warn';
+select pg_temp.log('MOD', 'moderation.lift', 'user', pg_temp.uid('U-REQ')) \g /dev/null
+select is(pg_temp.actions('ADM', pg_temp.uid('U-REQ'), 'user'), '', 'the reporter does not read the lift either');
+select is(pg_temp.actions('MOD', pg_temp.uid('U-REQ'), 'user'), 'moderation.lift moderation.warn', 'another moderator does');
+
+-- An audit row whose decision row is gone: what it closed is unknown.
+select pg_temp.log('MOD', 'moderation.suspend', 'user', pg_temp.uid('U-NEW')) \g /dev/null
+select is(pg_temp.actions('ADM', pg_temp.uid('U-NEW'), 'user') ~ 'moderation.suspend', false,
+  'a decision with no row of its own is left out for another reader');
+select is(pg_temp.actions('MOD', pg_temp.uid('U-NEW'), 'user') ~ 'moderation.suspend', true, 'its author reads it');
 
 select is(pg_temp.trail('ADM', '5f200000-0000-4000-8000-000000000001', 'user') ->> 'message', 'not_found', 'an unknown member');
 select is(pg_temp.trail('ADM', '5f200000-0000-4000-8000-000000000001', 'dispute') ->> 'message', 'not_found', 'an unknown contest');
