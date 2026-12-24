@@ -29,6 +29,24 @@ function aliased() {
   return [send, later, taken];
 }
 
+// Second review: fetch taken as a value is a raw fetch too.
+function passedOn(options: { fetch?: typeof globalThis.fetch }) {
+  // ruleid: edge-fetch-safe
+  const fetcher = options.fetch ?? fetch;
+  // ruleid: edge-fetch-safe
+  const either = options.fetch || globalThis.fetch;
+  // ruleid: edge-fetch-safe
+  let later = fetch;
+  // ruleid: edge-fetch-safe
+  const held = { fetch };
+  return [fetcher, either, later, held];
+}
+
+// ruleid: edge-fetch-safe
+function defaulted(send = fetch) {
+  return send(url);
+}
+
 async function safe(options: { fetch?: typeof globalThis.fetch }) {
   // ok: edge-fetch-safe
   await safeFetch(url, { fetch: options.fetch });
