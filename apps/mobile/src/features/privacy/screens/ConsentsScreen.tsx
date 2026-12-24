@@ -23,7 +23,12 @@ import { PrivacyBar } from '../components/PrivacyBar';
 export type ConsentsState =
   | { status: 'loading' }
   | { status: 'error'; /** The mapped message, already translated. */ text: string }
-  | { status: 'ready'; consents: Consent[] };
+  | {
+      status: 'ready';
+      consents: Consent[];
+      /** The latest read failed: these are the rows read before (05 §4.1 S-ERR with data). */
+      stale?: boolean;
+    };
 
 /** Where a row leads: a legal text, or the phone's settings. */
 export type ConsentDestination = 'charter' | 'privacy_notice' | 'settings';
@@ -170,6 +175,9 @@ export function ConsentsScreen({
               paddingBottom: bottom + theme.space['6'],
             }}
           >
+            {state.stale === true ? (
+              <ErrorState loaded onRetry={onRetry} testID="privacy-consents-refresh" />
+            ) : null}
             {state.consents.map((c) => {
               const action = press(c);
               return (

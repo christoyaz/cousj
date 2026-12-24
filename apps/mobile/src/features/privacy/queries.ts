@@ -33,11 +33,19 @@ export type ConsentsQuery =
 const UNKNOWN: ReadError = { code: 'unknown', params: {}, hint: null };
 
 /** The caller's consents (M59), and a way to read them again. */
-export function useMyConsents(): { query: ConsentsQuery; reload: (keep?: boolean) => void } {
+export function useMyConsents(): {
+  query: ConsentsQuery;
+  /** True when the latest read failed: a list on screen is the one read before (05 §4.1 S-ERR). */
+  stale: boolean;
+  reload: (keep?: boolean) => void;
+  /** A withdrawal the server answered: the row says so even when the next read fails. */
+  markWithdrawn: (purpose: ConsentPurpose) => void;
+} {
   const [attempt, setAttempt] = useState(0);
   // A reload after an action: if it fails, the list already on screen stays.
   const keepHeld = useRef(false);
   const [query, setQuery] = useState<ConsentsQuery>({ status: 'loading' });
+  const [stale, setStale] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -46,6 +54,7 @@ export function useMyConsents(): { query: ConsentsQuery; reload: (keep?: boolean
     listMyConsents(getSupabase(), controller.signal)
       .then((result) => {
         if (!live) return;
+        setStale(result.error !== null);
         setQuery((held) =>
           result.error === null
             ? { status: 'ready', consents: result.data }
@@ -56,6 +65,7 @@ export function useMyConsents(): { query: ConsentsQuery; reload: (keep?: boolean
       })
       .catch(() => {
         if (!live) return;
+        setStale(true);
         setQuery((held) =>
           keepHeld.current && held.status === 'ready' ? held : { status: 'error', error: UNKNOWN },
         );
@@ -73,7 +83,20 @@ export function useMyConsents(): { query: ConsentsQuery; reload: (keep?: boolean
     keepHeld.current = keep === true;
     setAttempt((count) => count + 1);
   }, []);
-  return { query, reload };
+  const markWithdrawn = useCallback((purpose: ConsentPurpose) => {
+    const at = new Date().toISOString();
+    setQuery((held) =>
+      held.status === 'ready'
+        ? {
+            status: 'ready',
+            consents: held.consents.map((c) =>
+              c.purpose === purpose ? { ...c, state: 'withdrawn', at, upToDate: false } : c,
+            ),
+          }
+        : held,
+    );
+  }, []);
+  return { query, stale, reload, markWithdrawn };
 }
 
 /** Withdraws one optional consent at the version its grant named; never rejects. */

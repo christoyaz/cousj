@@ -186,19 +186,6 @@ describe('ConsentsRoute (M59 wired)', () => {
     await waitFor(() => expect(result.current).toBe(true));
   });
 
-  // Last in the file: two presses in one batch overlap React's act() scopes, which would spoil the next test.
-  it('two presses of the confirm button send one withdrawal', async () => {
-    await renderWithI18n(<ConsentsRoute />);
-    await fireEvent.press(await screen.findByRole('button', { name: LIVE_GIVEN }));
-    const confirm = screen.getByRole('button', { name: 'Stop sharing' });
-    // Both presses land before React renders the busy state in between.
-    await Promise.all([fireEvent.press(confirm), fireEvent.press(confirm)]);
-    await screen.findByRole('button', {
-      name: 'Live location sharing, Needed to offer rides · withdrawn Mon 12 Oct',
-    });
-    expect(mockRpc.mock.calls.filter(([name]) => name === 'record_consent')).toHaveLength(1);
-  });
-
   it('keeps the list, marks the consent withdrawn and offers Try again when the read after it fails', async () => {
     await renderWithI18n(<ConsentsRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: LIVE_GIVEN }));
@@ -222,5 +209,17 @@ describe('ConsentsRoute (M59 wired)', () => {
     await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
     await waitFor(() => expect(screen.queryByText("Couldn't refresh.")).toBeNull());
     expect(screen.getByRole('button', { name: /^Live location sharing/ })).toBeOnTheScreen();
+  });
+  // Last in the file: two presses in one batch overlap React's act() scopes, which would spoil the next test.
+  it('two presses of the confirm button send one withdrawal', async () => {
+    await renderWithI18n(<ConsentsRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: LIVE_GIVEN }));
+    const confirm = screen.getByRole('button', { name: 'Stop sharing' });
+    // Both presses land before React renders the busy state in between.
+    await Promise.all([fireEvent.press(confirm), fireEvent.press(confirm)]);
+    await screen.findByRole('button', {
+      name: 'Live location sharing, Needed to offer rides · withdrawn Mon 12 Oct',
+    });
+    expect(mockRpc.mock.calls.filter(([name]) => name === 'record_consent')).toHaveLength(1);
   });
 });
