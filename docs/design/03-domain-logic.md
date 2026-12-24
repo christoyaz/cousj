@@ -117,6 +117,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `account_inactive` | 403 | §1.2 |
 | `driver_attestation_required`, `vehicle_required` | 403 | §1.2 |
 | `forbidden` | 403 | The caller has the wrong role for an object it may see |
+| `conversation_not_attached` | 409 | A staff read or removal of a report's conversation when the report has none (06 §9.3) *(Added Wed 23 Dec 2026 (B40): 06 named it)* |
 | `involved_party` | 403 | A staff member acts on a report, contest or trip they are a party to: its reporter, the driver or a passenger of its trip (06 §5.3). Its target gets `self_action_forbidden`, an action on their own account *(Added Thu 17 Dec 2026 (B40 part 2): 06 §5.3 named it; the console's report actions raise it; Fri 18 Dec 2026 (B40 L1): so do the sanction RPCs, for a member the staff member filed a report about or shares a trip with, 06 §5.3)* |
 | `mfa_required` | 403 | A staff RPC from a session that has not passed MFA (the JWT `aal` is not `aal2`) while `app.staff_mfa_required` is on (06 §4.5, §5.2) *(Added Tue 15 Dec 2026 (B19): 06 §10 named it; the matrix check reads this table)* |
 | `not_found` | 404 | Missing, **or invisible to the caller** (blocked, not a participant). Never reveal a block |
@@ -968,6 +969,8 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
 - **Effects:** TR-5 per trip; `series_future` also runs SE-4; route and live session closed; conversations read-only at `now + 2 h`.
 - **Errors:** `invalid_state`, `late_fee_not_acknowledged`, `invalid_input`.
 - **Notifications:** `trip.cancelled` (push) to passengers and pending requesters, with the reason (the code's label and any text) when late.
+
+*As built Wed 23 Dec 2026 (B36 follow-up; decisions log): the `holiday` exemption applies in `cancel_trip` and, before the trip is in progress, `remove_passenger`. `get_cancel_terms` does not know the reason yet, so on a holiday it still warns that the cancel counts as late.*
 
 #### `remove_passenger` (client RPC)
 - **Inputs:** `p_booking_id uuid`; `p_scope` ∈ `occurrence`, `weekly`; `p_reason_code`, `p_reason_text` (as `cancel_trip`); `p_ack_late boolean`; `p_client_request_id uuid`.

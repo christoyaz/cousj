@@ -57,7 +57,7 @@ Not inspected on a device or emulator file system (PT-MOB-03, B99). iOS behaviou
 ## Server storage and backups
 
 - Data sits in Postgres and the Storage files on the host. Export files are in a private bucket. Encryption at rest of the host disk is the host provider's or STI's; the project configures none.
-- `infra/scripts/backup.sh` dumps the database and the storage folder into a **restic repository (encrypted)** in Azure Blob storage, keeps 7 daily and 4 weekly snapshots, and checks a sample weekly; `restore.sh` and `restore-drill.sh` restore it (ADR 0021, [runbook](../runbooks/backups.md)). Because the whole storage folder is copied, an export file that exists at backup time stays in the encrypted snapshots as long as they are kept.
+- `infra/scripts/backup.sh` dumps the database and the storage folder into a **restic repository (encrypted)** in Azure Blob storage, keeps 7 daily and 4 weekly snapshots, and checks a sample weekly; `restore.sh` and `restore-drill.sh` restore it (ADR 0021, [runbook](../runbooks/backups.md)). The data export files are left out of the copy, so no snapshot taken after the release with this change is deployed holds them; older snapshots may hold export files until retention drops them (about 28 days).
 - Each deploy also writes a database dump to the host's own disk (owner-only file, the last 5 kept; `infra/scripts/deploy.sh`). The project does not encrypt these dumps.
 - No backup or restore run on a host is recorded in the repository.
 
