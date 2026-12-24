@@ -7,9 +7,11 @@
 // "Signing you in…" shows until the gate, re-run on SIGNED_IN, moves on. The app has no connection listener,
 // so offline the page checks again every 10 s and when the app comes back to the front: an attempt's offline
 // clears (the button works again), and the gate's own offline (no provider known) asks the gate again.
+// M03's route may bring a refusal (welcome-answer.ts): the red box shows for a signed-out member until the next
+// Sign in, also over "cancelled", which is all the browser says when the router took the link first.
 // Signed in but the gate still signed out after its 10 s limit: S-ERR, never a splash with no way out.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppState } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { getSupabase } from '../../../lib/supabase';
@@ -17,6 +19,7 @@ import { BOOT_TIMEOUT_MS, useBoot, type BootState } from '../../boot';
 import { signIn } from '../sign-in';
 import { signInBuild } from '../sign-in-build';
 import { SigningInScreen } from './SigningInScreen';
+import { WELCOME_REFUSED } from './welcome-answer';
 import { WelcomeScreen, welcomeStateFor, type WelcomeState } from './WelcomeScreen';
 
 /** The code errors.unknown shows: the page's ID. */
@@ -25,7 +28,8 @@ const REF = 'M02';
 /** How often an offline page checks again (no connection listener in the app). */
 export const OFFLINE_RECHECK_MS = 10_000;
 
-type Attempt = WelcomeState | { kind: 'signedIn' };
+/** `returned`: the browser came back and the code is being exchanged. */
+type Attempt = WelcomeState | { kind: 'returned' } | { kind: 'signedIn' };
 
 /** M02's state from the gate's alone, before any attempt on this page. */
 function fromBoot(state: BootState | null): WelcomeState {
@@ -38,6 +42,7 @@ function fromBoot(state: BootState | null): WelcomeState {
 
 export function WelcomeRoute() {
   const router = useRouter();
+  const refused = useLocalSearchParams().answer === WELCOME_REFUSED;
   const { state: boot, retry } = useBoot();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const running = useRef(false);
@@ -46,7 +51,9 @@ export function WelcomeRoute() {
   if (boot !== null && boot !== known) setKnown(boot);
 
   const gateOffline = known?.kind === 'signedOut' && (known.offline || known.provider === null);
-  const shown: Attempt = attempt ?? fromBoot(known);
+  const own: Attempt = attempt ?? fromBoot(known);
+  const shown: Attempt =
+    refused && known?.kind === 'signedOut' && own.kind === 'ready' ? { kind: 'refused' } : own;
   const offline = shown.kind === 'offline';
 
   const recheck = useCallback(() => {
@@ -87,6 +94,7 @@ export function WelcomeRoute() {
       return;
     }
     running.current = true;
+    if (refused) router.setParams({ answer: undefined });
     setAttempt({ kind: 'busy' });
     void signIn({
       auth: getSupabase().auth,
@@ -94,12 +102,13 @@ export function WelcomeRoute() {
       provider,
       redirectTo: build.redirectTo,
       ephemeral: build.ephemeral,
+      onReturned: () => setAttempt({ kind: 'returned' }),
     }).then((result) => {
       running.current = false;
       setAttempt(result.kind === 'signedIn' ? result : welcomeStateFor(result.error, REF));
     });
-  }, [known]);
+  }, [known, refused, router]);
 
-  if (shown.kind === 'signedIn') return <SigningInScreen />;
+  if (shown.kind === 'returned' || shown.kind === 'signedIn') return <SigningInScreen />;
   return <WelcomeScreen state={shown} onSignIn={onSignIn} onHelp={() => router.push('/help')} />;
 }

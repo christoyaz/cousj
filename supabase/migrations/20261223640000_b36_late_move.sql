@@ -277,3 +277,14 @@ begin
     'passengers_affected', case when v_driver then v_live end);
 end;
 $$;
+
+revoke all on function public.remove_passenger(uuid, text, public.cancel_reason, text, boolean, uuid)
+  from public, anon, service_role;
+grant execute on function public.remove_passenger(uuid, text, public.cancel_reason, text, boolean, uuid) to authenticated;
+comment on function public.remove_passenger(uuid, text, public.cancel_reason, text, boolean, uuid) is
+  'B36, 03 §4.2 BK-10: the driver removes a passenger; late under 12 h needs the ack and a reason code, except a holiday removal before the trip starts on a campus holiday.';
+
+revoke all on function public.get_cancel_terms(uuid, uuid, text) from public, anon, service_role;
+grant execute on function public.get_cancel_terms(uuid, uuid, text) to authenticated;
+comment on function public.get_cancel_terms(uuid, uuid, text) is
+  'B36, 03 §4.6: the cancel terms (free, why, late, the reason needed) for the passenger or the driver; read only.';
