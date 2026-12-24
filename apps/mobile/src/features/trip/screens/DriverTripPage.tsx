@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { driverTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
+import { useTopOffset } from '../../../ui/RibbonFrame';
 import {
   useBookingCancelTerms,
   useCancelTerms,
@@ -26,8 +27,6 @@ import { opensTripDay } from '../../home/trip-day-entry';
 import { useNow } from '../useNow';
 
 const REF = 'M31';
-/** The round Back button's height (the 48 dp touch target). */
-const BACK_SIZE = 48;
 /** The refusal that means the terms shown are no longer the server's (cancel_trip, B36 part 1). */
 const TERMS_CHANGED = 'late_fee_not_acknowledged';
 
@@ -45,9 +44,12 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
   const router = useRouter();
   const theme = useAppTheme();
   const { top } = useSafeAreaInsets();
+  const ribbon = useTopOffset();
   const { height: windowHeight } = useSafeAreaFrame();
-  // The sheet may not grow under the status bar and the round Back (48 dp) that floats over the page's top corner.
-  const maxHeight = windowHeight - top - theme.space['2'] - BACK_SIZE - theme.space['2'];
+  // The page starts under the environment ribbon; the sheet may not grow under the status bar and the round Back (a touch
+  // target high) that floats over the page's top corner.
+  const maxHeight =
+    windowHeight - ribbon - top - theme.space['2'] - theme.size.touchMin - theme.space['2'];
   const { t } = useTranslation();
   const [cancelling, setCancelling] = useState(false);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);

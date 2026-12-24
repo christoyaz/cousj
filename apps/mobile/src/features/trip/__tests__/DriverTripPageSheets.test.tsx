@@ -103,7 +103,7 @@ describe('DriverTripPage sheets', () => {
         onClosed={jest.fn()}
       />,
     );
-    // The test window is 320 x 640 with no insets; the round Back is 48 dp high, so the sheet may not pass 640 - 48.
+    // The test window is 320 x 640 with no insets; the round Back is 48 dp high (touchMin), so the sheet may not pass 640 - 48.
     const style = StyleSheet.flatten(
       screen.getByTestId('trip.driver.page.sheet').props.style as ViewStyle,
     );
