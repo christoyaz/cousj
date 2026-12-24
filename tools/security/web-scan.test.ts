@@ -15,6 +15,7 @@ import {
   localSpec,
   parseTarget,
   scanImage,
+  stillMember,
   summaryLines,
   testsslArgs,
   tlsResult,
@@ -122,6 +123,28 @@ describe('the scanners', () => {
       basePath: '/rest/v1',
       schemes: ['http'],
     });
+  });
+
+  it('leaves out the one call that would end the persona it signs in as', () => {
+    const paths = [
+      '/rpc/get_public_config',
+      '/rpc/request_account_deletion',
+      ...Array.from({ length: 10 }, (_, i) => `/rpc/f${String(i)}`),
+    ];
+    const spec = JSON.stringify({
+      swagger: '2.0',
+      paths: Object.fromEntries(paths.map((p) => [p, {}])),
+    });
+    const scanned = Object.keys((JSON.parse(localSpec(spec)) as { paths: object }).paths);
+    expect(scanned).toEqual(paths.filter((p) => p !== '/rpc/request_account_deletion'));
+  });
+
+  it('knows whether the persona is still an active member, so a scan that lost it is red', async () => {
+    const answer = (status: number) =>
+      (() => Promise.resolve(new Response('[]', { status }))) as unknown as typeof fetch;
+    const who = { apiUrl: 'http://127.0.0.1:54321', publishableKey: 'k', token: 't' };
+    await expect(stillMember(answer(200), who)).resolves.toBeUndefined();
+    await expect(stillMember(answer(403), who)).rejects.toThrow(/web-scan/);
   });
 
   it('refuses a description that lists next to nothing, which would scan green', () => {
