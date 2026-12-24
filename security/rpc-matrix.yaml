@@ -1984,7 +1984,7 @@ rpcs:
       not_requested_or_asked_before_the_build_window: invalid_state
       account_deleting: account_inactive
   # B43 part 5b (03 §3.18): the completion of a requested account deletion. It names a member whose deletion was requested
-  # (never a caller's own id) and runs only for the service (the job, the Edge Function). The matrix call uses the fixture member
+  # (never a caller's own id) and runs only for the service (the day-10 job). The matrix call uses the fixture member
   # who asked 11 days ago and has nothing left (not a persona); the rules rows are proven by the hand-written
   # supabase/tests/database/83-delete-account.test.sql, which also deletes members for real (everything rolls back).
   svc.delete_account:
