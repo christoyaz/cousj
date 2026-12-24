@@ -353,14 +353,18 @@ Edits allowed per state are in §3.8. Nothing may change a trip in `arrived`, `c
 
 A new occurrence appears **as soon as its departure is within 7 days** (APP-CONCEPT "up to 7 days ahead"). The job runs hourly, so each occurrence appears at most one hour after it enters the horizon, which is how "repeating trips create next week's occurrences automatically".
 
+*(As built Wed 23 Dec 2026, B29: each series runs in its own block, and the run's `job_runs.error` names the first 20 failures as `<series>: <SQLSTATE>`, then `+N more`, so it always fits the column's 1000 characters. `auto-close` (per trip) and `moderation-expiry` (per member, SQLSTATE only) are cut the same way.)*
+
 **Materialisation algorithm** (`private.job_materialise_series(p_now)`, hourly, plus inline at SE-1 and SE-3):
+
+*As built (Thu 24 Dec 2026, issue #785): `materialise_series` itself locks the series row `FOR NO KEY UPDATE`, so its own lock never blocks a driver's cancel (`FOR KEY SHARE`). The hourly job's cursor takes `FOR NO KEY UPDATE SKIP LOCKED` for the same reason.*
 ```sql
 for s in select * from public.trip_series
           where status = 'active'
              or (status = 'paused' and paused_until is not null
                  and paused_until <= (p_now at time zone tz)::date)   -- SE-3 on the fly
           order by id
-          for update skip locked loop
+          for no key update skip locked loop
   v_last := null;
   if s.status = 'paused' then                                          -- SE-3: the pause date has passed
     update public.trip_series set status = 'active', paused_until = null where id = s.id;
@@ -1334,7 +1338,7 @@ The tools: the lock order (§1.8), row locks (`SELECT … FOR UPDATE`), per-user
 | RC-13 | The release job vs a contest | The contest locks the hold `FOR UPDATE`; the job takes rows `FOR UPDATE SKIP LOCKED` and re-checks `status = 'scheduled'` and "no open dispute" after the lock | T-DSP-2 |
 | RC-14 | The release job overlapping itself | pg_cron runs one instance per job and queues the next [V]; `SKIP LOCKED`; journal key `settle:<hold_id>` | T-JOB-2 |
 | RC-15 | « Arrived », « Absent », "driver didn't come" and a cancel on the same booking | The booking row lock plus the state guards; a conflicting claim opens a dispute (BK-13) instead of overwriting | T-NS-5, T-NS-6 |
-| RC-16 | Materialisation running twice, or two job runs overlapping | One instance per job; `unique (series_id, occurrence_date)` with `ON CONFLICT DO NOTHING`; the series row `FOR UPDATE SKIP LOCKED` | T-SE-2 |
+| RC-16 | Materialisation running twice, or two job runs overlapping | One instance per job; `unique (series_id, occurrence_date)` with `ON CONFLICT DO NOTHING`; the series row `FOR NO KEY UPDATE SKIP LOCKED` | T-SE-2 |
 | RC-17 | A new occurrence requested before the standing passengers are renewed | Renewal runs in the materialisation transaction; the occurrence is invisible to others until commit (DL-8) | T-SB-1 |
 | RC-18 | Account deletion vs an incoming accept or invite | Deletion takes the member's advisory lock and sets `account_status = 'deleting'`; every RPC re-checks `is_active_member` after its own advisory lock | T-DEL-4 |
 | RC-19 | The kill switch vs an accept in flight | The accept holds the `wallet.enabled` row `FOR SHARE`; the kill switch needs `FOR UPDATE`, so it waits, then returns the new hold too | T-W-11 |

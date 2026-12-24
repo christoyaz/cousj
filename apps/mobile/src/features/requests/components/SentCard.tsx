@@ -1,7 +1,7 @@
 // A Sent card (05 M13, S0-99, S0-107, S0-109; the S8-Requests board "Sent and History"): my ride request
 // (the day, the trip, the pill "Waiting for invites", Remove my request), or a request I sent to a driver or an
 // invite I sent to a passenger
-// (the driver's full name, the day and campus, the pill "Pending", Withdraw). No deadline is shown and the
+// (the other member's full name, the day and campus, the pill "Pending", Withdraw). No deadline is shown and the
 // card opens nothing; its one control is the red text action at its foot, busy while its call runs. The
 // confirmation before Remove my request (S0-99) belongs to the caller.
 import { View } from 'react-native';
