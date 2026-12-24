@@ -10,14 +10,15 @@
 // The pins are refined before they are shown (04 §2.6), so no row moves under the driver's finger: one
 // trip-quote `refine` call for the first ten, ranked by the refined detour, then the time fit. A pin the refine
 // leaves out (too far a detour) goes, unless the driver's invite to it is pending. A refine that fails, stalls or
-// answers with estimates only leaves the rows as the search gave them.
+// answers with estimates only leaves the rows as the search gave them. The rows still show the search's cheap
+// estimate and never a late risk: that is said at Invite time only (the student, 18 Dec 2026).
 import {
   getPinRefine,
   searchPassengerRequests,
   type PassengerPin,
   type RpcResult,
 } from '@cousj/api-client';
-import { PIN_REFINE_MAX, type RefinedPin } from '@cousj/schemas';
+import { PIN_REFINE_MAX } from '@cousj/schemas';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
@@ -26,14 +27,11 @@ export const PASSENGER_PINS_TIMEOUT_MS = 10_000;
 /** The longest the rows wait for the refine (04 §2.8: 800 ms warm), inside the read's own limit. */
 export const PIN_REFINE_TIMEOUT_MS = 5_000;
 
-/** A row of M28: the searched pin, with the refine's numbers when it gave them. */
-export type ListedPin = PassengerPin & { refined?: RefinedPin };
-
 export type PassengerPinsQuery =
   | { status: 'loading' }
   | { status: 'notFound' }
   | { status: 'error'; error: AppError; retrying: boolean }
-  | { status: 'ready'; pins: ListedPin[] };
+  | { status: 'ready'; pins: PassengerPin[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FAILED: PassengerPinsQuery = {
@@ -52,7 +50,7 @@ async function refined(
   tripId: string,
   pins: PassengerPin[],
   read: AbortSignal,
-): Promise<ListedPin[]> {
+): Promise<PassengerPin[]> {
   const ids = pins.map((p) => p.id);
   if (ids.length === 0) return pins;
   const own = new AbortController();
@@ -70,19 +68,18 @@ async function refined(
       }),
     ]);
     if (answer === null || answer.error !== null || answer.data.mode !== 'refined') return pins;
-    const found = new Map(answer.data.results.map((r) => [r.id.toLowerCase(), r]));
-    const ranked: (ListedPin & { refined: RefinedPin })[] = [];
-    const rest: ListedPin[] = [];
+    const found = new Map(answer.data.results.map((r) => [r.id.toLowerCase(), r.detourS]));
+    const ranked: { pin: PassengerPin; detourS: number }[] = [];
+    const rest: PassengerPin[] = [];
     pins.forEach((pin, index) => {
-      const numbers = found.get(pin.id.toLowerCase());
-      if (numbers !== undefined) ranked.push({ ...pin, refined: numbers });
+      const detourS = found.get(pin.id.toLowerCase());
+      if (detourS !== undefined) ranked.push({ pin, detourS });
       else if (index >= PIN_REFINE_MAX || pin.invited) rest.push(pin);
     });
     ranked.sort(
-      (a, b) =>
-        a.refined.detourS - b.refined.detourS || Math.abs(a.timeDeltaS) - Math.abs(b.timeDeltaS),
+      (a, b) => a.detourS - b.detourS || Math.abs(a.pin.timeDeltaS) - Math.abs(b.pin.timeDeltaS),
     );
-    return [...ranked, ...rest];
+    return [...ranked.map((r) => r.pin), ...rest];
   } catch {
     return pins;
   } finally {

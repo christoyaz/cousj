@@ -303,10 +303,8 @@ describe('usePassengerPins, refined', () => {
     });
     const pins = await ready();
     expect(mockRefine).toHaveBeenCalledWith('client', TRIP, [A, B, C], expect.any(AbortSignal));
-    expect(pins.map((p) => [p.id, p.refined?.detourS])).toEqual([
-      [C, 240],
-      [A, 600],
-    ]);
+    // The order is the refined one; each row keeps the search's own numbers (the student, 18 Dec 2026).
+    expect(pins).toEqual([pin(C), pin(A)]);
   });
 
   it('keeps a pin left out when my invite to it is pending', async () => {
