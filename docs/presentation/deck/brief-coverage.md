@@ -37,27 +37,27 @@
 
 ## Security and data protection
 
-| Brief item                               | Slide | Proof                                                                               | Open                                                          |
-| ---------------------------------------- | ----- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| USJ SSO required                         | 9, 13 | `tools/keycloak/gotrue.int.test.ts` (one sign-in method)                            | USJ SSO itself: stand-in only                                 |
-| Community only, rights by role           | 9     | hooks tests, `db/46-console-staff`, `security/rpc-matrix.yaml`                      | Ending open sessions on suspension: not built (SD chapter 05) |
-| HTTPS/TLS                                | 9     | uptime-probe run 51488011341 and deploy-staging run 51503388708 (24 Dec 2026)       | No TLS grade scan; no production                              |
-| Minimal personal data                    | 8     | `docs/data-inventory.yaml`, `security/inventory-check.ts`                           | Some retention jobs not built                                 |
-| Sensitive information protected          | 8, 9  | `supabase/tests/rls/`, `db/36-send-message`, `db/48-live-sessions`                  | No device inspection; no penetration test                     |
-| Phone numbers not exposed                | 7     | `db/32-profile` (no phone column), `app/chat/__tests__/ConversationScreen.test.tsx` | A member can still type a number in a chat (tip shown)        |
-| Geolocation only with consent            | 8     | `db/19-publish-trip` (consent required), `tools/checks/native-guard.test.ts`        | Device permission prompts not evidenced                       |
-| Fictitious data only                     | 1, 15 | `supabase/seed/`, `security/gitleaks.toml`                                          | none                                                          |
-| Secure development (OWASP Top 10)        | 9     | `.github/workflows/pr-checks.yml`, `docs/sd/02-standards-and-levels.md`             | Some categories have named gaps; no external assessment       |
-| Injection, XSS, access control, exposure | 9     | `tools/pentest/`, `tools/checks/console-site.test.ts`, `supabase/tests/rls/`        | Local stack only; `security/pt-coverage.yaml` lists gaps      |
-| Description of the measures              | 12    | `docs/sd/`                                                                          | Draft                                                         |
-| USJ security validation before release   | 9, 14 | `SECURITY.md`                                                                       | Not started: it is USJ's                                      |
+| Brief item                               | Slide | Proof                                                                                | Open                                                                                       |
+| ---------------------------------------- | ----- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| USJ SSO required                         | 9, 13 | `tools/keycloak/gotrue.int.test.ts` (one sign-in method)                             | USJ SSO itself: stand-in only                                                              |
+| Community only, rights by role           | 9     | hooks tests, `db/46-console-staff`, `db/81-end-sessions`, `security/rpc-matrix.yaml` | An access token already issued lives up to an hour; the functions refuse by account status |
+| HTTPS/TLS                                | 9     | uptime-probe run 51488011341 and deploy-staging run 51503388708 (24 Dec 2026)        | No TLS grade scan; no production                                                           |
+| Minimal personal data                    | 8     | `docs/data-inventory.yaml`, `security/inventory-check.ts`                            | Some retention jobs not built                                                              |
+| Sensitive information protected          | 8, 9  | `supabase/tests/rls/`, `db/36-send-message`, `db/48-live-sessions`                   | No device inspection; no penetration test                                                  |
+| Phone numbers not exposed                | 7     | `db/32-profile` (no phone column), `app/chat/__tests__/ConversationScreen.test.tsx`  | A member can still type a number in a chat (tip shown)                                     |
+| Geolocation only with consent            | 8     | `db/19-publish-trip` (consent required), `tools/checks/native-guard.test.ts`         | Device permission prompts not evidenced                                                    |
+| Fictitious data only                     | 1, 15 | `supabase/seed/`, `security/gitleaks.toml`                                           | none                                                                                       |
+| Secure development (OWASP Top 10)        | 9     | `.github/workflows/pr-checks.yml`, `docs/sd/02-standards-and-levels.md`              | Some categories have named gaps; no external assessment                                    |
+| Injection, XSS, access control, exposure | 9     | `tools/pentest/`, `tools/checks/console-site.test.ts`, `supabase/tests/rls/`         | Local stack only; `security/pt-coverage.yaml` lists gaps                                   |
+| Description of the measures              | 12    | `docs/sd/`                                                                           | Draft                                                                                      |
+| USJ security validation before release   | 9, 14 | `SECURITY.md`                                                                        | Not started: it is USJ's                                                                   |
 
 ## Deliverables
 
 | Brief item                        | Slide | What exists                                                   | Open                                                            |
 | --------------------------------- | ----- | ------------------------------------------------------------- | --------------------------------------------------------------- |
 | Full source code                  | 11    | this repository                                               | No tagged release                                               |
-| Technical documentation           | 12    | `docs/td/`, `docs/sd/`, `docs/fs/`                            | Drafts; no PDF                                                  |
+| Technical documentation           | 12    | `docs/td/`, `docs/sd/`, `docs/fs/`                            | Drafts; no checked or released PDF                              |
 | Installation and deployment guide | 12    | `docs/ig/` (run from a fresh Linux clone, 23 Dec), `docs/dg/` | Drafts; not walked by another person; production never deployed |
 | User guide                        | 12    | `docs/ug/` (members), `docs/ag/` (staff)                      | Drafts; member screenshots missing                              |
 | Presentation and demonstration    | 15    | `deck.md`, `docs/presentation/demo-script.md`                 | Not approved or rehearsed; no export, no video                  |

@@ -10,7 +10,7 @@ You offer a trip you already make: from your area to a USJ campus, or from a cam
 
 Tap **Offer a ride** on **Home**. The offer has three short pages ("1 of 3" to "3 of 3"):
 
-1. **Route and time.** Choose the campus and the direction (to the campus, or from it), then place your departure pin (a saved **Home** point fills it in, chapter 01): a nearby corner or a landmark rather than your front door (see the pin help in chapter 02). Unlike a passenger's pickup pin, your departure pin is shown **exactly** to people searching for your trip. Pick the day (today and the next seven days) and the times:
+1. **Route and time.** Choose the campus and the direction (to the campus, or from it), then place your departure pin (for a ride to a campus, a saved **Home** point fills it in, chapter 01): a nearby corner or a landmark rather than your front door (see the pin help in chapter 02). Unlike a passenger's pickup pin, your departure pin is shown **exactly** to people searching for your trip. Pick the day (today and the next seven days) and the times:
    - **To a campus:** **Leave at** and **At <campus> by**. The second one is your **promise**: the latest you will arrive. The page shows how long the drive usually takes at that hour ("Usually 35 min at this hour").
    - **From a campus:** **Leave <campus> at**.
 2. **Seats.** One to four seats (three by default).

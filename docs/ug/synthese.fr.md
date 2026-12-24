@@ -23,7 +23,7 @@ CoUSJ est l'application de covoiturage de la communauté USJ : étudiants, ensei
 
 ## 3. Proposer un trajet (conducteur)
 
-1. Touchez **Offer a ride** sur **Home**. Choisissez le campus, le sens (vers le campus ou depuis le campus) et votre point de départ (un point **Home** enregistré dans **Edit profile**, visible de vous seul, le préremplit).
+1. Touchez **Offer a ride** sur **Home**. Choisissez le campus, le sens (vers le campus ou depuis le campus) et votre point de départ (un point **Home** enregistré dans **Edit profile**, visible de vous seul, le préremplit pour un trajet vers le campus).
 2. Fixez l'heure de départ et, pour un trajet vers le campus, l'heure d'arrivée au plus tard : c'est votre promesse aux passagers. Choisissez de 1 à 4 places et, si le trajet se répète, le jour de la semaine concerné (« Every Monday », par exemple ; les jours fériés sont sautés ; l'application ne permet pas encore d'arrêter la répétition). Un trajet se publie au moins 30 minutes à l'avance et jusqu'à 7 jours à l'avance.
 3. **Find passengers** montre les zones des passagers qui cherchent un trajet compatible ; vous pouvez les inviter.
 4. Quand une demande arrive, vous voyez le détour et la nouvelle heure d'arrivée : **Accept** ou **Decline**. Si un arrêt risque de vous faire dépasser votre promesse, l'application vous avertit et vous décidez.

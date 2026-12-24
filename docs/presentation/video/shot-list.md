@@ -12,7 +12,7 @@ the DEP clip. Personas are fictitious. Captions say "USJ community".
 - **Staging** deploys from `main` (`deploy-staging.yml` run 51599773792, 24 Dec 2026); no app on a phone has been run
   against it.
 - **Legal texts:** the demo charter, privacy notice and live-location notice the student approved are published by a
-  migration on staging and local (`20261223137000_b45_demo_legal_texts.sql`). USJ has not approved them.
+  migration on staging and local (`20261223137000_b45_demo_legal_texts.sql`, `20261224205000_b43_demo_privacy_v2.sql`). USJ has not approved them.
 - **Live location:** the migration `20261222100000` turns `features.live_location` on; DS-07 needs the published notice.
 - **Data:** the demo seed and reset on staging (B23 part b and demo script §8 to be confirmed). Reset before each take.
 - **Push:** DS-04 (and DS-09, DS-11) need push working on staging; no device evidence yet (B25, B34).

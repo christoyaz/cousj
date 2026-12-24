@@ -199,7 +199,7 @@ rls/public.*.test.sql (no insert), tools/keycloak/gotrue.int.test.ts, supabase/t
 tools/pentest/ (run by pnpm int:test in pr-checks) with security/pt-coverage.yaml (some cases partial or not built),
 .github/workflows/pr-checks.yml (gitleaks, Semgrep, osv-scanner, zizmor), docs/sd/annex-i-waf-integration-summary.md.
 HTTPS record, 24 Dec 2026: GitHub Actions uptime-probe run 51488011341 (certificates of api and idp passed) and
-deploy-staging run 51503388708 (smoke test passed, HSTS sent). SEC clip (demo-script §6): not built
+deploy-staging run 51599773792 (smoke test passed, HSTS sent). SEC clip (demo-script §6): not built
 (security/demo-attacks.sh does not exist). Penetration test: to prove (B99).
 Picture: layered diagram: app → TLS edge → server functions → row-level security → database.
 -->
@@ -241,7 +241,7 @@ Picture: the architecture diagram, to be drawn from docs/td/02-architecture.md (
 Apple developer team, which we ask of USJ. The trial ends; the
 plan is to move or stop before 28 Feb 2027. Production hosting cost is USJ's to decide; we give no figure.
 Proof: LICENSE; tools/checks/licences.ts; docs/adr/0017-staging-host-and-stack.md; docs/td/15-dependencies-licences-costs.md.
-Staging: deploy-staging run 51503388708 (24 Dec 2026, main at 4149e4ae) passed its smoke test; no app on a phone has
+Staging: deploy-staging run 51599773792 (24 Dec 2026, main at 13c856a85) passed its smoke test; no app on a phone has
 been run against it. Push services: docs/adr/0014-push-notifications.md. Routing on staging is off (times are estimates).
 Real map build of Lebanon: to prove (B14a).
 Picture: none.
@@ -260,7 +260,7 @@ Picture: none.
 8:00, 30 s. Notes: The documents are drafts written against the code of 23 and 24 Dec and will be re-verified. The handover line
 is the brief's condition for the winner, after the results. Restore drill and runbooks for incidents are not all done.
 Proof: docs/td/, docs/sd/, docs/dg/, docs/ig/, docs/ag/, docs/ug/, docs/fs/; CLAUDE.md "How work is built";
-.github/workflows/pr-checks.yml. Complete and checked documents: to prove (B114). PDFs: to prove (not generated).
+.github/workflows/pr-checks.yml. Complete and checked documents: to prove (B114). PDFs: none checked or released.
 Picture: a shelf of the document covers, once PDFs exist.
 -->
 
@@ -315,7 +315,7 @@ two need things not built; this draft leaves no time for them in the 10:00: the 
 Emergency beats of the script are skipped (not built). DS-01 shows the Keycloak page: say so.
 Notes: Seeded, fictitious personas only. Have a recorded fallback video. The demo host needs the live-location notice published: without it the server refuses to publish a trip
 (live_consent_required). A migration publishes the demo texts the student approved where app.env is staging or local
-(20261223137000_b45_demo_legal_texts.sql; docs/runbooks/demo-reset.md); check it after each reset.
+(20261223137000_b45_demo_legal_texts.sql and 20261224205000_b43_demo_privacy_v2.sql; docs/runbooks/demo-reset.md); check it after each reset.
 Proof: supabase/seed/demo.json, docs/runbooks/demo-reset.md. A timed full run on devices: to prove (B55, B112). Fallback
 video: to prove (B111).
 Picture: split screen of the driver's and the passenger's phones.
@@ -328,9 +328,9 @@ Picture: split screen of the driver's and the passenger's phones.
 CoUSJ: the trips the USJ community already makes, shared
 
 <!--
-Q&A. Notes: answers to prepare in qa-bank.md (20 or more, not written yet): why not WhatsApp or a commercial app; who can
+Q&A. Notes: answers to prepare in qa-bank.md (drafted, 29 answers, not rehearsed): why not WhatsApp or a commercial app; who can
 sign in; what about an accident or harassment; where is the data; what if USJ refuses live sharing; what it costs to run;
 how STI takes it over; why one person with an AI pair. For the last one, point to docs/AI-USAGE.md.
-Proof: docs/AI-USAGE.md. Q&A bank: to prove (B112).
+Proof: docs/AI-USAGE.md. Q&A bank: drafted, 29 answers, not rehearsed (B112).
 Picture: the wordmark.
 -->

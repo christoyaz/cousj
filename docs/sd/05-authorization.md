@@ -84,13 +84,13 @@ Not built: the daily search-volume flag for moderators, and coarsening exact coo
 
 ## Sanctions
 
-| Capability                     | Suspended (7 or 30 days)                                                                            | Banned                                |
-| ------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Search, publish, request, chat | No                                                                                                  | No                                    |
-| Own data and export            | Yes                                                                                                 | Yes                                   |
-| Future trips and bookings      | Those that start before the suspension ends are cancelled by the system; repeating trips are paused | Cancelled by the system; series ended |
-| Staff roles                    | Not usable                                                                                          | Revoked                               |
-| Sessions ended                 | **Not built**                                                                                       | **Not built**                         |
+| Capability                     | Suspended (7 or 30 days)                                                                            | Banned                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Search, publish, request, chat | No                                                                                                  | No                                                       |
+| Own data and export            | Yes                                                                                                 | Yes                                                      |
+| Future trips and bookings      | Those that start before the suspension ends are cancelled by the system; repeating trips are paused | Cancelled by the system; series ended                    |
+| Staff roles                    | Not usable                                                                                          | Revoked                                                  |
+| Sessions ended                 | Built (#860); a token already issued lives up to an hour                                            | Built (#860); a token already issued lives up to an hour |
 
 A moderator may warn or suspend; only an admin with a fresh sign-in may ban or lift a ban. A reason is required and the action is audited.
 

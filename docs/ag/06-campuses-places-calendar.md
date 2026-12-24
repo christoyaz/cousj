@@ -1,6 +1,6 @@
 # 06 · Campuses, places and the calendar
 
-> Sources: 09 §9.2 (AG, chapter 06); 06 §9.7–§9.8; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/router.tsx`, migrations `c07_*`, `b23_holidays`, `b23_reference_rows`.
+> Sources: 09 §9.2 (AG, chapter 06); 06 §9.7–§9.8; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Thu 24 Dec 2026: `apps/console/src/router.tsx`, migrations `c07_*`, `b23_holidays`, `b23_reference_rows`.
 
 **Draft status. The console lists and edits campuses and their gates, and has no calendar page yet.** You can also see the **Campuses this week** table on the Overview.
 
