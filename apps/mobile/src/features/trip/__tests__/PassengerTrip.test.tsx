@@ -575,6 +575,33 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(screen.queryByRole('button', { name: 'Report' })).toBeNull();
   });
 
+  it("shows the driver's car on the driver card too (05 M35, X1)", async () => {
+    searched();
+    const answer = {
+      make: 'Zephyrine',
+      model: 'Moulin',
+      category: 'family_sedan',
+      colour: 'grey',
+      plate: null,
+    };
+    mockCarRead.mockResolvedValue({ data: { car: answer }, error: null } as never);
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(await screen.findAllByText('Grey Zephyrine Moulin')).toHaveLength(1);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Maya Khoury, Verified, 2 seats left' }),
+    );
+    expect(await screen.findAllByText('Grey Zephyrine Moulin')).toHaveLength(2);
+    mockCarRead.mockResolvedValue({ data: { car: null }, error: null });
+  });
+
   it('opens the driver card at once when asked (from M23)', async () => {
     searched();
     await renderWithI18n(

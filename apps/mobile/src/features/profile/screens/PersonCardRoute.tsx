@@ -14,6 +14,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, ErrorState, Skeleton } from '../../../ui';
 import { NotFoundRoute } from '../../boot';
+import { TripCar } from '../../vehicles';
 import { usePersonCard } from '../profile-reads-queries';
 import { PersonCardScreen } from './PersonCardScreen';
 
@@ -25,10 +26,16 @@ export function PersonCardRoute() {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ userId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    userId?: string | string[];
+    context?: string | string[];
+  }>();
   // A list or no value is no id: usePersonCard answers notFound for it without a call.
   const userId = typeof params.userId === 'string' ? params.userId : '';
   const { query, retry } = usePersonCard(userId);
+  // Opened from a trip's driver row (05 M35 `context=trip:<id>`): that trip's car, as far as the server gives it.
+  const context = typeof params.context === 'string' ? params.context : '';
+  const tripId = context.startsWith('trip:') ? context.slice('trip:'.length) : null;
   if (query.status === 'notFound') return <NotFoundRoute />;
 
   const onClose = () => {
@@ -44,6 +51,7 @@ export function PersonCardRoute() {
         verified={card.verified}
         faculty={card.faculty === null ? null : card.faculty.name}
         weeklyDays={null}
+        car={tripId === null ? null : <TripCar tripId={tripId} onCard />}
         onReport={() => router.push(`/report/new?subject=user&id=${card.id}`)}
         onBlock={() => router.push(`/block/${card.id}`)}
       />

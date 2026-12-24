@@ -1,20 +1,20 @@
-// M26's car line under the driver row (05 M26; review-log X1-2, X1-11): the colour and the car, and the plate only
+// The trip's car under its driver (05 M26, M35, M36; review-log X1-2, X1-11): the colour and the car, and the plate only
 // when the server gives it (a confirmed or boarded passenger). A trip with no car, the extra off and a failed read
 // all show nothing: the trip page never waits on the car.
 import { getTripVehicle, type TripVehicle } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
 import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText } from '../../../ui';
-import { carName, formatPlate } from '../car';
-import { CATEGORY_KEYS, COLOUR_KEYS } from '../keys';
+import { AppIcon, AppText } from '../../../ui';
+import { formatPlate } from '../car';
+import { useCarLine } from '../useCarLine';
 import { READ_TIMEOUT_MS } from '../useMyVehicles';
 
-export function TripCar({ tripId }: { tripId: string }) {
+export function TripCar({ tripId, onCard = false }: { tripId: string; onCard?: boolean }) {
   const theme = useAppTheme();
-  const { t } = useTranslation();
+  const carLine = useCarLine();
   const [read, setRead] = useState<{ tripId: string; car: TripVehicle | null } | null>(null);
 
   useEffect(() => {
@@ -36,17 +36,30 @@ export function TripCar({ tripId }: { tripId: string }) {
 
   const car = read?.tripId === tripId ? read.car : null;
   if (car === null) return null;
-  const name = t('vehicles.trip.car', {
-    colour: t(COLOUR_KEYS[car.colour]),
-    car: carName(car, t(CATEGORY_KEYS[car.category])),
-  });
+  const name = carLine(car);
+  const line = car.plate === null ? name : `${name} · ${formatPlate(car.plate)}`;
+  // M35's lines carry an icon and sit inside the card's own gutter.
+  if (onCard) {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
+        <AppIcon name="car.details" size="sm" />
+        <AppText
+          testID="trip.car"
+          role="secondary"
+          style={{ flex: 1, color: theme.colors.onSurface }}
+        >
+          {line}
+        </AppText>
+      </View>
+    );
+  }
   return (
     <AppText
       testID="trip.car"
       role="secondary"
       style={{ color: theme.colors.onSurfaceVariant, paddingHorizontal: tokens.layout.gutter }}
     >
-      {car.plate === null ? name : `${name} · ${formatPlate(car.plate)}`}
+      {line}
     </AppText>
   );
 }

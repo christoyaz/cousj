@@ -3,8 +3,8 @@
 // the trip starts and ends, the day, the times, the seats), the visibility notice and Publish. The facts are
 // the form's, drawn as 05 M20 lists them: the driver's point and the campus, "Leave 07:25 · at CST by 08:05"
 // or "Leave CST at 17:30", the seats. While the publish runs, Publish is busy and pressed again does nothing
-// (the route sends one idempotency key per Publish, 05 M20 Accept). No price, car or instant booking before
-// B71, B57 and B90.
+// (the route sends one idempotency key per Publish, 05 M20 Accept). The car is X1's (B57); no price or instant booking before
+// B71 and B90.
 import { tokens } from '@cousj/design-tokens';
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -22,6 +22,8 @@ export interface PublishReviewScreenProps {
   campus: { code: string; short_name: string };
   /** The route's small map, when the page has one. */
   map?: ReactNode;
+  /** The car the publish sends, in one line (X1); left out without one. */
+  car?: string;
   /** The publish is running. */
   publishing?: boolean;
   /** The first date shown; a weekly trip inside the lead starts a week after the chosen day. */
@@ -51,6 +53,7 @@ export function PublishReviewScreen({
   form,
   campus,
   map,
+  car,
   publishing = false,
   firstDay = form.day,
   onBack,
@@ -91,6 +94,7 @@ export function PublishReviewScreen({
         <Fact value={day} />
         <Fact value={times} />
         <Fact value={t('common.seats.value', { count: form.seats })} />
+        {car === undefined ? null : <Fact value={car} />}
         <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
           {t('publish.visibility_notice')}
         </AppText>

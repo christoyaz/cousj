@@ -279,7 +279,9 @@ function DriverCard({
   open,
   weeklyDays,
   onLeave,
+  tripId,
 }: {
+  tripId: string;
   driver: Shown['driver'];
   driverId: string | null;
   open: boolean;
@@ -300,6 +302,7 @@ function DriverCard({
       faculty={query.status === 'ready' ? (query.card.faculty?.name ?? null) : null}
       weeklyDays={weeklyDays}
       onClose={onLeave}
+      car={open ? <TripCar tripId={tripId} onCard /> : null}
       {...(driverId === null
         ? {}
         : {
@@ -618,6 +621,7 @@ export function PassengerTrip({
       <NotificationsPromptHost show={requested} context="request" name={shown.driver.name} />
       <ModalSheet visible={card} onDismiss={() => setCard(false)} testID="trip.driver.sheet">
         <DriverCard
+          tripId={tripId}
           driver={shown.driver}
           driverId={shown.driverId}
           open={card}

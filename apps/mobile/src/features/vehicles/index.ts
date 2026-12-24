@@ -3,6 +3,7 @@ export { CarFormRoute } from './screens/CarFormRoute';
 export { MyCarsRoute } from './screens/MyCarsRoute';
 export { useMyVehicles } from './useMyVehicles';
 export { carName } from './car';
+export { useCarLine } from './useCarLine';
 export { CATEGORY_KEYS, COLOUR_KEYS } from './keys';
 export type { Vehicle as CarOnM19 } from '@cousj/schemas';
 export { TripCar } from './components/TripCar';

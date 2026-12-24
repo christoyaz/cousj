@@ -10,7 +10,7 @@
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -56,6 +56,8 @@ export interface PassengerDayScreenProps {
   onMessage: (conversationId: string) => void;
   /** The driver's live car and its status line (B38a); left out, the line reads "On the way · live" and no car shows. */
   car?: LiveCarView | null;
+  /** The driver's car, in words, under the driver (05 M36 peek, X1). */
+  vehicle?: ReactNode;
 }
 
 const TRIP_OVER: Record<string, string> = {
@@ -81,6 +83,7 @@ export function PassengerDayScreen({
   onDriver,
   onMessage,
   car = null,
+  vehicle,
 }: PassengerDayScreenProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -256,6 +259,7 @@ export function PassengerDayScreen({
                 )}
               </>
             )}
+            {vehicle}
             <View style={{ paddingHorizontal: edge }}>
               {day.status === 'pending' ? (
                 <StatusStrip kind="neutral" icon="time" text={t('tripday.pending')} />
