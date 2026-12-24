@@ -28,8 +28,9 @@ export function usePushOpen({ active, port, client }: PushOpenOptions): void {
     navigate.current = router;
   });
   useEffect(() => {
-    if (!active) return undefined;
+    // Made before the member is in, so that a tap's age counts from when the app got it (05 §12.3).
     const taps = port ?? appPushTaps();
+    if (!active) return undefined;
     const rpc = client ?? getSupabase();
     const opened = new Set<string>();
     const calls = new Set<AbortController>();

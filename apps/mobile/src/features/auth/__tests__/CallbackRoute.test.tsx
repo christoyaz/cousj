@@ -6,6 +6,7 @@
 import { act, screen, waitFor } from '@testing-library/react-native';
 import type { BootState } from '../../boot/boot-machine';
 import { renderWithI18n } from '../../../test/render';
+import { STEP_UP_PROMPT, signIn } from '../sign-in';
 import { CallbackRoute } from '../screens/CallbackRoute';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -35,11 +36,18 @@ jest.mock('expo-constants', () => ({
 
 let mockParams: Record<string, string | string[]> = {};
 const mockReplace = jest.fn<undefined, [string]>();
+const mockBack = jest.fn<undefined, []>();
+const mockCanGoBack = { value: true };
 const mockDismissTo = jest.fn<undefined, [unknown]>();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ replace: mockReplace, dismissTo: mockDismissTo }),
+  useRouter: () => ({
+    replace: mockReplace,
+    back: mockBack,
+    canGoBack: () => mockCanGoBack.value,
+    dismissTo: mockDismissTo,
+  }),
 }));
 
 // The gate's state, which a test changes as the SIGNED_IN run would: the route re-renders with it.
@@ -77,6 +85,8 @@ beforeEach(() => {
   mockScheme.value = 'cousj-dev';
   mockGate.state = signedOut;
   mockReplace.mockClear();
+  mockBack.mockClear();
+  mockCanGoBack.value = true;
   mockDismissTo.mockClear();
   mockAuth.exchangeCodeForSession.mockClear();
 });
@@ -182,5 +192,120 @@ describe('CallbackRoute: M03 completes the sign-in (05 §6.1 step 5)', () => {
       expect(mockReplace.mock.calls).toEqual([['/']]);
       expect(mockDismissTo).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('CallbackRoute during a step-up (05 §6.13; B43)', () => {
+  // The member is signed in already and M61 waits for the provider's answer: when Android hands the link to the
+  // router too, the route finishes the exchange (one code, one exchange) and returns to M61, not to the home page.
+  async function openStepUp() {
+    let close: (answer: { type: string }) => void = () => undefined;
+    const pending = new Promise<{ type: string }>((resolve) => {
+      close = resolve;
+    });
+    mockAuth.signInWithOAuth.mockResolvedValue({
+      data: { url: 'https://idp.test/authorize' },
+      error: null,
+    });
+    const running = signIn({
+      auth: mockAuth as never,
+      browser: { openAuthSessionAsync: () => pending },
+      provider: 'keycloak',
+      redirectTo: 'cousj-dev://auth/callback',
+      ephemeral: false,
+      prompt: STEP_UP_PROMPT,
+    });
+    await Promise.resolve();
+    return {
+      close: () => {
+        close({ type: 'cancel' });
+        return running;
+      },
+    };
+  }
+
+  it('exchanges the code although a session exists, then goes back to the page that asked, not home', async () => {
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'old' } },
+      error: null,
+    } as never);
+    mockGate.state = { kind: 'active', offline: false };
+    const stepUp = await openStepUp();
+    mockParams = { code: 'fixture-code-cb-step-up' };
+    await renderWithI18n(<CallbackRoute />);
+    await waitFor(() =>
+      expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledWith('fixture-code-cb-step-up'),
+    );
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(mockReplace).not.toHaveBeenCalled();
+    await stepUp.close();
+    mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  });
+
+  it('with nothing to go back to, it opens M61 again', async () => {
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'old' } },
+      error: null,
+    } as never);
+    mockGate.state = { kind: 'active', offline: false };
+    mockCanGoBack.value = false;
+    const stepUp = await openStepUp();
+    mockParams = { code: 'fixture-code-cb-step-up-2' };
+    await renderWithI18n(<CallbackRoute />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/privacy/delete'));
+    expect(mockBack).not.toHaveBeenCalled();
+    await stepUp.close();
+    mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  });
+
+  it('a refused callback while the member is signed in goes back too, though the step-up has settled already', async () => {
+    // signIn settles in microtasks for a callback that needs no network (access_denied), before the route's effect.
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'old' } },
+      error: null,
+    } as never);
+    mockGate.state = { kind: 'active', offline: false };
+    mockParams = { error: 'access_denied' };
+    await renderWithI18n(<CallbackRoute />);
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(mockReplace).not.toHaveBeenCalled();
+    mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  });
+
+  it('a refused callback whose session cannot be read leaves for the welcome page with the refusal, not the splash', async () => {
+    mockAuth.getSession.mockRejectedValue(new Error('secure store unreadable'));
+    mockGate.state = { kind: 'signedOut' } as never;
+    mockParams = { error: 'access_denied' };
+    await renderWithI18n(<CallbackRoute />);
+    await waitFor(() =>
+      expect(mockDismissTo).toHaveBeenCalledWith({
+        pathname: '/welcome',
+        params: { answer: 'refused' },
+      }),
+    );
+    expect(mockBack).not.toHaveBeenCalled();
+    mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  });
+
+  it('a refused callback whose session read never answers still leaves after a short wait', async () => {
+    jest.useFakeTimers();
+    try {
+      mockAuth.getSession.mockReturnValue(new Promise(() => undefined) as never);
+      mockGate.state = { kind: 'signedOut' } as never;
+      mockParams = { error: 'access_denied' };
+      await renderWithI18n(<CallbackRoute />);
+      expect(mockDismissTo).not.toHaveBeenCalled();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(3000);
+      });
+      expect(mockDismissTo).toHaveBeenCalledWith({
+        pathname: '/welcome',
+        params: { answer: 'refused' },
+      });
+    } finally {
+      jest.useRealTimers();
+      mockAuth.getSession.mockReset();
+      mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    }
   });
 });
