@@ -1,0 +1,25 @@
+# b75-ratings-db
+
+Ratings, the database part, behind `features.ratings` (off) (B75).
+
+## CHANGELOG
+
+### Added
+
+- B75: the server side of ratings, switched off: stars and positive tags after a completed ride, hidden until both have rated; the member's export includes them.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                              |
+| --------------- | ---- | -------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B75  | Cloud thread (Claude Sonnet): ratings table, submit and pending-list RPCs. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                     |     |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| Thu 24 Dec 2026 | B75 | Student: the extras start now, before G-Q, each off behind its flag until the student approves it; X4 ratings is one of the first.                                                                           |     |
+| Thu 24 Dec 2026 | B74 | Decided by Claude: the rating window starts at the booking's completed_at (03 §4.8; the same instant as the arrival 02 §6.9.1 names).                                                                        |     |
+| Thu 24 Dec 2026 | B75 | Decided by Claude: across a block, either way, the ride cannot be rated and is not listed, as other reads of the ride hide it. A one-sided rating never counts, so blocking gives nobody a way to dodge one. |     |
+| Thu 24 Dec 2026 | B75 | Decided by Claude: rating.revealed reaches the side who rated first; the second side learns it from submit_rating's answer (the event emitter never notifies a member of their own act, 03 §1.7).            |     |
+| Thu 24 Dec 2026 | B74 | Decided by Claude: the private report after 1 or 2 stars is a report on the member with source `rating` (a rating has no text to report); the app part builds it.                                            |     |

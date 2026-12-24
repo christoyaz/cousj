@@ -1234,6 +1234,7 @@ return private.idem_finish(v_uid, p_client_request_id,
 - **Validation:** the booking reached `completed`; `now ≤ completed_at + 7 days` (`too_late`); one rating per `(booking, rater)` (`duplicate_request`).
 - **Effects:** insert a hidden rating; if the counterpart already rated, reveal both and refresh both members' aggregates (`rating_avg` and `rating_count` over revealed ratings; the average shows from 3).
 - **Returns:** `{revealed: boolean, offer_report: p_stars <= 2}`. **Notifications:** `rating.revealed` (in-app) to both when revealed.
+*As built Thu 24 Dec 2026 (B75 part 1; decisions log):* the window is `completed_at + ratings.window`; across a block, either way, the ride answers `not_found` and is not listed; `rating.revealed` reaches the first rater (the second has the answer); with `features.ratings` off, `submit_rating` answers `invalid_input` (`not_available`) and `list_pending_ratings` is empty.
 
 ### 4.9 Safety and moderation (Core)
 
