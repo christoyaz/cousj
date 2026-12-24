@@ -889,7 +889,7 @@ APP-CONCEPT: the driver's live position is shown on the in-app map to everyone i
 - No attachments, no images (APP-CONCEPT). Links are shown as plain text; tapping one shows the full host and asks for confirmation; only `https:` opens.
 - A Lebanese mobile-number pattern in a draft shows the tip "You don't need to share your phone number: keep chatting here." Nothing is blocked (BR-06.2).
 - Read-only 24 h after the trip; purged 30 days after unless a report holds it; a block makes it read-only at once.
-- Report on every message: the report freezes the whole conversation up to that moment into `reports.evidence` (legal hold).
+- Report on every message: the report freezes the message into `reports.evidence` (legal hold), with the 10 before and after only on the reporter's yes (03 §3.17; amended Thu 24 Dec 2026, B40).
 - Push text is generic ("New message about your 07:30 trip"); the body never leaves the database except to the two participants' apps.
 
 ### 9.4 Community-rules filter (store requirement)
@@ -1068,7 +1068,7 @@ All device events are POST bodies (never URLs), carry `client_event_id` for idem
 ### 13.2 Reports and sanctions
 - Categories: 02 §4's enum `report_category`: `harassment`, `inappropriate_message`, `unsafe_driving`, `asked_for_cash_or_fare`, `fake_identity`, `discrimination`, `spam`, `low_rating_followup`, `payment`, `charter`, `other` *(amended Tue 15 Dec 2026, B39 follow-ups, decided by Claude: this list used older names; 02 owns the enum, so the two now agree. `unwanted_contact_or_stalking` is `harassment`, `impersonation` is `fake_identity`, `payment_or_fraud` is `payment`. `appeal` is dropped: a sanctioned member appeals by writing to `support.contact_email` (06 OQ-C5), not through a report)*.
 - Who may report *(Thu 17 Dec 2026, B39 follow-ups, the student's decision)*: an onboarded member who is active or suspended, never a banned member or one being deleted; a block never stops a report (see 03 §4.9). Accepted, bounded: like an active member, a suspended one can learn by filing that a past counterpart is banned or being deleted: the answer is `not_found`, raised before the rate limit and writing no report and no audit row, so it is unmetered, and it tells a suspended member no more than an active member already learns.
-- Filing a report about a conversation or a message freezes the conversation up to that moment into `reports.evidence` with `legal_hold = true`; the reporter's identity is never shown to the reported member.
+- Filing a report about a conversation or a message freezes into `reports.evidence` what the reporter shared (03 §3.17: without the yes, the reported message alone; amended Thu 24 Dec 2026, B40) with `legal_hold = true`; the reporter's identity is never shown to the reported member.
 - Sanctions: warn → suspend 7 or 30 days → ban; always a human decision with a reason and an audit record (APP-CONCEPT §2); **a ban needs the admin role** [03 DL-10]; the subject is told the action, the reason and the end date, never the reporter. No sanction touches the subject's earned "Verified" mark (S0-38, 06 §9.3): it is a milestone kept for good, and while a suspension or a ban lasts the member is in no search and has no upcoming trip anyway (§6.7).
 - Harassment reports can be read as data about penal offences (Law 205/2020; Law 81 Art. 97 licence regime) [V, 05 §4.1]: reports hold the minimum (category, short text, snapshot), keep a short retention (§20.7) and point serious cases to USJ's own procedure outside the app [U].
 
