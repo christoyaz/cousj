@@ -6,7 +6,7 @@
 // ErrorState with Try again. The clock ticks every 30 s (useNow), so a button opens without a tap, and the trip
 // topic (useTripTopic) reads the trip again when it changes, for the driver's day and the passenger's alike. Once the
 // trip has arrived the wrap-up (M40) opens over it, for either (WrapUpHost).
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -100,7 +100,9 @@ export function TripDayRoute() {
   // It names the trip it was pressed for, so another trip's day opened in this same screen shows its own.
   const [wrapUpClosedFor, setWrapUpClosedFor] = useState<string | null>(null);
   const wrapUpClosed = wrapUpClosedFor === tripId;
-  const wrapUp = { closed: wrapUpClosed, onDone: () => setWrapUpClosedFor(tripId) };
+  // A notice tapped over the day opens M26 with its own sheet: this one steps back meanwhile, so there is one.
+  const away = !useIsFocused();
+  const wrapUp = { closed: wrapUpClosed || away, onDone: () => setWrapUpClosedFor(tripId) };
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
   useTripTopic(tripId, refetch);
@@ -149,6 +151,7 @@ export function TripDayRoute() {
           trip={query.trip}
           now={now}
           actions={actions}
+          onChanged={refetch}
           onBack={() => router.back()}
           onNavigate={() =>
             router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
@@ -161,7 +164,7 @@ export function TripDayRoute() {
         viewer="driver"
         direction={query.trip.direction}
         campus={query.trip.campus.shortName}
-        closed={wrapUpClosed}
+        closed={wrapUp.closed}
         onDone={wrapUp.onDone}
       />
       {actions.consent === null ? null : (
