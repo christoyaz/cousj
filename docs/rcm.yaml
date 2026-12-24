@@ -94,7 +94,7 @@ rows:
       - apps/mobile/src/features/trip/__tests__/EditTripRoute.test.tsx
       - apps/mobile/src/features/trip/__tests__/trip-writes.test.ts
       - e2e/maestro/trips/edit-notifies-free-cancel.yaml
-    # Missing: editing a weekly series in the app; no run of a time change; the flow passed on a branch (run 51561858747) and failed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec).
+    # Missing: editing a weekly series in the app; no run of a time change; the flow passed on branches (runs 51561858747 and 51584104721) and failed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec).
   - id: F-04
     source: brief
     text: "« …et l'annulation de trajets » — a driver cancels a trip"
