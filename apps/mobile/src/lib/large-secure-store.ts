@@ -47,8 +47,13 @@ export const aesGcm: Cipher = {
   },
   async open(key, sealed) {
     const imported = await AESEncryptionKey.import(key, 'base64');
-    const bytes = await aesDecryptAsync(AESSealedData.fromCombined(sealed), imported);
-    return new TextDecoder().decode(bytes);
+    // Bytes, not the base64 text: expo-crypto's Android `fromCombined` takes a ByteArray only (iOS takes both),
+    // and with text every stored value, the PKCE verifier among them, read back as nothing.
+    const combined = Uint8Array.from(atob(sealed), (character) => character.charCodeAt(0));
+    const bytes = await aesDecryptAsync(AESSealedData.fromCombined(combined), imported);
+    // On Android 8 and 9 expo-crypto 57 hands over 16 zero bytes after the text (fixed in expo-crypto 59). What
+    // this store holds is text that never ends in a NUL, so trailing NULs are dropped.
+    return new TextDecoder().decode(bytes).replace(/\0+$/, '');
   },
 };
 

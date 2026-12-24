@@ -48,6 +48,8 @@ jest.mock('../lib/supabase', () => {
     },
   };
 });
+const mockRemoveExport = jest.fn();
+jest.mock('../lib/export-file', () => ({ removeExportCopy: () => mockRemoveExport() as unknown }));
 const { mockClient } = jest.requireMock<{ mockClient: MockClientState }>('../lib/supabase');
 
 const Blank = () => null;
@@ -99,6 +101,13 @@ async function booted(fake: FakeBootClient) {
 }
 
 describe('the root layout hooks up the boot gate (05 §3.1)', () => {
+  it('removes a data export left in the cache by the last run (05 M60)', async () => {
+    mockRemoveExport.mockClear();
+    mockClient.fake = fakeBootClient(present, online());
+    await renderRouter(routes, { initialUrl: '/' });
+    await waitFor(() => expect(mockRemoveExport).toHaveBeenCalledTimes(1));
+  });
+
   it.each<[string, Parameters<typeof fakeBootClient>, string]>([
     [
       'updateRequired (maintenance) → M10',

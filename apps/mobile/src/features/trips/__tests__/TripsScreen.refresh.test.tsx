@@ -24,8 +24,12 @@ const mockCalls: Args[] = [];
 let mockRespond: (args: Args) => Promise<Answer>;
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
-    rpc: (_name: string, args: Args) => ({
+    rpc: (name: string, args: Args) => ({
       abortSignal: () => {
+        // The bell's own read, beside the list's.
+        if (name === 'get_unread_counts') {
+          return Promise.resolve({ data: { notifications: 0 }, error: null, status: 200 });
+        }
         mockCalls.push(args);
         return mockRespond(args);
       },

@@ -1,7 +1,7 @@
 // M12 My trips (05 M12, §3.3; B25, B28, B36 part 4b): the large title, then the list read from list_my_trips
 // (useMyTrips): the chips All · Driving · Riding, Upcoming and Past, each row opening its trip (M26). With no
 // trip at all, 07 §5.11's Upcoming empty line, with Find a ride (M22 "Where to?", B30) and Offer a ride (M16,
-// B28) under it (05 M12 States); an empty Upcoming under the chips says the same (TripsList). A failed read is an
+// B28) under it (05 M12 States). The header holds Home's bell in every state (§3.3). A failed read is an
 // ErrorState with Try again; over rows already loaded it is the "Couldn't refresh." strip above the list, except
 // offline, where S-OFF's strip stands alone (05 §4.1).
 import { tokens } from '@cousj/design-tokens';
@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ErrorState } from '../../../ui';
+import { BellButton, useHomeBell } from '../../home';
 import { TabShell } from '../../shell';
 import { useMyTrips } from '../useMyTrips';
 import { TripsList, type TripsFilter } from './TripsList';
@@ -28,6 +29,17 @@ export function TripsScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState<TripsFilter>('all');
   const { query, refetch } = useMyTrips(filter);
+  const unread = useHomeBell();
+  const header = (
+    <Stack.Screen
+      options={{
+        title: t('trips.title'),
+        headerRight: () => (
+          <BellButton count={unread} onOpen={() => router.push('/notifications')} />
+        ),
+      }}
+    />
+  );
 
   if (
     query.status === 'ready' &&
@@ -37,23 +49,26 @@ export function TripsScreen() {
     query.past.length === 0
   ) {
     return (
-      <TabShell
-        title={t('trips.title')}
-        screen="trips"
-        page="background"
-        empty={{
-          icon: 'tab.trips',
-          text: t('trips.empty'),
-          primary: { label: t('common.findRide'), onPress: () => router.push('/find') },
-          secondary: { label: t('common.offerRide'), onPress: () => router.push('/publish') },
-        }}
-      />
+      <>
+        {header}
+        <TabShell
+          title={t('trips.title')}
+          screen="trips"
+          page="background"
+          empty={{
+            icon: 'tab.trips',
+            text: t('trips.empty'),
+            primary: { label: t('common.findRide'), onPress: () => router.push('/find') },
+            secondary: { label: t('common.offerRide'), onPress: () => router.push('/publish') },
+          }}
+        />
+      </>
     );
   }
   const failure = query.status === 'error' ? errorText(query.error, REF) : null;
   return (
     <>
-      <Stack.Screen options={{ title: t('trips.title') }} />
+      {header}
       <View
         testID="trips"
         style={{
