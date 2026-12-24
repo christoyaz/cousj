@@ -37,6 +37,8 @@ export interface RequestSeatSheetProps {
   now: Date;
   /** The trip repeats weekly and this is its weekday, "Monday": the sheet offers "Every Monday" (S0-90). */
   weeklyOn?: string;
+  /** The search asked for every week (M22): the switch starts on. */
+  weeklyPreset?: boolean;
   /** Sends the request; the note comes trimmed, empty when none was written. */
   onSubmit: (request: { note: string; weekly?: true }) => void;
   submitting?: boolean;
@@ -61,6 +63,7 @@ export function RequestSeatSheet({
   stop,
   now,
   weeklyOn,
+  weeklyPreset = false,
   onSubmit,
   submitting = false,
   error,
@@ -68,7 +71,7 @@ export function RequestSeatSheet({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [note, setNote] = useState('');
-  const [weekly, setWeekly] = useState(false);
+  const [weekly, setWeekly] = useState(weeklyPreset);
   const grey = { color: theme.colors.onSurfaceVariant };
   const lineOf = (spoken: boolean) => {
     const values = {

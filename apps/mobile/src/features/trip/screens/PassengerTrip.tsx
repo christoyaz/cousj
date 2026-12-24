@@ -468,6 +468,7 @@ export function PassengerTrip({
             stop={shown.stop}
             now={now}
             weeklyOn={shown.weeklyOn}
+            weeklyPreset={prospect?.weekly === true}
             onSubmit={onSubmit}
             submitting={requestSeat.submitting}
             error={requestError === null ? undefined : t(requestError.key, requestError.params)}
