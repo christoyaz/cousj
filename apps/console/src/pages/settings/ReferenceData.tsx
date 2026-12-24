@@ -217,7 +217,10 @@ function Faculties() {
           className="grid gap-3 md:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if (ready) setAsking(true);
+            if (ready) {
+              save.reset();
+              setAsking(true);
+            }
           }}
         >
           <label className="grid gap-1 text-sm font-medium">
@@ -455,7 +458,11 @@ function LegalTexts() {
           </Button>
         </div>
       </form>
-      {publish.isSuccess ? <p role="status">{t('console.reference.published')}</p> : null}
+      {publish.isSuccess ? (
+        <p ref={takeLostFocus} tabIndex={-1} role="status">
+          {t('console.reference.published')}
+        </p>
+      ) : null}
       {asking ? null : lost}
       <ReasonDialog
         open={asking}

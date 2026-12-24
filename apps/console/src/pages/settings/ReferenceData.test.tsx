@@ -270,7 +270,8 @@ describe('ReferenceData, review of the final head', () => {
       confirm.click();
       confirm.click();
     });
-    expect(await screen.findByText(/Published/)).toBeTruthy();
+    const done = await screen.findByText(/Published\./);
+    await waitFor(() => expect(document.activeElement).toBe(done));
     expect(sent(calls, 'admin_publish_legal_document')).toHaveLength(1);
   });
 
@@ -288,8 +289,7 @@ describe('ReferenceData, review of the final head', () => {
     let lists = 0;
     setup((call) => {
       if (call.name === 'admin_publish_legal_document') return refused('network', 0);
-      if (call.name === 'admin_list_legal_documents' && ++lists > 1)
-        return refused('forbidden', 403);
+      if (call.name === 'admin_list_legal_documents' && ++lists > 1) return refused('network', 0);
       return reads(call);
     });
     const { confirm } = await publishLicences();
@@ -324,6 +324,11 @@ describe('ReferenceData, review of the final head', () => {
     const dialog = await save();
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    // Asked again after a correction, the dialog opens clean.
+    fireEvent.click(screen.getByRole('button', { name: 'Save faculty' }));
+    const again = await screen.findByRole('dialog');
+    expect(within(again).queryByRole('alert')).toBeNull();
+    fireEvent.click(within(again).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alert')).toBeNull();
     fail = false;
