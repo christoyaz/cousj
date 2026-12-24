@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(19);
+select plan(21);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -233,6 +233,36 @@ select 'a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-PIN'), pg_temp.uid
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'booking_conflict', 'a seat on the Beirut weekday refuses the request at 00:30 Beirut');
 rollback to savepoint after_midnight_guards;
+
+
+-- 5. The two parts together: the request the RPC wrote is the request the accept turns into a standing seat (the weekday the RPC
+-- stored is the seat's weekday). U-PIN asks weekly through the RPC (kept), the fixture's quote is copied for that request.
+create function pg_temp.ask_keep(p_code text) returns uuid
+language plpgsql as $$
+declare v uuid;
+begin
+  perform tests.authenticate_as(p_code);
+  v := (public.create_ride_request(p_trip_id => 'a2800000-0000-4000-8000-000000000001',
+    p_pickup_lat => 33.9708, p_pickup_lng => 35.6176, p_pickup_label => 'Jounieh highway exit', p_scope => 'weekly') ->> 'request_id')::uuid;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v;
+end;
+$$;
+savepoint end_to_end;
+create temp table e2e as select pg_temp.ask_keep('U-PIN') as req;
+insert into private.route_quotes select (jsonb_populate_record(null::private.route_quotes, to_jsonb(q) || jsonb_build_object(
+  'id', 'a1500000-0000-4000-8000-0000000000e1', 'subject_request_id', (select e.req from e2e as e), 'inputs_hash', repeat('2', 64)))).*
+from private.route_quotes as q where q.id = 'a1500000-0000-4000-8000-000000000002';
+create temp table e2e_acc as select pg_temp.accept('U-DRV', (select e.req from e2e as e), 'a1500000-0000-4000-8000-0000000000e1', false, null,
+  $p$select jsonb_build_object('seat', (select jsonb_build_object('n', count(*), 'status', min(sb.status::text),
+      'weekday_matches', bool_and(sb.weekday = r.weekly_weekday), 'from_request', bool_and(sb.created_from_request_id = r.id))
+    from public.series_bookings as sb join public.ride_requests as r on r.id = sb.created_from_request_id
+    where sb.passenger_id = pg_temp.uid('U-PIN')))$p$) as v;
+select is((select v #>> '{ok,outcome}' from e2e_acc), 'accepted', 'the driver accepts the request the RPC wrote');
+select is((select v #> '{probe,seat}' from e2e_acc), jsonb_build_object('n', 1, 'status', 'active', 'weekday_matches', true, 'from_request', true),
+  'and the standing seat is on the weekday the RPC stored, made from that request');
+rollback to savepoint end_to_end;
 
 select * from finish();
 rollback;
