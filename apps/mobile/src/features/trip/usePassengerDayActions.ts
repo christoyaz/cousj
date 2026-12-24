@@ -38,7 +38,7 @@ export function usePassengerDayActions(
   const { submitting, run } = useWrite();
   const { query } = useChats();
   const [notice, setNotice] = useState<DayNotice | null>(null);
-  const taps = useArrivalTaps(tripId, onChanged);
+  const taps = useArrivalTaps(tripId, onChanged, setNotice);
   const conversationId =
     query.status === 'ready'
       ? (query.conversations.find(
@@ -80,7 +80,7 @@ export function usePassengerDayActions(
 
   return {
     busy: submitting || taps.sending,
-    notice: taps.refused ?? notice ?? taps.waiting,
+    notice: notice ?? taps.refused ?? taps.waiting,
     conversationId,
     boarded: () => {
       // the driver came after all

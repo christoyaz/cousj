@@ -79,16 +79,21 @@ export function noticeOf(error: AppError): DayNotice {
 }
 
 /**
- * A trip's arrival taps as a screen shows them; the trip is read again once one got through. A refusal and the
- * waiting line are apart, because a screen shows the refusal over any other notice and the waiting line under it.
+ * A trip's arrival taps as a screen shows them; the trip is read again once one got through. The newest notice
+ * shows: `onRefused` lets the screen drop an older one when a kept tap is refused, and the waiting line shows
+ * under any other.
  */
 export function useArrivalTaps(
   tripId: string,
   onChanged: () => void,
+  onRefused: (none: null) => void,
 ): Pick<TripTaps, 'sending'> & { refused: DayNotice | null; waiting: DayNotice | null } {
   const taps = useTapQueue(tripId);
   // a refusal shown once does not come back with the screen
   useEffect(() => () => forgetRefusal(tripId), [tripId]);
+  useEffect(() => {
+    if (taps.refused !== null) onRefused(null);
+  }, [taps.refused, onRefused]);
   const seen = useRef(taps.delivered);
   useEffect(() => {
     if (taps.delivered > seen.current) onChanged();
@@ -145,7 +150,7 @@ export interface TripDayActions {
 export function useTripDayActions(tripId: string, onChanged: () => void): TripDayActions {
   const { submitting, run } = useWrite();
   const [notice, setNotice] = useState<DayNotice | null>(null);
-  const taps = useArrivalTaps(tripId, onChanged);
+  const taps = useArrivalTaps(tripId, onChanged, setNotice);
   const [codeMisses, setCodeMisses] = useState(0);
   const [codeLocked, setCodeLocked] = useState<ReadonlySet<string>>(new Set());
   // Why sharing last stopped by itself, from live-start: it outlives this screen, so a driver who left and came
@@ -387,8 +392,8 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
   return {
     busy: submitting || taps.sending,
     notice:
-      taps.refused ??
       notice ??
+      taps.refused ??
       taps.waiting ??
       (live.earlyArrival ? { kind: 'early' } : null) ??
       stopped,
