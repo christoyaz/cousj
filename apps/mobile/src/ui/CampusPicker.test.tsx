@@ -2,8 +2,10 @@
 // "Recent" group of at most three, "All campuses" by `sort`, the whole list one radio group, and the "No
 // campus matches" line. The rows are fictitious, so nothing here can come from a hard-coded campus.
 import { tokens } from '@cousj/design-tokens';
-import { fireEvent, screen, within } from '@testing-library/react-native';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Keyboard, Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
 import { useState } from 'react';
 import { renderWithI18n, visibleTexts } from '../test/render';
 import { expectTouchTarget, touchTarget } from '../test/touch-target';
@@ -322,4 +324,45 @@ describe('CampusPicker: Clear search, the full list one tap away (05 M22 States)
     expect(screen.queryByText(/No campus matches/u)).toBeNull();
     expect(radios()).toEqual([NAMES.CXA, NAMES.CXB, NAMES.CXC, NAMES.CXD]);
   });
+});
+
+const NAV_BAR = {
+  frame: { x: 0, y: 0, width: 360, height: 800 },
+  insets: { ...safeArea.initialWindowMetrics.insets, bottom: 48 },
+};
+
+describe('CampusPicker with the keyboard up (edge-to-edge: the window does not resize)', () => {
+  // Android reports the keyboard without the navigation bar under it (React Native's ReactRootView takes the
+  // bar's inset off), so the bar is added back; iOS reports the whole height.
+  it.each([
+    ['android', 348],
+    ['ios', 300],
+  ] as const)(
+    'on %s leaves %d under the list, so the last campus clears the keyboard',
+    async (os, room) => {
+      const before = Platform.OS;
+      Platform.OS = os;
+      const heard = new Map<string, (event?: unknown) => void>();
+      const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation(((
+        name: string,
+        run: () => void,
+      ) => {
+        heard.set(name, run);
+        return { remove: () => heard.delete(name) };
+      }) as never);
+      await renderWithI18n(
+        <SafeAreaProvider initialMetrics={NAV_BAR}>
+          <Picker />
+        </SafeAreaProvider>,
+      );
+      const root = () =>
+        StyleSheet.flatten(screen.getByTestId('campus-picker').props.style as ViewStyle);
+      await act(() => heard.get('keyboardDidShow')?.({ endCoordinates: { height: 300 } }));
+      expect(root()).toMatchObject({ paddingBottom: room });
+      await act(() => heard.get('keyboardDidHide')?.());
+      expect(root()?.paddingBottom ?? 0).toBe(0);
+      spy.mockRestore();
+      Platform.OS = before;
+    },
+  );
 });
