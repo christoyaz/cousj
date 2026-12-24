@@ -19,6 +19,6 @@ device.
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                    | Recorded in full |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Thu 24 Dec 2026 | B50 | Decided by Claude: PT-INJ-04 runs under the hosts' database log level (`log`), its control: no ERROR line is written, so member text is never echoed into the database log. | 08 §25.4         |
+| Date            | Id  | Decision                                                                                                                                                                      | Recorded in full                          |
+| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Thu 24 Dec 2026 | B50 | Decided by Claude: PT-INJ-04 runs under the hosts' database log level (`log`), its control: the database writes no ERROR line, so the probes' text is not written to its log. | `tools/pentest/inj/pt-inj-04.int.test.ts` |
