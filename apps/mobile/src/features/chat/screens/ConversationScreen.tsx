@@ -15,7 +15,6 @@ import { useEffect, useRef } from 'react';
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   View,
   type NativeScrollEvent,
@@ -23,12 +22,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { looksLikePhoneNumber } from '../phone-tip';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, ChatComposer, QuickReplies, StatusStrip } from '../../../ui';
 import { ChatHeader, type ChatTrip } from '../components/ChatHeader';
 import { MessageThread, type ChatMessage } from '../components/MessageThread';
 import { quickReplyKey, quickReplySet, type QuickReplyCode, type RideSide } from '../quick-replies';
+import { OfflineNotice } from '../../connection';
 
 /** A scroll this close to the top reads the older page; this close to the bottom follows new messages. */
 const EDGE = 120;
@@ -111,7 +112,7 @@ export function ConversationScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={{ flex: 1, backgroundColor: theme.colors.surface }}
       testID="conversation-screen"
     >
@@ -136,6 +137,7 @@ export function ConversationScreen({
           />
         </View>
       )}
+      <OfflineNotice />
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
@@ -188,6 +190,16 @@ export function ConversationScreen({
               <StatusStrip kind="error" text={refusal} testID="chat-refusal" />
             </View>
           )}
+          {looksLikePhoneNumber(draft) ? (
+            <View style={{ paddingHorizontal: theme.space['4'], paddingTop: theme.space['2'] }}>
+              <StatusStrip
+                kind="neutral"
+                icon="status.info"
+                text={t('chat.composer.phoneTip')}
+                testID="chat-phone-tip"
+              />
+            </View>
+          ) : null}
           {quickReplies ? (
             <QuickReplies
               replies={replies}

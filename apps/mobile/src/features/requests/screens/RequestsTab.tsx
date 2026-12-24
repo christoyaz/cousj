@@ -6,11 +6,17 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { quoteInsert } from '@cousj/api-client';
+import { getSupabase } from '../../../lib/supabase';
 import { useWithdrawRequest } from '../../trip';
 import { useRideRequests } from '../requests-queries';
+import { useRowEffects } from '../use-row-effects';
 import { RequestsScreen } from './RequestsScreen';
 
 const noRow = () => undefined;
+const quoter = (id: string, signal: AbortSignal) => quoteInsert(getSupabase(), id, signal);
+
+const NONE: readonly never[] = [];
 
 export function RequestsTab() {
   const { t } = useTranslation();
@@ -18,11 +24,12 @@ export function RequestsTab() {
   const { state, refetch } = useRideRequests();
   const { submitting, withdraw } = useWithdrawRequest();
   const [withdrawing, setWithdrawing] = useState<string | undefined>(undefined);
+  const toAnswer = useRowEffects(state.status === 'ready' ? state.toAnswer : NONE, quoter);
   return (
     <>
       <Stack.Screen options={{ title: t('requests.title') }} />
       <RequestsScreen
-        state={state}
+        state={state.status === 'ready' ? { ...state, toAnswer } : state}
         busyId={submitting ? withdrawing : undefined}
         onOpen={(id) => router.push(`/request/${id}`)}
         onWithdraw={(id) => {

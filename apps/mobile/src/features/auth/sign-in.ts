@@ -6,6 +6,7 @@
 import type { Session, SupabaseClient, SupportedStorage } from '@cousj/api-client';
 import { parseAuthCallback } from '@cousj/schemas';
 import type { AppEnv } from '../../lib/env';
+import { EXCHANGE_TIMEOUT_MS, giveUpWith } from '../../lib/exchange-limit';
 import type { AppError } from '../../lib/errors';
 
 /** The scopes the app asks for: no offline_access, no Microsoft Graph permission (08 §5.2). */
@@ -82,6 +83,8 @@ export interface SignInDeps {
   redirectTo: string;
   /** True in the e2e build only, so each run starts with no browser session (05 §6.1 step 4, PLAN F3). */
   ephemeral: boolean;
+  /** The browser came back with an answer: the page shows "Signing you in…" while it is read (S0-73). */
+  onReturned?: () => void;
 }
 
 const failed = (code: AppError['code']): SignInResult => ({ kind: 'failed', error: { code } });
@@ -117,6 +120,7 @@ export async function signIn(deps: SignInDeps): Promise<SignInResult> {
   }
   // cancel, dismiss, and a browser that is busy or did not come back: the member is back on M02.
   if (answer.type !== 'success') return failed('auth.cancelled');
+  deps.onReturned?.();
   return completeCallback(deps.auth, answer.url);
 }
 
@@ -133,15 +137,37 @@ export function completeCallback(auth: Auth, url: unknown): Promise<SignInResult
   const { code } = callback;
   const existing = running.get(code);
   if (existing !== undefined) return existing;
-  const attempt = exchangeOnce(auth, code).finally(() => running.delete(code));
+  const attempt = exchangeWithinLimit(auth, code).finally(() => running.delete(code));
   running.set(code, attempt);
   return attempt;
 }
 
-async function exchangeOnce(auth: Auth, code: string): Promise<SignInResult> {
+/**
+ * The exchange, or `timeout` when it has not answered in time: the page is never busy for good. Once it has
+ * given up, no exchange starts, and lib/exchange-limit.ts aborts one already out, so no late answer signs in.
+ */
+async function exchangeWithinLimit(auth: Auth, code: string): Promise<SignInResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const page = new AbortController();
+  const limit = new Promise<SignInResult>((resolve) => {
+    timer = setTimeout(() => {
+      page.abort();
+      resolve(failed('timeout'));
+    }, EXCHANGE_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([exchangeOnce(auth, code, page.signal), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function exchangeOnce(auth: Auth, code: string, page: AbortSignal): Promise<SignInResult> {
   try {
     // A session already made for this attempt: a second exchange of the used code would only fail.
     if ((await auth.getSession()).data.session !== null) return { kind: 'signedIn' };
+    if (page.aborted) return failed('timeout');
+    giveUpWith(page);
     await exchangeCode(auth, code);
     return { kind: 'signedIn' };
   } catch (error) {
