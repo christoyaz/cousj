@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(665);
+select plan(668);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -158,6 +158,9 @@ select ok(not has_function_privilege('service_role', 'private.broadcast(text, te
 select ok(not has_function_privilege('anon', 'private.push_catalogue(text)', 'execute'), 'anon may not execute private.push_catalogue(text)');
 select ok(not has_function_privilege('authenticated', 'private.push_catalogue(text)', 'execute'), 'authenticated may not execute private.push_catalogue(text)');
 select ok(not has_function_privilege('service_role', 'private.push_catalogue(text)', 'execute'), 'service_role may not execute private.push_catalogue(text)');
+select ok(not has_function_privilege('anon', 'private.push_muted(uuid, text, jsonb)', 'execute'), 'anon may not execute private.push_muted(uuid, text, jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.push_muted(uuid, text, jsonb)', 'execute'), 'authenticated may not execute private.push_muted(uuid, text, jsonb)');
+select ok(not has_function_privilege('service_role', 'private.push_muted(uuid, text, jsonb)', 'execute'), 'service_role may not execute private.push_muted(uuid, text, jsonb)');
 select ok(not has_function_privilege('anon', 'private.call_function(text)', 'execute'), 'anon may not execute private.call_function(text)');
 select ok(not has_function_privilege('authenticated', 'private.call_function(text)', 'execute'), 'authenticated may not execute private.call_function(text)');
 select ok(not has_function_privilege('service_role', 'private.call_function(text)', 'execute'), 'service_role may not execute private.call_function(text)');

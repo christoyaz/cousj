@@ -959,6 +959,45 @@ export type Database = {
         };
         Relationships: [];
       };
+      notification_preferences: {
+        Row: {
+          member_id: string;
+          messages: boolean;
+          reminders: boolean;
+          requests: boolean;
+          saved_rides: boolean;
+          trip_changes: boolean;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          member_id: string;
+          messages?: boolean;
+          reminders?: boolean;
+          requests?: boolean;
+          saved_rides?: boolean;
+          trip_changes?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          member_id?: string;
+          messages?: boolean;
+          reminders?: boolean;
+          requests?: boolean;
+          saved_rides?: boolean;
+          trip_changes?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'notification_preferences_member_id_fkey';
+            columns: ['member_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       notifications: {
         Row: {
           created_at: string;
@@ -2303,6 +2342,7 @@ export type Database = {
       get_my_recent_campuses: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_recent_pins: { Args: Record<PropertyKey, never>; Returns: Json };
       get_navigation_stops: { Args: { p_trip_id: string }; Returns: Json };
+      get_notification_preferences: { Args: Record<PropertyKey, never>; Returns: Json };
       get_passenger_request: { Args: { p_passenger_request_id: string }; Returns: Json };
       get_person_card: { Args: { p_user_id: string }; Returns: Json };
       get_pickup_code: { Args: { p_booking_id: string }; Returns: Json };
@@ -2430,6 +2470,16 @@ export type Database = {
           p_client_msg_id?: string;
           p_conversation_id: string;
           p_quick_reply?: string;
+        };
+        Returns: Json;
+      };
+      set_notification_preferences: {
+        Args: {
+          p_messages: boolean;
+          p_reminders: boolean;
+          p_requests: boolean;
+          p_saved_rides: boolean;
+          p_trip_changes: boolean;
         };
         Returns: Json;
       };
