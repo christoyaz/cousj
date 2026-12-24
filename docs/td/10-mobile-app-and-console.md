@@ -50,7 +50,7 @@ On the phone: the encrypted session, the account-state cache, the chosen navigat
 
 ### Performance budget
 
-Design 05 §16 sets the targets, measured on release builds. **No measurement is recorded in the repository** (step B101).
+Design 05 §16 sets the targets, measured on release builds. **No device measurement is recorded yet** (step B101); the bundle sizes are in `docs/perf/baseline.md`.
 
 | Metric             | Target                                     |
 | ------------------ | ------------------------------------------ |
