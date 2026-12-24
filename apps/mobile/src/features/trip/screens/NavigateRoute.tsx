@@ -16,10 +16,11 @@ import { Linking, Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { EmptyState, ErrorState, ModalSheet } from '../../../ui';
+import { EmptyState, ErrorState, ModalSheet, Skeleton } from '../../../ui';
 import { geoIntentUrl, googleMapsUrl, wazeUrl, type NavStop } from '../navigate';
 import { getNavApp, setNavApp, type NavApp } from '../nav-preference';
 import { useNavigationStops } from '../useNavigationStops';
+import { DayStatePage } from './DayStatePage';
 import { NavigateSheet } from './NavigateSheet';
 
 const REF = 'M37';
@@ -100,11 +101,24 @@ export function NavigateRoute() {
   };
 
   const page = { flex: 1, backgroundColor: theme.colors.surface } as const;
-  if (query.status === 'loading' || saved === undefined) return <View style={page} />;
+  // A saved app is read in a blink; only the stops' read takes long enough for the placeholder (05 §4.1 S-LOAD).
+  if (query.status === 'loading' || saved === undefined) {
+    return (
+      <DayStatePage onBack={back} testID="tripday.navigate.loading">
+        {query.status === 'loading' ? (
+          <Skeleton
+            screen={t('tripday.navigate.loading.screen')}
+            rows={2}
+            testID="tripday.navigate.loading"
+          />
+        ) : null}
+      </DayStatePage>
+    );
+  }
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
-      <View style={page}>
+      <DayStatePage onBack={back} testID="tripday.navigate.error">
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={refetch}
@@ -112,7 +126,7 @@ export function NavigateRoute() {
           retrying={query.retrying}
           testID="tripday.navigate.error"
         />
-      </View>
+      </DayStatePage>
     );
   }
   if (stops === null) {

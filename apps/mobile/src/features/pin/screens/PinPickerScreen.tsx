@@ -13,8 +13,9 @@ import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import pickupMarker from '../../../../assets/map/markers/mk-pickup.png';
 import type { PinPurpose } from '../../../lib/pin-result';
 import {
   CousjMap,
@@ -23,6 +24,7 @@ import {
   type LocateOutcome,
   type MapUrls,
 } from '../../../map';
+import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { useAppTheme } from '../../../theme/theme';
 import { ActionBar } from '../../../ui/ActionBar';
 import { AppBottomSheet, type SheetIndex } from '../../../ui/AppBottomSheet';
@@ -36,6 +38,9 @@ import { PermissionState } from '../../../ui/PermissionState';
 import { StatusStrip } from '../../../ui/StatusStrip';
 import { hiddenFromAccessibility } from '../../../ui/state';
 
+/** mk-pickup's size in dp: the 30 × 40 teardrop and its shadow margin (tools/markers). */
+const PICKUP_WIDTH = 42;
+const PICKUP_HEIGHT = 52;
 /** The driver's point marker (S0-100): a 28 dp navy circle with a 16 dp car. */
 const DEPARTURE_SIZE = 28;
 /** Past this, the peek says the point moves to the nearest road (05 M17 States). */
@@ -99,12 +104,17 @@ export interface PinPickerScreenProps {
   focus?: LatLng & { seq: number };
   /** The map asks for the position when it opens (CousjMap's explainer, Q8b). */
   askLocation?: boolean;
+  /** Draw no position dot, whatever was granted earlier (a withdrawn consent). */
+  hidePosition?: boolean;
   /** The OS grant was just given (once): the route records the consent. */
   onLocationGranted?: () => void;
   locating?: boolean;
   locationNotice?: LocationNotice | null;
-  /** The button was pressed; the map then reads the position and centres on it (CousjMap's `locate`). */
-  onUseMyLocation: () => void;
+  /**
+   * The button was pressed; the map then reads the position and centres on it (CousjMap's `locate`). An answer
+   * of false, given at once or later, means the position must not be read (the consent was withdrawn).
+   */
+  onUseMyLocation: () => void | boolean | Promise<boolean>;
   /** What the read came to, for the notice (the point itself stays with the map). */
   onLocated?: (outcome: LocateOutcome) => void;
   /** Asks the check again (the strip's Try again). */
@@ -123,7 +133,6 @@ const isDriverPoint = (purpose: PinPurpose) => purpose === 'departure' || purpos
 
 function PinPlacer({ driver }: { driver: boolean }) {
   const theme = useAppTheme();
-  const height = tokens.size.pinHeight;
   return (
     <View
       pointerEvents="none"
@@ -145,13 +154,16 @@ function PinPlacer({ driver }: { driver: boolean }) {
           <AppIcon name="pin.driver" size="strip" color="onPrimary" />
         </View>
       ) : (
-        // The teardrop's tip is on the point: the glyph sits above the centre by its own height.
-        <View
+        // The map's own "my pickup" marker at its size in dp, lifted so that its tip is on the point.
+        <Image
           testID="pin-placer-mine"
-          style={{ height, justifyContent: 'flex-end', transform: [{ translateY: -height / 2 }] }}
-        >
-          <AppIcon name="pickup" size="lg" color="success" />
-        </View>
+          source={pickupMarker}
+          style={{
+            width: PICKUP_WIDTH,
+            height: PICKUP_HEIGHT,
+            transform: [{ translateY: -(PICKUP_HEIGHT / 2 - PIN_TIP_OFFSET) }],
+          }}
+        />
       )}
     </View>
   );
@@ -205,6 +217,7 @@ export function PinPickerScreen({
   onPickSpot,
   focus,
   askLocation = false,
+  hidePosition,
   onLocationGranted,
   locating = false,
   locationNotice = null,
@@ -262,6 +275,7 @@ export function PinPickerScreen({
         zoom={15}
         urls={mapUrls}
         askLocation={askLocation}
+        hidePosition={hidePosition}
         onLocationGranted={onLocationGranted}
         attributionBottom={sheetHeight + ABOVE_SHEET}
         onPress={(point) => map.current?.easeTo(point)}
@@ -397,8 +411,11 @@ export function PinPickerScreen({
             icon="locate"
             variant="secondary"
             onPress={() => {
-              onUseMyLocation();
-              void map.current?.locate().then((outcome) => onLocated?.(outcome));
+              const locate = () =>
+                void map.current?.locate().then((outcome) => onLocated?.(outcome));
+              const allowed = onUseMyLocation();
+              if (allowed instanceof Promise) void allowed.then((yes) => yes && locate());
+              else if (allowed !== false) locate();
             }}
             disabled={locating}
             testID="pin-use-my-location"
