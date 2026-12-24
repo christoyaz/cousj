@@ -87,6 +87,13 @@ describe('StopList (07 §5.4)', () => {
       .forEach((row) => expect(row.props.accessibilityLabel).not.toMatch(/Verified/));
   });
 
+  it('shows markup in a place a member named as plain text (PT-XSS-01)', async () => {
+    const place = '<b>hi</b> [tap](https://example.test)';
+    await renderWithI18n(<StopList stops={[{ kind: 'origin', at: at('07:20'), place }]} />);
+    expect(visibleTexts()).toContain(place);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('marks the viewer’s own stop with a You chip', async () => {
     await renderWithI18n(<StopList stops={BOOKED_VIEW} />);
     expect(screen.getByTestId('stop-list-row-1-you')).toBeOnTheScreen();

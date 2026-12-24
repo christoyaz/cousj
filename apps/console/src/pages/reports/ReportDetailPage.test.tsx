@@ -171,6 +171,25 @@ describe('ReportDetailPage', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
+  it("draws a stop's label, a member's own words, as plain text (PT-XSS-02)", async () => {
+    const base = report();
+    const { client } = fakeClient(() =>
+      ok(
+        report({
+          evidence: {
+            ...base.evidence,
+            trip: { ...base.evidence.trip, stops: [{ seq: 1, label: MARKUP }] },
+          },
+        }),
+      ),
+    );
+    renderPage(client, routes, `/reports/${ID}`);
+    const evidence = await screen.findByRole('region', { name: 'Evidence snapshot' });
+    const items = within(evidence).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toContain(MARKUP);
+    expect(document.querySelector('img')).toBeNull();
+  });
+
   it('says so when the snapshot cannot be read, and still shows the report', async () => {
     const { client } = fakeClient(() => ok(report({ evidence: { schema: 2 } })));
     renderPage(client, routes, `/reports/${ID}`);
