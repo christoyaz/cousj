@@ -360,6 +360,28 @@ describe('DriverTripSheet (M26, the driver)', () => {
       expect(screen.getByText('Pickup 07:41 · Stop one')).toBeOnTheScreen();
     });
 
+    it("calls a from-campus rider's stop a drop-off, never a pickup (everyone boards at the campus)", async () => {
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({
+            direction: 'from_campus',
+            departureAt: '2026-12-15T15:30:00Z',
+            latestArrivalAt: null,
+            plannedArrivalAt: null,
+            seats: [rider({ pickupSeq: 2 })],
+            stops: [
+              { ...stopAt(1, 'CST Mar Roukoz', '2026-12-15T15:30:00Z'), kind: 'origin' as const },
+              { ...stopAt(2, 'Stop two', '2026-12-15T15:52:00Z'), kind: 'dropoff' as const },
+            ],
+          })}
+          now={NOW}
+          onRequests={jest.fn()}
+        />,
+      );
+      expect(screen.getByText('Drop-off 17:52 · Stop two')).toBeOnTheScreen();
+      expect(visibleTexts().join(' | ')).not.toMatch(/Pickup/);
+    });
+
     it('says nothing of a pickup the trip no longer has (a removed stop, or no time yet)', async () => {
       await renderWithI18n(
         <DriverTripSheet
