@@ -87,3 +87,10 @@ describe('PostRequestSheet (05 M24)', () => {
     expect(screen.getByText('The time to do this has passed.')).toBeOnTheScreen();
   });
 });
+
+it('has a visible Close, so no drag is needed to leave (05 M24; a11y P9, G8)', async () => {
+  const onClose = jest.fn();
+  await renderWithI18n(sheet({ onClose }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});

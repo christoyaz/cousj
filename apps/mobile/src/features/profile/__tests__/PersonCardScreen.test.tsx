@@ -163,3 +163,15 @@ describe('PersonCardScreen (M35)', () => {
     }
   });
 });
+
+it('has a visible Close, so no drag is needed to leave (05 M35; a11y P9, G8)', async () => {
+  const onClose = jest.fn();
+  await renderWithI18n(<PersonCardScreen {...KARIM} onClose={onClose} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('draws no Close as a screen of its own, which has Back', async () => {
+  await renderWithI18n(<PersonCardScreen {...KARIM} />);
+  expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+});
