@@ -96,6 +96,15 @@ describe('the pin and the tip', () => {
     },
   );
 
+  it('warns, for the home point too, that others see the point of a trip that uses it', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'home' })} />);
+    expect(
+      screen.getByText(
+        'Only you see your home point. It fills in your pickup or start point: choose a nearby corner or landmark rather than your front door, because others see the point of a trip or request that uses it.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it("draws the passenger's pin as the map's teal teardrop, its tip on the centre", async () => {
     await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup' })} />);
     const pin = screen.getByTestId('pin-placer-mine', HIDDEN);

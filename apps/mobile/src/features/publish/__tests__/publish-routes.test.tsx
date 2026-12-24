@@ -835,7 +835,12 @@ describe('M16: the point, the campus and the quote', () => {
     mockRespond = () =>
       Promise.resolve(ok([{ campus_id: mockCampus.id, last_chosen_at: '2026-12-01T08:00:00Z' }]));
     await renderIn(<PublishRouteRoute />);
-    await waitFor(() => expect(mockCalls).toHaveLength(1));
+    await waitFor(() => expect(mockCalls).toHaveLength(2));
+    // The two reads of the page: the last campus, and the home point that fills the start in (S0-124b).
+    expect((mockCalls as { name: string }[]).map((c) => c.name)).toEqual([
+      'get_my_recent_campuses',
+      'get_my_home_point',
+    ]);
     await act(() => Promise.resolve());
     expect(seen()?.campusId).toBe(mockCampus.id);
   });
@@ -847,7 +852,12 @@ describe('M16: the point, the campus and the quote', () => {
     mockRespond = () =>
       Promise.resolve(ok([{ campus_id: mockCampus.id, last_chosen_at: '2026-12-01T08:00:00Z' }]));
     await renderIn(<PublishRouteRoute />);
-    await waitFor(() => expect(mockCalls).toHaveLength(1));
+    await waitFor(() => expect(mockCalls).toHaveLength(2));
+    // The two reads of the page: the last campus, and the home point that fills the start in (S0-124b).
+    expect((mockCalls as { name: string }[]).map((c) => c.name)).toEqual([
+      'get_my_recent_campuses',
+      'get_my_home_point',
+    ]);
     await act(() => Promise.resolve());
     expect(seen()?.campusId).toBe(mockNear.id);
   });
