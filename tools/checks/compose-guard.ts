@@ -564,7 +564,14 @@ export function checkStack(
     if (name === AUTH_SERVICE && (up?.entrypoint === true || ours.entrypoint)) {
       findings.push(`${name}: an entrypoint on Auth could set its log level (01 §12, 08 §19)`);
     }
-    if (name === AUTH_SERVICE && (ours.command.length > 0 || !ours.commandReadable)) {
+    // Compose keeps upstream's command when the override sets none, so upstream's counts too.
+    if (
+      name === AUTH_SERVICE &&
+      (ours.command.length > 0 ||
+        !ours.commandReadable ||
+        (up?.command.length ?? 0) > 0 ||
+        up?.commandReadable === false)
+    ) {
       findings.push(`${name}: a command on Auth could set its log level (01 §12, 08 §19)`);
     }
     findings.push(...healthFindings(name, up?.healthcheck, ours.healthcheck));
