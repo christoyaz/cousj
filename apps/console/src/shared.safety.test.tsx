@@ -300,7 +300,10 @@ describe('the contests queue', () => {
     renderPage(client, [{ path: '/contests', element: <ContestsPage /> }], '/contests', queries);
     await screen.findByText(t('console.contests.empty'));
     const observer = queries.getQueryCache().findAll({ queryKey: ['contests'] })[0]?.observers[0];
-    expect(observer?.options.refetchInterval).toBe(60_000);
+    const interval = observer?.options.refetchInterval;
+    expect(typeof interval === 'function' && observer && interval(observer.getCurrentQuery())).toBe(
+      60_000,
+    );
   });
 });
 

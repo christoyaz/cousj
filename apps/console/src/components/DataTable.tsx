@@ -8,6 +8,7 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../api/read-failure';
 import { Button } from './ui/Button';
 
 export const PAGE_SIZES = [25, 50] as const;
@@ -68,7 +69,13 @@ export function DataTable<Row>({
   const query = useQuery({
     queryKey: [...queryKey, limit, cursor],
     queryFn: ({ signal }) => fetchPage({ cursor, limit, signal }),
-    ...(refetchInterval === undefined ? {} : { refetchInterval }),
+    // A refused queue is not asked again by itself.
+    ...(refetchInterval === undefined
+      ? {}
+      : {
+          refetchInterval: ({ state }: { state: { error: Error | null } }) =>
+            isRefusal(state.error) ? false : refetchInterval,
+        }),
     // A page already read is never stale then, so Previous draws it from the cache; a new mount reads it anew.
     ...(autoRefetch
       ? {}

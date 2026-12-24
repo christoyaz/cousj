@@ -93,7 +93,7 @@ export function OverviewPage() {
     />
   ) : null;
   let body;
-  if (overview !== undefined && !isRefusal(query.error)) {
+  if (overview !== undefined) {
     body = (
       <>
         {failed}

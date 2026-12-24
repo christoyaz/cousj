@@ -18,8 +18,13 @@ export const REFUSED: ReadonlySet<string> = new Set([
   'reauth_required',
 ]);
 
-export const isRefusal = (error: unknown): boolean =>
-  error instanceof ReadFailure && REFUSED.has(error.code);
+// Pages throw ReadFailure (its `code`) or their own failure with the code as the message.
+export const isRefusal = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  return REFUSED.has(
+    'code' in error && typeof error.code === 'string' ? error.code : error.message,
+  );
+};
 
 /** The answer's value, or a ReadFailure with its error code. */
 export function unwrap<T>(result: RpcResult<T>): T {

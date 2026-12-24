@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../api/client-context';
-import { isRefusal, ReadFailure, unwrap } from '../api/read-failure';
+import { ReadFailure, unwrap } from '../api/read-failure';
 import { DateTime } from './DateTime';
 import { ErrorMessage } from './ErrorMessage';
 import { UserChip } from './UserChip';
@@ -39,7 +39,7 @@ export function AuditTrail({ entity, id, now }: AuditTrailProps) {
     />
   ) : null;
   let body;
-  if (query.data === undefined || isRefusal(query.error)) {
+  if (query.data === undefined) {
     body = failed ?? <p role="status">{t('console.audit.loading')}</p>;
   } else if (query.data.length === 0) {
     body = <p className="text-muted-foreground">{t(`console.audit.empty.${entity}`)}</p>;
@@ -57,7 +57,7 @@ export function AuditTrail({ entity, id, now }: AuditTrailProps) {
       <h2 id={headingId} className="text-lg font-semibold">
         {t('console.audit.title')}
       </h2>
-      {query.data !== undefined && !isRefusal(query.error) ? failed : null}
+      {query.data !== undefined ? failed : null}
       {body}
     </section>
   );

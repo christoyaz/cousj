@@ -77,6 +77,7 @@ export function MfaPage() {
     setProblem('failed');
     setCode('');
     setBusy(false);
+    codeBox.current?.focus();
   }
 
   const shell = (children: React.ReactNode) => (
