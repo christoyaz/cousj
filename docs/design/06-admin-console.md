@@ -368,7 +368,7 @@ grant execute on function public.admin_dismiss_report(uuid, text) to authenticat
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Resource-Policy "same-origin"
 		X-Robots-Tag "noindex, nofollow"
-		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: {$API_ORIGIN}; font-src 'self'; connect-src {$API_ORIGIN}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; {$CSP_UPGRADE:upgrade-insecure-requests}"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: {$API_ORIGIN} {$TILES_ORIGIN}; font-src 'self'; connect-src {$API_ORIGIN} {$TILES_ORIGIN}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; {$CSP_UPGRADE:upgrade-insecure-requests}"
 		-Server
 	}
 	@html path /index.html
@@ -384,7 +384,8 @@ grant execute on function public.admin_dismiss_report(uuid, text) to authenticat
 - *Amended Thu 17 Dec 2026 (B18b part 3a, as built):* the site body lives in `infra/caddy/sites/console.caddy`, with the API origin as its argument (`{args[0]}` in place of `{$API_ORIGIN}`); staging's `Caddyfile.tmpl` (B16a) keeps only `import access_log` and `import sites/console.caddy https://api.{$PUBLIC_BASE_DOMAIN}`, and the local prod-like `infra/caddy/console-local.Caddyfile` imports it with `{$API_ORIGIN}`. `{$ERRORS_ORIGIN}` is gone (no error tracking). `CSP_UPGRADE` is never passed to the edge container, so the default applies there. `header @html Cache-Control "no-store"` above never matched `/` or a deep link, since `header` runs before `try_files` rewrites the path: the file matches the response instead (`Content-Type text/html*`). `tools/checks/console-site.test.ts` and `caddyfile.test.ts` pin the rules.
 - **No `wss://` (amended Wed 7 Oct 2026, ADD-SEC-RECON; the earlier text wrongly said that 01 lists it):** 01 §7.2 and this block both leave `wss://api.<domain>` out of `connect-src`, and 08 §16.3, which had it, now copies this block; this section owns the console CSP; the console uses no Realtime (AC-4), so it is left out (RQ-6). `'self'` is not needed in `connect-src` either (the console fetches nothing from its own origin).
 - In CI and the local prod-like run (plain `http://localhost:8088` against an `http://127.0.0.1:54321` API), `CSP_UPGRADE` is set to an empty string, because `upgrade-insecure-requests` would rewrite the API calls to `https`. Browsers ignore HSTS on plain HTTP, so that header can stay. Staging and production leave `CSP_UPGRADE` unset (the default applies).
-- `connect-src` lists only the API origin: no third party (*amended Fri 18 Dec 2026: the error-tracking origin, `ERRORS_ORIGIN`, is gone with the error-tracking server, ADR 0017*). The IdP redirect is a navigation and needs no CSP entry.
+- *As built, Wed 23 Dec 2026 (S0-138, B44):* the site body takes two arguments, the API origin and our own tiles origin `https://tiles.<domain>` (the block's `{$TILES_ORIGIN}`), which `img-src` and `connect-src` list for the campus map preview; the map's worker is a file of the console's origin, covered by `script-src 'self'`.
+- `connect-src` lists only the API origin and the tiles origin: no third party (*amended Fri 18 Dec 2026: the error-tracking origin, `ERRORS_ORIGIN`, is gone with the error-tracking server, ADR 0017*). The IdP redirect is a navigation and needs no CSP entry.
 - `img-src data:` is needed for the TOTP QR code (SVG returned by Supabase, shown as a data URL [V]); the API origin is needed for Storage signed URLs (X1 photos).
 - **Style nonce (AC-6):**
   1. `vite.config.ts` sets `html: { cspNonce: 'CSP_NONCE' }`; Vite then puts `nonce="CSP_NONCE"` on its tags and emits a `<meta property="csp-nonce" nonce="CSP_NONCE">` tag [V; exact attribute to confirm in CON-1, I].
@@ -712,6 +713,7 @@ Column names are section 02's `campuses` (integration pass: `address_label` → 
 - Moving a campus reference point by more than 500 m needs typed confirmation (`MOVE`), since it changes every ETA and the arrival check of that campus. The seeded points of low or medium confidence (CZB-TAA is a proxy point; CZB, CLN, CFDSS and CIS medium) are checked and edited here before launch (OQ-C10).
 - "View on OpenStreetMap" link: `https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=18/{lat}/{lon}` (new tab). No map picker (later version, APP-CONCEPT §5 "admin console extras").
 - **Amended (S0-138, Fri 16 Oct 2026)** beside the form, a **read-only map preview** (about 340 × 340 px, MapLibre GL JS with the app's OpenFreeMap style, no interaction beyond zoom): the reference point and the geofence polygon or the fallback circle, redrawn as the fields change; the tile host is added to the console CSP `img-src`/`connect-src` (08 to confirm). Still no map picker.
+  *As built, Wed 23 Dec 2026 (ADR 0025):* MapLibre GL JS with the app's bundled style and the `map.*` URLs of the public config, our own tiles only (the `openfreemap` fallback draws nothing here: the CSP allows no third party). Where there is no usable config or no WebGL, a sentence replaces the map.
 
 **Places (`/campuses/:id`, "Gates and pickup points" tab):** `places` rows with `campus_id` = this campus.
 | Field | Rule | Tag |

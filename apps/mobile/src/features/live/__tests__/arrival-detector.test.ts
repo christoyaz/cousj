@@ -5,6 +5,7 @@ import {
   type ArrivalEvent,
   type ArrivalTarget,
 } from '../arrival-detector';
+import { reportGeofenceArrival } from '@cousj/api-client';
 import type { Fix } from '../live-position';
 
 const CAMPUS = { latitude: 33.9, longitude: 35.5 };
@@ -249,6 +250,41 @@ describe('createArrivalDetector (04 §6.1)', () => {
       expect(run(repeated).events).toEqual([]);
       const late = [fix(100, 0), fix(100, 40), fix(800, -5, { accuracy: 10 }), fix(100, 61)];
       expect(run(late).events).toHaveLength(1);
+    });
+  });
+});
+
+// report_arrival takes a geofence as a replacement only with these keys (03 §3.10): a real report must carry them.
+describe('the detector’s report as the server receives it', () => {
+  it('carries every piece of evidence a replacing geofence needs', async () => {
+    const event = run([fix(100, 0), fix(105, 62)]).events[0];
+    if (event === undefined) throw new Error('the detector gave no event');
+    const sent: unknown[] = [];
+    const client = {
+      rpc: (_name: string, args: unknown) => {
+        sent.push(args);
+        return { abortSignal: () => Promise.resolve({ data: null, error: null, status: 200 }) };
+      },
+    };
+    await reportGeofenceArrival(
+      client,
+      {
+        tripId: '11111111-1111-4111-8111-111111111111',
+        clientEventId: '22222222-2222-4222-8222-222222222222',
+        clientTs: new Date(event.confirmedAtMs).toISOString(),
+        evidence: event.evidence,
+      },
+      new AbortController().signal,
+    );
+    expect(sent[0]).toMatchObject({
+      p_source: 'geofence',
+      p_evidence: {
+        dist_bucket: 'le150',
+        acc_bucket: 'le20',
+        dwell_s: 60,
+        mocked_seen: false,
+        teleport_seen: false,
+      },
     });
   });
 });

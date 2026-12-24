@@ -120,14 +120,15 @@ begin
   where trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'done';
   update public.trip_stops set status = 'pending' where booking_id = 'a3300000-0000-4000-8000-000000000001';
   update public.bookings set status = p_b1::public.booking_status, status_before_dispute = null, completed_at = null,
-    arrival_source = null, boarded_at = case when p_b1 = 'boarded' then p_dep end, at_pickup_at = null,
+    arrival_source = null, late_by_s = null, boarded_at = case when p_b1 = 'boarded' then p_dep end, at_pickup_at = null,
     absent_marked_at = null, driver_no_show_reported_at = null, pickup_code_at = null,
     cancelled_at = case when p_b1 like 'cancelled%' then now() end, cancel_reason_code = null,
     cancel_reason_text = null, cancel_lead_s = null, late_cancel = null
   where id = 'a3300000-0000-4000-8000-000000000001';
   update public.trips set status = p_trip::public.trip_status, boarding_at = null,
     started_at = case when p_trip = 'in_progress' then p_dep end, arrived_at = null, completed_at = null,
-    arrival_source = null, cancelled_at = null, cancelled_by = null, cancel_reason_code = null,
+    arrival_source = null, late_status = null, late_by_s = null, cancelled_at = null, cancelled_by = null,
+    cancel_reason_code = null,
     cancel_reason_text = null, late_cancel = null,
     seats_booked = case when p_b1 in ('confirmed', 'boarded') then 1 else 0 end
   where id = 'a2800000-0000-4000-8000-000000000001';
@@ -288,6 +289,10 @@ select matches(pg_temp.run_as('U-INV', $$select public.confirm_arrival('a3300000
     'c7000000-0000-4000-8000-000000000001', null)$$), '^PT404:not_found$', 'nor a co-passenger');
 select matches(pg_temp.run_as('U-ACC', $$select public.confirm_arrival('a3300000-0000-4000-8000-000000000001',
     null, null)$$), '^PT400:invalid_input$', 'no client_event_id: invalid_input');
+-- The driver had tapped Start trip: the passenger's tap ends such a trip (88-arrived-needs-code has the other case).
+set local session_replication_role = replica;
+update public.trips set driver_started_at = departure_at where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
 select is(pg_temp.run_as('U-ACC', $$select public.confirm_arrival('a3300000-0000-4000-8000-000000000001',
     'c7000000-0000-4000-8000-000000000001', now() - interval '1 minute')$$), 'ok', 'U-ACC confirms their arrival');
 select is((pg_temp.b1()).status::text, 'completed', 'BK-6: B1 is completed');

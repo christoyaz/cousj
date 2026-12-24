@@ -230,7 +230,7 @@ The brief's security section is quoted in French (it is the source of truth); th
 | A1 | Driver departure pins, passenger pickup pins, stops, and the weekly pattern of a member's trips | Together they reveal where a person lives and when they leave. APP-CONCEPT makes them visible inside USJ on purpose, so the protection is access scoping, not secrecy (§6.5) |
 | A2 | The driver's live position during a trip they drive (core since S0-58: shared with the trip's booked passengers from Start trip; a condition of offering rides) | Real-time location of a person; never stored |
 | A3 | Private messages and request/invite notes | Personal conversations; harassment evidence |
-| A4 | Identity: full name, faculty (optional), member role (stored for console totals only, S0-37), photo (extra 1), USJ e-mail, Entra `oid`/`tid` | Linking a person to A1–A3 |
+| A4 | Identity: full name, faculty (required at first run, S0-124b), member role (stored for console totals only, S0-37), photo (extra 1), USJ e-mail, Entra `oid`/`tid` | Linking a person to A1–A3 |
 | A5 | Wallet balances, holds, ledger, withdrawal destinations (extra 6) | Money (fictitious in every environment we run) |
 | A6 | Reliability records, ratings, disputes, reports, moderation actions | Reputation; possible penal-law relevance of harassment reports (Law 81 Art. 97) [V, 05 §4.1] |
 | A7 | Vehicle plate and car (extra 1) | Lets someone recognise and follow the car |
@@ -389,8 +389,8 @@ Exactly **one** sign-in provider is enabled in **production** (`azure`) and in l
 
 The config check runs in CI against `supabase/config.toml` and the compose `.env.example`, and on staging against the live Auth server's public `/auth/v1/settings` document (enabled providers, sign-up flags) [I: the exact fields are confirmed in S-AUTH-1]. It fails if a provider outside §5.1's list for that profile, e-mail sign-up or anonymous sign-in is on, if staging's two providers share an allowed domain, if a `.test` domain or a non-USJ tenant is allowed in the production profile, or if `wallet.provider = 'mock'` or the demo profile is set in production.
 
-*As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml` on every pull
-request.
+*As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml`, the compose
+auth service and the auth values of `staging.plain.env` on every pull request. A new GoTrue setting on that service fails until the check lists it.
 
 ### 5.4 Sign-in flows
 **Mobile (Expo, RFC 8252-compliant) [V, 03 §4.2]:**
@@ -515,7 +515,7 @@ Where provisioning should live (C3 in the hook, or a trigger on `auth.identities
 - ASVS 6.8.4: we do not rely on an MFA claim from the IdP; the dossier states that MFA strength is USJ's Entra policy [U].
 
 ### 5.10 First run: attestations and consents
-- Before any feature: the **18+ attestation** (`attestations.kind = 'age_18_plus'`) and acceptance of the **charter** and the **privacy notice** (`consents` rows with `purpose` `charter` and `privacy_notice`, 02 `consent_purpose`, with their versions). Nothing else is asked at first run (campus update, 2 Oct 2026): **faculty** is optional and only added later by the member on their own profile (S0-20), and the **member role** is not an onboarding condition (taken from the sign-in when present, S0-19, OQ-S13; 03 §1.2 already requires neither). Texts in §20.8.
+- Before any feature: the **18+ attestation** (`attestations.kind = 'age_18_plus'`) and acceptance of the **charter** and the **privacy notice** (`consents` rows with `purpose` `charter` and `privacy_notice`, 02 `consent_purpose`, with their versions). The server gate asks nothing else; the app then asks for the **faculty** and campus (S0-124b, 16 Oct 2026, replacing S0-20), and the **member role** is not an onboarding condition (taken from the sign-in when present, S0-19, OQ-S13; 03 §1.2 already requires neither). Texts in §20.8.
 - Before publishing a trip: the **driver attestation** (`attestations.kind = 'driver_licence_insurance'`): "I hold a valid driving licence and valid insurance for the car I drive." No document or number is stored. With it, the **`live_location` consent** (`live_location@v2`, §20.8): sharing the live position during each trip the driver drives is a condition of offering rides, in either direction (amended Thu 8 Oct 2026, S0-58).
 - Each attestation row stores `user_id`, `kind`, `text_version`, `attested_at`, `withdrawn_at`. A new text version re-asks at next start. Withdrawing the driver attestation blocks publishing; future trips must be cancelled under the normal rules. Withdrawing the `live_location` consent also blocks publishing; a published trip not yet started asks for it again at Start trip, and if the driver declines, the trip still runs without sharing and with no penalty (§8 L-1; S0-58).
 - *Amended Sat 28 Nov 2026 (B24 part b, review round 1):* in v1 the 18+ wording is never re-asked: there is only `age_18_plus@v1`, and `get_my_account_state`'s `age_confirmed` reads any live 18+ attestation, whatever its wording (its `driver_attested` checks the current wording). A future `age_18_plus@v2` needs `confirm_age_18` to close the older row and insert the new one, as `attest_driver` does, before `age_confirmed` checks the wording; part a's `on conflict do nothing` would otherwise lock every member out.
@@ -1218,8 +1218,8 @@ PT-RATE-01 (61 searches in 10 min → the 61st is 429 with `retry_after_s`), PT-
 
 ### 16.3 Console response headers
 ```
-Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'nonce-<per-request uuid>'; img-src 'self' data: https://<api-host>;
-  connect-src https://<api-host> https://<errors-host>; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'nonce-<per-request uuid>'; img-src 'self' data: https://<api-host> https://<tiles-host>;
+  connect-src https://<api-host> https://<tiles-host> https://<errors-host>; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
   frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests
 Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
@@ -1231,7 +1231,7 @@ X-Robots-Tag: noindex, nofollow
 Cache-Control: no-store            (index.html and every authenticated response)
 ```
 A Vite build has no inline scripts, so `script-src 'self'` needs no nonce; if a UI library injects inline styles, add their hashes rather than `'unsafe-inline'`, and record any exception in an ADR [V/I, 05 §7.4.4]. The same headers apply to the account-deletion web page (§21). ASVS 3.4.1–3.4.6.
-**Owner (amended Wed 7 Oct 2026, ADD-SEC-RECON):** 06 §6.2 owns the console's headers; the block above now copies it (the other headers too: `usb=()`, `Cross-Origin-Resource-Policy` and `X-Robots-Tag` added Wed 7 Oct 2026). In its CSP: no `wss://` (the console uses no Realtime, 06 AC-4), no tiles host, the per-request style nonce, and the GlitchTip ingest origin. If this block and 06 §6.2 ever differ, 06 §6.2 wins.
+**Owner (amended Wed 7 Oct 2026, ADD-SEC-RECON):** 06 §6.2 owns the console's headers; the block above now copies it (the other headers too: `usb=()`, `Cross-Origin-Resource-Policy` and `X-Robots-Tag` added Wed 7 Oct 2026). In its CSP: no `wss://` (the console uses no Realtime, 06 AC-4), our own tiles host for the campus map preview (amended Wed 23 Dec 2026, S0-138; before it, no tiles host), the per-request style nonce, and the GlitchTip ingest origin. If this block and 06 §6.2 ever differ, 06 §6.2 wins.
 
 ### 16.4 Deliberately excluded (with reasons, dossier §7)
 - **Certificate pinning (MASVS-NETWORK-2, an L2 control):** with a hosted backend the certificates rotate outside our control, and a wrong pin locks every user out until a store update; Android already ignores user CAs. Roadmap: once USJ self-hosts, pin the intermediate CA's SPKI with a backup pin and a remote switch [V/I, 05 §7.4.1]. Behind USJ's WAF (01 §7.4) the app sees the WAF's certificate chain (HARICA), not Caddy's, so pinning stays excluded unless STI commits in writing to that CA and to announcing changes (amended Wed 7 Oct 2026, ADD-SEC).
@@ -1437,7 +1437,7 @@ The law has no breach-notification duty, no DPO duty and no explicit transfer ru
 | Table | Personal data held | Purpose | Visible to | Retention | On account deletion |
 |---|---|---|---|---|---|
 | `auth.users` / `identity_links` / `session_sso` | USJ e-mail, `tid`, `oid`, SSO timestamps per session | Sign-in, membership gate, step-up | system only *(amended Sat 28 Nov 2026, B26, S0-124: system; the USJ e-mail also to the member itself through `get_my_profile` only, never to another member)* | account lifetime; `session_sso` rows removed when their session ends | deleted (ban hash kept only while a ban is active, §13.3) |
-| `profiles` | full name (from the IdP); **faculty** (optional, entered by the member on their own profile, never asked at sign-up, S0-20); **member role** (`badge`: student / teacher / PSG, from the USJ sign-in only, with `badge_source`; stored for console totals only, S0-19, S0-37, OQ-S12 settled); photo path (X1), status, `is_demo` | Trust inside rides (name, photo, optional faculty); console statistics (role) | self (name, faculty, photo); ride context (name and photo; faculty only on the person card, never on cards); staff in the console (the role only as aggregates on Stats, never per member, 06 AC-20); **the role is shown to no member** | account lifetime | deleted |
+| `profiles` | full name (from the IdP); **faculty** (required to finish first run, changeable on the member's own profile; S0-124b of 16 Oct 2026 replaces S0-20); **member role** (`badge`: student / teacher / PSG, from the USJ sign-in only, with `badge_source`; stored for console totals only, S0-19, S0-37, OQ-S12 settled); photo path (X1), status, `is_demo` | Trust inside rides (name, photo, faculty); console statistics (role) | self (name, faculty, photo); ride context (name and photo; faculty only on the person card, never on cards); staff in the console (the role only as aggregates on Stats, never per member, 06 AC-20); **the role is shown to no member** | account lifetime | deleted |
 | `profiles.verified_at` (02; the Verified mark, S0-35, stored once since S0-38) | one instant: when the member's first ride, or first drive with at least one completed booking, reached `completed`; no trip id, place or co-rider | Trust inside rides | members in a ride context: the yes/no only (`verified`); the member: the yes/no in the app and the date in their own export (§20.10) [I]; staff: the date, on the audited member detail (06 §9.5); the column is not granted to `authenticated` | account lifetime: set once, never cleared, and not pseudonymised at 12 months, since it holds no trip link (§20.7) | deleted with the profile |
 | `profile_private` | preferences (notifications, `accept_invites`, hint dismissed) | App settings | self | account lifetime | deleted |
 | `user_roles` | privilege | Moderation and admin | self; admins | while granted | deleted |
