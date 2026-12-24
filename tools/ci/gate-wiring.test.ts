@@ -2338,6 +2338,23 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
     expect(steps[run]).not.toHaveProperty('continue-on-error');
   });
 
+  // B46: the seeded sign-in specs (apps/console/e2e-stack).
+  it('loads the demo seed and runs the seeded specs after it, as a step that can fail the job', () => {
+    const seeded = at((step) => (step.run ?? '').includes('playwright.stack.config.ts'));
+    expect(seeded).toBeGreaterThan(run);
+    expect(steps[seeded]?.run).toBe(
+      'pnpm demo:reset --target local\npnpm e2e:console -- --config playwright.stack.config.ts\n',
+    );
+    // Pinned whole: a stray variable (BASH_ENV, CONSOLE_E2E_URL) can silence the step.
+    expect(steps[seeded]?.env).toEqual({
+      KEYCLOAK_ISSUER_URL: 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev',
+      GOTRUE_CALLBACK_URL: 'http://api.127.0.0.1.sslip.io:54321/auth/v1/callback',
+    });
+    expect(steps[seeded]).not.toHaveProperty('if');
+    expect(steps[seeded]).not.toHaveProperty('shell');
+    expect(steps[seeded]).not.toHaveProperty('continue-on-error');
+  });
+
   it('runs Chromium on a pull request and a merge group, and all three browsers on the nightly', () => {
     expect(steps[run]?.env).toEqual({ CONSOLE_E2E_BROWSERS: BROWSERS });
     expect(steps[install]?.env).toEqual({ CONSOLE_E2E_BROWSERS: BROWSERS });
@@ -2737,7 +2754,11 @@ describe('the database jobs: db and integration run every check the one db job r
     expect(unknown).toEqual([
       "Keep the stack's ports free",
       ...(job === 'db'
-        ? ["Playwright's browsers and their system packages (design 06 §13.3)"]
+        ? [
+            "Playwright's browsers and their system packages (design 06 §13.3)",
+            // Pinned whole by the console-e2e block above (B46).
+            'Console sign-in and the demo seed (e2e-stack)',
+          ]
         : []),
       'Keycloak and GoTrue logs',
       'Realtime logs',
