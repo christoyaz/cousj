@@ -28,10 +28,12 @@ export interface DriverTripPageProps {
   now: Date;
   /** Reads the trip again (after a cancel). */
   onChanged: () => void;
+  /** A refusal that says the page is out of date: it is read again, and nothing was saved. */
+  onClosed: () => void;
   notice?: ReactNode;
 }
 
-export function DriverTripPage({ trip, now, onChanged, notice }: DriverTripPageProps) {
+export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: DriverTripPageProps) {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -66,7 +68,7 @@ export function DriverTripPage({ trip, now, onChanged, notice }: DriverTripPageP
         setRefusal(errorText(result.error, REF));
         if (result.error.code === TERMS_CHANGED) terms.refetch();
         // The trip moved on under the page (05 §4.4 `invalid_state`: refetch).
-        if (result.error.code === 'invalid_state') onChanged();
+        if (result.error.code === 'invalid_state') onClosed();
       });
   };
 

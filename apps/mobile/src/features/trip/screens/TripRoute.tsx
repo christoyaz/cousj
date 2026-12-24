@@ -130,7 +130,13 @@ export function TripRoute() {
   const view = (
     <View style={{ flex: 1 }}>
       {query.status === 'ready' && query.trip.relation === 'driver' ? (
-        <DriverTripPage trip={query.trip} now={new Date()} onChanged={onChanged} notice={notice} />
+        <DriverTripPage
+          trip={query.trip}
+          now={new Date()}
+          onChanged={onChanged}
+          onClosed={refetch}
+          notice={notice}
+        />
       ) : (
         <PassengerTrip
           tripId={tripId}
