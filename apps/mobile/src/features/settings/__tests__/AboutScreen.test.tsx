@@ -30,6 +30,9 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('../../../lib/buildInfo', () => ({ getBuildInfo: () => mockInfo }));
 
+/** The Back button's icon, drawn as a character and hidden from screen readers. */
+const BACK_GLYPH = '\u{f004d}';
+
 describe('AboutScreen: the M66b stub (version, build, commit, environment)', () => {
   beforeEach(() => {
     Object.assign(mockInfo, {
@@ -84,6 +87,7 @@ describe('AboutScreen: the M66b stub (version, build, commit, environment)', () 
   it('puts each value right after its own label (review round 1)', async () => {
     await renderWithI18n(<AboutScreen />);
     expect(visibleTexts()).toEqual([
+      BACK_GLYPH,
       'About',
       'Version',
       '1.0.0',
@@ -103,7 +107,7 @@ describe('AboutScreen: the M66b stub (version, build, commit, environment)', () 
 
   it('shows no hard-coded text under the pseudo-locale (05 §13.2)', async () => {
     await renderWithI18n(<AboutScreen />, { pseudo: true });
-    const data = new Set(['1.0.0', '7', 'abc1234', 'development']);
+    const data = new Set([BACK_GLYPH, '1.0.0', '7', 'abc1234', 'development']);
     const texts = visibleTexts();
     expect(texts.length).toBeGreaterThanOrEqual(9);
     for (const text of texts) {

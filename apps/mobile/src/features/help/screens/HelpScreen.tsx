@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE } from '../../../ui/state';
-import { ActionBar, AppIcon, AppIconButton, AppText } from '../../../ui';
+import { ActionBar, AppButton, AppIcon, AppIconButton, AppText } from '../../../ui';
 import { FAQ } from '../faq';
 
 export type HelpContact = { status: 'loading' } | { status: 'ready'; available: boolean };
@@ -23,9 +23,11 @@ export interface HelpScreenProps {
   onBack: () => void;
   onContact: () => void;
   onReport: () => void;
+  /** Given when the address could not be read: Try again reads it again. */
+  onRetry?: () => void;
 }
 
-export function HelpScreen({ contact, onBack, onContact, onReport }: HelpScreenProps) {
+export function HelpScreen({ contact, onBack, onContact, onReport, onRetry }: HelpScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
@@ -167,6 +169,15 @@ export function HelpScreen({ contact, onBack, onContact, onReport }: HelpScreenP
           >
             {none}
           </AppText>
+          {onRetry === undefined ? null : (
+            <AppButton
+              variant="tertiary"
+              icon="refresh"
+              label={t('common.tryAgain')}
+              onPress={onRetry}
+              testID="help.retry"
+            />
+          )}
         </View>
       ) : (
         <ActionBar

@@ -7,6 +7,7 @@ The About page's map credits and open-source licences (design 05 M66b).
 ### Added
 
 - B26: the About page shows the map credits and the open-source licences.
+- B26: About has a Back button, and Help offers Try again when the support address could not be read.
 - B26: Help and About say that reports go to privacy@demo.usj.test and are answered within 2 working days.
 
 ## AI-USAGE

@@ -1,11 +1,13 @@
 // M66b, About (05 §3.2, `(app)/settings/about`; 07 §6.1): version, build, commit and environment, the map credits
 // and the open-source licences, which open in place. The full USJ logo waits for USJ's files (07 B-3).
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getBuildInfo } from '../../../lib/buildInfo';
 import { useAppTheme } from '../../../theme/theme';
+import { AppIconButton } from '../../../ui/AppIconButton';
 import { AppText } from '../../../ui/AppText';
 import { AttributionControl } from '../../../ui/AttributionControl';
 import licences from '../licences.json';
@@ -13,6 +15,7 @@ import licences from '../licences.json';
 export function AboutScreen() {
   const { t } = useTranslation();
   const theme = useAppTheme();
+  const router = useRouter();
   const info = getBuildInfo();
   const [open, setOpen] = useState(false);
   // Below the status bar, so the title is not drawn under it (B04d).
@@ -33,10 +36,29 @@ export function AboutScreen() {
         paddingBottom: theme.space['6'],
       }}
     >
-      <View style={{ paddingTop: top }}>
-        <AppText role="screenTitle" style={ink}>
-          {t('settings.about.title')}
-        </AppText>
+      <View>
+        <View
+          style={{
+            paddingTop: top,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: theme.space['1'],
+          }}
+        >
+          <AppIconButton
+            icon="back"
+            accessibilityLabel={t('common.back.a11y')}
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/');
+            }}
+            color="onSurface"
+            testID="about-back"
+          />
+          <AppText role="screenTitle" style={ink}>
+            {t('settings.about.title')}
+          </AppText>
+        </View>
         {rows.map(([label, value]) => (
           <View key={label} style={{ paddingTop: theme.space['3'] }}>
             <AppText role="caption" style={quiet}>

@@ -8,25 +8,34 @@ import { getSupabase } from '../../lib/supabase';
 
 export const SUPPORT_TIMEOUT_MS = 10_000;
 
-export type SupportAddress = { status: 'loading' } | { status: 'ready'; address: string | null };
+/** `failed`: the read did not answer, so there may be an address and Try again can find it (05 §4.1 S-ERR). */
+export type SupportAddress =
+  { status: 'loading' } | { status: 'ready'; address: string | null; failed?: boolean };
 
-export function useSupportAddress(): SupportAddress {
+export function useSupportAddress(): SupportAddress & { retry: () => void } {
   const [state, setState] = useState<SupportAddress>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       controller.abort();
-      if (live) setState({ status: 'ready', address: null });
+      if (live) setState({ status: 'ready', address: null, failed: true });
       // Given up: an answer that still comes is dropped.
       live = false;
     }, SUPPORT_TIMEOUT_MS);
     getPublicConfig(getSupabase(), controller.signal)
       .then((config) => {
-        if (live) setState({ status: 'ready', address: config?.supportEmail ?? null });
+        if (live) {
+          setState({
+            status: 'ready',
+            address: config?.supportEmail ?? null,
+            failed: config === null,
+          });
+        }
       })
       .catch(() => {
-        if (live) setState({ status: 'ready', address: null });
+        if (live) setState({ status: 'ready', address: null, failed: true });
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -34,6 +43,10 @@ export function useSupportAddress(): SupportAddress {
       clearTimeout(timer);
       controller.abort();
     };
-  }, []);
-  return state;
+  }, [attempt]);
+  const retry = () => {
+    setState({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  };
+  return { ...state, retry };
 }
