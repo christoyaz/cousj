@@ -1160,22 +1160,20 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     expect(screen.queryByTestId('wrapup.error')).not.toBeOnTheScreen();
   });
 
-  it('stays closed after Done when a failed read of the trip and Try again bring the day back', async () => {
+  it('stays closed after Done, and the day stays, when a re-read of the trip fails (05 M36 S-OFF)', async () => {
     over();
     serve({ get_trip_wrap_up: () => ok(wrapUp()) });
     await renderWithI18n(<TripDayRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
-    let fail = true;
-    serve({
-      get_trip: () => (fail ? raised('internal', 500) : ok(current)),
-      get_trip_wrap_up: () => ok(wrapUp()),
-    });
+    const failed = jest.fn(() => raised('internal', 500));
+    serve({ get_trip: failed, get_trip_wrap_up: () => ok(wrapUp()) });
     await act(() => {
       mockTopicChanged?.();
     });
-    fail = false;
-    await fireEvent.press(await screen.findByRole('button', { name: /Try again/ }));
-    await screen.findByRole('button', { name: 'Close' });
+    await waitFor(() => expect(failed).toHaveBeenCalled());
+    // the loaded day is not replaced by the full-page error: Close is still there, and no Try again
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /Try again/ })).not.toBeOnTheScreen();
     expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
   });
 });
