@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(13);
+select plan(14);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -160,6 +160,17 @@ select coalesce(pg_temp.resolve('MOD', :'d', 'void', 'completed', pg_temp.m('pas
   as staff_driver \gset
 select status::text as staff_driver_state from public.disputes where id = :'d' \gset
 rollback to savepoint s;
+-- The trip-level late-arrival contest, where the staff member is the driver.
+insert into public.user_roles (user_id, role, reason) values (pg_temp.uid('U-DRV'), 'moderator', 'test');
+set local session_replication_role = replica;
+delete from public.disputes where trip_id = 'a2800000-0000-4000-8000-000000000001';
+insert into public.disputes (id, subject, trip_id, opened_by, opened_role, reason_code, window_ends_at)
+values ('a3800000-0000-4000-8000-0000000000e9', 'late_arrival', 'a2800000-0000-4000-8000-000000000001',
+  pg_temp.uid('U-DRV'), 'driver', 'road_closure', now() + interval '1 day');
+set local session_replication_role = origin;
+select coalesce(pg_temp.resolve('MOD', 'a3800000-0000-4000-8000-0000000000e9', 'void', null) ->> 'message', 'done')
+  as late_driver \gset
+rollback to savepoint s;
 
 select is(:'run_table'::int, 1, 'running trip: the driver keeps the stop of a passenger who still holds a seat');
 select is(:'run_trip'::int, 1, 'running trip: get_trip keeps that stop too');
@@ -174,6 +185,7 @@ select is(:'staff_passenger'::text, 'forbidden', 'a moderator does not decide a 
 select is(:'by_admin'::text, 'decided', 'an admin does');
 select is(:'staff_driver'::text, 'forbidden', 'nor one whose other side is a staff driver');
 select is(:'staff_driver_state'::text, 'open', 'which stays open');
+select is(:'late_driver'::text, 'forbidden', 'nor a late-arrival contest of a staff driver');
 
 select * from finish();
 rollback;
