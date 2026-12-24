@@ -22,6 +22,8 @@ export interface ChatMessage {
   body: string | null;
   quickReplyCode: QuickReplyCode | null;
   state: MessageState;
+  /** The other member's own message, still shown: it can be reported on its own. */
+  reportable?: boolean;
 }
 
 export interface MessageThreadProps {
@@ -31,9 +33,10 @@ export interface MessageThreadProps {
   otherName: string;
   now: Date;
   onRetry?: (id: string) => void;
+  onReport?: (id: string) => void;
 }
 
-export function MessageThread({ messages, otherName, now, onRetry }: MessageThreadProps) {
+export function MessageThread({ messages, otherName, now, onRetry, onReport }: MessageThreadProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   if (messages.length === 0) {
@@ -88,6 +91,11 @@ export function MessageThread({ messages, otherName, now, onRetry }: MessageThre
         quickReply={message.quickReplyCode !== null}
         state={message.state}
         onRetry={retry === undefined ? undefined : () => retry(message.id)}
+        onReport={
+          onReport === undefined || message.reportable !== true
+            ? undefined
+            : () => onReport(message.id)
+        }
         testID={`message-${message.id}`}
       />,
     );
