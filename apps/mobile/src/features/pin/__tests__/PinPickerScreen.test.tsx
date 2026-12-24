@@ -96,6 +96,15 @@ describe('the pin and the tip', () => {
     },
   );
 
+  it('warns, for the home point too, that others see the point of a trip that uses it', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'home' })} />);
+    expect(
+      screen.getByText(
+        'Only you see your home point. It fills in your pickup or start point: choose a nearby corner or landmark rather than your front door, because others see the point of a trip or request that uses it.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it("draws the passenger's pin as the map's teal teardrop, its tip on the centre", async () => {
     await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup' })} />);
     const pin = screen.getByTestId('pin-placer-mine', HIDDEN);
@@ -251,6 +260,14 @@ describe('Use my location', () => {
     expect(onUseMyLocation).toHaveBeenCalledTimes(1);
   });
 
+  it('stands above the first-time tip, so the tip never pushes it off screen', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup', tip: 'open' })} />);
+    const order = visibleTexts().filter(
+      (text) => text === 'Use my location' || text === PICKUP_HINT,
+    );
+    expect(order).toEqual(['Use my location', PICKUP_HINT]);
+  });
+
   it('cannot be pressed again while the position is read', async () => {
     await renderWithI18n(<PinPickerScreen {...props({ locating: true })} />);
     expect(screen.getByRole('button', { name: 'Use my location' })).toBeDisabled();
@@ -293,7 +310,7 @@ describe('Common spots and Recent (05 M17: the tools at half height)', () => {
   ];
   const recent = [{ key: 'r1', title: 'Near Jounieh', point: { lat: 33.99, lng: 35.62 } }];
 
-  it('lists the Common spots, then Recent, then Use my location, each section under its header', async () => {
+  it('lists Use my location first, then the Common spots and Recent, each under its header', async () => {
     await renderWithI18n(
       <PinPickerScreen {...props({ commonSpots: spots, recent, tip: 'row' })} />,
     );
@@ -310,12 +327,12 @@ describe('Common spots and Recent (05 M17: the tools at half height)', () => {
       ].includes(text),
     );
     expect(order).toEqual([
+      'Use my location',
       'Common spots',
       'Zouk Mikael exit',
       'Kaslik roundabout',
       'Recent',
       'Near Jounieh',
-      'Use my location',
     ]);
   });
 

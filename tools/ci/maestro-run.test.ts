@@ -11,6 +11,9 @@ import {
   flowEnv,
   parseArgs,
   parseQuarantine,
+  partFlows,
+  MAP_SETTING_ARGS,
+  wantsMap,
   readFlows,
   recordScript,
   runSuite,
@@ -286,5 +289,97 @@ describe('a run', () => {
     expect(() =>
       runSuite({ flows: SUITE, suite: 'nothing', retry: 0, quarantine: [], attempt: () => true }),
     ).toThrow(/no flow/);
+  });
+});
+
+describe('the two parts of a run, side by side (B21)', () => {
+  const real = readFlows(join(repoRoot, 'e2e/maestro'));
+  const core = real.filter((f) => f.tags.includes('core'));
+  const part = (n: number) => partFlows(core, { number: n, of: 2 }).map((f) => f.file);
+  const first = ['trips/edit-notifies-free-cancel.yaml', 'trips/late-passenger-cancel.yaml'];
+
+  it('runs every core flow exactly once across the two parts', () => {
+    const both = [...part(1), ...part(2)];
+    expect(both.sort()).toEqual(core.map((f) => f.file).sort());
+    expect(new Set(both).size).toBe(both.length);
+    expect(Math.abs(part(1).length - part(2).length)).toBeLessThanOrEqual(1);
+  });
+
+  it('starts each part with one of the two flows the last run never reached', () => {
+    expect([part(1)[0], part(2)[0]]).toEqual(first);
+  });
+
+  it('names the part on the command line, and runs all without it', () => {
+    expect(parseArgs(['--suite', 'core', '--part', '2/2']).part).toEqual({ number: 2, of: 2 });
+    expect(parseArgs(['--suite', 'core']).part).toBeUndefined();
+    for (const bad of ['0/2', '3/2', '1', '1/0', 'a/2'])
+      expect(() => parseArgs(['--suite', 'core', '--part', bad])).toThrow(/maestro-run/);
+  });
+
+  it('runs only the flows of its part', () => {
+    const flows = ['a.yaml', 'b.yaml', 'c.yaml'].map((file) => ({ file, tags: ['core'] }));
+    const ran: string[] = [];
+    runSuite({
+      flows,
+      suite: 'core',
+      retry: 0,
+      quarantine: [],
+      part: { number: 2, of: 2 },
+      attempt: (file) => ran.push(file) > 0,
+    });
+    expect(ran).toEqual(['b.yaml']);
+  });
+
+  it('passes a part with nothing to run when the suite has fewer flows than parts, and still fails an unknown tag', () => {
+    const flows = [{ file: 'a.yaml', tags: ['smoke'] }];
+    const one = (suite: string) =>
+      runSuite({
+        flows,
+        suite,
+        retry: 0,
+        quarantine: [],
+        part: { number: 2, of: 2 },
+        attempt: () => false,
+      });
+    expect(one('smoke')).toMatchObject({ exitCode: 0, passed: [], failed: [], notRun: [] });
+    expect(() => one('nothing')).toThrow(/no flow is tagged nothing/);
+  });
+});
+
+describe('the map of a run with no tile server', () => {
+  it('is named on the command line, and only the test map is taken', () => {
+    expect(parseArgs(['--suite', 'core', '--map', 'test']).map).toBe('test');
+    expect(parseArgs(['--suite', 'core']).map).toBeUndefined();
+    for (const other of ['self', 'openfreemap'])
+      expect(() => parseArgs(['--suite', 'core', '--map', other])).toThrow(/maestro-run/);
+  });
+
+  it('points the local database, and only it, at the test map on this machine', () => {
+    expect(MAP_SETTING_ARGS.slice(0, -1)).toEqual([
+      'exec',
+      'supabase_db_cousj',
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+    ]);
+    const sql = MAP_SETTING_ARGS.at(-1) ?? '';
+    for (const [key, value] of [
+      ['map.tiles_url', 'pmtiles://http://127.0.0.1:8091/test.pmtiles'],
+      ['map.glyphs_url', 'http://127.0.0.1:8091/fonts'],
+      ['map.sprite_url', 'http://127.0.0.1:8091/sprite'],
+    ])
+      expect(sql).toContain(`set value = '"${String(value)}"' where key = '${String(key)}'`);
+    expect(sql).toContain(`set value = '"self"' where key = 'map.tiles_source'`);
+  });
+
+  it('leaves a flow tagged nomap with no map, so "Map unavailable" stays covered', () => {
+    expect(wantsMap({ file: 'a.yaml', tags: ['core'] }, 'test')).toBe(true);
+    expect(wantsMap({ file: 'b.yaml', tags: ['core', 'nomap'] }, 'test')).toBe(false);
+    expect(wantsMap({ file: 'a.yaml', tags: ['core'] }, undefined)).toBe(false);
   });
 });

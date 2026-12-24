@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { errorText, type AppError } from '../../../lib/errors';
 import { takePinResult, type PinPurpose } from '../../../lib/pin-result';
 import { getSupabase } from '../../../lib/supabase';
+import { useHomePlace } from '../../pin';
 import { PageSnackbar } from '../components/PageSnackbar';
 import { isCampusClosed, publishErrorText } from '../publish-error';
 import { DEFAULT_PUBLISH_RULES } from '../publish-server';
@@ -89,6 +90,11 @@ export function PublishRouteRoute() {
         };
 
   const purpose: PinPurpose = form.direction === 'to_campus' ? 'departure' : 'destination';
+  // A drive to campus starts at the member's home (02 S0-124b).
+  const home = useHomePlace(form.campusId, form.direction, purpose);
+  useEffect(() => {
+    if (home.status === 'ready') dispatch({ type: 'prefill', place: home.place });
+  }, [home, dispatch]);
   useFocusEffect(
     useCallback(() => {
       // A point for the other direction (flipped while M17 was open) is dropped, never kept for later.
