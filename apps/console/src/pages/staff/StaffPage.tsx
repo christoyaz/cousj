@@ -129,6 +129,13 @@ export function StaffPage() {
     return () => clearTimeout(timer);
   }, [done]);
 
+  useEffect(() => {
+    if (done === null) return;
+    // After the dialog has let go of the focus.
+    const timer = setTimeout(() => doneLine.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [done]);
+
   let body;
   if (query.data === undefined && query.isError) {
     const code =

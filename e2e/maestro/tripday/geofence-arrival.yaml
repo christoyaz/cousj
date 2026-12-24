@@ -15,7 +15,8 @@
 # 60 s dwell is the first thing a run has to show. Android only.
 appId: app.cousj.dev
 tags:
-  - tripday
+  # Not in a suite of maestro-run: see the header. Run it by hand.
+  - manual
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml

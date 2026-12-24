@@ -8,7 +8,7 @@
 // session), else by the hour; the point is the member's last used one until they pick another (05 M22).
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { takePinResult, type PinPurpose } from '../../../lib/pin-result';
@@ -30,16 +30,25 @@ function linkedDirection(value: unknown): 'to_campus' | 'from_campus' | null {
   return value === 'to_campus' || value === 'from_campus' ? value : null;
 }
 
+/** How often the page reads the clock again. */
+const CLOCK_MS = 30_000;
+
 export function FindRoute() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ campus?: string; direction?: string }>();
   // The clock M22 opened at: today and the direction of the hour (05 M22).
-  const [now] = useState(() => new Date());
+  const [opened] = useState(() => new Date());
+  // It moves while the page is open, so a time that passes is said and the picker never starts in the past.
+  const [now, setNow] = useState(opened);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), CLOCK_MS);
+    return () => clearInterval(timer);
+  }, []);
   const [form, dispatchForm] = useReducer(findFormReducer, undefined, () =>
     initialFindForm(
-      now,
+      opened,
       typeof params.campus === 'string' ? params.campus : null,
       null,
       linkedDirection(params.direction) ?? rememberedDirection() ?? undefined,
@@ -50,6 +59,7 @@ export function FindRoute() {
     if (action.type === 'direction') rememberDirection(action.direction);
     dispatchForm(action);
   }, []);
+  const [choosingCampus, setChoosingCampus] = useState(false);
   const lastPoint = useRecentPickup();
   useEffect(() => {
     if (lastPoint !== null) dispatch({ type: 'prefill', place: lastPoint });
@@ -60,6 +70,19 @@ export function FindRoute() {
   // One Search opens one results page: a second tap before M22 is focused again does nothing (search_trips is
   // rate-limited, 08 §14.2; review, Tue 15 Dec 2026).
   const leaving = useRef(false);
+
+  // Back from the campus list opened over the trip step goes back to the trip step, not off the page. Only while M22
+  // is focused: a page pushed over it keeps its own Back.
+  useFocusEffect(
+    useCallback(() => {
+      if (!choosingCampus) return undefined;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        setChoosingCampus(false);
+        return true;
+      });
+      return () => subscription.remove();
+    }, [choosingCampus]),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -72,7 +95,8 @@ export function FindRoute() {
   );
 
   const onBack = () => {
-    if (router.canGoBack()) router.back();
+    if (choosingCampus) setChoosingCampus(false);
+    else if (router.canGoBack()) router.back();
     else router.replace('/');
   };
 
@@ -133,6 +157,8 @@ export function FindRoute() {
           });
         }}
         onSearch={onSearch}
+        choosingCampus={choosingCampus}
+        onChoosingCampus={setChoosingCampus}
       />
     );
   }
