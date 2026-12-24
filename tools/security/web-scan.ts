@@ -229,7 +229,30 @@ export function localSpec(text: string): string {
   const paths = Object.keys(spec.paths ?? {});
   if (paths.length < 10 || !paths.includes('/rpc/get_public_config'))
     fail('the API description lists too little to scan');
-  return JSON.stringify({ ...spec, host: LOCAL_API, basePath: '/rest/v1', schemes: ['http'] });
+  // Left out: this call schedules the caller's own deletion, and the rest of the scan would meet a closed door.
+  const kept = Object.fromEntries(
+    Object.entries(spec.paths ?? {}).filter(([path]) => path !== '/rpc/request_account_deletion'),
+  );
+  return JSON.stringify({
+    ...spec,
+    paths: kept,
+    host: LOCAL_API,
+    basePath: '/rest/v1',
+    schemes: ['http'],
+  });
+}
+
+/** After the scan: a function only an active member may call still answers, or the scan lost its persona. */
+export async function stillMember(
+  get: typeof fetch,
+  who: { apiUrl: string; publishableKey: string; token: string },
+): Promise<void> {
+  const response = await get(`${who.apiUrl}/rest/v1/rpc/get_my_recent_campuses`, {
+    method: 'POST',
+    headers: { apikey: who.publishableKey, authorization: `Bearer ${who.token}` },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) fail('the persona is no longer a member');
 }
 
 export function zapCounts(text: string, target: string): Counts {
@@ -390,7 +413,13 @@ async function main(argv: string[]): Promise<void> {
         writeFileSync(join(work, 'openapi.json'), localSpec(await response.text()));
         const args = zapApiArgs({ image: zap, work, publishableKey: stack.publishableKey, token });
         if (docker(args) > 2) fail('ZAP stopped');
-        return { counts: zapCounts(report(work), `http://${LOCAL_API}/`) };
+        const counts = zapCounts(report(work), `http://${LOCAL_API}/`);
+        await stillMember(fetch, {
+          apiUrl: stack.apiUrl,
+          publishableKey: stack.publishableKey,
+          token,
+        });
+        return { counts };
       });
     }
   } finally {
