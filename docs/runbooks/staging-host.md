@@ -165,7 +165,9 @@ console-rollback` swaps the live and previous console (again to go forward). The
     administrator on the host, with the tar from `tar -cf tiles.tar -C .tiles lebanon-<date>.pmtiles fonts sprites`):
     `sudo /opt/cousj/bin/deploy.sh "mapdata tiles <date> $(sha256sum tiles.tar | cut -d' ' -f1)" < tiles.tar`.
     The sub-command exists from the first deploy of a commit that has it (step 14).
-    The routing graph goes the same way, as `mapdata graph <date> <sha256>` with the tar of what `pnpm osrm:build`
+    The workflow `route-data` builds the routing graph on the 4th of each month, or by hand (Actions → route-data →
+    Run workflow). Its summary gives the size on disk and in memory; it sends the graph only while the repository
+    variable `ROUTE_DATA_SEND` is `on`. By hand, the graph goes the same way, as `mapdata graph <date> <sha256>` with the tar of what `pnpm osrm:build`
     wrote: `tar -cf graph.tar -C .osrm/current $(ls .osrm/current)`, at most 1.5 GiB. It installs
     `/opt/cousj/data/osrm/<date>/`, points `current` at it, starts `osrm` and asks it for one route; if none comes, the
     previous graph is put back. From then on every deploy runs the routing service: nothing is added to `.env`.
