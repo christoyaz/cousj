@@ -19,9 +19,6 @@ begin
   if jsonb_typeof(new.value) <> 'array' then
     perform private.invalid_input(new.key, 'shape');
   end if;
-  if new.value #>> '{0,number}' is distinct from '112' then
-    perform private.invalid_input(new.key, 'required_112');
-  end if;
   if jsonb_array_length(new.value) > 8 then
     perform private.invalid_input(new.key, 'max_length');
   end if;
@@ -30,6 +27,9 @@ begin
        or not (v_row ?& array['number', 'label', 'service', 'source_url', 'checked_on'])
        or exists (select 1 from jsonb_each(v_row) as f where jsonb_typeof(f.value) <> 'string') then
       perform private.invalid_input(new.key, 'shape');
+    end if;
+    if exists (select 1 from jsonb_each_text(v_row) as f where f.value <> btrim(f.value) or f.value ~ '[[:cntrl:]]') then
+      perform private.invalid_input(new.key, 'text');
     end if;
     if v_row ->> 'number' !~ '^[0-9]{3,8}$' then
       perform private.invalid_input(new.key, 'number');
@@ -50,10 +50,14 @@ begin
     exception when others then
       v_date := null;
     end;
-    if v_date is null then
+    if v_date is null or v_date > (now() at time zone 'Asia/Beirut')::date then
       perform private.invalid_input(new.key, 'date');
     end if;
   end loop;
+  -- After the rows' shapes, so a broken row is reported as such; an empty list has no 112 either.
+  if new.value #>> '{0,number}' is distinct from '112' then
+    perform private.invalid_input(new.key, 'required_112');
+  end if;
   if (select count(distinct e ->> 'number') from jsonb_array_elements(new.value) as e) <> jsonb_array_length(new.value) then
     perform private.invalid_input(new.key, 'duplicate');
   end if;
@@ -64,6 +68,23 @@ revoke all on function private.check_urgence_numbers() from public, anon, authen
 
 create trigger app_settings_urgence_numbers before insert or update on public.app_settings
   for each row when (new.key = 'urgence.numbers') execute function private.check_urgence_numbers();
+
+-- The card and the app read the row: no path removes or renames it.
+create function private.keep_urgence_numbers() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  raise exception using errcode = 'PT403', message = 'forbidden',
+    detail = json_build_object('key', old.key)::text, hint = 'errors.forbidden';
+end;
+$$;
+revoke all on function private.keep_urgence_numbers() from public, anon, authenticated, service_role;
+
+create trigger app_settings_urgence_numbers_delete before delete on public.app_settings
+  for each row when (old.key = 'urgence.numbers') execute function private.keep_urgence_numbers();
+create trigger app_settings_urgence_numbers_rename before update of key on public.app_settings
+  for each row when (old.key = 'urgence.numbers' and new.key <> old.key)
+  execute function private.keep_urgence_numbers();
 
 -- research 09 §7.1: the three numbers, each with its primary source, checked Sat 26 Sep 2026.
 insert into public.app_settings (key, value, value_schema, visibility, editable, setting_group, phase, description_key)
@@ -142,7 +163,10 @@ begin
     'driver_name', (select (p.rider ->> 'first_name') || ' ' || (p.rider ->> 'last_name')
       from (select private.person(v_uid, v.driver_id) as rider) as p),
     'booking_status', v_booking.status,
-    'pickup_label', v_booking.pickup_label,
+    -- From campus everyone boards at the campus, and the seat's stored label is the drop-off (03 §3.7).
+    'pickup_label', case when v.direction = 'from_campus' then v_card ->> 'campus_short_name'
+      else v_booking.pickup_label end,
+    'dropoff_label', case when v.direction = 'from_campus' then v_booking.pickup_label end,
     'pickup_at', private.pickup_at(v_booking.id));
 end;
 $$;

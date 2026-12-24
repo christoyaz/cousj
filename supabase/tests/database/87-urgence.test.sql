@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(31);
+select plan(46);
 set local search_path = "$user", public, extensions;
 -- The fixtures are moved by hand below (as the owner), past the transition triggers.
 set local session_replication_role = replica;
@@ -64,7 +64,7 @@ update public.app_settings set value = 'true' where key = 'features.urgence';
 
 -- 3. The passenger's card: the driver's name, the two ends, the times, the seat; no other rider, point or plate.
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.card('U-ACC')) as k),
-  array['area_label', 'booking_status', 'campus_short_name', 'departure_at', 'direction', 'driver_name',
+  array['area_label', 'booking_status', 'campus_short_name', 'departure_at', 'direction', 'driver_name', 'dropoff_label',
     'latest_arrival_at', 'numbers', 'pickup_at', 'pickup_label', 'ref', 'relation'],
   'exactly these fields for a passenger');
 select is(pg_temp.card('U-ACC') ->> 'relation', 'passenger', 'relation');
@@ -101,6 +101,31 @@ update public.trips set status = 'completed', completed_at = now() where id = 'a
 select is(pg_temp.run_as('U-DRV', pg_temp.call()), 'PT409:invalid_state', 'an ended trip: the driver');
 select is(pg_temp.run_as('U-ACC', pg_temp.call()), 'PT409:invalid_state', 'an ended trip: the passenger');
 
+-- A from-campus trip: everyone boards at the campus, and the seat's stored label is where the rider gets out.
+update public.trips set status = 'boarding', direction = 'from_campus', latest_arrival_at = null
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.card('U-ACC') ->> 'pickup_label', pg_temp.card('U-ACC') ->> 'campus_short_name',
+  'from campus: picked up at the campus');
+select is(pg_temp.card('U-ACC') ->> 'dropoff_label',
+  (select b.pickup_label from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000001'),
+  'and the seat''s label is the drop-off');
+select is(pg_temp.card('U-ACC') ->> 'latest_arrival_at', null, 'no promised arrival from campus');
+select is(pg_temp.card('U-DRV') ->> 'relation', 'driver', 'the driver''s card while boarding');
+-- A hidden member is not named.
+update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day' where user_id = pg_temp.uid('U-DRV');
+select is(pg_temp.card('U-ACC') ->> 'driver_name', null, 'a suspended driver is not named');
+update public.profile_private set account_status = 'active', suspended_until = null where user_id = pg_temp.uid('U-DRV');
+update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day' where user_id = pg_temp.uid('U-ACC');
+select is(pg_temp.card('U-DRV') -> 'passenger_names', '[]'::jsonb, 'a suspended rider is not listed');
+update public.profile_private set account_status = 'active', suspended_until = null where user_id = pg_temp.uid('U-ACC');
+update public.bookings set status = 'no_show' where id = 'a3300000-0000-4000-8000-000000000001';
+select is(pg_temp.run_as('U-ACC', pg_temp.call()), 'PT404:not_found', 'a no-show seat');
+update public.bookings set status = 'boarded' where id = 'a3300000-0000-4000-8000-000000000001';
+update public.trips set status = 'lapsed' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.run_as('U-DRV', pg_temp.call()), 'PT409:invalid_state', 'a lapsed trip');
+update public.trips set status = 'cancelled', cancelled_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.run_as('U-DRV', pg_temp.call()), 'PT409:invalid_state', 'a cancelled trip');
+
 -- 6. The setting's rules hold on every write path (a trigger, so admin_update_settings meets them too).
 set local session_replication_role = origin;
 create function pg_temp.set_numbers(p_value jsonb) returns text
@@ -132,6 +157,16 @@ select is(pg_temp.set_numbers(jsonb_build_array(pg_temp.row_of('{"checked_on": "
 select is(pg_temp.set_numbers(jsonb_build_array(pg_temp.row_of(), pg_temp.row_of('{"number": "1a2"}'))),
   'number', 'digits only');
 select is(pg_temp.set_numbers(jsonb_build_array(pg_temp.row_of(), pg_temp.row_of())), 'duplicate', 'no number twice');
+
+select is(pg_temp.set_numbers('[1]'), 'shape', 'a row that is not an object');
+select is(pg_temp.set_numbers(jsonb_build_array(pg_temp.row_of('{"label": "    "}'))), 'text', 'no blank label');
+select is(pg_temp.set_numbers(jsonb_build_array(pg_temp.row_of('{"service": "Police\nforce"}'))), 'text', 'one line');
+select is(pg_temp.set_numbers(jsonb_build_array(pg_temp.row_of('{"checked_on": "2099-01-01"}'))), 'date',
+  'a check that has happened');
+select throws_ok($q$delete from public.app_settings where key = 'urgence.numbers'$q$, 'PT403', 'forbidden',
+  'the row cannot be deleted');
+select throws_ok($q$update public.app_settings set key = 'urgence.other' where key = 'urgence.numbers'$q$, 'PT403',
+  'forbidden', 'nor renamed');
 
 select * from finish();
 rollback;
