@@ -1,7 +1,8 @@
 -- B13a (design 03 §3.20: an outbox row is `cancelled` when its event no longer applies, and a reminder more than
 -- 10 minutes late is skipped). Until now only the job that writes reminders kept the 10-minute rule; a retried
--- push (back-off up to about an hour) was sent whatever had happened meanwhile. svc.outbox_claim is B13a's with
--- one statement added before the claim. Forward-only; grants are kept by create or replace and stated again.
+-- push (back-off up to about an hour) was sent whatever had happened meanwhile. svc.outbox_claim is B34's
+-- (b34_push_text.sql: trip_at, role and their two joins) with one statement added before the claim. Forward-only;
+-- grants and the comment are stated again as they were.
 
 create or replace function svc.outbox_claim(p_batch integer) returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -68,13 +69,28 @@ begin
       'id', c.id, 'attempt', c.attempts, 'notification_id', c.notification_id, 'type', c.event_type,
       'generic_key', c.generic_key,
       'priority', c.priority, 'collapse_key', c.collapse_key, 'deep_link', n.deep_link,
+      -- The trip the event is about, when its ctx names one: its departure instant and the recipient's side.
+      'trip_at', tr.departure_at,
+      'role', case when tr.id is null then null
+                   when tr.driver_id = c.recipient_id then 'driver' else 'passenger' end,
       'tokens', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'token', t.token) order by t.id), '[]')
         from public.push_tokens as t where t.user_id = c.recipient_id))
     order by c.id), '[]')
   into v
-  from claimed as c join public.notifications as n on n.id = c.notification_id;
+  from claimed as c join public.notifications as n on n.id = c.notification_id
+  -- The event's trip: ctx.trip_id when it names one, else the trip of ctx.conversation_id (a message event's ctx
+  -- is the conversation id alone, 08 §9.3). Each id is cast only when it has the form of a uuid.
+  left join public.conversations as cv on cv.id = case
+    when n.ctx ->> 'conversation_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      then (n.ctx ->> 'conversation_id')::uuid end
+  left join public.trips as tr on tr.id = coalesce(
+    case when n.ctx ->> 'trip_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      then (n.ctx ->> 'trip_id')::uuid end,
+    cv.trip_id);
   return v;
 end;
 $$;
 revoke all on function svc.outbox_claim(integer) from public, anon, authenticated;
 grant execute on function svc.outbox_claim(integer) to service_role;
+comment on function svc.outbox_claim(integer) is
+  'B13a, 03 §3.20: notify-dispatch claims up to 100 due outbox rows (sending, attempts + 1), with their tokens and, for a trip event, the trip''s departure instant and the recipient''s role (B34, S0-122).';

@@ -16,3 +16,5 @@ as $$
 $$;
 revoke all on function svc.push_receipts_due() from public, anon, authenticated;
 grant execute on function svc.push_receipts_due() to service_role;
+comment on function svc.push_receipts_due() is
+  'B13a, 03 §3.20: the Expo tickets of rows sent 15 to 65 minutes ago, with their tokens, for push-receipts; a token registered again since the push is left out.';

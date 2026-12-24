@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(16);
+select plan(18);
 set local search_path = "$user", public, extensions;
 
 delete from public.push_tokens;
@@ -33,6 +33,12 @@ end $$;
 create function pg_temp.claimed() returns text language sql as $$
   select coalesce(string_agg(c.value ->> 'type', ','), '') from jsonb_array_elements(svc.outbox_claim(100)) as c
 $$;
+-- The claimed row's role, and whether its trip_at is the trip's departure (B34's part of the claim).
+create function pg_temp.claimed_trip() returns text language sql as $$
+  select coalesce(string_agg(coalesce(c.value ->> 'role', '-') || ' ' || coalesce(((c.value ->> 'trip_at')::timestamptz
+    = (select departure_at from public.trips where id = 'a2800000-0000-4000-8000-000000000001'))::text, '-'), ','), '')
+  from jsonb_array_elements(svc.outbox_claim(100)) as c
+$$;
 create function pg_temp.statuses() returns text language sql as $$
   select coalesce(string_agg(status::text || ' ' || coalesce(last_error, '-'), ','), '') from private.notification_outbox
 $$;
@@ -43,6 +49,11 @@ select pg_temp.remind(interval '10 minutes', 15, 'U-ACC');
 select is(pg_temp.claimed(), 'reminder.t15', 'still claimed 5 minutes late');
 select pg_temp.remind(interval '15 minutes', 15, 'U-DRV');
 select is(pg_temp.claimed(), 'reminder.t15', 'a driver reminder at its time is claimed');
+
+select pg_temp.remind(interval '15 minutes', 15, 'U-ACC');
+select is(pg_temp.claimed_trip(), 'passenger true', 'a claimed passenger reminder keeps trip_at and role');
+select pg_temp.remind(interval '15 minutes', 15, 'U-DRV');
+select is(pg_temp.claimed_trip(), 'driver true', 'a claimed driver reminder keeps trip_at and role');
 
 -- 30 minutes of retries later: the reminder was due 30 minutes ago.
 select pg_temp.remind(interval '15 minutes', 15, 'U-ACC');
