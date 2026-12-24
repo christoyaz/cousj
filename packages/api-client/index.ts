@@ -261,6 +261,7 @@ export {
 export type { PinQuotePlace } from '@cousj/schemas';
 export {
   quoteEdit,
+  getPinRefine,
   quoteInsert,
   quoteInvite,
   quoteInviteForRequest,
@@ -272,6 +273,7 @@ export {
   type InviteQuote,
   type InviteQuoteInput,
   type PinQuote,
+  type PinRefineAnswer,
   type PinQuoteInput,
   type PublishQuote,
   type PublishQuoteInput,
@@ -285,6 +287,13 @@ export {
   type PlacesClient,
   type RecentPinsClient,
 } from './src/places.ts';
+// B43: the account deletion's calls (M61).
+export {
+  getDeletionBlockers,
+  requestAccountDeletion,
+  type AccountDeletionClient,
+} from './src/account-deletion.ts';
+export type { DeletionBlocker, DeletionRequest } from '@cousj/schemas';
 // B43: the privacy centre's reads.
 export {
   getDataExport,
@@ -400,6 +409,12 @@ export const createClient = ((
   bindRealtimeAuth(client);
   return client;
 }) as typeof createSupabaseClient;
+export {
+  getMyHomePoint,
+  setMyHomePoint,
+  type HomePointClient,
+  type SetHomePointClient,
+} from './src/home-point.ts';
 export {
   getMyProfile,
   updateMyProfile,
@@ -588,6 +603,20 @@ export {
   type SettingChange,
   type UpdateSettingsClient,
 } from './src/admin-settings.ts';
+// B45: the console's faculties and legal text versions.
+export type { AdminFaculty, AdminLegalVersion, FacultyKind } from '@cousj/schemas';
+export {
+  adminListFaculties,
+  adminListLegalVersions,
+  adminPublishLegal,
+  adminUpsertFaculty,
+  type FacultyFields,
+  type ListFacultiesClient,
+  type ListLegalClient,
+  type PublishLegalClient,
+  type UpsertFacultyClient,
+  type PublishLegalInput,
+} from './src/admin-reference.ts';
 // C07: the console's Campuses and places calls.
 export type { CampusRecord, CampusRow, GeoPoint, GeoPolygon, PlaceRow } from '@cousj/schemas';
 export {

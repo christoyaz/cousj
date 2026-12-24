@@ -26,7 +26,7 @@ The target is MASVS 2.1, level MAS-L1. **This is not yet verified:** no MobSF sc
 | CODE-4             | zod parsing, function checks and constraints                                                                            |                                                                                                                            |
 | PRIVACY-1          | Foreground location only, asked in context; a refused permission leaves the map usable                                  | Device "location denied" run (a Maestro flow exists, `e2e/maestro/privacy/location-denied-works.yaml`; no run is recorded) |
 | PRIVACY-2          | No tracking or analytics library; iOS manifest declares no tracking                                                     | MobSF tracker section                                                                                                      |
-| PRIVACY-3, 4       | Privacy centre, consents, export                                                                                        | Privacy notice, store labels, deletion completion and screen (B43)                                                         |
+| PRIVACY-3, 4       | Privacy centre, consents, export                                                                                        | Privacy notice, store labels, deletion screen (B43)                                                                        |
 | Resilience (MAS-R) | Not targeted: no root or jailbreak detection ([chapter 7](07-communications-storage-and-secrets.md))                    | n/a                                                                                                                        |
 
 ## Permissions
