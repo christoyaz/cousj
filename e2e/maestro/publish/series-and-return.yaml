@@ -2,12 +2,13 @@
 # its return trip with the same campus. Like pub-01 it picks tomorrow at 12:00 (a slot free on the seed), the campus CAMPUS_CODE names
 # (CST by default), a point by a tap on the map and an arrival the drive can meet; then it turns the switch on, publishes, reads
 # the weekly line ("..., then every ...") and taps the return trip, which opens the publish form again from the campus
-# (the other direction). Run it signed in as the driver: MAESTRO_PERSONA_USERNAME=karim.haddad. A second run the same day is
-# refused for the same reason as pub-01's (booking_conflict): it needs `pnpm demo:reset`. Android only (set-time.yaml cannot set
-# the iOS wheels). The design's "Monday 07:30" is not used: tomorrow's weekday is, because a Monday chip sits off screen in the
-# chip row (pub-01 says so). Not covered: the seeded holiday shown as skipped (needs a trip on a seeded holiday: not on this
-# slot) and publishing the return trip itself. UNVERIFIED: never run on a device; the ids were checked against the code
-# on 23 Dec. The weekly lines are the keys publish.time.repeat.on, publish.review.repeat and publish.done.summary.repeat.*.
+# (the other direction). On a seeded holiday tomorrow no trip is made and the line is "Every ..." without a date. Run it
+# signed in as the driver: MAESTRO_PERSONA_USERNAME=karim.haddad. A second run the same day is refused for the same reason
+# as pub-01's (booking_conflict): it needs `pnpm demo:reset`. Android only (set-time.yaml cannot set the iOS wheels). The
+# design's "Monday 07:30" is not used: tomorrow's weekday is, because a Monday chip sits off screen in the chip row (pub-01
+# says so). Not covered: the holiday's skipped date on the trip's pages, and publishing the return trip itself. UNVERIFIED:
+# never run on a device; the ids were checked against the code on 23 Dec. The weekly lines are the keys
+# publish.time.repeat.on, publish.review.repeat, publish.done.summary.repeat.* and publish.done.summary.every.*.
 appId: app.cousj.dev
 tags:
   - publish
@@ -81,6 +82,10 @@ tags:
       MINUTE: '30'
 - assertNotVisible: 'With \d+ min of driving.*'
 # "Every week": the switch's own line names the weekday, and the review says so.
+- scrollUntilVisible:
+    element:
+      id: 'publish-repeat'
+    direction: DOWN
 - tapOn:
     id: 'publish-repeat'
 - assertVisible: 'Every .* · holidays are skipped'
@@ -104,8 +109,27 @@ tags:
 - extendedWaitUntil:
     visible: 'Your trip is published'
     timeout: 60000
-- assertVisible: '.*then every .*'
-# The first publish may ask about notifications (a sheet over the page): "Not now" closes it.
+# The series starts tomorrow and only that date is inside the 7-day horizon, so on a seeded holiday (the list below is
+# the migration's, checked by tools/maestro-flow-steps.test.ts) no trip is made yet and the line names no date.
+# Beirut is UTC+2 on every listed date; 26 h ahead of UTC is tomorrow there.
+- evalScript: ${output.tomorrow = new Date(Date.now() + 26 * 60 * 60 * 1000).toISOString().slice(0, 10)}
+- runFlow:
+    when:
+      true: ${['2026-11-01', '2026-11-22', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-06', '2027-02-09', '2027-03-10', '2027-03-11'].indexOf(output.tomorrow) < 0}
+    commands:
+      - assertVisible: '.*then every .*'
+- runFlow:
+    when:
+      true: ${['2026-11-01', '2026-11-22', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-06', '2027-02-09', '2027-03-10', '2027-03-11'].indexOf(output.tomorrow) >= 0}
+    commands:
+      - assertVisible: 'Every .* · To .*'
+      - assertNotVisible: '.*then every .*'
+# A first publish on a fresh app may open the notifications sheet over the page: "Not now" closes it.
+- extendedWaitUntil:
+    visible:
+      id: 'notifications-prompt'
+    timeout: 10000
+    optional: true
 - runFlow:
     when:
       visible:
