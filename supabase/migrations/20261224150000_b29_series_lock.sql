@@ -3,7 +3,7 @@
 -- SHARE on the series, which FOR UPDATE refuses: a deadlock. materialise_series now locks the series FOR NO KEY
 -- UPDATE, which still conflicts with itself and with FOR UPDATE, so two runs and a series edit still wait for each
 -- other; it changes no key column of trip_series. The body is 20261217040000's with that lock strength only. The
--- hourly job's own cursor is changed separately (step/b29-materialise-error), after this one.
+-- hourly job's own cursor is changed by the next migration (20261224151000).
 
 create or replace function private.materialise_series(p_series_id uuid, p_now timestamptz) returns uuid[]
 language plpgsql set search_path = ''

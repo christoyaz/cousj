@@ -109,9 +109,11 @@ export interface RideRequestReadsClient {
 }
 
 /** What a row must be to belong to a box (the server's own filters, 05 M13): another box's row is a fault. */
+// A request is answered by its driver and sent by its passenger; an invite the other way round.
 const BOX_RULES: Record<RideRequestBox, (r: RideRequestRow) => boolean> = {
-  to_answer: (r) => r.role === 'driver' && r.kind === 'request' && r.status === 'pending',
-  sent: (r) => r.role === 'passenger' && r.kind === 'request' && r.status === 'pending',
+  to_answer: (r) =>
+    r.status === 'pending' && r.role === (r.kind === 'invite' ? 'passenger' : 'driver'),
+  sent: (r) => r.status === 'pending' && r.role === (r.kind === 'invite' ? 'driver' : 'passenger'),
   history: (r) => r.status !== 'pending',
 };
 

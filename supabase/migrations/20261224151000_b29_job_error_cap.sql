@@ -1,8 +1,9 @@
 -- B29 (design 02 job_runs): job_runs.error is capped at 1000 characters. Three jobs joined one entry per failing
 -- row uncut (materialise-series per series, auto-close per trip, moderation-expiry per member), so a few dozen
--- failures broke the check and the whole run, the good rows too, rolled back. In each, only the final update
+-- failures broke the check and the whole run, the good rows too, rolled back. In each, the final update
 -- changes: the first 20 entries whole (898 characters at most; a uuid cut in half could also read as a phone
 -- number to no_personal_data), then a count. The other jobs write a fixed set of sub-steps.
+-- job_materialise_series also takes its series FOR NO KEY UPDATE, as materialise_series does (issue #785).
 create or replace function private.job_materialise_series(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
