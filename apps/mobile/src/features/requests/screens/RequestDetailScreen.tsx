@@ -25,13 +25,14 @@ import {
   Avatar,
   ConfirmSheet,
 } from '../../../ui';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { formatDate, formatTime } from '../../../lib/time';
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE } from '../../../ui/state';
 import { MemberName } from '../components/parts';
 import type { InviteToQuote, RequestDetail, RequestToQuote } from '../types';
 import { useConnection } from '../../../lib/connection';
-import { OfflineReason } from '../../connection';
+import { OfflineNotice, OfflineNoticeAtTop, OfflineReason } from '../../connection';
 
 /** A request on my trip before its insert quote is in, or after it was refused. */
 export type QuotePending = { status: 'loading' } | { status: 'error'; error: AppError };
@@ -191,6 +192,18 @@ export function RequestDetailScreen({
     });
   }
 
+  // TalkBack reads the live regions below; iOS has none, so what appears is announced (05 §14 4.1.3).
+  const words = (error: AppError | undefined, ref: string) => {
+    if (error === undefined) return null;
+    const { key, params } = errorText(error, ref);
+    return t(key, params);
+  };
+  useAnnounce(stale ? t('request.detail.stale') : null);
+  useAnnounce(words(pending?.status === 'error' ? pending.error : undefined, QUOTE_REF), {
+    interrupt: true,
+  });
+  useAnnounce(words(acceptError, ACCEPT_REF), { interrupt: true });
+
   const accept = () => {
     if (lateMinutes === undefined) onAccept(false);
     else setConfirming(true);
@@ -207,6 +220,8 @@ export function RequestDetailScreen({
             gap: theme.space['3'],
           }}
         >
+          {/* With no map above it, the strip is the first thing under the status bar. */}
+          {map === undefined || map === null ? <OfflineNoticeAtTop /> : <OfflineNotice />}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
             <Avatar name={otherMember.name} />
             <View style={{ flex: 1, gap: theme.space['1'] }}>

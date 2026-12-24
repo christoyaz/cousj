@@ -6,6 +6,7 @@
 import type { Session, SupabaseClient, SupportedStorage } from '@cousj/api-client';
 import { parseAuthCallback } from '@cousj/schemas';
 import type { AppEnv } from '../../lib/env';
+import { EXCHANGE_TIMEOUT_MS, giveUpWith } from '../../lib/exchange-limit';
 import type { AppError } from '../../lib/errors';
 
 /** The scopes the app asks for: no offline_access, no Microsoft Graph permission (08 §5.2). */
@@ -18,6 +19,12 @@ export const SIGN_IN_SCOPES = 'openid profile email';
  * opens its logout page there (tools/keycloak/select-account.int.test.ts).
  */
 export const SIGN_IN_PROMPT = 'select_account';
+
+/**
+ * The prompt of a step-up (05 §6.13; 08 §5.9): the provider asks for the password again, so the new session
+ * proves a sign-in made just now (private.session_sso), which the deletion asks for.
+ */
+export const STEP_UP_PROMPT = 'login';
 
 /** The providers `auth.provider` may name (B03b's app_settings row). */
 export type Provider = 'keycloak' | 'azure';
@@ -36,6 +43,7 @@ export async function authorizeUrl(
   auth: Pick<Auth, 'signInWithOAuth'>,
   provider: Provider,
   redirectTo: string,
+  prompt = SIGN_IN_PROMPT,
 ): Promise<string> {
   const { data, error } = await auth.signInWithOAuth({
     provider,
@@ -43,7 +51,8 @@ export async function authorizeUrl(
       redirectTo,
       skipBrowserRedirect: true,
       scopes: SIGN_IN_SCOPES,
-      queryParams: { prompt: SIGN_IN_PROMPT },
+      // A step-up also forbids an answer from a provider session it already holds (05 §6.13 step 1).
+      queryParams: prompt === STEP_UP_PROMPT ? { prompt, max_age: '0' } : { prompt },
     },
   });
   if (error !== null) throw error;
@@ -82,6 +91,8 @@ export interface SignInDeps {
   redirectTo: string;
   /** True in the e2e build only, so each run starts with no browser session (05 §6.1 step 4, PLAN F3). */
   ephemeral: boolean;
+  /** The provider's prompt; STEP_UP_PROMPT for a step-up, the account picker (SIGN_IN_PROMPT) when left out. */
+  prompt?: string;
   /** The browser came back with an answer: the page shows "Signing you in…" while it is read (S0-73). */
   onReturned?: () => void;
 }
@@ -101,11 +112,29 @@ function authFailure(error: unknown): SignInResult {
   return failed(offline ? 'network' : 'unknown');
 }
 
-/** M02's Sign in: steps 3 to 5 of 05 §6.1. Never throws. */
+// A step-up (M61) is running: the member is signed in already, so the shortcut of exchangeOnce (a session exists,
+// the code was used) would swallow its code and leave the old session. Counted before the first await, released at the
+// end: two overlapping step-ups keep the mark until the last has settled.
+let stepUpsRunning = 0;
+
+/** True while a step-up sign-in is open; the callback route then goes back to the page that asked for it. */
+export const isStepUpRunning = (): boolean => stepUpsRunning > 0;
+
+/** M02's Sign in: steps 3 to 5 of 05 §6.1; with STEP_UP_PROMPT, the step-up of 05 §6.13. Never throws. */
 export async function signIn(deps: SignInDeps): Promise<SignInResult> {
+  const stepUp = deps.prompt === STEP_UP_PROMPT;
+  if (stepUp) stepUpsRunning += 1;
+  try {
+    return await signInOnce(deps);
+  } finally {
+    if (stepUp) stepUpsRunning -= 1;
+  }
+}
+
+async function signInOnce(deps: SignInDeps): Promise<SignInResult> {
   let url: string;
   try {
-    url = await authorizeUrl(deps.auth, deps.provider, deps.redirectTo);
+    url = await authorizeUrl(deps.auth, deps.provider, deps.redirectTo, deps.prompt);
   } catch (error) {
     return authFailure(error);
   }
@@ -136,15 +165,38 @@ export function completeCallback(auth: Auth, url: unknown): Promise<SignInResult
   const { code } = callback;
   const existing = running.get(code);
   if (existing !== undefined) return existing;
-  const attempt = exchangeOnce(auth, code).finally(() => running.delete(code));
+  const attempt = exchangeWithinLimit(auth, code).finally(() => running.delete(code));
   running.set(code, attempt);
   return attempt;
 }
 
-async function exchangeOnce(auth: Auth, code: string): Promise<SignInResult> {
+/**
+ * The exchange, or `timeout` when it has not answered in time: the page is never busy for good. Once it has
+ * given up, no exchange starts, and lib/exchange-limit.ts aborts one already out, so no late answer signs in.
+ */
+async function exchangeWithinLimit(auth: Auth, code: string): Promise<SignInResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const page = new AbortController();
+  const limit = new Promise<SignInResult>((resolve) => {
+    timer = setTimeout(() => {
+      page.abort();
+      resolve(failed('timeout'));
+    }, EXCHANGE_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([exchangeOnce(auth, code, page.signal), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function exchangeOnce(auth: Auth, code: string, page: AbortSignal): Promise<SignInResult> {
   try {
     // A session already made for this attempt: a second exchange of the used code would only fail.
-    if ((await auth.getSession()).data.session !== null) return { kind: 'signedIn' };
+    if (stepUpsRunning === 0 && (await auth.getSession()).data.session !== null)
+      return { kind: 'signedIn' };
+    if (page.aborted) return failed('timeout');
+    giveUpWith(page);
     await exchangeCode(auth, code);
     return { kind: 'signedIn' };
   } catch (error) {

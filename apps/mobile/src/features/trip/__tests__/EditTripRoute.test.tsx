@@ -1,12 +1,16 @@
-// M30 for one trip (05 M30, S0-111; B36 part 4c): the driver's Edit trip page reads get_trip and edits the seats
-// (never below the seats booked) and the note; the departure, the promise and the start are shown, not edited,
-// until trip-quote's `edit` mode exists. "{{n}} passengers will be told and can cancel for free." shows when
+// M30 for one trip (05 M30, S0-111; B36 part 4c, DS-09): the driver's Edit trip page reads get_trip and edits the seats
+// (never below the seats booked), the note, the departure ("Leave at") and, to a campus, the promise ("At CST
+// by"); the start is shown, not edited. A time that changed is quoted first (trip-quote `edit`), and a quote that
+// reaches the campus after the promise asks "Save anyway?" before update_trip is sent with the quote and the
+// acknowledgement. "{{n}} passengers will be told and can cancel for free." shows when
 // someone has a seat. Save changes sends only what changed, with the edit_seq the driver saw and no quote, then
 // goes back to the trip; it cannot run before something changed. Another edit since (version_conflict) reads the
 // trip again and shows it (05 S-STALE); another refusal shows its sentence. A trip that is not the caller's to
 // edit says so. The Supabase client is a fake that answers as postgrest-js does. Queried by role and name.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { KeyboardAvoidingView, Platform } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
+import { TopOffset } from '../../../ui/RibbonFrame';
 import { EditTripRoute } from '../screens/EditTripRoute';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -21,6 +25,21 @@ let mockKeys = 0;
 
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
+    functions: {
+      invoke: (name: string, options: { body: Record<string, unknown>; signal: AbortSignal }) => {
+        const call = { name, args: options.body, signal: options.signal };
+        mockCalls.push(call);
+        return mockRespond(call).then((answer) =>
+          answer.error === null
+            ? { data: answer.data, error: null }
+            : {
+                data: null,
+                error: { message: 'Edge Function returned a non-2xx status code' },
+                response: new Response(JSON.stringify(answer.error), { status: answer.status }),
+              },
+        );
+      },
+    },
     rpc: (name: string, args: Record<string, unknown>) => ({
       abortSignal: (signal: AbortSignal) => {
         const call = { name, args, signal };
@@ -93,6 +112,51 @@ const byName =
 const saved = ok({ trip_ids: [TRIP], edit_seq: 5, notified: 1 });
 
 const save = () => screen.getByRole('button', { name: 'Save changes' });
+const leaveAt = () => screen.getByRole('button', { name: 'Leave at' });
+const arriveBy = () => screen.getByRole('button', { name: 'At CST by' });
+/** Opens a time field's picker and picks the instant (the phone's picker answers a timestamp). */
+async function pick(name: string, testID: string, iso: string) {
+  // The iOS wheels stay open after a choice: a second pick turns them again.
+  if (screen.queryByTestId(`${testID}-picker`) === null)
+    await fireEvent.press(screen.getByRole('button', { name }));
+  await fireEvent(screen.getByTestId(`${testID}-picker`), 'change', {
+    nativeEvent: { timestamp: Date.parse(iso), utcOffset: 120 },
+  });
+}
+const pickLeave = (iso: string) => pick('Leave at', 'trip.edit.leave-at', iso);
+const pickArrive = (iso: string) => pick('At CST by', 'trip.edit.arrive-by', iso);
+
+const QUOTE_ID = '3f0c1c52-8a57-4d0e-9a52-0d5d3a1f7b11';
+/** trip-quote's answer in mode edit for a to_campus trip leaving at `departure` and reaching the campus at `arrival`. */
+const editQuote = (departure: string, arrival: string, toCampus = true) =>
+  ok({
+    quote_id: QUOTE_ID,
+    expires_at: '2026-12-16T05:20:00.000Z',
+    route_version: 1,
+    departure_at: departure,
+    arrival_at: arrival,
+    campus_eta_at: toCampus ? arrival : null,
+    breaks_promise: false,
+    late_by_s: toCampus ? 0 : null,
+    estimated: false,
+    shifts: [],
+    route: '_p~iF~ps|U_ulLnnqC',
+    stops: [
+      {
+        seq: 0,
+        kind: 'origin',
+        stop_id: '7b0c1c52-8a57-4d0e-9a52-0d5d3a1f7b44',
+        eta_at: departure,
+      },
+      {
+        seq: 1,
+        kind: 'destination',
+        stop_id: '8b0c1c52-8a57-4d0e-9a52-0d5d3a1f7b55',
+        eta_at: arrival,
+      },
+    ],
+  });
+const names = () => mockCalls.map((c) => c.name);
 const seats = () => screen.getByRole('adjustable', { name: 'Seats' });
 const note = () => screen.getByLabelText('Note for passengers (optional)');
 
@@ -104,19 +168,32 @@ beforeEach(() => {
   mockRespond = byName({ get_trip: () => ok(driverPage), update_trip: () => saved });
 });
 
+describe('EditTripRoute and the keyboard', () => {
+  it('lifts the note and Save above it on Android, whose window does not resize', async () => {
+    const before = Platform.OS;
+    Platform.OS = 'android';
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    Platform.OS = before;
+    const view = draw.mock.contexts.at(-1) as { props: { behavior?: string } };
+    expect(view.props.behavior).toBe('padding');
+    draw.mockRestore();
+  });
+});
+
 describe('EditTripRoute (M30)', () => {
-  it('titles the page and shows the seats, the note, and the time and start as they are', async () => {
+  it('titles the page, shows the seats and the note, the times as fields and the start as it is', async () => {
     await renderWithI18n(<EditTripRoute />);
     expect(await screen.findByRole('header', { name: 'Edit trip' })).toBeOnTheScreen();
     expect(seats()).toHaveAccessibilityValue({ min: 1, max: 4, now: 3, text: '3 seats' });
     expect(note()).toHaveDisplayValue('Grey car.');
-    const texts = visibleTexts();
-    expect(texts).toEqual(
-      expect.arrayContaining(['Leave at', 'At CST by', 'Start', 'Jounieh, Kaslik']),
-    );
-    expect(texts.some((text) => /^\d\d:\d\d$/.test(text))).toBe(true);
-    // Shown only: no control edits the time or the start yet.
-    expect(screen.queryByRole('button', { name: /Leave at|At CST by|Start/ })).toBeNull();
+    expect(visibleTexts()).toEqual(expect.arrayContaining(['Start', 'Jounieh, Kaslik']));
+    // The departure and the promise are the Beirut times of the trip (05:30 and 06:10 UTC, +2 in winter).
+    expect(leaveAt()).toHaveAccessibilityValue({ text: '07:30' });
+    expect(arriveBy()).toHaveAccessibilityValue({ text: '08:10' });
+    // The start is shown, not edited.
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
     expect(mockCalls.map((c) => c.name)).toEqual(['get_trip']);
   });
 
@@ -207,6 +284,49 @@ describe('EditTripRoute (M30)', () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
+  it('keeps the form and says so when the read after version_conflict gets no answer', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.changeText(note(), 'Blue car now.');
+    const lost = { data: null, error: { message: 'Network request failed' }, status: 0 };
+    mockRespond = byName({
+      get_trip: () => lost,
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await fireEvent.press(save());
+    expect(
+      await screen.findByRole('button', { name: /Couldn't refresh\..*Try again/ }),
+    ).toBeOnTheScreen();
+    expect(note()).toHaveDisplayValue('Blue car now.');
+    expect(screen.queryByText(/Here is the latest version/)).toBeNull();
+  });
+
+  it('still shows another refusal while the page could not be read again', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.changeText(note(), 'Blue car now.');
+    const lost = { data: null, error: { message: 'Network request failed' }, status: 0 };
+    mockRespond = byName({
+      get_trip: () => lost,
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await fireEvent.press(save());
+    await screen.findByRole('button', { name: /Couldn't refresh\./ });
+    mockRespond = byName({ update_trip: () => raised('invalid_state', 409) });
+    await act(async () => {
+      await fireEvent.press(save());
+    });
+    expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen();
+  });
+
   it('shows another refusal and stays', async () => {
     mockRespond = byName({
       get_trip: () => ok(driverPage),
@@ -219,7 +339,8 @@ describe('EditTripRoute (M30)', () => {
       await fireEvent.press(save());
     });
     expect(mockBack).not.toHaveBeenCalled();
-    expect(mockCalls.map((c) => c.name)).toEqual(['get_trip', 'update_trip']);
+    // invalid_state means the trip is not as it was seen: it is read again (S-STALE).
+    expect(mockCalls.map((c) => c.name)).toEqual(['get_trip', 'update_trip', 'get_trip']);
     expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen();
   });
 
@@ -260,5 +381,443 @@ describe('EditTripRoute (M30)', () => {
     await renderWithI18n(<EditTripRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Get help' }));
     expect(mockPush).toHaveBeenLastCalledWith('/help');
+  });
+
+  describe('the departure and the promise (DS-09)', () => {
+    const NEW_LEAVE = '2026-12-16T05:45:00.000Z'; // 07:45 in Beirut
+    const withQuote = (arrival: string, leave = NEW_LEAVE) => {
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        'trip-quote': () => editQuote(leave, arrival),
+        update_trip: () => saved,
+      });
+    };
+
+    it('moves the departure: quotes it, then updates the trip with the quote and goes back', async () => {
+      withQuote('2026-12-16T06:05:00.000Z'); // 08:05, inside the promise (08:10)
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      expect(leaveAt()).toHaveAccessibilityValue({ text: '07:45' });
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(names()).toEqual(['get_trip', 'trip-quote', 'update_trip']);
+      expect(mockCalls[1]?.args).toEqual({ mode: 'edit', trip_id: TRIP, departure_at: NEW_LEAVE });
+      expect(mockCalls[2]?.args).toMatchObject({
+        p_trip_id: TRIP,
+        p_expected_edit_seq: 4,
+        p_patch: { departure_at: NEW_LEAVE },
+        p_route_quote_id: QUOTE_ID,
+        p_ack_late_risk: false,
+      });
+      expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
+    });
+
+    it('Save again after a lost answer is the same save: the quote and the key are reused (05 §7.3)', async () => {
+      let quotes = 0;
+      let updates = 0;
+      mockRespond = (call) => {
+        if (call.name === 'get_trip') return Promise.resolve(ok(driverPage));
+        if (call.name === 'update_trip') {
+          updates += 1;
+          return Promise.resolve(
+            updates === 1
+              ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+              : saved,
+          );
+        }
+        quotes += 1;
+        const answer = editQuote(NEW_LEAVE, '2026-12-16T06:05:00.000Z');
+        return Promise.resolve({
+          ...answer,
+          data: {
+            ...(answer.data as object),
+            quote_id: `3f0c1c52-8a57-4d0e-9a52-0d5d3a1f7b1${String(quotes)}`,
+          },
+        });
+      };
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await waitFor(() => expect(updates).toBe(1));
+      await waitFor(() => expect(save()).toBeEnabled());
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      const sent = mockCalls.filter((c) => c.name === 'update_trip');
+      expect(sent).toHaveLength(2);
+      expect(sent[1]?.args).toEqual(sent[0]?.args);
+      expect(quotes).toBe(1);
+    });
+
+    it('a changed time after a lost answer is a new save: quoted again, with its own key', async () => {
+      let updates = 0;
+      mockRespond = (call) => {
+        if (call.name === 'get_trip') return Promise.resolve(ok(driverPage));
+        if (call.name === 'update_trip') {
+          updates += 1;
+          return Promise.resolve(
+            updates === 1
+              ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+              : saved,
+          );
+        }
+        return Promise.resolve(editQuote(NEW_LEAVE, '2026-12-16T06:05:00.000Z'));
+      };
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await waitFor(() => expect(updates).toBe(1));
+      await waitFor(() => expect(save()).toBeEnabled());
+      await pickLeave('2026-12-16T05:50:00.000Z');
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      const sent = mockCalls.filter((c) => c.name === 'update_trip');
+      expect(sent[1]?.args.p_client_request_id).not.toBe(sent[0]?.args.p_client_request_id);
+      expect(names().filter((n) => n === 'trip-quote')).toHaveLength(2);
+    });
+
+    it('moves the promise alone: quotes the departure as it is, sends only the new promise', async () => {
+      withQuote('2026-12-16T05:52:00.000Z', '2026-12-16T05:30:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickArrive('2026-12-16T06:25:00.000Z'); // 08:25
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockCalls[1]?.args).toEqual({
+        mode: 'edit',
+        trip_id: TRIP,
+        departure_at: '2026-12-16T05:30:00.000Z',
+      });
+      expect(mockCalls[2]?.args).toMatchObject({
+        p_patch: { latest_arrival_at: '2026-12-16T06:25:00.000Z' },
+        p_route_quote_id: QUOTE_ID,
+        p_ack_late_risk: false,
+      });
+      expect(mockCalls[2]?.args.p_patch).not.toHaveProperty('departure_at');
+    });
+
+    it('sends the seats and the note with a time in the same update', async () => {
+      withQuote('2026-12-16T06:05:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await fireEvent.press(screen.getByRole('button', { name: 'One seat more' }));
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalled());
+      expect(mockCalls[2]?.args.p_patch).toEqual({ seats_total: 4, departure_at: NEW_LEAVE });
+    });
+
+    it('a seats change alone asks for no quote', async () => {
+      withQuote('2026-12-16T06:05:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await fireEvent.press(screen.getByRole('button', { name: 'One seat more' }));
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalled());
+      expect(names()).toEqual(['get_trip', 'update_trip']);
+    });
+
+    it('putting the time back to what it was is no change', async () => {
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      expect(save()).toBeEnabled();
+      await pickLeave('2026-12-16T05:30:00.000Z');
+      expect(save()).toBeDisabled();
+    });
+
+    it('a quote that reaches the campus after the promise asks "Save anyway?" and sends nothing yet', async () => {
+      withQuote('2026-12-16T06:20:00.000Z'); // 08:20, ten minutes after the promise (08:10)
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      expect(await screen.findByRole('header', { name: 'Save anyway?' })).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          'At the new time you would reach CST at about 08:20, 10 min after your promise (08:10). The late-arrival rules still apply.',
+        ),
+      ).toBeOnTheScreen();
+      expect(names()).toEqual(['get_trip', 'trip-quote']);
+      expect(mockBack).not.toHaveBeenCalled();
+    });
+
+    it('while "Save anyway?" is open the page behind is hidden and takes no change: what was judged is what is sent', async () => {
+      withQuote('2026-12-16T06:20:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await screen.findByRole('header', { name: 'Save anyway?' });
+      // Screen readers cannot reach the fields under the sheet.
+      expect(screen.queryByRole('button', { name: 'At CST by' })).toBeNull();
+      expect(screen.queryByRole('adjustable', { name: 'Seats' })).toBeNull();
+      // A change that still gets through (a tap on a hidden control) is not taken.
+      await fireEvent.press(screen.getByRole('button', { name: 'One seat more', hidden: true }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'Save anyway' }));
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockCalls[2]?.args.p_patch).toEqual({ departure_at: NEW_LEAVE });
+    });
+
+    it('"Save anyway" sends the quote with the late risk acknowledged', async () => {
+      withQuote('2026-12-16T06:20:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await fireEvent.press(await screen.findByRole('button', { name: 'Save anyway' }));
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockCalls[2]).toMatchObject({
+        name: 'update_trip',
+        args: { p_route_quote_id: QUOTE_ID, p_ack_late_risk: true },
+      });
+    });
+
+    it('an earlier promise than the drive allows is judged against the new promise, not the old', async () => {
+      // The drive reaches the campus at 07:52 (05:52 UTC): within the old promise (08:10), after the new (07:45).
+      withQuote('2026-12-16T05:52:00.000Z', '2026-12-16T05:30:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickArrive('2026-12-16T05:45:00.000Z'); // 07:45
+      await fireEvent.press(save());
+      expect(await screen.findByRole('header', { name: 'Save anyway?' })).toBeOnTheScreen();
+      expect(
+        screen.getByText(/at about 07:52, 7 min after your promise \(07:45\)/),
+      ).toBeOnTheScreen();
+    });
+
+    it('"Cancel" leaves the page as it was and sends nothing', async () => {
+      withQuote('2026-12-16T06:20:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('header', { name: 'Save anyway?' })).toBeNull(),
+      );
+      expect(names()).toEqual(['get_trip', 'trip-quote']);
+      expect(leaveAt()).toHaveAccessibilityValue({ text: '07:45' });
+      expect(mockBack).not.toHaveBeenCalled();
+    });
+
+    it('changing the time after a warning quotes the new time again', async () => {
+      withQuote('2026-12-16T06:20:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('header', { name: 'Save anyway?' })).toBeNull(),
+      );
+      await pickLeave('2026-12-16T05:40:00.000Z'); // 07:40
+      withQuote('2026-12-16T06:00:00.000Z', '2026-12-16T05:40:00.000Z');
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(names()).toEqual(['get_trip', 'trip-quote', 'trip-quote', 'update_trip']);
+      expect(mockCalls[3]?.args).toMatchObject({ p_ack_late_risk: false });
+    });
+
+    it('from a campus the promise is not asked for, and no quote is late', async () => {
+      mockRespond = byName({
+        get_trip: () => ok({ ...driverPage, direction: 'from_campus', latest_arrival_at: null }),
+        'trip-quote': () => editQuote(NEW_LEAVE, '2026-12-16T06:30:00.000Z', false),
+        update_trip: () => saved,
+      });
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      expect(screen.queryByRole('button', { name: /^At CST by/ })).toBeNull();
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockCalls[2]?.args).toMatchObject({ p_ack_late_risk: false });
+    });
+
+    it('a refused quote shows its sentence, sends no update and stays', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        'trip-quote': () => raised('route_changed', 409),
+      });
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await act(async () => {
+        await fireEvent.press(save());
+      });
+      expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen();
+      expect(
+        await screen.findByText('This trip changed while you were looking. Refresh and try again.'),
+      ).toBeOnTheScreen();
+      // route_changed: the trip is read again (S-STALE), nothing is updated.
+      expect(names()).toEqual(['get_trip', 'trip-quote', 'get_trip']);
+      expect(mockBack).not.toHaveBeenCalled();
+      expect(leaveAt()).toHaveAccessibilityValue({ text: '07:45' });
+    });
+
+    it('an update refused after the quote (the quote ran out) shows its sentence and asks again next time', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        'trip-quote': () => editQuote(NEW_LEAVE, '2026-12-16T06:05:00.000Z'),
+        update_trip: () => raised('quote_expired', 409),
+      });
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await act(async () => {
+        await fireEvent.press(save());
+      });
+      expect(
+        await screen.findByText('This trip changed while you were looking. Refresh and try again.'),
+      ).toBeOnTheScreen();
+      expect(mockBack).not.toHaveBeenCalled();
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        'trip-quote': () => editQuote(NEW_LEAVE, '2026-12-16T06:05:00.000Z'),
+        update_trip: () => saved,
+      });
+      await act(async () => {
+        await fireEvent.press(save());
+      });
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(names().filter((name) => name === 'trip-quote')).toHaveLength(2);
+    });
+
+    /** trip-quote waits for `release`, the other calls answer at once. */
+    const slowQuote = (arrival: string) => {
+      const held: { release: (answer: Answer) => void } = { release: () => undefined };
+      mockRespond = (call) =>
+        call.name === 'trip-quote'
+          ? new Promise<Answer>((resolve) => {
+              held.release = resolve;
+            })
+          : byName({ get_trip: () => ok(driverPage), update_trip: () => saved })(call);
+      return { held, answer: editQuote(NEW_LEAVE, arrival) };
+    };
+
+    it('keeps the fields as they are while the quote runs: a change then is not lost into the update', async () => {
+      const { held, answer } = slowQuote('2026-12-16T06:05:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE); // 07:45
+      await fireEvent.press(save());
+      await waitFor(() => expect(names()).toContain('trip-quote'));
+      // A second pick and a seat change while the quote is out must not change what was quoted.
+      await pickLeave('2026-12-16T06:00:00.000Z'); // 08:00
+      await fireEvent.press(screen.getByRole('button', { name: 'One seat more' }));
+      expect(leaveAt()).toHaveAccessibilityValue({ text: '07:45' });
+      expect(seats()).toHaveAccessibilityValue({ now: 3 });
+      await act(() => {
+        held.release(answer);
+      });
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockCalls.at(-1)?.args.p_patch).toEqual({ departure_at: NEW_LEAVE });
+    });
+
+    it('shows Save as busy while the quote runs', async () => {
+      const { held, answer } = slowQuote('2026-12-16T06:05:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      expect(save()).not.toBeBusy();
+      await fireEvent.press(save());
+      await waitFor(() => expect(save()).toBeBusy());
+      await act(() => {
+        held.release(answer);
+      });
+      await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    });
+
+    it('opens the picker at the time shown, not the one the trip had', async () => {
+      withQuote('2026-12-16T06:05:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      expect(screen.getByTestId('trip.edit.leave-at-picker')).toHaveProp(
+        'date',
+        Date.parse(NEW_LEAVE),
+      );
+      await pickArrive('2026-12-16T06:25:00.000Z');
+      expect(screen.getByTestId('trip.edit.arrive-by-picker')).toHaveProp(
+        'date',
+        Date.parse('2026-12-16T06:25:00.000Z'),
+      );
+    });
+
+    it('a campus arrival exactly at the promise asks nothing', async () => {
+      withQuote('2026-12-16T06:10:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockCalls[2]?.args).toMatchObject({ p_ack_late_risk: false });
+    });
+
+    it('rounds the minutes late up: 9 min 1 s is told as 10 min', async () => {
+      withQuote('2026-12-16T06:19:01.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      expect(await screen.findByText(/10 min after your promise/)).toBeOnTheScreen();
+    });
+
+    it('"Save anyway" refused: the sheet closes and the refusal is shown', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        'trip-quote': () => editQuote(NEW_LEAVE, '2026-12-16T06:20:00.000Z'),
+        update_trip: () => raised('version_conflict', 409),
+      });
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await fireEvent.press(await screen.findByRole('button', { name: 'Save anyway' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('header', { name: 'Save anyway?' })).toBeNull(),
+      );
+      expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen();
+      expect(mockBack).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['route_changed', 'trip-quote', 409],
+      ['quote_expired', 'update_trip', 409],
+      ['invalid_state', 'update_trip', 409],
+    ])('%s reads the trip again (S-STALE)', async (code, source, status) => {
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        'trip-quote': () =>
+          source === 'trip-quote'
+            ? raised(code, status)
+            : editQuote(NEW_LEAVE, '2026-12-16T06:05:00.000Z'),
+        update_trip: () => raised(code, status),
+      });
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await act(async () => {
+        await fireEvent.press(save());
+      });
+      await waitFor(() => expect(names().filter((name) => name === 'get_trip')).toHaveLength(2));
+    });
+  });
+});
+
+describe('EditTripRoute under the ribbon', () => {
+  it('counts what the ribbon takes when it clears the keyboard (05 §4.7)', async () => {
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <EditTripRoute />
+      </TopOffset.Provider>,
+    );
+    await screen.findByRole('header', { name: 'Edit trip' });
+    const view = draw.mock.contexts.at(-1) as { props: { keyboardVerticalOffset?: number } };
+    expect(view.props.keyboardVerticalOffset).toBe(72);
+    draw.mockRestore();
   });
 });

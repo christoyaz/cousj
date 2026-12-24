@@ -3,4 +3,4 @@ export { HomeScreen } from './screens/HomeScreen';
 export { HowItWorksSheet, type HowItWorksSheetProps } from './components/HowItWorksSheet';
 export { BellButton } from './components/HomeBell';
 export { useHomeBell } from './home-queries';
-export { showHowItWorksOnce } from './how-it-works-intro';
+export { showHowItWorksOnce, useHowItWorksIntro } from './how-it-works-intro';
