@@ -29,7 +29,7 @@ On the same commit, clean build, the same machine:
 | Zod's messages in English only (`apps/mobile/metro.config.js`) | 7,479,338 |
 
 **6 MB is not reached**, and no cut that certainly changes nothing for a member gets there. What is left, as the
-size of each part's minified JavaScript (bytecode is roughly 0.6 of it), from Expo Atlas on the build before the cut:
+size of each part's JavaScript before minifying (the bytecode is roughly 0.6 of it), from Expo Atlas on the build before the cut:
 
 | Part                                                     | JavaScript | Can it go?                                                             |
 | -------------------------------------------------------- | ---------- | ---------------------------------------------------------------------- |

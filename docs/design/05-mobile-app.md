@@ -207,7 +207,7 @@ apps/mobile/
 ├─ eas.json                   build profiles (§18)
 ├─ index.ts                   entry: imports src/tasks/live-location-task (Core, defines the task at global scope),
 │                             then `import 'expo-router/entry'`
-├─ metro.config.js            monorepo watchFolders for packages/*
+├─ metro.config.js            zod's English messages only (B49); Expo's default covers the monorepo
 ├─ app/                       ROUTES ONLY: each file re-exports a screen from src/features (≤ 10 lines, no logic)
 │  └─ … (tree in §3.2)
 ├─ src/
