@@ -132,29 +132,38 @@ export async function loadGraph(
   fetch: Fetch,
 ): Promise<{ problems: string[]; lines: string[] }> {
   const times = { route: [] as number[], table: [] as number[] };
-  let failed = 0;
+  const failures = new Map<string, number>();
   let next = 0;
   const worker = async (): Promise<void> => {
     while (next < LOAD_REQUESTS) {
       const path = loadPath(next++);
       const start = performance.now();
+      let code: string;
       try {
-        const answer = (await (await fetch(`${base}${path}`)).json()) as Answer;
-        if (answer.code !== 'Ok') failed += 1;
+        code = ((await (await fetch(`${base}${path}`)).json()) as Answer).code ?? 'no code';
       } catch {
-        failed += 1;
+        code = 'no answer';
       }
-      times[path.startsWith('/table/') ? 'table' : 'route'].push(performance.now() - start);
+      if (code !== 'Ok') failures.set(code, (failures.get(code) ?? 0) + 1);
+      else times[path.startsWith('/table/') ? 'table' : 'route'].push(performance.now() - start);
     }
   };
   await Promise.all(Array.from({ length: LOAD_AT_ONCE }, worker));
+  const failed = [...failures.values()].reduce((a, b) => a + b, 0);
+  const byCode = [...failures].map(([code, n]) => `${code} ${String(n)}`).sort();
+  const p95 = (t: readonly number[]): string =>
+    t.length === 0 ? 'none answered' : `${percentile95(t).toFixed(0)} ms`;
   return {
     problems:
-      failed === 0 ? [] : [`load: ${String(failed)} of ${String(LOAD_REQUESTS)} requests failed`],
+      failed === 0
+        ? []
+        : [
+            `load: ${String(failed)} of ${String(LOAD_REQUESTS)} requests failed (${byCode.join(', ')})`,
+          ],
     lines: [
       `Load: ${String(LOAD_REQUESTS)} requests, ${String(LOAD_AT_ONCE)} at a time`,
-      `route p95: ${percentile95(times.route).toFixed(0)} ms`,
-      `table (${String(TABLE_POINTS)} points) p95: ${percentile95(times.table).toFixed(0)} ms`,
+      `route p95: ${p95(times.route)}`,
+      `table (${String(TABLE_POINTS)} points) p95: ${p95(times.table)}`,
     ],
   };
 }
@@ -202,7 +211,7 @@ async function main(): Promise<void> {
     const report = [
       `Graph on disk: ${(bytes / 1048576).toFixed(0)} MiB`,
       `Server memory after the checks: ${memory}`,
-      `Server memory, highest (with file cache): ${peakMemory()}`,
+      `Server memory, highest (file cache included, which the kernel can take back): ${peakMemory()}`,
       ...lines,
       ...problems.map((p) => `FAILED ${p}`),
     ].join('\n');
@@ -210,7 +219,13 @@ async function main(): Promise<void> {
     const summary = process.env['GITHUB_STEP_SUMMARY'];
     if (summary !== undefined)
       appendFileSync(summary, `### Routing graph\n\n\`\`\`\n${report}\n\`\`\`\n`);
-    if (problems.length > 0) process.exitCode = 1;
+    if (problems.length > 0) {
+      process.exitCode = 1;
+      // A server killed at its cap during the load fails requests without stopping this script: say so.
+      const state = 'killed at the memory cap: {{.State.OOMKilled}}, exit code {{.State.ExitCode}}';
+      console.log(docker(['inspect', '--format', state, CONTAINER]));
+      console.log(docker(['logs', CONTAINER]));
+    }
   } catch (error) {
     // A server that never answered, or died under the checks (an out-of-memory kill): its log says why.
     console.log(docker(['logs', CONTAINER]));

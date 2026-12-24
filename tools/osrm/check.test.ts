@@ -148,7 +148,15 @@ describe('the load on the server (04 §3.1: route p95 < 500 ms, /table p95 < 100
       if (n === 1) return Promise.reject(new Error('gone'));
       return Promise.resolve(Response.json({ code: n === 2 ? 'TooBig' : 'Ok' }));
     });
-    expect(problems).toEqual([`load: 2 of ${String(LOAD_REQUESTS)} requests failed`]);
+    expect(problems).toEqual([
+      `load: 2 of ${String(LOAD_REQUESTS)} requests failed (TooBig 1, no answer 1)`,
+    ]);
+  });
+
+  it('times only the answered requests: a dead server does not look fast', async () => {
+    const { lines } = await loadGraph(BASE, () => Promise.reject(new Error('gone')));
+    expect(lines).toContain('route p95: none answered');
+    expect(lines).toContain('table (61 points) p95: none answered');
   });
 
   it('takes the 95th of a hundred', () => {
