@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { rawFetches, scanEdgeFunctions, STAGED_PACKAGES } from './edge-fetch.ts';
+import { isScanned, rawFetches, scanEdgeFunctions, STAGED_PACKAGES } from './edge-fetch.ts';
 
 const RAW: [string, string][] = [
   ['a call', `await fetch(url);`],
@@ -100,6 +100,12 @@ describe('edge-fetch-safe', () => {
 
   it('gives the line of each finding', () => {
     expect(rawFetches('f.ts', 'const a = 1;\nawait fetch(a);')).toEqual(['f.ts:2']);
+  });
+
+  it('leaves out only tests and vitest.config.ts, which the deploy leaves out too', () => {
+    expect(isScanned('supabase/functions/x/push.config.ts')).toBe(true);
+    expect(isScanned('packages/push/vitest.config.ts')).toBe(false);
+    expect(isScanned('supabase/functions/x/handler.test.ts')).toBe(false);
   });
 
   it('scans the packages the deploy stages beside the functions', () => {
