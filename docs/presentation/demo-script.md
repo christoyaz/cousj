@@ -275,8 +275,8 @@ then screenshots.
   Karim", §10 #19). With X5: the Emergency button at the top end of the map, in the back button's shape (48 dp,
   white with its shadow on Android, no edge) with the red icon only (S0-113b).
 - **Taps:** Maya: Home → Open trip day. Karim: Home → Open trip day → Start trip → Navigate → Google Maps → back →
-  I'm here → types Maya's 4-digit pickup code, which her trip day shows (boarded by code) → Arrived → the warning, to
-  confirm → close the sheet. Maya: shows her code → close the sheet.
+  I'm here → types Maya's 4-digit pickup code, which her trip day shows (boarded by code) → Arrived → the warning, if
+  it shows, to confirm → close the sheet. Maya: shows her code → close the sheet.
 - **Proves:** location is shared only after the driver's explicit consent, only with the booked passengers, only
   from Start trip to arrival, with a foreground service and no background-location permission, never stored
   (S0-58, 08 L-2); the promise is checked at the campus; turn-by-turn stays in the member's own map app.

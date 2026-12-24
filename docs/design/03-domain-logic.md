@@ -227,7 +227,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `ratings.window` / `ratings.min_for_average` / `ratings.prompt_after_arrival` | 7 days / 3 / 30 min | — | §3.14 |
 | `reliability.window` | 12 months | — | §3.13 |
 | `moderation.suspend_days` / `moderation.ban_requires_admin` | [7, 30] / true | — | §3.17 |
-| `moderation.involved_report_days` / `moderation.involved_ride_days` (staff, editable; *as built Fri 18 Dec 2026, B40 L1*) | 90 / 30 | — | §4.9 `sanction_target`, 06 §5.3 |
+| `moderation.involved_report_days` / `moderation.involved_ride_days` (staff, editable; *as built Fri 18 Dec 2026, B40 L1*) | 90 / 30 (the first at most 365 *as built Thu 24 Dec 2026, B43*: reports go 12 months after closing) | — | §4.9 `sanction_target`, 06 §5.3 |
 | `moderation.denylist` (staff, editable; *as built, B35 part 2c*) | [] | — | 08 §9.4, send_message |
 | `limits.trips_per_day` / `limits.reports_per_day` / `limits.exports_per_day` | 10 / 10 / 1 | — | rate limits |
 | `limits.quotes_per_min` | 30 | — | `trip-quote` (§4.3; added Tue 15 Dec 2026, B15 part 3c) |
@@ -504,6 +504,8 @@ end loop;
 | SB-4 | `active`/`paused` → `ended` | `end_series_booking` (passenger or driver, always free) · `cancel_booking(scope = 'weekly')` · `remove_passenger(scope = 'weekly')` · series ended · block · ban · deletion · 2 consecutive unfunded renewals | Future renewals stop. Already-materialised bookings are **not** touched (they follow the normal cancel rules if someone cancels them). `series_booking.ended` (push to the other side) |
 
 *As built Thu 24 Dec 2026 (B37 part 4a; decisions log):* `end_series_booking(p_series_booking_id)` returns `{series_booking_id, status, ended_at, ended_reason}` (`ended_by_passenger` or `ended_by_driver`); a stranger, an unknown id and a block between the two are `not_found`; ending an ended seat answers with the first ending and writes and sends nothing; the other side gets `series_booking.ended`. `get_series_booking(p_series_booking_id)` returns the seat (`id`, `status`, `weekday`, `as`, `pickup_label`, `pickup_offset_s`, `ended_at`, `ended_reason`), its `series` (campus, direction, `local_departure_time`, `tz`, status, `paused_until`, `ends_on`), the other `member` (full name and `verified`) and `upcoming`, the seat's own next booked weeks (confirmed or boarded, trip not finished, at most 8, by `bookings.series_booking_id`).
+
+*As built Thu 24 Dec 2026 (B37 part 4b; decisions log):* `cancel_booking` and `remove_passenger` with `p_scope = 'weekly'` cancel the booking as before and end the seat that renewed it (`ended_by_passenger` or `ended_by_driver`; the booked future weeks stay) and answer with `weekly: true`; a booking with no live seat is `invalid_input` rule `not_weekly`; the late rules are the occurrence's. `get_cancel_terms(p_booking_id, null, 'weekly')` returns the occurrence's terms plus `weekly {series_booking_id, weekday}` (null for an occurrence scope); the trip form has no weekly scope. `private.check_booking_cancel_scope` (cancel_booking, remove_passenger, get_cancel_terms) lets `weekly` through and refuses a null scope; `cancel_trip` keeps the occurrence-only `private.check_cancel_scope`; `series_future` still waits for B29. The cancel and the removal take the series row FOR NO KEY UPDATE (§1.8 level 2) before the trip, the passenger, the seat and the booking. The driver gets `series_booking.ended` beside `booking.cancelled_by_passenger` on a weekly cancel, as SB-4 and §4.6 each say.
 
 **Renewal step** (`private.renew_series_bookings(trip, p_now)`, inside the materialisation transaction, DL-8), for each `active` standing booking of the series whose weekday matches:
 1. Take the passenger's advisory lock (§1.8 level 4).
@@ -1179,7 +1181,7 @@ return private.idem_finish(v_uid, p_client_request_id,
 | RPC | Inputs | Auth | Effects |
 |---|---|---|---|
 | `end_series_booking` | `p_series_booking_id` | its passenger or the series' driver | SB-4, always free; `series_booking.ended` (push to the other side) |
-| `get_cancel_terms` (read; section 05 M31) | `p_booking_id` (passenger) or `p_trip_id` (driver); `p_scope` ∈ `occurrence`, `weekly`, `series_future` | the booking's passenger or the trip's driver | No effect. Runs the same late computation as `cancel_booking` (BK-9) or `cancel_trip` (TR-5) and returns `{free, reason ∈ window · trip_edited · late, counts_as_late, fee_pct, fee_minor (X6), reason_required, passengers_affected}`; the cancel call recomputes and still needs `p_ack_late` when late |
+| `get_cancel_terms` (read; section 05 M31) | `p_booking_id` (passenger) or `p_trip_id` (driver); `p_scope` ∈ `occurrence`, `weekly`, `series_future` | the booking's passenger or the trip's driver | No effect. Runs the same late computation as `cancel_booking` (BK-9) or `cancel_trip` (TR-5) and returns `{free, reason ∈ window · trip_edited · late, counts_as_late, fee_pct, fee_minor (X6), reason_required, passengers_affected, weekly}`, where `weekly` is `{series_booking_id, weekday}` for the `weekly` scope on a booking with a live standing seat and null otherwise (B37); the cancel call recomputes and still needs `p_ack_late` when late |
 
 ### 4.7 Trip day (Core, with live sharing, the geofence source and the late marks since S0-58; X6 adds the money)
 
