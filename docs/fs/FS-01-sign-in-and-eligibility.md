@@ -46,7 +46,7 @@ Alternative flows:
 - Offline at start: the boot routes on the cached account state. (`boot/__tests__/BootProvider.test.tsx`)
 - The build is older than `app.min_version`, or `app.maintenance` is on: M10, update required or maintenance. (`boot/__tests__/boot-machine.test.ts`)
 - Suspended or banned member: M09 (restricted). (`boot/__tests__/boot-href.test.ts`)
-- Sign out ends live sharing, removes the realtime channels and the push token, then ends the session (`features/auth/sign-out-here.ts`). On the test login server the provider's own session stays open: a function that also opens its logout page exists, but no screen calls it yet (B08b). (`auth/__tests__/sign-out-here.test.ts`, `auth/__tests__/sign-out.test.ts`; that no screen calls the logout page: no test)
+- Sign out ends live sharing, removes the realtime channels and the push token, then ends the session (`features/auth/sign-out-here.ts`). On the test login server Sign out then opens its logout page, where the person confirms; with no network, or if the page is left, the provider's session stays open (B47). (`auth/__tests__/sign-out-here.test.ts`, `auth/__tests__/sign-out.test.ts`, `auth/__tests__/sign-out-provider.test.ts`)
 
 <!-- /hand:flows -->
 

@@ -2,24 +2,38 @@
 // only once its build step has merged; until then every path but the shell's own shows "Page not found".
 import type { RouteObject } from 'react-router';
 import { Shell } from './components/Shell';
-import type { AppEnv } from './config';
+import { RequireStaff } from './auth/RequireStaff';
+import type { AppEnv, Config } from './config';
 
 /** The shell's loading fallback: nothing to draw. */
 function Empty() {
   return null;
 }
 
-export function createRoutes(appEnv: AppEnv): RouteObject[] {
+export function createRoutes(
+  appEnv: AppEnv,
+  idpEndSessionUrls: Config['idpEndSessionUrls'] = {},
+): RouteObject[] {
   return [
     {
       path: '/',
-      element: <Shell appEnv={appEnv} />,
+      element: (
+        <RequireStaff>
+          <Shell appEnv={appEnv} idpEndSessionUrls={idpEndSessionUrls} />
+        </RequireStaff>
+      ),
       HydrateFallback: Empty,
       children: [
         {
           index: true,
           lazy: async () => ({
             Component: (await import('./pages/overview/OverviewPage')).OverviewPage,
+          }),
+        },
+        {
+          path: 'audit',
+          lazy: async () => ({
+            Component: (await import('./pages/audit/AuditPage')).AuditPage,
           }),
         },
         {
