@@ -20,6 +20,7 @@ const KEEP = [
   'public.holidays',
   'public.legal_documents',
   'public.places',
+  'public.vehicle_models',
   'private.job_runs',
   'private.route_cache',
 ];

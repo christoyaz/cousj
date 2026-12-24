@@ -56,9 +56,7 @@ $$;
 
 insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, powertrain, fuel_grade, category,
   is_category_default, consumption_source, source_cycle, l_per_100km, co2_g_per_km, dataset_version, licence_note)
-values ('t-compact-default', 'Generic', 'Compact car', 2000, 2030, 'ice', 'ron95', 'compact', true, 'category',
-  'category', 6.5, 150, 'fixture', 'Fictitious test row.'),
-  ('t-zephyr', 'Zephyrine', 'Moulin', 2018, 2022, 'ice', 'ron95', 'family_sedan', false, 'epa', 'epa_label', 5.5, 128,
+values ('t-zephyr', 'Zephyrine', 'Moulin', 2018, 2022, 'ice', 'ron95', 'family_sedan', false, 'epa', 'epa_label', 5.5, 128,
   'fixture', 'Fictitious test row.');
 insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, alias_of, powertrain, fuel_grade,
   category, consumption_source, source_cycle, l_per_100km, co2_g_per_km, dataset_version, licence_note)
@@ -119,8 +117,10 @@ select is(pg_temp.bad('U-ACC', pg_temp.save('{"model": 999999999}')), 'vehicle_m
 select is(pg_temp.bad('U-ACC', pg_temp.save(jsonb_build_object('model', pg_temp.model_id('fixture-retired'), 'year', 2003))),
   'vehicle_model_id not_found', 'an inactive model');
 select is(pg_temp.bad('U-ACC', pg_temp.save('{"model": null, "category": "tank"}')), 'fallback_category enum', 'no such category');
+update public.vehicle_models set is_category_default = false where slug = 'category-pickup';
 select is(pg_temp.bad('U-ACC', pg_temp.save('{"model": null, "category": "pickup"}')), 'fallback_category not_found',
   'a category with no default row');
+update public.vehicle_models set is_category_default = true where slug = 'category-pickup';
 select is(pg_temp.bad('U-ACC', pg_temp.save('{"year": 2014}')), 'model_year out_of_range', 'before the model');
 select is(pg_temp.bad('U-ACC', pg_temp.save('{"year": 2025}')), 'model_year out_of_range', 'after the model');
 select is(pg_temp.bad('U-ACC', pg_temp.save('{"year": null}')), 'model_year out_of_range', 'no year');
@@ -148,7 +148,7 @@ select ok(not exists (select 1 from private.idempotency_keys as k
   where k.user_id = pg_temp.uid('U-ACC') and k.response::text ~ 'X424242'), 'the stored response holds no plate');
 select is(pg_temp.run('U-ACC', pg_temp.save('{"model": null, "category": "compact", "plate": "X2"}'))
     - 'id' - 'vehicle_model_id',
-  '{"make": "Generic", "model": "Compact car", "variant": null, "category": "compact", "powertrain": "ice",
+  '{"make": "Other", "model": "Compact car", "variant": null, "category": "compact", "powertrain": "ice",
     "model_year": 2020, "colour": "grey", "plate": "X2", "seats_max": 4, "is_default": false}'::jsonb,
   'the fallback points at the category''s default row; a second car is not the default');
 select is(pg_temp.run('U-ACC', pg_temp.save('{"plate": "X3", "def": true}')) ->> 'is_default', 'true', 'a third, as default');
@@ -166,13 +166,13 @@ select is(pg_temp.run('U-ACC', pg_temp.save('{"plate": "X4"}')),
 update public.vehicle_models set powertrain = 'hev', category = 'hybrid' where slug = 't-zephyr';
 select is((select (r ->> 'make') || ' ' || (r ->> 'powertrain') || ' ' || (r ->> 'category')
   from (select private.vehicle_row(v.id) as r from public.vehicles as v where v.plate = 'X2') as x),
-  'Generic ice compact', 'a model of its own reads its own');
+  'Other ice compact', 'a model of its own reads its own');
 update public.vehicles set vehicle_model_id = (select id from public.vehicle_models where slug = 't-zephyr-alias')
 where plate = 'X2';
 select is((select (r ->> 'make') || ' ' || (r ->> 'powertrain') || ' ' || (r ->> 'category')
   from (select private.vehicle_row(v.id) as r from public.vehicles as v where v.plate = 'X2') as x),
   'Quillon hev hybrid', 'an alias reads its twin''s');
-update public.vehicles set vehicle_model_id = (select id from public.vehicle_models where slug = 't-compact-default')
+update public.vehicles set vehicle_model_id = (select id from public.vehicle_models where slug = 'category-compact')
 where plate = 'X2';
 update public.vehicle_models set powertrain = 'ice', category = 'family_sedan' where slug = 't-zephyr';
 
