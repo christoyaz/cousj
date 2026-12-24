@@ -75,7 +75,10 @@ export function TripRoute() {
   // A notice about the arrival, a no-show or a contest asks for M40 here (05 §3.2): the driver and a booked
   // passenger only, once the trip is over; a passenger marked absent also while it is under way, to contest (M41).
   const trip = query.status === 'ready' && query.trip.relation !== 'requester' ? query.trip : null;
-  const absent = trip?.relation === 'passenger' && trip.myBooking.status === 'no_show';
+  // Contesting turns the seat from no_show to disputed; the sheet stays, with "Under review" and Withdraw.
+  const absent =
+    trip?.relation === 'passenger' &&
+    (trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed');
   if (sheet !== 'wrapUp' || trip === null) return view;
   if (!hasWrapUp(trip.status) && !(absent && trip.status === 'in_progress')) return view;
   const closed = closedFor === tripId;

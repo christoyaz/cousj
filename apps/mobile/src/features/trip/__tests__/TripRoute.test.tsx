@@ -282,6 +282,24 @@ describe('TripRoute (M26 wired)', () => {
     expect(await screen.findByRole('button', { name: "Something's wrong?" })).toBeOnTheScreen();
   });
 
+  it('keeps it mid-trip once contested: the seat reads disputed', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? {
+                ...passengerPage,
+                status: 'in_progress',
+                my_booking: { ...passengerPage.my_booking, status: 'disputed' },
+              }
+            : null,
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip_wrap_up'));
+  });
+
   it('opens it for the driver too, and Done closes it', async () => {
     mockRespond = (call) =>
       Promise.resolve(
