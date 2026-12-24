@@ -971,6 +971,8 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
 - **Errors:** `invalid_state`, `late_fee_not_acknowledged`, `invalid_input`.
 - **Notifications:** `trip.cancelled` (push) to passengers and pending requesters, with the reason (the code's label and any text) when late.
 
+*As built Wed 23 Dec 2026 (B36 follow-up; decisions log): the `holiday` exemption applies in `cancel_trip` and, before the trip is in progress, `remove_passenger`. `get_cancel_terms` does not know the reason yet, so on a holiday it still warns that the cancel counts as late.*
+
 #### `remove_passenger` (client RPC)
 - **Inputs:** `p_booking_id uuid`; `p_scope` ∈ `occurrence`, `weekly`; `p_reason_code`, `p_reason_text` (as `cancel_trip`); `p_ack_late boolean`; `p_client_request_id uuid`.
 - **Auth:** the driver of the booking's trip.
