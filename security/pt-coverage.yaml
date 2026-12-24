@@ -255,3 +255,71 @@ rows:
       - supabase/tests/database/23-stop-view.test.sql
       - supabase/tests/database/21-search-trips.test.sql
     note: The snapped switch, one campus never returning another's trips, and a closed campus.
+  # ---- PT-BIZ, PT-MOD: abuse of the ride rules and of staff powers ------------------------------------------
+  - id: PT-BIZ-01
+    area: Business logic
+    status: proven
+    proof:
+      - tools/races/b33-races.int.test.ts
+    note: 'Twenty accepts at once on the last seat: one booking, nineteen seat_unavailable.'
+  - id: PT-BIZ-02
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/24-request-rpcs.test.sql
+    note: 'A driver cannot ask for a seat on their own trip.'
+  - id: PT-BIZ-03
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/24-request-rpcs.test.sql
+    note: 'A past departure, and 14 and 15 minutes before it, are too_late.'
+  - id: PT-BIZ-04
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/36-send-message.test.sql
+    note: 'The per-minute and per-day caps of the send RPC, with the per-minute setting lowered; messages are sent one after another.'
+  - id: PT-BIZ-05
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/58-invites-limits.test.sql
+    note: 'A new invite inside the 7-day cool-down after a decline is refused.'
+  - id: PT-BIZ-06
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/58-invites.test.sql
+    note: 'A pin of another campus, direction, day or corridor is no_match.'
+  - id: PT-MOD-01
+    area: Moderation
+    status: proven
+    proof:
+      - supabase/tests/rls/public.messages.test.sql
+      - supabase/tests/database/49-live-topic.test.sql
+      - supabase/tests/database/48-live-sessions.test.sql
+    note: 'Staff read no message table and join no live topic. A thread attached to a report is read through its own audited RPC, as design 08 allows.'
+  - id: PT-MOD-02
+    area: Moderation
+    status: proven
+    proof:
+      - supabase/tests/database/60-sanction-ban.test.sql
+    note: 'A moderator cannot ban.'
+  - id: PT-MOD-03
+    area: Moderation
+    status: partial
+    proof:
+      - supabase/tests/database/52-admin-report-reads.test.sql
+      - supabase/tests/database/81-report-conversation.test.sql
+      - supabase/tests/database/51-user-reads.test.sql
+      - supabase/tests/database/51-console-disputes.test.sql
+      - supabase/tests/database/80-list-audit.test.sql
+    note: 'Each sensitive read RPC is shown to audit in its own test; no sweep finds a new read that does not.'
+  - id: PT-MOD-04
+    area: Moderation
+    status: proven
+    proof:
+      - supabase/tests/database/02-audit-log.test.sql
+      - supabase/tests/rls/private.audit_log.test.sql
+    note: 'Not even the owner updates, deletes or truncates the audit log; staff have no write on it.'
