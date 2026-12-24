@@ -63,9 +63,17 @@ function fieldError(
   field: DraftTimeField,
   t: TFunction,
   driveKnown: boolean,
+  windowStart: string,
 ): string | undefined {
   for (const issue of issues) {
     if (issue.field !== field) continue;
+    if (issue.code === 'horizon_exceeded' && issue.rule === 'horizon') {
+      // Before the window opens there is no time left to suggest on that day.
+      const latest = formatTime(issue.latest);
+      return latest < windowStart
+        ? t('publish.time.dayTooFar')
+        : t('publish.time.latest', { time: latest });
+    }
     if (issue.code === 'horizon_exceeded') {
       return t('errors.horizon_exceeded.min_lead', {
         minutes: issue.minutes,
@@ -124,8 +132,20 @@ export function PublishRouteScreen({
   const issues = routeStepIssues(form, now, rules, usualDurationS);
   const toCampus = form.direction === 'to_campus';
   // A field shows a fault only when it has copy; the drive line hides only beside a visible one.
-  const departureError = fieldError(issues, 'departure', t, usualDurationS !== undefined);
-  const arrivalError = fieldError(issues, 'latestArrival', t, usualDurationS !== undefined);
+  const departureError = fieldError(
+    issues,
+    'departure',
+    t,
+    usualDurationS !== undefined,
+    rules.localTimeWindow.start,
+  );
+  const arrivalError = fieldError(
+    issues,
+    'latestArrival',
+    t,
+    usualDurationS !== undefined,
+    rules.localTimeWindow.start,
+  );
   const days = publishDays(now, PUBLISH_HORIZON_DAYS).map((day, index) => ({
     value: day,
     label:

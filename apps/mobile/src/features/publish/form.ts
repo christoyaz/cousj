@@ -146,10 +146,13 @@ export function routeStepIssues(
     now,
     rules,
   );
-  // The lead is a one-off's rule: a weekly trip only loses the dates inside it (repeatFirstDay).
+  // The lead and the horizon are a one-off's rules: a weekly trip only loses the dates inside the lead
+  // (repeatFirstDay), and the server makes its dates as they come inside the horizon (03 §4.2 step 7).
   // A day that has passed (a draft left open over midnight) stays refused: the server takes no past start.
   return form.repeat && form.day >= beirutDate(now)
-    ? issues.filter((issue) => !('rule' in issue && issue.rule === 'min_lead'))
+    ? issues.filter(
+        (issue) => !('rule' in issue && (issue.rule === 'min_lead' || issue.rule === 'horizon')),
+      )
     : issues;
 }
 
