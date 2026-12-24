@@ -40,7 +40,14 @@ describe('the waf-lane workflow', () => {
     expect(workflow.on).toEqual({
       schedule: [{ cron: '17 13 * * 6' }],
       workflow_dispatch: null,
-      pull_request: { paths: ['.github/workflows/waf-lane.yml', 'tools/ci/waf-report.ts'] },
+      pull_request: {
+        paths: [
+          '.github/workflows/waf-lane.yml',
+          'tools/ci/waf-report.ts',
+          'infra/waf/**',
+          'tools/waf/**',
+        ],
+      },
     });
   });
 
@@ -65,15 +72,26 @@ describe('the waf-lane workflow', () => {
       'pnpm waf:test',
       'docker-compose.stack.yml --profile waf up -d --build --wait',
       'SUPABASE_API_URL=http://127.0.0.1:18090 pnpm int:test',
+      'node tools/ci/waf-report.ts count int',
       'SUPABASE_API_URL=http://127.0.0.1:18090 pnpm idp:test',
-      'node tools/ci/waf-report.ts',
+      'node tools/ci/waf-report.ts count idp',
     ].map(at);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(runs).toContain(PROBE_PATH);
   });
 
+  // One failed suite must not leave the other one unrun, and a failed run must leave something to read.
+  it('runs the sign-in suite whenever the lane came up, and prints the logs of a failed run', () => {
+    const signIn = steps.find((step) => step.run?.includes('pnpm idp:test'));
+    expect(signIn?.if).toBe("${{ !cancelled() && steps.lane.outcome == 'success' }}");
+    const logs = steps.filter((step) => step.if === 'failure() || cancelled()');
+    for (const name of ['logs keycloak', 'docker logs supabase_auth_cousj', 'supabase_realtime_']) {
+      expect(logs.map((step) => step.run).join('\n')).toContain(name);
+    }
+  });
+
   it('writes and keeps the report even when a suite failed', () => {
-    const report = steps.find((step) => step.run?.includes('waf-report.ts'));
+    const report = steps.find((step) => step.run?.includes(PROBE_PATH));
     expect(report?.if).toBe('always()');
     const upload = steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'));
     expect(upload?.if).toBe('always()');
@@ -94,30 +112,55 @@ const match = (path: string, rules: number[]): string =>
     rules,
     targets: [],
   });
-const access = (count: number): string =>
-  Array.from({ length: count }, () => '{"msg":"handled request"}').join('\n');
+const line = (uri: string): string => JSON.stringify({ msg: 'handled request', request: { uri } });
+const access = (count: number, uris = ['/auth/v1/token', '/rest/v1/x', '/realtime/v1/y']): string =>
+  Array.from({ length: count }, (_, i) => line(uris[i % uris.length] ?? '/')).join('\n');
 
 describe('the report', () => {
-  const probe = match('/rest/v1/rpc/get_public_config', [941100, 949110]);
+  const probe = match(PROBE_PATH, [941100, 949110]);
+  const counts = { int: 900, idp: 1200 };
 
-  it('keeps only the redacted match lines and counts them by rule and path', () => {
+  it('counts by rule and path, apart from the probe and the status-only entries', () => {
     const log = [
       'waf-1 {"level":"info","msg":"serving"}',
       probe,
       match('/auth/v1/token', [942100]),
-      match('/auth/v1/token', [942100]),
+      match('/auth/v1/token', [942100, 949110]),
+      match('/rest/v1/rpc/x', []),
     ].join('\n');
-    const summary = summarise(log, access(50));
+    const summary = summarise(log, access(1200), counts);
     expect(summary.findings).toEqual([]);
-    expect(summary.events).toHaveLength(3);
+    expect(summary.events).toHaveLength(4);
     expect(summary.text).toContain('2  942100  GET /auth/v1/token');
-    expect(summary.text).toContain('50 requests');
+    expect(summary.text).toContain('2 matched a rule, 1 of them over the blocking threshold');
+    expect(summary.text).toContain('1 logged for their status only');
+    expect(summary.text).toContain('1200 requests');
+    expect(summary.text).not.toContain('941100');
+  });
+
+  it('says what the run covered', () => {
+    const { text } = summarise(probe, access(1200), counts);
+    expect(text).toMatch(/OWASP CRS 4\.\d+\.\d+/);
+    expect(text).toContain('/auth/v1/callback');
   });
 
   it.each([
-    ['the WAF logged nothing for the probe', match('/auth/v1/token', [942100]), 50, 'probe'],
-    ['the suites did not go through the lane', probe, 3, 'only 3 requests'],
-  ])('fails when %s', (_, log, requests, message) => {
-    expect(summarise(log, access(requests)).findings.join('\n')).toContain(message);
+    [
+      'the WAF logged nothing for the probe',
+      match('/auth/v1/token', [942100]),
+      1200,
+      counts,
+      'probe',
+    ],
+    ['the integration suite did not use the lane', probe, 1200, { int: 40, idp: 1200 }, 'int:'],
+    ['the sign-in suite did not use the lane', probe, 1200, { int: 900, idp: 910 }, 'idp:'],
+    ['a suite was never counted', probe, 1200, { int: 900 }, 'idp:'],
+  ])('fails when %s', (_, log, requests, marks, message) => {
+    expect(summarise(log, access(requests), marks).findings.join('\n')).toContain(message);
+  });
+
+  it('fails when a whole service never went through', () => {
+    const log = access(1200, ['/auth/v1/token', '/rest/v1/x']);
+    expect(summarise(probe, log, counts).findings.join('\n')).toContain('/realtime/v1/');
   });
 });
