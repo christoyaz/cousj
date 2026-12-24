@@ -319,9 +319,7 @@ describe('TripRoute (M26 wired)', () => {
     mockParams = { tripId: TRIP, sheet: 'wrapUp' };
     await renderWithI18n(<TripRoute />);
     const done = await screen.findByRole('button', { name: 'Done' });
-    await act(async () => {
-      fireEvent.press(done);
-    });
+    await fireEvent.press(done);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).toBeNull());
   });
 
