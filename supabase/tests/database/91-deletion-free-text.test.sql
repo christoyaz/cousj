@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(19);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -37,6 +37,11 @@ select pg_temp.flip($q$ update public.bookings set cancel_reason_text = 'Lecture
   where id = 'a3300000-0000-4000-8000-000000000002' $q$);
 select pg_temp.flip($q$ update public.bookings set cancel_reason_text = 'Weather words', pickup_label = 'Rue Fictive 4'
   where id = 'a3300000-0000-4000-8000-000000000003' $q$);
+select pg_temp.flip($q$ insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, pickup_label, note, status, closed_reason, expires_at)
+  values ('invite', 'a2800000-0000-4000-8000-000000000001', (select user_id from tests.personas where code = 'U-ACC'),
+    (select user_id from tests.personas where code = 'U-DRV'), 'Rue Fictive 9', 'Come along, I leave early', 'expired', 'expired', now()),
+    ('request', 'a2800000-0000-4000-8000-000000000001', (select user_id from tests.personas where code = 'U-ACC'),
+    (select user_id from tests.personas where code = 'U-DRV'), 'Rue Fictive 8', 'Please wait for me', 'expired', 'expired', now()) $q$);
 create temp table before_reports as select md5(coalesce(string_agg(r.evidence::text, '|' order by r.id), '')) as h from public.reports as r;
 grant select on before_reports to public;
 
@@ -70,6 +75,10 @@ select is((select count(*) from public.trip_stops as s where s.kind = 'origin'
 select is(pg_temp.erase('U-CXL'), pg_temp.uid('U-CXL')::text, 'the living passenger is deleted later');
 select is((select b.cancel_reason_text from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000002'), null,
   'and then their own reason goes');
+select is((select r.note from public.ride_requests as r where r.kind = 'invite' and r.pickup_label = 'Rue Fictive 9'), null,
+  'the words of an invite the driver sent are gone');
+select is((select r.note from public.ride_requests as r where r.kind = 'request' and r.pickup_label = 'Rue Fictive 8'), 'Please wait for me',
+  'but a passenger''s own request note, written by someone still here, stays');
 select is((select count(*) from public.trips as t where t.id in ('a2800000-0000-4000-8000-000000000001', 'a2800000-0000-4000-8000-000000000002')),
   2::bigint, 'the trips themselves stay');
 select is((select md5(coalesce(string_agg(r.evidence::text, '|' order by r.id), '')) from public.reports as r), (select h from before_reports),

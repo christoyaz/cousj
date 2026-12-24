@@ -3377,7 +3377,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null, and its note is cleared (B43 free-text piece)'
     tag: Core
   - table: public.ride_requests
     column: status

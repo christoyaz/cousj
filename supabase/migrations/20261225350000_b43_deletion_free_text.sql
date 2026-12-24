@@ -6,10 +6,11 @@
 --    one neutral character '—';
 --  - seats they booked: pickup_label becomes '—'; cancel_reason_text becomes null when the passenger made that cancel (status
 --    cancelled_by_passenger);
+--  - invites they sent as the driver: the note becomes null (a passenger's own request note is the passenger's, and stays);
 --  - seats on trips they drove: cancel_reason_text becomes null when the driver made that cancel (status cancelled_by_driver).
 -- Stops first, then trips, then seats (03 §1.8's order, trips before bookings). The other person's words stay. A report's evidence is a copy made when it was filed and no screen of staff reads these columns live
 -- (admin_get_report and admin_get_dispute do not), so nothing a report or a contest needs is lost. The export file of the member is not
--- touched here (and trip_changes.fields, an append-only history, keeps the old and new notes and place name until the history job removes it; no member can read it after the deletion): their export rows go with the profile and export-sweep deletes the file at its next hourly run.
+-- touched here (and trip_changes.fields, an append-only history that the shared guard private.forbid_update_delete lets only the history job delete, keeps the old and new notes and place name until that job removes it 12 months after the trip, or never while a report or dispute holds the trip; no member can read it after the deletion): their export rows go with the profile and export-sweep deletes the file at its next hourly run.
 
 create function private.clear_member_free_text() returns trigger
 language plpgsql volatile security definer set search_path = ''
@@ -23,6 +24,7 @@ begin
   where b.passenger_id = old.id;
   update public.bookings as b set cancel_reason_text = null
   where b.driver_id = old.id and b.status = 'cancelled_by_driver';
+  update public.ride_requests as q set note = null where q.driver_id = old.id and q.kind = 'invite';
   return old;
 end;
 $$;
