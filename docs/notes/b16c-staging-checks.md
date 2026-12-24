@@ -19,6 +19,6 @@ that is not the local stack or our staging host.
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                                 | Recorded in full  |
-| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Thu 24 Dec 2026 | B16c | Claude decided: PT-RATE-05 asks the Auth health path, called with no key,, ten requests over staging's edge cap, so no account or password is touched; Auth's audit row and Auth's own limits stay owed. | 08 §14.3, 01 §7.2 |
+| Date            | Id   | Decision                                                                                                                                                                                                | Recorded in full  |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Thu 24 Dec 2026 | B16c | Claude decided: PT-RATE-05 asks the Auth health path, called with no key, ten requests over staging's edge cap, so no account or password is touched; Auth's audit row and Auth's own limits stay owed. | 08 §14.3, 01 §7.2 |
