@@ -718,6 +718,21 @@ describe('preflight.sh (01 §5.4.4)', () => {
     );
   });
 
+  it('refuses a redirect list with an empty entry', () => {
+    for (const urls of [
+      `cousj-staging://auth/callback,,https://console.${DOMAIN}/auth/callback`,
+      `cousj-staging://auth/callback,https://console.${DOMAIN}/auth/callback,`,
+    ]) {
+      const { status, out } = host(stagingEnv({ ADDITIONAL_REDIRECT_URLS: urls })).run(
+        'preflight.sh',
+      );
+      expect(status).toBe(1);
+      expect(out).toContain(
+        'ADDITIONAL_REDIRECT_URLS must be a comma-separated list without spaces or empty entries',
+      );
+    }
+  });
+
   // Review round 1 (lows 1 and 2): staging allows the realm's tenant and, with Entra, the directory's only;
   // the redirect list holds this environment's app scheme.
   it('refuses a third staging tenant and a redirect list without the app scheme', () => {
@@ -2413,7 +2428,7 @@ case "$path" in
     if [[ "$*" == *"-H @-"* ]] && grep -q '^x-ops-token: .' ; then
       printf 'HTTP/2 503\\r\\n\\r\\n{"ok":false,"env":"staging","version":"%s","checks":{"db":true}}' "\${OPS_VERSION:-${releaseName}}"
     else printf 'HTTP/2 401\\r\\n\\r\\n{"error":"forbidden"}'; fi ;;
-  /auth/v1/settings) printf 'HTTP/2 200\\r\\n\\r\\n{"external":{"email":false,"phone":false,"anonymous_users":false,"keycloak":true,"azure":false}}' ;;
+  /auth/v1/settings) printf 'HTTP/2 200\\r\\n\\r\\n{"external":{"email":false,"phone":false,"anonymous_users":false,"keycloak":true,"azure":false},"disable_signup":false,"mailer_autoconfirm":false,"phone_autoconfirm":false,"saml_enabled":false,"passkeys_enabled":false}' ;;
   /realms/usj-dev/.well-known/openid-configuration) printf 'HTTP/2 200\\r\\n\\r\\n{"issuer":"https://idp.${DOMAIN}/realms/usj-dev"}' ;;
   *) printf 'HTTP/2 404\\r\\n\\r\\n' ;;
 esac`;
@@ -2627,25 +2642,42 @@ esac`;
 
   // B16a part 5: the live half of 08 §5.3's config check, against Auth's public settings after each deploy.
   it("fails when Auth's live settings enable another provider, SAML or auto-confirm, or the wrong one", () => {
-    const settings =
-      '{"external":{"email":false,"phone":false,"anonymous_users":false,"keycloak":true,"azure":false}';
-    for (const [env, body] of [
-      [stagingEnv(), settings.replace('"azure":false', '"azure":false,"google":true')],
-      [stagingEnv(), settings.replace('}', '},"saml_enabled":true')],
-      [stagingEnv(), settings.replace('}', '},"mailer_autoconfirm":true')],
-      [
-        stagingEnv(),
-        settings
-          .replace('"keycloak":true', '"keycloak":false')
-          .replace('"azure":false', '"azure":true'),
-      ],
-      [productionEnv(), settings],
-    ] as const) {
-      const curl = healthyCurl().replace(settings, body);
+    const azure: [string, string][] = [
+      ['"keycloak":true', '"keycloak":false'],
+      ['"azure":false', '"azure":true'],
+    ];
+    const broken: [Record<string, string>, [string, string][]][] = [
+      [stagingEnv(), [['"azure":false', '"azure":false,"google":true']]],
+      [stagingEnv(), [['"saml_enabled":false', '"saml_enabled":true']]],
+      [stagingEnv(), [['"mailer_autoconfirm":false', '"mailer_autoconfirm":true']]],
+      [stagingEnv(), [['"phone_autoconfirm":false', '"phone_autoconfirm":true']]],
+      [stagingEnv(), [['"passkeys_enabled":false', '"passkeys_enabled":true']]],
+      [stagingEnv(), [['"email":false', '"email":"false"']]],
+      [stagingEnv(), azure],
+      [productionEnv(), []],
+    ];
+    // A field that is missing proves nothing: an Auth that renames one must fail here, not pass.
+    for (const field of [
+      'mailer_autoconfirm',
+      'phone_autoconfirm',
+      'saml_enabled',
+      'passkeys_enabled',
+    ]) {
+      broken.push([stagingEnv(), [[`"${field}":false`, `"was_${field}":false`]]]);
+    }
+    for (const field of ['email', 'phone', 'anonymous_users']) {
+      broken.push([stagingEnv(), [[`"${field}":false`, `"was_${field}":false`]]]);
+    }
+    for (const [env, changes] of broken) {
+      let curl = healthyCurl();
+      for (const [from, to] of changes) {
+        expect(curl).toContain(from);
+        curl = curl.replace(from, to);
+      }
       const { status, out } = host(env, { curl, docker: healthyDocker }).run('smoke.sh');
-      expect(status).toBe(1);
+      expect(status, JSON.stringify(changes)).toBe(1);
       expect(out).toContain(
-        "FAIL Auth settings: only this environment's SSO providers on (08 §5.1); e-mail, phone, anonymous, SAML and auto-confirm off",
+        "FAIL Auth settings: only this environment's providers on (08 §5.1); e-mail, phone, anonymous, SAML, passkeys and auto-confirm off",
       );
     }
     const production = healthyCurl().replace(
@@ -2656,7 +2688,7 @@ esac`;
     );
     const ok = host(productionEnv(), { curl: production, docker: healthyDocker }).run('smoke.sh');
     expect(ok.out).toContain(
-      "PASS Auth: SSO only, with this environment's providers (no e-mail, phone, anonymous or SAML sign-in)",
+      "PASS Auth settings: only this environment's providers on; e-mail, phone, anonymous, SAML, passkeys and auto-confirm off",
     );
   });
 
