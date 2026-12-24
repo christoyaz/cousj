@@ -14,6 +14,22 @@ begin
 end
 $do$;
 
+-- DL-17: the notices of one safety cancel give each recipient one push; each trip keeps its own inbox row. The claims are
+-- cleared as private.sanction_notify does, so a block cannot mute the notice.
+create function private.security_cancel_notify(p_to uuid, p_ctx jsonb, p_key text) returns void
+language plpgsql volatile set search_path = ''
+as $$
+declare
+  v_claims constant text := current_setting('request.jwt.claims', true);
+begin
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  perform private.emit('trip.security_cancelled', p_to, p_ctx, p_key,
+    p_push_key => 'security_cancel:' || pg_catalog.pg_current_xact_id()::text || ':' || p_to::text);
+  perform pg_catalog.set_config('request.jwt.claims', coalesce(v_claims, ''), true);
+end;
+$$;
+revoke all on function private.security_cancel_notify(uuid, jsonb, text) from public, anon, authenticated, service_role;
+
 create function public.admin_security_cancel(
   p_trip_id uuid, p_scope text, p_reason text, p_user_message text default null, p_report_ids uuid[] default '{}',
   p_client_request_id uuid default null
@@ -95,7 +111,9 @@ begin
   if exists (select 1 from public.bookings as b where b.trip_id = any (v_ids) and b.passenger_id = v_actor
       and b.status in ('confirmed', 'boarded'))
     or exists (select 1 from public.ride_requests as r where r.trip_id = any (v_ids) and r.passenger_id = v_actor
-      and r.status = 'pending') then
+      and r.status = 'pending')
+    or (p_scope = 'series_future' and exists (select 1 from public.series_bookings as sb
+      where sb.series_id = v_trip.series_id and sb.passenger_id = v_actor and sb.status in ('active', 'paused'))) then
     raise exception using errcode = 'PT403', message = 'involved_party', hint = 'errors.involved_party';
   end if;
 
@@ -146,7 +164,7 @@ begin
       perform private.end_booking(v_id, 'cancelled_by_system', 'moderation', null, false, v_now);
       v_bookings := v_bookings + 1;
       if v_who is not null then
-        perform private.sanction_notify('trip.security_cancelled', v_who, v_ctx,
+        perform private.security_cancel_notify(v_who, v_ctx,
           'trip.security_cancelled:' || v_one.id::text || ':' || v_who::text);
       end if;
     end loop;
@@ -157,12 +175,12 @@ begin
       perform private.cancel_request(v_id, 'trip_cancelled', v_now);
       v_requests := v_requests + 1;
       if v_who is not null then
-        perform private.sanction_notify('trip.security_cancelled', v_who, v_ctx,
+        perform private.security_cancel_notify(v_who, v_ctx,
           'trip.security_cancelled:' || v_one.id::text || ':' || v_who::text);
       end if;
     end loop;
     if v_one.driver_id is not null then
-      perform private.sanction_notify('trip.security_cancelled', v_one.driver_id, v_ctx,
+      perform private.security_cancel_notify(v_one.driver_id, v_ctx,
         'trip.security_cancelled:' || v_one.id::text || ':' || v_one.driver_id::text);
     end if;
     perform private.broadcast('trip:' || v_one.id::text, 'trip.updated', jsonb_build_object('trip_id', v_one.id,
@@ -173,7 +191,7 @@ begin
   end loop;
   if cardinality(v_ids) = 0 then
     if v_trip.driver_id is not null then
-      perform private.sanction_notify('trip.security_cancelled', v_trip.driver_id, jsonb_strip_nulls(jsonb_build_object(
+      perform private.security_cancel_notify(v_trip.driver_id, jsonb_strip_nulls(jsonb_build_object(
           'trip_id', v_trip.id, 'campus_id', v_trip.campus_id, 'direction', v_trip.direction,
           'departure_at', v_trip.departure_at, 'user_message', p_user_message)),
         'trip.security_cancelled:series:' || v_trip.series_id::text || ':' || v_trip.driver_id::text);
