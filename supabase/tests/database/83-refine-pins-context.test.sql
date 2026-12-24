@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(72);
+select plan(76);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -353,6 +353,20 @@ select is(pg_temp.agree_on('insert into public.trips (id, occurrence_date, drive
     select ''a3200000-0000-4000-8000-0000000000f2'', (select user_id from tests.personas where code = ''U-UNR''), p.campus_id, ''from_campus'', p.pin, p.pin_label, ''depart_at'', p.local_date, time ''17:45'', (p.local_date + time ''17:45'') at time zone ''Asia/Beirut'', (p.local_date + time ''17:30'') at time zone ''Asia/Beirut'' from public.passenger_requests as p where p.id = ''a3200000-0000-4000-8000-000000000002''',
     'a2800000-0000-4000-8000-0000000000f1', 'array[''a3200000-0000-4000-8000-0000000000f2'', ''a3200000-0000-4000-8000-000000000001'']::uuid[]'),
   pg_temp.both(array['a3200000-0000-4000-8000-0000000000f2']), 'a from-campus trip lists a from-campus pin only, in both');
+-- A member whose account deletion is scheduled is no longer active: out of both.
+select is(pg_temp.agree(format('update public.profile_private set deletion_requested_at = now() where user_id = %L', pg_temp.uid('U-PIN'))),
+  pg_temp.both(array[pg_temp.k('r1')::text]), 'a passenger with a scheduled deletion: R2 out of both');
+-- A removed stop may have lost its point (a deleted account): it hides nothing.
+select is(pg_temp.agree('update public.trip_stops set point = null where trip_id = ''a2800000-0000-4000-8000-000000000001'' and status = ''removed'''),
+  pg_temp.both(array[pg_temp.k('r1')::text, pg_temp.k('r2')::text]), 'a removed stop without a point: both pins stay in both');
+select is(pg_temp.trips_after('alter table public.trips disable trigger user; update public.trips set route_line = null where id = ''a2800000-0000-4000-8000-000000000001'''),
+  '[]'::jsonb, 'a trip with no route line: no trip is sent');
+-- A seat on the other direction, hours later, does not mean the member rides this one's way that day.
+select is(pg_temp.agree(format('insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at, planned_arrival_at, window_end_at, seats_total, route_line, route_distance_m, route_duration_s, route_version)
+    select ''a2800000-0000-4000-8000-0000000000f5'', t.occurrence_date, (select user_id from tests.personas where code = ''U-BLK''), t.campus_id, ''from_campus'', t.home_pin, t.home_label, t.departure_at + interval ''4 hours'', t.planned_arrival_at + interval ''4 hours'', t.window_end_at + interval ''4 hours'', 3, t.route_line, t.route_distance_m, t.route_duration_s, 1 from public.trips as t where t.id = %L;
+    insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at, edit_seq_seen)
+    select t.id, %L, t.driver_id, ''confirmed'', ''Jal el Dib roundabout'', t.departure_at, t.window_end_at, 1 from public.trips as t where t.id = ''a2800000-0000-4000-8000-0000000000f5''', pg_temp.k('t1'), pg_temp.uid('U-PIN'))),
+  pg_temp.both(array[pg_temp.k('r1')::text, pg_temp.k('r2')::text]), 'a seat on the other direction, not overlapping: both stay');
 -- What the context says of the trip and the campus, exactly.
 select is(pg_temp.ctx(pg_temp.ids('r1')) #> '{ok,campus}', (select jsonb_build_object('point', jsonb_build_array(st_x(c.location::geometry), st_y(c.location::geometry)), 'label', c.short_name)
   from public.trips as t join public.campuses as c on c.id = t.campus_id where t.id = pg_temp.k('t1')), 'the campus is its point and its short name');
