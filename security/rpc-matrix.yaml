@@ -1859,6 +1859,35 @@ rpcs:
       already_ended: invalid_state
       late_occurrence_without_the_ack: late_fee_not_acknowledged
       same_key_other_arguments: idempotency_key_reused
+  # B29 series management part b (03 §4.2; drafted by Claude): the series' own driver. Skip takes S1's next weekday
+  # over a week ahead; the rules are 82-series-skip.test.sql's.
+  skip_series_date:
+    call: >-
+      public.skip_series_date('a2900000-0000-4000-8000-000000000001', (select d::date from generate_series(current_date + 8, current_date + 14, interval '1 day') d where extract(isodow from d) < 6 limit 1))
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      not_a_date_the_series_runs: invalid_input
+      late_occurrence_without_the_ack: late_fee_not_acknowledged
+      same_key_other_arguments: idempotency_key_reused
+  restore_series_date:
+    call:
+      >- # yesterday: past every ownership check, then a date the series no longer runs on, on any day
+      public.restore_series_date('a2900000-0000-4000-8000-000000000001', current_date - 1)
+    allow: []
+    deny:
+      U-DRV: invalid_input # the owner reaches the date checks
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      not_skipped: invalid_input
+      its_trip_was_cancelled: invalid_state
+      cannot_drive: driver_attestation_required
+      same_key_other_arguments: idempotency_key_reused
   get_cancel_terms: # 03 §4.6 (read; 05 M31): the booking's passenger or driver, or the trip's driver
     call: "public.get_cancel_terms('a3300000-0000-4000-8000-000000000001')"
     allow: [U-ACC, U-DRV] # B1's passenger (cancel_booking's terms) and T1's driver (remove_passenger's)
@@ -2341,6 +2370,7 @@ private:
     - private.forbid_update_delete()
     - private.check_transition(text, text, text)
     - private.schema_ok(jsonb)
+    - private.production_guard(boolean) # B23, 02 §14.6: the deploy checks on the host
     - private.value_matches(jsonb, jsonb)
     - private.validate_setting(text, jsonb)
     - private.audit_catalogue()
@@ -2501,6 +2531,7 @@ private:
     # pg_cron (owner)"): the bulk cancel of a series' trips and the caller's own series under lock.
     - private.cancel_series_trips(uuid, uuid, date, cancel_reason, text, boolean, timestamp with time zone)
     - private.lock_own_series(uuid, uuid, series_status[])
+    - private.check_series_date(trip_series, date, timestamp with time zone) # part b
     - private.check_driver_reason(cancel_reason, text, boolean)
     - private.check_cancel_scope(text)
     - private.booking_rule(bookings, text)

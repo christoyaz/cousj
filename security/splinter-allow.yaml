@@ -383,6 +383,12 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_end_trip_series_p_series_id uuid, p_cancel_materialised boolean, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
     reason: by design (03 §1.1, §4.2), the driver ends their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by the same pgTAP file (B29)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_skip_series_date_p_series_id uuid, p_local_date date, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
+    reason: by design (03 §1.1, §4.2), the driver skips one date of their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by supabase/tests/database/82-series-skip.test.sql (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_restore_series_date_p_series_id uuid, p_local_date date, p_client_request_id uuid
+    reason: by design (03 §1.1, §4.2), the driver restores one date of their own weekly series; the caller is auth.uid(), must still be allowed to drive and another member's series is not_found, proved by the same pgTAP file (B29)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_end_series_booking_p_series_booking_id uuid
     reason: by design (03 §1.1, §3.6 SB-4), the seat's passenger or its series' driver ends a standing weekly seat since it has no client write; the caller is auth.uid() and must be one of the two (any other member, or a pair separated by a block, gets not_found), and an account being deleted is refused by private.assert_not_deleted; the access rules are proved by supabase/tests/rpc/end_series_booking.test.sql, supabase/tests/database/89-seat-ending.test.sql and PT-BOPLA-03 (B37)
   - name: authenticated_security_definer_function_executable

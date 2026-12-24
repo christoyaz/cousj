@@ -6,6 +6,7 @@
 appId: app.cousj.dev
 tags:
   - ios-evidence
+  - scene:DS-12
 ---
 - launchApp:
     clearState: true
@@ -16,6 +17,7 @@ tags:
 # iOS asks before it opens an app from a link.
 - runFlow:
     when:
+      platform: iOS
       visible: 'Open'
     commands:
       - tapOn: 'Open'

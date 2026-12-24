@@ -2324,6 +2324,8 @@ X1 the cars and photos (initials only) · X2 nothing (since S0-58 the core seed 
 ### 14.6 Production guard (config test in CI and in `preflight.sh`)
 Production must contain **no** `profiles.is_demo = true`, no identity whose e-mail domain is or ends with `demo.usj.test`, no demo tenant id, no Keycloak identity, no `wallet_provider = 'mock'` account unless `WALLET_ALLOW_MOCK=true`, and `app.env = 'production'` with `profile <> 'demo'`.
 
+As built (B23): `private.production_guard(p_settings)` returns one row per broken rule (`app_env`, `timing_profile`, `demo_profile`, `demo_domain`, `demo_tenant`, `keycloak_identity`) and no row when the database passes. `preflight.sh` passes false, which leaves out the two settings `deploy.sh` writes after it, and checks the environment file for them. The mock wallet rule comes with X6.
+
 ---
 
 ## 15. Name reconciliation with the other sections
