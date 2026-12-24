@@ -4,7 +4,8 @@
 // Then the bottom bar, 07 §5.1's ActionBar: Contact support (the primary) and "Report a problem with the app"
 // under it (the soft pill that replaced the text button, the student's choice of Thu 12 Nov 2026).
 // While the support address loads, Contact support is busy and Report a problem off; with no address, one
-// line says so and neither button is drawn. What the actions do is the caller's.
+// line says so and neither button is drawn, and after a failed read Try again is offered (05 §4.1 S-ERR). What the
+// actions do is the caller's.
 import { tokens } from '@cousj/design-tokens';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, View } from 'react-native';

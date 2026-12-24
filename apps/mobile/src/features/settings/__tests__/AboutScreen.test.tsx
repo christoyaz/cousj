@@ -33,7 +33,7 @@ jest.mock('../../../lib/buildInfo', () => ({ getBuildInfo: () => mockInfo }));
 /** The Back button's icon, drawn as a character and hidden from screen readers. */
 const BACK_GLYPH = '\u{f004d}';
 
-describe('AboutScreen: the M66b stub (version, build, commit, environment)', () => {
+describe('AboutScreen (M66b): version, build, commit, environment, map credits, licences, Back', () => {
   beforeEach(() => {
     Object.assign(mockInfo, {
       version: '1.0.0',
@@ -76,6 +76,20 @@ describe('AboutScreen: the M66b stub (version, build, commit, environment)', () 
       </SafeAreaProvider>,
     );
     expect(screen.getByRole('header', { name: 'About' }).parent).toHaveStyle({ paddingTop: 40 });
+  });
+
+  it('ends above the navigation bar, at the bottom safe-area inset', async () => {
+    const { frame, insets } = safeArea.initialWindowMetrics;
+    const metrics = { frame, insets: { ...insets, bottom: 48 } };
+    await renderWithI18n(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <AboutScreen />
+      </SafeAreaProvider>,
+    );
+    // the page's own 24 dp of padding comes on top of the inset
+    expect(screen.getByRole('header', { name: 'About' }).parent?.parent).toHaveStyle({
+      paddingBottom: 48,
+    });
   });
 
   it('says so when the phone does not report a value', async () => {

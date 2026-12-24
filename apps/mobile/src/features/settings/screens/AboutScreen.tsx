@@ -19,7 +19,7 @@ export function AboutScreen() {
   const info = getBuildInfo();
   const [open, setOpen] = useState(false);
   // Below the status bar, so the title is not drawn under it (B04d).
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const rows: [string, string | null][] = [
     [t('settings.about.version'), info.version],
     [t('settings.about.build'), info.build],
@@ -36,7 +36,8 @@ export function AboutScreen() {
         paddingBottom: theme.space['6'],
       }}
     >
-      <View>
+      {/* The page ends above the navigation bar, as the other pages of Settings and Help do. */}
+      <View style={{ paddingBottom: bottom }}>
         <View
           style={{
             paddingTop: top,
