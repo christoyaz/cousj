@@ -16,6 +16,6 @@ Keycloak 26.8.3 for the G-Q dependency pass (B55), split from the library part s
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                     | Ref                    |
-| --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| Thu 24 Dec 2026 | B55 | Decided by Claude: Keycloak moves to 26.8.3, the newest patch at least 7 days old (26.8.4 is from 23 Dec); it is its own pull request because it changes the staging deploy. | `evidence/deps/g-q.md` |
+| Date            | Id  | Decision                                                                                                                                                                     | Ref                                    |
+| --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Thu 24 Dec 2026 | B55 | Decided by Claude: Keycloak moves to 26.8.3, the newest patch at least 7 days old (26.8.4 is from 23 Dec); it is its own pull request because it changes the staging deploy. | `docs/adr/0001-workspace-toolchain.md` |
