@@ -8,7 +8,9 @@
 // trip again and shows it (05 S-STALE); another refusal shows its sentence. A trip that is not the caller's to
 // edit says so. The Supabase client is a fake that answers as postgrest-js does. Queried by role and name.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { KeyboardAvoidingView, Platform } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
+import { TopOffset } from '../../../ui/RibbonFrame';
 import { EditTripRoute } from '../screens/EditTripRoute';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -166,6 +168,20 @@ beforeEach(() => {
   mockRespond = byName({ get_trip: () => ok(driverPage), update_trip: () => saved });
 });
 
+describe('EditTripRoute and the keyboard', () => {
+  it('lifts the note and Save above it on Android, whose window does not resize', async () => {
+    const before = Platform.OS;
+    Platform.OS = 'android';
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    Platform.OS = before;
+    const view = draw.mock.contexts.at(-1) as { props: { behavior?: string } };
+    expect(view.props.behavior).toBe('padding');
+    draw.mockRestore();
+  });
+});
+
 describe('EditTripRoute (M30)', () => {
   it('titles the page, shows the seats and the note, the times as fields and the start as it is', async () => {
     await renderWithI18n(<EditTripRoute />);
@@ -266,6 +282,49 @@ describe('EditTripRoute (M30)', () => {
     expect(seats()).toHaveAccessibilityValue({ now: 2 });
     expect(mockCalls.map((c) => c.name)).toEqual(['get_trip', 'update_trip', 'get_trip']);
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('keeps the form and says so when the read after version_conflict gets no answer', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.changeText(note(), 'Blue car now.');
+    const lost = { data: null, error: { message: 'Network request failed' }, status: 0 };
+    mockRespond = byName({
+      get_trip: () => lost,
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await fireEvent.press(save());
+    expect(
+      await screen.findByRole('button', { name: /Couldn't refresh\..*Try again/ }),
+    ).toBeOnTheScreen();
+    expect(note()).toHaveDisplayValue('Blue car now.');
+    expect(screen.queryByText(/Here is the latest version/)).toBeNull();
+  });
+
+  it('still shows another refusal while the page could not be read again', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.changeText(note(), 'Blue car now.');
+    const lost = { data: null, error: { message: 'Network request failed' }, status: 0 };
+    mockRespond = byName({
+      get_trip: () => lost,
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await fireEvent.press(save());
+    await screen.findByRole('button', { name: /Couldn't refresh\./ });
+    mockRespond = byName({ update_trip: () => raised('invalid_state', 409) });
+    await act(async () => {
+      await fireEvent.press(save());
+    });
+    expect(screen.getByTestId('trip.edit.refusal')).toBeOnTheScreen();
   });
 
   it('shows another refusal and stays', async () => {
@@ -745,5 +804,20 @@ describe('EditTripRoute (M30)', () => {
       });
       await waitFor(() => expect(names().filter((name) => name === 'get_trip')).toHaveLength(2));
     });
+  });
+});
+
+describe('EditTripRoute under the ribbon', () => {
+  it('counts what the ribbon takes when it clears the keyboard (05 §4.7)', async () => {
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <EditTripRoute />
+      </TopOffset.Provider>,
+    );
+    await screen.findByRole('header', { name: 'Edit trip' });
+    const view = draw.mock.contexts.at(-1) as { props: { keyboardVerticalOffset?: number } };
+    expect(view.props.keyboardVerticalOffset).toBe(72);
+    draw.mockRestore();
   });
 });

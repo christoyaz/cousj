@@ -55,9 +55,9 @@ In the console's shell:
 2. The top bar shows the staff member's name and Sign out, which ends the session and then goes to the provider's end-session URL when the public configuration names one, else to `/login`. (`SignOut.test.tsx`)
 3. The browser signs out after 15 minutes without a click or a key press (a warning at 13), and 8 hours after the session started. (`SessionTimers.test.tsx`)
 
-Not built yet (B19):
+MFA on the stacks (B19):
 
-- The local stack has TOTP enrolment and verification off (`supabase/config.toml`, `[auth.mfa.totp]`), so this has run only in component tests; on the self-hosted stack the GoTrue MFA lines are optional settings (`infra/compose/.env.example`).
+- The local stack has TOTP enrolment and verification on (`supabase/config.toml`, `[auth.mfa.totp]`), and a Playwright spec signs a seeded staff member in for real, second factor included (`apps/console/e2e-stack/`, run by hand, not in CI); on the self-hosted stack the GoTrue MFA lines are optional settings (`infra/compose/.env.example`).
 
 <!-- /hand:flows -->
 

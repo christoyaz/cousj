@@ -9,6 +9,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderWithI18n } from '../../../test/render';
+import type * as BootHref from '../../boot/boot-href';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { DRIVER_WORDING_VERSION } from '../driver-wording';
 import { DriverRoute } from '../screens/DriverRoute';
@@ -38,6 +39,15 @@ jest.mock('../../../lib/supabase', () => ({
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({ back: mockBack, replace: mockReplace, canGoBack: () => mockCanGoBack }),
+}));
+
+// The gate's useBoot is a stand-in: first-run-boot.test.tsx runs the page under the real one.
+jest.mock('../../boot', () => ({
+  isAllowed: jest.requireActual<typeof BootHref>('../../boot/boot-href').isAllowed,
+  useBoot: () => ({
+    state: null,
+    retry: () => Promise.resolve({ kind: 'active', offline: false }),
+  }),
 }));
 
 const TITLE = 'Before you drive';
