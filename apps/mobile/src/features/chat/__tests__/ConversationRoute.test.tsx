@@ -444,19 +444,23 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
     await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
   }
 
+  // Typing draws the route again, so that it reads the focus it has now.
+  let typed = 0;
+  const redraw = () => fireEvent.changeText(screen.getByLabelText('Message'), String((typed += 1)));
+
   // The header stays tappable under the confirmation: its end must not pull the member off that page.
   it('after a block, waits with leaving while another page is on top', async () => {
     jest.useFakeTimers();
     reads();
     mockReportHook.submit.mockResolvedValue('sent_blocked');
-    const view = await renderWithI18n(<ConversationRoute />);
+    await renderWithI18n(<ConversationRoute />);
     await sendReport(true);
     mockFocus.on = false;
-    await view.rerender(<ConversationRoute />);
+    await redraw();
     await act(() => jest.advanceTimersByTimeAsync(60_000));
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     mockFocus.on = true;
-    await view.rerender(<ConversationRoute />);
+    await redraw();
     expect(mockRouter.dismissTo.mock.calls).toEqual([['/chats']]);
     jest.useRealTimers();
   });
