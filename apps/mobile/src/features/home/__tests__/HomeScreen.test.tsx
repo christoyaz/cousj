@@ -39,6 +39,10 @@ jest.mock('../../profile', () => ({
     retry: jest.fn(),
   }),
 }));
+// The boot gate (about-you-required.test.ts, AboutYouRoute.test.tsx): the member is in the app.
+jest.mock('../../boot', () => ({
+  useBoot: () => ({ state: { kind: 'active', offline: false }, retry: jest.fn() }),
+}));
 jest.mock('../home-queries', () => ({ useHome: () => mockQuery, useHomeBell: () => mockBell }));
 // The campuses' points and the map that draws them (CampusesMap has its own test): a stub that gives a campus's id
 // when one is tapped.

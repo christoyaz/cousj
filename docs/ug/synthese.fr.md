@@ -27,7 +27,7 @@ CoUSJ est l'application de covoiturage de la communauté USJ : étudiants, ensei
 2. Fixez l'heure de départ et, pour un trajet vers le campus, l'heure d'arrivée au plus tard : c'est votre promesse aux passagers. Choisissez de 1 à 4 places et, si le trajet se répète, le jour de la semaine concerné (« Every Monday », par exemple ; les jours fériés sont sautés ; l'application ne permet pas encore d'arrêter la répétition). Un trajet se publie au moins 30 minutes à l'avance et jusqu'à 7 jours à l'avance.
 3. **Find passengers** montre les zones des passagers qui cherchent un trajet compatible ; vous pouvez les inviter.
 4. Quand une demande arrive, vous voyez le détour et la nouvelle heure d'arrivée : **Accept** ou **Decline**. Si un arrêt risque de vous faire dépasser votre promesse, l'application vous avertit et vous décidez.
-5. **Edit trip** ne change pour l'instant que le nombre de places et la note ; les passagers acceptés sont prévenus et peuvent annuler gratuitement. Pour annuler, **Cancel trip** : les passagers sont prévenus, et une annulation à moins de 12 heures du départ compte comme tardive.
+5. **Edit trip** change le nombre de places, la note, l'heure de départ et, vers un campus, l'heure d'arrivée promise (pas l'épingle) ; les passagers acceptés sont prévenus et peuvent annuler gratuitement. Pour annuler, **Cancel trip** : les passagers sont prévenus, et une annulation à moins de 12 heures du départ compte comme tardive.
 
 ## 4. Le jour du trajet
 

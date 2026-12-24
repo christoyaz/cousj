@@ -23,6 +23,7 @@ export const DEFAULT_PUBLISH_RULES: PublishRules = {
   minLeadMinutes: 30,
   localTimeWindow: { start: '05:00', end: '22:59' },
   maxPromiseSpanHours: 3,
+  publishHorizonDays: 7,
 };
 
 const NO_DEPARTURE: RpcResult<PublishQuote> = {

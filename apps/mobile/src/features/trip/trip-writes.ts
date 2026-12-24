@@ -2,18 +2,21 @@
 // the api-client; 05 M30, M31). useCancelTerms reads get_cancel_terms for the trip each time M31's sheet opens:
 // the terms are the server's, never computed here (05 M31 Accept). useUpdateTrip sends update_trip (M30's Save
 // changes) with the edit_seq the driver saw (05 S-STALE: another edit since is version_conflict), the seats and the
-// note only, so no quote and no late risk; useCancelTrip sends cancel_trip, and useRemovePassenger remove_passenger,
-// with the reason and the acknowledgement of the terms shown. Each under 05 §4.4's 10 s, one idempotency key per thing
-// asked (request-mutations' useWrite,
+// note, and (DS-09) a new departure or promise with the quote useEditQuote got for it and the driver's yes to a
+// late arrival; useCancelTrip sends cancel_trip, and useRemovePassenger remove_passenger, with the reason and the
+// acknowledgement of the terms shown. Each under 05 §4.4's 10 s, one idempotency key per thing asked
+// (request-mutations' useWrite,
 // 03 §4.5). The note and the reason text are personal data: sent, never logged.
 import {
   cancelBooking,
   cancelTrip,
   getCancelTerms,
+  quoteEdit,
   removePassenger,
   updateTrip,
   type CancelTerms,
   type DriverCancelReason,
+  type EditQuote,
 } from '@cousj/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../lib/errors';
@@ -91,27 +94,40 @@ function useTermsRead(
 export type UpdateTripResult =
   { ok: true; editSeq: number; notified: number } | { ok: false; error: AppError };
 
-/** What M30 changes today: the seats and the note (trimmed; null clears it). The times and the pin wait for
- * trip-quote's `edit` mode. */
-export interface SeatsNotePatch {
+/** What M30 changes: the seats, the note (trimmed; null clears it), the departure and the promise (DS-09; these
+ * two need the quote of `useEditQuote`). The pin is not offered. */
+export interface EditPatch {
   seatsTotal?: number;
   notes?: string | null;
+  departureAt?: Date;
+  latestArrivalAt?: Date;
+}
+
+/** What update_trip is sent beside the patch: the quote a time needs, and the driver's yes to a late arrival. */
+export interface UpdateTripInput {
+  tripId: string;
+  expectedEditSeq: number;
+  patch: EditPatch;
+  routeQuoteId?: string;
+  ackLateRisk?: boolean;
 }
 
 /** M30's Save changes. */
 export function useUpdateTrip(): {
   submitting: boolean;
-  update: (input: {
-    tripId: string;
-    expectedEditSeq: number;
-    patch: SeatsNotePatch;
-  }) => Promise<UpdateTripResult | null>;
+  update: (input: UpdateTripInput) => Promise<UpdateTripResult | null>;
 } {
   const { submitting, run } = useWrite();
   const update = useCallback(
-    (input: { tripId: string; expectedEditSeq: number; patch: SeatsNotePatch }) =>
+    (input: UpdateTripInput) =>
       run(
-        JSON.stringify([input.tripId, input.expectedEditSeq, input.patch]),
+        JSON.stringify([
+          input.tripId,
+          input.expectedEditSeq,
+          input.patch,
+          input.routeQuoteId ?? null,
+          input.ackLateRisk === true,
+        ]),
         async (clientRequestId, signal): Promise<UpdateTripResult> => {
           try {
             const result = await updateTrip(
@@ -120,8 +136,8 @@ export function useUpdateTrip(): {
                 tripId: input.tripId,
                 expectedEditSeq: input.expectedEditSeq,
                 patch: input.patch,
-                routeQuoteId: null,
-                ackLateRisk: false,
+                routeQuoteId: input.routeQuoteId ?? null,
+                ackLateRisk: input.ackLateRisk === true,
                 clientRequestId,
               },
               signal,
@@ -138,6 +154,35 @@ export function useUpdateTrip(): {
     [run],
   );
   return { submitting, update };
+}
+
+export type EditQuoteResult = { ok: true; quote: EditQuote } | { ok: false; error: AppError };
+
+/** M30's quote of a new departure (trip-quote `edit`; 03 §4.3), under the same time limit; the page that goes aborts it. */
+export function useEditQuote(): {
+  quoting: boolean;
+  quote: (input: { tripId: string; departureAt: Date }) => Promise<EditQuoteResult | null>;
+} {
+  const { submitting, run } = useWrite();
+  const quote = useCallback(
+    (input: { tripId: string; departureAt: Date }) =>
+      run(
+        JSON.stringify([input.tripId, input.departureAt]),
+        async (_clientRequestId, signal): Promise<EditQuoteResult> => {
+          try {
+            const result = await quoteEdit(getSupabase(), input, signal);
+            return result.error === null
+              ? { ok: true, quote: result.data }
+              : { ok: false, error: appError(result.error) };
+          } catch {
+            return { ok: false, error: UNKNOWN };
+          }
+        },
+        () => true,
+      ),
+    [run],
+  );
+  return { quoting: submitting, quote };
 }
 
 export type CancelTripResult =

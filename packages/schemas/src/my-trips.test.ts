@@ -246,12 +246,42 @@ describe('parseTripChange', () => {
     expect(parseTripChange(later)?.fields).toHaveLength(3);
   });
 
+  it('reads a change whose merged fields all came back to their old value as an empty list', () => {
+    expect(parseTripChange({ ...change, fields: [] })?.fields).toEqual([]);
+  });
+
   it('refuses a malformed change', () => {
     expect(parseTripChange({})).toBeUndefined();
-    expect(parseTripChange({ ...change, fields: [] })).toBeUndefined();
     const bad = { ...change, fields: [{ name: 'seats_total', old: 3, new: 'two' }] };
     expect(parseTripChange(bad)).toBeUndefined();
     const raw = { ...change, fields: [{ name: 'departure_at', old: null, new: 'tomorrow' }] };
     expect(parseTripChange(raw)).toBeUndefined();
+  });
+});
+
+// 05 M12: "cancelled occurrences stay visible for 24 h with the reason".
+describe('parseMyTrips: why the driver cancelled', () => {
+  const seat = (status: string, code: string | null) =>
+    parseMyTrips([{ ...riding, status, cancel_reason_code: code }])?.[0];
+
+  it.each(['car_problem', 'illness', 'emergency', 'schedule_change', 'holiday'])(
+    "keeps %s on a seat the driver's cancel ended",
+    (code) => {
+      expect(seat('cancelled_by_driver', code)).toMatchObject({ cancelReason: code });
+    },
+  );
+
+  // "other" says nothing, and is also what a block or a sanction reads as (02 §7.1).
+  it.each([
+    ['cancelled_by_driver', 'other'],
+    ['cancelled_by_driver', 'some_new_code'],
+    ['cancelled_by_driver', null],
+    ['cancelled_by_passenger', 'illness'],
+    ['cancelled_by_system', 'emergency'],
+    ['confirmed', null],
+  ])('has no reason on %s with %s', (status, code) => {
+    const row = seat(status, code);
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty('cancelReason');
   });
 });
