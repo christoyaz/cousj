@@ -166,7 +166,7 @@ update public.trips set seats_booked = 1 where id = '${TRIP}';`);
     await deletion.begin();
     const deleted = deletion.run(`select private.deletion_effects('${P}', now());`).then(
       (text) => `ok:${text}`,
-      (error: Error) => error.message,
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
     );
     expect(await waitingOnLock('deletion')).toBe('Lock/advisory');
     // The driver's cancel of the trip: holds the trip, then wants P's lock.
@@ -176,7 +176,7 @@ update public.trips set seats_booked = 1 where id = '${TRIP}';`);
       .run(`select 1 from public.trips where id = '${TRIP}' for update;\n${lock(P)}`)
       .then(
         () => 'ok',
-        (error: Error) => error.message,
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
       );
     expect(await waitingOnLock('cancel')).toMatch(/^Lock\/(transactionid|tuple)$/);
     await accept.run('commit;');
