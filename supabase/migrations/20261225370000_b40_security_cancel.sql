@@ -3,6 +3,7 @@
 -- for 'moderation' with no fee and no reliability mark, pending requests are cancelled, the passengers and the driver get
 -- trip.security_cancelled, and one security_cancel action (no target member, 02 §6.7.3) records it. A report named with
 -- it must be about that driver or one of those trips and taken; its own decision stays apart (decisions log).
+-- replaces: public.admin_list_audit 20261224217000
 
 -- The audit catalogue gains the one action, appended to whatever is there.
 do $do$
