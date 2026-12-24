@@ -2,7 +2,7 @@
 // The Realtime connections (design 01 §15.1, §15.2; 09 §4.13): signed-in fictitious members each hold a WebSocket to
 // the local stack's Realtime and join their own private `user:<uid>` topic, the one the app joins at start-up. It
 // measures the time from the socket's open to the join's answer (target: under 1 s; the connect itself is `ws_connecting`)
-// and counts a refused, unanswered or lost join and a socket the server closes before the hold ends. Run it with
+// and counts a refused, unanswered or lost join and a socket the server closes before the hold ends; the run fails when the joined count stays under the sockets asked for, when a join fails, when a socket closes early or when the 95th percentile of the join is 1 s or more. Run it with
 // `node tools/load/run.ts --scenario realtime --tokens <file>` (ADR 0025), never by hand. LOCAL STACK ONLY: the
 // runner refuses every other target and this script refuses it again by itself.
 //   PROFILE=smoke  CONNECTIONS (default 50) sockets, 20 s.   PROFILE=peak  CONNECTIONS (default 500) sockets, ramp
@@ -36,6 +36,12 @@ if (!Number.isInteger(CONNECTIONS) || CONNECTIONS < 1 || CONNECTIONS > 2000) {
 
 const members = new SharedArray('members', () => JSON.parse(open('/tokens/tokens.json')));
 if (members.length < 1) throw new Error('refused: the token file holds no member');
+// A member without a token would throw after its socket opened and before any listener, so a run with zero joins
+// would end green: refuse such a file before the run.
+for (const m of members) {
+  if (typeof m.token !== 'string' || m.token.split('.').length !== 3)
+    throw new Error('refused: every member of the token file needs a token');
+}
 
 const RAMP_S = PROFILE === 'peak' ? 60 : 10;
 const HOLD_S = PROFILE === 'peak' ? 60 : 10;
@@ -67,6 +73,8 @@ export const options = {
     join_ms: ['p(95)<1000'],
     join_failed: ['count==0'],
     closed_early: ['count==0'],
+    // Every socket asked for must have joined: a run that joins nothing is not a pass.
+    joined: [`count>=${CONNECTIONS}`],
   },
 };
 

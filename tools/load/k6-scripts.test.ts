@@ -242,6 +242,23 @@ describe('realtime.js', () => {
     for (const fn of socket.listeners[name] ?? []) fn(event);
   };
 
+  it('fails the run when too few joins succeeded, and when a join is refused, slow or closed early (review M2)', async () => {
+    const mod = await load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '5' });
+    expect((mod['options'] as { thresholds: unknown }).thresholds).toEqual({
+      join_ms: ['p(95)<1000'],
+      join_failed: ['count==0'],
+      closed_early: ['count==0'],
+      joined: ['count>=5'],
+    });
+  });
+
+  it('refuses a token file whose members carry no token, instead of running with zero joins', async () => {
+    tokenFile = JSON.stringify([{ user: 'a' }]);
+    await expect(
+      load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '2' }),
+    ).rejects.toThrow(/refused/);
+  });
+
   it('joins its own private user topic over ws on the local stack, with the member token', async () => {
     const socket = await start();
     expect(socket.url.startsWith('ws://127.0.0.1:54321/realtime/v1/websocket?')).toBe(true);
@@ -319,6 +336,17 @@ describe('live.js', () => {
       event: 'broadcast',
       payload: { event: 'pos', payload: { seq, ts: Date.now() } },
     }),
+  });
+
+  it('fails the run on a refused join, a missed position, a slow delivery or a rider short of positions', async () => {
+    const mod = await load('live', { BASE_URL: LOCAL, PROFILE: 'smoke', POS_RATE: '10' });
+    expect((mod['options'] as { thresholds: unknown }).thresholds).toEqual({
+      join_failed: ['count==0'],
+      joined_ok: ['count==3'],
+      rider_complete: ['rate==1'],
+      pos_missed: ['count==0'],
+      delivery_ms: ['p(95)<1000'],
+    });
   });
 
   it('has the driver send positions on the session topic, and the riders send none', async () => {

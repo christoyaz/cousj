@@ -7,7 +7,7 @@
 // Local only: it speaks to the database container of the local stack and to nothing else. Fictitious members only.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { read } from '../checks/lib/repo.ts';
 import { assertOutsideRepository, writePrivate } from './paths.ts';
 
@@ -112,6 +112,23 @@ export function restoredFlag(saved: string): 'true' | 'false' {
   );
 }
 
+/** A sessions file that exists holds the ids of an earlier plant: planting over it would lose the way to undo it. */
+export function assertFreshFile(
+  path: string,
+  exists: (path: string) => boolean = existsSync,
+): void {
+  if (exists(path))
+    throw new Error(
+      `the sessions file already exists (undo it first, or choose another file): ${path}`,
+    );
+}
+
+/** The planter writes to the local stack's database container: never to another machine's Docker. */
+export function assertLocalDocker(env: Record<string, string | undefined>): void {
+  if ((env['DOCKER_HOST'] ?? '') !== '' || (env['DOCKER_CONTEXT'] ?? '') !== '')
+    throw new Error('live: the local Docker daemon only (unset DOCKER_HOST and DOCKER_CONTEXT)');
+}
+
 export function undoSql(planted: readonly { trip: string; session: string }[]): string {
   if (planted.length === 0) throw new Error('undo: nothing to remove');
   const sessions = planted.map((p) => `'${uuidOf(p.session)}'`).join(', ');
@@ -159,7 +176,9 @@ interface LiveFile {
 }
 
 function plant(args: LiveArgs): void {
+  assertLocalDocker(process.env);
   const liveFile = assertOutsideRepository(args.live, 'the sessions file');
+  assertFreshFile(liveFile);
   const rows = JSON.parse(readFileSync(args.tokens, 'utf8')) as { user: string; token: string }[];
   const demo = JSON.parse(read('supabase/seed/demo.json')) as { drivers: string[] };
   const members = rows.map((r) => ({
@@ -196,6 +215,7 @@ function plant(args: LiveArgs): void {
 }
 
 function undo(args: LiveArgs): void {
+  assertLocalDocker(process.env);
   const file = JSON.parse(readFileSync(args.live, 'utf8')) as LiveFile;
   const restore = restoredFlag(file.flag);
   psql(
