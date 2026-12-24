@@ -2,6 +2,10 @@
 
 Four sentences of the demo script now describe the taps the app really has. No scene changes.
 
+One difference is left as it is: on DS-06 the campus row shows the CSH campus's full address, where the script
+says "Beirut, Ras El Nabaa" (design 05 draws an area line; design 02 gives `address` the catalogue address and
+the table has no area column).
+
 ## CHANGELOG
 
 ### Changed
