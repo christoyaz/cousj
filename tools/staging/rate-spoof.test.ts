@@ -33,7 +33,7 @@ describe('PT-RATE-05: a spoofed forwarding header opens no new bucket', () => {
   it('passes when the bucket is the peer, whatever the headers say', async () => {
     const { api, seen } = await limiter(30, (request) => request.socket.remoteAddress ?? '');
     const result = await spoofedRun({ api, limit: 30 });
-    expect(result).toEqual({ ok: true, sent: 40, firstRefused: 31, reason: '' });
+    expect(result).toEqual({ ok: true, sent: 40, firstRefused: 31, reason: '', note: '' });
     // Each request claimed another address, in both headers.
     expect(new Set(seen.map((h) => h['x-forwarded-for'])).size).toBe(40);
     expect(new Set(seen.map((h) => h['sb-forwarded-for'])).size).toBe(40);
@@ -48,6 +48,34 @@ describe('PT-RATE-05: a spoofed forwarding header opens no new bucket', () => {
       expect(result.reason).toMatch(/never refused/);
     },
   );
+
+  it.each([
+    ['x-forwarded-for', 2],
+    ['x-forwarded-for', 3],
+    ['sb-forwarded-for', 2],
+    ['sb-forwarded-for', 3],
+  ])('fails when the bucket is a masked prefix of %s (%i octets)', async (header, octets) => {
+    const { api } = await limiter(30, (request) =>
+      String(request.headers[header]).split('.').slice(0, octets).join('.'),
+    );
+    const result = await spoofedRun({ api, limit: 30 });
+    expect(result.ok).toBe(false);
+  });
+
+  it('says a slow run proves nothing, instead of blaming the limiter', async () => {
+    const { api } = await limiter(1000, () => 'one');
+    let clock = 0;
+    const result = await spoofedRun({ api, limit: 30, now: () => (clock += 70_000) });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/too slow/);
+  });
+
+  it('notes a refusal that came before the cap', async () => {
+    const { api } = await limiter(5, () => 'one');
+    const result = await spoofedRun({ api, limit: 30 });
+    expect(result).toMatchObject({ ok: true, firstRefused: 6 });
+    expect(result.note).toMatch(/before the cap/);
+  });
 
   it('fails when a request after the first refusal gets through', async () => {
     let n = 0;
