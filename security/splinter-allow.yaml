@@ -104,6 +104,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_begin_trip_quote_p_mode text, p_campus_id uuid, p_direction text, p_pin_lat double precision, p_pin_lng double precision
     reason: by design (03 §4.3), the trip-quote function's call with the member's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller, a known mode, an active campus, a pin inside E11's area and limits.quotes_per_min a minute; it answers only the caller's own id, proved by 34-trip-quote and the generated matrix (B15)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_begin_pin_refine_p_trip_id uuid, p_passenger_request_ids uuid[]
+    reason: by design (03 §4.3; 04 §2.6), the trip-quote function's pin refine call with the driver's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller who drives the trip (else not_found), the trip scheduled, one to ten distinct ids and limits.quotes_per_min a minute shared with the other quotes; it answers only the caller's own id and the trip's, proved by 83-refine-pins-context and the generated matrix (B32)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_begin_edit_quote_p_trip_id uuid
     reason: by design (03 §4.3), the trip-quote function's edit-mode call with the member's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller who drives the trip (else not_found), the trip scheduled, and limits.quotes_per_min a minute shared with the other quotes; it answers only the caller's own id and the trip's, proved by 40-edit-quote and the generated matrix (B36)
   - name: authenticated_security_definer_function_executable
