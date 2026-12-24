@@ -48,7 +48,7 @@ services:
       - 127.0.0.1:8000:8000
     depends_on: !reset {}
     # Upstream's listeners without their access log, which held whole paths and queries (review-log X1-15, 01 §7.2);
-    # Caddy, the only way in, keeps the access log, redacted. tools/checks/envoy-log.test.ts holds the file.
+    # Caddy, the only way in, keeps the access log, redacted. tools/checks/container-logs.test.ts holds the file.
     volumes:
       - ../envoy/lds.template.yaml:/etc/envoy/lds.template.yaml:ro
     # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
@@ -152,6 +152,9 @@ services:
       # (review-log X1-15; shown on the pinned image). fatal keeps a crash and drops every request line; Caddy's
       # access log, redacted, still has each request and its status.
       LOG_LEVEL: fatal
+      # No resized renditions (review-log X1-8: none is used). The render route took a photo's signed link too, and
+      # imgproxy wrote the object's path to its log.
+      ENABLE_IMAGE_TRANSFORMATION: 'false'
     volumes:
       - ${COUSJ_DATA_DIR:?}/storage:/var/lib/storage:z
     # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and

@@ -918,7 +918,8 @@ Every bucket is **private** (`public = false`). Access goes through RLS on `stor
 *As built, Thu 24 Dec 2026 (B58, review-log X1-15: no photo path or signed link in any log):* Caddy also cuts
 everything after `/avatars/` from the logged path; Envoy runs with upstream's listeners less their access log
 (`infra/envoy/lds.template.yaml`, since its line held whole paths and queries, and Caddy is the only way in); Storage
-logs at `fatal`, because it writes a refused request's path at `warn` and above.
+logs at `fatal`, because it writes a refused request's path at `warn` and above; Storage's image renditions are off
+(none is used, X1-8), since imgproxy logs the object's path.
 
 ### 14.2 What a log line may contain
 A user UUID (pseudonymous), an entity ID, an event name, a status and a duration. **Never:** a name, an e-mail, a phone number, coordinates, a message text, a token, a full IP address or a query string. A CI grep test runs the E2E suite against a local stack and fails if any log line matches an e-mail, a JWT, `lat=` or `lng=`, or a coordinate pattern of Lebanon: latitudes `3[34]\.\d{4,}` and longitudes `3[56]\.\d{4,}` (widened by the campus update of 2 Oct 2026: Ras Maska lies at 34.40° N and the Bekaa reaches past 36° E, so the earlier `33\.` / `35\.` patterns would miss them).

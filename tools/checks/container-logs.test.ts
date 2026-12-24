@@ -37,3 +37,15 @@ describe("Storage's log (review-log X1-15)", () => {
     expect(storage).toMatch(/^ {6}LOG_LEVEL: fatal$/m);
   });
 });
+
+describe('image renditions (review-log X1-8, X1-15)', () => {
+  // A signed photo link also opens Storage's render route, and imgproxy logs the object's path. X1 serves the stored
+  // size as it is, so the route is off.
+  it('are off, so no photo path reaches imgproxy', () => {
+    const storage = compose.slice(
+      compose.indexOf('\n  storage:'),
+      compose.indexOf('\n  imgproxy:'),
+    );
+    expect(storage).toMatch(/^ {6}ENABLE_IMAGE_TRANSFORMATION: 'false'$/m);
+  });
+});
