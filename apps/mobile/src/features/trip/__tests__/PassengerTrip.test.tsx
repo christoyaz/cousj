@@ -241,7 +241,13 @@ describe('PassengerTrip (M26, a passenger)', () => {
   it('offers no weekly seat on a trip moved to a day its weekly trip does not run (B37)', async () => {
     searched({ ...row, seriesWeekdays: [1] });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
     expect(screen.getByTestId('trip.request.submit')).toBeOnTheScreen();
@@ -252,7 +258,13 @@ describe('PassengerTrip (M26, a passenger)', () => {
     searched({ ...row, seriesWeekdays: [1, 3] });
     mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
     // The seat is for this trip's day (Wednesday 16 December), not every day the driver makes.
