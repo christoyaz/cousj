@@ -2,9 +2,11 @@
 # Configuration reference
 
 Every setting that changes how CoUSJ runs, read from the files that hold it (design 01 §6.2, 09 §9.3).
-Names and meaning only: values are never listed. They live in the hosts and in the password manager.
-The sections: the variables of each committed `.env.example`, the database settings `deploy.sh` sets,
-the compose profiles, the Caddyfile variables and the EAS build profiles.
+Names and meaning only: no secret and no host value is listed. They live in the hosts and in the
+password manager. The sections: the variables of each committed `.env.example`, the database settings
+`deploy.sh` sets, the compose profiles, the Caddyfile variables and the EAS build profiles. Not read yet:
+the `app_settings` defaults, the `features.*` defaults by phase, the EAS identifiers (05 §18), and, for
+each entry, who changes it, how, and its rotation runbook (09 §9.3).
 
 ## `apps/console/.env.example`
 
@@ -171,8 +173,9 @@ the compose profiles, the Caddyfile variables and the EAS build profiles.
 
 ## Database settings set by `deploy.sh`
 
-Each is set once for the whole database (`alter database ... set`), so it reaches every session. Only a
-superuser may set them.
+Each is set on every deploy for the whole database (`alter database ... set`) and applies from the next
+connection. Only a superuser may set them. Settings that come from elsewhere are not listed: the `db`
+service's `-c` flags in the compose file and the vendored `jwt.sql` init script (`app.settings.jwt_exp`).
 
 | Setting | Where its value comes from |
 | --- | --- |
@@ -184,7 +187,8 @@ superuser may set them.
 
 ## Compose profiles
 
-`COMPOSE_PROFILES` in the host environment file picks the set that runs (01 §5.4.4).
+`COMPOSE_PROFILES` in the host environment file picks the set that runs (01 §5.4.4). `routing` is never
+typed there: `lib/common.sh` adds it once the routing graph is on the host.
 
 | Profile | Services | In production |
 | --- | --- | --- |
@@ -200,13 +204,15 @@ superuser may set them.
 ## Caddyfile variables
 
 Each `{$NAME}` is filled from the Caddy container's environment when it starts (01 §7.2).
+`console-local.Caddyfile` is the console test server of `pnpm e2e:console`, never run on a host.
 
-| Variable | Read in | Named in `.env.example` |
+| Variable | Read in | Named in `infra/compose/.env.example` |
 | --- | --- | --- |
 | `ACME_EMAIL` | `infra/caddy/Caddyfile.tmpl` | yes |
-| `API_ORIGIN` | `infra/caddy/console-local.Caddyfile` | no (set by compose) |
+| `API_ORIGIN` | `infra/caddy/console-local.Caddyfile` | no |
 | `CADDY_IDP_SITE` | `infra/caddy/Caddyfile.tmpl` | yes |
 | `CADDY_TRUSTED_PROXIES` | `infra/caddy/Caddyfile.tmpl` | yes |
+| `CSP_UPGRADE` | `infra/caddy/sites/console.caddy` | yes |
 | `EDGE_RATE_API_PER_MIN` | `infra/caddy/Caddyfile.tmpl` | yes |
 | `EDGE_RATE_AUTH_PER_MIN` | `infra/caddy/Caddyfile.tmpl`, `infra/caddy/sites/idp.on.caddy` | yes |
 | `EDGE_RATE_REALTIME_PER_MIN` | `infra/caddy/Caddyfile.tmpl` | yes |
