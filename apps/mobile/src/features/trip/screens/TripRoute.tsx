@@ -7,7 +7,9 @@
 // on its first focus, which is the first read's; the trip shown stays until the answer. It also joins the trip's
 // topic while in view and reads again when the topic says the trip changed or joins (useTripTopic, B38; 05 §8,
 // the same refresh as the trip day's), so a booking, a cancel or an edit shows without a pull, for the driver and
-// a booked passenger only: nobody else is let into the topic (08 §6.8), so a requester joins none. With
+// a booked passenger only: nobody else is let into the topic (08 §6.8), so a requester joins none:
+// their page, while in view, reads again on their own notifications and on a return to the app
+// (useRequesterRefresh). With
 // `sheet=wrapUp` (a notice's tap) the wrap-up (M40, with the contest) opens over a finished trip, or over a trip
 // under way for the passenger marked absent on it.
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -18,6 +20,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ErrorState, StatusStrip } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
+import { useRequesterRefresh } from '../useRequesterRefresh';
 import { useTrip } from '../useTrip';
 import { useTripTopic } from '../useTripTopic';
 import { DriverTripPage } from './DriverTripPage';
@@ -41,7 +44,10 @@ export function TripRoute() {
   const [writtenOn, setWrittenOn] = useState<object | null>(null);
   // Only the trip's driver and a booked passenger are let into the topic (08 §6.8); the first read says which.
   const relation = query.status === 'ready' ? query.trip.relation : null;
-  useTripTopic(tripId, refetch, relation === 'driver' || relation === 'passenger');
+  const inView = useTripTopic(tripId, refetch, relation === 'driver' || relation === 'passenger');
+  // A request just sent shows as pending also while its read got no answer (PassengerTrip's `unreadWrite`).
+  const waiting = relation === 'requester' || (stale && query.status === 'notFound');
+  useRequesterRefresh(refetch, inView && waiting);
   // Done on the wrap-up is kept for the trip it was pressed on, so a re-read does not open it again.
   const [closedFor, setClosedFor] = useState<string | null>(null);
 
@@ -86,6 +92,7 @@ export function TripRoute() {
         tripId={tripId}
         page={page}
         onChanged={onChanged}
+        onClosed={refetch}
         notice={notice}
         unreadWrite={stale && saved}
         showDriver={show === 'driver'}

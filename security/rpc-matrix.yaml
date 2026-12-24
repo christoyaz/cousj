@@ -433,6 +433,24 @@ rpcs:
       report_without_a_conversation: conversation_not_attached
       system_message: invalid_input
     audit: moderation.remove_message
+  admin_sanction_departed: # B43 part 5c: a decision on a report about a member whose account is gone; the success path is pgTAP 86 (a fixture report with no target would change the report queues of 52 and 56)
+    call: "public.admin_sanction_departed('a3900000-0000-4000-8000-000000000001', 'warn', 'matrix check of the decision')"
+    allow: [] # the fixture report's member is still here: both staff roles are let in and refused on the report, not on the role
+    deny:
+      anon: '42501'
+      MOD: invalid_input
+      ADM: invalid_input
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_ban_by_a_moderator: forbidden
+      a_ban_with_a_stale_sign_in: reauth_required
+      a_report_no_code_waits_for: not_found
+    audit: moderation.departed
   admin_dismiss_report: # in_review (or escalated, admin) to dismissed; the reporter is told
     call: "public.admin_dismiss_report('a3900000-0000-4000-8000-000000000001', 'matrix check of the dismissal')"
     allow: [MOD, ADM]
@@ -2421,12 +2439,16 @@ private:
     - private.recompute_account_status(uuid, timestamp with time zone) # 02 §6.7.3 status rule, from the unlifted suspensions
     - private.moderation_cancel_trip(uuid, timestamp with time zone) # TR-5 for moderation: the trip, its seats and requests
     - private.deletion_due_at(timestamp with time zone) # B43: a scheduled deletion's latest completion, request plus ten days
+    - private.deletion_earliest_at(timestamp with time zone) # B43: a scheduled deletion's earliest completion, request plus seven days
     - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
     - private.running_trips(uuid) # B43: the trips a scheduled deletion keeps (in progress, or boarding with someone on board)
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
     - private.deletion_effects(uuid, timestamp with time zone) # B43: what a scheduled deletion ends at once (trips, seats, requests, pins, series)
+    - private.job_complete_deletions(timestamp with time zone) # B43 part 6: the job, every ten minutes, that completes the ready deletions (cron only)
     - private.deletion_held(uuid, timestamp with time zone) # B43: a running suspension or an open report holds a requested deletion back
+    - private.release_report_code() # B43 part 5c: trigger function, a closed report leaves the kept codes that wait for it
+    - private.keep_code_for_open_reports() # B43 part 5c: trigger function, a ban lifted while a report is open becomes a kept code
     - private.deletion_marks_open(uuid) # B43: a mark involving the member is still open to contest (the member waits for it)
     - private.deletion_ready(uuid, timestamp with time zone) # B43: a requested deletion can complete (no trip running, no seat under a contest, no mark open to contest; before day 10 no open dispute; a suspension or an open report keeps a one-way code)
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
@@ -2490,6 +2512,8 @@ private:
     # B33 part 1b, 02 §5.3 (drafted by Claude from 02 §5.1's RLS-helper family): every rider of the trip's live stops is the
     # caller or one private.person shows them; the passenger branch of trip_stops_select.
     - private.rls_trip_stops_shown(uuid)
+    # B47: the driver's branch of trip_stops_select (02 DM-7, §6.4.3): no leg through a blocked member's past or removed stop.
+    - private.rls_trip_line_through_blocked(uuid)
     # B38a part 1, 02 §5.3 (drafted by Claude from 02 §5.1's RLS-helper family): an active session the caller may
     # watch (a confirmed or boarded seat on its trip); live_sessions_select.
     - private.rls_can_watch_live(uuid)

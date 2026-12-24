@@ -13,6 +13,7 @@
 appId: app.cousj.dev
 tags:
   - tripday
+  - scene:DS-10
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
