@@ -25,7 +25,7 @@ export const IOS_DATA_TYPES: Record<string, string[]> = {
   PreciseLocation: list({
     trips: 'home_pin home_label route_line',
     trip_stops: 'point label',
-    trip_series: 'home_pin route_line',
+    trip_series: 'home_pin home_label route_line',
     passenger_requests: 'pin pin_label',
     ride_requests: 'pickup_point pickup_label',
     bookings: 'pickup_label',
@@ -42,7 +42,7 @@ export const IOS_DATA_TYPES: Record<string, string[]> = {
     trip_changes: 'fields',
     passenger_requests: 'campus_id direction local_date local_time note',
     ride_requests: 'trip_id scope note',
-    bookings: 'cancel_reason_text',
+    bookings: 'cancel_reason_code cancel_reason_text',
     reliability_events: 'reason_text',
     disputes: 'reason_code note',
     reports: 'target_kind category note',
