@@ -101,16 +101,22 @@ describe('endSeriesBooking', () => {
   });
   it('sends only the id', async () => {
     const { client, sent } = rpcClient(ok(ended(SEAT)));
-    const result = await endSeriesBooking(client, SEAT, signal());
-    expect(sent[0]).toMatchObject({
-      name: 'end_series_booking',
-      args: { p_series_booking_id: SEAT },
-    });
+    const s = signal();
+    const result = await endSeriesBooking(client, SEAT, s);
+    expect(sent).toEqual([
+      { name: 'end_series_booking', args: { p_series_booking_id: SEAT }, signal: s },
+    ]);
     expect(result.data).toEqual({
       seriesBookingId: SEAT,
       endedAt: '2026-12-24T07:00:00+00:00',
       endedReason: 'ended_by_passenger',
     });
+  });
+  it('sends the id as given and takes the answer for an upper-case id', async () => {
+    const { client, sent } = rpcClient(ok(ended(SEAT)));
+    const result = await endSeriesBooking(client, SEAT.toUpperCase(), signal());
+    expect(sent[0]?.args).toEqual({ p_series_booking_id: SEAT.toUpperCase() });
+    expect(result.data?.seriesBookingId).toBe(SEAT);
   });
   it('refuses an answer about another seat', async () => {
     const result = await endSeriesBooking(rpcClient(ok(ended(OTHER))).client, SEAT, signal());
