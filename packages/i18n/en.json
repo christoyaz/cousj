@@ -859,6 +859,7 @@
   "offlineCard.pickup": "Pickup",
   "offlineCard.pickupAt": "Pickup {{range}}",
   "offlineCard.saved.offline": "You're offline. Saved at {{time}}, so it may be out of date.",
+  "offlineCard.saved.on": "{{date}}, {{time}}",
   "offlineCard.saved.online": "Saved at {{time}}, so it may be out of date.",
   "offlineCard.title": "Your next ride",
   "offlineCard.to": "{{date}} · To {{campus}}",

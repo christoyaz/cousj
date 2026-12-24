@@ -40,10 +40,18 @@ const rider: OfflineCard = {
 };
 
 beforeEach(() => {
+  jest.useFakeTimers({
+    now: new Date('2026-10-12T04:10:00Z'),
+    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+  });
   mockPush.mockClear();
   mockOffline = true;
   mockOwner = 'u1';
   mockCards = [rider];
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 async function open() {
@@ -88,6 +96,14 @@ describe('OfflineCardRoute (M70)', () => {
     expect(screen.getByText('Maya Khoury')).toBeOnTheScreen();
     expect(screen.getByText('07:30 · Antelias')).toBeOnTheScreen();
     expect(screen.getByText('Rami Saab')).toBeOnTheScreen();
+    // With no time and no place there is no empty line under the name.
+    expect(screen.queryByText('')).toBeNull();
+  });
+
+  it('says the day a card was saved on when it was not today', async () => {
+    mockCards = [{ ...rider, savedAt: '2026-10-11T04:02:00Z' }];
+    await open();
+    expect(screen.getByText(/Saved at Sun 11 Oct, 07:02/)).toBeOnTheScreen();
   });
 
   it('says so when nothing is saved, or nobody is signed in', async () => {

@@ -1,16 +1,22 @@
-// The saved card to show: the earliest trip that has not left more than 3 h ago, else the latest one. Read when
-// `wanted` turns true. Undefined while reading, null with none.
+// The saved card to show: the earliest ride that is not over, and none once all are. Read when `wanted` turns
+// true. Undefined while reading, null with none.
 import { useEffect, useState } from 'react';
 import type { OfflineCard } from './card';
 import { readOfflineCards } from './card-store';
 import { currentOwner } from './owner';
 
-const ON_THE_ROAD_MS = 3 * 3600 * 1000;
+const HOUR_MS = 3600 * 1000;
+
+/** A ride is over an hour after it was to arrive; from campus, where no arrival is promised, two after it left. */
+function over(card: OfflineCard): number {
+  return card.latestArrivalAt === null
+    ? Date.parse(card.departsAt) + 2 * HOUR_MS
+    : Date.parse(card.latestArrivalAt) + HOUR_MS;
+}
 
 export function nextCard(cards: readonly OfflineCard[], now: Date): OfflineCard | null {
   const sorted = [...cards].sort((a, b) => Date.parse(a.departsAt) - Date.parse(b.departsAt));
-  const next = sorted.find((card) => Date.parse(card.departsAt) + ON_THE_ROAD_MS > now.getTime());
-  return next ?? sorted.at(-1) ?? null;
+  return sorted.find((card) => over(card) > now.getTime()) ?? null;
 }
 
 export function useNextCard(wanted: boolean): OfflineCard | null | undefined {

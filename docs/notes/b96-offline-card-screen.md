@@ -1,7 +1,7 @@
 # b96-offline-card-screen
 
 B96, part 3 (X7): M70, the offline trip card, and Home's way to it while offline. The car (X1) and the quick
-messages (they need the durable chat queue) are left.
+messages (they need the durable chat queue) are left, and the board's row icons.
 
 ## CHANGELOG
 

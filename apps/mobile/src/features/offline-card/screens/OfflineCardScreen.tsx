@@ -44,7 +44,15 @@ export function OfflineCardScreen({ card, offline }: OfflineCardScreenProps) {
     );
   }
   const departs = new Date(card.departsAt);
-  const saved = { time: formatTime(new Date(card.savedAt)) };
+  // The day too when it was not saved today, or yesterday's time would read as this morning's.
+  const savedAt = new Date(card.savedAt);
+  const savedDay = formatDate(savedAt);
+  const saved = {
+    time:
+      savedDay === formatDate(new Date())
+        ? formatTime(savedAt)
+        : t('offlineCard.saved.on', { date: savedDay, time: formatTime(savedAt) }),
+  };
   const toCampus = card.direction === 'to_campus';
   let headline = t('offlineCard.leaves', { time: formatTime(departs) });
   if (card.side === 'riding' && toCampus && card.pickupAt !== null) {
@@ -56,12 +64,20 @@ export function OfflineCardScreen({ card, offline }: OfflineCardScreenProps) {
   }
   const field = (label: string, value: string, key: string = label) => (
     <View key={key} accessible style={{ gap: theme.space['1'] }}>
-      <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
-        {label}
-      </AppText>
-      <AppText role="body" style={{ color: theme.colors.onSurface }}>
-        {value}
-      </AppText>
+      {value === '' ? (
+        <AppText role="body" style={{ color: theme.colors.onSurface }}>
+          {label}
+        </AppText>
+      ) : (
+        <>
+          <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
+            {label}
+          </AppText>
+          <AppText role="body" style={{ color: theme.colors.onSurface }}>
+            {value}
+          </AppText>
+        </>
+      )}
     </View>
   );
   return (
