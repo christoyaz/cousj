@@ -62,6 +62,18 @@ describe('wrapUpView title', () => {
   });
 });
 
+describe('wrapUpView title of an interrupted trip (TR-7)', () => {
+  it('claims no arrival at the campus', () => {
+    const view = wrapUpView(wrapUp([seat()], { tripStatus: 'cancelled', arrivedAt: null }), {
+      viewer: 'driver',
+      campus: 'CST',
+      direction: 'to_campus',
+      now: NOW,
+    });
+    expect(view.title).toEqual({ key: 'wrapup.title.from.noTime', params: {} });
+  });
+});
+
 describe('wrapUpView seat lines', () => {
   it('a dropped-off seat that was not measured says only that', () => {
     expect(lineOf(wrapUp([seat()]), 'driver')).toEqual({ key: 'wrapup.seat.dropped', tone: 'ok' });

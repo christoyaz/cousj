@@ -9,6 +9,7 @@ import { repoRoot } from '../checks/lib/repo.ts';
 import {
   CLEAR_BROWSER,
   flowEnv,
+  sceneVideos,
   parseArgs,
   parseQuarantine,
   partFlows,
@@ -370,5 +371,18 @@ describe('the map of a run with no tile server', () => {
     expect(wantsMap({ file: 'a.yaml', tags: ['core'] }, 'test')).toBe(true);
     expect(wantsMap({ file: 'b.yaml', tags: ['core', 'nomap'] }, 'test')).toBe(false);
     expect(wantsMap({ file: 'a.yaml', tags: ['core'] }, undefined)).toBe(false);
+  });
+});
+
+describe('sceneVideos (the demo wants one green video per scene, B111)', () => {
+  it('names a folder for each scene the passing flow is tagged with', () => {
+    const tagged = flow('tripday/board-by-code.yaml', 'core', 'scene:DS-07');
+    expect(sceneVideos(tagged, 'tripday-board-by-code-2')).toEqual([
+      'scenes/DS-07/tripday-board-by-code-2',
+    ]);
+  });
+
+  it('keeps nothing for a flow of no scene', () => {
+    expect(sceneVideos(flow('launch.yaml', 'core'), 'launch-1')).toEqual([]);
   });
 });

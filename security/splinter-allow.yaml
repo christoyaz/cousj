@@ -122,6 +122,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_list_places_p_campus_id uuid
     reason: by design (05 M17; 02 §6.2.2), the pin picker's Common spots, a reference list every member already reads through places_select; any member but a deleting one, the active places that can be a point for one active campus (no campus gate, inside trip.pin_distance_km), a fixed set of fields, proved by 45-places-pins and the generated matrix (B27)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_search_time_window_
+    reason: by design (04 §2.5), the minutes each side of the asked time that search_trips searches, so M23 can name them; an active caller, one integer, the setting stays staff, proved by 89-search-time-window, 21-search-trips and the generated matrix (B30)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_my_recent_pins_
     reason: by design (05 M17; 02 §7.1), the pin picker's Recent pins are derived from the caller's own rows only (its trips as driver and its requests until B29, B32 and B37), an active caller, at most 3 points with their labels and a date, proved by 45-places-pins and the generated matrix (B27)
   - name: authenticated_security_definer_function_executable
