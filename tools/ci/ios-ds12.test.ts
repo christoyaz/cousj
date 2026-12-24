@@ -170,3 +170,20 @@ describe('the iPhone flows', () => {
     expect(read('arrival/arrived-wrap-up.yaml')).toContain("- tapOn: 'Open'");
   });
 });
+
+describe('demo scene DS-12', () => {
+  // The scene is the iPhone set: what a run of the iOS lane plays (the DS-12 runs, the signed-in tag and About).
+  it('is tagged on every flow the iOS lane plays', () => {
+    const played = [
+      ...new Set([
+        ...Object.values(RUNS).flatMap((passes) =>
+          passes.flatMap((pass) => pass.steps.map((step) => step.flow)),
+        ),
+        'ios-about.yaml',
+        'map/sheet-heights.yaml',
+        'trips/trip-page.yaml',
+      ]),
+    ];
+    expect(played.filter((flow) => !/^ {2}- scene:DS-12$/m.test(read(flow)))).toEqual([]);
+  });
+});
