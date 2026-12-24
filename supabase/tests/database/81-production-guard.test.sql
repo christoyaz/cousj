@@ -13,6 +13,13 @@ $$;
 select set_config('app.env', 'production', true);
 select set_config('app.auth_allowed_tids', 'aaaaaaaa-0000-4000-8000-000000000001', true);
 
+-- The integration job's canary run meets the sign-ins the integration suite left behind: they are set aside, and
+-- like everything here that is rolled back. Only what really signed in goes, so rows a migration or a seed left
+-- would still fail T-SEED-03.
+delete from private.identity_links
+  where user_id in (select i.user_id from auth.identities as i where i.last_sign_in_at is not null);
+delete from auth.identities where last_sign_in_at is not null;
+
 select is(pg_temp.rules(), '', 'T-SEED-03: an empty production database passes');
 
 insert into auth.users (id, aud, role, email) values
