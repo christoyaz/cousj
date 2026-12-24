@@ -410,10 +410,12 @@ rows:
     note: "The export holds the member's own data and nobody else's."
   - id: PT-PRIV-02
     area: Privacy
-    status: not_built
+    status: partial
     proof:
+      - tools/pentest/priv/pt-priv-02.int.test.ts
       - supabase/tests/database/80-account-deletion-request.test.sql
-    note: 'The deletion request is built and tested; its completion (svc.delete_account and the job that clears the database, Storage and push tokens) is not, so completeness cannot be checked yet.'
+      - supabase/tests/database/87-deletion-coverage.test.sql
+    note: 'A deletion asked through the API and completed by its job: every column of the app, sign-in and Storage tables is searched for the member’s values, and only the listed places keep any. Not yet: the member’s own trip notes and cancel reasons (a later B43 piece), the 12-month removal of consent records and reports, the removal of the export file (its function is not run here), and the delete screen. Backups are not covered.'
   - id: PT-PRIV-03
     area: Privacy
     status: proven
