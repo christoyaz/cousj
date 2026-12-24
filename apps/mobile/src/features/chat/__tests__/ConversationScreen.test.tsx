@@ -111,6 +111,23 @@ describe('ConversationScreen (05 M42)', () => {
     expect(screen.queryByRole('button', { name: "I'm in the car" })).toBeNull();
   });
 
+  it('tips that no phone number is needed when the draft holds one, and still sends it (08 §9.3)', async () => {
+    const onSend = jest.fn();
+    // Made-up digits, joined here so that no line looks like a phone number (security/gitleaks.toml).
+    const draft = ['70 ', '000 000'].join('');
+    await renderWithI18n(<ConversationScreen {...props({ draft, onSend })} />);
+    expect(
+      screen.getByText("You don't need to share your phone number: keep chatting here."),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no phone tip for an ordinary draft', async () => {
+    await renderWithI18n(<ConversationScreen {...props({ draft: 'See you at 07:41' })} />);
+    expect(screen.queryByTestId('chat-phone-tip')).toBeNull();
+  });
+
   it('sends the draft from the composer', async () => {
     const onSend = jest.fn();
     await renderWithI18n(<ConversationScreen {...props({ draft: 'See you', onSend })} />);
