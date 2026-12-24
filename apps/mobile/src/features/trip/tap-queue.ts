@@ -22,6 +22,8 @@ export interface QueuedTap {
   tripId: string;
   /** The trip-wide Arrived: not sent once a tap before it was refused. */
   wholeTrip?: boolean;
+  /** Changes nothing the trip page shows (a quick reply): its delivery does not read the trip again. */
+  quiet?: boolean;
   send: (eventId: string, signal: AbortSignal) => Promise<RpcResult<unknown>>;
 }
 
@@ -120,7 +122,10 @@ async function sendAll(): Promise<void> {
       changed(tap.tripId, {});
     } else if (error === null) {
       refusedIds.delete(tap.key);
-      changed(tap.tripId, { delivered: (trips.get(tap.tripId) ?? NONE).delivered + 1 });
+      changed(
+        tap.tripId,
+        tap.quiet === true ? {} : { delivered: (trips.get(tap.tripId) ?? NONE).delivered + 1 },
+      );
     } else {
       refusedIds.set(tap.key, tap.eventId);
       queue = queue.filter((other) => !(other.wholeTrip && other.tripId === tap.tripId));

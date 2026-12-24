@@ -286,6 +286,62 @@ describe('TripRoute (M26 wired)', () => {
     expect(await screen.findByRole('button', { name: "Something's wrong?" })).toBeOnTheScreen();
   });
 
+  it("opens it mid-trip for the driver whose « Driver didn't come » is waiting for a contest (M39)", async () => {
+    const driverNoShow = {
+      booking_id: REQUEST,
+      status: 'driver_no_show',
+      pickup_seq: 1,
+      at_pickup_at: null,
+      boarded_at: null,
+      here_opens_at: '2026-12-16T05:20:00+00:00',
+      absent_opens_at: '2026-12-16T05:36:00+00:00',
+      rider: { id: DRIVER, first_name: 'Jad', last_name: 'Tannous', verified: true },
+    };
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? { ...driverPage, status: 'in_progress', seats: [driverNoShow] }
+            : call.name === 'get_trip_wrap_up'
+              ? {
+                  trip_id: TRIP,
+                  trip_status: 'in_progress',
+                  arrived_at: null,
+                  bookings: [
+                    {
+                      booking_id: REQUEST,
+                      status: 'driver_no_show',
+                      arrival: null,
+                      late: null,
+                      no_show: {
+                        by: 'driver',
+                        at: '2030-01-01T05:00:00Z',
+                        contest_until: '2030-01-02T05:00:00Z',
+                        status: 'pending',
+                      },
+                      rider: driverNoShow.rider,
+                    },
+                  ],
+                }
+              : null,
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    expect(await screen.findByRole('button', { name: /^Contest the mark/ })).toBeOnTheScreen();
+  });
+
+  it('opens nothing mid-trip for a driver with no mark to contest', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(call.name === 'get_trip' ? { ...driverPage, status: 'in_progress' } : null),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip'));
+    expect(mockCalls.map(({ name }) => name)).not.toContain('get_trip_wrap_up');
+  });
+
   it('keeps it mid-trip once contested: the seat reads disputed', async () => {
     mockRespond = (call) =>
       Promise.resolve(
@@ -302,6 +358,24 @@ describe('TripRoute (M26 wired)', () => {
     mockParams = { tripId: TRIP, sheet: 'wrapUp' };
     await renderWithI18n(<TripRoute />);
     await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip_wrap_up'));
+  });
+
+  it('does not say « Marked as absent » while the result loads for a seat under review: who was marked is not known yet', async () => {
+    mockRespond = (call) =>
+      call.name === 'get_trip_wrap_up'
+        ? Promise.resolve(raised('internal', 500))
+        : Promise.resolve(
+            ok({
+              ...passengerPage,
+              status: 'in_progress',
+              my_booking: { ...passengerPage.my_booking, status: 'disputed' },
+            }),
+          );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    expect(
+      await screen.findByRole('header', { name: 'The trip is still under way' }),
+    ).toBeOnTheScreen();
   });
 
   it('opens it for the driver too, and Done closes it', async () => {

@@ -76,9 +76,18 @@ describe('liveCarView', () => {
     });
   });
 
-  it('never says "last position" before any position arrived, however long the session is silent', () => {
+  // 04 §5.7: no message for 45 s is stale, also when none ever came (the coordinator's decision of 24 Dec 2026: the design wins)
+  it('reads stale after 45 s without a position, also when none ever arrived', () => {
     const state = withSession(INITIAL_LIVE_CAR, ACTIVE, T0);
-    expect(liveCarView(state, T0 + 600_000).line).toEqual({ kind: 'live' });
+    expect(liveCarView(state, T0 + 44_999).line).toEqual({ kind: 'live' });
+    expect(liveCarView(state, T0 + 45_000).line).toEqual({ kind: 'stale', elapsedMs: 45_000 });
+    expect(liveCarView(state, T0 + 600_000).line).toEqual({ kind: 'stale', elapsedMs: 600_000 });
+    expect(liveCarView(state, T0 + 600_000).marker).toBeNull();
+  });
+
+  it('counts the silence from the first position once one came, not from the session', () => {
+    const state = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0 + 100_000);
+    expect(liveCarView(state, T0 + 120_000).line).toEqual({ kind: 'live' });
   });
 
   // the thresholds are the design's own numbers (04 §5.7: 45 s; a roster change's restart takes up to 15 s), pinned here
@@ -101,7 +110,9 @@ describe('liveCarView', () => {
   it('a session that comes back after a roster change cancels the end, with a fresh car to come', () => {
     const live = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
     const back = withSession(withSession(live, NONE, T0 + 5000), ACTIVE, T0 + 8000);
-    expect(liveCarView(back, T0 + 60_000)).toEqual({ marker: null, line: { kind: 'live' } });
+    expect(liveCarView(back, T0 + 20_000)).toEqual({ marker: null, line: { kind: 'live' } });
+    // no position for 45 s after it came back reads stale, as for any session (04 §5.7)
+    expect(liveCarView(back, T0 + 60_000).line).toEqual({ kind: 'stale', elapsedMs: 52_000 });
     const moving = withPos(back, POS, T0 + 9000);
     expect(liveCarView(moving, T0 + 9500).marker).toEqual({ lat: 33.9, lng: 35.4, stale: false });
   });
