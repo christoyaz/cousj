@@ -13,6 +13,11 @@
 --  - admin_lift_sanction (re-created from part B40-5) and admin_apply_sanction (from B40's reason category, S0-82) lock the member's series first, in id
 --    order, before the profile row (03 §1.8): a lift, a new sanction and a deletion no longer deadlock on the series; the ordinary lift also
 --    clears underlying_action_id of a departed ban decided over it, so the two lifts order on the code row.
+-- replaces: private.keep_code_for_open_reports 20261224100000
+-- replaces: public.admin_apply_sanction 20261225300000
+-- replaces: public.admin_get_report 20261224217000
+-- replaces: public.admin_lift_sanction 20261220170000
+-- replaces: public.admin_sanction_departed 20261224100000
 
 alter table private.banned_subjects add column decided_report_ids uuid[] not null default '{}';
 alter table private.banned_subjects add column underlying_action_id uuid;
