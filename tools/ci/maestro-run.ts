@@ -27,18 +27,26 @@ export const CLEAR_BROWSER = ['shell', 'pm', 'clear', 'com.android.chrome'];
 
 /** The flows that need another persona than the driver, or a value only the run knows (their headers). */
 export function flowEnv(file: string, now: Date): Record<string, string> {
-  const passenger = { PERSONA_USERNAME: 'maya.khoury' };
-  if (file === 'chat/quick-reply.yaml') return passenger;
+  if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   if (file !== 'find/search-request.yaml') return {};
-  // Two calendar days on in Beirut: the first two chips say "Today" and "Tomorrow". The rest are written as lib/time's
-  // formatDate does, with the device's own punctuation, so the comma is optional (Maestro reads a regex).
-  const format = (at: Date, options: Intl.DateTimeFormatOptions): string =>
-    new Intl.DateTimeFormat('en-GB', options).format(at);
+  // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
+  // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
+  // pin on Karim's way, which is where the pin picker opens.
   const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
   const then = new Date(`${today}T12:00:00Z`);
-  then.setUTCDate(then.getUTCDate() + 2);
-  const day = format(then, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
-  return { ...passenger, SEARCH_DAY: day.replace(/^(\w+),? /, '$1,? ') };
+  then.setUTCDate(then.getUTCDate() + 1);
+  const skipped = then.getUTCDay() === 1;
+  if (skipped) then.setUTCDate(then.getUTCDate() + 1);
+  // The app names tomorrow "Tomorrow", and writes a later day as lib/time's formatDate does, with the device's own
+  // punctuation, so the comma is optional (Maestro reads a regex).
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(then);
+  const written = day.replace(/^(\w+),? /, '$1,? ');
+  return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
 }
 
 /** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
