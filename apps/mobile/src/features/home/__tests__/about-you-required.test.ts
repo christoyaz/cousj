@@ -5,17 +5,36 @@ import { renderHook } from '@testing-library/react-native';
 import { useAboutYouRequired } from '../about-you-required';
 
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+// Home's focus: the effect runs while the screen is in front, as expo-router's does.
+let mockFocused = true;
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    useRouter: () => mockRouter,
+    useFocusEffect: (effect: () => void) => {
+      useEffect(() => {
+        if (mockFocused) effect();
+      });
+    },
+  };
+});
+const mockRouter = { replace: mockReplace };
 let mockState: unknown;
+let mockFaculties: unknown;
 jest.mock('../../profile', () => ({
   useMyProfile: () => ({ state: mockState, retry: jest.fn() }),
+  useFaculties: () => ({ query: mockFaculties, retry: jest.fn() }),
 }));
 
 const faculty = { code: 'FTEST', name: 'Faculty of Testing' };
 const campus = '5b000000-0000-4000-8000-000000000001';
 const ready = (profile: object) => ({ kind: 'ready', profile });
 
-beforeEach(() => mockReplace.mockClear());
+beforeEach(() => {
+  mockReplace.mockClear();
+  mockFocused = true;
+  mockFaculties = { status: 'ready', faculties: [faculty] };
+});
 
 describe('useAboutYouRequired', () => {
   it.each([
@@ -43,6 +62,38 @@ describe('useAboutYouRequired', () => {
   ])('leaves a member whose profile %s on the screen', async (_, state) => {
     mockState = state;
     await renderHook(() => useAboutYouRequired());
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['has no faculty to offer', { status: 'ready', faculties: [] }],
+    ['is still being read', { status: 'loading' }],
+    ['cannot be read', { status: 'failed' }],
+  ])(
+    'leaves the member on Home when the faculty list %s: About you could not be finished',
+    async (_, list) => {
+      mockState = ready({ faculty: null, homeCampusId: null });
+      mockFaculties = list;
+      await renderHook(() => useAboutYouRequired());
+      expect(mockReplace).not.toHaveBeenCalled();
+    },
+  );
+
+  it('waits until Home is in front, so a screen opened meanwhile stays', async () => {
+    mockState = ready({ faculty: null, homeCampusId: null });
+    mockFocused = false;
+    const hook = await renderHook(() => useAboutYouRequired());
+    expect(mockReplace).not.toHaveBeenCalled();
+    mockFocused = true;
+    await hook.rerender({});
+    expect(mockReplace).toHaveBeenCalledWith('/about-you');
+  });
+
+  it('leaves alone a member who clears the faculty in Edit profile after Home saw both', async () => {
+    mockState = ready({ faculty, homeCampusId: campus });
+    const hook = await renderHook(() => useAboutYouRequired());
+    mockState = ready({ faculty: null, homeCampusId: campus });
+    await hook.rerender({});
     expect(mockReplace).not.toHaveBeenCalled();
   });
 });

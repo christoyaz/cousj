@@ -30,6 +30,10 @@ const READ_AT = new Date('2026-12-15T16:00:00Z');
 let mockProfile: unknown = { kind: 'loading' };
 jest.mock('../../profile', () => ({
   useMyProfile: () => ({ state: mockProfile, retry: jest.fn() }),
+  useFaculties: () => ({
+    query: { status: 'ready', faculties: [{ code: 'FTEST', name: 'Faculty of Testing' }] },
+    retry: jest.fn(),
+  }),
 }));
 jest.mock('../home-queries', () => ({ useHome: () => mockQuery, useHomeBell: () => mockBell }));
 // The campuses' points and the map that draws them (CampusesMap has its own test): a stub that gives a campus's id
@@ -168,13 +172,6 @@ const render = async () => {
 };
 
 describe('HomeScreen (M11)', () => {
-  it('sends a member who never gave a faculty and a campus back to About you (S0-124b)', async () => {
-    mockProfile = { kind: 'ready', profile: { faculty: null, homeCampusId: null } };
-    await renderWithI18n(<HomeScreen />);
-    expect(mockReplace).toHaveBeenCalledWith('/about-you');
-    mockProfile = { kind: 'loading' };
-  });
-
   beforeEach(() => {
     mockPush.mockReset();
     mockQuery = { status: 'loading' };
@@ -185,6 +182,17 @@ describe('HomeScreen (M11)', () => {
     mockAttributionBottom = undefined;
     mockZoomBy.mockReset();
     mockOnLoadState = undefined;
+  });
+
+  it('sends a member who never gave a faculty and a campus back to About you (S0-124b)', async () => {
+    mockReplace.mockReset();
+    mockProfile = { kind: 'ready', profile: { faculty: null, homeCampusId: null } };
+    try {
+      await renderWithI18n(<HomeScreen />);
+      expect(mockReplace).toHaveBeenCalledWith('/about-you');
+    } finally {
+      mockProfile = { kind: 'loading' };
+    }
   });
 
   it('has the offline strip on its card while offline (S0-88)', async () => {
