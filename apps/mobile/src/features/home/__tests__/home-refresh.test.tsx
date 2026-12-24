@@ -2,6 +2,7 @@
 // refresh." with "Try again". Offline, the offline strip says why instead.
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { useHome } from '../home-queries';
 
 const mockGetHome = jest.fn<Promise<unknown>, [unknown, AbortSignal]>();
@@ -80,5 +81,20 @@ describe('a Home re-read that fails', () => {
       await Promise.resolve();
     });
     expect(refreshOf(result.current)).toMatchObject({ retrying: false });
+  });
+
+  it('reads again by itself once back online', async () => {
+    const result = await loaded();
+    mockGetHome.mockResolvedValueOnce(failed);
+    await focusAgain();
+    mockGetHome.mockResolvedValueOnce(ok);
+    await act(() => setConnection({ offline: true }));
+    await act(async () => {
+      setConnection({ offline: false });
+      await Promise.resolve();
+    });
+    expect(mockGetHome).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(refreshOf(result.current)).toBeUndefined());
+    resetConnection();
   });
 });

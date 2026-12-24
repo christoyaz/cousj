@@ -9,6 +9,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useNotificationTick } from '../../lib/notification-signal';
+import { useConnection } from '../../lib/connection';
 import { getSupabase } from '../../lib/supabase';
 import { useBellCount } from '../notifications';
 
@@ -97,6 +98,13 @@ export function useHome(): HomeQuery {
       };
     }, []),
   );
+  // Back online the app reconnects by itself (05 §4.1 S-OFF): Home is read again.
+  const { offline } = useConnection();
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (wasOffline.current && !offline) readAgain.current?.();
+    wasOffline.current = offline;
+  }, [offline]);
   return query;
 }
 
