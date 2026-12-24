@@ -3,7 +3,7 @@
 // (05 M16: "prefilled with the last campus from Home");
 // the point row opens M17 with the purpose, the direction and the campus (05 M17 Route), and the point M17
 // hands back (lib/pin-result.ts) is taken each time this page is shown again. The drive time is the draft's
-// quote; Next goes to M19, once there is one, and a quote refused or failed says why (Try again after no network,
+// quote; Next goes to M19, once there is one, and a quote refused or failed says why (Try again after a fault that passes,
 // a timeout or an unknown fault). A campus list that cannot be read is a snackbar with Try again, and opening the
 // list reads it again. The picker lists the
 // member's recent campuses first (get_my_recent_campuses, as M22 does); a failed read leaves them out.
@@ -24,7 +24,13 @@ import { PublishRouteScreen } from './PublishRouteScreen';
 
 const REF = 'M16';
 /** The quote's faults that asking again can clear. */
-const ASK_AGAIN: ReadonlySet<AppError['code']> = new Set(['network', 'timeout', 'unknown']);
+const ASK_AGAIN: ReadonlySet<AppError['code']> = new Set([
+  'network',
+  'timeout',
+  'unknown',
+  'rate_limited',
+  'edge_blocked',
+]);
 
 export function PublishRouteRoute() {
   const router = useRouter();
