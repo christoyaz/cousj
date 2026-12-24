@@ -43,7 +43,7 @@ Main flow (driver):
 3. With consent and the switch on, the app opens a live session (`start_live_session`) and sends positions on a private Realtime topic `live:<session id>` (`apps/mobile/src/features/live/live-task.ts`). Positions are not stored (design 08 L-1). Booked passengers see the car. (`48-live-sessions`, `49-live-topic`, `live-task.test.ts`)
 4. Navigate hands the remaining stops to Google Maps, Waze or another map app (`apps/mobile/src/features/trip/navigate.ts`). The app has no turn-by-turn navigation. (`navigate.test.ts`, `NavigateRoute.test.tsx`)
 5. At each pickup the driver taps "I'm here" (`signal_at_pickup`), then types the passenger's 4-digit pickup code (`submit_pickup_code`). The passenger can also mark "on board" (`mark_boarded`). (`38-trip-day-start`, `41-pickup-code`)
-6. The driver taps Arrived (`report_arrival`). The passenger can tap "I've arrived safely" (`confirm_arrival`). (`40-arrival`)
+6. The driver taps Arrived (`report_arrival`). The passenger can tap "I've arrived safely" (`confirm_arrival`). On a trip the driver never started, it works only for a seat boarded by its pickup code and completes that seat alone. (`40-arrival`, `88-arrived-needs-code`)
 7. The wrap-up opens (`get_trip_wrap_up`). Seats become `completed`. The trip becomes `completed` once `contest.window` has passed with no open contest or pending mark. (`48-trip-day-reads`, `40-arrival`)
 
 Alternative flows:

@@ -1,6 +1,6 @@
 # Sub-flow: from Home, signed in as the driver (karim.haddad), to the seed's TODAY trip day, started (Start trip,
 # the permission prompts, then Navigate). Home offers the day from T-60. Start trip is still offered after the departure
-# (220 s after `pnpm demo:reset`) on a trip the clock started and the driver did not: REQUIRE_START=yes only fails a
+# (220 s after `pnpm demo:reset --target local --today-in 220`) on a trip the clock started and the driver did not: REQUIRE_START=yes only fails a
 # run where it is no longer offered at all, and does not prove the tap came before the departure. Without it a trip
 # already started by the driver goes straight to Navigate.
 # NOT RUN: never run on a device or an emulator. Android only (the permission dialogs).

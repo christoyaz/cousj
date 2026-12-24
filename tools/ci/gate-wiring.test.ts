@@ -2557,7 +2557,12 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
       {
         instance_type?: string;
         max_build_duration?: number;
-        environment?: { xcode?: unknown; node?: unknown; vars?: Record<string, string> };
+        environment?: {
+          xcode?: unknown;
+          node?: unknown;
+          groups?: string[];
+          vars?: Record<string, string>;
+        };
         triggering?: { events?: unknown[] };
         scripts?: { name: string; script: string }[];
         artifacts?: string[];
@@ -2567,12 +2572,42 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
   const codemagic = (): Codemagic => parse(repoFile('codemagic.yaml')) as Codemagic;
   const workflow = () => codemagic().workflows['ios-sim-lane'];
 
-  it('is the one workflow, on the M2 Mac mini, within 60 minutes, never started by a push', () => {
-    expect(Object.keys(codemagic().workflows)).toEqual(['ios-sim-lane']);
-    expect(workflow()?.instance_type).toBe('mac_mini_m2');
-    expect(workflow()?.max_build_duration).toBeLessThanOrEqual(60);
-    expect(workflow()?.triggering?.events).toEqual([]);
+  // Two workflows since the signed-in suite (B06): each is held to the same machine, cap and no-push rule.
+  it('has two workflows, each on the M2 Mac mini, within 60 minutes, never started by a push', () => {
+    expect(Object.keys(codemagic().workflows)).toEqual(['ios-sim-lane', 'ios-sim-signed-in']);
+    for (const each of Object.values(codemagic().workflows)) {
+      expect(each.instance_type).toBe('mac_mini_m2');
+      expect(each.max_build_duration).toBeLessThanOrEqual(60);
+      expect(each.triggering?.events).toEqual([]);
+      expect(String(each.environment?.xcode)).toBe('26.6');
+      expect(String(each.environment?.node)).toBe('24');
+    }
     expect(workflow()?.environment?.vars).toMatchObject({ APP_ENV: 'e2e', SUITE: 'ios-evidence' });
+    // The signed-in run is the staging app: staging allows its sign-in callback.
+    expect(codemagic().workflows['ios-sim-signed-in']?.environment?.vars).toMatchObject({
+      APP_ENV: 'staging',
+      SUITE: 'ios-signed-in',
+    });
+  });
+
+  // 09 §5.5: the staging values come from the student's Codemagic group. None is written here: a value in
+  // `vars` could override the group's (Codemagic documents no order between the two).
+  it('reads the app values from the ios_lane group, and writes none of them', () => {
+    expect(workflow()?.environment?.groups).toEqual(['ios_lane']);
+    const names = Object.keys(workflow()?.environment?.vars ?? {});
+    expect(names.filter((name) => name.startsWith('EXPO_PUBLIC_'))).toEqual([]);
+  });
+
+  it('stops before the install when a value the app needs is missing: free minutes are few', () => {
+    const scripts = (workflow()?.scripts ?? []).map((script) => script.script);
+    const check = scripts.findIndex((script) =>
+      ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'].every((name) =>
+        script.includes(`: "\${${name}:?`),
+      ),
+    );
+    const install = scripts.findIndex((script) => script.includes('pnpm install'));
+    expect(check).toBeGreaterThanOrEqual(0);
+    expect(check).toBeLessThan(install);
   });
 
   it('selects Xcode 26.6 and asserts it before anything else (BUILD-STEPS B06)', () => {
