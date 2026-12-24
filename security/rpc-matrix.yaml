@@ -278,6 +278,49 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+  admin_list_holidays: # 06 §9.8: the calendar rows; moderator or admin, MFA
+    call: 'public.admin_list_holidays(null)'
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden # a suspended member holds no staff power (02 §5.2)
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_upsert_holiday: # 06 §9.8: add or change a calendar row; admin only, MFA, a reason
+    call: "public.admin_upsert_holiday(jsonb_build_object('local_date', current_date + 3000, 'name', 'Matrix closure', 'kind', 'closure'), false, 'matrix check of the holiday save', false)"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden # a moderator reads the calendar, never saves (06 §9.8)
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_day_before_today_in_beirut: past_date
+      a_second_row_of_a_date_and_scope: duplicate_holiday
+      keys_date_name_kind_campus_or_no_change: invalid_input
+  admin_delete_holiday: # 06 §9.8: delete a calendar row; admin only, MFA, a reason
+    call: "public.admin_delete_holiday((select id from public.holidays where name = 'Matrix fixture day' limit 1), 'matrix check of the holiday delete')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_day_before_today_in_beirut: past_date
+      an_unknown_row: not_found
   admin_upsert_place: # 06 §9.7: create a place or save the keys given; admin only, MFA, a reason
     call: 'public.admin_upsert_place(''{"kind":"landmark","name":"Matrix landmark","locality":"Kaslik","district":"Kesrouan","location":{"type":"Point","coordinates":[35.62,33.98]}}''::jsonb, null, ''matrix check of the place save'')'
     allow: [ADM]
@@ -2504,6 +2547,11 @@ private:
     - private.copy_series_route(uuid, uuid)
     - private.materialise_series(uuid, timestamp with time zone)
     - private.job_materialise_series(timestamp with time zone)
+    # B29 part 3, 03 §1.5, §6 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
+    # the two triggers that keep each occurrence's wall time and the nightly job that restores it.
+    - private.anchor_series_trip()
+    - private.reanchor_series_trip()
+    - private.job_dst_reanchor(timestamp with time zone)
     # B29 part P3a, 03 §4.2 step 7 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
     # the weekly repeat's input checks, which publish_trip's repeat path calls (P3b).
     - private.repeat_date(jsonb, text)
@@ -2671,6 +2719,11 @@ private:
     # and the two GeoJSON parsers admin_upsert_campus uses.
     - private.campus_json(campuses)
     - private.place_json(places, text)
+    # B44 (06 §9.8, 03 §3.2): the calendar row builder and the helpers a saved holiday uses on the day's trips.
+    - private.holiday_json(holidays)
+    - private.holiday_trips(date, uuid, timestamp with time zone)
+    - private.holiday_notify(text, uuid, jsonb, text, uuid)
+    - private.holiday_apply_trip(uuid, boolean, uuid, uuid, timestamp with time zone)
     - private.campus_diff_value(jsonb)
     - private.campus_point(jsonb)
     - private.campus_outline(jsonb)

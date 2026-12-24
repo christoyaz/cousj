@@ -2825,6 +2825,39 @@ entries:
     retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
     on_account_deletion: 'kept (future trips cancelled first, 03 §3.18; the owner set null)'
     tag: Core
+  - table: private.series_trip_times
+    column: trip_id
+    purpose: 'the series occurrence the wall time belongs to'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: with the trip
+    retention_job: 'none of its own: deleted with its trip (on delete cascade)'
+    on_account_deletion: 'kept with the trip (future trips cancelled first, 03 §3.18)'
+    tag: Core
+  - table: private.series_trip_times
+    column: local_departure
+    purpose: 'the Beirut date and time the occurrence leaves; dst-reanchor keeps it there (03 §1.5)'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: with the trip
+    retention_job: 'none of its own: deleted with its trip (on delete cascade)'
+    on_account_deletion: 'kept with the trip (future trips cancelled first, 03 §3.18)'
+    tag: Core
+  - table: private.series_trip_times
+    column: local_latest_arrival
+    purpose: 'the Beirut latest arrival of a to-campus occurrence; dst-reanchor keeps it there (03 §1.5)'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: with the trip
+    retention_job: 'none of its own: deleted with its trip (on delete cascade)'
+    on_account_deletion: 'kept with the trip (future trips cancelled first, 03 §3.18)'
+    tag: Core
   - table: private.route_quotes
     column: id
     purpose: the quote, named by the committing RPC (p_route_quote_id)
@@ -3535,7 +3568,7 @@ entries:
     tag: Core
   - table: public.holidays
     column: created_by
-    purpose: 'the admin who added it; null for the seed'
+    purpose: 'left null since B44: every member reads the table; the audit log names the admin who added a row'
     sensitivity: X
     source: system
     visible_to: [members, admins]

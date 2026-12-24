@@ -317,6 +317,14 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  private.series_trip_times: # 02 §6.3.3: system only; the trips triggers write it, dst-reanchor reads it
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   # B31 part 1a (02 §6.4.3, §12.2 row "ride_requests (RQ1)"; 08 §6.3): drafted by Claude from 02 §12.2. IV1, the
   # invite of U-INV, joins with B32 (an invite needs its passenger pin, which comes with B32).
   public.ride_requests: # 02 §6.4.3: the passenger and the driver of the request, unless a block separates them (round 2)

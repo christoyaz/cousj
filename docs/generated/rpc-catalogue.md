@@ -111,12 +111,13 @@ Functions: 91.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 39.
+Functions: 42.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
 | `admin_apply_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_step_ban_or_long_message: `invalid_input`; the_staff_member_is_the_target: `self_action_forbidden`; unknown_member_or_report: `not_found`; banned_or_deleting_member_or_report_not_in_review: `invalid_state`; a_moderator_sanctions_staff_or_closes_an_escalated_report: `forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; same_key_other_arguments: `idempotency_key_reused` | `moderation.warn` |
 | `admin_assign_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; a_moderator_assigns_someone_else_or_releases_another_moderators_report: `forbidden`; a_moderator_takes_a_report_about_a_staff_member: `forbidden`; assignee_is_not_an_active_staff_member: `invalid_input`; take_of_a_report_that_is_not_open_or_release_of_one_that_is_not_in_review: `invalid_state` | `report.assign` |
+| `admin_delete_holiday` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_day_before_today_in_beirut: `past_date`; an_unknown_row: `not_found` | — |
 | `admin_dismiss_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; a_moderator_dismisses_an_escalated_report: `forbidden`; a_moderator_dismisses_a_report_about_a_staff_member: `forbidden`; report_not_in_review_or_escalated: `invalid_state` | `report.dismiss` |
 | `admin_entity_audit` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_report: `not_found`; caller_is_a_party: `not_found`; unsupported_entity: `invalid_input`; contest_party: `not_found`; unknown_contest_or_member: `not_found`; role_and_deletion_rows: `admin only` | — |
 | `admin_escalate_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; report_not_in_review: `invalid_state` | `report.escalate` |
@@ -131,6 +132,7 @@ Functions: 39.
 | `admin_list_campuses` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_disputes` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_faculties` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
+| `admin_list_holidays` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_legal_documents` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_list_places` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_reports` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_filter_key: `invalid_input`; limit_below_one: `invalid_input`; bad_cursor: `invalid_input` | — |
@@ -152,6 +154,7 @@ Functions: 39.
 | `admin_update_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_key: `not_found`; read_only_key: `setting_not_editable`; stale_expected_version: `version_conflict`; value_outside_the_schema_or_a_console_rule_or_unchanged_or_a_failed_pair: `invalid_input` | `settings.update` |
 | `admin_upsert_campus` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; stale_updated_at: `version_conflict`; code_text_point_outline_alias_rule_or_no_change: `invalid_input`; unknown_campus: `not_found`; closing_the_last_active_campus: `last_active_campus`; closing_a_campus_with_a_trip_a_series_or_a_pin: `campus_in_use` | `campus.create` |
 | `admin_upsert_faculty` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required` | — |
+| `admin_upsert_holiday` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_day_before_today_in_beirut: `past_date`; a_second_row_of_a_date_and_scope: `duplicate_holiday`; keys_date_name_kind_campus_or_no_change: `invalid_input` | — |
 | `admin_upsert_place` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; stale_updated_at: `version_conflict`; name_locality_district_kind_point_campus_rule_or_no_change: `invalid_input`; unknown_place_or_campus: `not_found`; gate_beyond_1000_m_of_its_campus_point: `gate_too_far` | `place.create` |
 | `admin_whoami` | members | `42501`: anon, svc | `42501` | — | `console.access_denied` |
 
