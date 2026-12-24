@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(40);
+select plan(41);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -171,6 +171,8 @@ select is((select count(*)::int from public.ratings where booking_id is not null
   or rater_id is not null), 0, 'no rating keeps its ride or its rater');
 select is(pg_temp.agg('U-DRV') || ' ' || (select count(*) from public.ratings where ratee_id = pg_temp.uid('U-DRV')),
   '1:2.00 1', 'the total and the row behind it stay');
+select is((select count(*)::int from public.ratings where created_at <> 'epoch' or window_closes_at <> 'epoch'
+  or revealed_at is distinct from 'epoch'::timestamptz), 0, 'nor any time that points back to the ride');
 
 select * from finish();
 rollback;

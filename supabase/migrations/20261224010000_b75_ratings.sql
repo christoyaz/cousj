@@ -532,8 +532,11 @@ begin
   delete from public.trip_changes as c where c.trip_id = any (v_due);
   perform set_config('cousj.retention_job', '', true);
   update public.trips as t set driver_id = null, series_id = null where t.id = any (v_due);
-  -- B75: a rating loses its ride and its rater, so it no longer says who rode with whom; the ratee keeps the stars.
-  update public.ratings as g set booking_id = null, trip_id = null, rater_id = null where g.trip_id = any (v_due);
+  -- B75: a rating loses its ride, its rater and its times (they are the ride's, and the two sides of a seat share
+  -- them), so it no longer says who rode with whom; the ratee keeps the stars, and a revealed one stays revealed.
+  update public.ratings as g set booking_id = null, trip_id = null, rater_id = null, created_at = 'epoch',
+    window_closes_at = 'epoch', revealed_at = case when g.revealed_at is not null then 'epoch'::timestamptz end
+  where g.trip_id = any (v_due);
   delete from public.trip_series_exceptions as e
   where e.local_date <= (v_cutoff at time zone 'Asia/Beirut')::date;
   return cardinality(v_due);
