@@ -7,7 +7,7 @@ there). `[edge_runtime.secrets]` now maps `COUSJ_PUBLIC_API_URL` and `APP_ENV` (
 `pnpm dev:up` and the CI step run, sets them for the stack from the same LAN address as the sign-in host. Staging is unchanged and already
 right: its functions container takes `SUPABASE_PUBLIC_URL` from the host settings, and preflight refuses a value that is not
 `https://api.<domain>`. The page also keeps a failed request written on it (an alert line, announced to screen readers, cleared by the next request, or by a later read that shows the export was made when the answer had been lost), because the
-snackbar that said it was gone in seconds and a member saw only "Request my data" again. The earlier branch `step/b43-export-file-left`
+snackbar that said it was gone in seconds and a member saw only "Request my data" again. Checked on the pinned CLI, local stack, both ways: started through `lan-env.ts` the edge runtime holds `COUSJ_PUBLIC_API_URL=http://api.127.0.0.1.sslip.io:54321` and `APP_ENV=local`; started bare (as the `pr-checks.yml` stacks are) it holds neither name (an unset `env()` secret is dropped, not passed as text). The earlier branch `step/b43-export-file-left`
 (the false "file left behind" log line when Storage says no such file) is taken in.
 
 ## CHANGELOG
