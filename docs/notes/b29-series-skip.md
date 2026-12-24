@@ -13,6 +13,7 @@ Skip or restore one date of a weekly series (B29, part b of the series calls).
 | Date            | Step | What was done                                                           |
 | --------------- | ---- | ----------------------------------------------------------------------- |
 | Wed 23 Dec 2026 | B29  | Cloud thread (Claude Sonnet): skip_series_date and restore_series_date. |
+| Thu 24 Dec 2026 | B29  | Cloud thread (Claude Sonnet): brought onto main, numbered, landed.      |
 
 ## decisions-log
 
