@@ -104,6 +104,22 @@ else
   fail 'the functions runtime does not serve our functions'
 fi
 
+# Warm the search path (B101, 24 Dec 2026). The functions router loads a function and its imports on its first call,
+# and the checks above call only push-receipts and ops-health: the first real search after a deploy paid for it, and
+# 20 members searching at once took 0.8 to 2.4 s (3 failed at their 2 s limit). One call each to search-trips and
+# trip-quote loads them now. It helps only for a while: the router retires a worker after at most 400 s
+# (workerTimeoutMs in volumes/functions/main/index.ts), and it reaches no database path a member's call uses. The caller is nobody: the publishable key, which PostgREST refuses for search_trips
+# (anon may call get_public_config() only), so no member, no write and no rate-limit row. Not a check: it prints a
+# WARM line and never fails the smoke test, whatever it answers or whether it answers at all (curl's --max-time).
+warm() {
+  local fn="$1" data="$2" answer
+  answer="$(request "api.$domain" "/functions/v1/$fn" -X POST -H "apikey: $key" \
+    -H "Authorization: Bearer $key" -H 'Content-Type: application/json' --data "$data")"
+  printf 'WARM %s answered %s\n' "$fn" "$(status_of "$answer" | grep . || echo nothing)"
+}
+warm search-trips '{"direction":"to_campus","campus_id":"00000000-0000-4000-8000-000000000000","pin":{"lat":33.9,"lng":35.6},"local_date":"2026-01-01","local_time":"08:00"}'
+warm trip-quote '{"mode":"refine"}'
+
 # ops-health (01 §14.5): refuses a caller without its token; with it, reports this release and a database that
 # answers. Its overall ok is not asked here: on a new database a job that has not run yet is stale. The token
 # goes to curl on stdin (-H @-), never on the command line.
