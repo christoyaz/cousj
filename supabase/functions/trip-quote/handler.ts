@@ -603,14 +603,25 @@ export function tripQuoteHandler(
       throw new Fault('begin');
     // the trip the member's own call checked is the trip that is read
     if (named.trip_id !== input.tripId) throw new Fault('begin trip');
-    const ctx = readPinsContext(
-      await svc<unknown>('refine_pins_context', {
+    let raw: unknown;
+    try {
+      raw = await svc<unknown>('refine_pins_context', {
         p_caller: named.requested_by,
         p_trip_id: input.tripId,
         p_passenger_request_ids: input.passengerRequestIds,
-      }),
-      input.passengerRequestIds,
-    );
+      });
+    } catch (error) {
+      // The read checks the driver and the trip again, in a later transaction: its own refusals (PT403, PT404,
+      // PT409) are the driver's answer, never PostgREST's (PGRST202 is a 404 too).
+      if (
+        error instanceof SvcRefusal &&
+        [403, 404, 409].includes(error.status) &&
+        error.body.code === `PT${String(error.status)}`
+      )
+        return done(json(error.status, error.body), 'refused');
+      throw error;
+    }
+    const ctx = readPinsContext(raw, input.passengerRequestIds);
     if (ctx.trips.some((t) => t.trip_id !== input.tripId)) throw new Fault('refine trip');
     let timer: ReturnType<typeof setTimeout> | undefined;
     const over = new Promise<{ mode: 'estimates_only'; results: [] }>((resolve) => {

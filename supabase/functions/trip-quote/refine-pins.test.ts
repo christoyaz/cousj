@@ -93,7 +93,9 @@ interface Call {
   body: Record<string, unknown>;
 }
 
-function fakeApi(over: { begin?: Response; ctx?: unknown; beginTrip?: string } = {}) {
+function fakeApi(
+  over: { begin?: Response; ctx?: unknown; beginTrip?: string; read?: Response } = {},
+) {
   const calls: Call[] = [];
   const fetcher = ((input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -108,7 +110,9 @@ function fakeApi(over: { begin?: Response; ctx?: unknown; beginTrip?: string } =
           over.begin ?? Response.json({ requested_by: ME, trip_id: over.beginTrip ?? TRIP }),
         );
       case '/rest/v1/rpc/refine_pins_context':
-        return Promise.resolve(Response.json(over.ctx ?? ctxOf(tripOf(TRIP, [35.6, 33.95]), PINS)));
+        return Promise.resolve(
+          over.read ?? Response.json(over.ctx ?? ctxOf(tripOf(TRIP, [35.6, 33.95]), PINS)),
+        );
       default:
         return Promise.resolve(new Response('no', { status: 404 }));
     }
@@ -534,5 +538,29 @@ Deno.test(
       const { response } = await run(bodyOf(), api, matrix);
       assert.equal(response.status, 500, what);
     }
+  },
+);
+
+Deno.test(
+  'the read refusing after the member call (the trip or driver changed) is passed on',
+  async () => {
+    for (const [status, code] of [
+      [403, 'PT403'],
+      [404, 'PT404'],
+      [409, 'PT409'],
+    ] as const) {
+      const body = { code, message: 'refused', details: null, hint: null };
+      const { response, logs } = await run(
+        bodyOf(),
+        fakeApi({ read: Response.json(body, { status }) }),
+      );
+      assert.equal(response.status, status);
+      assert.deepEqual(await response.json(), body);
+      assert.deepEqual(logs, [`trip-quote: refused ${String(status)}`]);
+    }
+    // PostgREST's own 404 ("no such function") is our fault, not the driver's.
+    const missing = Response.json({ code: 'PGRST202', message: 'no function' }, { status: 404 });
+    const { response } = await run(bodyOf(), fakeApi({ read: missing }));
+    assert.equal(response.status, 500);
   },
 );
