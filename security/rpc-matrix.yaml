@@ -2135,6 +2135,7 @@ rpcs:
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
   owner_only:
+    - private.end_user_sessions(uuid)
     - private.is_active_member(uuid)
     - private.has_role(uuid, staff_role)
     - private.in_ride_context(uuid, uuid)
