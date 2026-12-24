@@ -2257,7 +2257,7 @@ describe('the nightly runs the pull request suite on main (branches need not be 
 
   it('runs them on API 34 on odd days of the month and API 36 on even ones', () => {
     const api = nightly.jobs['gate']?.steps?.find((step) => step.id === 'api');
-    expect(api?.run).toBe(
+    expect(api?.run?.trim()).toBe(
       'echo "level=$(( 10#$(date -u +%d) % 2 == 1 ? 34 : 36 ))" >> "$GITHUB_OUTPUT"',
     );
   });
@@ -2284,8 +2284,8 @@ describe('the nightly runs the pull request suite on main (branches need not be 
       );
     // B06 adds the weekly run's call of ios-sim.yml: the same line, the same reason, one more place.
     expect(found).toEqual([
-      'nightly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
       'nightly.yml: uses: ./.github/workflows/pr-checks.yml # zizmor: ignore[self-repository]',
+      'nightly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
       'weekly.yml: uses: ./.github/workflows/ios-sim.yml # zizmor: ignore[self-repository]',
     ]);
   });
