@@ -1,15 +1,16 @@
 // The driver's live time for this seat's own pickup (B38b; 05 §4.3 Pickup range: planned from the route before Start
 // trip, live after it). The live car is useLiveCar's (useLiveCar.test.tsx): here the test hands the hook what it would.
 import type { PassengerTrip } from '@cousj/api-client';
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import type { LiveCarView } from '../../live/live-car';
 import { useLivePickupAt } from '../useLivePickupAt';
 
 let mockFocused = true;
+let mockBlur: (() => void) | void;
 jest.mock('expo-router', () => ({
-  useFocusEffect: (effect: () => void) => {
+  useFocusEffect: (effect: () => () => void) => {
     jest.requireActual<typeof import('react')>('react').useEffect(() => {
-      if (mockFocused) effect();
+      if (mockFocused) mockBlur = effect();
     }, [effect]);
   },
 }));
@@ -115,9 +116,22 @@ describe('useLivePickupAt', () => {
     ['the driver has not started the trip', trip({ driverStartedAt: null })],
     ['the trip is over', trip({ status: 'arrived' })],
     ['the seat is marked absent', trip({}, { status: 'no_show' })],
+    // the pickup is behind a boarded passenger: the trip day draws no pickup range either
+    ['the passenger is on board', trip({}, { status: 'boarded' })],
   ])('watches nothing when %s', async (_when, page) => {
     await expect(live(page)).resolves.toBeUndefined();
     expect(mockWatched).not.toContain(true);
+  });
+
+  it('lets the live car go once the screen leaves view', async () => {
+    const page = trip();
+    const { result } = await renderHook(() => useLivePickupAt(page, NOW));
+    expect(result.current?.getTime()).toBe(MINE);
+    await act(() => {
+      mockBlur?.();
+    });
+    expect(result.current).toBeUndefined();
+    expect(mockWatched.at(-1)).toBe(false);
   });
 
   it('watches nothing while the screen is not in view', async () => {

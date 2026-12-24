@@ -42,7 +42,13 @@ jest.mock('../../profile', () => ({
 jest.mock('../home-queries', () => ({ useHome: () => mockQuery, useHomeBell: () => mockBell }));
 // The live pickup time of the next ride has its own test (useNextPickupAt.test.tsx).
 let mockLiveAt: Date | undefined;
-jest.mock('../useNextPickupAt', () => ({ useNextPickupAt: () => mockLiveAt }));
+let mockLiveAskedFor: unknown;
+jest.mock('../useNextPickupAt', () => ({
+  useNextPickupAt: (next: unknown) => {
+    mockLiveAskedFor = next;
+    return mockLiveAt;
+  },
+}));
 afterEach(() => {
   mockLiveAt = undefined;
 });
@@ -524,6 +530,7 @@ describe('HomeScreen, the live pickup range', () => {
     mockQuery = { status: 'ready', home: riding, readAt: NOW };
     mockLiveAt = new Date('2026-12-16T05:52:00Z');
     await render();
+    expect(mockLiveAskedFor).toBe(riding.next);
     // 07:52 in Beirut, give or take 2 min; planned would be 07:39 to 07:43
     expect(screen.getByText('07:50\u2009\u2060\u2013\u2009\u206007:54')).toBeOnTheScreen();
     expect(screen.queryByText('07:39\u2009\u2060\u2013\u2009\u206007:43')).toBeNull();

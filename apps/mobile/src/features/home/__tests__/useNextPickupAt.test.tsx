@@ -64,6 +64,7 @@ describe('useNextPickupAt', () => {
     ['the ride goes from the campus', next({ direction: 'from_campus' })],
     ['the driver has not started', next({ driverStartedAt: null })],
     ['my seat may not watch', next({ status: 'no_show' })],
+    ['I am on board', next({ status: 'boarded' })],
   ])('reads and joins nothing when %s', async (_when, ride) => {
     await expect(given(ride)).resolves.toBeUndefined();
     expect(mockRead.every((id) => id === '')).toBe(true);
