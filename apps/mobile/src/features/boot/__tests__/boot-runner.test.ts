@@ -138,6 +138,35 @@ describe('runBoot (05 §6.1)', () => {
     });
   });
 
+  it.each([
+    ['none', true],
+    ['none', false],
+    ['expired', true],
+  ] as const)(
+    'forgets the last member’s state when the session is %s (online: %s), so the next one never enters on it',
+    async (session, online) => {
+      const { map, store } = memoryStore(cached);
+      const { client } = fakeClient({ get_public_config: () => Promise.resolve(ok(config)) });
+      await runBoot({ client, session, online, build, cache: store, now });
+      expect(map.has('account_state_cache')).toBe(false);
+
+      const next = fakeClient({
+        get_public_config: () => Promise.resolve(ok(config)),
+        get_my_account_state: () => Promise.resolve(noNetwork),
+      });
+      expect(
+        await runBoot({
+          client: next.client,
+          session: 'present',
+          online: true,
+          build,
+          cache: store,
+          now,
+        }),
+      ).toEqual({ kind: 'unreachable' });
+    },
+  );
+
   it('enters the app offline from the cache when the read finds no network', async () => {
     const { client } = fakeClient({
       get_public_config: () => Promise.resolve(noNetwork),
