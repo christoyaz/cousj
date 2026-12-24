@@ -36,8 +36,9 @@ export function useRowEffects(
 ): ToAnswerItem[] {
   const [quotes, setQuotes] = useState<ReadonlyMap<string, InsertQuote>>(new Map());
   const held = useRef(quotes);
-  // Asked and not answered with a quote: these wait behind the rows not yet tried.
-  const failed = useRef(new Set<string>());
+  // When each row last failed, as a count: rows not yet tried go first, then the longest waiting.
+  const failed = useRef(new Map<string, number>());
+  const failures = useRef(0);
   useEffect(() => {
     held.current = quotes;
   }, [quotes]);
@@ -46,7 +47,7 @@ export function useRowEffects(
       .filter((item): item is RequestItem => item.kind === 'request')
       .filter((item) => item.trip.direction === 'to_campus' && !held.current.has(quoteKey(item)))
       .sort(
-        (a, b) => Number(failed.current.has(quoteKey(a))) - Number(failed.current.has(quoteKey(b))),
+        (a, b) => (failed.current.get(quoteKey(a)) ?? 0) - (failed.current.get(quoteKey(b)) ?? 0),
       )
       .slice(0, QUOTES_PER_READ);
     if (wanted.length === 0) return undefined;
@@ -56,15 +57,17 @@ export function useRowEffects(
       for (const item of wanted) {
         if (!live) return;
         controller = new AbortController();
-        let answered = false;
+        // Quoted, or stopped by the shared limit: neither says the row itself fails.
+        let spared = false;
         const timer = setTimeout(() => controller.abort(), INSERT_QUOTE_LIMIT_MS);
         try {
           const result = await quoter(item.id, controller.signal);
           if (!live) return;
           if (result.error === null) {
-            answered = true;
+            spared = true;
             setQuotes((all) => new Map(all).set(quoteKey(item), result.data));
           } else if (result.error.code === 'rate_limited') {
+            spared = true;
             return;
           }
         } catch {
@@ -72,7 +75,7 @@ export function useRowEffects(
         } finally {
           clearTimeout(timer);
           // A run cut short by a new read says nothing about the row.
-          if (live && !answered) failed.current.add(quoteKey(item));
+          if (live && !spared) failed.current.set(quoteKey(item), ++failures.current);
         }
       }
     })();
