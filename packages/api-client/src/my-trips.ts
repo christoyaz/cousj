@@ -89,8 +89,8 @@ export async function getCancelTerms(
 }
 
 /**
- * The standing weekly seat this booking belongs to. A seat that does not renew answers a refusal
- * (`invalid_input`); any other failure leaves it unknown.
+ * The standing weekly seat this booking belongs to. A seat that does not renew answers `invalid_input`; a booking
+ * that is not live or not the caller's answers `invalid_state` or `not_found`. Any other failure leaves it unknown.
  */
 export async function getWeeklySeat(
   client: MyTripsClient,
