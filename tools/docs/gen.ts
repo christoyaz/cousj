@@ -1,5 +1,6 @@
 // pnpm docs:gen (design 09 §9.3): writes the generated docs (steps.md, the FS cards, the configuration
-// reference). Later steps add the ERD, the catalogues, the matrices and the screenshots. With --fold (`pnpm docs:fold`,
+// reference, the RPC catalogue, the data inventory). Later steps add the other catalogues, the matrices and the
+// screenshots (the ERD has its own script, erd.ts). With --fold (`pnpm docs:fold`,
 // in a fold pull request only) it first appends the landed notes of docs/notes/ to the shared logs and deletes them
 // (notes.ts); without it, it never touches the shared logs.
 // Usage: node tools/docs/gen.ts [--fold]

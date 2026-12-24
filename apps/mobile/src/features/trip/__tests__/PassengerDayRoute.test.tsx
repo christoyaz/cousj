@@ -80,6 +80,7 @@ jest.mock('../../../lib/supabase', () => ({
 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  useIsFocused: () => true,
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({ tripId: TRIP }),
 }));
@@ -250,6 +251,85 @@ describe('TripDayRoute for a booked passenger', () => {
       mockNow = at('07:50');
       mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
     };
+
+    const liveTimes = (stop: string, campus: string): LiveCarView => ({
+      marker: null,
+      line: { kind: 'live' },
+      eta: { stops: [{ seq: 1, at: at(stop).getTime() }], campusAt: at(campus).getTime() },
+    });
+
+    it('moves the pickup range with the live time of my stop', async () => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = liveTimes('07:47', '08:20');
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('07:45\u2009\u2060–\u2009\u206007:49')).toBeOnTheScreen();
+      expect(screen.getByText('On the way · live')).toBeOnTheScreen();
+    });
+
+    /** My trip with a second rider picked up at a place of the same name, earlier on the route. */
+    const twins = (theirs: string) => {
+      const trip = page({ status: 'in_progress' });
+      const [origin, mine, campus] = trip.stops;
+      if (origin === undefined || mine === undefined || campus === undefined)
+        throw new Error('stops');
+      return {
+        ...trip,
+        stops: [origin, { ...mine, seq: 1, promisedAt: theirs }, { ...mine, seq: 2 }, campus],
+      };
+    };
+    const twinTimes: LiveCarView = {
+      marker: null,
+      line: { kind: 'live' },
+      eta: {
+        stops: [
+          { seq: 1, at: at('07:33').getTime() },
+          { seq: 2, at: at('07:55').getTime() },
+        ],
+        campusAt: at('08:20').getTime(),
+      },
+    };
+
+    it('takes the live time of my own stop when two stops share a name', async () => {
+      mockNow = at('07:30');
+      mockTrip = twins(T('07:35'));
+      mockCar = twinTimes;
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('07:53\u2009\u2060–\u2009\u206007:57')).toBeOnTheScreen();
+    });
+
+    it('keeps the planned range when it cannot tell which stop is mine', async () => {
+      mockNow = at('07:30');
+      mockTrip = twins(T('07:41'));
+      mockCar = twinTimes;
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('07:39\u2009\u2060–\u2009\u206007:43')).toBeOnTheScreen();
+    });
+
+    it('says "Running late" once the live campus time passes the promise, also after my pickup', async () => {
+      underWay();
+      mockCar = liveTimes('07:41', '08:36');
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('Running late · at CST about 08:36')).toBeOnTheScreen();
+      expect(screen.queryByText('On the way · live')).not.toBeOnTheScreen();
+    });
+
+    it('shows "Running late" and how old the signal is', async () => {
+      underWay();
+      mockCar = { ...liveTimes('07:41', '08:36'), line: { kind: 'stale', elapsedMs: 50_000 } };
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('Running late · at CST about 08:36')).toBeOnTheScreen();
+      // and the old signal still shows: the time may be long out of date
+      expect(screen.getByText('Last position 50 s ago')).toBeOnTheScreen();
+    });
+
+    it('is not late at the promised minute, and no time shows before Start trip', async () => {
+      underWay();
+      mockCar = liveTimes('07:41', '08:30');
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('On the way · live')).toBeOnTheScreen();
+      expect(screen.queryByText(/Running late/)).not.toBeOnTheScreen();
+    });
 
     it('asks for the car only while the trip is under way', async () => {
       await renderWithI18n(<TripDayRoute />);

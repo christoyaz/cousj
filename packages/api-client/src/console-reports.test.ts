@@ -4,13 +4,16 @@ import {
   adminDismissReport,
   adminEscalateReport,
   adminGetReport,
+  adminGetReportConversation,
   adminListReports,
+  adminRemoveMessage,
   adminReopenReport,
   createClient,
   reportFilterArgs,
   type Database,
   type GetReportClient,
   type ListReportsClient,
+  type ReportConversationClient,
   type ReportActionClient,
 } from '../index.ts';
 
@@ -280,5 +283,55 @@ describe('the four report actions', () => {
     const odd = rpcClient(ok({ id: ID }));
     const bad = await adminEscalateReport(odd.client, ID, REASON, new AbortController().signal);
     expect(bad.error?.code).toBe('unknown');
+  });
+});
+
+describe('the report conversation calls', () => {
+  function conversationClient(answer: Answer) {
+    const { client, calls } = rpcClient(answer);
+    return { client: client as unknown as ReportConversationClient, calls };
+  }
+
+  it('reads the conversation with a reason, under the caller signal', async () => {
+    const { client, calls } = conversationClient(ok({ messages: [], truncated: false }));
+    const signal = new AbortController().signal;
+    const answer = await adminGetReportConversation(client, ID, REASON, signal);
+    expect(calls).toEqual([
+      {
+        name: 'admin_get_report_conversation',
+        args: { p_report_id: ID, p_reason: REASON },
+        signal,
+      },
+    ]);
+    expect(answer.data).toEqual({ messages: [], truncated: false });
+  });
+
+  it('removes a message by number, with the reason and the request id', async () => {
+    const { client, calls } = conversationClient(ok({ action_id: ID, message_id: 41 }));
+    const signal = new AbortController().signal;
+    const answer = await adminRemoveMessage(
+      client,
+      { reportId: ID, messageId: '41', reason: REASON, clientRequestId: ID },
+      signal,
+    );
+    expect(calls).toEqual([
+      {
+        name: 'admin_remove_message',
+        args: { p_report_id: ID, p_message_id: 41, p_reason: REASON, p_client_request_id: ID },
+        signal,
+      },
+    ]);
+    expect(answer.data).toEqual({ actionId: ID, messageId: '41' });
+  });
+
+  it('answers unknown for a malformed conversation', async () => {
+    const { client } = conversationClient(ok({ messages: 'no' }));
+    const answer = await adminGetReportConversation(
+      client,
+      ID,
+      REASON,
+      new AbortController().signal,
+    );
+    expect(answer.error?.code).toBe('unknown');
   });
 });

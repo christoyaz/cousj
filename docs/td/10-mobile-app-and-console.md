@@ -7,13 +7,13 @@
 
 Expo SDK 57 with development builds, React Native and expo-router, English only with every string an i18n key (`packages/i18n/en.json`). No over-the-air updates. Android is the main target. iOS runs only on cloud simulators ([ADR 0003](../adr/0003-ios-simulator-lane.md)).
 
-| Folder (`apps/mobile/src/`) | Content                                                                                                                                                                                                    |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`                      | routes only; each file re-exports a screen                                                                                                                                                                 |
-| `features/<area>/`          | screens, components and data hooks: auth, boot, chat, find, help, home, legal, live, notifications, onboarding, pin, privacy, profile, publish, requests, restricted, safety, settings, shell, trip, trips |
-| `map/`                      | the map components and layers                                                                                                                                                                              |
-| `ui/`, `theme/`             | primitives; colours and type come from `packages/design-tokens`                                                                                                                                            |
-| `lib/`                      | the Supabase client, secure storage, push, links, time                                                                                                                                                     |
+| Folder (`apps/mobile/src/`) | Content                                                                                                                                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`                      | routes only; each file re-exports a screen                                                                                                                                                                             |
+| `features/<area>/`          | screens, components and data hooks: auth, boot, chat, connection, find, help, home, legal, live, notifications, onboarding, pin, privacy, profile, publish, requests, restricted, safety, settings, shell, trip, trips |
+| `map/`                      | the map components and layers                                                                                                                                                                                          |
+| `ui/`, `theme/`             | primitives; colours and type come from `packages/design-tokens`                                                                                                                                                        |
+| `lib/`                      | the Supabase client, secure storage, push, links, time                                                                                                                                                                 |
 
 Data goes through `@cousj/api-client` and is parsed with `@cousj/schemas`. Design 05 §7 plans TanStack Query; **the app does not use it**: each feature has its own hooks. (The console does.)
 
@@ -35,7 +35,8 @@ The route table of design 05 §3.2 is the plan; `apps/mobile/src/app/` is what e
 The boot state machine (`features/boot/boot-machine.ts`) chooses signed out, unreachable, update required (`app.min_version` or `app.maintenance`), restricted, onboarding or the app.
 
 - A cold start offline with a session enters the app from a small cache of the account state (`account-cache.ts`).
-- There is no saved data cache: screens show what they loaded while open, with an offline banner (`ui/OfflineBanner.tsx`).
+- There is no saved data cache: screens show what they loaded while open.
+- The app knows when the server cannot be reached: a request got no answer, and a health check 3 s later got none either (`lib/connection.ts`, `connection.test.ts`, `connection-session.test.ts`). While it is offline, a strip (`features/connection/OfflineNotice.tsx`, `offline-screens.test.tsx`) shows on Home, Trips, Requests, Chats, a chat and Profile, with the time of the last answer from the server where the screen has loaded data. Not built yet: the strip on the trip screens and the inbox, reading a screen again when the network returns, and disabling server actions while offline (step B47).
 - A chat message that could not be sent waits and is retried with the same id while the screen is open. It is lost if the screen closes.
 - Publishing, requests, accepts, cancellations, reports and blocks are never queued.
 - The durable offline trip card and queue belong to extra X7 (not built).
@@ -50,7 +51,7 @@ On the phone: the encrypted session, the account-state cache, the chosen navigat
 
 ### Performance budget
 
-Design 05 §16 sets the targets, measured on release builds. **No measurement is recorded in the repository** (step B101).
+Design 05 §16 sets the targets, measured on release builds. **No device measurement is recorded yet** (step B101); the bundle sizes are in `docs/perf/baseline.md`.
 
 | Metric             | Target                                     |
 | ------------------ | ------------------------------------------ |
@@ -62,7 +63,7 @@ Design 05 §16 sets the targets, measured on release builds. **No measurement is
 | Android download   | 35 MB                                      |
 | Trip-day memory    | 300 MB                                     |
 
-CI builds the Android bundle (`pnpm mobile:bundle` in `.github/workflows/pr-checks.yml`); no size limit check was found.
+CI builds the Android bundle (`pnpm mobile:bundle` in `.github/workflows/pr-checks.yml`); `tools/checks/bundle-budget.ts` then compares its size with the baseline (`docs/perf/baseline.md`).
 
 Tests: component tests with React Native Testing Library, and Maestro flows in `e2e/maestro/` run by `pnpm e2e:android` on a phone or emulator. No workflow runs the Android flows; the iOS lane is wired for one flow (`e2e/maestro/ios-about.yaml`), with no recorded result.
 
@@ -70,19 +71,20 @@ Tests: component tests with React Native Testing Library, and Maestro flows in `
 
 A static single-page app (`apps/console/`): React, Vite, react-router, TanStack Query, one lazy chunk per page. It reads and writes only through `admin_*` functions and public reads; it never writes a table. It is built on the host from the same commit and served by Caddy on its own origin with security headers ([ADR 0023](../adr/0023-console-build-on-host.md), `infra/caddy/`). No member coordinate is shown.
 
-| Route                        | Page                                                |
-| ---------------------------- | --------------------------------------------------- |
-| `/`                          | overview counts, refreshed while the tab is visible |
-| `/reports`, `/reports/:id`   | report queue and decision                           |
-| `/contests`, `/contests/:id` | contests of no-shows and late arrivals              |
-| `/sanctions`                 | warn, suspend, ban, lift                            |
-| `/users`, `/users/:id`       | member search and history                           |
-| `/staff`                     | roles (admin)                                       |
-| `/settings`, `/rules`        | app settings and flags, with history                |
-| `/campuses`                  | Campus list with counts, read only                  |
+| Route                                         | Page                                                                                                |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `/`                                           | overview counts, refreshed while the tab is visible                                                 |
+| `/reports`, `/reports/:id`                    | report queue and decision                                                                           |
+| `/contests`, `/contests/:id`                  | contests of no-shows and late arrivals                                                              |
+| `/sanctions`                                  | warn, suspend, ban, lift                                                                            |
+| `/users`, `/users/:id`                        | member search and history                                                                           |
+| `/audit`                                      | the audit trail, filtered (admin)                                                                   |
+| `/staff`                                      | roles (admin)                                                                                       |
+| `/settings`, `/rules`                         | app settings and flags, with history                                                                |
+| `/campuses`, `/campuses/:id`, `/campuses/new` | Campus list with counts; an admin creates, edits, opens and closes a campus, a moderator only reads |
 
-`/login`, `/auth/callback` and `/no-access` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
+`/login`, `/auth/callback`, `/no-access` and `/mfa` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
 
-Not built yet: the MFA page, sign-out and the test-mode banner in the shell (step B19); the editing part of the campuses page and the places page (step B44: `/campuses` only lists today, and the `admin_*` calls exist); an audit log page (step B20). See [chapter 07](07-identity-and-access.md).
+Not built yet: sign-out and the test-mode banner in the shell (step B19); the gates tab and map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist). See [chapter 07](07-identity-and-access.md).
 
 Tests: Vitest component tests, and Playwright with axe against a fake staff API (`apps/console/e2e/`), run in CI.
