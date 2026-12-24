@@ -42,9 +42,24 @@ size of each part's JavaScript before minifying (the bytecode is roughly 0.6 of 
 | `@supabase` (auth, storage, database, realtime)          | 870 KB     | The app never uses storage (130 KB); leaving it out means stubbing it  |
 | Icon names (`@expo/vector-icons`, `expo-symbols` tables) | 329 KB     | A list of only the icons used, which every new icon would have to join |
 
+### Paper's unused components (24 December 2026)
+
+A release build now imports each Paper component from its own file (`apps/mobile/babel.config.js`, Paper's own Babel
+plugin, with `paper-mappings.js` for the one name its list misses). On `main` at `77e06df9`, same machine, clean
+builds: **7,716,082 B before, 7,494,291 B after** (221,791 B less, `pnpm mobile:bundle`). The plugin alone, without the added name, made the
+bundle 36,743 B larger (7,752,825 B), because one import of Paper's index brought the whole library back.
+`src/__tests__/paper-mappings.test.ts` fails when the app imports a name the mappings do not know. **Still over the
+6 MB budget, by 1,494,291 B.**
+
 Expo's experimental tree shaking (`EXPO_UNSTABLE_TREE_SHAKING`) with the cut above gave **7,060,294 B** (about 0.4 MB
 less) in a trial. It is marked unstable and changes how every module is bundled, so it is tried only after the Android
 lane (`e2e-android` in Actions) has a working emulator run. Even with it and every stub above, the bundle would stay over 6 MB.
+
+### The student's decision (Thu 24 December 2026)
+
+The 6 MB limit stays as a warning and is reported as **missed**; no feature is removed for it. On `main` at
+`8f5ba7de`, with Paper's cut in, `pnpm mobile:bundle` gives **7,532,802 B: 1,532,802 B over**. Expo's tree shaking
+stays on a branch until a phone run.
 
 ## Console load time (measured once, not checked)
 
