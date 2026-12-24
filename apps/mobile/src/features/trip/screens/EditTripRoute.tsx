@@ -55,7 +55,13 @@ const REF = 'M30';
 /** The snackbar's sentence: a refusal, or what happened to the weekly trip. */
 type Notice =
   | ErrorText
-  | { key: 'trip.edit.scope.series.gone' | 'trip.edit.scope.series.changed'; params?: undefined };
+  | {
+      key:
+        | 'trip.edit.scope.series.gone'
+        | 'trip.edit.scope.series.changed'
+        | 'trip.edit.scope.series.unsure';
+      params?: undefined;
+    };
 
 interface Form {
   /** The trip version the form was filled from. */
@@ -93,17 +99,24 @@ function patchOf(trip: DriverTrip, form: Form): EditPatch {
 
 /**
  * "Every Monday": what the page shows against what the series makes, so this day's own differences go to every week
- * too. Times are the Beirut clock times on screen.
+ * too. Times are the Beirut clock times on screen. A value sent with its answer lost is sent again as shown: the
+ * series may hold it even where the page's last read says otherwise.
  */
-function seriesPatchOf(series: TripSeries, form: Form): SeriesPatch {
+function seriesPatchOf(series: TripSeries, form: Form, unsure: ReadonlySet<string>): SeriesPatch {
   const note = form.note.trim();
+  const differs = (key: keyof SeriesPatch, changed: boolean) => changed || unsure.has(key);
   return {
-    ...(form.seats === series.seatsTotal ? {} : { seatsTotal: form.seats }),
-    ...(note === (series.notes ?? '') ? {} : { notes: note === '' ? null : note }),
-    ...(form.leaveAt === series.departureTime ? {} : { departureTime: form.leaveAt }),
-    ...(form.arriveBy === '' || form.arriveBy === series.latestArrivalTime
-      ? {}
-      : { latestArrivalTime: form.arriveBy }),
+    ...(differs('seatsTotal', form.seats !== series.seatsTotal) ? { seatsTotal: form.seats } : {}),
+    ...(differs('notes', note !== (series.notes ?? ''))
+      ? { notes: note === '' ? null : note }
+      : {}),
+    ...(differs('departureTime', form.leaveAt !== series.departureTime)
+      ? { departureTime: form.leaveAt }
+      : {}),
+    ...(form.arriveBy !== '' &&
+    differs('latestArrivalTime', form.arriveBy !== series.latestArrivalTime)
+      ? { latestArrivalTime: form.arriveBy }
+      : {}),
   };
 }
 
@@ -221,7 +234,10 @@ export function EditTripRoute() {
   const [form, setForm] = useState<Form | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   // The series was written and then this day was refused: the snackbar has to say both.
-  const [seriesKept, setSeriesKept] = useState(false);
+  // 'unsure': this day's answer was lost, so it may have been saved too.
+  const [seriesKept, setSeriesKept] = useState<false | 'refused' | 'unsure'>(false);
+  // The series values sent with no answer back.
+  const [unsure, setUnsure] = useState<ReadonlySet<string>>(new Set());
   const [late, setLate] = useState<LateRisk | null>(null);
   // The save whose answer was lost (network, timeout): asked again unchanged, it is the same save, so the quote and
   // the key are reused (05 §7.3 "retries reuse it"; the server's edit_seq check would otherwise answer the driver's
@@ -310,7 +326,9 @@ export function EditTripRoute() {
   const weekdays = formatWeekdays(series?.weekdays ?? null);
   const weekly = series !== null && series.status !== 'ended' && weekdays !== null ? series : null;
   const seriesPatch =
-    scope === 'series' && weekly !== null ? seriesPatchOf(weekly, shown) : ({} as SeriesPatch);
+    scope === 'series' && weekly !== null
+      ? seriesPatchOf(weekly, shown, unsure)
+      : ({} as SeriesPatch);
   const changed = tripChanged || Object.keys(seriesPatch).length > 0;
   // What was quoted is what is sent: while a quote or an update is out, and while "Save anyway?" asks about the
   // quote just judged, the fields do not take a change.
@@ -353,13 +371,18 @@ export function EditTripRoute() {
           editSeq: result.editSeq,
         },
       });
+      setUnsure(new Set());
       return { wrote: true };
     }
-    if (STALE.has(result.error.code)) setSeriesAttempt((count) => count + 1);
+    const gone = LOST.has(result.error.code);
+    if (gone) setUnsure(new Set([...unsure, ...Object.keys(seriesPatch)]));
+    if (gone || STALE.has(result.error.code)) setSeriesAttempt((count) => count + 1);
     setNotice(
-      result.error.code === 'version_conflict'
-        ? { key: tk('trip.edit.scope.series.changed') }
-        : errorText(result.error, REF),
+      gone
+        ? { key: tk('trip.edit.scope.series.unsure') }
+        : result.error.code === 'version_conflict'
+          ? { key: tk('trip.edit.scope.series.changed') }
+          : errorText(result.error, REF),
     );
     return null;
   };
@@ -386,7 +409,7 @@ export function EditTripRoute() {
           return;
         }
         stale(result.error.code);
-        setSeriesKept(seriesWritten);
+        setSeriesKept(seriesWritten && (LOST.has(result.error.code) ? 'unsure' : 'refused'));
         // The weeks are saved: what is left is this day's, so a trip read again cannot quietly send its old values
         // back to every week.
         if (seriesWritten) setScope('occurrence');
@@ -577,7 +600,12 @@ export function EditTripRoute() {
             notice === null
               ? ''
               : seriesKept
-                ? t('trip.edit.scope.series.kept', { reason: t(notice.key, notice.params ?? {}) })
+                ? t(
+                    seriesKept === 'unsure'
+                      ? tk('trip.edit.scope.series.keptUnsure')
+                      : tk('trip.edit.scope.series.kept'),
+                    { reason: t(notice.key, notice.params ?? {}) },
+                  )
                 : t(notice.key, notice.params ?? {})
           }
           onDismiss={() => setNotice(null)}

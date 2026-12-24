@@ -1122,6 +1122,44 @@ describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
     expect(save()).toBeDisabled();
   });
 
+  const NET = { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 };
+
+  it('every week: a lost series answer says so, and putting the value back can still be saved', async () => {
+    let writes = 0;
+    mockRespond = (call) => {
+      if (call.name === 'get_trip') return Promise.resolve(ok(driverPage));
+      writes += 1;
+      return Promise.resolve(writes === 1 ? NET : updated);
+    };
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    expect(
+      await screen.findByText(/could not tell if the weekly change was saved/),
+    ).toBeOnTheScreen();
+    // The server may hold 4: going back to 3 must still be sendable.
+    await fireEvent.press(screen.getByRole('button', { name: 'One seat fewer' }));
+    await waitFor(() => expect(save()).toBeEnabled());
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(names()).toEqual(['get_trip', 'update_trip_series', 'update_trip_series']);
+    expect(mockCalls[2]?.args.p_patch).toEqual({ seats_total: 3 });
+  });
+
+  it('every week: a lost answer for this day does not say it was not saved', async () => {
+    mockRespond = (call) => {
+      if (call.name === 'get_trip') return Promise.resolve(ok(driverPage));
+      return Promise.resolve(call.name === 'update_trip' ? NET : updated);
+    };
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    expect(await screen.findByText(/could not tell if this day was saved/)).toBeOnTheScreen();
+    expect(screen.queryByText(/but not for this day/)).toBeNull();
+  });
+
   it('offers no choice on a one-off trip or an ended series', async () => {
     mockSeries = { ...series, status: 'ended' };
     await renderWithI18n(<EditTripRoute />);
