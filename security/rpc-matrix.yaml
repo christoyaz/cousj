@@ -1808,6 +1808,7 @@ rpcs:
     rules:
       unknown_booking_or_neither_member_or_across_a_block: not_found
       no_change_or_for_a_passenger_one_before_their_seat_or_a_seat_no_longer_live: 'null'
+      a_passenger_reads_every_change_since_the_one_they_kept_merged_per_field_the_driver_the_last_alone: proven by 79-merged-trip-changes
   # B30 (05 M11 Reads, S0-86, S0-87): Home's read. The cells follow list_my_trips (B36), whose rows it reads: the
   # caller's own rows only, an active member. Proven by 38-home.test.sql.
   get_home: # the caller's first name, next occurrence within 7 days and what waits for them (05 M11)

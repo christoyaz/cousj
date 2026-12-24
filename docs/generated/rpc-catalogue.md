@@ -43,7 +43,7 @@ Functions: 83.
 | `get_data_export` | members | `42501`: anon, svc | `42501` | another_members_export: `not_found`; account_deleting: `account_inactive` | — |
 | `get_deletion_blockers` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `get_home` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | another_members_trip_booking_request_or_invite: `left out`; a_booking_or_a_request_across_a_block: `left out`; a_cancelled_trip_or_seat_or_a_scheduled_trip_already_departed: `left out`; an_occurrence_more_than_7_days_ahead: `left out`; an_expired_request_or_invite: `not counted` | — |
-| `get_last_trip_change` | U-ACC, U-DRV | `42501`: anon, svc | `not_found` | unknown_booking_or_neither_member_or_across_a_block: `not_found`; no_change_or_for_a_passenger_one_before_their_seat_or_a_seat_no_longer_live: `null` | — |
+| `get_last_trip_change` | U-ACC, U-DRV | `42501`: anon, svc | `not_found` | unknown_booking_or_neither_member_or_across_a_block: `not_found`; no_change_or_for_a_passenger_one_before_their_seat_or_a_seat_no_longer_live: `null`; a_passenger_reads_every_change_since_the_one_they_kept_merged_per_field_the_driver_the_last_alone: `proven by 79-merged-trip-changes` | — |
 | `get_legal_document` | members | `42501`: anon, svc | `not_found` | kind_not_a_legal_document_kind: `invalid_input`; no_published_version: `not_found`; account_deleting: `account_inactive` | — |
 | `get_my_account_state` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive` | — |
 | `get_my_profile` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive` | — |
