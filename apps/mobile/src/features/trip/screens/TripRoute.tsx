@@ -10,24 +10,53 @@
 // a booked passenger only: nobody else is let into the topic (08 §6.8), so a requester joins none. With
 // `sheet=wrapUp` (a notice's tap) the wrap-up (M40, with the contest) opens over a finished trip, or over a trip
 // under way for the passenger marked absent on it.
+import { tokens } from '@cousj/design-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { ErrorState } from '../../../ui';
+import { AppIconButton, ErrorState, Skeleton } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { useTrip } from '../useTrip';
 import { useTripTopic } from '../useTripTopic';
+import { DayStatePage } from './DayStatePage';
 import { DriverTripPage } from './DriverTripPage';
 import { PassengerTrip } from './PassengerTrip';
 import { opensWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M26';
 
-export function TripRoute() {
+/** 05 §4.9 (S0-66): the round Back floats over the page's top corner; the route has no stack header (the root layout hides it). */
+function FloatingBack({ onBack }: { onBack: () => void }) {
   const theme = useAppTheme();
+  const { t } = useTranslation();
+  const { top } = useSafeAreaInsets();
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        top: top + theme.space['2'],
+        start: tokens.layout.gutter,
+        borderRadius: theme.radius.full,
+        backgroundColor: theme.colors.surface,
+      }}
+    >
+      <AppIconButton
+        icon="back"
+        color="onSurface"
+        outlined
+        accessibilityLabel={t('common.back.a11y')}
+        onPress={onBack}
+        testID="trip.back"
+      />
+    </View>
+  );
+}
+
+export function TripRoute() {
   const { t } = useTranslation();
   const router = useRouter();
   const {
@@ -42,13 +71,23 @@ export function TripRoute() {
   // Done on the wrap-up is kept for the trip it was pressed on, so a re-read does not open it again.
   const [closedFor, setClosedFor] = useState<string | null>(null);
 
+  // Back opens Home when there is no history (a link from a notice).
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+  // The first read is a placeholder (after 300 ms, 05 §4.1 S-LOAD) or a failure (S-ERR), each with a way out.
   if (query.status === 'loading') {
-    return <View style={{ flex: 1, backgroundColor: theme.colors.surface }} />;
+    return (
+      <DayStatePage onBack={goBack} testID="trip.loading">
+        <Skeleton screen={t('trip.loading.screen')} rows={2} testID="trip.loading" />
+      </DayStatePage>
+    );
   }
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      <DayStatePage onBack={goBack} testID="trip.error">
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={refetch}
@@ -56,22 +95,26 @@ export function TripRoute() {
           retrying={query.retrying}
           testID="trip.error"
         />
-      </View>
+      </DayStatePage>
     );
   }
   const page = query.status === 'ready' && query.trip.relation !== 'driver' ? query.trip : null;
-  const view =
-    query.status === 'ready' && query.trip.relation === 'driver' ? (
-      <DriverTripPage trip={query.trip} now={new Date()} onChanged={refetch} />
-    ) : (
-      <PassengerTrip
-        tripId={tripId}
-        page={page}
-        onChanged={refetch}
-        showDriver={show === 'driver'}
-        openChanges={sheet === 'changes'}
-      />
-    );
+  const view = (
+    <View style={{ flex: 1 }}>
+      {query.status === 'ready' && query.trip.relation === 'driver' ? (
+        <DriverTripPage trip={query.trip} now={new Date()} onChanged={refetch} />
+      ) : (
+        <PassengerTrip
+          tripId={tripId}
+          page={page}
+          onChanged={refetch}
+          showDriver={show === 'driver'}
+          openChanges={sheet === 'changes'}
+        />
+      )}
+      <FloatingBack onBack={goBack} />
+    </View>
+  );
   // A notice about the arrival, a no-show or a contest asks for M40 here (05 §3.2): the driver and a booked
   // passenger only, once the trip is over; a passenger marked absent also while it is under way, to contest (M41).
   const trip = query.status === 'ready' && query.trip.relation !== 'requester' ? query.trip : null;

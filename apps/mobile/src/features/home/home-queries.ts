@@ -24,7 +24,7 @@ export function useHome(): HomeQuery {
       let live = true;
       let controller: AbortController | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const read = (foreground: boolean) => {
+      const read = () => {
         // A read still running is dropped for the newer one.
         controller?.abort();
         clearTimeout(timer);
@@ -41,17 +41,19 @@ export function useHome(): HomeQuery {
           )
           .then((next) => {
             if (!live || controller !== own) return;
-            // A re-read on return to the foreground that fails leaves what Home already shows: the member may be
-            // offline at the kerb, and the next focus or return reads again. A failed read on focus keeps nothing.
-            if (foreground && next.status === 'error') return;
-            setQuery(next);
+            // A re-read that fails, on focus or on return to the foreground, leaves what Home already shows: the
+            // member may be offline at the kerb, and the next focus or return reads again (05 M11 S0-88, §4.1
+            // S-ERR "with data loaded earlier, the data stays"). The first read that fails is the error page.
+            setQuery((shown) =>
+              next.status === 'error' && shown.status === 'ready' ? shown : next,
+            );
           });
       };
-      read(false);
+      read();
       // Back from the background with Home still on top: the driver may have tapped Start trip meanwhile, and focus
       // does not fire again (the ride status line, S0-86).
       const subscription = AppState.addEventListener('change', (state) => {
-        if (state === 'active') read(true);
+        if (state === 'active') read();
       });
       return () => {
         live = false;

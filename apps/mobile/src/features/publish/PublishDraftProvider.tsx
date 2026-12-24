@@ -32,6 +32,8 @@ import { beirutInstant } from './when';
 export interface PublishedDraft {
   /** The first trip; null for a weekly publish with no trip yet. */
   tripId: string | null;
+  /** When that trip leaves: the server skips holidays, so it can be after the chosen day. */
+  firstDepartureAt: string | null;
   form: PublishForm;
 }
 
