@@ -15,6 +15,7 @@ import {
   deployedSqlFiles,
   localAuthFindings,
   parseToml,
+  shadowConfigFindings,
   staticFindings,
 } from './config-check.ts';
 
@@ -481,6 +482,43 @@ describe('compose auth: nothing the check has not judged', () => {
     (key) => {
       const override = OVERRIDE_AUTH.replace(/^( +)environment:/m, `$1${key}: [x]\n$1environment:`);
       expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, override))).not.toEqual([]);
+    },
+  );
+});
+
+describe('config.toml: what else the CLI would read', () => {
+  it('keeps a header after a string that holds =[', () => {
+    const from = '[auth.email]';
+    const added =
+      "[auth.email.template.invite]\nsubject = 'Code=[x] now'\n[auth.external.github]\nenabled = true\n\n";
+    expect(localAuthFindings(LOCAL_TOML.replace(from, `${added}${from}`))).toEqual([
+      'supabase/config.toml: provider github is enabled (local and CI sign in with keycloak only)',
+    ]);
+  });
+
+  it('refuses a site_url that is not this machine', () => {
+    const toml = LOCAL_TOML.replace(/^site_url = .*$/m, '');
+    const withSite = (url: string): string[] =>
+      localAuthFindings(toml.replace('[auth]\n', `[auth]\nsite_url = "${url}"\n`));
+    expect(withSite('http://127.0.0.1:3000')).toEqual([]);
+    expect(withSite('https://other.example.test')).not.toEqual([]);
+    expect(withSite('http://127.0.0.1.other.example.test')).not.toEqual([]);
+  });
+
+  it.each(['config.json', 'config.jsonc'])(
+    'refuses supabase/%s, which the CLI reads first',
+    (name) => {
+      const root = mkdtempSync(join(tmpdir(), 'cousj-config-'));
+      try {
+        mkdirSync(join(root, 'supabase'));
+        expect(shadowConfigFindings(root)).toEqual([]);
+        writeFileSync(join(root, 'supabase', name), '{}');
+        expect(shadowConfigFindings(root)).toEqual([
+          `supabase/${name}: the CLI reads it instead of config.toml, which is the file this check judges`,
+        ]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
     },
   );
 });

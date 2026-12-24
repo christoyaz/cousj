@@ -14,6 +14,7 @@ import {
   deployedAuthFindings,
   deployedSqlFiles,
   localAuthFindings,
+  shadowConfigFindings,
   staticFindings,
 } from '../tools/security/config-check.ts';
 
@@ -21,6 +22,7 @@ function main(argv: string[]): number {
   const files = deployedSqlFiles();
   const findings = [
     ...staticFindings(files),
+    ...shadowConfigFindings(),
     ...localAuthFindings(read('supabase/config.toml')),
     ...deployedAuthFindings(composeAuthEnv(read(UPSTREAM), read(OVERRIDE))),
   ];
