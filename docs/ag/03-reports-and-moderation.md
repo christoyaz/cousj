@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 03); 06 §9.3; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/reports/`, `pages/sanctions/`, `packages/i18n/en.json` (`console.reports.*`, `console.sanctions.*`), migrations `b40_*` and `b46_admin_overview`.
 
-**Draft status.** The queue, the report page and the sanctions are built. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots use stand-in demo data.
+**Draft status.** The queue, the report page and the sanctions are built. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots come from a local stack with the demo data.
 
 **If someone is in danger, the console is not the tool.** A new report puts a notice in the app inbox of each moderator and administrator who is no party to it (only administrators for a report about a staff member), with at most one push every ten minutes. Nobody watches around the clock. Use the emergency services and USJ's own procedure. That escalation path is not written yet (open question OQ-EB-21).
 
@@ -14,11 +14,11 @@ The **Overview** page lists under **Needs you** the reports that are overdue (no
 
 ![Console Overview with the Needs you list and the Campuses this week table](img/03-overview.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
 
-![Reports queue with its filters and two open reports](img/03-reports-queue.png)
+![Reports queue filtered to open reports that nobody has taken, with one report](img/03-reports-queue.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
 
 ## Handle a report
 
@@ -37,7 +37,7 @@ For a report with a conversation, **View full conversation** shows it (the newes
 
 ![A report in review with its evidence snapshot, history, audit trail and decision panels](img/03-report-detail.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server). The HTML-like message is a test string, shown as plain text._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
 
 ## Sanctions
 
@@ -55,7 +55,7 @@ You can also act without a report: open the member (chapter 05), or open **Sanct
 
 ![Dialog to confirm a warning, with a staff-only reason and an optional message to the member](img/03-warn-dialog.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
 
 ## When the server refuses you
 

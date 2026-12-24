@@ -401,6 +401,12 @@ export const createClient = ((
   return client;
 }) as typeof createSupabaseClient;
 export {
+  getMyHomePoint,
+  setMyHomePoint,
+  type HomePointClient,
+  type SetHomePointClient,
+} from './src/home-point.ts';
+export {
   getMyProfile,
   updateMyProfile,
   type MyProfileClient,
