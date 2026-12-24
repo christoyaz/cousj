@@ -11,6 +11,11 @@ usual deploy. Proved by `caddyfile.test.ts` and `envoy-request-id.test.ts`, and 
 vendored files and the wrapper (the unpatched control replaced the id, the patched one kept it) behind stock Caddy 2.11.9
 with copies of these rules, in front of a small upstream.
 
+The files reach the host with the release: deploy.sh unpacks the whole commit (`git archive`) into its own release folder and runs
+Docker Compose from there, so `infra/envoy` is present, readable, before anything starts, and no change of deploy.sh or its lib is
+needed (`host-scripts.test.ts` pins it with the real overlay and files). A rollback returns to the previous release's own
+folder and compose file, which has no wrapper, so the gateway goes back to the unpatched one.
+
 ## CHANGELOG
 
 ### Added
