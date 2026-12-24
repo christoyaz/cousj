@@ -1,7 +1,7 @@
 // M26 (05 §4.9, S0-66): the page has no stack header (the root layout hides it), so the route itself holds the 48 dp round
 // Back: over the driver's page, over a failed first read (a way out, §4.1 S-ERR) and over the first read still running.
 // The Supabase client is a fake that answers as postgrest-js does. Queried by role and name.
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { renderWithI18n } from '../../../test/render';
 import { TripRoute } from '../screens/TripRoute';
@@ -12,6 +12,9 @@ type Call = { name: string; args: unknown; signal: AbortSignal };
 const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
 const mockPush = jest.fn<undefined, [unknown]>();
+const mockBack = jest.fn<undefined, []>();
+const mockReplace = jest.fn<undefined, [unknown]>();
+let mockCanGoBack = true;
 let mockParams: Record<string, string> = {};
 const mockPassenger = jest.fn<null, [Record<string, unknown>]>(() => null);
 let mockKeys = 0;
@@ -66,7 +69,12 @@ jest.mock('../screens/PassengerTrip', () => ({
 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
+  useRouter: () => ({
+    push: mockPush,
+    back: mockBack,
+    replace: mockReplace,
+    canGoBack: () => mockCanGoBack,
+  }),
   useLocalSearchParams: () => mockParams,
   useFocusEffect: () => undefined,
 }));
@@ -110,6 +118,9 @@ beforeEach(() => {
   mockCalls.length = 0;
   mockRespond = () => Promise.resolve(ok(driverPage));
   mockPush.mockClear();
+  mockBack.mockClear();
+  mockReplace.mockClear();
+  mockCanGoBack = true;
   mockPassenger.mockClear();
   mockParams = { tripId: TRIP };
   mockKeys = 0;
@@ -139,5 +150,48 @@ describe('M26 has a Back control', () => {
     mockRespond = () => new Promise(() => undefined);
     await renderWithI18n(<TripRoute />);
     expect(back()).not.toBeNull();
+  });
+});
+
+// Back goes to the previous screen, or opens Home when there is none (a link from a notice), on every state.
+describe('M26 Back goes back, or home when there is nothing to go back to', () => {
+  const states: [string, () => Promise<void>][] = [
+    [
+      'driver',
+      async () => {
+        await renderWithI18n(<TripRoute />);
+        await screen.findByText(/^Leaves \d\d:\d\d/);
+      },
+    ],
+    [
+      'failed first read',
+      async () => {
+        mockRespond = () => Promise.resolve(noAnswer);
+        await renderWithI18n(<TripRoute />);
+        await screen.findByRole('button', { name: 'Try again' });
+      },
+    ],
+    [
+      'first read still running',
+      async () => {
+        mockRespond = () => new Promise(() => undefined);
+        await renderWithI18n(<TripRoute />);
+      },
+    ],
+  ];
+
+  it.each(states)('%s: with history it goes back once and opens nothing else', async (_n, open) => {
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it.each(states)('%s: with no history it opens Home', async (_n, open) => {
+    mockCanGoBack = false;
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockBack).not.toHaveBeenCalled();
   });
 });
