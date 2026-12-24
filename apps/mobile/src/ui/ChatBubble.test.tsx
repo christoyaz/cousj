@@ -157,4 +157,22 @@ describe('ChatBubble (07 §5.8)', () => {
     );
     expect(screen.getByRole('text', { name: THEIRS }).props.accessibilityActions).toBeUndefined();
   });
+
+  it('a bubble with nothing to report is not a control', async () => {
+    await renderWithI18n(
+      <ChatBubble text="On my way" author="You" time="07:31" mine state="sent" />,
+    );
+    const bubble = screen.getByRole('text', { name: 'You, 07:31: On my way, Sent' });
+    expect(bubble.props.focusable).not.toBe(true);
+    expect(bubble.props.onClick).toBeUndefined();
+  });
+
+  it('a short reportable message is still a full touch target, and takes no keyboard focus', async () => {
+    await renderWithI18n(
+      <ChatBubble text="ok" author="Karim Haddad" time="18:31" mine={false} onReport={jest.fn()} />,
+    );
+    const bubble = screen.getByRole('text', { name: 'Karim Haddad, 18:31: ok' });
+    expectTouchTarget(bubble);
+    expect(bubble.props.focusable).toBe(false);
+  });
 });

@@ -557,4 +557,30 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
       expect(bubble(id).props.accessibilityActions).toBeUndefined();
     }
   });
+
+  it('keeps the message a report is about while its sheet is open, and hides the chat behind it from a screen reader', async () => {
+    reads({
+      messages: [
+        ...MESSAGES,
+        {
+          id: 9,
+          kind: 'text',
+          body: 'Another line.',
+          quickReplyCode: null,
+          removed: false,
+          createdAt: '2026-12-16T07:50:00Z',
+          mine: false,
+          clientMsgId: null,
+        },
+      ],
+    });
+    await renderWithI18n(<ConversationRoute />);
+    const later = bubble(9);
+    await fireEvent(bubble(1), 'longPress');
+    await fireEvent.press(screen.getByRole('button', { name: 'Inappropriate messages' }));
+    expect(screen.queryByTestId('message-9')).toBeNull();
+    await fireEvent(later, 'accessibilityAction', { nativeEvent: { actionName: 'report' } });
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+    expect(mockReportHook.submit).toHaveBeenCalledWith(KARIM, expect.anything(), '1');
+  });
 });
