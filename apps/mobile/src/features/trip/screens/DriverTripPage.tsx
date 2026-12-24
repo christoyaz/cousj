@@ -16,6 +16,8 @@ import { useAppTheme } from '../../../theme/theme';
 import { useCancelTerms, useCancelTrip } from '../trip-writes';
 import { DriverCancelSheet } from './DriverCancelSheet';
 import { DriverTripSheet } from './DriverTripSheet';
+import { opensTripDay } from '../../home/trip-day-entry';
+import { useNow } from '../useNow';
 
 const REF = 'M31';
 /** The refusal that means the terms shown are no longer the server's (cancel_trip, B36 part 1). */
@@ -26,10 +28,12 @@ export interface DriverTripPageProps {
   now: Date;
   /** Reads the trip again (after a cancel). */
   onChanged: () => void;
+  /** A refusal that says the page is out of date: it is read again, and nothing was saved. */
+  onClosed: () => void;
   notice?: ReactNode;
 }
 
-export function DriverTripPage({ trip, now, onChanged, notice }: DriverTripPageProps) {
+export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: DriverTripPageProps) {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -37,6 +41,12 @@ export function DriverTripPage({ trip, now, onChanged, notice }: DriverTripPageP
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const [sheetHeight, setSheetHeight] = useState(0);
   const map = useMemo(() => driverTripMap(trip), [trip]);
+  // The page may stay open while T-60 passes: the clock ticks, and a newer render's `now` wins.
+  const clock = useNow();
+  const tripDayOpen = opensTripDay(
+    { side: 'driving', status: trip.status, tripStatus: trip.status, departsAt: trip.departureAt },
+    clock > now ? clock : now,
+  );
   const terms = useCancelTerms(trip.id, cancelling);
   const cancelTrip = useCancelTrip();
 
@@ -57,6 +67,8 @@ export function DriverTripPage({ trip, now, onChanged, notice }: DriverTripPageP
         }
         setRefusal(errorText(result.error, REF));
         if (result.error.code === TERMS_CHANGED) terms.refetch();
+        // The trip moved on under the page (05 §4.4 `invalid_state`: refetch).
+        if (result.error.code === 'invalid_state') onClosed();
       });
   };
 
@@ -68,6 +80,11 @@ export function DriverTripPage({ trip, now, onChanged, notice }: DriverTripPageP
           trip={trip}
           now={now}
           notice={notice}
+          onTripDay={
+            tripDayOpen
+              ? () => router.push({ pathname: '/trip/[tripId]/day', params: { tripId: trip.id } })
+              : undefined
+          }
           onRequests={() => router.push('/requests')}
           onFindPassengers={() =>
             router.push({ pathname: '/trip/[tripId]/passengers', params: { tripId: trip.id } })

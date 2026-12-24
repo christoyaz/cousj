@@ -18,6 +18,7 @@ import { appI18n } from '../lib/i18n';
 import { AppThemeProvider } from '../theme/AppThemeProvider';
 import { SheetHost } from '../ui';
 import { WaitingSends } from '../features/chat';
+import { RibbonFrame } from '../ui/RibbonFrame';
 
 export default function RootLayout() {
   const [build] = useState(() => readBuildEnv(Constants.expoConfig?.extra));
@@ -29,15 +30,17 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <I18nextProvider i18n={appI18n}>
         {build.ok ? (
-          <BootProvider>
-            <BootRedirect />
-            <WaitingSends />
-            <BootCover>
-              <SheetHost>
-                <Stack screenOptions={{ headerShown: false }} />
-              </SheetHost>
-            </BootCover>
-          </BootProvider>
+          <RibbonFrame appEnv={build.appEnv}>
+            <BootProvider>
+              <BootRedirect />
+              <WaitingSends />
+              <BootCover>
+                <SheetHost>
+                  <Stack screenOptions={{ headerShown: false }} />
+                </SheetHost>
+              </BootCover>
+            </BootProvider>
+          </RibbonFrame>
         ) : (
           <BuildProblemScreen />
         )}

@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 05); 06 §9.5; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/users/`, `packages/i18n/en.json` (`console.users.*`), migrations `b41_*`.
 
-**Draft status.** Member search and the member page are built. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots use stand-in demo data.
+**Draft status.** Member search and the member page are built. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots come from a local stack with the demo data.
 
 ## Find a member
 
@@ -10,7 +10,7 @@
 
 ![Members page with a search by name and one result](img/05-members-search.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
 
 ## The member page
 
@@ -31,6 +31,6 @@ You never see the member's places, trip list, chats or community role. Roles are
 
 ![Page of a fictitious member, as a moderator sees it, with the Decide panel](img/05-member-page.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
 
 **Not built yet:** editing a member, deleting an account, or making a data export on a member's behalf.
