@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(59);
+select plan(66);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.pricing(p_on boolean) returns void
@@ -150,8 +150,18 @@ select pg_temp.version(jsonb_build_object('frozen', (select f.id from public.fue
   where f.grade = 'ron95' and f.price_lbp_per_20l = 2700000)));
 select is((select amount_minor from pg_temp.price()), 160::bigint, 'a frozen price that is approved is used');
 select is(pg_temp.table_of('2026-09-29', 2900000), 'approved', 'a table comes during the freeze');
+select is((select f.status::text from public.fuel_prices as f where f.id = (select s.frozen_fuel_price_id
+  from public.pricing_settings as s order by s.version desc limit 1)), 'superseded', 'which supersedes the frozen row');
+select is((select amount_minor from pg_temp.price()), 160::bigint, 'the freeze keeps its value (04 §7.4, 08 PR-3)');
+-- A freeze on a row that was never approved gives no price, neither that row's nor the latest one's.
+select pg_temp.version(jsonb_build_object('frozen', (select min(f.id) from public.fuel_prices as f
+  where f.grade = 'ron95' and f.status = 'rejected' and f.price_lbp_per_20l = 9000000)));
 select is((select amount_minor || ' ' || (breakdown ->> 'unavailable') from pg_temp.price()), '0 no_fuel_price',
-  'it replaces the frozen row: neither the superseded price nor the new one is used');
+  'a frozen row that was refused never prices');
+select pg_temp.version(jsonb_build_object('frozen', (select min(f.id) from public.fuel_prices as f
+  where f.grade = 'ron95' and f.status = 'pending' and f.price_lbp_per_20l = 9000000)));
+select is((select amount_minor || ' ' || (breakdown ->> 'unavailable') from pg_temp.price()), '0 no_fuel_price',
+  'nor does a frozen row that still waits');
 select pg_temp.version('{}');
 select is((select amount_minor from pg_temp.price()), 170::bigint, 'a version without a freeze reads the new table');
 
@@ -179,9 +189,15 @@ select is((select amount_minor || ' ' || (breakdown ->> 'unavailable') from pg_t
   'and so it is without a distance');
 select throws_ok(format('select * from pg_temp.price(%s)', x.args), 'PT400', 'invalid_input', x.what)
 from (values ('p_n => 0', 'no paid seat'), ('p_n => null', 'an unknown number of seats'),
-  ('p_kwh => 22.5', 'a car with both figures'), ('p_l => null', 'or with none'), ('p_l => 0', 'a car that uses nothing'),
+  ('p_kwh => 22.5', 'a car with both figures'), ('p_l => 0', 'a car that uses nothing'),
   ($$p_l => 'NaN'$$, 'a figure that is no number'), ($$p_mode => 'lowered'$$, 'a lowered price without its cap'),
-  ('p_cap => 100', 'a cap on an automatic price')) as x (args, what);
+  ('p_cap => 100', 'a cap on an automatic price'), ('p_m => -1', 'a negative distance'),
+  ($$p_mode => 'lowered', p_cap => -1$$, 'a negative cap')) as x (args, what);
+-- A free trip needs no car, and a car without any figure only makes the seat free.
+select is((select amount_minor || ' ' || (breakdown ->> 'driver_mode') || ' ' || (breakdown ? 'unavailable')
+  from pg_temp.price(p_l => null, p_mode => 'free')), '0 free false', 'a free trip asks nothing of the car');
+select is((select amount_minor || ' ' || (breakdown ->> 'unavailable') from pg_temp.price(p_l => null)),
+  '0 no_vehicle', 'no consumption figure at all: the seat is free and says why');
 
 -- 11. Rush hour (04 §7.1). Kaslik exit is in the region; Mon 5 Jul 2027 is a summer-time Monday and no holiday.
 create function pg_temp.peak(p_time text, p_minutes integer default 25, p_lng double precision default 35.62)
@@ -202,6 +218,7 @@ insert into public.holidays (local_date, campus_id, name, kind)
 values ('2027-07-05', null, 'A test holiday', 'public');
 select ok(not pg_temp.peak('2027-07-05 07:30'), 'nor has a holiday');
 select ok(pg_temp.peak('2027-07-05 23:59', 400), 'a drive over midnight meets the next day''s window');
+select throws_ok($$select pg_temp.peak('2027-07-06 07:30', -1)$$, 'PT400', 'invalid_input', 'a negative duration');
 
 select * from finish();
 rollback;
