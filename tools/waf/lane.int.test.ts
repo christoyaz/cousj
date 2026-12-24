@@ -345,17 +345,9 @@ describe('what the log of a matched request holds (PT-LOG-01)', () => {
   it('copies nothing from a line it cannot read', () => {
     const out = execFileSync(
       'docker',
-      [
-        'compose',
-        '-f',
-        'infra/waf/docker-compose.waf.yml',
-        '--profile',
-        'waf',
-        'exec',
-        '-T',
-        'waf',
-      ].concat(['awk', '-f', '/etc/coraza/redact.awk']),
+      [...COMPOSE, 'exec', '-T', 'waf', 'awk', '-f', '/etc/coraza/redact.awk'],
       {
+        cwd: ROOT,
         input: '"data":"Matched Data: x: Zelda Fictitious zelda@example.test 33.891234"}]}\n',
         encoding: 'utf8',
       },

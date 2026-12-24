@@ -33,5 +33,5 @@ The lane and the API suites ran on a cloud VM, not on staging. Only the integrat
 read `SUPABASE_API_URL` went through the WAF. The audit row's client address (PT-WAF-03, the part GoTrue writes),
 PT-WAF-05 (idle and live-location WebSocket cases) and the app and console screens through the WAF are still to be
 shown. A request's path is kept in the API's shape (`/rest/v1/<name>`), so a name a caller invents there is
-logged. Caddy's own lines have query strings and IPv4 addresses removed, not IPv6. USJ's own WAF has not seen
+logged. Caddy's own lines have query strings and IPv4 addresses removed, not IPv6. A line that is neither a whole audit entry nor one of Caddy's JSON lines, a start-up error included, is logged only as unreadable. USJ's own WAF has not seen
 CoUSJ.

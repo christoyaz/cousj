@@ -12,5 +12,6 @@ RUN mkdir -p /etc/coraza/crs && tar -xzf /tmp/crs.tgz -C /etc/coraza/crs --strip
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY coraza.conf cousj-exclusions.conf redact.awk /etc/coraza/
-# Every line passes through redact.awk before Docker keeps it. Caddy stays process 1.
-CMD ["/bin/sh", "-c", "rm -f /tmp/log && mkfifo /tmp/log && { awk -f /etc/coraza/redact.awk < /tmp/log & exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile > /tmp/log 2>&1; }"]
+# Every line passes through redact.awk before Docker keeps it, the audit entries through their own pipe.
+# Caddy stays process 1.
+CMD ["/bin/sh", "-c", "rm -f /tmp/log /tmp/audit && mkfifo /tmp/log /tmp/audit && { awk -f /etc/coraza/redact.awk < /tmp/audit & awk -f /etc/coraza/redact.awk < /tmp/log & exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile > /tmp/log 2>&1; }"]
