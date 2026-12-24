@@ -7,6 +7,7 @@
 // It is the three-height sheet of §4.9 (S0-66): the peek holds the title, the state strip and the trip card with its
 // driver row; the stop list is the half and full content; the action is pinned in the bar under it at every height.
 // The page draws the map behind it and hears the height the sheet rests at.
+import type { ReactNode } from 'react';
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
@@ -69,6 +70,8 @@ export interface TripDetailSheetProps {
   stops?: ProspectStops;
   /** The height the sheet rests at, in dp, each time it changes: the page gives it to the map (§4.9). */
   onSheetHeight?: (height: number) => void;
+  /** The route's word about the page itself (05 §4.1 S-ERR), in the sheet's head. */
+  notice?: ReactNode;
 }
 
 export function TripDetailSheet({
@@ -78,6 +81,7 @@ export function TripDetailSheet({
   onDriverPress,
   stops,
   onSheetHeight,
+  notice,
 }: TripDetailSheetProps) {
   const theme = useAppTheme();
   const { bottom } = useSafeAreaInsets();
@@ -135,6 +139,7 @@ export function TripDetailSheet({
         >
           {titleOf(tripDay(t, trip.departureAt, now))}
         </AppText>
+        {notice}
         {viewer.role === 'requested' ? (
           <StatusStrip kind="info" icon="time" text={t('trip.state.requestPending')} />
         ) : null}

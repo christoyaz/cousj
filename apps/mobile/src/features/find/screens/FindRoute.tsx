@@ -20,6 +20,7 @@ import { canSearch, findFormReducer, initialFindForm, type FindFormAction } from
 import { useRecentCampuses, useRecentPickup } from '../search-queries';
 import { rememberDirection, rememberedDirection, startSearch } from '../session';
 import { WhereToScreen } from './WhereToScreen';
+import { OfflineNotice } from '../../connection';
 
 /** The code errors.unknown shows: the page's ID. */
 const REF = 'M22';
@@ -165,6 +166,7 @@ export function FindRoute() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <FindTopBar onBack={onBack} />
+      <OfflineNotice loaded={campuses.status === 'ready'} />
       <View style={{ flex: 1 }}>{body}</View>
     </View>
   );

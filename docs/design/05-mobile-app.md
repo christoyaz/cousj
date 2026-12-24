@@ -949,6 +949,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Editable** departure time, latest arrival (to the campus), seats (not below booked), point (→ M17). **Not editable** direction, campus, date (cancel and republish instead).
 - **Shows** before saving: "3 passengers will be notified and can cancel for free." and, if new ETAs break the promise, the same warning as M29.
 - **Accept** every saved edit creates one notification per accepted passenger (pgTAP) and flips their cancel terms to free (M31).
+- **As built Tue 22 Dec 2026 (B36, DS-09)** the departure and, to a campus, the promise are `TimeField`s (Beirut times on the trip's day); the point is not offered (no M17 link). A changed time is quoted first (`trip-quote` `edit`, the departure as it is when only the promise moved), and the quote's campus arrival is judged against the promise as it will stand after the save: after it, `ConfirmSheet` "Save anyway?" (`trip.edit.late.*`) precedes `update_trip(…, p_route_quote_id, p_ack_late_risk true)`. A refused quote or update shows its sentence and the page stays; the next Save asks for a new quote.
 
 #### M31 · Cancel · Core (+X6)
 - **Amended (S0-111, Thu 15 Oct 2026)** on a weekly trip or seat the sheet asks the scope: driver "Only Mon 12 Oct" / "Every Monday from now on"; passenger "Only Mon 12 Oct" / "Stop my weekly seat"; see S0-111 in the header.

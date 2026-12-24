@@ -3,6 +3,7 @@
 // and the inbox hear a new notification (B25).
 import { AppTabs } from '../../ui';
 import { useBoot } from '../boot';
+import { useHowItWorksIntro } from '../home';
 import { useNotificationTopic, usePushOpen, usePushRegistration } from '../notifications';
 import { useTabCounts } from './useTabCounts';
 
@@ -12,5 +13,6 @@ export function TabsLayout() {
   usePushRegistration({ active });
   usePushOpen({ active });
   useNotificationTopic({ active });
-  return <AppTabs counts={useTabCounts({ active })} />;
+  const { visible } = useHowItWorksIntro();
+  return <AppTabs counts={useTabCounts({ active })} behindSheet={visible} />;
 }

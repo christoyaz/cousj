@@ -3,7 +3,7 @@
 // role: a prospect has "Request a seat", a requester the strip "Request pending" (no time) and "Withdraw
 // request". Fictitious personas; every instant is given in UTC and read in Beirut time.
 import { tokens } from '@cousj/design-tokens';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
@@ -315,5 +315,13 @@ describe('TripDetailSheet, the three heights (05 §4.9, S0-66; M26)', () => {
     await renderWithI18n(sheet({ onSheetHeight }));
     expect(onSheetHeight).toHaveBeenCalledWith(expect.any(Number));
     expect(onSheetHeight.mock.lastCall?.[0]).toBeGreaterThan(0);
+  });
+});
+
+const NOTICE = 'the notice';
+describe("TripDetailSheet, the route's notice (05 §4.1 S-ERR: in the sheet's head)", () => {
+  it('draws it', async () => {
+    await renderWithI18n(sheet({ notice: <Text>{NOTICE}</Text> }));
+    expect(screen.getByText(NOTICE)).toBeOnTheScreen();
   });
 });
