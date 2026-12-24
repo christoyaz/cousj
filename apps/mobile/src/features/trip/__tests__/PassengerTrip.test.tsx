@@ -5,7 +5,7 @@
 // its route to read get_trip again (onChanged). The driver row opens M35 in a sheet. A trip neither read knows is
 // "no longer available". The writes are faked; the find session is the real one.
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import type { PassengerTrip as BookedTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
@@ -954,7 +954,9 @@ describe('PassengerTrip (M26): the car line follows the seat (B57; X1-2)', () =>
     let show: (next: BookedTrip | RequesterTrip) => void = () => undefined;
     function Harness() {
       const [shown, set] = useState<BookedTrip | RequesterTrip>(page);
-      show = set;
+      useEffect(() => {
+        show = set;
+      }, []);
       return <PassengerTrip tripId={TRIP} page={shown} onChanged={jest.fn()} now={NOW} />;
     }
     mockCarRead.mockClear();
