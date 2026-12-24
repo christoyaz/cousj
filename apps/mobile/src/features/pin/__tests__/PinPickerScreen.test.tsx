@@ -103,7 +103,7 @@ describe('the pin and the tip', () => {
     const file = readFileSync(join(__dirname, '../../../../assets/map/markers/mk-pickup.png'));
     const [width, height] = [file.readUInt32BE(16), file.readUInt32BE(20)];
     expect([width, height]).toEqual([42, 52]);
-    expect(pin.props.source).toBeDefined();
+    expect(pin.props.source).toEqual({ testUri: expect.stringMatching(/mk-pickup\.png$/) });
     // Centred on the screen, then lifted so that the tip, PIN_TIP_OFFSET above the file's bottom, is on it.
     expect(StyleSheet.flatten(pin.props.style as ImageStyle)).toEqual({
       width,
