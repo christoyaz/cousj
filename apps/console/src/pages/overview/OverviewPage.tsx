@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
-import { unwrap } from '../../api/read-failure';
+import { isRefusal, unwrap } from '../../api/read-failure';
 import { CampusFilter } from '../../components/CampusFilter';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
@@ -64,7 +64,8 @@ export function OverviewPage() {
   const read = (campus: string | null, enabled: boolean) => ({
     queryKey: ['overview', campus],
     enabled,
-    refetchInterval: POLL_MS,
+    refetchInterval: (query: { state: { error: Error | null } }) =>
+      isRefusal(query.state.error) ? false : POLL_MS,
     refetchIntervalInBackground: false,
     queryFn: async ({ signal }: { signal: AbortSignal }) =>
       unwrap(await adminOverview(client, campus, signal)),
@@ -82,15 +83,25 @@ export function OverviewPage() {
     sort: index,
   }));
 
+  // A failed re-read is said. What was read before stays under it, unless the caller was refused.
+  const failed = query.isError ? (
+    <ErrorMessage
+      code={
+        'code' in query.error && typeof query.error.code === 'string' ? query.error.code : 'unknown'
+      }
+      reference={reference}
+    />
+  ) : null;
   let body;
-  if (overview === undefined && query.isError) {
-    const code =
-      'code' in query.error && typeof query.error.code === 'string' ? query.error.code : 'unknown';
-    body = <ErrorMessage code={code} reference={reference} />;
-  } else if (overview === undefined) {
-    body = <p role="status">{t('console.overview.loading')}</p>;
+  if (overview !== undefined && !isRefusal(query.error)) {
+    body = (
+      <>
+        {failed}
+        <Counts overview={overview} now={new Date(query.dataUpdatedAt)} />
+      </>
+    );
   } else {
-    body = <Counts overview={overview} now={new Date(query.dataUpdatedAt)} />;
+    body = failed ?? <p role="status">{t('console.overview.loading')}</p>;
   }
 
   return (

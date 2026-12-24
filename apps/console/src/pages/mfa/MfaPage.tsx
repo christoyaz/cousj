@@ -32,6 +32,7 @@ export function MfaPage() {
   // and that moment is not a sign-out, so the page must neither redirect nor lose its failure message.
   const [accepted, setAccepted] = useState(false);
   const started = useRef(false);
+  const codeBox = useRef<HTMLInputElement>(null);
   const signedIn = staff !== null;
 
   useEffect(() => {
@@ -55,6 +56,8 @@ export function MfaPage() {
       setProblem(verified);
       setCode('');
       setBusy(false);
+      // The button that had the focus is off now: back to the box, for the next code (06 §8.3).
+      codeBox.current?.focus();
       return;
     }
     // The code is accepted: the key and the QR code leave the page, and the factor is now one to answer.
@@ -131,6 +134,7 @@ export function MfaPage() {
           {t('console.mfa.code')}
         </label>
         <Input
+          ref={codeBox}
           id="mfa-code"
           value={code}
           inputMode="numeric"

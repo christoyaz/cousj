@@ -40,6 +40,8 @@ export interface DataTableProps<Row> {
   emptyText: string;
   /** False for a list whose every read is audited: no focus, reconnect, retry or page revisit reads again. */
   autoRefetch?: boolean;
+  /** A queue reads itself again this often while the tab is visible (06 §8.4). Never for an audited list. */
+  refetchInterval?: number;
 }
 
 const SKELETON_ROWS = 5;
@@ -52,6 +54,7 @@ export function DataTable<Row>({
   fetchPage,
   emptyText,
   autoRefetch = true,
+  refetchInterval,
 }: DataTableProps<Row>) {
   const { t } = useTranslation();
   const sizeId = useId();
@@ -65,6 +68,7 @@ export function DataTable<Row>({
   const query = useQuery({
     queryKey: [...queryKey, limit, cursor],
     queryFn: ({ signal }) => fetchPage({ cursor, limit, signal }),
+    ...(refetchInterval === undefined ? {} : { refetchInterval }),
     // A page already read is never stale then, so Previous draws it from the cache; a new mount reads it anew.
     ...(autoRefetch
       ? {}
@@ -130,7 +134,11 @@ export function DataTable<Row>({
       </div>
       {/* Always mounted, so a screen reader hears the change of text (review round 1). */}
       <p role="status" className="sr-only">
-        {query.isPending ? t('console.table.loading') : ''}
+        {query.isPending
+          ? t('console.table.loading')
+          : query.isSuccess && query.data.rows.length === 0
+            ? t('console.table.empty')
+            : ''}
       </p>
       {query.isError ? (
         <div role="alert" className="flex items-center gap-3 text-destructive">

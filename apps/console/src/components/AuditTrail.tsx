@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../api/client-context';
-import { ReadFailure, unwrap } from '../api/read-failure';
+import { isRefusal, ReadFailure, unwrap } from '../api/read-failure';
 import { DateTime } from './DateTime';
 import { ErrorMessage } from './ErrorMessage';
 import { UserChip } from './UserChip';
@@ -31,12 +31,16 @@ export function AuditTrail({ entity, id, now }: AuditTrailProps) {
     queryFn: async ({ signal }) => unwrap(await adminEntityAudit(client, entity, id, signal)),
   });
 
+  // A failed re-read is said; the entries read before stay under it, unless the caller was refused.
+  const failed = query.isError ? (
+    <ErrorMessage
+      code={query.error instanceof ReadFailure ? query.error.code : 'unknown'}
+      reference={reference}
+    />
+  ) : null;
   let body;
-  if (query.data === undefined && query.isError) {
-    const code = query.error instanceof ReadFailure ? query.error.code : 'unknown';
-    body = <ErrorMessage code={code} reference={reference} />;
-  } else if (query.data === undefined) {
-    body = <p role="status">{t('console.audit.loading')}</p>;
+  if (query.data === undefined || isRefusal(query.error)) {
+    body = failed ?? <p role="status">{t('console.audit.loading')}</p>;
   } else if (query.data.length === 0) {
     body = <p className="text-muted-foreground">{t(`console.audit.empty.${entity}`)}</p>;
   } else {
@@ -53,6 +57,7 @@ export function AuditTrail({ entity, id, now }: AuditTrailProps) {
       <h2 id={headingId} className="text-lg font-semibold">
         {t('console.audit.title')}
       </h2>
+      {query.data !== undefined && !isRefusal(query.error) ? failed : null}
       {body}
     </section>
   );

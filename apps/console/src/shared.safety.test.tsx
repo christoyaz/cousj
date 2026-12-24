@@ -12,7 +12,6 @@ import { AuthContext } from './auth/AuthProvider';
 import { fakeAuth } from './auth/test-auth';
 import { AuditTrail } from './components/AuditTrail';
 import { DataTable } from './components/DataTable';
-import { Shell } from './components/Shell';
 import { consoleI18n } from './i18n';
 import { AuditPage } from './pages/audit/AuditPage';
 import { ContestsPage } from './pages/contests/ContestsPage';
@@ -163,29 +162,15 @@ describe('a re-read that fails is said', () => {
       await queries.invalidateQueries({ queryKey: ['report', 'r1'] });
     });
     expect(calls.length).toBeGreaterThanOrEqual(2);
-    expect(screen.queryByRole('alert'), 'an alert says the read failed').not.toBeNull();
+    expect(await screen.findByRole('alert'), 'an alert says the read failed').toBeTruthy();
   });
 });
 
 describe('a refused overview', () => {
   it('is not asked again every minute', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { client, calls } = fakeClient(asStaff([], () => refused('forbidden', 403)));
-    renderPage(
-      client,
-      [
-        {
-          path: '/',
-          element: (
-            <AuthContext.Provider value={fakeAuth()}>
-              <Shell appEnv="local" />
-            </AuthContext.Provider>
-          ),
-          children: [{ index: true, element: <OverviewPage /> }],
-        },
-      ],
-      '/',
-    );
+    const { client, calls } = fakeClient(() => refused('forbidden', 403));
+    renderPage(client, [{ path: '/', element: <OverviewPage /> }], '/');
     await screen.findByRole('alert');
     const reads = () => calls.filter((c) => c.name === 'admin_overview').length;
     const before = reads();

@@ -11,6 +11,16 @@ export class ReadFailure extends Error {
   }
 }
 
+/** Answers that say the caller may not read this: nothing read before is shown, and nobody asks again by itself. */
+export const REFUSED: ReadonlySet<string> = new Set([
+  'forbidden',
+  'mfa_required',
+  'reauth_required',
+]);
+
+export const isRefusal = (error: unknown): boolean =>
+  error instanceof ReadFailure && REFUSED.has(error.code);
+
 /** The answer's value, or a ReadFailure with its error code. */
 export function unwrap<T>(result: RpcResult<T>): T {
   if (result.error !== null) throw new ReadFailure(result.error.code);

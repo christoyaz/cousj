@@ -731,6 +731,7 @@
   "console.staff.role.moderator": "Moderator",
   "console.staff.role.unknown": "Unknown role",
   "console.staff.title": "Staff and roles",
+  "console.table.empty": "The list is empty.",
   "console.table.error": "The list could not be loaded.",
   "console.table.loading": "Loading the list",
   "console.table.next": "Next page",

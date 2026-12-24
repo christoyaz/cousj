@@ -13,7 +13,7 @@ import {
   type StaffMember,
 } from '@cousj/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
@@ -44,6 +44,8 @@ export function StaffPage() {
   const [grants, setGrants] = useState(0);
   // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
   const inFlight = useRef(false);
+  // The button that opened the dialog may go with the change (a revoked role): focus what was done instead.
+  const doneLine = useRef<HTMLParagraphElement>(null);
   const query = useQuery({
     queryKey: ['staff'],
     queryFn: async ({ signal }) => unwrap(await adminListStaff(client, signal)),
@@ -111,6 +113,13 @@ export function StaffPage() {
   const refusal =
     save.error === null ? null : <ErrorMessage code={failure} reference={reference} />;
 
+  useEffect(() => {
+    if (done === null) return;
+    // After the dialog has let go of the focus.
+    const timer = setTimeout(() => doneLine.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [done]);
+
   let body;
   if (query.data === undefined && query.isError) {
     const code =
@@ -123,14 +132,32 @@ export function StaffPage() {
   } else {
     body = <StaffTable staff={query.data} onRevoke={open} />;
   }
+  // The list read before stays, but the page says it could not be read again: it may show a revoked role.
+  const stale =
+    query.data !== undefined && query.isError ? (
+      <ErrorMessage
+        code={
+          'code' in query.error && typeof query.error.code === 'string'
+            ? query.error.code
+            : 'unknown'
+        }
+        reference={reference}
+      />
+    ) : null;
   return (
     <div className="grid gap-6">
       <h1 className="text-2xl font-semibold">{t('console.staff.title')}</h1>
       {done === null ? null : (
-        <p role="status" className="rounded-md border border-border p-4">
+        <p
+          ref={doneLine}
+          tabIndex={-1}
+          role="status"
+          className="rounded-md border border-border p-4"
+        >
           {done}
         </p>
       )}
+      {stale}
       {body}
       <GrantRole key={grants} onGrant={open} />
       <ReasonDialog

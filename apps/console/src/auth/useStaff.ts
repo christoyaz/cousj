@@ -6,7 +6,7 @@
 import { adminWhoami } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useConsoleClient } from '../api/client-context';
-import { unwrap } from '../api/read-failure';
+import { isRefusal, unwrap } from '../api/read-failure';
 
 export interface Staff {
   id: string;
@@ -21,7 +21,9 @@ export function useStaff(): Staff | null | undefined {
     staleTime: 5 * 60_000,
     queryFn: async ({ signal }) => unwrap(await adminWhoami(client, signal)),
   });
-  if (query.isError) return null;
+  // A passing fault on a later read keeps the last good answer, so no control or typed draft is taken away; a
+  // refusal (no longer staff, a code or a fresh sign-in owed) drops it.
+  if (query.isError && (query.data === undefined || isRefusal(query.error))) return null;
   return query.data === undefined
     ? undefined
     : { id: query.data.userId, admin: query.data.roles.includes('admin') };
