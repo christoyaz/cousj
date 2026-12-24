@@ -157,8 +157,8 @@ export function ConversationRoute() {
     const name = `${other.firstName} ${other.lastName}`;
     const closeSheet = () => {
       report.reset();
+      // The subject is kept until the next report sets its own: the sheet must not change while it slides away.
       setSheet('closed');
-      setReported(undefined);
     };
     const sendReport = async (submission: ReportSubmission) => {
       const outcome = await report.submit(other.id, submission, reported);
