@@ -22,6 +22,11 @@ commits a seat on a trip the deletion did not lock, while the driver's cancel ho
 itself depends on which waiter wakes first, so the test asserts the property: no seat is ended on an unlocked trip, and nobody is a
 deadlock victim.
 
+Series and coverage: `svc.delete_account` deletes the member's weekly series before the profile (found by the ban-sessions review; red:
+a trip linked to a series made the cascade fail on `trips_series_id_fkey`), tested in 83. `87-deletion-coverage` pins every foreign key
+to a member and every member column without one, and fails when a table joins them unlisted: the extras (notification preferences,
+vehicles and photos, ratings) each add their own line and a case in 83.
+
 ## CHANGELOG
 
 ### Added

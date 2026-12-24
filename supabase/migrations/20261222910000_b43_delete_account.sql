@@ -298,6 +298,10 @@ begin
   on conflict (subject_hash) do nothing;
 
   perform private.audit(null, 'account.deleted', 'user', p_user_id::text, v_effects);
+  -- Their weekly series first (the effects ended them): deleted with the profile, the cascade would set the series of a trip that
+  -- still stands to null after the trip's own driver was set to null, and the trip's foreign key then finds no series. Deleted here, the
+  -- trips' link is cleared by its own SET NULL while the trip still has its driver; the series' skipped dates cascade.
+  delete from public.trip_series as ts where ts.driver_id = p_user_id;
   delete from public.profiles as p where p.id = p_user_id;
   -- The sign-in account goes in the same transaction (its sessions, refresh tokens and identities follow by the cascades of auth):
   -- no gap in which a token could still sign the member in and make a fresh, empty profile under the same id. No file of the member
