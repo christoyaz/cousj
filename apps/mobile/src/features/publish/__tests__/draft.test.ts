@@ -174,3 +174,18 @@ describe('validateDraftTimes: the minimum lead (trip.publish_min_lead, 03 DL-16)
     ).toEqual(['departure:horizon_exceeded', 'latestArrival:promise_impossible']);
   });
 });
+
+describe('validateDraftTimes: the publish horizon (trip.publish_horizon, 03 §4.2)', () => {
+  const now = at('2026-12-01T06:00:00Z'); // 08:00 in Beirut
+  const latest = at('2026-12-08T06:00:00Z'); // 7 × 24 h on, as the server counts it
+
+  it('refuses the last day’s times past 7 × 24 h: horizon_exceeded, horizon, with the latest time', () => {
+    expect(validateDraftTimes(from(plus(latest, 1)), now, RULES)).toEqual([
+      { field: 'departure', code: 'horizon_exceeded', rule: 'horizon', latest },
+    ]);
+  });
+
+  it('accepts a departure exactly 7 × 24 h on', () => {
+    expect(validateDraftTimes(from(latest), now, RULES)).toEqual([]);
+  });
+});
