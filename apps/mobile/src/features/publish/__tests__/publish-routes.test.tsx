@@ -108,7 +108,7 @@ jest.mock('../../../map', () => ({
 }));
 // M19's car row (B57) reads the driver's cars: off here, as with features.vehicles, so no call joins the count.
 jest.mock('../../vehicles', () => ({
-  ...jest.requireActual('../../vehicles'),
+  ...jest.requireActual<object>('../../vehicles'),
   useMyVehicles: () => ({ state: { status: 'off' }, retry: jest.fn() }),
 }));
 jest.mock('expo-crypto', () => ({

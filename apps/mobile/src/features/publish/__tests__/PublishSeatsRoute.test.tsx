@@ -6,12 +6,15 @@ import { PublishSeatsRoute } from '../screens/PublishSeatsRoute';
 const mockDispatch = jest.fn();
 let mockState: object = { status: 'off' };
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
+  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+}));
 jest.mock('../PublishDraftProvider', () => ({
   usePublishDraft: () => ({ form: { seats: 3 }, dispatch: mockDispatch }),
 }));
 jest.mock('../../vehicles', () => ({
-  ...jest.requireActual('../../vehicles'),
+  ...jest.requireActual<object>('../../vehicles'),
   useMyVehicles: () => ({ state: mockState, retry: jest.fn() }),
 }));
 

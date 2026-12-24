@@ -103,7 +103,10 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
     case 'seats':
       return { ...form, seats: action.seats };
     case 'car':
-      return form.vehicleId === action.vehicleId ? form : { ...form, vehicleId: action.vehicleId };
+      // None and "not asked yet" are the same draft: a new one would lose the publish that is being retried.
+      return (form.vehicleId ?? null) === action.vehicleId
+        ? form
+        : { ...form, vehicleId: action.vehicleId };
     case 'repeat':
       return { ...form, repeat: action.repeat };
     case 'replace':
