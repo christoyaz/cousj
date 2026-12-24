@@ -17,6 +17,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({
 }));
 
 const START = new Date('2026-10-12T04:30:00Z'); // 07:30 in Beirut
+const LEAVE = 'Leave at';
 
 describe('TimeField with its Android picker open', () => {
   afterEach(() => jest.restoreAllMocks());
@@ -28,11 +29,11 @@ describe('TimeField with its Android picker open', () => {
       const [start, setStart] = useState(START);
       tick = () => setStart(new Date(START.getTime() + 30_000));
       return (
-        <TimeField label="Leave at" value={null} pickerStart={start} onChange={() => undefined} />
+        <TimeField label={LEAVE} value={null} pickerStart={start} onChange={() => undefined} />
       );
     }
     await renderWithI18n(<Ticking />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Leave at' }));
+    await fireEvent.press(screen.getByRole('button', { name: LEAVE }));
     const before = mockGiven.at(-1);
     const renders = mockGiven.length;
     await act(() => tick());
