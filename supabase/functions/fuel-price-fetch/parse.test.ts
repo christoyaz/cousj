@@ -34,10 +34,20 @@ Deno.test('reads the same table in the harmless variants of its HTML', () => {
       heading: `<h1>Weekly Fuel Prices</h1>${HEADING}`,
     }),
     'another table before the heading': syntheticPage({
-      heading: `${table([['UNL 95', '1,000,000']])}${HEADING}`,
+      heading: `${table([['Gas', '1,000,000']])}${HEADING}`,
     }),
     'another table after it': syntheticPage({
-      table: `${table()}${table([['UNL 95', '1,000,000']])}`,
+      table: `${table()}${table([['Gas', '1,000,000']])}`,
+    }),
+    'hidden things that are closed before the heading, or come after the table': syntheticPage({
+      heading: `<div hidden><div>menu</div></div><div style="display: none">x</div><del>old</del>${HEADING}`,
+      table: `${table()}<div aria-hidden="true">popup</div><s>gone</s>`,
+    }),
+    'a hidden input and a hidden image, which wrap nothing': syntheticPage({
+      heading: `<input type="hidden" value="1"><img hidden src=x.png>${HEADING}`,
+    }),
+    'an unquoted link with no quote in it': syntheticPage({
+      heading: `<a href=/ipt/en?a=b>Home</a>${HEADING}`,
     }),
   };
   for (const [name, page] of Object.entries(variants)) {
@@ -108,4 +118,133 @@ Deno.test('a hostile page of 2 MB is read in one pass, whatever it repeats', () 
     parseFuelPage(page);
     assert.ok(performance.now() - started < 3000, piece);
   }
+});
+
+const OLD = table(ROWS.map((row) => [row[0] ?? '', '1,000,000']));
+const HIDDEN = [
+  'hidden',
+  'aria-hidden="true"',
+  'style="display:none"',
+  'style="color:red; DISPLAY : none !important"',
+  'style="visibility: hidden"',
+];
+const refused = (pages: Record<string, string>) => {
+  for (const [name, page] of Object.entries(pages)) assert.equal(parseFuelPage(page), null, name);
+};
+
+Deno.test(
+  'a table, row, heading or price the reader of the page would not see gives no table',
+  () => {
+    const pages: Record<string, string> = {
+      'a second heading that is hidden': syntheticPage({
+        heading: `<h5 hidden>Weekly Fuel Prices 25 / 09 / 2026</h5>`,
+      }),
+    };
+    for (const mark of HIDDEN) {
+      pages[`table ${mark}`] = syntheticPage().replace('<table', `<table ${mark}`);
+      pages[`row ${mark}`] = syntheticPage().replace('<tr', `<tr ${mark}`);
+      pages[`price ${mark}`] = withRow('UNL 95', 'UNL 95', `<span ${mark}>2,845,000</span>`);
+      pages[`heading ${mark}`] = syntheticPage().replace('<h5', `<h5 ${mark}`);
+      pages[`div around ${mark}`] = syntheticPage({
+        heading: `<div ${mark}><div></div>${HEADING}`,
+        table: `${table()}</div>`,
+      });
+      pages[`left open before ${mark}`] = syntheticPage({ heading: `<div ${mark}>${HEADING}` });
+    }
+    for (const name of ['del', 's', 'strike']) {
+      pages[`${name} price`] = withRow('UNL 95', 'UNL 95', `<${name}>2,845,000</${name}>`);
+      pages[`${name} around the table`] = syntheticPage({ table: `<${name}>${table()}</${name}>` });
+      pages[`${name} around the heading`] = syntheticPage({
+        heading: `<${name}>${HEADING}</${name}>`,
+      });
+    }
+    refused(pages);
+  },
+);
+
+Deno.test('a second table with fuel rows anywhere on the page gives no table', () => {
+  const caption = (text: string, of: string) => of.replace('>', `><caption>${text}</caption>`);
+  refused({
+    'two captioned tables': syntheticPage({
+      table: `${caption('Current', table())}${caption('Last week', OLD)}`,
+    }),
+    'one before the heading': syntheticPage({ heading: `${OLD}${HEADING}` }),
+    'a second, differently worded heading and table': syntheticPage({
+      table: `${table()}<h5>Previous prices 18 / 09 / 2026</h5>${OLD}`,
+    }),
+    'one that names one grade': syntheticPage({ table: `${table()}${table([['diesel', '1']])}` }),
+  });
+});
+
+Deno.test('two dated headings give no table, whatever stands between them', () => {
+  const other = table([['Gas', '1']]);
+  const second = (text: string) => syntheticPage({ table: `${table()}<h5>${text}</h5>${other}` });
+  refused({
+    'heading, table, heading, table': second('Weekly Fuel Prices 18 / 09 / 2026'),
+    'worded otherwise after the start': second('Weekly Fuel Prices (old) 18 / 09 / 2026'),
+    'its date in another form': second('Weekly Fuel Prices - September 18, 2026'),
+    'a heading never closed': syntheticPage({
+      heading: `<h5>Weekly Fuel Prices 18 / 09 / 2026<h5>x</h5>${HEADING}`,
+    }),
+  });
+});
+
+Deno.test('another date in the table gives no table', () => {
+  const caption = (text: string) =>
+    syntheticPage().replace(/<table[^>]*>/, `$&<caption>${text}</caption>`);
+  const pages: Record<string, string> = {};
+  for (const date of [
+    '18/09/2026',
+    '18 - 09 - 26',
+    '2026-09-18',
+    '18.09.2026',
+    '18 September',
+    'Sept. 18',
+    '1st of May',
+  ]) {
+    pages[date] = caption(`Prices of ${date}`);
+  }
+  refused(pages);
+});
+
+Deno.test('text in a raw element is not the page', () => {
+  const pages: Record<string, string> = {};
+  for (const name of [
+    'script',
+    'style',
+    'textarea',
+    'title',
+    'noscript',
+    'template',
+    'iframe',
+    'noembed',
+    'noframes',
+    'xmp',
+  ]) {
+    pages[`the table in ${name}`] = syntheticPage({ table: `<${name}>${table()}</${name}>` });
+  }
+  pages['a nested template'] = syntheticPage({
+    table: `<template><template></template>${table()}</template>`,
+  });
+  pages['plaintext'] = syntheticPage({ heading: `<plaintext>${HEADING}` });
+  refused(pages);
+});
+
+Deno.test('a table inside the fuel table gives no table, with or without fuel rows', () => {
+  refused({
+    'no fuel rows': syntheticPage({ table: table([...ROWS, ['Gas', table([['a', 'b']])]]) }),
+  });
+});
+
+// Each is written so that a reader who took it the other way would find the usual table.
+Deno.test('HTML a browser would read otherwise gives no table', () => {
+  const before = (text: string) => syntheticPage({ heading: `${text}${HEADING}` });
+  refused({
+    'an empty comment': before('<!--><p>seen</p><!-- -->'),
+    'an empty comment of three dashes': before('<!---><p>seen</p><!-- -->'),
+    'a comment closed with --!>': before('<!-- a --!><p>seen</p><!-- -->'),
+    'quotes in unquoted values': before('<a title=x"y>a</a><a title=z"w>b</a>'),
+    'apostrophes in unquoted values': before("<a href=/it's>a</a><a href=/he's>b</a>"),
+    'quotes in attribute names': before('<a x"y>a</a><a z"w>b</a>'),
+  });
 });

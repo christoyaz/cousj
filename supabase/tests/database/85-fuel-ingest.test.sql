@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(58);
+select plan(64);
 set local search_path = "$user", public, extensions;
 
 -- The clock of this file: Wed 6 Jan 2027, 12:00 in Beirut. The fixture's rows are of 2025.
@@ -36,6 +36,28 @@ language sql stable as $$
   where r.role = 'admin' and private.is_active_member(r.user_id)
 $$;
 select ok(pg_temp.admins() > 0, 'the fixture has an active admin to alert');
+
+-- Both calls take the one lock, so that two runs cannot both see the old price. Each is tried in a subtransaction
+-- that is rolled back, which frees the lock and undoes the call.
+create function pg_temp.locks(p_call text) returns boolean
+language plpgsql volatile as $$
+declare
+  v_held boolean;
+begin
+  execute p_call;
+  select exists (
+    select 1 from pg_catalog.pg_locks as l
+    where l.locktype = 'advisory' and l.pid = pg_catalog.pg_backend_pid() and l.objsubid = 1
+      and (l.classid::bigint << 32 | l.objid::bigint) = pg_catalog.hashtext('public.fuel_prices')::bigint)
+  into v_held;
+  raise exception 'undo';
+exception when raise_exception then
+  return v_held;
+end;
+$$;
+select ok(pg_temp.locks($q$select svc.ingest_fuel_price('2027-01-05', 2000000, 2010000, 1900000, repeat('b', 64))$q$),
+  'the ingest holds the lock on the price table');
+select ok(pg_temp.locks($q$select svc.fuel_fetch_failed('timeout')$q$), 'and so does a failure');
 
 -- A good table applies at once (S0-139), and the grade's price before it is superseded.
 select is(pg_temp.ingest('2027-01-05', 2000000, 2010000, 1900000), 'approved:true', 'a table that passes is approved');
@@ -71,6 +93,17 @@ select is(pg_temp.ingest('2027-01-05', 2000000, 2010000, 1900000, '2027-01-06 13
 select is((select count(*)::integer from public.fuel_prices as f where f.effective_on = '2027-01-05'), 3, 'no new row');
 select is(pg_temp.audits('pricing.fuel_auto_approved'), 3, 'no new audit row');
 
+-- "cited": a price stands on that copy of the page, so the caller must keep it.
+create function pg_temp.cited(p_day date, p95 bigint, p98 bigint, p_diesel bigint, p_hash text, p_now text)
+returns text language sql volatile as $$
+  select concat_ws(':', r ->> 'outcome', r ->> 'new', r ->> 'cited')
+  from svc.ingest_fuel_price(p_day, p95, p98, p_diesel, repeat(p_hash, 64), pg_temp.at(p_now)) as r
+$$;
+select is(pg_temp.cited('2027-01-05', 2000000, 2010000, 1900000, 'b', '2027-01-06 13:00'), 'unchanged:false:true',
+  'the rows cite the copy they were read from');
+select is(pg_temp.cited('2027-01-05', 2000000, 2010000, 1900000, 'c', '2027-01-06 13:00'), 'unchanged:false:false',
+  'and no other copy');
+
 -- The next table, at the edges of the soft checks.
 select is(pg_temp.ingest('2027-01-06', 2100000, 2110501, 2625000), 'approved:true', 'a table dated today applies');
 select is((select string_agg(f.grade || ' ' || array_to_string(f.notes[3:], '+'), ', ' order by f.grade)
@@ -93,11 +126,15 @@ select results_eq(
 select results_eq(
   $$select a.actor_kind::text, a.entity, a.entity_id, a.diff, a.reason from private.audit_log as a
     where a.action = 'fuel_price.reject'$$,
-  $$select 'system'::text, 'fuel_prices'::text, 'ipt:2027-01-08'::text, '{"check": "price_range",
-      "effective_on": "2027-01-08", "ron95": 143300, "ron98": 147300, "diesel": 1324000}'::jsonb,
+  $$select 'system'::text, 'fuel_prices'::text, 'ipt:2027-01-08'::text, jsonb_build_object('check', 'price_range',
+      'effective_on', '2027-01-08', 'ron95', 143300, 'ron98', 147300, 'diesel', 1324000, 'raw_sha256', repeat('b', 64)),
       'Hard check failed: price_range'::text$$, 'the audit row keeps the refused values');
 select is(pg_temp.ingest('2027-01-08', 143300, 147300, 1324000, '2027-01-08 10:00'), 'rejected:price_range:false',
   'an hour later the same bad table is refused again');
+select is(pg_temp.cited('2027-01-08', 143300, 147300, 1324000, 'b', '2027-01-08 10:00'), 'rejected:false:true',
+  'the audit row cites the copy of a refusal that left no price row');
+select is(pg_temp.cited('2027-01-08', 143300, 147300, 1324000, 'c', '2027-01-08 10:00'), 'rejected:false:false',
+  'the same refused values on other bytes are no news, and nothing cites those');
 select is(pg_temp.alerts(), pg_temp.admins(), 'without a second alert');
 select is(pg_temp.audits('fuel_price.reject'), 1, 'or a second audit row');
 select is((select string_agg(f.effective_on::text, ',') from public.fuel_prices as f where f.status = 'approved'),
