@@ -82,6 +82,9 @@ export function ExportScreen({
               : null,
   );
 
+  // A failed request is said when it appears (iOS here; Android's live region is on the line itself), as the snackbar was.
+  useAnnounce(requestError, { interrupt: true });
+
   let body: ReactElement;
   if (state.status === 'ready') {
     const { export: current, nextAllowedAt } = state.read;
@@ -155,6 +158,7 @@ export function ExportScreen({
           <AppText
             role="body"
             accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
             testID="privacy-export-failure"
             style={{ color: theme.colors.error }}
           >

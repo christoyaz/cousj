@@ -105,6 +105,19 @@ describe('ExportScreen (M60)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/one file per day/u);
   });
 
+  it('on Android the failure sits in an assertive live region; on iOS it is announced when it appears', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation(() => undefined);
+    const os = Platform.OS;
+    Platform.OS = 'ios';
+    await renderWithI18n(<ExportScreen {...props({ requestError: 'No connection.' })} />);
+    expect(announce).toHaveBeenCalledWith('No connection.', { queue: false });
+    expect(screen.getByRole('alert').props.accessibilityLiveRegion).toBe('assertive');
+    Platform.OS = os;
+    announce.mockRestore();
+  });
+
   it('shows no alert when the last request did not fail', async () => {
     await renderWithI18n(<ExportScreen {...props()} />);
     expect(screen.queryByRole('alert')).toBeNull();

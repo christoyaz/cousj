@@ -6,7 +6,7 @@ the functions neither (the Supabase CLI drops any function variable that starts 
 there). `[edge_runtime.secrets]` now maps `COUSJ_PUBLIC_API_URL` and `APP_ENV` (from `COUSJ_STACK_APP_ENV`), and `tools/dev/lan-env.ts`, which
 `pnpm dev:up` and the CI step run, sets them for the stack from the same LAN address as the sign-in host. Staging is unchanged and already
 right: its functions container takes `SUPABASE_PUBLIC_URL` from the host settings, and preflight refuses a value that is not
-`https://api.<domain>`. The page also keeps a failed request written on it (an alert line above the button, cleared by the next request), because the
+`https://api.<domain>`. The page also keeps a failed request written on it (an alert line, announced to screen readers, cleared by the next request, or by a later read that shows the export was made when the answer had been lost), because the
 snackbar that said it was gone in seconds and a member saw only "Request my data" again. The earlier branch `step/b43-export-file-left`
 (the false "file left behind" log line when Storage says no such file) is taken in.
 

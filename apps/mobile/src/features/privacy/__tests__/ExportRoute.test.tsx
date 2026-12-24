@@ -336,7 +336,7 @@ describe('ExportRoute (M60 wired)', () => {
     expect(await screen.findByRole('button', { name: 'Request my data' })).toBeEnabled();
   });
 
-  it('keeps a failed request written on the page after the notice is gone, until the member asks again', async () => {
+  it('keeps a failed request written on the page, as a line of its own, until the member asks again', async () => {
     mockReads = [readOf(null), readOf(null)];
     mockInvoke.mockResolvedValue({
       data: null,
@@ -348,7 +348,7 @@ describe('ExportRoute (M60 wired)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Something went wrong. Try again, or contact help with code M60.',
     );
-    // The snackbar of a refusal is gone after a few seconds; the line on the page is not.
+    // The line is the page's own, not a snackbar's: it stays while nothing else happens.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
@@ -357,6 +357,26 @@ describe('ExportRoute (M60 wired)', () => {
     mockInvoke.mockResolvedValue({ data: {}, error: null, response: new Response('{}') });
     await fireEvent.press(screen.getByRole('button', { name: 'Request my data' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('drops a lost-answer line once a later read shows the export was made, but not a refusal', async () => {
+    const down = { data: null, error: { message: 'network' }, status: 0 };
+    mockReads = [readOf(null), down, readOf('ready')];
+    mockInvoke.mockResolvedValue(ready());
+    let onChange: (state: AppStateStatus) => void = () => undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_type, handler) => {
+      onChange = handler;
+      return { remove: jest.fn() };
+    });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No connection/u);
+    // Back on the network, the app returns to the front: the export is there, and the old words go.
+    await act(() => {
+      onChange('active');
+    });
+    expect(await screen.findByText('Your file is ready')).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says nothing of a lost answer when the read shows the export was made', async () => {

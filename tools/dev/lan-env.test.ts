@@ -100,11 +100,15 @@ describe('the stack environment (stackEnv)', () => {
       COUSJ_LAN_IP: '10.1.2.3',
       KEYCLOAK_ISSUER_URL: 'http://idp.evil.test/realms/usj-dev',
       KC_HOSTNAME: 'http://idp.evil.test',
+      COUSJ_PUBLIC_API_URL: 'https://evil.test',
+      COUSJ_STACK_APP_ENV: 'production',
     });
     expect(env['PATH']).toBe('/bin');
     expect(env['KEYCLOAK_ISSUER_URL']).toBe('http://idp.10.1.2.3.sslip.io:8080/realms/usj-dev');
     expect(env['KC_HOSTNAME']).toBe('http://idp.10.1.2.3.sslip.io:8080');
     expect(env['GOTRUE_CALLBACK_URL']).toBe('http://api.10.1.2.3.sslip.io:54321/auth/v1/callback');
+    expect(env['COUSJ_PUBLIC_API_URL']).toBe('http://api.10.1.2.3.sslip.io:54321');
+    expect(env['COUSJ_STACK_APP_ENV']).toBe('local');
   });
 
   it('refuses to run with a bad COUSJ_LAN_IP', () => {
