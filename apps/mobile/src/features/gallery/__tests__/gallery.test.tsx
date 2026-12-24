@@ -3,6 +3,7 @@
 import { tokens } from '@cousj/design-tokens';
 import { screen, userEvent } from '@testing-library/react-native';
 import { Redirect } from 'expo-router';
+import type { ComponentType } from 'react';
 import { StyleSheet, type ViewStyle } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import safeArea from 'react-native-safe-area-context/jest/mock';
@@ -56,14 +57,22 @@ describe('who can open the gallery', () => {
 });
 
 describe('what the gallery shows', () => {
-  it('names only components of the ui barrel', () => {
-    expect(components).toEqual(expect.arrayContaining(Object.keys(catalogue)));
-    expect(components).toEqual(expect.arrayContaining(NOT_SHOWN));
+  it('has a section for every component of the ui barrel, but the listed ones', () => {
+    expect([...Object.keys(catalogue), ...NOT_SHOWN].sort()).toEqual(components.sort());
   });
 
   it.each(Object.entries(catalogue))('draws %s', async (_name, Section) => {
     await renderWithI18n(<Section />);
     expect(screen.toJSON()).not.toBeNull();
+  });
+
+  it('gives the unavailable map, which fills its parent, a height of its own', async () => {
+    const Section = catalogue['MapUnavailable'] as ComponentType;
+    await renderWithI18n(<Section />);
+    const frame = screen.getByTestId('gallery-map-frame');
+    expect(StyleSheet.flatten(frame.props['style'] as ViewStyle).height).toBeGreaterThanOrEqual(
+      tokens.space[8] * 3,
+    );
   });
 
   it('keeps clear of the status and navigation bars', async () => {
