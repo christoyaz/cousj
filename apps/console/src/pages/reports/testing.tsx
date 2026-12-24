@@ -64,9 +64,9 @@ export function renderPage(
   client: ConsoleClient,
   routes: RouteObject[],
   path: string,
+  queries = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queries}>
       <I18nextProvider i18n={consoleI18n}>
