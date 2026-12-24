@@ -368,7 +368,10 @@ export function useConversation(
     const returned = appActive && !wasActive.current;
     wasActive.current = appActive;
     const session = sessionRef.current;
-    if (returned && session !== null && session.thread !== null) void readNewer(session);
+    if (!returned || session === null) return;
+    // Before the first read is in, the return reads once more after it, as an event would.
+    if (session.thread === null) session.missed = true;
+    else void readNewer(session);
   }, [appActive, readNewer]);
 
   // The read marker, while focused and the app is in front, when a message of theirs is newer than the last mark.
