@@ -304,6 +304,27 @@ commit;`);
 
 const owner = (sql: string): string => psql(sql).trim();
 
+// The publish quote is made for this departure: publish_trip refuses a quote whose first stop leaves at another
+// time (step 6b, the B28 quote-departure check, 20261215080000).
+const departure =
+  "(((now() at time zone 'Asia/Beirut')::date + 3 + time '18:40') at time zone 'Asia/Beirut')";
+const publish = (car?: string): string => `select public.publish_trip(p_direction => 'to_campus',
+  p_campus_id => (select id from public.campuses where code = 'CST'), p_pin_lat => 33.9817, p_pin_lng => 35.6267,
+  p_departure_at => ${departure},
+  p_latest_arrival_at => ((now() at time zone 'Asia/Beirut')::date + 3 + time '19:20') at time zone 'Asia/Beirut',
+  p_seats => 3::smallint, p_route_quote_id => '${quote(100)}'${car === undefined ? '' : `, p_vehicle_id => '${car}'`})`;
+const publishQuote = (driver: string): string => `
+insert into private.route_quotes (id, mode, requested_by, inputs_hash, stops, route_line, distance_m, duration_s,
+detour_m, detour_s, provider, base_distance_m, base_duration_s, expires_at)
+select '${quote(100)}', 'publish', '${driver}', repeat('c', 64), jsonb_build_array(
+  jsonb_build_object('seq', 0, 'kind', 'origin', 'point', '[35.6267, 33.9817]'::jsonb, 'label', 'Kaslik', 'eta_at', ${departure}),
+  jsonb_build_object('seq', 1, 'kind', 'destination', 'point',
+    jsonb_build_array(extensions.st_x(c.location::extensions.geometry), extensions.st_y(c.location::extensions.geometry)),
+    'label', c.short_name, 'eta_at', ${departure} + interval '22 minutes')),
+extensions.st_makeline(extensions.st_setsrid(extensions.st_makepoint(35.6267, 33.9817), 4326), c.location::extensions.geometry)::extensions.geography,
+20300, 1320, 0, 0, 'osrm', 20300, 1320, now() + interval '10 minutes'
+from public.campuses as c where c.code = 'CST';`;
+
 describe('B33 races (03 §1.8, §5; T-RACE)', () => {
   const sessions: Session[] = [];
   const open = (name: string): Session => {
@@ -458,27 +479,6 @@ describe('B33 races (03 §1.8, §5; T-RACE)', () => {
   // Member 21 drives trip 9 from CST at 17:00 (window to 17:55) with member 22's request, whose quote ends at 18:30
   // (window to 19:00), and publishes a trip to CST at 18:40 (its checked range from 18:10): it meets the longer
   // window only. Both calls take the driver's lock (03 §1.8 level 4), so the second sees the first's trip.
-  // The publish quote is made for this departure: publish_trip refuses a quote whose first stop leaves at another
-  // time (step 6b, the B28 quote-departure check, 20261215080000).
-  const departure =
-    "(((now() at time zone 'Asia/Beirut')::date + 3 + time '18:40') at time zone 'Asia/Beirut')";
-  const publish = (): string => `select public.publish_trip(p_direction => 'to_campus',
-    p_campus_id => (select id from public.campuses where code = 'CST'), p_pin_lat => 33.9817, p_pin_lng => 35.6267,
-    p_departure_at => ${departure},
-    p_latest_arrival_at => ((now() at time zone 'Asia/Beirut')::date + 3 + time '19:20') at time zone 'Asia/Beirut',
-    p_seats => 3::smallint, p_route_quote_id => '${quote(100)}')`;
-  const publishQuote = (driver: string): string => `
-insert into private.route_quotes (id, mode, requested_by, inputs_hash, stops, route_line, distance_m, duration_s,
-  detour_m, detour_s, provider, base_distance_m, base_duration_s, expires_at)
-select '${quote(100)}', 'publish', '${driver}', repeat('c', 64), jsonb_build_array(
-    jsonb_build_object('seq', 0, 'kind', 'origin', 'point', '[35.6267, 33.9817]'::jsonb, 'label', 'Kaslik', 'eta_at', ${departure}),
-    jsonb_build_object('seq', 1, 'kind', 'destination', 'point',
-      jsonb_build_array(extensions.st_x(c.location::extensions.geometry), extensions.st_y(c.location::extensions.geometry)),
-      'label', c.short_name, 'eta_at', ${departure} + interval '22 minutes')),
-  extensions.st_makeline(extensions.st_setsrid(extensions.st_makepoint(35.6267, 33.9817), 4326), c.location::extensions.geometry)::extensions.geography,
-  20300, 1320, 0, 0, 'osrm', 20300, 1320, now() + interval '10 minutes'
-from public.campuses as c where c.code = 'CST';`;
-
   it('an accept that lengthens a from-campus window, then a publish that meets it: booking_conflict, never 23P01', async () => {
     psql(
       ownerSql.trip(9, member(21), 'from_campus', 3, '17:00') +
@@ -731,6 +731,58 @@ update public.app_settings set value = 'false' where key = 'features.vehicles';`
   afterAll(() => {
     clean();
     cleanUp();
+  });
+
+  const car = id(4001);
+  const oneCar = (): void => {
+    cleanUp();
+    psql(ownerSql.members());
+    clean();
+    psql(`update public.app_settings set value = 'true' where key = 'features.vehicles';
+insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, powertrain, fuel_grade, category,
+  consumption_source, source_cycle, l_per_100km, dataset_version, licence_note)
+values ('b57-race', 'Fixture', 'Race', 2000, 2030, 'ice', 'ron95', 'compact', 'epa', 'epa_label', 6, 'fixture',
+  'Fictitious test row.');
+insert into public.vehicles (id, owner_id, vehicle_model_id, model_year, colour, plate, seats_max, is_default)
+select '${car}', '${owner}', m.id, 2020, 'grey', 'X1', 4, true from public.vehicle_models as m where m.slug = 'b57-race';
+${publishQuote(owner)}`);
+  };
+  async function inTurn(first: string, second: string): Promise<string[]> {
+    const a = new Session('car-a');
+    const b = new Session('car-b');
+    try {
+      await a.begin(owner);
+      const r1 = await a.call(first);
+      await b.begin(owner);
+      const pending = b.call(second);
+      expect(await waitingOnLock('car-b', pending)).toBe('Lock/advisory');
+      await a.commit();
+      const r2 = await pending;
+      await b.commit();
+      return [outcome(r1), outcome(r2)];
+    } finally {
+      await a.close();
+      await b.close();
+    }
+  }
+
+  it('a car deleted while a ride is being published with it: the delete waits, then vehicle_in_use', async () => {
+    oneCar();
+    expect(await inTurn(publish(car), `select public.delete_vehicle('${car}')`)).toEqual([
+      'ok',
+      'vehicle_in_use',
+    ]);
+  });
+
+  it('a ride published while its car is being deleted: the publish waits, then refuses the car', async () => {
+    oneCar();
+    expect(await inTurn(`select public.delete_vehicle('${car}')`, publish(car))).toEqual([
+      'ok',
+      'invalid_input',
+    ]);
+    expect(psql(`select count(*) from public.trips where driver_id = '${owner}';`).trim()).toBe(
+      '0',
+    );
   });
 
   it('a fourth car cannot slip in beside a third', async () => {
