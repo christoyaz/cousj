@@ -191,4 +191,26 @@ describe('RequestsScreen: every visible string is a key (05 §13.2 pseudo-locale
       words.filter((text) => !text.startsWith('[') && !given.test(text) && !initials.test(text)),
     ).toEqual([]);
   });
+
+  it('shows an invite before its pickup is known, and one I sent as my invite', async () => {
+    const otherMember = { name: 'Maya Khoury', verified: false };
+    const trip = {
+      departureAt: '2026-10-12T04:30:00.000Z',
+      campusCode: 'CST',
+      campus: 'CST Mar Roukoz',
+      direction: 'to_campus' as const,
+    };
+    const p = props({
+      status: 'ready',
+      toAnswer: [{ kind: 'invite', id: 'inv-1', otherMember, trip }],
+      sent: [{ kind: 'invite', id: 'inv-2', otherMember, trip }],
+      history: [],
+    });
+    await renderWithI18n(<RequestsScreen {...p} />);
+    expect(screen.getByText('Invites you · Mon 12 Oct, to CST')).toBeOnTheScreen();
+    expect(screen.getByText('Your invite · Mon 12 Oct, to CST')).toBeOnTheScreen();
+    expect(visibleTexts().join(' ')).not.toMatch(/Pickup|Invalid|NaN/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
+    expect(p.onWithdraw).toHaveBeenCalledWith('inv-2');
+  });
 });
