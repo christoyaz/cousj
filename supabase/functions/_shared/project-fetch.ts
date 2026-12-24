@@ -1,6 +1,6 @@
 // The one raw fetch an Edge Function may use (design 08 §15.5): calls to the project's own API (SUPABASE_URL, the
 // internal gateway, which safeFetch's public-address rules would refuse). Any other origin is refused and a redirect
-// is not followed. Every other outbound call goes through safeFetch. edge-fetch-safe.yaml excludes this file only.
+// is not followed. Every other outbound call goes through safeFetch. The check edge-fetch-safe (tools/ci/edge-fetch.ts) leaves this file out.
 export function projectFetch(projectUrl: string | undefined, seam?: typeof fetch): typeof fetch {
   const send = seam ?? fetch;
   return (input, init) => {

@@ -1,27 +1,36 @@
 // edge-fetch-safe (design 08 §15.5, §15.3): an Edge Function never takes fetch itself; it goes through
 // @cousj/net's safeFetch, which holds the allowed hosts, refuses redirects and private addresses and bounds time
-// and size. The project's own API goes through _shared/project-fetch.ts. Read from the syntax tree, so every way
-// to write the name is seen. A finding is any use of `fetch` as a value, under any of the global's names
-// (globalThis, self, window), and `fetch` taken out of the global. Not seen: the global kept under another name
-// (`const g = globalThis`), Reflect.get, WebSocket, EventSource, Deno.connect; review keeps those out.
+// and size. The project's own API goes through _shared/project-fetch.ts. Read from the syntax tree, over the
+// functions and the packages the deploy stages beside them. A finding is any use of `fetch` as a value (so no local
+// may carry that name), and any use of the global (globalThis, self, window) other than naming one of its other
+// members. Not seen: node:http and other modules that reach the network, `new Function`, WebSocket, EventSource,
+// Deno.connect, and a file named *.test.ts that shipped code imports; review keeps those out.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const GLOBALS = new Set(['globalThis', 'self', 'window']);
-/** The project's own API client: it refuses every other origin (project-fetch.test.ts). */
-const ALLOWED = 'supabase/functions/_shared/project-fetch.ts';
+/** deploy.sh's FUNCTION_PACKAGES (the test holds the two equal). */
+export const STAGED_PACKAGES = ['push', 'net', 'i18n'] as const;
+const ALLOWED = new Set([
+  // The project's own API client: it refuses every other origin (project-fetch.test.ts).
+  'supabase/functions/_shared/project-fetch.ts',
+  // safeFetch itself.
+  'packages/net/src/safe-fetch.ts',
+  // Known since Wed 9 Dec 2026 (BUILD-STEPS B15): the push sender keeps its own fetch until it moves to safeFetch.
+  'packages/push/src/expo.ts',
+]);
 
-/** The expression under parentheses, casts and `!`. */
-function bare(node: ts.Expression): ts.Expression {
-  return ts.isParenthesizedExpression(node) ||
+/** A wrapper that changes nothing about the value: parentheses, a cast, `!`. */
+function isWrapper(node: ts.Node): boolean {
+  return (
+    ts.isParenthesizedExpression(node) ||
     ts.isAsExpression(node) ||
     ts.isNonNullExpression(node) ||
     ts.isSatisfiesExpression(node) ||
     ts.isTypeAssertionExpression(node)
-    ? bare(node.expression)
-    : node;
+  );
 }
 
 /** The member's name in `a.name` or `a['name']`. */
@@ -33,18 +42,15 @@ function member(node: ts.Node): { of: ts.Expression; name: string } | null {
   return null;
 }
 
-function isGlobal(node: ts.Expression): boolean {
-  const inner = bare(node);
-  if (ts.isIdentifier(inner)) return GLOBALS.has(inner.text);
-  const through = member(inner);
-  return through !== null && GLOBALS.has(through.name) && isGlobal(through.of);
-}
-
-function keyText(name: ts.PropertyName): string | null {
-  if (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) return name.text;
-  return ts.isComputedPropertyName(name) && ts.isStringLiteralLike(name.expression)
-    ? name.expression.text
-    : null;
+/** True when this use of the global only names one of its other members. */
+function namesAnotherMember(node: ts.Node): boolean {
+  let used = node;
+  while (isWrapper(used.parent)) used = used.parent;
+  const parent = used.parent;
+  if (ts.isTypeOfExpression(parent)) return true;
+  const access = member(parent);
+  if (access === null || access.of !== used || access.name === 'fetch') return false;
+  return GLOBALS.has(access.name) ? namesAnotherMember(parent) : true;
 }
 
 /** True where the identifier `fetch` names something else than the value: a property, a key or a declaration. */
@@ -57,30 +63,6 @@ function isNameOnly(node: ts.Identifier): boolean {
   return 'name' in parent && parent.name === node;
 }
 
-/** `{ fetch } = globalThis`, as a declaration, a default or an assignment. */
-function takesFetch(node: ts.Node): boolean {
-  if (
-    (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) &&
-    ts.isObjectBindingPattern(node.name) &&
-    node.initializer !== undefined &&
-    isGlobal(node.initializer)
-  ) {
-    return node.name.elements.some((e) => {
-      const key = e.propertyName ?? (ts.isIdentifier(e.name) ? e.name : undefined);
-      return key !== undefined && keyText(key) === 'fetch';
-    });
-  }
-  if (
-    ts.isBinaryExpression(node) &&
-    node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-    ts.isObjectLiteralExpression(node.left) &&
-    isGlobal(node.right)
-  ) {
-    return node.left.properties.some((p) => p.name !== undefined && keyText(p.name) === 'fetch');
-  }
-  return false;
-}
-
 /** The raw fetches of one source, as `file:line`. */
 export function rawFetches(file: string, code: string): string[] {
   // Read as a module, as Deno reads it: without an import or export, `await (x)` would parse as a call of `await`.
@@ -89,11 +71,10 @@ export function rawFetches(file: string, code: string): string[] {
   const visit = (node: ts.Node): void => {
     // A type takes no value: `typeof fetch` in a seam's type is fine.
     if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) return;
-    const access = member(node);
     const found =
-      (ts.isIdentifier(node) && node.text === 'fetch' && !isNameOnly(node)) ||
-      (access !== null && access.name === 'fetch' && isGlobal(access.of)) ||
-      takesFetch(node);
+      ts.isIdentifier(node) &&
+      !isNameOnly(node) &&
+      (node.text === 'fetch' || (GLOBALS.has(node.text) && !namesAnotherMember(node)));
     if (found) lines.add(source.getLineAndCharacterOfPosition(node.getStart()).line + 1);
     ts.forEachChild(node, visit);
   };
@@ -102,13 +83,20 @@ export function rawFetches(file: string, code: string): string[] {
 }
 
 export function scanEdgeFunctions(): { files: string[]; findings: string[] } {
-  const files = readdirSync(join(ROOT, 'supabase', 'functions'), {
-    recursive: true,
-    withFileTypes: true,
-  })
-    .filter((e) => e.isFile() && /\.[cm]?[jt]sx?$/.test(e.name) && !/\.test\.[jt]sx?$/.test(e.name))
-    .map((e) => relative(ROOT, join(e.parentPath, e.name)).replaceAll('\\', '/'))
-    .filter((path) => path !== ALLOWED && !path.includes('node_modules/'));
+  const folders = ['supabase/functions', ...STAGED_PACKAGES.map((name) => `packages/${name}`)];
+  const files = folders
+    .flatMap((folder) =>
+      readdirSync(join(ROOT, folder), { recursive: true, withFileTypes: true })
+        .filter((e) => e.isFile())
+        .map((e) => relative(ROOT, join(e.parentPath, e.name)).replaceAll('\\', '/')),
+    )
+    .filter(
+      (path) =>
+        /\.[cm]?[jt]sx?$/.test(path) &&
+        !/\.(test\.[jt]sx?|config\.ts)$/.test(path) &&
+        !path.includes('node_modules/') &&
+        !ALLOWED.has(path),
+    );
   return {
     files,
     findings: files.flatMap((path) => rawFetches(path, readFileSync(join(ROOT, path), 'utf8'))),
