@@ -11,7 +11,7 @@ let mockInSheet = false;
 const mockSheetFocus = jest.fn();
 
 jest.mock('@gorhom/bottom-sheet', () => {
-  const { TextInput: Input } = jest.requireActual('react-native');
+  const { TextInput: Input } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     useBottomSheetInternal: () => (mockInSheet ? {} : null),
     BottomSheetTextInput: ({ onFocus, ...props }: { onFocus?: (event: unknown) => void }) => (
