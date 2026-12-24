@@ -718,6 +718,21 @@ describe('preflight.sh (01 §5.4.4)', () => {
     );
   });
 
+  // Auth gets the issuer whenever keycloak is on, with or without the profile that runs it here.
+  it('refuses another issuer when keycloak is allowed without the idp-dev profile', () => {
+    const { status, out } = host(
+      stagingEnv({
+        COMPOSE_PROFILES: 'core,pooler,edge',
+        CADDY_IDP_SITE: 'off',
+        KEYCLOAK_ISSUER_URL: 'https://idp.example.test/realms/x',
+      }),
+    ).run('preflight.sh');
+    expect(status).toBe(1);
+    expect(out).toContain(
+      'KEYCLOAK_ISSUER_URL must be https://idp.<PUBLIC_BASE_DOMAIN>/realms/usj-dev',
+    );
+  });
+
   it('refuses a redirect list with an empty entry', () => {
     for (const urls of [
       `cousj-staging://auth/callback,,https://console.${DOMAIN}/auth/callback`,
