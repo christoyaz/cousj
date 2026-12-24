@@ -23,6 +23,8 @@ import type {
 
 export const RIDE_REQUESTS_TIMEOUT_MS = 10_000;
 const EXPIRY_MARGIN_MS = 1_000;
+/** Longer than the read's own limit, so a second ask never cuts off the first. */
+const EXPIRY_AGAIN_MS = 30_000;
 
 export interface RideRequestBoxes {
   toAnswer: readonly RideRequestRow[];
@@ -118,27 +120,20 @@ function settled(
 export function useRideRequests(): { state: RequestsState; refetch: () => void } {
   const [state, setState] = useState<RequestsState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  /** When the pending rows of the last good read expire, in ms. */
+  const [expiries, setExpiries] = useState<readonly number[]>([]);
   useEffect(() => {
     let live = true;
     const ticket = beginTabRead();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), RIDE_REQUESTS_TIMEOUT_MS);
-    let expiry: ReturnType<typeof setTimeout> | undefined;
     const client = getSupabase();
     const read = (box: RideRequestBox) => listRideRequests(client, box, controller.signal);
     void Promise.all([read('to_answer'), read('sent'), read('history')])
       .then(
         ([toAnswer, sent, history]) => {
-          // 05 M13 Accept: a request leaves at its expiry without a reload. The server judges the expiry, so
-          // the boxes are only read again then.
-          const waits = [...(toAnswer.data ?? []), ...(sent.data ?? [])]
-            .map((row) => Date.parse(row.expiresAt) - Date.now())
-            .filter((ms) => ms > 0);
-          if (live && waits.length > 0) {
-            expiry = setTimeout(
-              () => setAttempt((count) => count + 1),
-              Math.min(...waits) + EXPIRY_MARGIN_MS,
-            );
+          if (live && toAnswer.error === null && sent.error === null) {
+            setExpiries([...toAnswer.data, ...sent.data].map((row) => Date.parse(row.expiresAt)));
           }
           return settled(toAnswer, sent, history);
         },
@@ -148,20 +143,37 @@ export function useRideRequests(): { state: RequestsState; refetch: () => void }
         if (live) {
           // The Requests badge follows the To answer list on screen; a failed read leaves it as it was.
           if (next.status === 'ready') publishTabCount('requests', next.toAnswer.length, ticket);
-          // A failed read leaves rows already shown as they are (05 §4.1).
-          setState((last) => (next.status === 'error' && last.status === 'ready' ? last : next));
+          // A failed read leaves rows already shown, under the refresh strip (05 §4.1 S-ERR).
+          setState((last) =>
+            next.status === 'error' && last.status === 'ready'
+              ? { ...last, stale: { retrying: false } }
+              : next,
+          );
         }
       })
       .finally(() => clearTimeout(timer));
     return () => {
       live = false;
       clearTimeout(timer);
-      clearTimeout(expiry);
       controller.abort();
     };
   }, [attempt]);
+  // 05 M13 Accept: a request leaves at its expiry without a reload. The server judges the expiry, so the boxes
+  // are only read again then; a row the phone already counts as expired (a clock ahead, a read that failed) is
+  // asked about again after a while.
+  useEffect(() => {
+    if (expiries.length === 0) return undefined;
+    const now = Date.now();
+    const waits = expiries.map((at) => (at > now ? at - now + EXPIRY_MARGIN_MS : EXPIRY_AGAIN_MS));
+    const timer = setTimeout(() => setAttempt((count) => count + 1), Math.min(...waits));
+    return () => clearTimeout(timer);
+  }, [expiries, attempt]);
   const refetch = useCallback(() => {
-    setState((last) => (last.status === 'error' ? { status: 'error', retrying: true } : last));
+    setState((last) => {
+      if (last.status === 'error') return { status: 'error', retrying: true };
+      if (last.status === 'ready' && last.stale) return { ...last, stale: { retrying: true } };
+      return last;
+    });
     setAttempt((count) => count + 1);
   }, []);
   // The first focus is the first read's; each later one reads again.
