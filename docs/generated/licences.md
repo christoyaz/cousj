@@ -48,8 +48,8 @@ Every entry of `security/licence-exceptions.yaml`.
 
 ## Production npm packages
 
-"Shipped in" means a production dependency of `apps/mobile` or `apps/console`; "neither" is one of another
-workspace only.
+"Shipped in" means a production dependency of `apps/mobile` or `apps/console`, or of a workspace package
+either one depends on; "neither" is a production dependency of other workspaces only.
 
 | Package | Versions | Licence | Shipped in |
 | --- | --- | --- | --- |
@@ -134,7 +134,8 @@ workspace only.
 | `@babel/plugin-transform-typescript` | 7.29.9 | MIT | mobile, console |
 | `@babel/plugin-transform-unicode-regex` | 7.29.7 | MIT | mobile, console |
 | `@babel/preset-typescript` | 7.29.7 | MIT | mobile |
-| `@babel/runtime` | 7.29.10, 7.29.20 | MIT | mobile, console |
+| `@babel/runtime` | 7.29.10 | MIT | mobile, console |
+| `@babel/runtime` | 7.29.20 | MIT | console |
 | `@babel/template` | 7.29.7, 7.29.17 | MIT | mobile, console |
 | `@babel/traverse` | 7.29.10, 7.29.20 | MIT | mobile, console |
 | `@babel/types` | 7.29.8, 7.29.20 | MIT | mobile, console |
@@ -199,27 +200,40 @@ workspace only.
 | `@maplibre/maplibre-gl-style-spec` | 26.2.1 | ISC | mobile |
 | `@maplibre/maplibre-react-native` | 11.4.0 | MIT | mobile |
 | `@radix-ui/primitive` | 1.1.7 | MIT | mobile |
-| `@radix-ui/react-collection` | 1.1.16, 1.2.3 | MIT | mobile, console |
-| `@radix-ui/react-compose-refs` | 1.1.5, 1.1.7 | MIT | mobile, console |
-| `@radix-ui/react-context` | 1.2.2, 1.3.2 | MIT | mobile, console |
-| `@radix-ui/react-dialog` | 1.3.4, 1.3.5 | MIT | mobile, console |
+| `@radix-ui/react-collection` | 1.1.16 | MIT | mobile |
+| `@radix-ui/react-collection` | 1.2.3 | MIT | console |
+| `@radix-ui/react-compose-refs` | 1.1.5 | MIT | mobile |
+| `@radix-ui/react-compose-refs` | 1.1.7 | MIT | mobile, console |
+| `@radix-ui/react-context` | 1.2.2 | MIT | mobile |
+| `@radix-ui/react-context` | 1.3.2 | MIT | mobile, console |
+| `@radix-ui/react-dialog` | 1.3.4 | MIT | mobile |
+| `@radix-ui/react-dialog` | 1.3.5 | MIT | console |
 | `@radix-ui/react-direction` | 1.1.5 | MIT | mobile |
 | `@radix-ui/react-dismissable-layer` | 1.2.4 | MIT | mobile, console |
 | `@radix-ui/react-focus-guards` | 1.2.2 | MIT | mobile, console |
 | `@radix-ui/react-focus-scope` | 1.3.4 | MIT | mobile, console |
-| `@radix-ui/react-id` | 1.1.4, 1.1.6, 1.1.7 | MIT | mobile, console |
-| `@radix-ui/react-portal` | 1.2.3, 1.3.0 | MIT | mobile, console |
-| `@radix-ui/react-presence` | 1.1.11, 1.1.13, 1.1.14 | MIT | mobile, console |
-| `@radix-ui/react-primitive` | 2.1.11, 2.2.3 | MIT | mobile, console |
+| `@radix-ui/react-id` | 1.1.4, 1.1.6 | MIT | mobile |
+| `@radix-ui/react-id` | 1.1.7 | MIT | console |
+| `@radix-ui/react-portal` | 1.2.3 | MIT | mobile |
+| `@radix-ui/react-portal` | 1.3.0 | MIT | console |
+| `@radix-ui/react-presence` | 1.1.11, 1.1.13 | MIT | mobile |
+| `@radix-ui/react-presence` | 1.1.14 | MIT | console |
+| `@radix-ui/react-primitive` | 2.1.11 | MIT | mobile |
+| `@radix-ui/react-primitive` | 2.2.3 | MIT | mobile, console |
 | `@radix-ui/react-roving-focus` | 1.1.20 | MIT | mobile |
-| `@radix-ui/react-slot` | 1.4.0, 1.5.3 | MIT | mobile, console |
+| `@radix-ui/react-slot` | 1.4.0 | MIT | mobile |
+| `@radix-ui/react-slot` | 1.5.3 | MIT | mobile, console |
 | `@radix-ui/react-tabs` | 1.1.22 | MIT | mobile |
 | `@radix-ui/react-toast` | 1.3.5 | MIT | console |
-| `@radix-ui/react-use-callback-ref` | 1.1.4, 1.1.7 | MIT | mobile, console |
-| `@radix-ui/react-use-controllable-state` | 1.2.6, 1.3.3 | MIT | mobile, console |
-| `@radix-ui/react-use-effect-event` | 0.0.5, 0.0.7 | MIT | mobile, console |
+| `@radix-ui/react-use-callback-ref` | 1.1.4 | MIT | mobile |
+| `@radix-ui/react-use-callback-ref` | 1.1.7 | MIT | mobile, console |
+| `@radix-ui/react-use-controllable-state` | 1.2.6 | MIT | mobile |
+| `@radix-ui/react-use-controllable-state` | 1.3.3 | MIT | mobile, console |
+| `@radix-ui/react-use-effect-event` | 0.0.5 | MIT | mobile |
+| `@radix-ui/react-use-effect-event` | 0.0.7 | MIT | mobile, console |
 | `@radix-ui/react-use-is-hydrated` | 0.1.3 | MIT | mobile |
-| `@radix-ui/react-use-layout-effect` | 1.1.4, 1.1.6 | MIT | mobile, console |
+| `@radix-ui/react-use-layout-effect` | 1.1.4 | MIT | mobile |
+| `@radix-ui/react-use-layout-effect` | 1.1.6 | MIT | mobile, console |
 | `@radix-ui/react-visually-hidden` | 1.2.16 | MIT | console |
 | `@radix-ui/utils` | 0.0.5 | MIT | mobile, console |
 | `@react-native-async-storage/async-storage` | 2.2.0 | MIT | mobile |
@@ -243,13 +257,13 @@ workspace only.
 | `@sinclair/typebox` | 0.27.12 | MIT | mobile, console |
 | `@sinonjs/commons` | 3.0.1 | BSD-3-Clause | mobile, console |
 | `@sinonjs/fake-timers` | 10.3.0 | BSD-3-Clause | mobile, console |
-| `@supabase/auth-js` | 2.118.0 | MIT | neither |
-| `@supabase/functions-js` | 2.118.0 | MIT | neither |
-| `@supabase/phoenix` | 0.4.5 | MIT | neither |
-| `@supabase/postgrest-js` | 2.118.0 | MIT | neither |
-| `@supabase/realtime-js` | 2.118.0 | MIT | neither |
-| `@supabase/storage-js` | 2.118.0 | MIT | neither |
-| `@supabase/supabase-js` | 2.118.0 | MIT | neither |
+| `@supabase/auth-js` | 2.118.0 | MIT | mobile, console |
+| `@supabase/functions-js` | 2.118.0 | MIT | mobile, console |
+| `@supabase/phoenix` | 0.4.5 | MIT | mobile, console |
+| `@supabase/postgrest-js` | 2.118.0 | MIT | mobile, console |
+| `@supabase/realtime-js` | 2.118.0 | MIT | mobile, console |
+| `@supabase/storage-js` | 2.118.0 | MIT | mobile, console |
+| `@supabase/supabase-js` | 2.118.0 | MIT | mobile, console |
 | `@tanstack/query-core` | 5.108.7 | MIT | console |
 | `@tanstack/react-query` | 5.108.7 | MIT | console |
 | `@turf/distance` | 7.5.1 | MIT | mobile |
@@ -278,18 +292,21 @@ workspace only.
 | `@ungap/structured-clone` | 1.4.0 | ISC | mobile |
 | `@xmldom/xmldom` | 0.8.15, 0.9.12 | MIT | mobile |
 | `abort-controller` | 3.0.0 | MIT | mobile, console |
-| `accepts` | 1.3.8, 2.0.0 | MIT | mobile, console |
+| `accepts` | 1.3.8 | MIT | mobile |
+| `accepts` | 2.0.0 | MIT | mobile, console |
 | `acorn` | 8.19.0 | MIT | mobile, console |
 | `agent-base` | 7.1.4 | MIT | mobile, console |
 | `agent-cli-detector` | 0.1.7 | MIT | mobile |
 | `anser` | 1.4.10 | MIT | mobile, console |
 | `ansi-escapes` | 4.3.2 | MIT | mobile |
-| `ansi-regex` | 4.1.1, 5.0.1 | MIT | mobile, console |
-| `ansi-styles` | 3.2.1, 4.3.0, 5.2.0 | MIT | mobile, console |
+| `ansi-regex` | 4.1.1 | MIT | mobile |
+| `ansi-regex` | 5.0.1 | MIT | mobile, console |
+| `ansi-styles` | 3.2.1 | MIT | mobile |
+| `ansi-styles` | 4.3.0, 5.2.0 | MIT | mobile, console |
 | `anymatch` | 3.1.3 | ISC | mobile, console |
 | `arg` | 5.0.2 | MIT | mobile |
 | `argparse` | 1.0.10 | MIT | mobile, console |
-| `argparse` | 2.0.1 | Python-2.0 | mobile, console |
+| `argparse` | 2.0.1 | Python-2.0 | mobile |
 | `asap` | 2.0.6 | MIT | mobile, console |
 | `babel-jest` | 29.7.0 | MIT | mobile, console |
 | `babel-plugin-istanbul` | 6.1.1 | BSD-3-Clause | mobile, console |
@@ -299,7 +316,8 @@ workspace only.
 | `babel-plugin-polyfill-regenerator` | 0.6.8 | MIT | mobile, console |
 | `babel-plugin-react-compiler` | 1.0.0 | MIT | mobile |
 | `babel-plugin-react-native-web` | 0.21.4 | MIT | mobile |
-| `babel-plugin-syntax-hermes-parser` | 0.36.0, 0.36.1 | MIT | mobile, console |
+| `babel-plugin-syntax-hermes-parser` | 0.36.0 | MIT | mobile, console |
+| `babel-plugin-syntax-hermes-parser` | 0.36.1 | MIT | mobile |
 | `babel-plugin-transform-flow-enums` | 0.0.2 | MIT | mobile, console |
 | `babel-preset-current-node-syntax` | 1.2.0 | MIT | mobile, console |
 | `babel-preset-expo` | 57.0.17 | MIT | mobile |
@@ -319,7 +337,8 @@ workspace only.
 | `bytes` | 3.1.2 | MIT | mobile |
 | `camelcase` | 5.3.1, 6.3.0 | MIT | mobile, console |
 | `caniuse-lite` | 1.0.30001815 | CC-BY-4.0 | mobile, console |
-| `chalk` | 2.4.2, 4.1.2 | MIT | mobile, console |
+| `chalk` | 2.4.2 | MIT | mobile |
+| `chalk` | 4.1.2 | MIT | mobile, console |
 | `chrome-launcher` | 0.15.2 | Apache-2.0 | mobile, console |
 | `chromium-edge-launcher` | 0.3.0 | Apache-2.0 | mobile, console |
 | `ci-info` | 2.0.0, 3.9.0 | MIT | mobile, console |
@@ -331,10 +350,13 @@ workspace only.
 | `clone` | 1.0.4 | MIT | mobile |
 | `clsx` | 2.1.1 | MIT | console |
 | `color` | 3.2.1, 4.2.3 | MIT | mobile |
-| `color-convert` | 1.9.3, 2.0.1 | MIT | mobile, console |
-| `color-name` | 1.1.3, 1.1.4 | MIT | mobile, console |
+| `color-convert` | 1.9.3 | MIT | mobile |
+| `color-convert` | 2.0.1 | MIT | mobile, console |
+| `color-name` | 1.1.3 | MIT | mobile |
+| `color-name` | 1.1.4 | MIT | mobile, console |
 | `color-string` | 1.9.1 | MIT | mobile |
-| `commander` | 2.20.3, 7.2.0, 12.1.0 | MIT | mobile, console |
+| `commander` | 2.20.3, 12.1.0 | MIT | mobile, console |
+| `commander` | 7.2.0 | MIT | mobile |
 | `compressible` | 2.0.18 | MIT | mobile |
 | `compression` | 1.8.2 | MIT | mobile |
 | `concat-map` | 0.0.1 | MIT | mobile, console |
@@ -345,7 +367,8 @@ workspace only.
 | `core-js-compat` | 3.50.0 | MIT | mobile, console |
 | `cross-spawn` | 7.1.2 | MIT | mobile, console |
 | `csstype` | 3.2.4 | MIT | mobile, console |
-| `debug` | 2.6.9, 3.2.7, 4.4.3 | MIT | mobile, console |
+| `debug` | 2.6.9, 4.4.3 | MIT | mobile, console |
+| `debug` | 3.2.7 | MIT | mobile |
 | `decode-uri-component` | 0.5.1 | MIT | mobile |
 | `deepmerge` | 3.3.0 | MIT | mobile |
 | `defaults` | 1.0.4 | MIT | mobile |
@@ -362,7 +385,8 @@ workspace only.
 | `es-errors` | 1.3.0 | MIT | mobile, console |
 | `escalade` | 3.2.0 | MIT | mobile, console |
 | `escape-html` | 1.0.3 | MIT | mobile, console |
-| `escape-string-regexp` | 1.0.5, 2.0.0, 4.0.0 | MIT | mobile, console |
+| `escape-string-regexp` | 1.0.5 | MIT | mobile |
+| `escape-string-regexp` | 2.0.0, 4.0.0 | MIT | mobile, console |
 | `esprima` | 4.0.1 | BSD-2-Clause | mobile, console |
 | `etag` | 1.8.1 | MIT | mobile, console |
 | `event-target-shim` | 5.0.1 | MIT | mobile, console |
@@ -422,18 +446,22 @@ workspace only.
 | `getenv` | 2.0.0 | MIT | mobile |
 | `glob` | 14.0.6 | BlueOak-1.0.0 | mobile, console |
 | `graceful-fs` | 4.2.11 | ISC | mobile, console |
-| `has-flag` | 3.0.0, 4.0.0 | MIT | mobile, console |
+| `has-flag` | 3.0.0 | MIT | mobile |
+| `has-flag` | 4.0.0 | MIT | mobile, console |
 | `hasown` | 2.0.4 | MIT | mobile, console |
 | `hermes-compiler` | 250829098.0.17 | MIT | mobile, console |
-| `hermes-estree` | 0.35.0, 0.36.0, 0.36.1 | MIT | mobile, console |
-| `hermes-parser` | 0.35.0, 0.36.0, 0.36.1 | MIT | mobile, console |
+| `hermes-estree` | 0.35.0, 0.36.0 | MIT | mobile, console |
+| `hermes-estree` | 0.36.1 | MIT | mobile |
+| `hermes-parser` | 0.35.0, 0.36.0 | MIT | mobile, console |
+| `hermes-parser` | 0.36.1 | MIT | mobile |
 | `hoist-non-react-statics` | 3.3.2 | BSD-3-Clause | mobile |
 | `hosted-git-info` | 7.0.2 | ISC | mobile |
 | `html-parse-stringify` | 4.0.1 | MIT | mobile, console |
 | `http-errors` | 2.0.1 | MIT | mobile, console |
 | `https-proxy-agent` | 7.0.6 | MIT | mobile, console |
-| `i18next` | 26.5.11, 26.7.2 | MIT | mobile, console |
-| `iceberg-js` | 0.8.1 | MIT | neither |
+| `i18next` | 26.5.11 | MIT | mobile |
+| `i18next` | 26.7.2 | MIT | console |
+| `iceberg-js` | 0.8.1 | MIT | mobile, console |
 | `ignore` | 5.3.2 | MIT | mobile |
 | `imurmurhash` | 0.1.4 | MIT | mobile, console |
 | `inherits` | 2.0.4 | ISC | mobile, console |
@@ -459,7 +487,8 @@ workspace only.
 | `jest-worker` | 29.7.0 | MIT | mobile, console |
 | `jimp-compact` | 0.16.1 | MIT | mobile |
 | `js-tokens` | 4.0.0 | MIT | mobile, console |
-| `js-yaml` | 3.15.2, 4.3.2 | MIT | mobile, console |
+| `js-yaml` | 3.15.2 | MIT | mobile, console |
+| `js-yaml` | 4.3.2 | MIT | mobile |
 | `jsc-safe-url` | 0.2.4 | 0BSD | mobile, console |
 | `jsesc` | 3.1.0 | MIT | mobile, console |
 | `json-stringify-pretty-compact` | 4.0.0 | MIT | mobile |
@@ -476,31 +505,48 @@ workspace only.
 | `log-symbols` | 2.2.0 | MIT | mobile |
 | `loose-envify` | 1.4.0 | MIT | mobile, console |
 | `lru-cache` | 11.5.3 | BlueOak-1.0.0 | mobile, console |
-| `lru-cache` | 5.1.1, 10.4.3 | ISC | mobile, console |
+| `lru-cache` | 5.1.1 | ISC | mobile, console |
+| `lru-cache` | 10.4.3 | ISC | mobile |
 | `lucide-react` | 1.93.0 | ISC | console |
 | `makeerror` | 1.0.12 | BSD-3-Clause | mobile, console |
 | `marky` | 1.3.0 | Apache-2.0 | mobile, console |
 | `memoize-one` | 5.2.1 | MIT | mobile, console |
 | `merge-options` | 3.0.4 | MIT | mobile |
 | `merge-stream` | 2.0.0 | MIT | mobile, console |
-| `metro` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-babel-transformer` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-cache` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-cache-key` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-config` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-core` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-file-map` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-minify-terser` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-resolver` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-runtime` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-source-map` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-symbolicate` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-transform-plugins` | 0.84.5, 0.84.6 | MIT | mobile, console |
-| `metro-transform-worker` | 0.84.5, 0.84.6 | MIT | mobile, console |
+| `metro` | 0.84.5 | MIT | mobile |
+| `metro` | 0.84.6 | MIT | mobile, console |
+| `metro-babel-transformer` | 0.84.5 | MIT | mobile |
+| `metro-babel-transformer` | 0.84.6 | MIT | mobile, console |
+| `metro-cache` | 0.84.5 | MIT | mobile |
+| `metro-cache` | 0.84.6 | MIT | mobile, console |
+| `metro-cache-key` | 0.84.5 | MIT | mobile |
+| `metro-cache-key` | 0.84.6 | MIT | mobile, console |
+| `metro-config` | 0.84.5 | MIT | mobile |
+| `metro-config` | 0.84.6 | MIT | mobile, console |
+| `metro-core` | 0.84.5 | MIT | mobile |
+| `metro-core` | 0.84.6 | MIT | mobile, console |
+| `metro-file-map` | 0.84.5 | MIT | mobile |
+| `metro-file-map` | 0.84.6 | MIT | mobile, console |
+| `metro-minify-terser` | 0.84.5 | MIT | mobile |
+| `metro-minify-terser` | 0.84.6 | MIT | mobile, console |
+| `metro-resolver` | 0.84.5 | MIT | mobile |
+| `metro-resolver` | 0.84.6 | MIT | mobile, console |
+| `metro-runtime` | 0.84.5 | MIT | mobile |
+| `metro-runtime` | 0.84.6 | MIT | mobile, console |
+| `metro-source-map` | 0.84.5 | MIT | mobile |
+| `metro-source-map` | 0.84.6 | MIT | mobile, console |
+| `metro-symbolicate` | 0.84.5 | MIT | mobile |
+| `metro-symbolicate` | 0.84.6 | MIT | mobile, console |
+| `metro-transform-plugins` | 0.84.5 | MIT | mobile |
+| `metro-transform-plugins` | 0.84.6 | MIT | mobile, console |
+| `metro-transform-worker` | 0.84.5 | MIT | mobile |
+| `metro-transform-worker` | 0.84.6 | MIT | mobile, console |
 | `micromatch` | 4.0.8 | MIT | mobile, console |
 | `mime` | 1.6.0 | MIT | mobile, console |
-| `mime-db` | 1.52.0, 1.54.0 | MIT | mobile, console |
-| `mime-types` | 2.1.35, 3.0.2 | MIT | mobile, console |
+| `mime-db` | 1.52.0 | MIT | mobile |
+| `mime-db` | 1.54.0 | MIT | mobile, console |
+| `mime-types` | 2.1.35 | MIT | mobile |
+| `mime-types` | 3.0.2 | MIT | mobile, console |
 | `mimic-fn` | 1.2.0 | MIT | mobile |
 | `minimatch` | 11.0.10 | BlueOak-1.0.0 | mobile, console |
 | `minimatch` | 3.1.5 | ISC | mobile, console |
@@ -510,14 +556,16 @@ workspace only.
 | `ms` | 2.0.0, 2.1.3 | MIT | mobile, console |
 | `multitars` | 1.0.2 | MIT | mobile |
 | `nanoid` | 3.3.20 | MIT | mobile |
-| `negotiator` | 0.6.3, 0.6.4, 1.1.0 | MIT | mobile, console |
+| `negotiator` | 0.6.3, 0.6.4 | MIT | mobile |
+| `negotiator` | 1.1.0 | MIT | mobile, console |
 | `node-forge` | 1.4.4 | (BSD-3-Clause OR GPL-2.0) | mobile |
 | `node-int64` | 0.4.0 | MIT | mobile, console |
 | `node-releases` | 2.0.58 | MIT | mobile, console |
 | `normalize-path` | 3.0.0 | MIT | mobile, console |
 | `npm-package-arg` | 11.0.3 | ISC | mobile |
 | `nullthrows` | 1.1.1 | MIT | mobile, console |
-| `ob1` | 0.84.5, 0.84.6 | MIT | mobile, console |
+| `ob1` | 0.84.5 | MIT | mobile |
+| `ob1` | 0.84.6 | MIT | mobile, console |
 | `on-finished` | 2.3.0, 2.4.1 | MIT | mobile, console |
 | `on-headers` | 1.1.0 | MIT | mobile |
 | `onetime` | 2.0.1 | MIT | mobile |
@@ -551,8 +599,10 @@ workspace only.
 | `react-dom` | 19.2.3 | MIT | mobile, console |
 | `react-fast-compare` | 3.2.2 | MIT | mobile |
 | `react-freeze` | 1.0.4 | MIT | mobile |
-| `react-i18next` | 17.1.9, 17.1.13 | MIT | mobile, console |
-| `react-is` | 16.13.1, 18.3.1, 19.3.0 | MIT | mobile, console |
+| `react-i18next` | 17.1.9 | MIT | mobile |
+| `react-i18next` | 17.1.13 | MIT | console |
+| `react-is` | 16.13.1, 19.3.0 | MIT | mobile |
+| `react-is` | 18.3.1 | MIT | mobile, console |
 | `react-native` | 0.86.3 | MIT | mobile, console |
 | `react-native-drawer-layout` | 4.2.12 | MIT | mobile |
 | `react-native-gesture-handler` | 2.32.0 | MIT | mobile |
@@ -613,9 +663,11 @@ workspace only.
 | `stream-buffers` | 2.2.0 | Unlicense | mobile |
 | `strict-uri-encode` | 2.0.0 | MIT | mobile |
 | `string-width` | 4.2.3 | MIT | mobile, console |
-| `strip-ansi` | 5.2.0, 6.0.1 | MIT | mobile, console |
+| `strip-ansi` | 5.2.0 | MIT | mobile |
+| `strip-ansi` | 6.0.1 | MIT | mobile, console |
 | `structured-headers` | 0.4.1 | MIT | mobile |
-| `supports-color` | 5.5.0, 7.2.0, 8.1.1 | MIT | mobile, console |
+| `supports-color` | 5.5.0 | MIT | mobile |
+| `supports-color` | 7.2.0, 8.1.1 | MIT | mobile, console |
 | `supports-hyperlinks` | 2.3.0 | MIT | mobile |
 | `supports-preserve-symlinks-flag` | 1.0.0 | MIT | mobile, console |
 | `tailwind-merge` | 3.7.3 | MIT | console |
@@ -631,7 +683,8 @@ workspace only.
 | `toqr` | 0.1.1 | MIT | mobile |
 | `tslib` | 2.8.1, 2.9.1 | 0BSD | mobile, console |
 | `type-detect` | 4.0.8 | MIT | mobile, console |
-| `type-fest` | 0.7.1, 0.21.3 | (MIT OR CC0-1.0) | mobile, console |
+| `type-fest` | 0.7.1 | (MIT OR CC0-1.0) | mobile, console |
+| `type-fest` | 0.21.3 | (MIT OR CC0-1.0) | mobile |
 | `ua-parser-js` | 0.7.42 | MIT | mobile |
 | `undici-types` | 7.24.6 | MIT | mobile, console |
 | `unicode-canonical-property-names-ecmascript` | 2.0.1 | MIT | mobile, console |
@@ -658,7 +711,8 @@ workspace only.
 | `which` | 2.0.2 | ISC | mobile, console |
 | `wrap-ansi` | 7.0.0 | MIT | mobile, console |
 | `write-file-atomic` | 4.0.2 | ISC | mobile, console |
-| `ws` | 7.5.14, 8.23.0 | MIT | mobile, console |
+| `ws` | 7.5.14 | MIT | mobile, console |
+| `ws` | 8.23.0 | MIT | mobile |
 | `xcode` | 4.0.0 | Apache-2.0 | mobile |
 | `xml2js` | 0.6.0 | MIT | mobile |
 | `xmlbuilder` | 11.0.1, 15.1.1 | MIT | mobile |
