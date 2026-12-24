@@ -2,6 +2,7 @@
 // "Block <full name>?", what blocking does, the shared upcoming trips that will be cancelled with no penalty,
 // then Block (destructive) and Cancel. The blocked member is never told: nothing here hints at telling them.
 import { fireEvent, screen } from '@testing-library/react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { cousjTheme } from '../../../theme/theme';
@@ -132,5 +133,17 @@ describe('BlockSheet (M63)', () => {
     await renderWithI18n(<BlockSheet {...props({ effects: [MONDAY], status: 'error' })} />);
     const text = visibleTexts().join(' ');
     expect(text).not.toMatch(/notif|told|inform|let .* know|student/iu);
+  });
+});
+
+describe('offline (05 §4.1, S-OFF)', () => {
+  beforeEach(() => setConnection({ offline: true }));
+  afterEach(() => resetConnection());
+
+  it('greys Block, keeps Cancel, and says why', async () => {
+    await renderWithI18n(<BlockSheet {...props()} />);
+    expect(block()).toBeDisabled();
+    expect(cancel()).not.toBeDisabled();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
   });
 });

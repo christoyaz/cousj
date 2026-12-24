@@ -281,7 +281,7 @@ describe('AppBottomSheet with a screen reader on (05 Â§4.9: the list is the mapâ
   });
 });
 
-describe('AppBottomSheet and the iOS keyboard', () => {
+describe('AppBottomSheet and the keyboard', () => {
   const os = Platform.OS;
   // Made before each test: an earlier block restores every mock.
   let snap: jest.SpyInstance;

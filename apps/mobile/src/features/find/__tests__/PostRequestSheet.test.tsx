@@ -2,6 +2,7 @@
 // trip (the pickup point and the campus, the day and "arrive by"), the optional note (200 characters, trimmed), no
 // privacy line and no expiry line, and "Post my request" with its busy and error states. Typed props, no server.
 import { fireEvent, screen } from '@testing-library/react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import { PostRequestSheet, type PostRequestSheetProps } from '../screens/PostRequestSheet';
 
@@ -98,4 +99,15 @@ it('has a visible Close, so no drag is needed to leave (05 M24; a11y P9, G8)', a
 it('holds Close while the request is being sent (05 M24)', async () => {
   await renderWithI18n(sheet({ onClose: jest.fn(), submitting: true }));
   expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+});
+
+describe('offline (05 §4.1, S-OFF)', () => {
+  beforeEach(() => setConnection({ offline: true }));
+  afterEach(() => resetConnection());
+
+  it('greys posting and says why', async () => {
+    await renderWithI18n(sheet());
+    expect(submit()).toBeDisabled();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
+  });
 });

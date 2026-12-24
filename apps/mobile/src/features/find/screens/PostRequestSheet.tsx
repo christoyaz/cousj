@@ -12,6 +12,8 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, NoteField, StatusStrip } from '../../../ui';
 import { tripDay } from '../../trip';
 import { SheetTitle } from '../../../ui/SheetTitle';
+import { useConnection } from '../../../lib/connection';
+import { OfflineReason } from '../../connection';
 
 export interface PostRequestSheetProps {
   /** The searched point's label. */
@@ -44,6 +46,7 @@ export function PostRequestSheet({
 }: PostRequestSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const [note, setNote] = useState('');
   const grey = { color: theme.colors.onSurfaceVariant };
   const when = (spoken: boolean) => {
@@ -84,11 +87,13 @@ export function PostRequestSheet({
         size="lg"
         label={t('find.post.submit')}
         loading={submitting}
+        disabled={offline}
         onPress={() => {
           onSubmit({ note: note.trim() });
         }}
         testID="find.post.submit"
       />
+      <OfflineReason />
       {onClose === undefined ? null : (
         <AppButton
           variant="tertiary"

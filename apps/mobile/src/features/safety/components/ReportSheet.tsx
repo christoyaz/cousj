@@ -25,6 +25,8 @@ import {
 import { PAYMENT_ROW, PICKABLE_ROWS, type ReportCategoryRow } from '../categories';
 import type { ReportSendStatus, ReportSubmission } from '../types';
 import { SheetTitle } from '../../../ui/SheetTitle';
+import { useConnection } from '../../../lib/connection';
+import { OfflineReason } from '../../connection';
 
 /** The note's limit (05 M62; 03 `create_report` `p_note` ≤ 1000). */
 export const REPORT_NOTE_MAX = 1000;
@@ -66,6 +68,7 @@ export function ReportSheet({
 }: ReportSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const [picked, setPicked] = useState<ReportCategoryRow | null>(null);
   const [note, setNote] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(false);
@@ -195,10 +198,11 @@ export function ReportSheet({
         size="lg"
         label={t('report.send')}
         loading={sending}
-        disabled={status === 'rate_limited'}
+        disabled={status === 'rate_limited' || offline}
         onPress={submit}
         testID="report-send"
       />
+      <OfflineReason />
       {close}
     </View>
   );

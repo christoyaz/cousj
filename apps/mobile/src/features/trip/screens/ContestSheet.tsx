@@ -15,6 +15,8 @@ import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, AppTextField, StatusStrip, ToggleChip } from '../../../ui';
 import { CONTEST_REASONS, contestReasonKey } from '../contest';
+import { useConnection } from '../../../lib/connection';
+import { OfflineReason } from '../../connection';
 
 const TITLE = tk('contest.title');
 const TITLE_LATE = tk('contest.late.title');
@@ -48,6 +50,7 @@ export function ContestSheet({
 }: ContestSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const [reasonCode, setReasonCode] = useState<ContestReasonCode | null>(null);
   const [note, setNote] = useState('');
   const when = `${formatDate(until)}, ${formatTime(until)}`;
@@ -122,13 +125,14 @@ export function ContestSheet({
         size="lg"
         label={t('contest.send')}
         loading={submitting}
-        disabled={reasonCode === null}
+        disabled={reasonCode === null || offline}
         onPress={() => {
           if (reasonCode === null || submitting) return;
           onSubmit({ reasonCode, note: note.trim() });
         }}
         testID="contest.send"
       />
+      <OfflineReason />
       <AppButton
         variant="text"
         label={t('common.close')}
