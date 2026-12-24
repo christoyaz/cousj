@@ -64,7 +64,8 @@ begin
     raise exception using errcode = 'PT400', message = 'invalid_input',
       detail = json_build_object('field', 'batch', 'rule', 'range')::text, hint = 'errors.invalid_input';
   end if;
-  update private.notification_outbox as o set status = 'cancelled', last_error = 'no_token', claimed_at = null
+  update private.notification_outbox as o set status = 'cancelled', claimed_at = null,
+    last_error = case when exists (select 1 from public.push_tokens as t where t.user_id = o.recipient_id) then 'deletion' else 'no_token' end
   where o.id in (
     select d.id from private.notification_outbox as d
     where d.status in ('pending', 'failed') and d.not_before <= now() and d.next_attempt_at <= now()

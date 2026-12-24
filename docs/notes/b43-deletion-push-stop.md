@@ -16,3 +16,9 @@ later request clears them once it ends), and `private.emit` (re-created once, in
 | Date            | Step | What was done                                                                    |
 | --------------- | ---- | -------------------------------------------------------------------------------- |
 | Wed 23 Dec 2026 | B43  | Cloud thread (Claude Sonnet): stop pushes to a member with a deletion scheduled. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                   | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Thu 24 Dec 2026 | B43 | Decided by Claude (technical; B43 part 1b, the coordinator's ask of 23 Dec). A member with a deletion scheduled gets no push, but a driver or passenger whose trip is running keeps them until it ends (they are still told what happens on it); the in-app notice is always stored; `svc.outbox_claim` cancels a due push at claim, with the reason `deletion` when a token still exists. | 03 §3.18, §3.20  |

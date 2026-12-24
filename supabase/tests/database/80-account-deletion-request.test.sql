@@ -10,7 +10,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(88);
+select plan(89);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -128,7 +128,8 @@ select pg_temp.flip($q$ update public.profile_private set account_status = 'acti
 -- 2. A member with a pin: asked, scheduled, signed out, nothing new
 -- ================================================================================================================
 insert into auth.sessions (id, user_id)
-select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-ACC');
+select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-ACC')
+on conflict (id) do nothing; -- the fixtures already hold them
 select pg_temp.token('U-INV');
 select pg_temp.token('U-DRV');
 select pg_temp.token('U-UNR');
@@ -314,6 +315,8 @@ select is(pg_temp.queued('U-DRV', 'pending'), 1::bigint, 'once the trip is over 
 select ok(svc.outbox_claim(100) is not null, 'the dispatcher claims its due pushes');
 select is(pg_temp.queued('U-DRV', 'cancelled'), 1::bigint, 'the push queued during the trip is cancelled at claim once it is over');
 select is(pg_temp.queued('U-DRV', 'sending'), 0::bigint, 'and is not sent');
+select is((select o.last_error from private.notification_outbox as o where o.dedupe_key = 'b43test:running:U-DRV'), 'deletion',
+  'with the reason named: the deletion, not a missing token');
 select pg_temp.request('U-DRV');
 select is((select count(*) from public.push_tokens as t where t.user_id = pg_temp.uid('U-DRV')), 0::bigint,
   'a later request, with the trip over, clears the token');
