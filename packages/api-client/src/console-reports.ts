@@ -5,11 +5,15 @@
 // Each answer is parsed with @cousj/schemas and settles as the other reads do (first-run-reads.ts): the server's parsed error (`forbidden`, `mfa_required`, `not_found`), a
 // fault on the way, or the `unknown` error on a malformed answer. The caller owns the time limit.
 import {
+  parseRemovedMessage,
   parseReportAction,
+  parseReportConversation,
   parseReportDetail,
   parseReportList,
+  type RemovedMessage,
   type ReportAction,
   type ReportCategory,
+  type ReportConversation,
   type ReportDetail,
   type ReportList,
   type ReportSource,
@@ -146,5 +150,66 @@ export const adminDismissReport = reasoned('admin_dismiss_report');
 export const adminEscalateReport = reasoned('admin_escalate_report');
 /** Reopens a closed report (admin); an escalated one comes back escalated. */
 export const adminReopenReport = reasoned('admin_reopen_report');
+
+/** The part of a client the conversation calls use; a SupabaseClient typed with the generated Database has it. */
+export interface ReportConversationClient {
+  rpc(
+    name: 'admin_get_report_conversation',
+    args: { p_report_id: string; p_reason: string },
+  ): { abortSignal(signal: AbortSignal): Pending };
+  rpc(
+    name: 'admin_remove_message',
+    args: {
+      p_report_id: string;
+      p_message_id: number;
+      p_reason: string;
+      p_client_request_id: string;
+    },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+/** The report's attached conversation; every call is audited, so the reason is 10 to 500 characters. */
+export async function adminGetReportConversation(
+  client: ReportConversationClient,
+  reportId: string,
+  reason: string,
+  signal: AbortSignal,
+): Promise<RpcResult<ReportConversation>> {
+  return settle(
+    await client
+      .rpc('admin_get_report_conversation', { p_report_id: reportId, p_reason: reason })
+      .abortSignal(signal),
+    signal,
+    parseReportConversation,
+  );
+}
+
+export interface RemoveMessageRequest {
+  reportId: string;
+  messageId: string;
+  reason: string;
+  /** Replays the same removal when sent again. */
+  clientRequestId: string;
+}
+
+/** Hides one message of the report's conversation from both members (the report must be taken). */
+export async function adminRemoveMessage(
+  client: ReportConversationClient,
+  { reportId, messageId, reason, clientRequestId }: RemoveMessageRequest,
+  signal: AbortSignal,
+): Promise<RpcResult<RemovedMessage>> {
+  return settle(
+    await client
+      .rpc('admin_remove_message', {
+        p_report_id: reportId,
+        p_message_id: Number(messageId),
+        p_reason: reason,
+        p_client_request_id: clientRequestId,
+      })
+      .abortSignal(signal),
+    signal,
+    parseRemovedMessage,
+  );
+}
 
 export { REPORT_CATEGORIES, REPORT_SOURCES, REPORT_STATUSES } from '@cousj/schemas';
