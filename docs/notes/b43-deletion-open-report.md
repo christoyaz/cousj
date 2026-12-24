@@ -22,14 +22,17 @@ student); a decision on such a report cannot be corrected (a reopened report fin
 reopened after the code is gone does not bring it back; the console has no control for `admin_sanction_departed` yet (owed to the console
 thread); the privacy notice text is the student's and is not changed here; the expiry of codes with a date is the hourly job's (part 6).
 
-Accepted lows from the last Opus check and the security review (no high or medium open): the admins are not sent the usual
-`staff.report_escalated` notice when the deletion escalates a staff member's open report (it sits in the admin queue); two narrow
+Accepted lows from the last Opus check and the security review (no high or medium open): two narrow
 deadlock windows between a deletion and a report action exist as they did before (Postgres aborts one side, the call is retried); a
 report filed in the race with a deletion gets a raw foreign-key error and stores nothing; `admin_sanction_departed` checks the parties of
 this report only (the target's id is gone, so the recent-trip check of `admin_apply_sanction` cannot run); the M61 screen must handle
 `invalid_state` with the reason `seat_appeared`. Part 6 must delete a code past its `until` only when it waits for no report.
 
-Red output: `/mnt/project-files/lanes/B43-deletion/part-5b/red-5c.txt`.
+Added 24 Dec (coordinator's note): when the deletion escalates a staff member's open report, every admin who is no party now gets the usual
+`staff.report_escalated` notice, as `admin_escalate_report` sends it (test 86, case 14; plan 53). A lift of a ban decided by
+`admin_sanction_departed` is its own part (5d), as that ban could not be lifted before.
+
+Red output: `/mnt/project-files/lanes/B43-deletion/part-5b/red-5c.txt`; the notice: `red-escalation-notice.txt`.
 
 ## CHANGELOG
 

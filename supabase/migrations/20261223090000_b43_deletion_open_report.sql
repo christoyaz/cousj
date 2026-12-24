@@ -35,6 +35,8 @@ declare
   v_id uuid;
   v_seats integer := 0;
   v_held text;
+  v_audit bigint;
+  v_admin uuid;
 begin
   if p_user_id is null or p_now is null then
     raise exception using errcode = 'PT400', message = 'invalid_input',
@@ -153,8 +155,18 @@ begin
     update public.reports as r set status = 'in_review' where r.target_user_id = p_user_id and r.status = 'open';
     for v_id in select r.id from public.reports as r where r.target_user_id = p_user_id and r.status = 'in_review' order by r.id loop
       update public.reports as r set status = 'escalated' where r.id = v_id;
-      perform private.audit(null, 'report.escalate', 'report', v_id::text, jsonb_build_object('status', jsonb_build_array('in_review', 'escalated')),
+      v_audit := private.audit(null, 'report.escalate', 'report', v_id::text, jsonb_build_object('status', jsonb_build_array('in_review', 'escalated')),
         'Escalated when the staff member''s account was deleted.');
+      -- As admin_escalate_report does (the call has no signed-in actor here, so no block can hide it): every admin who is no party is told.
+      for v_admin in
+        select distinct ur.user_id from public.user_roles as ur join public.reports as r on r.id = v_id
+        where ur.role = 'admin' and ur.user_id <> p_user_id and private.has_role(ur.user_id, 'admin')
+          and not private.is_report_party(ur.user_id, r.reporter_id, p_user_id, r.trip_id)
+        order by ur.user_id
+      loop
+        perform private.emit('staff.report_escalated', v_admin, jsonb_build_object('report_id', v_id),
+          'staff.report_escalated:' || v_id::text || ':' || v_audit::text || ':' || v_admin::text);
+      end loop;
     end loop;
   end if;
   if (exists (select 1 from public.profile_private as pp where pp.user_id = p_user_id and pp.account_status = 'suspended'
