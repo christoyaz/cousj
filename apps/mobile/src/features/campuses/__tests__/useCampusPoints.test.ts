@@ -205,27 +205,3 @@ describe('useCampusPoints, after an offline start', () => {
     }
   });
 });
-
-describe('useCampusPoints, after an offline start', () => {
-  afterEach(() => resetConnection());
-
-  // Home draws its map only with these: read once, an offline start left "Map unavailable" until a restart.
-  it('reads again when the connection comes back after a failed read, and only then', async () => {
-    const { result } = await renderHook(() => useCampusPoints());
-    await act(() => setConnection({ offline: true }));
-    await act(() => {
-      calls[0]?.fail(new Error('down'));
-    });
-    expect(result.current).toEqual({ status: 'error' });
-    expect(calls).toHaveLength(1);
-    await act(() => setConnection({ offline: false }));
-    expect(calls).toHaveLength(2);
-    await act(() => {
-      calls[1]?.answer({ data: [CST], error: null });
-    });
-    expect(result.current).toEqual({ status: 'ready', points: [CST] });
-    await act(() => setConnection({ offline: true }));
-    await act(() => setConnection({ offline: false }));
-    expect(calls).toHaveLength(2);
-  });
-});
