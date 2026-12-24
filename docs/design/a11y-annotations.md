@@ -131,7 +131,7 @@ Each screen: headings (in order), focus order, the controls that need more than 
 
 ### M17 · Pin picker (S6-Pin#0–#3; S7-Route#2)
 - Headings: the label card's place "Near Gemmayzeh, Beirut" is the sheet's `header` [P]; "Common spots", "Recent" (2) [P].
-- Focus order: P6 (Back → Zoom in → Zoom out → attribution) → the pin → handle (P7) → the privacy tip or "About this point" → place label + drive time → Use my location → common spots → recents → Confirm this point.
+- Focus order: P6 (Back → Zoom in → Zoom out → attribution) → the pin → handle (P7) → place label + drive time → Use my location → the privacy tip or "About this point" → common spots → recents → Confirm this point (*amended Thu 24 Dec 2026: "Use my location" is the first of the tools, 05 M17*).
 - The map: hidden. The pin (decided r2-11): one focus stop, a `button` "Pickup point, near Gemmayzeh, Beirut" with four accessibility actions "Move north", "Move south", "Move east", "Move west" (one step each) [P]. The label card says where the point is ("Near Gemmayzeh, Beirut. 18 minutes to CST Mar Roukoz.") and is announced polite whenever the point moves [P].
 - Privacy tip: `text` region with a `header` "About this point" and a "Got it" `button` (36 × 20 → hit slop) [V]; later the `button` "About this point" (P20).
 - Rows: `button` "Use my location"; "Saint Nicolas stairs, Gemmayzeh"; "Gemmayzeh, near the stairs, used on Monday 5 October" [V].

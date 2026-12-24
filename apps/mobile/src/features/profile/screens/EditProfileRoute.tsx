@@ -1,21 +1,26 @@
 // M44's route (05 M44, §3.2 `(app)/profile/edit`; B26): what the route file re-exports. A card with its own bar,
-// Back and "Edit profile" (07 §5.12), the form (EditProfileScreen: the read-only name and e-mail, Faculty
-// (optional)) and Save in the action bar. It reads the member's profile (queries.ts's useMyProfile) and the
+// Back and "Edit profile" (07 §5.12), the form (EditProfileScreen: the read-only name and e-mail, Faculty,
+// Campus) and Save in the action bar. It reads the member's profile (queries.ts's useMyProfile) and the
 // faculties (profile-reads-queries.ts's useFaculties); while the profile loads, S-LOAD's placeholder; a failed
-// read is S-ERR with Try again. Save sends update_my_profile with the chosen faculty and the member's home
-// campus unchanged (the RPC writes both; a null clears one), so it waits for a change; while it runs it is busy;
-// a refusal is a snackbar with its line and the page stays; success goes back, M15 already holding the saved
-// profile (useSaveMyProfile hands it over, 05 §7.3). A faculty the member holds that the list no longer shows
-// (it closed; 02 §6.1.1 lets them keep it) is listed so it stays checked. The Home row and the campus choice
-// are not drawn (decisions log, B26).
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+// read is S-ERR with Try again. Save sends update_my_profile with the chosen faculty and campus (the RPC writes
+// both; a null clears one), so it waits for a change; while it runs it is busy; a refusal is a snackbar with its
+// line and the page stays; success goes back, M15 already holding the saved profile (useSaveMyProfile hands it
+// over, 05 §7.3). A faculty the member holds that the list no longer shows (it closed; 02 §6.1.1 lets them keep
+// it) is listed so it stays checked. Offline, the strip shows under the bar and Save waits (S-OFF). The Home row
+// sets and removes the home point (02 S0-124b).
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useConnection } from '../../../lib/connection';
 import { errorText } from '../../../lib/errors';
+import { takePinResult } from '../../../lib/pin-result';
 import { useAppTheme } from '../../../theme/theme';
 import { ActionBar, AppIconButton, AppSnackbar, AppText, ErrorState, Skeleton } from '../../../ui';
+import { useActiveCampuses } from '../../campuses';
+import { OfflineNotice } from '../../connection';
+import { setPinStart, useMyHomePoint } from '../../pin';
 import { useFaculties } from '../profile-reads-queries';
 import { useMyProfile, useSaveMyProfile, type MyProfile } from '../queries';
 import { EditProfileScreen, type FacultyChoice } from './EditProfileScreen';
@@ -34,6 +39,33 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
   const [choice, setChoice] = useState<string | null | undefined>(undefined);
   const [hidden, setHidden] = useState(false);
   const selected = choice === undefined ? current : choice;
+  const campuses = useActiveCampuses();
+  const [campusChoice, setCampusChoice] = useState<string | null>(null);
+  const campusId = campusChoice ?? profile.homeCampusId;
+  const { offline } = useConnection();
+
+  // The home point (02 S0-124b): picked on M17, which checks it against a campus (the member's own, else the
+  // first open one), and saved as soon as it comes back.
+  const home = useMyHomePoint();
+  const [homeFailed, setHomeFailed] = useState(false);
+  const homeCampus =
+    profile.homeCampusId ??
+    (campuses.query.status === 'ready' ? campuses.query.campuses[0]?.id : undefined) ??
+    null;
+  const saveHome = home.save;
+  // Only the picker this page opened may hand a point back: one left waiting from before (another account on this
+  // phone) is taken and dropped, never saved.
+  const picking = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      const point = takePinResult('home');
+      if (point === null || !picking.current) return;
+      picking.current = false;
+      setHomeFailed(false);
+      void saveHome({ lat: point.lat, lng: point.lng }).then((ok) => setHomeFailed(!ok));
+    }, [saveHome]),
+  );
+  const saved = home.query.status === 'ready' ? home.query.home : null;
 
   let faculty: FacultyChoice;
   const query = faculties.query;
@@ -62,13 +94,35 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
     faculty = { status: 'loading' };
   }
 
+  let campus: FacultyChoice;
+  const cq = campuses.query;
+  if (cq.status === 'ready') {
+    campus = {
+      status: 'ready',
+      options: cq.campuses.map(({ id, name }) => ({ code: id, name })),
+      selected: campusId,
+      onSelect: setCampusChoice,
+    };
+  } else if (cq.status === 'error') {
+    const message = errorText(cq.error, REF);
+    campus = {
+      status: 'error',
+      text: t(message.key, message.params),
+      retrying: cq.retrying,
+      onRetry: () => campuses.retry(),
+      onHelp: () => router.push('/help'),
+    };
+  } else {
+    campus = { status: 'loading' };
+  }
+
+  const changed = selected !== current || campusId !== profile.homeCampusId;
+
   const onSave = () => {
     setHidden(false);
-    void saving
-      .save({ facultyCode: selected, homeCampusId: profile.homeCampusId })
-      .then((saved) => {
-        if (saved !== null) goBack();
-      });
+    void saving.save({ facultyCode: selected, homeCampusId: campusId }).then((saved) => {
+      if (saved !== null) goBack();
+    });
   };
   const refusal = saving.error === null ? null : errorText(saving.error, REF);
   return (
@@ -78,6 +132,28 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
           fullName={`${profile.firstName} ${profile.lastName}`}
           email={profile.email}
           faculty={faculty}
+          campus={campus}
+          homeLabel={saved === null ? null : t('profile.edit.home.saved')}
+          onEditHome={
+            home.query.status !== 'ready' || homeCampus === null
+              ? undefined
+              : () => {
+                  picking.current = true;
+                  setPinStart('home', saved);
+                  router.push({
+                    pathname: '/pin',
+                    params: { purpose: 'home', direction: 'to_campus', campus: homeCampus },
+                  });
+                }
+          }
+          onRemoveHome={
+            saved === null
+              ? undefined
+              : () => {
+                  setHomeFailed(false);
+                  void saveHome(null).then((ok) => setHomeFailed(!ok));
+                }
+          }
         />
         {/* Above the action bar: at the bottom of the form's own area. */}
         <View
@@ -90,13 +166,19 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
             onDismiss={() => setHidden(true)}
             testID="profile-edit-refusal"
           />
+          <AppSnackbar
+            visible={homeFailed}
+            message={t('profile.edit.home.failed')}
+            onDismiss={() => setHomeFailed(false)}
+            testID="profile-edit-home-failed"
+          />
         </View>
       </View>
       <ActionBar
         primary={{
           label: t('profile.edit.save'),
           onPress: onSave,
-          disabled: selected === current || query.status !== 'ready',
+          disabled: offline || !changed || query.status !== 'ready' || cq.status !== 'ready',
           loading: saving.busy,
         }}
       />
@@ -178,6 +260,7 @@ export function EditProfileRoute() {
           {t('profile.edit')}
         </AppText>
       </View>
+      <OfflineNotice loaded={state.kind === 'ready'} />
       {body}
     </View>
   );

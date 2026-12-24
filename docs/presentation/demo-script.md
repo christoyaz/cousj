@@ -42,26 +42,22 @@
 
 **The live demo: 5 minutes, the core only, DS-02 to DS-08.** DS-01 (sign-in and first run) is a 20-second clip
 inside the pitch, because it needs the phone signed in as Yara Rizk, and DS-03 needs it signed in as Maya
-Khoury (OQ-DS-7). Each extra that has passed its mini-gate shows inside these scenes (its flag ON): the car on
-DS-02 and DS-03 (X1), the price on DS-02 and DS-03 (X3), Maya's top-up inside DS-03 (X6: she starts at US$0,
-02 §14.4, and 05 M27 asks for a top-up before a request), the rating at the end of DS-07 (X4), the Emergency
-button on DS-07 (X5), the Instant booking row on DS-02 (X7). The full extra blocks (§5) are for the backup
-video, clips and Q&A.
+Khoury (OQ-DS-7). The live run has no extra: the extras are shown in a video (§5), not in the 10 minutes. The
+"with X1" to "with X7" notes in the scene cards below describe that video.
 
-| Slot | Scene                                                            | Seconds (X6 on) | Seconds (X6 off) |
-| ---- | ---------------------------------------------------------------- | --------------- | ---------------- |
-| 0:00 | DS-02 Karim offers his Monday commute                            | 40              | 40               |
-| 0:40 | DS-03 Maya finds Karim and asks for a seat (with X6: the top-up) | 80              | 60               |
-| 2:00 | DS-04 Karim answers                                              | 30              | 30               |
-| 2:30 | DS-05 They talk in the app                                       | 20              | 20               |
-| 2:50 | DS-06 Another campus: "Where to?" CSH                            | 25              | 25               |
-| 3:15 | DS-07 Trip day, live, then arrival                               | 55              | 55               |
-| 4:10 | DS-08 A report, and the console decides                          | 50              | 50               |
-| 5:00 | end                                                              | 300             | 280 (20 s slack) |
+| Slot | Scene                                   | Seconds          |
+| ---- | --------------------------------------- | ---------------- |
+| 0:00 | DS-02 Karim offers his Monday commute   | 40               |
+| 0:40 | DS-03 Maya finds Karim and asks         | 60               |
+| 1:40 | DS-04 Karim answers                     | 30               |
+| 2:10 | DS-05 They talk in the app              | 20               |
+| 2:30 | DS-06 Another campus: "Where to?" CSH   | 25               |
+| 2:55 | DS-07 Trip day, live, then arrival      | 55               |
+| 3:50 | DS-08 A report, and the console decides | 50               |
+| 4:40 | end                                     | 280 (20 s slack) |
 
-With X6 on there is no slack. With X6 off, every slot after DS-03 starts 20 s earlier and the 20 s are slack at
-the end. DS-07's trip is placed so both timings work (§8.1 (3)). If a rehearsal (B112) runs over, DS-06 becomes
-a 25-second clip first.
+DS-07's trip is placed by the reset (§8.1 (3)). If a rehearsal (B112) runs over, DS-06 becomes a 25-second
+clip first.
 
 **In the pitch:** the DS-01 clip (20 s) and the SEC and DEP clips (§6).
 
@@ -71,25 +67,26 @@ extra block of §5. Each backup clip is recorded after its own `demo:reset`, on 
 
 ## 2. Setup
 
-| Item            | Default                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Driver          | Karim Haddad on the PC's Android emulator (Google Play image), mirrored on the projector                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Passenger       | Maya Khoury on the student's Android phone, mirrored with scrcpy beside the emulator                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Console         | A laptop browser, signed in before the demo as the moderator, Lina Fares. The console signs out after 15 min without a click or a key, with a warning at 13 min (06 §4.4), and nobody touches it during the 10-minute pitch, so the presenter clicks once on the console page when `demo:reset` runs: DS-08 then starts about 5 min after that click. Staff appear on console screens only, by name only, with no affiliation (02 DQ-10's console rule; §9 OQ-DS-8)                                                                                                                                                                      |
-| iOS             | Dated iOS simulator videos with the commit SHA, labelled "iOS simulator"; a real iPhone only if AT-2 fires                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Sign-in         | The demo identity page (Keycloak `usj-dev`, M02-D) until AT-1; our own Microsoft test directory with fictitious users once AT-1 Branch B is wired (after B48). Karim and Maya are signed in before the demo; any password is typed off camera                                                                                                                                                                                                                                                                                                                                                                                            |
-| Notifications   | Allowed on both devices before the demo, so DS-04's lock-screen push shows and the first-time notification sheets of M21 and M27 do not take time (05 M21, M27, S0-78)                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Location        | On the emulator, Karim's precise location permission ("While using the app") is granted before the demo, so his first Start trip in DS-07 shows no system prompt (05 M38: the permission is asked at Start trip, never at publish). The live path needs none on Maya's phone: her pickup comes from her Home point (§8.2 (5))                                                                                                                                                                                                                                                                                                            |
-| Data            | `demo:reset` against staging, under 30 s (02 §14.2), run at the end of the pitch, right before DS-02, because DS-07's trip is placed relative to it (§8.1 (3)). The demo profile `app_settings.profile = 'demo'` shortens the windows marked "demo" (03 §1.6: publish lead 2 min, Absent after 1 min, request expiry 1 min before departure). B112's rehearsal also checks that the signed-in sessions on the emulator, the phone and the console survive the reset (the seed keeps fixed UUIDs, 02 §14.2); if one does not, that device signs in again right after the reset, off camera, and the offset of §8.1 (3) grows by that time |
-| Honesty markers | The `EnvRibbon` "STAGING · fictitious data" on every app screen (S0-4); "TEST MODE" on every wallet screen and console wallet page; amounts read "(test)" (S0-5)                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Network         | A phone hotspot; the backend on staging (01)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Item            | Default                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Driver          | Karim Haddad on the PC's Android emulator (Google Play image), mirrored on the projector                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Passenger       | Maya Khoury on the student's Android phone, mirrored with scrcpy beside the emulator                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Console         | A laptop browser, signed in before the demo as the moderator, Lina Fares, and again right after the reset (the reset removes the 6-digit code setup: set it up again with the QR code off the projector). The console signs out after 15 min without a click or a key, with a warning at 13 min (06 §4.4), and nobody touches it during the 10-minute pitch, so the presenter clicks once on the console page just before the demo starts: DS-08 then starts about 4 min after that click. Staff appear on console screens only, by name only, with no affiliation (02 DQ-10's console rule; §9 OQ-DS-8) After a reset Lina signs in and sets up the authenticator again, off camera. |
+| iOS             | Dated iOS simulator videos with the commit SHA, labelled "iOS simulator"; a real iPhone only if AT-2 fires                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Sign-in         | The demo identity page (Keycloak `usj-dev`, M02-D). Karim and Maya are signed in before the demo and again right after the reset; any password is typed off camera                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Notifications   | Allowed on both devices before the demo, so DS-04's lock-screen push shows and the first-time notification sheets of M21 and M27 do not take time (05 M21, M27, S0-78)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Location        | On the emulator, Karim's precise location permission ("While using the app") is granted before the demo, so his first Start trip in DS-07 shows no system prompt (05 M38: the permission is asked at Start trip, never at publish). The live path needs none on Maya's phone: her pickup comes from her Home point (§8.2 (5))                                                                                                                                                                                                                                                                                                                                                         |
+| Data            | `demo:reset` against staging, under 30 s (02 §14.2), **start the demo 10 to 15 minutes after the reset** (`docs/runbooks/demo-reset.md`): Karim's trip today is placed relative to it and has left by DS-07 (§8.1 (3)). The demo profile `app_settings.profile = 'demo'` shortens the windows marked "demo" (03 §1.6: publish lead 2 min, Absent after 1 min, request expiry 1 min before departure). The reset signs everyone out: the emulator, the phone and the console sign in again right after it, before the demo (the console sets up its 6-digit code again)                                                                                                                |
+| Rehearsal dates | The weekly trip (DS-02, DS-09) can be shown only from Tue 29 Dec 2026: Mon 28 Dec is a holiday                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Honesty markers | The `EnvRibbon` "STAGING · fictitious data" on every app screen (S0-4); "TEST MODE" on every wallet screen and console wallet page; amounts read "(test)" (S0-5)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Network         | A phone hotspot; the backend on staging (01)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## 3. Personas (02 §14.3, demo-facing students only, S0-18)
 
 | Persona                                    | Role in the demo                                                                                                                                                                  | ✓ Verified shows?                          | Why (02 §14.3, S0-38)                                                                                         |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | **Karim Haddad**                           | The driver: publishes his Monday commute live (Kaslik exit → CST Mar Roukoz, leave 07:25, at CST by 08:05; his seeded series keeps Tuesday to Friday, §8.1 (1)); Grey Kia Picanto | **Yes**                                    | He drove T0 and T3, each with a completed booking                                                             |
-| **Maya Khoury**                            | The passenger, pickup at « Kaslik exit »; wallet at US$0, so she tops up when X6 is on                                                                                            | **Yes**                                    | Her completed booking B3 on T3                                                                                |
+| **Maya Khoury**                            | The passenger, pickup at « Kaslik exit »; wallet at US$0, so she tops up in the X6 video                                                                                          | **Yes**                                    | Her completed booking B3 on T3                                                                                |
 | **Léa Azar**                               | A requester on T1 (07:30 on the first day after the reset that is not a Monday, §8.1 (5)), seen in DS-04's list; her person card in DS-10                                         | **Yes**, and it stays                      | Her completed T0 booking; her later confirmed no-show RE1 on T4 does not remove it (a milestone, not a score) |
 | **Jad Tannous**                            | A new member; his request RQ1 on T1 is the one Karim sees without a mark (DS-04 row, DS-10 card)                                                                                  | **No**: nothing in its place, no "New" tag | No completed trip yet                                                                                         |
 | A generated driver with no completed drive | A second result on Maya's Monday CST search (DS-03)                                                                                                                               | **No**                                     | 02 §14.3 seeds at least one on a CST morning trip (05 `find-01`); §8.2 (1) puts it on Monday                  |
@@ -112,11 +109,11 @@ Test-only personas (Nour Salameh, Hadi Maalouf, Omar Zein) never appear in a sce
 | DS-01 | Sign in and first run                                        | CST (chosen on "About you") | pitch clip (OQ-DS-7) | F-01, S-01, S-02, S-06, C-07, ADD-AUTH        | `auth-01`, `auth-02`                                                                                         | B08, B24                     |
 | DS-02 | Karim offers his Monday commute                              | CST                         | live 0:00            | F-02, O-12                                    | `pub-01`, `pub-02`                                                                                           | B28, B29                     |
 | DS-03 | Maya finds Karim and asks for a seat                         | CST                         | live 0:40            | F-05, F-06, F-07, S-08, S-11, O-01, O-02      | `home-01`, `find-01`, `map-01` (with X6: `e6-01`)                                                            | B30, B31, B26; mark from B38 |
-| DS-04 | Karim answers                                                | CST                         | live 2:00            | F-08, F-09, F-11, F-12, O-02, S-08            | `req-01`, `req-02`, `notif-01`, `find-01`                                                                    | B33, B34, B37, B38           |
-| DS-05 | They talk in the app                                         | CST                         | live 2:30            | F-10, S-10, S-11, J-10                        | `chat-01`, `chat-02`                                                                                         | B35                          |
-| DS-06 | Another campus: "Where to?" CSH                              | **CSH**                     | live 2:50            | O-13, F-05, J-05                              | `home-01`, `find-01` (its `CAMPUS_CODE=CSH` run, 09 §4.5), `find-03`                                         | B30, B47                     |
-| DS-07 | Trip day, live, then arrival                                 | CST                         | live 3:15            | S-12, S-09, F-11, J-01, J-03                  | `day-03`, `day-02`, `day-04`, `arr-01`, `map-01`                                                             | B38, B38a, B38b, B38c        |
-| DS-08 | A report, and the console decides                            | CST                         | live 4:10            | O-06, O-07, S-03, S-10 (Q&A tail: O-13, J-04) | `safe-01` (app half); console half: `moderation.spec` (Playwright, OQ-DS-2)                                  | B39, B40, B44, B19, B20      |
+| DS-04 | Karim answers                                                | CST                         | live 1:40            | F-08, F-09, F-11, F-12, O-02, S-08            | `req-01`, `req-02`, `notif-01`, `find-01`                                                                    | B33, B34, B37, B38           |
+| DS-05 | They talk in the app                                         | CST                         | live 2:10            | F-10, S-10, S-11, J-10                        | `chat-01`, `chat-02`                                                                                         | B35                          |
+| DS-06 | Another campus: "Where to?" CSH                              | **CSH**                     | live 2:30            | O-13, F-05, J-05                              | `home-01`, `find-01` (its `CAMPUS_CODE=CSH` run, 09 §4.5), `find-03`                                         | B30, B47                     |
+| DS-07 | Trip day, live, then arrival                                 | CST                         | live 2:55            | S-12, S-09, F-11, J-01, J-03                  | `day-03`, `day-02`, `day-04`, `arr-01`, `map-01`                                                             | B38, B38a, B38b, B38c        |
+| DS-08 | A report, and the console decides                            | CST                         | live 3:50            | O-06, O-07, S-03, S-10 (Q&A tail: O-13, J-04) | `safe-01` (app half); console half: `moderation.spec` (Playwright, OQ-DS-2)                                  | B39, B40, B44, B19, B20      |
 | DS-09 | Plans change: edits and cancellations                        | CST                         | backup               | F-03, F-04, F-11, O-12                        | `trips-01`, `trips-02`, `trips-03`                                                                           | B36, B37                     |
 | DS-10 | No-shows, late arrival, contests, and cards without the mark | CST                         | backup               | J-01, O-07, O-02                              | `day-01`, `day-05`, `arr-02`; console: `contests.spec`                                                       | B38, B38c, B42               |
 | DS-11 | Privacy by default                                           | CST                         | backup               | O-08, S-05, S-06, S-07, S-12                  | `priv-01`, `priv-02`, `priv-03`, `pin-01`, `find-01`                                                         | B27, B43                     |
@@ -136,7 +133,7 @@ then screenshots.
   with the "How CoUSJ works" sheet (S0-88).
 - **Sees:** the white sign-in page, USJ's logo, "Carpool with the USJ community", **Sign in with your USJ
   account**, "Only USJ members can see and offer rides." (M02) → the system browser on the demo identity page
-  (M02-D) or our Microsoft test directory → "Signing you in…" (M03) → "Before you start": the terms in a
+  (M02-D) → "Signing you in…" (M03) → "Before you start": the terms in a
   scrolling box, "I accept the terms and conditions", "I'm 18 or older", Continue (M06, S0-78) → "About you":
   Faculty and Campus, Continue (S0-141; skipped when the sign-in gave both) → Home, the map with the campuses,
   and "How CoUSJ works" once, closed only by **Got it** (S0-88). Cut-in (5 s, recorded): a non-USJ account
@@ -164,7 +161,7 @@ then screenshots.
   X7 "Instant booking", off) → "3 of 3": the route map and the facts, **Publish** → "Your trip is published",
   "Mon …, then every Monday · To CST Mar Roukoz", with Find passengers now, Add the return trip, Done (M21,
   S0-103).
-- **Taps:** Offer a ride → To: CST Mar Roukoz (from Recent, if his last campus shows) → the Monday chip → Leave
+- **Taps:** Offer a ride (after 12:00 Beirut, tap swap first) → To: CST Mar Roukoz (from Recent, if his last campus shows) → the Monday chip → Leave
   at 07:25 → At CST by 08:05 → Every week → Next → Next → Publish → Done. If no Home point is set: From → Recent
   "Kaslik exit" → Confirm this point (M17), one tap more.
 - **Proves:** a driver publishes a repeating trip with a time promise; the campus is picked from the list, never
@@ -248,7 +245,7 @@ then screenshots.
   "3 campuses · CSM, CSH, CIS", S0-47) → **Where to?** → All campuses → "CSH Humanities" over "Beirut, Ras El
   Nabaa" → the trip step for Wednesday → Search → "… drivers going to CSH Humanities": other drivers, and no CST
   trip among them.
-- **Taps:** Home → Where to? → CSH Humanities → Wednesday → the time → Search. The trip step opens towards the
+- **Taps:** Home → Where to? → CSH Humanities → Wednesday → "Arrive at CSH Humanities by" one time from 08:00 to 08:30 (07:30 finds nothing) → Search. The trip step opens towards the
   campus, the direction kept from DS-03 for the session (05 M22).
 - **Proves:** a campus is a choice, not a fork: every active USJ campus in the same app and the same screens
   (S0-30). A juror may name any active campus; the seed has a trip to or from each one (02 §14.4, B104).
@@ -257,62 +254,61 @@ then screenshots.
 
 - **Who:** Karim on the emulator (a scripted route), Maya on the phone.
 - **Campus:** CST Mar Roukoz.
-- **State:** Karim's trip today with Maya's booking, departing 15 s after DS-07 starts (3:30 into the demo with X6
-  on, 3:10 with X6 off; §8.1 (3)). Start trip is allowed from 15 min before departure (05 M36); an arrival only
+- **State:** Karim's trip today with Maya's booking, which has already left: the reset runs 10 to 15 minutes before the demo (§2 Data, §8.1 (3)). Start trip is allowed from 15 min before departure (05 M36); an arrival only
   after departure (03 §4.7). Maya's pickup is Karim's start, Kaslik exit (02 §14.3; §9 OQ-DS-6), so she boards
   right after Start trip, by her pickup code (03 BK-5; the student's decision of Wed 16 Dec 2026: only a seat boarded
-  by code earns the "✓ Verified" mark, DL-19). The trip is created less than 4 min ahead, after both reminder times (03 §3.20; DL-16
-  for the 60-minute one), so the scene does not count on the "Pickup in 15 minutes" push of S10-Push; that push
-  is in the backup video.
+  by code earns the "✓ Verified" mark, DL-19). The trip is created 8 min ahead, so the "Pickup in 15 minutes" push of S10-Push goes out at the first
+  tick after the reset, before the demo starts (03 §3.20): the scene does not count on it; that push is in the backup
+  video.
 - **Screens:** M11, M36, M37 (the first time only), M40; with X4 M48 from the wrap-up; with X5 the M36 button
   (M50 is in DS-X5-1).
 - **Sees:** Maya's Home card: the trip, "Ride hasn't started yet", **Open trip day** (S0-86). Karim: Home card →
   Open trip day → **Start trip** → **Navigate**: the first time the sheet "Navigate with" (Google Maps, Waze,
   Other app; "We'll remember it."), then it opens directly (S0-114). Karim's peek (S0-113): "Next stop · …",
-  "1 Maya Khoury", "Kaslik exit", **I'm here**, and "Absent · …" greyed until 1 min after the pickup (the demo
-  profile; 5 min otherwise). No sharing badge on the map: the phone's own notification says the location is
+  "1 Maya Khoury", "Kaslik exit", **I'm here**, and "Absent · …", already open since the trip left (greyed until
+  1 min after the pickup in the demo profile; 5 min otherwise). No sharing badge on the map: the phone's own notification says the location is
   shared (S0-113b). Maya: "On the way · live" with the small red dot, Karim's car moving on the map,
-  and the promise under "Arrives by". The car reaches CST: the campus geofence records the arrival (a tap on
-  Arrived this soon after departure would first ask to confirm, 03 §3.9) → the wrap-up sheet on both phones:
+  and the promise under "Arrives by". The car reaches CST: Karim taps **Arrived**; this soon after the departure the app
+  first warns "This is earlier than the trip could arrive. Confirm to record it anyway." and Karim
+  taps the warning to confirm (03 §3.9; the campus geofence alone is refused that early); the scene arrives inside the span where the warning shows, §8.1 (3) → the wrap-up sheet on both phones:
   "Arrived at CST …", "On time" (S0-116); sharing ends. With X4: "Rate Karim Haddad" (05 M40; the board's "Rate
   Karim", §10 #19). With X5: the Emergency button at the top end of the map, in the back button's shape (48 dp,
   white with its shadow on Android, no edge) with the red icon only (S0-113b).
 - **Taps:** Maya: Home → Open trip day. Karim: Home → Open trip day → Start trip → Navigate → Google Maps → back →
-  I'm here → types Maya's 4-digit pickup code, which her trip day shows (boarded by code) → (the arrival) → close the
-  sheet. Maya: shows her code → close the sheet.
+  I'm here → types Maya's 4-digit pickup code, which her trip day shows (boarded by code) → Arrived → the warning, if
+  it shows, to confirm → close the sheet. Maya: shows her code → close the sheet.
 - **Proves:** location is shared only after the driver's explicit consent, only with the booked passengers, only
   from Start trip to arrival, with a foreground service and no background-location permission, never stored
   (S0-58, 08 L-2); the promise is checked at the campus; turn-by-turn stays in the member's own map app.
 - **Timing:** a late scene still works: Start trip is allowed on a trip the clock has already started, and
   sharing starts then (03 §4.7 `start_trip`, S0-58). An early one does not: an arrival before the departure
   time is refused, the geofence's included (03 §4.7 `report_arrival`: `now ≥ departure_at`, else `too_early`).
-  §8.1 (3) puts the departure 15 s after DS-07 starts in both timings, and the scripted drive takes most of the
-  scene. If DS-07 starts more than about 30 s early, Karim waits on the trip-day screen until the departure has
-  passed; if the arrival is refused anyway, DS-07 plays its fallback video.
+  The departure has passed by DS-07 (§8.1 (3)) and the scripted drive takes most of the scene. If the arrival is
+  refused anyway, DS-07 plays its fallback video.
 
 ### DS-08 · A report, and the console decides
 
 - **Who:** Maya on the phone; then the moderator, Lina Fares, in the laptop browser (by name only, §9 OQ-DS-8).
 - **Campus:** CST Mar Roukoz (the report is about a past CST trip).
 - **State:** Maya has a past CST ride with a generated driver whose chat holds a message asking for cash (§8.1
-  (4)). The console is signed in and was last clicked at the reset, about 5 min earlier, inside its 15-minute
+  (4)). The console is signed in and was last clicked just before the demo started, about 4 min earlier, inside its 15-minute
   idle limit (§2; 06 §4.4). Its sign-in with the USJ account and the 6-digit code is a 3-second recorded cut-in
   (C01). The seeded report RP1 (Maya's, filed on her chat with Karim, assigned to Lina Fares, 02 §12.1) is not
   opened (§8.2 (8)). The open filter also shows the seed's open « asked me for cash » report (02 §14.4 Safety).
 - **Screens:** M14, M42, M62 (two sheets, S0-127); C01 (cut-in), C02, C03.
 - **Sees:** Chats → the chat with the generated driver → ⋯ → **Report** → "Report <full name>", "What happened?",
-  "Asked for cash or more money" → "Add details (optional)", "Also block <full name>" (the board says the given
+  "Asked for cash or more money" → "Add details (optional)", "Attach my messages with <full name>" (ticked), "Also block <full name>" (the board says the given
   name, §10 #19) → "A moderator reviews every report. <full name> isn't told who reported." → **Send report**.
   The laptop: the Overview's "Needs you" list (C02, S0-135) → its open-reports row, whose link filters on open
   reports → the queue (C03), oldest first (06 §9.3): the seed's « asked me for cash » report, then Maya's new
   one, "Asked for cash or more money" from Maya Khoury, just filed → Maya's report: on the left the header with
   **Take**, the report and the evidence captured when it was filed, the messages drawn as a chat; on the right
   the **Decide** panel (S0-136) → **Take** (the report goes from open to in review, assigned to Lina Fares: 06
-  §9.3 "open ──take──▶ in_review", 03 `admin_assign_report`) → **Warn**, a reason → the button "Warn …" → the
+  §9.3 "open ──take──▶ in_review", 03 `admin_assign_report`) → **Warn this member** → a reason → **Confirm warning** → the
   report is actioned and the warn appears in its Audit trail block (06 §9.3; its acceptance is "take → view
   evidence → warn"). The audit log page itself (C11) is an admin's (06 §9.11).
-- **Taps:** ⋯ → Report → the category → Also block → Send report; on the laptop: the open-reports row → Maya's
-  report (the second row) → Take → Warn → reason → Warn ….
+- **Taps:** ⋯ → Report → the category → "Attach my messages with <full name>" (stays ticked) → Also block → Send report; on the laptop: the open-reports row → Maya's
+  report (the second row) → Take → Warn this member → reason → Confirm warning.
 - **Proves:** reporting and moderation with a reason and an audit record; access by role (a moderator warns and
   suspends; a ban and the audit log are an admin's). The warned member is a generated member, never Karim or
   Maya (02 §14.4).
@@ -354,7 +350,7 @@ then screenshots.
   "Has completed a trip on CoUSJ" (she keeps it after her confirmed no-show RE1, S0-38; with X4 the counts show
   "1 no-show" beside it, DS-X4-1). Back → Jad Tannous's request → his card: "Signed in with a USJ account" and
   nothing where the mark would be. Trip day: Absent opens 1 min after the pickup in the demo profile (5 min
-  otherwise) → "Mark … as absent?" with "… can contest within 24 h." (S0-115) → the passenger contests ("Under
+  otherwise) → "Mark … as absent?" with "… can contest within 24 h." (S0-115; the demo is set to 3 minutes) → the passenger contests ("Under
   review") → the console's contests (C04). A car that reaches CST 6 min after the promise gets the late-arrival
   mark in the wrap-up; Karim can contest it ("Why were you late?").
 - **Proves:** reliability is recorded fairly, with a 24-hour contest and a human decision; the Verified mark is
@@ -457,6 +453,7 @@ Each block is recorded after its own `demo:reset`, on the state its card names.
 - **Who:** Maya; Lina Fares or Joseph Chahine on the console, by name only (§9 OQ-DS-8). **Campus:** CST Mar Roukoz.
 - **State:** the seed (`impact_records` for the completed bookings, 02 §14.5).
 - **Screens:** M15 and its Impact page (S0-130); C14 (its X3 Impact block).
+- **Status:** not met yet, until the USJ totals exist.
 - **Sees:** Profile → "Your impact": rides shared, km shared, CO₂ saved, fuel shared, then all of USJ this
   semester, "Estimated from each ride's distance and car." (S0-130); the console's Stats page with the Impact
   block (totals only, cells under 5 suppressed).
@@ -555,7 +552,7 @@ the X7 part of the console's Stats page (C14; its X3 Impact block is in DS-X3-2)
 | Clip  | Length  | What it shows                                                                                                                                                                                                                                                                                                                         | Brief rows                                                    | Made in          |
 | ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------- |
 | DS-01 | 20 s    | Sign-in and first run (§4)                                                                                                                                                                                                                                                                                                            | F-01, S-01, S-02, S-06, C-07, ADD-AUTH                        | B24, B111        |
-| SEC   | 60–90 s | `security/demo-attacks.sh` against our own staging, each refusal printed: anonymous read, cross-member read, direct status write, self-granted role, forged and replayed wallet events, a double-spend race, a foreign live topic, an arrival event with a coordinate, a client-sent price (08); then the `pnpm security:all` summary | S-00, S-16, S-17, S-18, S-19, S-20, S-21, S-23, J-13, ADD-SEC | B111             |
+| SEC   | 60–90 s | `security/demo-attacks.sh` against the local stack, each refusal printed: anonymous read, cross-member read, direct status write, self-granted role, forged and replayed wallet events, a double-spend race, a foreign live topic, an arrival event with a coordinate, a client-sent price (08); then the `pnpm security:all` summary | S-00, S-16, S-17, S-18, S-19, S-20, S-21, S-23, J-13, ADD-SEC | B111             |
 | DEP   | 30 s    | The real-time rebuild on a fresh VM (the DG rehearsal), then the k6 morning-peak graph                                                                                                                                                                                                                                                | L-02, L-03, J-04, J-05, S-04, ADD-DOC-DEPLOY, ADD-DOC-INST    | B108, B101, B111 |
 
 ## 7. Brief coverage
@@ -565,7 +562,7 @@ Every row of `docs/rcm.yaml` appears below.
 | Rows                                                                                 | Where                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | L-01, L-10, F-00 (a working, demonstrable MVP; the demonstration; the six functions) | the whole live path, DS-02 to DS-08                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ADD-AUTH                                                                             | DS-01 (the demo identity page, then our Microsoft test directory, §2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ADD-AUTH                                                                             | DS-01 (the demo identity page, §2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | F-01 … F-12                                                                          | F-01 DS-01 · F-02 DS-02 · F-03 DS-09 · F-04 DS-09, DS-X6-2 · F-05 DS-03, DS-06 · F-06 DS-03 · F-07 DS-03, DS-X6-1 · F-08 DS-04, DS-X6-1 · F-09 DS-04 · F-10 DS-05 · F-11 DS-04, DS-07, DS-09, DS-X7-1 · F-12 DS-04                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | O-00 … O-13                                                                          | O-00 every extra block · O-01 DS-03, DS-X1-1 · O-02 DS-03, DS-04, DS-10, DS-X1-1 · O-03 DS-X1-1 · O-04, O-05 DS-X4-1 · O-06 DS-08 · O-07 DS-08, DS-10, DS-X6-2 · O-08 DS-11 · O-09 … O-11 DS-X3-2 · O-12 DS-02, DS-09 · O-13 DS-06 (and DS-08's Q&A tail)                                                                                                                                                                                                                                                                                                                                                                               |
 | C-04, C-05, C-07                                                                     | C-04 the live path and DS-12 · C-05 DS-12 · C-07 DS-01                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -591,12 +588,12 @@ recommended option and is recorded for the Step 0 log (§9 OQ-DS-9); the 02 text
    one of the 12 pending requests of 02 §14.4, beside Jad Tannous's RQ1. No other pending request is on any of Karim's trips,
    so DS-04's To answer holds exactly Maya (live), Léa and Jad.
 3. **Karim's trip today**, for DS-07: one of the 16 one-off upcoming trips, Kaslik exit → CST Mar Roukoz,
-   departing at reset + 4 min 00 s when X6 is on and reset + 3 min 40 s when it is off, promise departure + 40 min
-   (the top of 02 §14.4's 20–40 min, so the estimate with traffic, at most 37 min at the 1.80 factor of 04 §3.4,
-   never shows "Running late"), 3 seats, with Maya Khoury's confirmed booking (one of the 18 upcoming confirmed),
-   pickup Kaslik exit. The reset runs about 30 s before DS-02, so the departure falls 15 s after DS-07 starts in
-   both timings of §1 (3:30 or 3:10 into the demo): after Start trip and before the arrival (DS-07 Timing). B112
-   tunes the offset.
+   departing at reset + 8 min, promise departure + 50 min
+   (past 02 §14.4's 20–40 min on purpose: DS-07 starts the car up to about 10 minutes after its departure, and the
+   estimate with traffic, at most 37 min at the 1.80 factor of 04 §3.4, must not show "Running late"), 3 seats, with Maya Khoury's confirmed booking (one of the 18 upcoming confirmed),
+   pickup Kaslik exit. The reset runs 10 to 15 minutes before the demo (`docs/runbooks/demo-reset.md`), so the trip has left by DS-07:
+   Start trip is still offered on it (PR 756), and the arrival comes after the departure. The runbook says what Karim
+   confirms if the arrival comes very early.
 4. **Maya's past ride with a generated driver**, for DS-08: one of the 5 completed past trips that are not
    Karim's (02 §14.4 "8 completed (T0, T3 and T4 among them)"), to CST, 2 days ago, driven by a generated member
    (not the one of §8.2 (1)); Maya's completed booking on it is one of the 3 unnamed completed bookings, and its

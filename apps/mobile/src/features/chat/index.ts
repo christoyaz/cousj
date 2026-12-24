@@ -16,6 +16,7 @@ export {
   type QuickReplyCode,
   type RideSide,
 } from './quick-replies';
+export { WaitingSends } from './waiting-sends';
 export { ChatsScreen } from './screens/ChatsScreen';
 export { ConversationRoute } from './screens/ConversationRoute';
 export {

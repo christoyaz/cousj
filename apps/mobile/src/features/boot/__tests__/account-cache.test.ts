@@ -41,6 +41,7 @@ const failing: CacheStore = {
 const state: AccountState = {
   status: 'suspended',
   suspendedUntil: '2026-12-09T08:00:00+02:00',
+  reasonCode: null,
   statusChangedAt: '2026-12-02T08:00:00+02:00',
   onboarded: true,
   onboardedAt: '2026-11-20T10:00:00+02:00',

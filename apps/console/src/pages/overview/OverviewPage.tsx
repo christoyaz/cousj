@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
-import { unwrap } from '../../api/read-failure';
+import { isRefusal, unwrap } from '../../api/read-failure';
 import { CampusFilter } from '../../components/CampusFilter';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
@@ -64,7 +64,8 @@ export function OverviewPage() {
   const read = (campus: string | null, enabled: boolean) => ({
     queryKey: ['overview', campus],
     enabled,
-    refetchInterval: POLL_MS,
+    refetchInterval: (query: { state: { error: Error | null } }) =>
+      isRefusal(query.state.error) ? false : POLL_MS,
     refetchIntervalInBackground: false,
     queryFn: async ({ signal }: { signal: AbortSignal }) =>
       unwrap(await adminOverview(client, campus, signal)),
@@ -82,15 +83,25 @@ export function OverviewPage() {
     sort: index,
   }));
 
+  // A failed re-read is said. What was read before stays under it, unless the caller was refused.
+  const failed = query.isError ? (
+    <ErrorMessage
+      code={
+        'code' in query.error && typeof query.error.code === 'string' ? query.error.code : 'unknown'
+      }
+      reference={reference}
+    />
+  ) : null;
   let body;
-  if (overview === undefined && query.isError) {
-    const code =
-      'code' in query.error && typeof query.error.code === 'string' ? query.error.code : 'unknown';
-    body = <ErrorMessage code={code} reference={reference} />;
-  } else if (overview === undefined) {
-    body = <p role="status">{t('console.overview.loading')}</p>;
+  if (overview !== undefined) {
+    body = (
+      <>
+        {failed}
+        <Counts overview={overview} now={new Date(query.dataUpdatedAt)} />
+      </>
+    );
   } else {
-    body = <Counts overview={overview} now={new Date(query.dataUpdatedAt)} />;
+    body = failed ?? <p role="status">{t('console.overview.loading')}</p>;
   }
 
   return (
@@ -143,35 +154,42 @@ function Counts({ overview, now }: { overview: AdminOverview; now: Date }) {
         {overview.campuses.length === 0 ? (
           <p>{t('console.overview.campuses.empty')}</p>
         ) : (
-          <table className="w-full max-w-3xl border-collapse text-start">
-            <caption className="sr-only">{t('console.overview.campuses.caption')}</caption>
-            <thead>
-              <tr className="border-b border-border">
-                <th scope="col" className="p-2 text-start">
-                  {t('console.overview.campuses.col.campus')}
-                </th>
-                <th scope="col" className="p-2 text-end">
-                  {t('console.overview.campuses.col.trips')}
-                </th>
-                <th scope="col" className="p-2 text-end">
-                  {t('console.overview.campuses.col.seats')}
-                </th>
-                <th scope="col" className="p-2 text-end">
-                  {t('console.overview.campuses.col.pins')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {overview.campuses.map((campus) => (
-                <tr key={campus.campus_id} className="border-b border-border">
-                  <td className="p-2">{campus.short_name}</td>
-                  <td className="p-2 text-end">{campus.trips_next_7d}</td>
-                  <td className="p-2 text-end">{campus.booked_seats}</td>
-                  <td className="p-2 text-end">{campus.open_pins}</td>
+          <div
+            role="region"
+            aria-label={t('console.overview.campuses.title')}
+            tabIndex={0}
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <table className="w-full max-w-3xl border-collapse text-start">
+              <caption className="sr-only">{t('console.overview.campuses.caption')}</caption>
+              <thead>
+                <tr className="border-b border-border">
+                  <th scope="col" className="p-2 text-start">
+                    {t('console.overview.campuses.col.campus')}
+                  </th>
+                  <th scope="col" className="p-2 text-end">
+                    {t('console.overview.campuses.col.trips')}
+                  </th>
+                  <th scope="col" className="p-2 text-end">
+                    {t('console.overview.campuses.col.seats')}
+                  </th>
+                  <th scope="col" className="p-2 text-end">
+                    {t('console.overview.campuses.col.pins')}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {overview.campuses.map((campus) => (
+                  <tr key={campus.campus_id} className="border-b border-border">
+                    <td className="p-2">{campus.short_name}</td>
+                    <td className="p-2 text-end">{campus.trips_next_7d}</td>
+                    <td className="p-2 text-end">{campus.booked_seats}</td>
+                    <td className="p-2 text-end">{campus.open_pins}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>

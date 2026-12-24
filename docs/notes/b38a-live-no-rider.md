@@ -2,6 +2,13 @@
 
 Live location review: a trip from a campus stops sharing once no passenger is left (design 08 L-5).
 
+Functions re-created by `20261225403000_b38a_live_no_rider.sql`, each from the newest text on `main`:
+
+| Function                    | Copied from      | Own change                                                             |
+| --------------------------- | ---------------- | ---------------------------------------------------------------------- |
+| `private.notify_live_ended` | `20261220230000` | From a campus, `live.restart` is sent only while a live seat is left   |
+| `public.start_live_session` | `20261219090000` | From a campus with no live seat: `invalid_state`, rule `no_rider_left` |
+
 ## CHANGELOG
 
 ### Fixed

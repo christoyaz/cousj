@@ -1,8 +1,8 @@
 // The nightly's gate before `pr-suite` (design 09 §5.3; the lighter option, Wed 9 Dec 2026). `pr-suite` calls
-// pr-checks.yml so `static`, `unit` and `db` run on main (about 20 minutes); on the schedule it runs only when main
+// pr-checks.yml so `static`, `unit`, `db` and `integration` run on main (about 20 minutes); on the schedule it runs only when main
 // moved since the last green run. The rule, over the earlier nightly runs on main, newest first (this run left out):
 // - a run whose suite failed, was cancelled, is still going, or that ended red without a green suite: run tonight;
-// - a run whose `pr-suite / static`, `unit` and `db` all succeeded: skip only if it tested main's current commit;
+// - a run whose `pr-suite / static`, `unit`, `db` and `integration` all succeeded: skip only if it tested main's current commit;
 // - a green run that skipped the suite (a quiet night) proves nothing: look at the one before it;
 // - no earlier run: run.
 // A manual dispatch always runs. Fail open: any error (the API, a malformed answer or input) runs the suite.
@@ -32,7 +32,7 @@ export interface Verdict {
 export type Fetcher = (path: string) => Promise<unknown>;
 
 const BRANCH = 'main';
-const REQUIRED = ['static', 'unit', 'db'].map((name) => `pr-suite / ${name}`);
+const REQUIRED = ['static', 'unit', 'db', 'integration'].map((name) => `pr-suite / ${name}`);
 const MAX_RUNS = 30;
 
 /** What one earlier run says about the suite: it passed, it did not (run tonight), or it did not run. */

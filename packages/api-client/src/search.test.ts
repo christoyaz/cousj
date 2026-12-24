@@ -4,11 +4,14 @@
 // (first-run-reads.ts): the parsed answer, the server's parsed error (03 §1.3: not_found for the campus,
 // invalid_input, pin_out_of_area, horizon_exceeded, rate_limited, account_inactive) or a fault on the way, never
 // both; a malformed answer is the `unknown` error and keeps nothing the server sent.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   getMyRecentCampuses,
+  getSearchTimeWindow,
+  SEARCH_FUNCTION_TIMEOUT_MS,
   searchTrips,
   type RecentCampusesClient,
+  type SearchTimeWindowClient,
   type SearchTripsClient,
   type SearchTripsQuery,
 } from '../index.ts';
@@ -57,7 +60,9 @@ function rpcClient(answer: Answer) {
       return answer();
     },
   });
-  const client: SearchTripsClient & RecentCampusesClient = { rpc: call };
+  const client: SearchTripsClient & RecentCampusesClient & SearchTimeWindowClient = {
+    rpc: call,
+  };
   return { client, calls };
 }
 
@@ -70,6 +75,324 @@ const failing =
   () =>
     Promise.resolve({ data: null, error, status });
 const unknownError = { code: 'unknown', params: {}, hint: null };
+
+// B30 part 2: the search-trips function first (04 §2.5), the RPC when it cannot be used.
+type Invoke = (
+  name: 'search-trips',
+  options: { body: Record<string, unknown>; signal: AbortSignal },
+) => Promise<{ data: unknown; error: unknown; response?: Response }>;
+
+function functionClient(invoke: Invoke, answer: Answer) {
+  const invoked: { name: string; body: Record<string, unknown>; signal: AbortSignal }[] = [];
+  const rpc = rpcClient(answer);
+  const client: SearchTripsClient & RecentCampusesClient = {
+    ...rpc.client,
+    functions: {
+      invoke: (name, options) => {
+        invoked.push({ name, ...options });
+        return invoke(name, options);
+      },
+    },
+  };
+  return { client, invoked, rpcCalls: rpc.calls };
+}
+
+describe('searchTrips through the search-trips function', () => {
+  const refinedRow = { ...row, detour_s: 240, detour_min_display: 4, breaks_promise: false };
+
+  it("sends the query as the function's body and takes the refined rows, never calling the RPC", async () => {
+    const { client, invoked, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: { mode: 'refined', results: [refinedRow] }, error: null }),
+      ok([row]),
+    );
+    const controller = new AbortController();
+    const result = await searchTrips(client, query, controller.signal);
+    expect(result.error).toBeNull();
+    expect(result.data?.[0]).toMatchObject({ tripId, detourS: 240, detourMinDisplay: 4 });
+    expect(invoked).toHaveLength(1);
+    expect(invoked[0]).toMatchObject({
+      name: 'search-trips',
+      body: {
+        direction: 'to_campus',
+        campus_id: campusId,
+        pin: { lat: 33.9561, lng: 35.6044 },
+        local_date: '2026-12-14',
+        local_time: '08:00',
+      },
+    });
+    expect(invoked[0]?.signal.aborted).toBe(false);
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it("takes an estimates_only answer as it is: search_trips' rows, its order", async () => {
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: { mode: 'estimates_only', results: [row] }, error: null }),
+      ok([]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.data?.map((r) => r.tripId)).toEqual([tripId]);
+    expect(result.data?.[0]).not.toHaveProperty('detourS');
+    expect(result.estimated).toBe(true);
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it('says a refined answer is not an estimate', async () => {
+    const { client } = functionClient(
+      () => Promise.resolve({ data: { mode: 'refined', results: [refinedRow] }, error: null }),
+      ok([]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.estimated).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'a function that is not deployed (404)',
+      () =>
+        Promise.resolve({
+          data: null,
+          error: new Error('x'),
+          response: new Response('no', { status: 404 }),
+        }),
+    ],
+    [
+      'a 500',
+      () =>
+        Promise.resolve({
+          data: null,
+          error: new Error('x'),
+          response: new Response('{}', { status: 500 }),
+        }),
+    ],
+    ['a network fault', () => Promise.resolve({ data: null, error: new Error('network') })],
+    ['a rejected call', () => Promise.reject(new Error('boom'))],
+    ['a body that is text', () => Promise.resolve({ data: '<html>', error: null })],
+    [
+      'a malformed answer',
+      () => Promise.resolve({ data: { mode: 'refined', results: [{ trip_id: 1 }] }, error: null }),
+    ],
+    [
+      'a row of another campus',
+      () =>
+        Promise.resolve({
+          data: {
+            mode: 'refined',
+            results: [{ ...row, campus_id: '0d000000-0000-4000-8000-000000000002' }],
+          },
+          error: null,
+        }),
+    ],
+  ])('falls back to search_trips on %s', async (_name, invoke) => {
+    const { client, rpcCalls } = functionClient(invoke, ok([row]));
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(result.estimated).toBe(true);
+    expect(result.data?.map((r) => r.tripId)).toEqual([tripId]);
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
+  it("does not fall back once the caller's signal has aborted", async () => {
+    const controller = new AbortController();
+    const { client, rpcCalls } = functionClient(
+      () => {
+        controller.abort();
+        return Promise.resolve({ data: null, error: new Error('aborted') });
+      },
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, controller.signal);
+    expect(result.data).toBeNull();
+    expect(result.error).not.toBeNull();
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it('falls back to search_trips when the function stalls past its own limit', async () => {
+    vi.useFakeTimers();
+    try {
+      const { client, rpcCalls } = functionClient(
+        (_name, { signal }) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => {
+              reject(new Error('aborted'));
+            });
+          }),
+        ok([row]),
+      );
+      const caller = new AbortController();
+      const pending = searchTrips(client, query, caller.signal);
+      await vi.advanceTimersByTimeAsync(SEARCH_FUNCTION_TIMEOUT_MS + 1);
+      const result = await pending;
+      expect(result.error).toBeNull();
+      expect(result.data?.map((r) => r.tripId)).toEqual([tripId]);
+      expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+      expect(rpcCalls[0]?.signal).toBe(caller.signal);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not read the RPC again after a refusal the function passed through', async () => {
+    const refusal = new Response(JSON.stringify({ message: 'rate_limited', details: '{}' }), {
+      status: 429,
+    });
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: refusal }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({ code: 'rate_limited' });
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it("does not read the RPC after the function's own upstream_timeout (504): a burst's slow database is not asked twice", async () => {
+    const slow = new Response(
+      JSON.stringify({
+        code: 'PT504',
+        message: 'upstream_timeout',
+        details: null,
+        hint: 'errors.upstream_timeout',
+      }),
+      { status: 504 },
+    );
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: slow }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({
+      code: 'upstream_timeout',
+      hint: 'errors.upstream_timeout',
+    });
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it('does not take upstream_timeout for ours on any status but 504', async () => {
+    const other = new Response(JSON.stringify({ message: 'upstream_timeout', details: null }), {
+      status: 500,
+    });
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: other }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
+  it('still falls back on a 504 that is the platform gateway, not our function', async () => {
+    const gateway = new Response(
+      JSON.stringify({
+        code: 'IDLE_TIMEOUT',
+        message: 'Request idle timeout limit (150s) reached',
+      }),
+      { status: 504 },
+    );
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: gateway }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
+  it('falls back on a refusal that is not one of ours (a gateway page, a platform 404)', async () => {
+    const platform = new Response(JSON.stringify({ message: 'Requested function was not found' }), {
+      status: 404,
+    });
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: platform }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
+  it.each([
+    ['an HTML 404 page', 404, '<html>404</html>'],
+    ['an HTML 403 page', 403, '<html>blocked</html>'],
+    ['a JSON edge_blocked 403', 403, JSON.stringify({ code: 'edge_blocked' })],
+    ['a known code on a 500', 500, JSON.stringify({ message: 'rate_limited' })],
+  ])('falls back on %s in front of the function', async (_name, status, text) => {
+    const { client, rpcCalls } = functionClient(
+      () =>
+        Promise.resolve({
+          data: null,
+          error: new Error('x'),
+          response: new Response(text, { status }),
+        }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
+  it('cancels the function call when the caller aborts, and leaves no timer behind', async () => {
+    vi.useFakeTimers();
+    try {
+      let seen: AbortSignal | undefined;
+      const { client } = functionClient(
+        (_name, { signal }) =>
+          new Promise((_resolve, reject) => {
+            seen = signal;
+            signal.addEventListener('abort', () => {
+              reject(new Error('aborted'));
+            });
+          }),
+        ok([row]),
+      );
+      const caller = new AbortController();
+      const pending = searchTrips(client, query, caller.signal);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(seen?.aborted).toBe(false);
+      caller.abort();
+      expect(seen?.aborted).toBe(true);
+      expect((await pending).data).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+      // Already aborted before the call: the function call starts aborted.
+      const early = new AbortController();
+      early.abort();
+      let startedAborted: boolean | undefined;
+      const second = functionClient(
+        (_name, { signal }) => {
+          startedAborted = signal.aborted;
+          return Promise.resolve({ data: null, error: new Error('aborted') });
+        },
+        ok([row]),
+      );
+      await searchTrips(second.client, query, early.signal);
+      expect(startedAborted).toBe(true);
+      expect(second.rpcCalls).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('falls back on a row of another direction', async () => {
+    const { client, rpcCalls } = functionClient(
+      () =>
+        Promise.resolve({
+          data: { mode: 'refined', results: [{ ...row, direction: 'from_campus' }] },
+          error: null,
+        }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.data?.[0]?.direction).toBe('to_campus');
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
+  it('with no functions on the client, searches as before', async () => {
+    const { client, calls } = rpcClient(ok([row]));
+    expect((await searchTrips(client, query, new AbortController().signal)).data).toHaveLength(1);
+    expect(calls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+});
 
 describe('searchTrips', () => {
   it('calls search_trips with the query as its named arguments, no limit, and parses the rows', async () => {
@@ -103,6 +426,7 @@ describe('searchTrips', () => {
     ).toEqual({
       data: [],
       error: null,
+      estimated: true,
     });
   });
 
@@ -223,4 +547,27 @@ describe('getMyRecentCampuses', () => {
       error: unknownError,
     });
   });
+});
+
+// 04 §2.5: the window search_trips searched, in minutes each side of the asked time.
+describe('getSearchTimeWindow', () => {
+  it('calls get_search_time_window and gives the minutes', async () => {
+    const { client, calls } = rpcClient(ok(45));
+    expect(await getSearchTimeWindow(client, new AbortController().signal)).toEqual({
+      data: 45,
+      error: null,
+    });
+    expect(calls.map(({ name }) => name)).toEqual(['get_search_time_window']);
+  });
+
+  it.each([0, -30, 1.5, '30', null])(
+    'gives the unknown error on an answer of %j',
+    async (value) => {
+      const { client } = rpcClient(ok(value));
+      expect(await getSearchTimeWindow(client, new AbortController().signal)).toEqual({
+        data: null,
+        error: unknownError,
+      });
+    },
+  );
 });
