@@ -354,6 +354,8 @@ Edits allowed per state are in §3.8. Nothing may change a trip in `arrived`, `c
 A new occurrence appears **as soon as its departure is within 7 days** (APP-CONCEPT "up to 7 days ahead"). The job runs hourly, so each occurrence appears at most one hour after it enters the horizon, which is how "repeating trips create next week's occurrences automatically".
 
 **Materialisation algorithm** (`private.job_materialise_series(p_now)`, hourly, plus inline at SE-1 and SE-3):
+
+*As built (Thu 24 Dec 2026, issue #785): `materialise_series` locks the series row `FOR NO KEY UPDATE`, so a driver's cancel, which takes `FOR KEY SHARE` on the series, never waits on a run.*
 ```sql
 for s in select * from public.trip_series
           where status = 'active'
