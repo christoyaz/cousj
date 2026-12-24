@@ -104,6 +104,7 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
         }
         setRemoveRefusal(errorText(result.error, REF));
         if (result.error.code === TERMS_CHANGED) removeTerms.refetch();
+        if (result.error.code === 'invalid_state') onClosed();
       });
   };
 
