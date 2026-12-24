@@ -4,8 +4,10 @@
 # screen and names every file with the commit SHA. Never started by a push: ios-sim.yml starts it through the
 # Codemagic builds API (tools/ci/codemagic-trigger.ts), or the student starts it by hand. 250 free macOS M2
 # minutes a month on the student's personal account (09 §5.10; Codemagic's pricing page, 500 when read on 21 Sep
-# 2026). No variable group yet: the two EXPO_PUBLIC_* values below are placeholders until the app talks to
-# staging (the `ios_lane` group of 09 §5.5 comes with that step).
+# 2026). The app's public build-time values come from the variable group `ios_lane` (09 §5.5), which the student
+# creates in the Codemagic app and which must exist before any run: Codemagic refuses a workflow that names a
+# missing group. EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY are needed,
+# EXPO_PUBLIC_IDP_END_SESSION_URL is optional. None is a secret, and none is written here.
 workflows:
   ios-sim-lane:
     name: iOS simulator lane
@@ -14,13 +16,11 @@ workflows:
     environment:
       xcode: 26.6
       node: 24
+      groups:
+        - ios_lane
       vars:
         APP_ENV: e2e
         SUITE: ios-evidence
-        # Public build-time values, fictitious on purpose: the app refuses to start without them (lib/env.ts),
-        # and the first flow reaches no server.
-        EXPO_PUBLIC_SUPABASE_URL: https://api.example.test
-        EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0000000000000000
     cache:
       cache_paths:
         - $HOME/Library/Caches/CocoaPods
@@ -32,6 +32,40 @@ workflows:
     scripts:
       - name: Assert Xcode 26.6 (ADR 0003)
         script: node tools/ci/ios-sim-run.ts --check-xcode 26.6
+      # The app refuses to start on a missing or wrong value (lib/env.ts), which would show only after the
+      # whole build. These are its rules again. No value is printed; a secret key is never built into the app.
+      - name: Check the values of the ios_lane group
+        script: |
+          : "${EXPO_PUBLIC_SUPABASE_URL:?not set: add it to the variable group ios_lane in Codemagic}"
+          : "${EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?not set: add it to the variable group ios_lane in Codemagic}"
+          wrong() { echo "ios_lane: $1. Correct it in the variable group ios_lane in Codemagic." >&2; exit 1; }
+          case "$EXPO_PUBLIC_SUPABASE_URL" in
+            *[[:space:]]* | *@*) wrong 'EXPO_PUBLIC_SUPABASE_URL must hold no space and no user name' ;;
+            https://[!/?#]*) ;;
+            *) wrong 'EXPO_PUBLIC_SUPABASE_URL must be an https address with a host' ;;
+          esac
+          case "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" in
+            sb_publishable_?*) ;;
+            *) wrong 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be the publishable key, never a secret one' ;;
+          esac
+          case "${EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY#sb_publishable_}" in
+            *[!A-Za-z0-9_-]*) wrong 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY holds a character no key has' ;;
+          esac
+          case "${EXPO_PUBLIC_IDP_END_SESSION_URL:-}" in
+            '') ;;
+            *[[:space:]]* | *@* | *\?*) wrong 'EXPO_PUBLIC_IDP_END_SESSION_URL must hold no space, user name or ?' ;;
+            https://[!/#]*) ;;
+            *) wrong 'EXPO_PUBLIC_IDP_END_SESSION_URL must be an https address with a host' ;;
+          esac
+      # With a server that refuses or does not answer, the app shows "We can't reach CoUSJ" and the first flow
+      # fails after the whole build: asked here first (the question infra/scripts/smoke.sh asks).
+      - name: Check that staging answers with these values
+        script: |
+          curl -fs --max-time 20 -o /dev/null -X POST "$EXPO_PUBLIC_SUPABASE_URL/rest/v1/rpc/get_public_config" \
+            -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -H 'content-type: application/json' -d '{}' || {
+            echo "ios_lane: the server did not answer with these values. Check both in the variable group ios_lane, and that staging is up." >&2
+            exit 1
+          }
       - name: Install
         script: corepack enable && pnpm install --frozen-lockfile
       - name: Prebuild the e2e profile
