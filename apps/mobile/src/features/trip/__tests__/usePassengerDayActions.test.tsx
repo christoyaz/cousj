@@ -348,3 +348,54 @@ describe('arrival taps without network (05 §9.1)', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 });
+
+// 05 §4.4: invalid_state on an arrival tap means the mark is already there; any refused tap of a changed trip reads
+// the trip again, but only the arrival taps may say « already recorded » (a seat cancelled meanwhile refuses the rest).
+describe('a tap refused as invalid_state (DS-07)', () => {
+  const refuse = (state: string) => () => ({
+    data: null,
+    error: { code: 'PT409', message: 'invalid_state', details: JSON.stringify({ state }) },
+    status: 409,
+  });
+  it("I've arrived says it was already recorded and reads the trip again", async () => {
+    mockRespond = refuse('completed');
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() =>
+      expect(result.current.notice).toEqual({
+        kind: 'error',
+        key: 'tripday.alreadyRecorded',
+        params: {},
+      }),
+    );
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+  it("I'm on board reads the trip again without saying it was recorded", async () => {
+    mockRespond = refuse('cancelled');
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.boarded();
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(result.current.notice).toEqual(expect.objectContaining({ kind: 'error' }));
+    expect(result.current.notice).not.toEqual(
+      expect.objectContaining({ key: 'tripday.alreadyRecorded' }),
+    );
+  });
+  it('a quick reply the chat refuses is not « already recorded » and reads no trip', async () => {
+    const { onChanged, result } = await setup();
+    mockRespond = refuse('read_only');
+    await act(() => {
+      result.current.quickReply('on_my_way');
+    });
+    await waitFor(() =>
+      expect(result.current.notice).toEqual(expect.objectContaining({ kind: 'error' })),
+    );
+    expect(result.current.notice).not.toEqual(
+      expect.objectContaining({ key: 'tripday.alreadyRecorded' }),
+    );
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+});
