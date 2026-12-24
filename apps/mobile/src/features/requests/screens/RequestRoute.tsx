@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useReadAgain } from '../../../lib/app-active';
+import { OfflineNoticeAtTop } from '../../connection';
 import type { AppError } from '../../../lib/errors';
 import { errorText } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
@@ -196,11 +197,20 @@ export function RequestRoute() {
   if (mine) return <View style={page} />;
   if (outcome === 'closed' || outcome === 'stale' || query.status === 'notFound') return closed;
   // Answered: the route is leaving, and nothing on this page can send again.
-  if (outcome === 'left' || query.status === 'loading') return <View style={page} />;
+  if (outcome === 'left') return <View style={page} />;
+  // The strip goes below the status bar: these pages have no bar of their own.
+  if (query.status === 'loading') {
+    return (
+      <View style={{ ...page }}>
+        <OfflineNoticeAtTop loaded={false} />
+      </View>
+    );
+  }
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
-      <View style={page}>
+      <View style={{ ...page }}>
+        <OfflineNoticeAtTop loaded={false} />
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={retry}
