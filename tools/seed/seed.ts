@@ -515,7 +515,7 @@ ${rows(
       lit(m.sub),
       `'privacy_notice'::public.consent_purpose`,
       `'grant'::public.consent_action`,
-      lit('privacy@v1'),
+      lit('privacy@v2'),
       at(-30 * DAY_MS),
     ],
   ]),

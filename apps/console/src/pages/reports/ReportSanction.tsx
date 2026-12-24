@@ -14,11 +14,17 @@ import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { DecideControls } from '../sanctions/DecideControls';
+import { useFocusWhen } from './use-focus-when';
 
 export function ReportSanction({ d }: { d: ReportDetail }) {
   const { t } = useTranslation();
   const staff = useStaff();
-  const [applied, setApplied] = useState(false);
+  // 'sent' until the report reads as closed, 'closed' after: a report reopened since offers the step again.
+  const [step, setStep] = useState<'none' | 'sent' | 'closed'>('none');
+  if (step === 'sent' && d.status === 'actioned') setStep('closed');
+  if (step === 'closed' && d.status !== 'actioned') setStep('none');
+  const applied = step !== 'none';
+  const heading = useFocusWhen(applied);
   const target = d.target;
   const eligible =
     target !== null &&
@@ -31,13 +37,13 @@ export function ReportSanction({ d }: { d: ReportDetail }) {
       aria-labelledby="sanction-title"
       className="grid gap-4 rounded-md border border-border p-4"
     >
-      <h2 id="sanction-title" className="text-lg font-semibold">
+      <h2 id="sanction-title" ref={heading} tabIndex={-1} className="text-lg font-semibold">
         {t('console.reports.sanction.title')}
       </h2>
       {applied ? (
         <p role="status">{t('console.reports.sanction.done')}</p>
       ) : (
-        <Controls reportId={d.id} userId={target.id} onApplied={() => setApplied(true)} />
+        <Controls reportId={d.id} userId={target.id} onApplied={() => setStep('sent')} />
       )}
     </section>
   );

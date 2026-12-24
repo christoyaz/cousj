@@ -63,7 +63,7 @@ function Results({ search }: { search: FindSearch }) {
     state = { status: 'error', message: t(shown.key, shown.params), retrying: query.retrying };
   } else {
     const results = query.trips.map(toResult).filter((row) => row !== null);
-    state = { status: 'ready', results };
+    state = { status: 'ready', results, estimated: query.estimated };
   }
 
   // The map behind the results (JD1): the best match's line (the first row shown) and my searched point.
