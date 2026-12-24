@@ -153,6 +153,27 @@ revoke all on function private.deletion_held(uuid, timestamptz) from public, ano
 comment on function private.deletion_held(uuid, timestamptz) is
   'B43, 03 §3.18: why a requested deletion waits before the tenth day (a running suspension, or a report still open against the member), else null.';
 
+-- Attack read 24 Dec: a thread closed because of a block (closed_reason 'blocked') stays hidden from the blocked member when the
+-- blocker is deleted. The block row cascades and the other id in the thread becomes null, which counted as "no block" and showed
+-- the thread again. Text of 20261219130001_b35_purged_thread_reads.sql, with the one change: a null other member does not open a
+-- thread that a block closed. (The cost: a thread kept read-only after an unblock also disappears when the other member is deleted.)
+create or replace function private.conversation_member(p_viewer uuid, p_conv uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(p_viewer is not null and not exists (
+    select 1 from public.profile_private as pp
+    where pp.user_id = p_viewer and pp.account_status in ('banned', 'deleting')) and exists (
+    select 1 from public.conversations as c
+    where c.id = p_conv
+      and c.purge_after > now()
+      and ((c.driver_id = p_viewer and (c.passenger_id is null and c.closed_reason is distinct from 'blocked'
+            or c.passenger_id is not null and not private.is_blocked_between(p_viewer, c.passenger_id)))
+        or (c.passenger_id = p_viewer and (c.driver_id is null and c.closed_reason is distinct from 'blocked'
+            or c.driver_id is not null and not private.is_blocked_between(p_viewer, c.driver_id))))),
+    false)
+$$;
+revoke all on function private.conversation_member(uuid, uuid) from public, anon, authenticated, service_role;
+
 create function private.deletion_ready(p_uid uuid, p_now timestamptz) returns boolean
 language sql stable security definer set search_path = ''
 as $$

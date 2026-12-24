@@ -37,6 +37,13 @@ re-read under the member's lock have no two-session test (the race test covers `
 is not asserted; `staff.admin_granted` notifications of other admins keep the id (an id only, no name) of an admin who later deletes;
 `banned_subjects.until` rows are removed by the day-10 job of part 6, which must ship with this part's first caller.
 
+Attack read (24 Dec, local stack): a block hid the pair's thread from the blocked member only while the block row named the blocker.
+When the blocker was deleted the row cascaded, the thread's other id became null and a null counted as "not blocked", so the blocked
+member saw the thread again. `private.conversation_member` (text of 20261219130001) now keeps a thread that a block closed
+(`closed_reason = 'blocked'`) hidden when the other member is gone (test 88, red first, saved in `red-block-hidden.txt`). The
+price: a thread left read-only after an unblock also disappears from the remaining member when the other deletes. A minimum wait
+before completion (a report filed later finds nobody) is for the student to decide and belongs to the day-10 job.
+
 ## CHANGELOG
 
 ### Added
