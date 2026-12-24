@@ -29,15 +29,14 @@ function fakeCall<T>() {
 const mockList = fakeCall<MessagePage>();
 const mockSend = fakeCall<{ messageId: number; createdAt: string }>();
 const mockMark = fakeCall<{ readAt: string }>();
-let mockTopic: { onMessageCreated(id: number): void; onStatus(s: 'joined' | 'lost'): void };
 const mockUnsubscribe = jest.fn();
 let mockUuid = 0;
 
-let mockAuth: (event: string, session: { user: { id: string } } | null) => void;
+let mockAuth: undefined | ((event: string, session: { user: { id: string } } | null) => void);
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     auth: {
-      onAuthStateChange: (listener: typeof mockAuth) => {
+      onAuthStateChange: (listener: NonNullable<typeof mockAuth>) => {
         mockAuth = listener;
         listener('INITIAL_SESSION', { user: { id: 'me' } });
         return { data: { subscription: { unsubscribe: () => undefined } } };
@@ -52,10 +51,7 @@ jest.mock('@cousj/api-client', () => ({
   listMessages: (...args: unknown[]) => mockList.fn(...args),
   sendMessage: (...args: unknown[]) => mockSend.fn(...args),
   markConversationRead: (...args: unknown[]) => mockMark.fn(...args),
-  subscribeConversation: (_client: unknown, _id: string, handlers: typeof mockTopic) => {
-    mockTopic = handlers;
-    return { unsubscribe: mockUnsubscribe };
-  },
+  subscribeConversation: () => ({ unsubscribe: mockUnsubscribe }),
 }));
 
 const ID = '3c000000-0000-4000-8000-000000000001';
@@ -163,7 +159,11 @@ async function back(conversation = CONVERSATION) {
 const clientIds = () => mockSend.calls.map((call) => call.args[3]);
 const CLOSED: Conversation = { ...CONVERSATION, state: 'read_only' };
 
-beforeEach(() => clearWaitingSends());
+beforeEach(() => {
+  // Signed in as the same member again (the listener stays from the first chat opened).
+  if (mockAuth !== undefined) mockAuth('SIGNED_IN', { user: { id: 'me' } });
+  clearWaitingSends();
+});
 
 describe('a message waiting for the network, after the member leaves the chat (05 §9.1)', () => {
   it('is still there on return, and goes once, under its client_msg_id', async () => {
@@ -201,7 +201,7 @@ describe('a message waiting for the network, after the member leaves the chat (0
     const first = await opened();
     await act(() => first.result.current.send({ body: 'Secret of the first account' }));
     await answer(mockSend.calls[0], fail('network'));
-    mockAuth('SIGNED_OUT', null);
+    mockAuth?.('SIGNED_OUT', null);
     await first.unmount();
     await act(() => flushWaiting());
     const again = await back();
@@ -212,7 +212,7 @@ describe('a message waiting for the network, after the member leaves the chat (0
 
   it('is forgotten when another account signs in', async () => {
     await leftWaiting();
-    mockAuth('SIGNED_IN', { user: { id: 'someone-else' } });
+    mockAuth?.('SIGNED_IN', { user: { id: 'someone-else' } });
     const again = await back();
     expect(ready(again.result).pending).toHaveLength(0);
     expect(clientIds()).toHaveLength(1);
@@ -220,7 +220,7 @@ describe('a message waiting for the network, after the member leaves the chat (0
 
   it('is kept when the same account refreshes its session', async () => {
     await leftWaiting();
-    mockAuth('TOKEN_REFRESHED', { user: { id: 'me' } });
+    mockAuth?.('TOKEN_REFRESHED', { user: { id: 'me' } });
     const again = await back();
     expect(ready(again.result).pending).toHaveLength(1);
   });

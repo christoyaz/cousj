@@ -16,6 +16,7 @@ import { removeExportCopy } from '../lib/export-file';
 import { appI18n } from '../lib/i18n';
 import { AppThemeProvider } from '../theme/AppThemeProvider';
 import { SheetHost } from '../ui';
+import { WaitingSends } from '../features/chat';
 
 export default function RootLayout() {
   const [build] = useState(() => readBuildEnv(Constants.expoConfig?.extra));
@@ -27,6 +28,7 @@ export default function RootLayout() {
         {build.ok ? (
           <BootProvider>
             <BootRedirect />
+            <WaitingSends />
             <BootCover>
               <SheetHost>
                 <Stack screenOptions={{ headerShown: false }} />
