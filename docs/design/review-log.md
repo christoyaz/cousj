@@ -375,3 +375,93 @@ Sonnet 5.5, on the first draft (the same day), checked against `main`. Taken:
 - X1-12: one flag, on after both parts. X1-15: the logging test.
 Not taken: no photo on search rows. The review round showed APP-CONCEPT lists search results among the ride contexts
 where the photo shows, so X1-9 gives search its own branch instead.
+
+## X6 · Wallet in TEST MODE (B81), Thu 24 Dec 2026
+
+**Not signed yet.** Claude (Sonnet) made the decisions below under the student's delegation and drew the missing
+boards. Card B81 also asks for a 3-person mini hallway test, which needs people and is the student's. The payment
+partner's hosted flow is still unknown; test mode uses our own MockWallet page, so no X6 step waits for it. Whether
+X6 is built, in full or in a smaller form, is the student's call (due Sun 27 Dec); nothing below assumes either.
+
+**Against:** `main` at `ab039f466`. The card's order (B81 after B80) is not met: this pass is written early so that the
+decision can use it. It is re-read against `main` when B82 starts.
+
+**Boards re-checked** (docs/design/screens): M50, M51, M52, M56 and C15. **Drawn by this pass** (07 §12.6 item 4,
+S0-161: they had no artboard): M53, M54, M55, M55b, M56b (Android) and C16, C17 (web).
+
+The domain, data, security and console design of X6 already exists (02 §6.12, 03 §3.19 and §4.11, 05 §5.I, 06 §9.15
+to §9.17, 08 §10) and is not repeated here. This section holds only what was missing or did not agree.
+
+### What `main` already has
+
+- The settings `features.wallet`, `wallet.enabled` and the other `wallet.*` keys are seeded (B03b, B11b), with the
+  step-up on a `wallet.*` change (B45). B82 creates none of them.
+- The `wallet.*` notification types are in the push catalogue (B13a). `profiles.is_demo` (W-3) and
+  `private.assert_recent_sso` exist. The console's `MoneyText` already adds "(test)".
+- `open_contest` refuses the subject `payment` (`not_available`) until X6. `booking_status` has no `awaiting_funds`
+  and `payment_mode` holds only `none`.
+- No wallet table, function, Edge Function, package or app screen exists. The seat price (X3, B69 to B71) is not on
+  `main`: a hold is the locked price, so nothing from B84 on can work before it, and `admin_set_wallet_enabled(true)`
+  is refused while pricing is off (06 §9.15).
+
+### Decisions
+
+**X6-1 · TEST MODE everywhere.** Every wallet screen and console wallet page carries the TEST MODE label or strip,
+and every amount reads "(test)" (08 W-4, 05 §5.I, 06 R-14). The boards M51 and M52 show some amounts without the
+suffix; the built screens add it. The visible English string is "TEST MODE" (as on the student's S0-132 boards);
+« MODE TEST » in the older text names the same marker and is its French form.
+
+**X6-2 · One shape for the wallet calls** (05 §5.I and 03 §4.11 differed; 02's names win):
+- Amounts are `*_minor`, never `*_cents`. The switch is `enabled` (`wallet.enabled`), not `paid_rides_enabled`.
+- `get_wallet_summary()` returns `{provider, enabled, currency, available_minor, held_minor, withdraw_pending_minor,
+  balance_minor, limits {max_balance_minor, max_inflow_month_minor, inflow_this_month_minor}}`, where
+  `balance_minor` is `available + held`, so M51's figure is computed by the server.
+- `list_wallet_history(p_filter text default 'all', p_cursor text default null)`; `p_filter` is `all`, `topups`,
+  `paid`, `earned`, `refunds` or `withdrawals`.
+- `start_withdrawal`'s destination is 02's `withdrawal_method`: `bank_account`, not `bank`.
+- M52 has no channel picker: the app sends `mock_card`.
+
+**X6-3 · M55's filter** is one text button that opens a menu ("All entries"), not a row of pills (S0-131).
+
+**X6-4 · Migrations.** The new enum values (`booking_status` `awaiting_funds`, `payment_mode` `wallet`) go in a
+migration of their own, before any migration that uses them (PostgreSQL refuses a new enum value inside the
+transaction that added it).
+
+**X6-5 · Re-created functions** are the largest risk of X6. On `ab039f466`, 46 functions name the live seat states
+`'confirmed', 'boarded'`; B84 must decide for each whether `awaiting_funds` belongs, and B84 to B86 also change
+`open_contest`, `admin_resolve_dispute`, the accept and cancel paths, `get_deletion_blockers`, deletion and export.
+Each migration starts from the newest text of the function on `main`, changes only its own lines, and its critique
+compares the two texts. The list is taken again by query when B84 starts.
+
+**X6-6 · The flag.** No X6 migration turns `features.wallet` or `wallet.enabled` on. G-X6 turns them on for staging
+with its own reviewed change (B88). This corrects 06 §9.15 ("set by the X6 step's migration").
+
+**X6-7 · Deleting an account with test money** (proposed; it waits for the student). 03 §3.18 holds a deletion until
+the member withdraws a positive balance. Since Thu 24 Dec a deletion signs the member out at once and completes by
+the tenth day, so they could never withdraw. Proposed for the mock provider only: M61 shows the balance and offers
+Withdraw before the member confirms; at completion what is left is written off with a balanced `admin_adjust`
+journal to `platform_writeoff`. Holds and disputes still hold the deletion as today. With a real provider this is a
+legal question for go-live.
+
+### The new boards
+
+Drawn in the app's colours with Roboto and MDI glyphs from a throwaway HTML page (360 × 800 for the app,
+1200 × 760 for the console), default state only. M53 Completed; M54 one hold; M55 grouped by week with the limits in
+the footer (S0-132); M55b with the trip, the reference and Report a problem; M56b Completed with no account number;
+C16 the Payment disputes tab with its decision panel; C17 a booking's two journals, both balanced, with the late
+cancel split of DS-X6-2. Other states follow 05 §5.I and are checked on the built screens (S0-161): M53 also
+Pending, Failed (Try again), Still pending and "Top-up not finished"; M56b also Pending and Failed (reversed); M54
+and M55 empty ("No money is held.", "No entries yet.").
+
+### DR checks on what the pass changes
+
+- DR-1: M53 and M56b have one action, Done; M54 and M55 are lists with none.
+- DR-2: rows, icon circles and the strip as on M51 and M52; no new colour or size.
+- DR-7: a status is a word and an icon, not a colour.
+- DR-9: nothing needs a drag.
+- DR-11: plain English; no banned word seen on the boards.
+- DR-13: names appear only for the other person of the member's own ride; no account, card or phone number.
+- DR-14: TEST MODE on every board and "(test)" after every amount.
+- DR-3 to DR-6 and DR-8 are checked on the built screens (S0-161).
+
+No second model has read this pass yet; the pull request's critique is that read.

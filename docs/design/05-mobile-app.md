@@ -1158,6 +1158,10 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 
 ### 5.I Wallet (X6, MockWallet in TEST MODE) and price explanation (X3)
 
+*Amended Thu 24 Dec 2026 (B81, the X6 design pass):* the DTO names, the history filter and the channel in this
+subsection follow `docs/design/review-log.md`, X6-2 and X6-3, where they differ (minor units, `enabled`,
+`bank_account`); the new boards are listed there.
+
 All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(test)". Kill switch (`paid_rides_enabled = false`): banner "Paid rides are paused. All rides are free for now."; top-up disabled; withdraw still allowed.
 
 #### M51 · Wallet · X6

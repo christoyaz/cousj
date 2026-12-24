@@ -776,6 +776,9 @@ Section 02 §6.8.1 stores a mark as `kind` (`late_cancel`, `no_show`, `late_arri
 
 ### 3.19 Wallet (X6, MockWallet in « MODE TEST »)
 
+*Amended Thu 24 Dec 2026 (B81, the X6 design pass):* `docs/design/review-log.md`, X6 (the call shapes, the enum
+migration order, the re-created functions and, once the student answers, account deletion with test money).
+
 **Accounts** (`wallet_accounts`, one row per owner, kind and currency; v1 currency USD, cents):
 | Kind (02 `wallet_account_kind`) | Owner | Sign rule |
 |---|---|---|
