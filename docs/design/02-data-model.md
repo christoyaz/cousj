@@ -642,9 +642,11 @@ create policy profile_private_select on public.profile_private for select to aut
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|
 | `subject_hash` | bytea | no | — | PK; `HMAC-SHA256(ban_hash_key, tid ‖ ':' ‖ oid)`, key in Supabase Vault |
-| `action_id` | uuid | no | — | the `moderation_actions` row of the ban, or of the suspension kept after a deletion (no FK) |
+| `action_id` | uuid | no | — | the `moderation_actions` row of the ban, or of the suspension kept after a deletion; a random id when none exists, and for a ban decided on a departed member's report (so that lifting an older ban cannot remove it) (no FK) |
 | `banned_at` | timestamptz | no | now() | |
-| `until` | timestamptz | yes | — | *(B43 part 5b)* the end of a suspension kept after an account deletion (the member waits up to ten days for a suspension to end; one that outlasts them leaves this code, so they cannot return as a fresh, active account); null for a ban. The hourly deletion job deletes the row once the date has passed |
+| `until` | timestamptz | yes | — | *(B43 part 5b)* the end of a suspension kept after an account deletion (the member waits up to ten days for a suspension to end; one that outlasts them leaves this code, so they cannot return as a fresh, active account); null for a ban. The deletion job (every ten minutes) deletes the row once the date has passed |
+| `report_ids` | uuid[] | no | `'{}'` | *(B43 part 5c)* the open reports a code kept after an account deletion waits for: a report that closes leaves the list (trigger on `public.reports`), and a code of kind `kept` with no end date that waits for nothing else is deleted; a ban's code (kind `ban`) is never deleted by a report closing, and a ban lifted while a report is open becomes a `kept` code instead of going |
+| `kind` | text | no | `'ban'` | *(B43 part 5c)* `ban` (a ban's code, B40) or `kept` (a code kept after an account deletion for a suspension or open reports) |
 
 - **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands; a row with an `until` goes when the date has passed. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
 

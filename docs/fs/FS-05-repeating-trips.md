@@ -44,7 +44,9 @@ Alternative flows:
 - Cancelling one date (FS-12) does not recreate it. (`database/47-trip-series-exceptions.test.sql`)
 - A suspension pauses the series; a ban ends it (moderation migrations). (`database/56-sanctions-suspend.test.sql`, `database/60-sanction-ban.test.sql`)
 
-Not built: there is no RPC and no screen to pause, end or edit a single series (an account deletion request ends them all). A driver can only cancel single dates, or withdraw the live-location consent, which stops new dates. Editing with scope `series_future` answers `invalid_input` (`not_available`). Standing weekly seats are not built (FS-13). (`database/80-account-deletion-request.test.sql`, `database/38-trip-edits.test.sql` for deletion and `series_future`; the missing screen: no test)
+The driver can pause, resume and end a series on the server (`pause_trip_series`, with an optional date from which it runs again, `resume_trip_series`, `end_trip_series`); pause and end can also cancel the trips already created. (`database/80-series-manage.test.sql`, `database/48-materialise-series.test.sql` for the date)
+
+Not built: no screen calls these, and there is no RPC to edit a series. In the app a driver can only cancel single dates, or withdraw the live-location consent, which stops new dates. An account deletion request ends all the driver's series. Editing with scope `series_future` answers `invalid_input` (`not_available`). Standing weekly seats are not built (FS-13). (`database/80-account-deletion-request.test.sql`, `database/38-trip-edits.test.sql` for deletion and `series_future`; the missing screen: no test)
 
 <!-- /hand:flows -->
 
@@ -60,7 +62,7 @@ Not built: there is no RPC and no screen to pause, end or edit a single series (
 | Start date | today or later (`database/55-publish-repeat.test.sql`) |
 | Skip holidays | on by default (`holidays` table: one campus or all) (`database/55-publish-repeat.test.sql`, `database/48-materialise-series.test.sql`) |
 | Date created when | departure is more than the minimum lead ahead and inside the horizon (`database/48-materialise-series.test.sql`) |
-| Series ends | when `ends_on` has passed (`database/48-materialise-series.test.sql`) |
+| Series ends | when `ends_on` has passed (`database/48-materialise-series.test.sql`), or the driver ends it (`database/80-series-manage.test.sql`) |
 
 | `app_settings` key | Default |
 | --- | --- |
@@ -78,10 +80,10 @@ If the publish quote was a straight-line estimate, the series keeps no route lin
 ```mermaid
 stateDiagram-v2
   [*] --> active: publish with repeat
-  active --> paused: driver suspended
-  paused --> active: suspension over or lifted
-  active --> ended: end date passed, ban or deletion request
-  paused --> ended: end date passed, ban or deletion request
+  active --> paused: driver pauses or is suspended
+  paused --> active: driver resumes, pause date reached, suspension over or lifted
+  active --> ended: driver ends, end date passed, ban or deletion request
+  paused --> ended: driver ends, end date passed, ban or deletion request
 ```
 
 <!-- /hand:states -->
