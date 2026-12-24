@@ -16,6 +16,6 @@ The staff guard reads the live session and the second factor, not only the token
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                            |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B19 | Decided by Claude: `require_staff` also asks for the token's live session and, where MFA is on, a verified TOTP factor. Members' step-up is unchanged, so a retried deletion request still answers. |
+| Date            | Id  | Decision                                                                                                                                                                                            | Recorded in full |
+| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B19 | Decided by Claude: `require_staff` also asks for the token's live session and, where MFA is on, a verified TOTP factor. Members' step-up is unchanged, so a retried deletion request still answers. | 06 §4.5          |
