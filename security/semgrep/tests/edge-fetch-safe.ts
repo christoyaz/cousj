@@ -1,0 +1,44 @@
+// The planted and clean cases of edge-fetch-safe.yaml (design 08 §15.5), run by `semgrep --test` in
+// tools/ci/semgrep.ts. The scan leaves this folder out, and it is never compiled or linted.
+declare const safeFetch: any;
+declare const deps: any;
+declare const url: string;
+
+async function raw() {
+  // ruleid: edge-fetch-safe
+  await fetch(url);
+  // ruleid: edge-fetch-safe
+  await fetch(url, { method: 'POST' });
+  // ruleid: edge-fetch-safe
+  await globalThis.fetch(url);
+  // ruleid: edge-fetch-safe
+  await globalThis['fetch'](url);
+  // ruleid: edge-fetch-safe
+  await self.fetch(url);
+  // ruleid: edge-fetch-safe
+  await window.fetch(url);
+}
+
+function aliased() {
+  // ruleid: edge-fetch-safe
+  const send = fetch;
+  // ruleid: edge-fetch-safe
+  const later = globalThis.fetch;
+  // ruleid: edge-fetch-safe
+  const { fetch: taken } = globalThis;
+  return [send, later, taken];
+}
+
+async function safe(options: { fetch?: typeof globalThis.fetch }) {
+  // ok: edge-fetch-safe
+  await safeFetch(url, { fetch: options.fetch });
+  // ok: edge-fetch-safe
+  await deps.fetch(url);
+}
+
+export default {
+  // ok: edge-fetch-safe
+  fetch(request: Request) {
+    return new Response(request.url);
+  },
+};

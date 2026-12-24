@@ -1,0 +1,23 @@
+# Design 08 §15.5 and §15.3: an Edge Function never calls fetch itself; it goes through @cousj/net's safeFetch,
+# which holds the allowed hosts, refuses redirects and private addresses and bounds time and size. Passing a
+# fetch into safeFetch (the tests' seam) is not a call. Tests: security/semgrep/tests/.
+rules:
+  - id: edge-fetch-safe
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      An Edge Function calls no fetch of its own: use safeFetch from @cousj/net (design 08 §15.5).
+    paths:
+      include:
+        - /supabase/functions/
+      exclude:
+        - '*.test.ts'
+    pattern-either:
+      - pattern: fetch(...)
+      - pattern: globalThis.fetch(...)
+      - pattern: globalThis["fetch"](...)
+      - pattern: self.fetch(...)
+      - pattern: window.fetch(...)
+      - pattern: const $F = fetch;
+      - pattern: const $F = globalThis.fetch;
+      - pattern: 'const {fetch: $F, ...} = globalThis;'
