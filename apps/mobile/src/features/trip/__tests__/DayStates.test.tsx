@@ -46,7 +46,7 @@ afterEach(() => jest.useRealTimers());
 
 describe.each([
   ['M36 trip day', TripDayRoute],
-  ['M36 Navigate', NavigateRoute],
+  ['M37 Navigate', NavigateRoute],
 ])('%s', (_name, Route) => {
   it('shows a loading placeholder once 300 ms have passed', async () => {
     mockQuery = { status: 'loading' };

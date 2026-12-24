@@ -1,6 +1,6 @@
 // The page of the trip day (M36) and of Navigate (M37) while the first read runs or after it failed: they are routes
-// without a stack header, so the page draws its own Back (a way out of an error, 05 §4.1 S-ERR; WCAG 2.5.1) over the
-// placeholder or the error. Back is the same control as on the trip day itself.
+// without a stack header, so the page draws its own Back (a way out of an error, 05 §4.1 S-ERR) over the
+// placeholder or the error, in the place it has on the trip day itself.
 import { tokens } from '@cousj/design-tokens';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -25,9 +25,10 @@ export function DayStatePage({
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <View
         style={{
-          paddingTop: top,
-          paddingStart: theme.space['1'],
-          minHeight: top + theme.size.touchMin,
+          // where the trip day itself draws its Back, so it does not jump when the page loads
+          paddingTop: top + theme.space['2'],
+          paddingStart: tokens.layout.gutter,
+          minHeight: top + theme.space['2'] + theme.size.touchMin,
           alignItems: 'flex-start',
         }}
       >
