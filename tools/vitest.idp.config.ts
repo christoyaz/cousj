@@ -1,5 +1,5 @@
 // Vitest for the B07 claim test, the B08a sign-in test and the B09 hook test against the running Keycloak
-// (pnpm idp:test; the CI integration job). One sign-in per persona, run one file at a time, so the realm sees no
+// (pnpm idp:test; the CI db job). One sign-in per persona, run one file at a time, so the realm sees no
 // burst it would not see from a phone.
 import { defineConfig } from 'vitest/config';
 

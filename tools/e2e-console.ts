@@ -1,7 +1,7 @@
 // pnpm e2e:console [-- <playwright args>] (design 06 §7.1, §7.3, §13.3; 09 §5.2; B18b): builds the console
 // against the running local Supabase stack, serves dist/ with Caddy as staging does
 // (infra/caddy/console-local.Caddyfile on :8088), runs Playwright (apps/console/e2e) and stops Caddy.
-// The stack must already run (`pnpm dev:up`, or the `db` job's, without Keycloak). Only the API URL and the publishable key are
+// The stack must already run (`pnpm dev:up`, or the `db` job's). Only the API URL and the publishable key are
 // read from `supabase status`; no other value is read or printed. CONSOLE_E2E_BROWSERS picks the browsers.
 import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { readFileSync } from 'node:fs';
