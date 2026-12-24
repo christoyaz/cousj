@@ -9,6 +9,7 @@ import {
   renameSync,
   rmSync,
   writeFileSync,
+  type Stats,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
@@ -20,7 +21,7 @@ import { repoRoot } from '../checks/lib/repo.ts';
 function real(path: string, depth = 0): string {
   if (depth > 40) throw new Error('too many symbolic links in the path');
   const absolute = resolve(path);
-  const status = ((): ReturnType<typeof lstatSync> | null => {
+  const status = ((): Stats | null => {
     try {
       return lstatSync(absolute);
     } catch {
