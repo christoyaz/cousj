@@ -130,3 +130,53 @@ describe('CarFormScreen (M47)', () => {
     expect(screen.getByText('You can have up to 3.')).toBeOnTheScreen();
   });
 });
+
+describe('CarFormScreen (M47): what the member is told', () => {
+  it('says a search failed, never that there is no model, and searches again', async () => {
+    const p = props({ searchFailed: true });
+    await renderWithI18n(<CarFormScreen {...p} />);
+    await type('Make or model', 'mou');
+    expect(screen.queryByText('No model found.')).toBeNull();
+    expect(screen.getByText("Couldn't search. Try again.")).toBeOnTheScreen();
+    await press('Try again');
+    expect(p.onSearch).toHaveBeenLastCalledWith('mou', null);
+  });
+
+  it('keeps Save off for a year the picked model was not sold in', async () => {
+    const p = props({ results: [MODEL] });
+    await renderWithI18n(<CarFormScreen {...p} />);
+    await type('Make or model', 'mou');
+    await press(/Zephyrine Moulin 1\.2 AT/u);
+    await type('Year', '2010');
+    await press('Grey', 'radio');
+    await type('Plate', 'X1');
+    expect(screen.getByText('This model was sold from 2018 to 2022.')).toBeOnTheScreen();
+    expect(save()).toBeDisabled();
+    await press('Change the model');
+    expect(p.onSearch).toHaveBeenLastCalledWith('mou', 2010);
+  });
+
+  it('cannot turn the default car’s switch off, and says how to change it', async () => {
+    await renderWithI18n(
+      <CarFormScreen
+        {...props({
+          car: {
+            id: 'c1',
+            vehicleModelId: 7,
+            make: 'Other',
+            model: 'Compact car',
+            variant: null,
+            category: 'compact',
+            modelYear: 2021,
+            colour: 'red',
+            plate: 'X99',
+            isDefault: true,
+          },
+        })}
+      />,
+    );
+    expect(screen.getByRole('switch', { name: /Default car/u })).toBeDisabled();
+    expect(screen.getByText('To change it, make another car the default.')).toBeOnTheScreen();
+    expect(screen.getByText('Compact')).toBeOnTheScreen();
+  });
+});

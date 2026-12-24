@@ -21,7 +21,7 @@ function carRow(row: {
     isDefault: false,
     vehicleModelId: 1,
     variant: null,
-    category: 'compact' as const,
+    category: 'family_sedan' as const,
     modelYear: 2020,
     colour: 'grey' as const,
     ...row,

@@ -9,6 +9,7 @@ export const SEARCH_DELAY_MS = 300;
 export function useModelSearch() {
   const [results, setResults] = useState<VehicleModelOption[]>([]);
   const [searching, setSearching] = useState(false);
+  const [failed, setFailed] = useState(false);
   const wait = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef<AbortController | null>(null);
 
@@ -22,6 +23,7 @@ export function useModelSearch() {
   const search = useCallback(
     (query: string, year: number | null) => {
       stop();
+      setFailed(false);
       if (query === '') {
         setResults([]);
         setSearching(false);
@@ -33,11 +35,12 @@ export function useModelSearch() {
         running.current = call;
         const limit = setTimeout(() => call.abort(), READ_TIMEOUT_MS);
         void searchVehicleModels(getSupabase(), { query, year }, call.signal)
-          .then((result) => result.data ?? [])
-          .catch(() => [])
+          .then((result) => result.data)
+          .catch(() => null)
           .then((found) => {
             if (running.current !== call) return;
-            setResults(found);
+            setResults(found ?? []);
+            setFailed(found === null);
             setSearching(false);
           })
           .finally(() => clearTimeout(limit));
@@ -46,5 +49,5 @@ export function useModelSearch() {
     [stop],
   );
 
-  return { results, searching, search };
+  return { results, searching, failed, search };
 }

@@ -116,3 +116,21 @@ describe('CarFormRoute', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('CarFormRoute: a car that is gone, and a year the model refuses', () => {
+  it('says the car is no longer there instead of offering to read again for ever', async () => {
+    mockId = '5b000000-0000-4000-8000-0000000000ff';
+    await renderWithI18n(<CarFormRoute />);
+    expect(await screen.findByText("This car isn't here any more.")).toBeOnTheScreen();
+  });
+
+  it('names the year when the server refuses it', async () => {
+    mockId = CAR.id;
+    mockSave.mockReturnValue(
+      refused('invalid_input', { field: 'model_year', rule: 'out_of_range' }),
+    );
+    await renderWithI18n(<CarFormRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save' }));
+    expect(screen.getByText('This model was not sold in that year.')).toBeOnTheScreen();
+  });
+});

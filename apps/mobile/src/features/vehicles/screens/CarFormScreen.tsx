@@ -11,7 +11,7 @@ import {
 } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import {
@@ -42,9 +42,13 @@ export interface CarFormScreenProps {
   car: Vehicle | null;
   results: readonly VehicleModelOption[];
   searching: boolean;
+  /** The last search got no answer: never read as "no model". */
+  searchFailed?: boolean;
   saving: boolean;
   /** The last refusal, already translated. */
   error: string | null;
+  /** The server refused the year (a car being edited, whose model's years the list does not give). */
+  yearRefused?: boolean;
   /** Called as the member types; an empty query clears the results. */
   onSearch: (query: string, year: number | null) => void;
   onSave: (values: CarValues) => void;
@@ -53,7 +57,7 @@ export interface CarFormScreenProps {
 }
 
 type Choice =
-  | { kind: 'model'; id: number; name: string }
+  | { kind: 'model'; id: number; name: string; years?: { from: number; to: number } }
   | { kind: 'category'; category: VehicleCategory | null }
   | { kind: 'none' };
 
@@ -67,8 +71,10 @@ export function CarFormScreen({
   car,
   results,
   searching,
+  searchFailed = false,
   saving,
   error,
+  yearRefused = false,
   onSearch,
   onSave,
   onDelete,
@@ -76,7 +82,13 @@ export function CarFormScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [choice, setChoice] = useState<Choice>(
-    car === null ? { kind: 'none' } : { kind: 'model', id: car.vehicleModelId, name: carName(car) },
+    car === null
+      ? { kind: 'none' }
+      : {
+          kind: 'model',
+          id: car.vehicleModelId,
+          name: carName(car, t(CATEGORY_KEYS[car.category])),
+        },
   );
   const [query, setQuery] = useState('');
   const [yearText, setYearText] = useState(car === null ? '' : String(car.modelYear));
@@ -89,8 +101,23 @@ export function CarFormScreen({
   const plate = cleanPlate(plateText);
   const modelId = choice.kind === 'model' ? choice.id : null;
   const category = choice.kind === 'category' ? choice.category : null;
+  const years = choice.kind === 'model' ? choice.years : undefined;
+  const outside = year !== null && years !== undefined && (year < years.from || year > years.to);
   const complete =
-    (modelId !== null || category !== null) && year !== null && colour !== null && plate !== null;
+    (modelId !== null || category !== null) &&
+    year !== null &&
+    !outside &&
+    colour !== null &&
+    plate !== null;
+  // What is wrong with the year, if anything, said under its field.
+  let yearError: string | undefined;
+  if (yearText.length === 4 && year === null) yearError = t('vehicles.form.year.error');
+  else if (outside && years !== undefined) {
+    yearError = t('vehicles.form.year.outside', {
+      from: String(years.from),
+      to: String(years.to),
+    });
+  } else if (yearRefused) yearError = t('vehicles.form.year.model');
 
   const search = (text: string, at: string) => {
     const wanted = text.trim();
@@ -116,7 +143,12 @@ export function CarFormScreen({
   const chips = { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space['2'] } as const;
 
   return (
-    <View testID="car-form" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+    // The keyboard never covers the focused field or Save (05 §14, 07 ActionBar).
+    <KeyboardAvoidingView
+      testID="car-form"
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: theme.colors.surface }}
+    >
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: tokens.layout.gutter, gap: theme.space['4'] }}
@@ -130,7 +162,11 @@ export function CarFormScreen({
             <AppButton
               variant="tertiary"
               label={t('vehicles.form.change')}
-              onPress={() => setChoice({ kind: 'none' })}
+              onPress={() => {
+                setChoice({ kind: 'none' });
+                // The year may have changed since the list on screen was read.
+                search(query, yearText);
+              }}
             />
           </View>
         ) : null}
@@ -155,11 +191,28 @@ export function CarFormScreen({
                     from: String(found.yearFrom),
                     to: String(found.yearTo),
                   })}
-                  onPress={() => setChoice({ kind: 'model', id: found.id, name })}
+                  onPress={() =>
+                    setChoice({
+                      kind: 'model',
+                      id: found.id,
+                      name,
+                      years: { from: found.yearFrom, to: found.yearTo },
+                    })
+                  }
                 />
               );
             })}
-            {query.trim().length >= 2 && !searching && results.length === 0
+            {searchFailed ? (
+              <>
+                {caption(t('vehicles.form.searchFailed'))}
+                <AppButton
+                  variant="tertiary"
+                  label={t('vehicles.form.searchAgain')}
+                  onPress={() => search(query, yearText)}
+                />
+              </>
+            ) : null}
+            {query.trim().length >= 2 && !searching && !searchFailed && results.length === 0
               ? caption(t('vehicles.form.noModel'))
               : null}
             <AppButton
@@ -172,7 +225,11 @@ export function CarFormScreen({
         {choice.kind === 'category' ? (
           <View style={{ gap: theme.space['2'] }}>
             {caption(t('vehicles.form.category'))}
-            <View accessibilityRole="radiogroup" style={chips}>
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel={t('vehicles.form.category')}
+              style={chips}
+            >
               {VEHICLE_CATEGORIES.map((item) => (
                 <ToggleChip
                   key={item}
@@ -199,11 +256,15 @@ export function CarFormScreen({
             setYearText(text);
             if (choice.kind === 'none') search(query, text);
           }}
-          error={yearText.length === 4 && year === null ? t('vehicles.form.year.error') : undefined}
+          error={yearError}
         />
         <View style={{ gap: theme.space['2'] }}>
           {caption(t('vehicles.form.colour'))}
-          <View accessibilityRole="radiogroup" style={chips}>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel={t('vehicles.form.colour')}
+            style={chips}
+          >
             {VEHICLE_COLOURS.map((item) => (
               <ToggleChip
                 key={item}
@@ -223,7 +284,14 @@ export function CarFormScreen({
           helper={t('vehicles.form.plate.help')}
           error={plateText !== '' && plate === null ? t('vehicles.form.plate.help') : undefined}
         />
-        <SwitchRow label={t('vehicles.form.default')} checked={isDefault} onChange={setDefault} />
+        {/* The server never unsets a default (X1-7): another car is made the default instead. */}
+        <SwitchRow
+          label={t('vehicles.form.default')}
+          checked={isDefault}
+          onChange={setDefault}
+          disabled={car?.isDefault === true}
+          supporting={car?.isDefault === true ? t('vehicles.form.default.locked') : undefined}
+        />
         {error === null ? null : (
           <AppText
             role="secondary"
@@ -263,6 +331,6 @@ export function CarFormScreen({
         cancelLabel={t('common.cancel')}
         onCancel={() => setAsking(false)}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }

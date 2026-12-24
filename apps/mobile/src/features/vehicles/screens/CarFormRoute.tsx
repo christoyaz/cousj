@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, type AppError } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
-import { ErrorState, Skeleton } from '../../../ui';
+import { AppText, ErrorState, Skeleton } from '../../../ui';
 import { OfflineNotice } from '../../connection';
 import { ListPageFrame } from '../../safety';
 // Read from their own file, not the trip feature's index (a cycle of barrels, as in useReportMember).
@@ -26,7 +26,7 @@ export function CarFormRoute() {
   const { vehicleId } = useLocalSearchParams<{ vehicleId: string }>();
   const id = vehicleId === 'new' ? null : vehicleId;
   const { state, retry } = useMyVehicles();
-  const { results, searching, search } = useModelSearch();
+  const { results, searching, failed, search } = useModelSearch();
   const write = useWrite();
   const [error, setError] = useState<AppError | null>(null);
 
@@ -61,7 +61,15 @@ export function CarFormRoute() {
 
   const car =
     id === null || state.status !== 'ready' ? null : (state.cars.find((c) => c.id === id) ?? null);
-  const message = error === null ? null : errorText(error, REF);
+  const yearRefused = error?.code === 'invalid_input' && error.params?.['field'] === 'model_year';
+  // A car removed elsewhere answers not_found; the refusal's own sentence speaks of a trip.
+  const gone = t('vehicles.form.gone');
+  let message: string | null = null;
+  if (error?.code === 'not_found') message = gone;
+  else if (error !== null && !yearRefused) {
+    const said = errorText(error, REF);
+    message = t(said.key, said.params);
+  }
   let body;
   if (id === null || car !== null) {
     body = (
@@ -71,7 +79,9 @@ export function CarFormRoute() {
         results={results}
         searching={searching}
         saving={write.submitting}
-        error={message === null ? null : t(message.key, message.params)}
+        error={message}
+        yearRefused={yearRefused}
+        searchFailed={failed}
         onSearch={search}
         onSave={save}
         onDelete={id === null ? undefined : () => remove(id)}
@@ -79,9 +89,20 @@ export function CarFormRoute() {
     );
   } else if (state.status === 'loading') {
     body = <Skeleton screen={t('vehicles.form.edit.title')} rows={4} />;
+  } else if (state.status === 'ready') {
+    body = (
+      <View style={{ padding: 16 }}>
+        <AppText role="body">{gone}</AppText>
+      </View>
+    );
   } else {
     body = (
-      <ErrorState text={t('vehicles.error')} onRetry={retry} onHelp={() => router.push('/help')} />
+      <ErrorState
+        text={t('vehicles.error')}
+        onRetry={retry}
+        onHelp={() => router.push('/help')}
+        retrying={state.status === 'error' ? state.retrying : undefined}
+      />
     );
   }
   return (

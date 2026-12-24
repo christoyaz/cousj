@@ -15,7 +15,7 @@ import {
   Skeleton,
 } from '../../../ui';
 import { carName, formatPlate, MAX_CARS } from '../car';
-import { COLOUR_KEYS } from '../keys';
+import { CATEGORY_KEYS, COLOUR_KEYS } from '../keys';
 
 export type MyCarsState =
   | { status: 'loading' }
@@ -79,7 +79,10 @@ export function MyCarsScreen({ state, onAdd, onOpen, onRetry, onHelp }: MyCarsSc
         {state.cars.map((car) => (
           <ListRow
             key={car.id}
-            title={t('vehicles.row.title', { car: carName(car), year: String(car.modelYear) })}
+            title={t('vehicles.row.title', {
+              car: carName(car, t(CATEGORY_KEYS[car.category])),
+              year: String(car.modelYear),
+            })}
             supporting={t(car.isDefault ? tk('vehicles.row.default') : tk('vehicles.row'), {
               colour: t(COLOUR_KEYS[car.colour]),
               plate: formatPlate(car.plate),

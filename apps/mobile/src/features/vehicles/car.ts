@@ -3,8 +3,8 @@ import { VEHICLE_PLATE } from '@cousj/api-client';
 
 export const MAX_CARS = 3;
 
-export function carName(car: { make: string; model: string }): string {
-  return car.make === 'Other' ? car.model : `${car.make} ${car.model}`;
+export function carName(car: { make: string; model: string }, category?: string): string {
+  return car.make === 'Other' ? (category ?? car.model) : `${car.make} ${car.model}`;
 }
 
 /** As the server stores it: no spaces, upper case. Null when it is not one letter and up to six digits. */
