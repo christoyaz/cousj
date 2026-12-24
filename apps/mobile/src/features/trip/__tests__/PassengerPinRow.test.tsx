@@ -105,3 +105,44 @@ describe('PassengerPinRow', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 });
+
+// 04 §2.6 and 05 M28 (S0-109): the refined minutes, and a late risk as a plain red line with the clock.
+describe('PassengerPinRow, refined', () => {
+  const numbers = (over: object = {}) => ({
+    id: 'p1',
+    detourS: 360,
+    detourMin: 8,
+    campusEtaAt: '2026-12-21T05:53:00Z',
+    breaksPromise: false,
+    ...over,
+  });
+  const show = (refined: object, promiseAt?: string | null) =>
+    renderWithI18n(
+      <PassengerPinRow
+        testID="row"
+        pin={{ ...pin(), refined: numbers(refined) }}
+        promiseAt={promiseAt}
+        selected={false}
+        showNote={false}
+        onSelect={jest.fn()}
+      />,
+    );
+
+  it("says the refined minutes instead of the search's estimate", async () => {
+    await show({});
+    expect(screen.getByText('Adds about 8 min')).toBeOnTheScreen();
+    expect(screen.queryByText('Adds about 4 min')).toBeNull();
+    expect(screen.queryByText(/after your/)).toBeNull();
+  });
+
+  it('says how late the stop would make the driver, in the text and aloud', async () => {
+    await show({ breaksPromise: true }, '2026-12-21T05:50:00+00:00');
+    expect(screen.getByText('3 min after your 07:50')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /3 minutes after your 07:50/ })).toBeOnTheScreen();
+  });
+
+  it('says nothing about lateness from a campus, where there is no promise', async () => {
+    await show({ breaksPromise: true, campusEtaAt: null }, null);
+    expect(screen.queryByText(/after your/)).toBeNull();
+  });
+});
