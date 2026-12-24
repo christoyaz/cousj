@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(692);
+select plan(695);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -509,6 +509,9 @@ select ok(not has_function_privilege('service_role', 'private.sanction_suggestio
 select ok(not has_function_privilege('anon', 'private.sanction_target(uuid, uuid, boolean)', 'execute'), 'anon may not execute private.sanction_target(uuid, uuid, boolean)');
 select ok(not has_function_privilege('authenticated', 'private.sanction_target(uuid, uuid, boolean)', 'execute'), 'authenticated may not execute private.sanction_target(uuid, uuid, boolean)');
 select ok(not has_function_privilege('service_role', 'private.sanction_target(uuid, uuid, boolean)', 'execute'), 'service_role may not execute private.sanction_target(uuid, uuid, boolean)');
+select ok(not has_function_privilege('anon', 'private.place_key(text, text)', 'execute'), 'anon may not execute private.place_key(text, text)');
+select ok(not has_function_privilege('authenticated', 'private.place_key(text, text)', 'execute'), 'authenticated may not execute private.place_key(text, text)');
+select ok(not has_function_privilege('service_role', 'private.place_key(text, text)', 'execute'), 'service_role may not execute private.place_key(text, text)');
 select ok(not has_function_privilege('anon', 'private.sanction_trips(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.sanction_trips(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.sanction_trips(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.sanction_trips(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.sanction_trips(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.sanction_trips(uuid, timestamp with time zone)');

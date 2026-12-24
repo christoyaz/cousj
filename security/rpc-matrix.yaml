@@ -2429,6 +2429,7 @@ private:
     - private.sanction_days(text) # B40 part 3, 06 §9.3: the step a p_action names; a ban is not available yet
     - private.sanction_suggestion(uuid, timestamp with time zone) # the ladder's next step from the last 12 months
     - private.sanction_target(uuid, uuid, boolean) # the target's checks: not the actor, active or suspended, staff only for an admin
+    - private.place_key(text, text) # B94, review-log X7-5: one spelling for a place name and a query
     - private.sanction_trips(uuid, timestamp with time zone) # the trips a suspension ending then cancels
     - private.sanction_seats(uuid, timestamp with time zone) # the seats it cancels
     - private.sanction_impact(uuid, timestamp with time zone) # the preview's counts

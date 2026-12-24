@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(18);
+select plan(29);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text) returns jsonb
@@ -46,7 +46,11 @@ from (values
   ('b9400000-0000-4000-8000-000000000004', 'Zeb Quarry Gate', 'campus_gate', 35.6004, 33.9004, 'Zeb Hills', true),
   ('b9400000-0000-4000-8000-000000000005', 'Zeb Quarry Closed', 'landmark', 35.6005, 33.9005, 'Zeb Hills', false),
   ('b9400000-0000-4000-8000-000000000006', 'Qq_Pass', 'highway_exit', 35.6006, 33.9006, 'Nowhere', true),
-  ('b9400000-0000-4000-8000-000000000007', 'QqxPass', 'highway_exit', 35.6007, 33.9007, 'Nowhere', true)
+  ('b9400000-0000-4000-8000-000000000007', 'QqxPass', 'highway_exit', 35.6007, 33.9007, 'Nowhere', true),
+  ('b9400000-0000-4000-8000-000000000008', 'Xx Bain-es-Sourd', 'locality', 35.6008, 33.9008, 'Xx', true),
+  ('b9400000-0000-4000-8000-000000000009', 'Vvjounieh', 'locality', 35.6009, 33.9009, 'Vv', true),
+  ('b9400000-0000-4000-8000-00000000000a', 'Ww\Back', 'landmark', 35.6010, 33.9010, 'Ww', true),
+  ('b9400000-0000-4000-8000-00000000000b', 'Zeb Quarry Abroad', 'landmark', 35.0000, 33.9011, 'Zeb Hills', true)
 ) as v (id, name, kind, lng, lat, locality, active);
 
 select is(pg_temp.search('zeb quarry') ->> 'message', 'invalid_input', 'refused while features.place_search is off');
@@ -65,6 +69,13 @@ select is(pg_temp.search('z') ->> 'message', 'invalid_input', 'one character is 
 select is(pg_temp.search(repeat('a', 61)) ->> 'message', 'invalid_input', '61 are too many');
 select is(pg_temp.search(null) ->> 'message', 'invalid_input', 'nothing typed');
 
+select is(pg_temp.names(pg_temp.search('xx bain  es sourd')), array['Xx Bain-es-Sourd'],
+  'hyphens and repeated spaces read as one space');
+select is(pg_temp.names(pg_temp.search('vvjouniyeh')), array['Vvjounieh'], 'a close spelling is found');
+select is(pg_temp.search('vvzzkkqq'), '[]'::jsonb, 'something unlike any name finds nothing');
+select is(pg_temp.names(pg_temp.search('ww\b')), array['Ww\Back'], 'a backslash is a letter');
+select is(pg_temp.search(U&'\0301\0301') ->> 'message', 'invalid_input', 'two accents alone are not two letters');
+
 insert into public.places (name, kind, location, locality, district)
 select 'Yy Stop ' || n, 'meeting_point', extensions.st_setsrid(extensions.st_makepoint(35.61, 33.91), 4326)::extensions.geography,
   'Yy', 'Metn' from generate_series(1, 12) as n;
@@ -81,17 +92,66 @@ select ok(pg_temp.run_as('U-REQ', format('select public.list_places(%L)',
   'nor is it in the pin screen''s list');
 select ok(pg_temp.run_as('MOD', 'select public.admin_list_places()')::text !~ 'Zz Village',
   'nor in the console''s places');
-select is(pg_temp.run_as('MOD', 'select public.admin_list_places(null, ''locality'')') -> 'places', null::jsonb,
+select is(pg_temp.run_as('MOD', 'select public.admin_list_places(null, ''locality'')'), '[]'::jsonb,
   'asked for by kind, the console still has none');
-select is(pg_temp.run_as('ADM', $q$select public.admin_upsert_place('{"kind": "locality", "name": "Added", "locality": "A",
-    "district": "Metn", "location": {"lat": 33.9, "lng": 35.6}}', null, 'a made-up reason')$q$) ->> 'message',
-  'invalid_input', 'the console cannot add one');
+create function pg_temp.upsert(p_kind text) returns text
+language plpgsql
+as $$
+declare
+  v_detail text;
+begin
+  perform tests.authenticate_as('ADM', false, false);
+  perform public.admin_upsert_place(jsonb_build_object('kind', p_kind, 'name', 'Added ' || p_kind, 'locality', 'A',
+    'district', 'Metn', 'location', jsonb_build_object('type', 'Point', 'coordinates', jsonb_build_array(35.6, 33.9))),
+    null, 'a made-up reason');
+  perform pg_catalog.set_config('role', 'postgres', true);
+  return 'added';
+exception when others then
+  get stacked diagnostics v_detail = pg_exception_detail;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  return sqlerrm || ' ' || coalesce(v_detail::jsonb ->> 'field', '');
+end;
+$$;
+select is(pg_temp.upsert('landmark'), 'added', 'the console adds a landmark this way');
+select is(pg_temp.upsert('locality'), 'invalid_input kind', 'but not a locality');
 select is(pg_temp.run_as('ADM', $q$select public.admin_set_place_active('b9400000-0000-4000-8000-0000000000f1', false,
     'a made-up reason')$q$) ->> 'message', 'not_found', 'nor close one');
 select is(pg_temp.run_as('ADM', $q$select public.admin_upsert_place('{"id": "b9400000-0000-4000-8000-0000000000f1",
     "name": "Renamed"}', null, 'a made-up reason')$q$) ->> 'message', 'not_found', 'nor change one');
 select is((select count(*)::int from public.places where id = 'b9400000-0000-4000-8000-0000000000f1' and active
   and name = 'Zz Village'), 1, 'the row is as it was');
+
+-- A stop beside a locality and nothing else: its labels are empty, and it is not snapped onto the locality.
+set local session_replication_role = replica;
+update public.trip_stops set point = extensions.st_setsrid(extensions.st_makepoint(36.40, 34.40), 4326)::extensions.geography
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup';
+set local session_replication_role = origin;
+select is((select count(*)::int
+  from unnest(array['area', 'exact', 'snapped']) as m (mode),
+    jsonb_array_elements(private.stop_view('a2800000-0000-4000-8000-000000000001', m.mode)) as e (stop)
+  where e.stop::text ~ 'Zz'), 0, 'no stop view names the locality, in any mode');
+select ok((select count(*) from jsonb_array_elements(private.stop_view('a2800000-0000-4000-8000-000000000001', 'snapped'))
+    as e (stop) where (e.stop #>> '{point,lng}')::numeric = 36.4014) >= 1, 'it is rounded to the grid, as a stop with no place near');
+
+create function pg_temp.pin_label(p_lat double precision) returns text
+language sql as $$
+  select svc.pin_context((select c.id from public.campuses as c where c.code = 'CST'), p_lat, 36.40) ->> 'place_label'
+$$;
+create function pg_temp.quote_label(p_lat double precision) returns text
+language sql as $$
+  select svc.quote_context((select c.id from public.campuses as c where c.code = 'CST'), p_lat, 36.40, now())
+    ->> 'home_label'
+$$;
+-- On the locality, its wider area would be the label; 10 km away, its district would be.
+select is(array[pg_temp.pin_label(34.40), pg_temp.pin_label(34.49)], array['Lebanon', 'Lebanon'],
+  'a pin''s label takes nothing from a locality, near or far');
+select is(array[pg_temp.quote_label(34.40), pg_temp.quote_label(34.49)], array['Lebanon', 'Lebanon'],
+  'nor does a quote''s');
+
+-- 60 searches a minute.
+delete from private.rate_limit_counters;
+select pg_temp.search('zeb quarry') from generate_series(1, 60);
+select is(pg_temp.search('zeb quarry') ->> 'message', 'rate_limited', 'the 61st search in a minute is refused');
 
 select * from finish();
 rollback;

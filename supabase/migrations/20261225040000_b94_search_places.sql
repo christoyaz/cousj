@@ -549,6 +549,16 @@ grant execute on function public.admin_set_place_active(uuid, boolean, text) to 
 comment on function public.admin_set_place_active(uuid, boolean, text) is
   'Opens or closes a place (06 §9.7 Places): admin with MFA and a reason of 10-500 characters; never deletes; one place.activate or place.deactivate audit row.';
 
+-- One spelling for a name and for what a member types: accents and case folded (search_key), and hyphens,
+-- apostrophes and runs of spaces read as one space ("Ain el Remmaneh" finds "Aïn el-Remmaneh").
+create function private.place_key(a text, b text) returns text
+language sql immutable parallel safe set search_path = ''
+as $$
+  select btrim(regexp_replace(private.search_key(a, b), '[-''’ ]+', ' ', 'g'))
+$$;
+revoke all on function private.place_key(text, text) from public, anon, authenticated, service_role;
+create index places_place_key_idx on public.places using gin (private.place_key(name, locality) extensions.gin_trgm_ops);
+
 create function public.search_places(p_query text) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -565,7 +575,11 @@ begin
     perform private.invalid_input('query', '2_to_60_characters');
   end if;
   perform private.rl_hit('search_places', v_uid::text, 60, interval '1 minute');
-  v_key := btrim(private.search_key(btrim(p_query), ''));
+  v_key := private.place_key(p_query, '');
+  -- Checked again once folded: two accents on their own fold to nothing, which would match every place.
+  if char_length(v_key) < 2 then
+    perform private.invalid_input('query', '2_to_60_characters');
+  end if;
   -- A % or _ typed by the member is a letter to find, not a wildcard.
   v_like := '%' || replace(replace(replace(v_key, '\', '\\'), '%', '\%'), '_', '\_') || '%';
 
@@ -573,15 +587,24 @@ begin
     select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'locality', s.locality, 'district', s.district,
         'point', jsonb_build_object('lat', s.lat, 'lng', s.lng)) order by s.place)
     from (
-      select p.id, p.name, p.locality, p.district,
-        extensions.st_y(p.location::extensions.geometry) as lat, extensions.st_x(p.location::extensions.geometry) as lng,
-        -- Names that start with the words come first, then the shorter name.
-        row_number() over (order by (private.search_key(p.name, '') like substr(v_like, 2)) desc,
-          char_length(p.name), p.name, p.id) as place
-      from public.places as p
-      where p.active and p.kind <> 'campus_gate' and private.search_key(p.name, p.locality) like v_like
-        and extensions.st_x(p.location::extensions.geometry) between 35.10 and 36.63
-        and extensions.st_y(p.location::extensions.geometry) between 33.05 and 34.70
+      select m.id, m.name, m.locality, m.district, m.lat, m.lng,
+        -- Names that start with the words, then other names that hold them, then close spellings; shorter first.
+        row_number() over (order by m.starts desc, m.holds desc, m.close desc, char_length(m.name), m.name, m.id)
+          as place
+      from (
+        select p.id, p.name, p.locality, p.district,
+          extensions.st_y(p.location::extensions.geometry) as lat,
+          extensions.st_x(p.location::extensions.geometry) as lng,
+          private.place_key(p.name, '') like substr(v_like, 2) as starts,
+          private.place_key(p.name, p.locality) like v_like as holds,
+          -- A common other spelling ("Jouniyeh", "Ashrafieh"), for five letters or more.
+          case when char_length(v_key) >= 5
+            then extensions.word_similarity(v_key, private.place_key(p.name, '')) else 0 end as close
+        from public.places as p
+        where p.active and p.kind <> 'campus_gate'
+          and extensions.st_x(p.location::extensions.geometry) between 35.10 and 36.63
+          and extensions.st_y(p.location::extensions.geometry) between 33.05 and 34.70) as m
+      where m.holds or m.close >= 0.45
       order by place
       limit 8) as s), '[]'::jsonb);
 end;

@@ -249,7 +249,7 @@ select v.id, v.name, v.kind, v.location, v.locality, v.district
 from (values
 ${values}
 ) as v (id, name, kind, location, locality, district)
-where not exists (select 1 from public.places p where p.id = v.id or p.name = v.name)
+where not exists (select 1 from public.places p where p.id = v.id or (p.name = v.name and p.kind <> 'locality'))
 on conflict (id) do nothing;
 `;
 }
