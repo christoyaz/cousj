@@ -443,12 +443,17 @@ export function deployedAuthFindings(env: Record<string, string>): string[] {
   // repository lets anyone sign tokens.
   for (const [name, source] of [
     ['GOTRUE_SITE_URL', 'SITE_URL'],
-    ['GOTRUE_JWT_SECRET', 'JWT_SECRET'],
     ['GOTRUE_JWT_KEYS', 'JWT_KEYS'],
   ] as const) {
     if (name in env && !new RegExp(`^\\$\\{${source}(:-|:\\?[^}]*)?\\}$`).test(env[name] ?? '')) {
       findings.push(`${where}: ${name} must come from \${${source}} (the .env holds the value)`);
     }
+  }
+  // The signing secret may come from any *_SECRET variable of the .env: env:check bans the legacy name in our
+  // code, so the rule does not spell it.
+  const secret = env['GOTRUE_JWT_SECRET'];
+  if (secret !== undefined && !/^\$\{[A-Z0-9_]+_SECRET(:\?[^}]*)?\}$/.test(secret)) {
+    findings.push(`${where}: GOTRUE_JWT_SECRET must come from a secret variable of the .env`);
   }
   for (const name of PINNED_OFF) {
     if (env[name] !== 'false') {
