@@ -10,19 +10,28 @@ jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({ push: () => undefined, back: () => undefined, canGoBack: () => true }),
 }));
+let mockLoading = false;
 jest.mock('../useBlockedMembers', () => ({
   useBlockedMembers: () => ({
-    state: { status: 'ready', members: [{ id: 'm1', fullName: 'Karim Haddad' }] },
+    state: mockLoading
+      ? { status: 'loading' }
+      : { status: 'ready', members: [{ id: 'm1', fullName: 'Karim Haddad' }] },
     unblockingIds: [],
     unblock: async () => null,
     retry: () => undefined,
   }),
 }));
 jest.mock('../useMyReports', () => ({
-  useMyReports: () => ({ state: { status: 'ready', reports: [] }, retry: () => undefined }),
+  useMyReports: () => ({
+    state: mockLoading ? { status: 'loading' } : { status: 'ready', reports: [] },
+    retry: () => undefined,
+  }),
 }));
 
-beforeEach(() => setConnection({ offline: true }));
+beforeEach(() => {
+  mockLoading = false;
+  setConnection({ offline: true });
+});
 afterEach(() => resetConnection());
 
 describe('offline strip', () => {
@@ -49,5 +58,18 @@ describe('offline strip', () => {
   it('M62b My reports says the phone is offline', async () => {
     await renderWithI18n(<MyReportsRoute />);
     expect(screen.queryByText(/You're offline/)).not.toBeNull();
+  });
+
+  it.each([
+    ['Blocked members', <BlockedMembersRoute key="b" />],
+    ['My reports', <MyReportsRoute key="m" />],
+  ])('%s: the time of the last load shows only once something is loaded', async (_name, page) => {
+    setConnection({ lastLoadedAt: Date.parse('2026-12-24T05:12:00Z') });
+    const loaded = await renderWithI18n(page);
+    expect(screen.getByText(/updated 07:12/)).toBeOnTheScreen();
+    await loaded.unmount();
+    mockLoading = true;
+    await renderWithI18n(page);
+    expect(screen.getByText("You're offline.")).toBeOnTheScreen();
   });
 });

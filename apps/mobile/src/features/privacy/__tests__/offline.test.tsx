@@ -113,5 +113,51 @@ describe('offline strip', () => {
     await act(() => setConnection({ offline: true }));
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
     expect(onWithdraw).not.toHaveBeenCalled();
+    // The page's strip is hidden behind the sheet, so the sheet says why.
+    expect(screen.getByText("You're offline.")).toBeOnTheScreen();
   });
+
+  it.each([
+    [
+      'export',
+      exportPage,
+      <ExportScreen
+        key="e"
+        state={{ status: 'loading' }}
+        now={new Date('2026-12-24T10:00:00Z')}
+        requesting={false}
+        opening={false}
+        onRequest={noop}
+        onSave={noop}
+        {...nav}
+      />,
+    ],
+    [
+      'consents',
+      consents,
+      <ConsentsScreen
+        key="c"
+        state={{ status: 'loading' }}
+        busy={null}
+        onOpen={noop}
+        onWithdraw={noop}
+        {...nav}
+      />,
+    ],
+    [
+      'legal',
+      legal,
+      <LegalDocumentScreen key="l" name="Privacy notice" state={{ status: 'loading' }} {...nav} />,
+    ],
+  ])(
+    '%s: the time of the last load shows only once something is loaded',
+    async (_name, ready, loading) => {
+      setConnection({ offline: true, lastLoadedAt: Date.parse('2026-12-24T05:12:00Z') });
+      const page = await renderWithI18n(ready);
+      expect(screen.getByText(/Showing what was last loaded \(updated 07:12\)/)).toBeOnTheScreen();
+      await page.unmount();
+      await renderWithI18n(loading);
+      expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+    },
+  );
 });
