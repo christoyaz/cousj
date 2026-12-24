@@ -406,10 +406,11 @@ rows:
     note: "The export holds the member's own data and nobody else's."
   - id: PT-PRIV-02
     area: Privacy
-    status: not_built
+    status: partial
     proof:
-      - supabase/tests/database/80-account-deletion-request.test.sql
-    note: 'The deletion request is built and tested; its completion (svc.delete_account and the job that clears the database, Storage and push tokens) is not, so completeness cannot be checked yet.'
+      - tools/pentest/priv/pt-priv.int.test.ts
+      - supabase/tests/database/83-delete-account.test.sql
+    note: "Every table, Storage and push tokens are searched after a completed deletion. The test fails: trips.notes, trips.cancel_reason_text and bookings.cancel_reason_text keep the member's own free text, which no design line allows."
   - id: PT-PRIV-03
     area: Privacy
     status: proven
