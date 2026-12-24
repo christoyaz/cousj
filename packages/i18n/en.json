@@ -952,8 +952,6 @@
   "notifications.late_arrival.marked.title": "Late arrival recorded",
   "notifications.arrival.recorded.title": "Arrival recorded",
   "notifications.contest.opened.title": "A mark was contested",
-  "notifications.contest.resolved.accepted": "Contest accepted",
-  "notifications.contest.resolved.notAccepted": "Contest not accepted",
   "notifications.contest.resolved.title": "Contest decided",
   "notifications.message.new.title": "New message",
   "notifications.rating.requested.title": "How was your trip?",
