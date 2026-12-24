@@ -3,7 +3,7 @@
 # show only on trip day, from one hour before departure until arrival (S0-120): with QUICK_REPLIES=shown (the run on a trip
 # day, soon after `pnpm demo:reset`: the seed's TODAY trip leaves minutes after it, and chips stop at arrival; sending there moves that chat
 # to the top, so a second run needs a reset) the flow sends one and reads it back; without it (DS-05's state, days before) it asserts that no chip is there.
-# Run it signed in as the passenger: MAESTRO_PERSONA_USERNAME=maya.khoury. OTHER_NAME and QUICK_REPLIES are given with
+# It signs in as the passenger, maya.khoury, unless MAESTRO_PERSONA_USERNAME names another. OTHER_NAME and QUICK_REPLIES are given with
 # `maestro test -e NAME=value` (`pnpm e2e:android` passes none). OTHER_NAME is the other member ("Karim Haddad").
 # UNVERIFIED: never run on a device. The chat exists only once a booking does (02 §6.5.1): the seed's booking, or DS-04's
 # acceptance, must be there, or the Chats tab says "No chats yet" and the flow stops there (the seed has two, Maya on
@@ -13,11 +13,15 @@
 appId: app.cousj.dev
 tags:
   - chat
+  - ios-evidence
   - core
   - scene:DS-05
 ---
 - runFlow: ../common/start-dev-client.yaml
-- runFlow: ../common/sign-in.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: "${typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'maya.khoury'}"
 - tapOn: 'Chats.*'
 - extendedWaitUntil:
     visible:

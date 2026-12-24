@@ -11,6 +11,7 @@
 appId: app.cousj.dev
 tags:
   - map
+  - ios-evidence
   - core
   - scene:DS-03
   - scene:DS-07
@@ -42,6 +43,12 @@ tags:
 - assertVisible: 'Zoom in'
 # M28: Find passengers, from the driver's own trip on My trips (as find-02 does).
 - openLink: 'cousj-dev://trips'
+# iOS asks before it opens a link; Android does not, so the step is skipped there.
+- runFlow:
+    when:
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
 - extendedWaitUntil:
     visible:
       id: 'trips\.row\..*'
@@ -70,6 +77,12 @@ tags:
 - assertVisible: 'Show more'
 # M36: the trip day, only while Home offers it.
 - openLink: 'cousj-dev://'
+# iOS asks before it opens a link; Android does not, so the step is skipped there.
+- runFlow:
+    when:
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
 - runFlow:
     when:
       visible:
