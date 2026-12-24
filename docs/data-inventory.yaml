@@ -5193,6 +5193,17 @@ entries:
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
     on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
+  - table: public.ride_requests
+    column: weekly_weekday
+    purpose: 'the weekday of the occurrence date the member saw when they asked weekly (a day number 1..7, nothing the request and its trip did not already say), so a later change of the day cannot turn the accept into a seat on another day'
+    sensitivity: M
+    source: derived
+    visible_to: [self (the passenger), self (the driver)]
+    legal_basis: membership
+    retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
+    retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
+    tag: Core
   # B35 part 1a (02 §6.5, §10.1; 08 §20.4 :1444, §20.7 :1483): the 1:1 chat of a booking, P (02 §6.5.1 and §6.5.2
   # class both tables P, every column with it, as bookings follow their table's class); its two members only.
   - table: public.conversations
