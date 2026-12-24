@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(41);
+select plan(42);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -101,6 +101,11 @@ insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-DRV'),
 select matches(pg_temp.run_as('U-ACC', pg_temp.rate_sql(1, 5)), '^PT404:not_found', 'blocked: no rating');
 select is(pg_temp.pending('U-ACC'), '{}'::uuid[], 'blocked: nothing to rate');
 delete from public.blocks;
+-- 02 §12.1: nobody is shown a suspended member, here either.
+update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day'
+where user_id = pg_temp.uid('U-DRV');
+select is(pg_temp.pending('U-ACC'), '{}'::uuid[], 'a suspended member is not put up for rating');
+update public.profile_private set account_status = 'active', suspended_until = null where user_id = pg_temp.uid('U-DRV');
 
 -- The window.
 select pg_temp.complete(1, interval '7 days 1 second');

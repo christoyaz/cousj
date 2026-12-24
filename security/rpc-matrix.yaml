@@ -1556,9 +1556,6 @@ rpcs:
     rules:
       not_open: invalid_state
       a_system_dispute: forbidden # nobody opened it
-  # B38 part 2c (03 §3.1 TR-6..TR-8, §3.5 BK-6, §3.9, §4.7; drafted by Claude from 03 §4.7's callers): the arrival
-  # taps and the interrupt. T1 departs tomorrow and is scheduled, so its driver gets the time guard (report_arrival)
-  # or the state guard (interrupt_trip), and B1's passenger the time guard (confirm_arrival). The rules rows are proven
   submit_rating: # B75 part 1, 03 §4.8: the booking's driver or passenger, behind features.ratings (off in the fixtures)
     call: "public.submit_rating('a3300000-0000-4000-8000-000000000001', 5::smallint, '{}'::text[],
       'c7500000-0000-4000-8000-0000000000aa')"
@@ -1587,6 +1584,9 @@ rpcs:
       U-SUS: account_inactive
       U-BAN: account_inactive
     others: not_found
+  # B38 part 2c (03 §3.1 TR-6..TR-8, §3.5 BK-6, §3.9, §4.7; drafted by Claude from 03 §4.7's callers): the arrival
+  # taps and the interrupt. T1 departs tomorrow and is scheduled, so its driver gets the time guard (report_arrival)
+  # or the state guard (interrupt_trip), and B1's passenger the time guard (confirm_arrival). The rules rows are proven
   # by supabase/tests/database/40-arrival.test.sql.
   report_arrival: # 03 §4.7: the trip's driver, from the departure; a suspended driver may still finish a trip
     call: "public.report_arrival('a2800000-0000-4000-8000-000000000001', null, 'driver_tap',

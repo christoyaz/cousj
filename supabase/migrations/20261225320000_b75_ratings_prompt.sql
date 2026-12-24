@@ -24,10 +24,11 @@ begin
       from public.bookings as b
       cross join lateral (values (b.driver_id, b.passenger_id), (b.passenger_id, b.driver_id)) as s(user_id, other_id)
       join public.profile_private as pp on pp.user_id = s.user_id and pp.account_status = 'active'
+        and pp.deletion_requested_at is null -- such a member can no longer rate
       where s.other_id is not null -- 03 §3.18: a deleted account's id is taken off its bookings
         and b.completed_at <= p_now - v_after and b.completed_at >= p_now - v_window
         and (b.status = 'completed' or b.status = 'disputed' and b.status_before_dispute = 'completed')
-        and not private.is_blocked_between(s.user_id, s.other_id)
+        and private.person(s.user_id, s.other_id) is not null -- nobody they cannot be shown (02 §12.1)
         and not exists (select 1 from public.ratings as r where r.booking_id = b.id and r.rater_id = s.user_id)
         and not exists (select 1 from public.notifications as n
           where n.dedupe_key = 'rating.requested:' || b.id::text || ':' || s.user_id::text)

@@ -170,7 +170,7 @@ begin
     where (b.driver_id = v_uid or b.passenger_id = v_uid)
       and b.completed_at is not null and b.completed_at + v_window >= now()
       and (b.status = 'completed' or b.status = 'disputed' and b.status_before_dispute = 'completed')
-      and not private.is_blocked_between(v_uid, o.id)
+      and private.person(v_uid, o.id) is not null -- 02 §12.1: nobody blocked, banned, suspended or being deleted
       and not exists (select 1 from public.ratings as r where r.booking_id = b.id and r.rater_id = v_uid)
   ), '[]'::jsonb);
 end;

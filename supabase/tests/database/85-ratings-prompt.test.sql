@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(15);
+select plan(17);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -103,7 +103,17 @@ delete from public.blocks;
 
 update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day'
 where user_id = pg_temp.uid('U-DRV');
-select is(private.job_ratings_prompt(now()), 1, 'a member who is not active is not asked');
+select is(private.job_ratings_prompt(now()), 0, 'a suspended member is not asked, and nobody is asked to rate them');
+
+-- A deletion asked and not yet done: that member can no longer rate, the other side still can.
+update public.profile_private set account_status = 'active', suspended_until = null
+where user_id = pg_temp.uid('U-DRV');
+select pg_temp.reset();
+select pg_temp.complete(1, interval '1 hour');
+update public.profile_private set deletion_requested_at = now() where user_id = pg_temp.uid('U-ACC');
+select is(private.job_ratings_prompt(now()), 1, 'a member who asked to be deleted is not asked');
+select is(pg_temp.asked(), 'U-DRV', 'the other side still is');
+update public.profile_private set deletion_requested_at = null where user_id = pg_temp.uid('U-ACC');
 
 -- 03 §3.18: a deleted account's id is taken off its bookings; the side left has nobody to rate.
 select pg_temp.reset();
