@@ -7,7 +7,7 @@
 // Usage: node tools/checks/licences.ts   (after pnpm install)
 import { execSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { parse } from 'yaml';
 import { exists, read, repoRoot } from './lib/repo.ts';
 
@@ -234,10 +234,36 @@ export function readWorkspaces(): Workspace[] {
     .map((dir) => ({ ...(JSON.parse(read(`${dir}/package.json`)) as Workspace), dir }));
 }
 
+// The workspace a dependency names, by its name or by a path; undefined for a registry package.
+function findWorkspace(
+  workspaces: Workspace[],
+  byName: Map<string, Workspace>,
+  from: string,
+  key: string,
+  spec: string,
+): Workspace | undefined {
+  const path = /^(?:link:|file:|workspace:(?=\.))(.*)$/.exec(spec)?.[1];
+  if (path !== undefined) {
+    const dir = posix.normalize(posix.join(from, path)).replace(/\/$/, '');
+    const found = workspaces.find((workspace) => workspace.dir === dir);
+    if (found !== undefined) return found;
+    throw new Error(`licences: ${from} depends on ${key} at ${path}, which is no workspace`);
+  }
+  // "workspace:@scope/name@*" installs that package under another name.
+  const name = /^workspace:(@?[^@]+)@/.exec(spec)?.[1] ?? key;
+  const found = byName.get(name);
+  if (found === undefined && spec.startsWith('workspace:')) {
+    throw new Error(`licences: ${from} depends on ${name}, which is no workspace`);
+  }
+  return found;
+}
+
 /**
  * The production packages a bundle ships: the app's own and those of every workspace package it depends
  * on, transitively. `pnpm --filter <app> licenses list` stops at the workspace boundary, so each workspace
- * is listed by itself. A workspace dependency that cannot be found throws, so none is silently left out.
+ * is listed by itself. It fails closed: a `workspace:`, `link:` or `file:` dependency that is no workspace
+ * throws, and so does a peer that is also a development dependency (pnpm's production listing leaves it
+ * out) unless the workspace or the app declares it as a production or optional dependency.
  */
 export function shippedPackages(
   app: string,
@@ -250,18 +276,20 @@ export function shippedPackages(
   const reached = new Set([start]);
   // A Set iterates the entries added during the loop too, and never adds one twice.
   for (const workspace of reached) {
-    const dependencies = Object.entries({
-      ...workspace.peerDependencies,
-      ...workspace.optionalDependencies,
-      ...workspace.dependencies,
-    });
+    const declared = { ...workspace.optionalDependencies, ...workspace.dependencies };
+    const dependencies = Object.entries({ ...workspace.peerDependencies, ...declared });
     for (const [key, spec] of dependencies) {
-      // "workspace:@scope/name@*" installs that package under another name.
-      const name = /^workspace:(@?[^@]+)@/.exec(spec)?.[1] ?? key;
-      const found = byName.get(name);
+      const found = findWorkspace(workspaces, byName, workspace.dir, key, spec);
       if (found !== undefined) reached.add(found);
-      else if (spec.startsWith('workspace:')) {
-        throw new Error(`licences: ${workspace.dir} depends on ${name}, which is no workspace`);
+      else if (
+        workspace.devDependencies?.[key] !== undefined &&
+        declared[key] === undefined &&
+        start.dependencies?.[key] === undefined &&
+        start.optionalDependencies?.[key] === undefined
+      ) {
+        throw new Error(
+          `licences: ${workspace.dir} has ${key} as a peer and a development dependency, which the listing leaves out; declare it in ${app}`,
+        );
       }
     }
   }
