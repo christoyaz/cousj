@@ -12,7 +12,7 @@ import { SectionList, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { calendarDaysBetween, formatTime, formatWeekday, pickupRange } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, DateChips, Skeleton, TripRow, type StatusVisual } from '../../../ui';
+import { AppButton, AppText, DateChips, Skeleton, TripRow, type StatusVisual } from '../../../ui';
 import { tripDay } from '../../trip';
 
 export type TripsFilter = 'all' | 'driving' | 'riding';
@@ -71,6 +71,9 @@ export interface TripsListProps {
   onEndReached?: () => void;
   /** A first load with nothing cached: the chips, "Upcoming" and the Skeleton (05 §4.1 S-LOAD). */
   loading?: boolean;
+  /** Under the empty Upcoming line (05 M12 S-EMPTY): M22 and M16. */
+  onFindRide?: () => void;
+  onOfferRide?: () => void;
 }
 
 const FILTERS: { filter: TripsFilter; key: string }[] = [
@@ -149,6 +152,8 @@ export function TripsList({
   onOpenTrip,
   onEndReached,
   loading = false,
+  onFindRide,
+  onOfferRide,
 }: TripsListProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -187,6 +192,20 @@ export function TripsList({
                 {t('trips.section.upcoming')}
               </AppText>
               <Skeleton screen={t('trips.title')} rows={SKELETON_ROWS} testID="trips.skeleton" />
+            </View>
+          ) : null}
+          {!loading && upcoming.length === 0 ? (
+            // Past trips only, or a chip with none: still say there is nothing coming (05 §4.1 S-EMPTY).
+            <View style={{ paddingTop: theme.space['4'], gap: theme.space['3'] }}>
+              <AppText role="body" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t('trips.empty')}
+              </AppText>
+              {onFindRide === undefined ? null : (
+                <AppButton label={t('common.findRide')} onPress={onFindRide} />
+              )}
+              {onOfferRide === undefined ? null : (
+                <AppButton variant="tertiary" label={t('common.offerRide')} onPress={onOfferRide} />
+              )}
             </View>
           ) : null}
         </View>
