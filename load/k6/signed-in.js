@@ -317,8 +317,11 @@ export default function (data) {
       'search',
     );
     if (response.status === 200) {
-      searchMs.add(response.timings.duration);
-      searchRows.add(response.json().length);
+      const rows = bodyOf(response);
+      if (Array.isArray(rows)) {
+        searchMs.add(response.timings.duration);
+        searchRows.add(rows.length);
+      }
     }
   } else if (pick < 14) {
     name = 'get_home';
@@ -335,5 +338,18 @@ export default function (data) {
     return;
   }
   if (name !== 'search_trips' && response.status === 200) rpcMs.add(response.timings.duration);
-  check(response, { [`${name} answers 200`]: (r) => r.status === 200 });
+  // A 200 whose body is not what the read returns (a list for the search, JSON for the others) fails the check too:
+  // k6 does not fail a run on an exception in the script, so the body is read without throwing.
+  check(response, {
+    [`${name} answers 200`]: (r) =>
+      r.status === 200 && (name === 'search_trips' ? Array.isArray(bodyOf(r)) : bodyOf(r) !== null),
+  });
+}
+
+function bodyOf(response) {
+  try {
+    return response.json();
+  } catch {
+    return null;
+  }
 }
