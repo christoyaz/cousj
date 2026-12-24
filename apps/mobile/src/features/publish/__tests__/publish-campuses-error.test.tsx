@@ -47,4 +47,20 @@ describe('M16 when the campus list cannot be read', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Get help' }));
     expect(mockPush).toHaveBeenCalledWith('/help');
   });
+
+  it('has one Try again when the campus page is opened while the snackbar is still up', async () => {
+    jest.useFakeTimers();
+    await renderWithI18n(
+      <PublishDraftProvider>
+        <PublishRouteRoute />
+      </PublishDraftProvider>,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: /campus/i }));
+    await act(() => jest.advanceTimersByTime(1_000));
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+    // Back on the route page: the failure was seen, so the snackbar does not come back.
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await act(() => jest.advanceTimersByTime(1_000));
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
 });
