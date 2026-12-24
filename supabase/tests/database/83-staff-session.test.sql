@@ -21,13 +21,7 @@ create function pg_temp.grant_sql(p_code text) returns text language sql as $$
   select format('select public.admin_grant_role(%L, ''moderator'', ''a reason long enough'')', user_id) from tests.personas where code = p_code
 $$;
 
--- ADM and MOD are signed in for real: a live auth.sessions row at aal2 and a verified factor.
-insert into auth.users (id) select user_id from tests.personas where code in ('ADM', 'MOD') on conflict do nothing;
-insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
-select gen_random_uuid(), user_id, 'CoUSJ console', 'totp', 'verified', now(), now() from tests.personas where code in ('ADM', 'MOD');
-insert into auth.sessions (id, user_id, created_at, updated_at, aal)
-select session_id, user_id, now(), now(), 'aal2' from tests.personas where code in ('ADM', 'MOD') on conflict (id) do nothing;
-
+-- ADM and MOD start as the fixtures leave them: a live session at aal2 and a verified factor.
 select is(pg_temp.run_as('ADM', 'select public.admin_list_audit()'), 'passed', 'control: a live aal2 session with a factor reads the audit log');
 select is(pg_temp.run_as('ADM', 'select public.admin_list_audit()', true), 'mfa_required', 'control: aal1 is refused');
 
