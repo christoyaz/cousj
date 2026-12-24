@@ -12,6 +12,7 @@ import {
   waitFor,
 } from 'expo-router/testing-library';
 import { View } from 'react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { TestRootLayout } from '../../../test/TestRootLayout';
 import { TabStack } from '../../shell';
 import { RequestsTab } from '../screens/RequestsTab';
@@ -91,6 +92,22 @@ const accepted = {
   decided_at: '2026-12-17T04:00:00+00:00',
 };
 
+const PIN_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
+const PIN = {
+  id: PIN_ID,
+  status: 'open',
+  direction: 'to_campus',
+  time_kind: 'arrive_by',
+  campus: TRIP.campus,
+  pin_label: 'Jal el Dib',
+  local_date: '2026-12-18',
+  local_time: '07:55',
+  needed_at: '2026-12-18T05:55:00+00:00',
+  note: null,
+  expires_at: '2026-12-18T05:40:00+00:00',
+  created_at: '2026-12-17T05:00:00+00:00',
+};
+
 const ok = (data: unknown) => Promise.resolve({ data, error: null, status: 200 });
 const failed = () =>
   Promise.resolve({
@@ -100,10 +117,17 @@ const failed = () =>
   });
 /** Each box answers its own rows. */
 const boxes =
-  (rows: { to_answer?: unknown[]; sent?: unknown[]; history?: unknown[] }) => (call: Call) =>
-    call.name === 'list_ride_requests'
-      ? ok(rows[(call.args as { p_box: 'to_answer' | 'sent' | 'history' }).p_box] ?? [])
-      : ok({ request_id: REQUEST_ID, status: 'withdrawn' });
+  (rows: { to_answer?: unknown[]; sent?: unknown[]; history?: unknown[]; pins?: unknown[] }) =>
+  (call: Call) => {
+    if (call.name === 'list_ride_requests') {
+      return ok(rows[(call.args as { p_box: 'to_answer' | 'sent' | 'history' }).p_box] ?? []);
+    }
+    if (call.name === 'list_my_passenger_requests') return ok(rows.pins ?? []);
+    if (call.name === 'cancel_passenger_request') {
+      return ok({ passenger_request_id: PIN_ID, status: 'cancelled' });
+    }
+    return ok({ request_id: REQUEST_ID, status: 'withdrawn' });
+  };
 
 beforeEach(() => {
   mockCalls.length = 0;
@@ -413,5 +437,61 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     expect(mockCalls.filter((c) => c.name === 'list_ride_requests').length).toBeGreaterThan(
       readsBefore,
     );
+  });
+
+  it('shows my ride request under Sent and removes it only after I confirm (S0-99)', async () => {
+    mockRespond = boxes({ pins: [PIN] });
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove my request' }));
+    expect(screen.getByText('Remove your ride request?')).toBeOnTheScreen();
+    expect(mockCalls.some((c) => c.name === 'cancel_passenger_request')).toBe(false);
+    mockRespond = boxes({});
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove request' }));
+    expect(await screen.findByText('Request removed')).toBeOnTheScreen();
+    const call = mockCalls.find((c) => c.name === 'cancel_passenger_request');
+    expect(call?.args).toEqual({ p_passenger_request_id: PIN_ID });
+    expect(screen.queryByTestId(`sent-${PIN_ID}`)).toBeNull();
+  });
+
+  it('keeps the card and says why when the removal fails', async () => {
+    mockRespond = boxes({ pins: [PIN] });
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove my request' }));
+    const answer = boxes({ pins: [PIN] });
+    mockRespond = (c) => (c.name === 'cancel_passenger_request' ? failed() : answer(c));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove request' }));
+    expect(await screen.findByText("Couldn't remove your request. Try again.")).toBeOnTheScreen();
+    expect(screen.getByTestId(`sent-${PIN_ID}`)).toBeOnTheScreen();
+  });
+
+  it('disables the sheet action while offline, with the reason (05 §4.1 S-OFF)', async () => {
+    mockRespond = boxes({ pins: [PIN] });
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove my request' }));
+    await act(() => Promise.resolve(setConnection({ offline: true })));
+    expect(screen.getByRole('button', { name: 'Remove request' })).toBeDisabled();
+    await act(() => Promise.resolve(resetConnection()));
+  });
+
+  it('never turns the failure notice into a success while it closes', async () => {
+    jest.useFakeTimers();
+    mockRespond = boxes({ pins: [PIN] });
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove my request' }));
+    const answer = boxes({ pins: [PIN] });
+    mockRespond = (c) => (c.name === 'cancel_passenger_request' ? failed() : answer(c));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove request' }));
+    await screen.findByText("Couldn't remove your request. Try again.");
+    let success = 0;
+    for (let i = 0; i < 200; i += 1) {
+      await act(() => Promise.resolve(jest.advanceTimersByTime(50)));
+      if (screen.queryByText('Request removed') !== null) success += 1;
+    }
+    expect(success).toBe(0);
+    jest.useRealTimers();
   });
 });
