@@ -13,7 +13,7 @@ rows:
     source: brief
     text: "« …destinée à l'ensemble de la communauté de l'USJ : étudiants, … » — the audience includes students"
     status: in-progress
-    # open: sign-in of students with a real USJ account (AT-1, STI); a tester of that audience (B103, student)
+    # open: sign-in of students with a real USJ account (after selection, AT-1 dropped 15 Dec; STI); a tester of that audience (B103, student)
     steps: [B07, B09, B103] # B07 student personas; B09 eligibility hooks; B103 a student tester
     evidence:
       - packages/test-fixtures/personas.json
@@ -24,7 +24,7 @@ rows:
     source: brief
     text: '« … enseignants … » — the audience includes teachers'
     status: in-progress
-    # open: sign-in of teachers with a real USJ account (AT-1, STI); a tester of that audience (B103, student)
+    # open: sign-in of teachers with a real USJ account (after selection, AT-1 dropped 15 Dec; STI); a tester of that audience (B103, student)
     steps: [B07, B09, B103] # B07 teacher personas; B09 eligibility hooks; B103 a teacher-like tester
     evidence:
       - packages/test-fixtures/personas.json
@@ -35,7 +35,7 @@ rows:
     source: brief
     text: '« … et membres du personnel des services généraux (PSG) » — the audience includes general-services staff (PSG)'
     status: in-progress
-    # open: sign-in of PSG staff with a real USJ account (AT-1, STI); a tester of that audience (B103, student)
+    # open: sign-in of PSG staff with a real USJ account (after selection, AT-1 dropped 15 Dec; STI); a tester of that audience (B103, student)
     steps: [B07, B09, B53, B103] # B07 PSG personas; B09 eligibility hooks; B53, B103 PSG-like testers
     evidence:
       - packages/test-fixtures/personas.json
@@ -88,7 +88,7 @@ rows:
     source: brief
     text: "« l'authentification des utilisateurs via leur compte institutionnel » — users sign in with their institutional USJ account"
     status: in-progress
-    # open: USJ's Microsoft sign-in, Keycloak stands in (AT-1, STI); sign-in seen on a device (B08b; phone session)
+    # open: USJ's Microsoft sign-in, Keycloak stands in (after selection, AT-1 dropped 15 Dec; STI); sign-in seen on a device (B08b; phone session)
     steps: [B07, B08, B09, AT-1] # index §8 F1
     evidence:
       - infra/keycloak/realm-usj-dev.json
@@ -101,9 +101,9 @@ rows:
   - id: F-02
     source: brief
     text: '« la publication, … de trajets » — a driver publishes (offers) a trip'
-    status: in-progress
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): publish/one-day-to-campus and publish/series-and-return passed; onboarding/driver-attestation failed once at Publish and passed on the retry
-    # open: the first publish after giving the live-location consent reproduced or fixed (B24, B28); a device run (phone session)
+    status: done
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): publish/one-day-to-campus, publish/series-and-return and onboarding/driver-attestation passed
+    # open (beyond the brief): a device run (phone session)
     steps: [B28, B29] # index §8 F2: one-day trips (B28), repeating trips (B29)
     evidence:
       - supabase/tests/database/19-publish-trip.test.sql
@@ -115,18 +115,19 @@ rows:
     source: brief
     text: '« …la modification … de trajets » — a driver edits their own trip'
     status: in-progress
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): trips/edit-notifies-free-cancel did not run (time limit)
-    # open: that flow run; series changes without a screen (B29)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): trips/edit-notifies-free-cancel (driver's side) and trips/edit-time (driver and passenger) passed
+    # open: series changes without a screen (B29)
     steps: [B29, B36] # index §8 F2: update_trip_series (B29), update_trip (B36)
     evidence:
       - supabase/tests/database/38-trip-edits.test.sql
       - supabase/tests/database/39-trip-edit-quotes.test.sql
       - apps/mobile/src/features/trip/__tests__/EditTripRoute.test.tsx
+      - e2e/maestro/trips/edit-time.yaml
   - id: F-04
     source: brief
     text: "« …et l'annulation de trajets » — a driver cancels a trip"
     status: in-progress
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): trips/driver-late-cancel-reason is outside the core suite and did not run
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): trips/driver-late-cancel-reason is outside the core suite and did not run
     # open: that flow run; ending or skipping a series in the app (B29)
     steps: [B29, B36] # index §8 F2: end_trip_series and skip_series_date (B29), cancel_trip (B36)
     evidence:
@@ -137,7 +138,7 @@ rows:
     source: brief
     text: '« la recherche … de trajets disponibles » — search available trips'
     status: done
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): find/search-request and home/where-to-campus passed
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): find/search-request, find/csh-wednesday and home/where-to-campus passed
     # open (beyond the brief): routed ranking seen with a routing graph (B30)
     steps: [B30] # index §8 F3: search_trips
     evidence:
@@ -148,17 +149,18 @@ rows:
     source: brief
     text: '« …et la consultation de trajets disponibles » — view the list and details of available trips'
     status: done
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): find/search-request passed (result list, person card, trip sheet)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): find/search-request passed (result list, person card, trip sheet)
     steps: [B30, B31] # index §8 F3: the results (B30), the trip detail (B31)
     evidence:
       - supabase/tests/database/20-trip-read.test.sql
       - apps/mobile/src/features/find/__tests__/SearchResultsScreen.test.tsx
       - apps/mobile/src/features/trip/__tests__/TripDetailSheet.test.tsx
+      - e2e/maestro/find/search-request.yaml
   - id: F-07
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (a) — a passenger sends a request to join'
     status: done
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): find/search-request passed (request sent, shown as pending)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): find/search-request passed (request sent, shown as pending)
     steps: [B31, B32] # index §8 F4: create_ride_request (B31), passenger request pins (B32)
     evidence:
       - supabase/tests/database/24-request-rpcs.test.sql
@@ -168,7 +170,7 @@ rows:
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (b) — the driver accepts or declines requests'
     status: in-progress
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): requests/accept-with-warning passed
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): requests/accept-with-warning passed
     # open: decline has no flow (B33)
     steps: [B33] # index §8 F4: accept_ride_request, decline_ride_request
     evidence:
@@ -180,7 +182,7 @@ rows:
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (c) — the request lifecycle'
     status: in-progress
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): no flow covers withdrawal, expiry or automatic withdrawal
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): no flow covers withdrawal, expiry or automatic withdrawal
     # open: a flow for them (B31, B33)
     steps: [B31, B33] # index §8 F4: withdrawal and expiry (B31), the other requests auto-withdrawn (B33)
     evidence:
@@ -192,7 +194,7 @@ rows:
     source: brief
     text: '« la communication entre conducteurs et passagers » — drivers and passengers can communicate'
     status: in-progress
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): chat/quick-reply passed (typed messages sent, one side only)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): chat/quick-reply passed (typed messages sent, one side only)
     # open: two devices exchanging messages (phone session)
     steps: [B35] # index §8 F5
     evidence:
@@ -277,11 +279,13 @@ rows:
     text: "« un mécanisme de signalement … en cas d'abus ou de comportement inapproprié » — reporting abuse or inappropriate behaviour"
     status: in-progress
     # open: report seen end to end on a device (B39; phone session)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): safety/report-block passed (report and block from a chat)
     steps: [B39] # index §8 reporting line (B39, B40): report and block
     evidence:
       - supabase/tests/database/39-reports.test.sql
       - supabase/tests/database/40-block.test.sql
       - apps/mobile/src/features/safety/__tests__/ReportSheet.test.tsx
+      - e2e/maestro/safety/report-block.yaml
   - id: O-07
     source: brief
     text: '« un mécanisme de …/modération… » — moderation'
@@ -302,7 +306,8 @@ rows:
     source: brief
     text: '« une attention particulière à la protection des données personnelles des utilisateurs » — special care for personal data'
     status: in-progress
-    # open: deletion and export tried end to end, the remaining retention purges (B43); approved privacy notice (student)
+    # open: deletion tried end to end, the remaining retention purges (B43); approved privacy notice (student)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): privacy/export passed
     steps: [B43] # index §8: B43 and every schema step
     evidence:
       - security/inventory-check.ts
@@ -350,8 +355,8 @@ rows:
     source: brief
     text: '« …et le support du multi-campus. » — multi-campus support'
     status: in-progress
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): home/where-to-campus passed; find/two-campuses is outside the core suite and proves nothing as written
-    # open: the console gates and places pages (B44); a two-campus flow that signs in and asserts a real name (B21)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): home/where-to-campus and find/csh-wednesday passed; find/two-campuses is outside the core suite and proves nothing as written
+    # open: a two-campus flow that signs in and asserts a real name (B21)
     steps: [B11, B23, B44, B47] # index §8 multi-campus line
     evidence:
       - supabase/migrations/20261222160000_b23_reference_rows.sql
@@ -360,14 +365,16 @@ rows:
       - supabase/tests/database/77-admin-list-campuses.test.sql
       - supabase/tests/database/78-admin-upsert-campus.test.sql
       - e2e/maestro/find/two-campuses.yaml
+      - apps/console/src/pages/campuses/GatesPanel.test.tsx
+      - e2e/maestro/find/csh-wednesday.yaml
 
   # Research 01 §1.5: constraints (C-04..C-10)
   - id: C-04
     source: brief
     text: "« L'application devra être utilisable sur les principales plateformes mobiles, au minimum Android et iOS. » (Android part) — usable on Android"
     status: in-progress
-    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): 14 flows passed, 5 failed, 2 did not run
-    # open: the failed and not-run flows passing on main (B21, B49); a phone session
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): 25 flows passed, 1 failed (map/no-map)
+    # open: map/no-map passing on main, the flows outside the core suite (B21, B49); a phone session
     steps: [B04, B21, B49] # index §8 platforms line (B04, B06, B21, B49)
     evidence:
       - .github/workflows/android-e2e.yml
@@ -391,7 +398,7 @@ rows:
     source: brief
     text: "« L'accès doit être aux membres de la communauté USJ uniquement. » — access for USJ community members only"
     status: in-progress
-    # open: checked against USJ's real directory (AT-1, STI)
+    # open: checked against USJ's real directory (after selection, AT-1 dropped 15 Dec; STI)
     steps: [B09] # index §8 access line
     evidence:
       - tools/keycloak/hooks.int.test.ts
@@ -441,7 +448,7 @@ rows:
     text: '« Authentification obligatoire via le compte institutionnel USJ (SSO). » — mandatory sign-in with the USJ institutional account'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: USJ's Microsoft sign-in (AT-1, STI); sign-in on a device (phone session)
+    # open: USJ's Microsoft sign-in (after selection, AT-1 dropped 15 Dec; STI); sign-in on a device (phone session)
     steps: [B08, B09] # index §8 S1
     evidence:
       - supabase/config.toml
@@ -453,7 +460,7 @@ rows:
     text: '« Accès réservé à la communauté USJ… » — access reserved to the USJ community'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: checked against USJ's real directory (AT-1, STI)
+    # open: checked against USJ's real directory (after selection, AT-1 dropped 15 Dec; STI)
     steps: [B09, B10, B11] # index §8 S2: B09–B11 and every schema step
     evidence:
       - tools/keycloak/hooks.int.test.ts
@@ -464,6 +471,8 @@ rows:
     status: done
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
+    # CI: pr-checks 51667254590 (2026-12-24, merge queue, 029979fb): static, unit, db and integration jobs green
+    # reviews: the 24 Dec access reviews; their findings are fixed on main (#852, #860), with the inactive-author fault found after them (#970)
     steps: [B09, B10, B11] # index §8 S2: B09–B11 and every schema step
     evidence:
       - supabase/tests/database/83-access-checks.test.sql
@@ -475,6 +484,8 @@ rows:
       - supabase/tests/rpc/admin_grant_role.test.sql
       - supabase/tests/rpc/admin_apply_sanction.test.sql
       - apps/console/src/auth/RequireStaff.test.tsx
+      - supabase/tests/database/82-moderation-scope.test.sql
+      - supabase/tests/database/84-inactive-author.test.sql
   - id: S-04
     source: brief
     text: "« Chiffrement des communications entre l'application et les serveurs (HTTPS/TLS). » — encrypt app–server traffic"
@@ -518,7 +529,7 @@ rows:
     text: '« Les informations sensibles (adresses, …) doivent être protégées contre tout accès non autorisé. » — addresses protected from unauthorised access'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: the 24 Dec access reviews close-out (B10); log check after a full trip (B21)
+    # open: log check after a full trip (B21)
     steps: [B28, B30, B32] # index §8 S5; 08 BR-05.1: trips and stops, search_trips, passenger_requests
     evidence:
       - supabase/tests/rls/public.passenger_requests.test.sql
@@ -541,7 +552,7 @@ rows:
     text: '« …données de trajet… » — trip data protected'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: live positions checked in the logs after a full trip (B21); the 24 Dec access reviews close-out
+    # open: live positions checked in the logs after a full trip (B21)
     steps: [B28, B29, B33, B38a] # index §8 S5; 08 BR-05.3 (trips, trip_series, bookings), BR-05.5 (live positions)
     evidence:
       - supabase/tests/rls/public.trips.test.sql
@@ -552,9 +563,10 @@ rows:
   - id: S-10
     source: brief
     text: '« …historique des échanges… » — chat history protected'
-    status: done
+    status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
+    # open: PT-LOG-01, no message body in any log (08 BR-05.4), is not built (B50)
     steps: [B35] # index §8 S5; 08 BR-05.4
     evidence:
       - supabase/tests/database/82-moderation-scope.test.sql
@@ -581,8 +593,8 @@ rows:
     source: brief
     text: "« La géolocalisation ne doit être activée qu'avec le consentement explicite de l'utilisateur. » — geolocation only with explicit consent"
     status: in-progress
-    # open: the cited Maestro flows have never been run (their headers say so) (phone session)
-    # open: the consent and permission prompts seen on a device (B27, B38a; phone session)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): tripday/live-share passed (the live-location notice, then the permission prompt); pins/no-permission-no-drag passed (location denied); privacy/location-denied-works is outside the core suite and did not run
+    # open: privacy/location-denied-works run; the prompts seen on a phone (B27, B38a; phone session)
     steps: [B27, B38a] # index §8 S7
     evidence:
       - apps/mobile/src/features/live/__tests__/LiveConsentSheet.test.tsx
@@ -590,6 +602,7 @@ rows:
       - tools/checks/native-guard.test.ts
       - tools/ci/eslint-config.test.ts
       - e2e/maestro/privacy/location-denied-works.yaml
+      - e2e/maestro/tripday/live-share.yaml
   - id: S-13
     source: brief
     text: '« Utilisation de données fictives pour le développement, … » — fictitious data for development'
@@ -642,12 +655,13 @@ rows:
     text: '« Protection contre les vulnérabilités courantes (injections, … » — protect against injection'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: PT-INJ-01, 02 partial and PT-INJ-04 not built (B50); self-pentest (B99)
+    # open: PT-INJ-01, 02 partial (B50); self-pentest (B99)
     steps: [B50, B99] # index §8 S10
     evidence:
       - tools/pentest/inj/pt-inj.int.test.ts
       - tools/checks/sql-conventions.ts
       - security/pt-coverage.yaml
+      - tools/pentest/inj/pt-inj-04.int.test.ts
   - id: S-18
     source: brief
     text: '« …XSS, … » — protect against XSS'
@@ -666,7 +680,7 @@ rows:
     text: "« …contrôle d'accès défaillant, … » — protect against broken access control"
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: partial PT rows (B50); the self-pentest (B99); the 24 Dec access reviews close-out
+    # open: partial PT rows (B50); the self-pentest (B99)
     steps: [B10, B50, B99] # index §8 S10; 08 BR-10.3: the persona matrix (B10)
     evidence:
       - security/rls-matrix.yaml
@@ -768,10 +782,11 @@ rows:
   - id: L-09
     source: brief
     text: '« une présentation… » — presentation'
-    status: planned
-    # open: the deck (B55, B112)
+    status: in-progress
+    # open: the deck is a draft: approval, pictures and rehearsal (B112; student)
     steps: [B55, B112] # index §8 deliverables line: deck v0 (B55), the deck (B112)
-    evidence: []
+    evidence:
+      - docs/presentation/deck/deck.md
   - id: L-10
     source: brief
     text: '« …et une démonstration de la solution. » — demonstration'
@@ -835,10 +850,11 @@ rows:
   - id: M-08
     source: brief
     text: '« Collaboration avec le STI pour finaliser et déployer la solution » — work with STI to finish and deploy'
-    status: planned
-    # open: the handover plan (B113; STI)
+    status: in-progress
+    # open: the plan is a draft, not approved (B113; student, STI)
     steps: [B113] # the handover plan
-    evidence: []
+    evidence:
+      - docs/handover/handover-plan.md
   - id: M-09
     source: brief
     text: '« Attestation officielle » — official certificate'
@@ -867,24 +883,27 @@ rows:
   - id: H-01
     source: brief
     text: "« Le lauréat s'engage à accompagner le transfert de la solution vers les équipes techniques de l'USJ… » — the winner supports the transfer to USJ's technical teams"
-    status: planned
-    # open: handover plan (B113; STI, after results)
+    status: in-progress
+    # open: the plan is a draft, not approved (B113; student, STI)
     steps: [B113] # index §8 handover line
-    evidence: []
+    evidence:
+      - docs/handover/handover-plan.md
   - id: H-02
     source: brief
     text: "« …pendant une période d'environ 4 à 6 semaines après l'annonce des résultats… » — about 4–6 weeks after the results"
-    status: planned
-    # open: handover plan (B113; STI, after results)
+    status: in-progress
+    # open: the plan is a draft, not approved (B113; student, STI)
     steps: [B113] # index §8 handover line
-    evidence: []
+    evidence:
+      - docs/handover/handover-plan.md
   - id: H-03
     source: brief
     text: '« …incluant une séance de passation… » — including a handover session'
-    status: planned
-    # open: handover session and recorded walkthrough (B113; student, STI)
+    status: in-progress
+    # open: the plan is a draft, not approved (B113; student, STI); the session and the recorded walkthrough
     steps: [B113] # index §8 handover line: the plan and the recorded walkthrough
-    evidence: []
+    evidence:
+      - docs/handover/handover-plan.md
   - id: H-04
     source: brief
     text: '« …la documentation complète… » — complete documentation'
@@ -903,10 +922,11 @@ rows:
   - id: H-05
     source: brief
     text: '« …et la disponibilité pour répondre aux questions techniques. » — availability for technical questions'
-    status: planned
-    # open: availability stated in the handover plan (B113; student)
+    status: in-progress
+    # open: the plan is a draft, not approved (B113; student, STI)
     steps: [B113] # index §8 handover line
-    evidence: []
+    evidence:
+      - docs/handover/handover-plan.md
 
   # Research 01 §1.10: judging signals (J-01..J-13)
   - id: J-01
@@ -920,8 +940,8 @@ rows:
     source: brief
     text: '« …ergonomiques, … » — easy to use'
     status: in-progress
-    # open: the cited Maestro flows have never been run (their headers say so) (phone session)
-    # open: usability tests and the accessibility pass (B53, B102, B103; student)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): a11y/font-scale-2 passed; a11y/landscape is outside the core suite and did not run
+    # open: a11y/landscape run; usability tests and the accessibility pass (B53, B102, B103; student)
     steps: [B53, B102, B103] # usability tests (B53, B103), the accessibility pass (B102)
     evidence:
       - e2e/maestro/a11y/font-scale-2.yaml
@@ -950,7 +970,7 @@ rows:
     source: brief
     text: "« …et susceptibles d'être déployées à l'échelle de l'Université. » — deployable across the whole university"
     status: planned
-    # open: the Entra switch (AT-1, STI), the load test (B101), TD 14 and 15 (B105)
+    # open: the Entra switch (after selection, AT-1 dropped 15 Dec; STI), the load test (B101), TD 14 and 15 (B105)
     steps: [AT-1, B101, B105] # the Entra switch (AT-1), the load test (B101), TD 14 and 15 (B105)
     evidence: []
   - id: J-06
@@ -1019,7 +1039,7 @@ rows:
     source: addendum
     text: "The final version uses USJ's Microsoft sign-in; local or free Entra sign-in is allowed for design and pre-selection"
     status: in-progress
-    # open: the Entra switch on USJ's tenant (AT-1, STI); DG 05 run (B108)
+    # open: the Entra switch on USJ's tenant (after selection, AT-1 dropped 15 Dec; STI); DG 05 run (B108)
     steps: [B07, B08, B09, B19, AT-1, B108]
     # At G-SUBMIT: the AT-1 clip; the DG 05 switch; the STI registration checklist (01 §8.4.1).
     evidence:
@@ -1090,13 +1110,13 @@ rows:
     source: addendum
     text: 'Complete technical and functional documentation for takeover, deployment and operation'
     status: in-progress
-    # open: the handover pack (B113); sign-off (B114)
+    # open: the handover pack is a draft, not approved (B113; student, STI); sign-off (B114)
     steps: [B01, B52, B113, B114]
     # At G-SUBMIT: the docs index; CONTRIBUTING.md; the handover pack.
-    # TODO(docs): add docs/handover/ (the handover pack, B113) once it exists.
     evidence:
       - docs/README.md
       - CONTRIBUTING.md
+      - docs/handover/README.md
 
   # The ADD-DOC sub-rows: evidence = where 09 §9.2's topic table covers each topic
   - id: ADD-DOC-ARCH
