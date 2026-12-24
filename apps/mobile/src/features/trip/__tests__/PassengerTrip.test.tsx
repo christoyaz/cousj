@@ -1324,23 +1324,25 @@ describe('PassengerTrip, the way to the trip day (05 M26 Actions, from T-60)', (
 });
 
 describe('PassengerTrip, a seat cancel refused as out of date (05 §4.4)', () => {
-  it('reads the trip again on invalid_state', async () => {
+  it('asks for a read, claiming no write, on invalid_state', async () => {
     mockTerms = { status: 'ready', terms: { countsAsLate: false, reasonRequired: false } };
     mockCancel.mockReset();
     mockCancel.mockResolvedValue({ ok: false, error: { code: 'invalid_state', params: {} } });
+    const onClosed = jest.fn();
     const onChanged = jest.fn();
     await renderWithI18n(
       <PassengerTrip
         tripId={TRIP}
         page={booked}
         onChanged={onChanged}
-        onClosed={jest.fn()}
+        onClosed={onClosed}
         now={NOW}
       />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
     await fireEvent.press(lastButton('Cancel my seat'));
     expect(mockCancel).toHaveBeenCalled();
-    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(onClosed).toHaveBeenCalledTimes(1);
+    expect(onChanged).not.toHaveBeenCalled();
   });
 });
