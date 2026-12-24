@@ -1,0 +1,4 @@
+# Flows that run and report but do not fail the Android lane (design 09 §4.11; tools/ci/maestro-run.ts). An entry is
+# { flow: <path below e2e/maestro>, issue: <number>, date: 'yyyy-mm-dd' }, with the issue that says why. At most 2 at
+# once, and every gate needs none: fix or rewrite a flow, never delete it.
+quarantine: []
