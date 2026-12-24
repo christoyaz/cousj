@@ -44,9 +44,9 @@ beforeEach(() => {
   mockSignOut.mockReset().mockResolvedValue(undefined);
 });
 
-describe('deleteAccountDeps().stepUp', () => {
+describe('deleteAccountDeps(() => A).stepUp', () => {
   it("signs in with the login prompt, for the configured provider and the build's callback", async () => {
-    expect(await deleteAccountDeps().stepUp()).toEqual({ kind: 'signedIn' });
+    expect(await deleteAccountDeps(() => A).stepUp()).toEqual({ kind: 'signedIn' });
     expect(mockSignIn).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: 'keycloak',
@@ -60,17 +60,17 @@ describe('deleteAccountDeps().stepUp', () => {
 
   it('maps a backed-out sign-in to cancelled', async () => {
     mockSignIn.mockResolvedValue({ kind: 'failed', error: { code: 'auth.cancelled' } });
-    expect(await deleteAccountDeps().stepUp()).toEqual({ kind: 'cancelled' });
+    expect(await deleteAccountDeps(() => A).stepUp()).toEqual({ kind: 'cancelled' });
   });
 
   it('maps a network failure and any other failure to failed', async () => {
     mockSignIn.mockResolvedValue({ kind: 'failed', error: { code: 'network' } });
-    expect(await deleteAccountDeps().stepUp()).toMatchObject({
+    expect(await deleteAccountDeps(() => A).stepUp()).toMatchObject({
       kind: 'failed',
       error: { code: 'network' },
     });
     mockSignIn.mockResolvedValue({ kind: 'failed', error: { code: 'not_eligible' } });
-    expect(await deleteAccountDeps().stepUp()).toMatchObject({
+    expect(await deleteAccountDeps(() => A).stepUp()).toMatchObject({
       kind: 'failed',
       error: { code: 'unknown' },
     });
@@ -78,10 +78,10 @@ describe('deleteAccountDeps().stepUp', () => {
 
   it('fails without opening a browser when the provider or the build is not known', async () => {
     mockConfig.mockResolvedValue(null);
-    expect(await deleteAccountDeps().stepUp()).toMatchObject({ kind: 'failed' });
+    expect(await deleteAccountDeps(() => A).stepUp()).toMatchObject({ kind: 'failed' });
     mockConfig.mockResolvedValue({ provider: 'keycloak' });
     mockBuild.mockReturnValue(null);
-    expect(await deleteAccountDeps().stepUp()).toMatchObject({ kind: 'failed' });
+    expect(await deleteAccountDeps(() => A).stepUp()).toMatchObject({ kind: 'failed' });
     expect(mockSignIn).not.toHaveBeenCalled();
   });
 
@@ -90,7 +90,7 @@ describe('deleteAccountDeps().stepUp', () => {
       mockUser = B;
       return Promise.resolve({ kind: 'signedIn' });
     });
-    expect(await deleteAccountDeps().stepUp()).toEqual({ kind: 'differentAccount' });
+    expect(await deleteAccountDeps(() => A).stepUp()).toEqual({ kind: 'differentAccount' });
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 
@@ -99,7 +99,13 @@ describe('deleteAccountDeps().stepUp', () => {
       mockUser = B;
       return Promise.resolve({ kind: 'failed', error: { code: 'unknown' } });
     });
-    expect(await deleteAccountDeps().stepUp()).toEqual({ kind: 'differentAccount' });
+    expect(await deleteAccountDeps(() => A).stepUp()).toEqual({ kind: 'differentAccount' });
+  });
+
+  it('opens no browser when another account than the shown one is signed in already', async () => {
+    mockUser = B;
+    expect(await deleteAccountDeps(() => A).stepUp()).toEqual({ kind: 'differentAccount' });
+    expect(mockSignIn).not.toHaveBeenCalled();
   });
 
   it('refuses a step-up that leaves no session, or started with none', async () => {
@@ -107,22 +113,22 @@ describe('deleteAccountDeps().stepUp', () => {
       mockUser = null;
       return Promise.resolve({ kind: 'signedIn' });
     });
-    expect(await deleteAccountDeps().stepUp()).toMatchObject({ kind: 'failed' });
+    expect(await deleteAccountDeps(() => A).stepUp()).toMatchObject({ kind: 'failed' });
     mockUser = null;
     mockSignIn.mockClear();
-    expect(await deleteAccountDeps().stepUp()).toMatchObject({ kind: 'failed' });
+    expect(await deleteAccountDeps(() => A).stepUp()).toMatchObject({ kind: 'failed' });
     expect(mockSignIn).not.toHaveBeenCalled();
   });
 });
 
-describe('deleteAccountDeps().wipe', () => {
+describe('deleteAccountDeps(() => A).wipe', () => {
   it("is the phone's Sign out", async () => {
-    await deleteAccountDeps().wipe();
+    await deleteAccountDeps(() => A).wipe();
     expect(mockSignOut).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('deleteAccountDeps().request', () => {
+describe('deleteAccountDeps(() => A).request', () => {
   const OK = {
     requested_at: '2026-12-24T09:00:00+00:00',
     due_at: '2027-01-03T09:00:00+00:00',
@@ -137,7 +143,7 @@ describe('deleteAccountDeps().request', () => {
 
   it('calls request_account_deletion with a time limit and parses the answer', async () => {
     mockRpc.mockReturnValue(answer(OK));
-    const result = await deleteAccountDeps().request();
+    const result = await deleteAccountDeps(() => A).request();
     expect(mockRpc).toHaveBeenCalledWith('request_account_deletion');
     expect(result.error).toBeNull();
     expect(result.data).toMatchObject({ dueAt: '2027-01-03T09:00:00+00:00' });
@@ -147,14 +153,14 @@ describe('deleteAccountDeps().request', () => {
     mockRpc.mockImplementation(() => {
       throw new Error('boom');
     });
-    expect(await deleteAccountDeps().request()).toEqual({
+    expect(await deleteAccountDeps(() => A).request()).toEqual({
       data: null,
       error: { code: 'unknown', params: {}, hint: null },
     });
   });
 
   it('asks nothing when the session holds another account than the one that started the flow, even after a failed step-up', async () => {
-    const deps = deleteAccountDeps();
+    const deps = deleteAccountDeps(() => A);
     mockRpc.mockReturnValue(answer(OK));
     await deps.request();
     expect(mockRpc).toHaveBeenCalledTimes(1);
@@ -163,9 +169,25 @@ describe('deleteAccountDeps().request', () => {
     expect(mockRpc).toHaveBeenCalledTimes(1);
   });
 
+  it('asks nothing for an account other than the one whose e-mail is shown, even when no request came before (a reopened page)', async () => {
+    mockUser = B; // the step-up of an earlier visit landed as B; this visit shows A's profile
+    mockRpc.mockReturnValue(answer(OK));
+    expect(await deleteAccountDeps(() => A).request()).toMatchObject({
+      data: null,
+      error: { code: 'unknown' },
+    });
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing while the shown account is not known yet', async () => {
+    mockRpc.mockReturnValue(answer(OK));
+    expect(await deleteAccountDeps(() => null).request()).toMatchObject({ data: null });
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
   it('asks nothing when there is no session', async () => {
     mockUser = null;
-    expect(await deleteAccountDeps().request()).toMatchObject({
+    expect(await deleteAccountDeps(() => A).request()).toMatchObject({
       data: null,
       error: { code: 'network' },
     });

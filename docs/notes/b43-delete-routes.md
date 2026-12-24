@@ -12,7 +12,7 @@ onboarding stays signed in as the other account with nothing deleted; a member w
 
 Red outputs: `/mnt/project-files/lanes/B43-deletion/part-5b/red-delete-route.txt`.
 
-The route holds one set of ports for the whole visit (`useState(deleteAccountDeps)`): the ports pin the account that pressed Delete first, so a later press cannot act for another account that a failed step-up left signed in (Opus low on part 2b; route test first, red in `part-7/red-delete-deps-per-visit.txt`). The goodbye route test follows the goodbye line's new wording (part 3).
+The ports ask only for the account whose e-mail the page shows (`deleteAccountDeps(shown)`, the profile's id, one set per shown account): the Opus critique of this part found that a pin made at the first press let a reopened page delete another account (a step-up of the first visit landing as B while the second visit showed A's e-mail; reproduced with the real ports). Now every request needs the session's user to equal the shown profile id, and a step-up that starts with another account signed in opens no browser. Tests first: `part-7/red-delete-shown-account.txt` (ports) and the route test that the ports get the profile id. The goodbye route test follows the goodbye line's new wording (part 3). Left for a device run: Done before the boot gate has re-run may meet the old signed-in state for a moment (read from the code, not run), and the Android Keycloak logout link is not covered by a test.
 
 ## CHANGELOG
 

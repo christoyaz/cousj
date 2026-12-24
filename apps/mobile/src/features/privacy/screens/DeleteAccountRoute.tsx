@@ -5,7 +5,7 @@
 // again); backing out of the sign-in says nothing. A suspended or banned member reaches the page too (05 §3.1).
 import type { ReadError } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,9 +39,10 @@ export function DeleteAccountRoute() {
   const [notice, setNotice] = useState<string | null>(null);
   // The sign-in again gave another account (05 §6.13 step 2): nothing was requested; the page says so, then signs out.
   const [otherAccount, setOtherAccount] = useState(false);
-  // One set of ports for the whole visit: they pin the account that pressed Delete first, so a later press cannot act
-  // for another account that a failed step-up left signed in (delete-account-ports.ts).
-  const [deps] = useState(deleteAccountDeps);
+  // One set of ports per shown account (the profile's id): they ask only for the account whose e-mail this page shows (delete-account-ports.ts): a step-up that left
+  // another account signed in, in this visit or an earlier one, cannot make a press act for it.
+  const shownId = profile.state.kind === 'ready' ? profile.state.profile.id : null;
+  const deps = useMemo(() => deleteAccountDeps(() => shownId), [shownId]);
 
   const say = (error: ReadError) => {
     const { key, params } = errorText(error, REF);

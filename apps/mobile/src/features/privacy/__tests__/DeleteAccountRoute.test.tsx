@@ -45,9 +45,14 @@ jest.mock('../../../lib/supabase', () => ({
 const mockRequest = jest.fn<Promise<RpcResult<DeletionRequest>>, []>();
 const mockStepUp = jest.fn<Promise<StepUpResult>, []>();
 const mockWipe = jest.fn<Promise<void>, []>();
-const mockMakeDeps = jest.fn(() => ({ request: mockRequest, stepUp: mockStepUp, wipe: mockWipe }));
+const mockMakeDeps = jest.fn((shown: () => string | null) => ({
+  shown,
+  request: mockRequest,
+  stepUp: mockStepUp,
+  wipe: mockWipe,
+}));
 jest.mock('../delete-account-ports', () => ({
-  deleteAccountDeps: () => mockMakeDeps(),
+  deleteAccountDeps: (shown: () => string | null) => mockMakeDeps(shown),
 }));
 
 const mockReplace = jest.fn<undefined, [unknown]>();
@@ -126,9 +131,12 @@ describe('DeleteAccountRoute (M61)', () => {
     const button = await typedAndReady();
     await fireEvent.press(button);
     await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(1));
+    const calls = mockMakeDeps.mock.calls.length;
     await fireEvent.press(screen.getByRole('button', { name: 'Delete my account' }));
     await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(2));
-    expect(mockMakeDeps).toHaveBeenCalledTimes(1);
+    expect(mockMakeDeps).toHaveBeenCalledTimes(calls);
+    // and they ask only for the account whose e-mail the page shows
+    expect(mockMakeDeps.mock.calls.at(-1)?.[0]()).toBe(PROFILE.id);
   });
 
   it('says in plain words that one of the rides changed, and lets the member press again', async () => {

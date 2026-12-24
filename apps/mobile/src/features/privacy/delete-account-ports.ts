@@ -40,25 +40,31 @@ async function sessionUser(): Promise<string | null> {
   }
 }
 
-export function deleteAccountDeps(): DeleteDeps {
-  // The account that started this flow: every request is for it, whatever a step-up did to the session in between, even
-  // when the step-up's own check of the session could not be read (a request must never act for another account).
-  let pinned: string | null = null;
+/**
+ * `shown` gives the account whose e-mail the page shows and the member typed (the profile's id, null while it loads):
+ * every request is for that account and no other, whatever a step-up did to the session in between (a step-up of an
+ * earlier visit may have landed as another account), even when the step-up's own check of the session could not be
+ * read. A request must never act for an account the member did not confirm.
+ */
+export function deleteAccountDeps(shown: () => string | null): DeleteDeps {
   async function request(): Promise<RpcResult<DeletionRequest>> {
+    const expected = shown();
     const user = await sessionUser();
     if (user === null) return { data: null, error: NO_ANSWER };
-    pinned ??= user;
-    if (user !== pinned) return { data: null, error: UNKNOWN };
+    if (expected === null || user !== expected) return { data: null, error: UNKNOWN };
     return send();
   }
   async function stepUp(): Promise<StepUpResult> {
     const provider = (await readPublicConfig(getSupabase()))?.provider ?? null;
     const build = signInBuild();
     // Who is signed in now: the sign-in again must give the same account back (05 §6.13 step 2).
-    const before = pinned ?? (await sessionUser());
+    const before = await sessionUser();
+    const expected = shown();
     if (provider === null || build === null || before === null) {
       return { kind: 'failed', error: NO_ANSWER };
     }
+    // Another account than the one the page shows is signed in already: no browser, nothing requested.
+    if (expected !== null && before !== expected) return { kind: 'differentAccount' };
     const result = await signIn({
       auth: getSupabase().auth,
       browser: WebBrowser,
