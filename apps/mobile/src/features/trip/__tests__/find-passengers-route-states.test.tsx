@@ -4,6 +4,7 @@
 import type { DriverTrip } from '@cousj/api-client';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { FindPassengersRoute } from '../screens/FindPassengersRoute';
 import type { PassengerPinsQuery } from '../usePassengerPins';
 import type { TripQuery } from '../useTrip';
@@ -112,5 +113,21 @@ describe('M28 states', () => {
     await renderWithI18n(<FindPassengersRoute />);
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('M28 offline (05 §4.1 S-OFF)', () => {
+  afterEach(() => resetConnection());
+
+  it.each([
+    ['the sheet', (): TripQuery => ({ status: 'ready', trip: driver })],
+    ['the placeholder', (): TripQuery => ({ status: 'loading' })],
+  ])('says it is offline on %s', async (_where, query) => {
+    mockTrip = query();
+    setConnection({ offline: true });
+    await renderWithI18n(<FindPassengersRoute />);
+    expect(
+      screen.getByText(/^You're offline\./, { includeHiddenElements: true }),
+    ).toBeOnTheScreen();
   });
 });

@@ -6,6 +6,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { Campus } from '@cousj/api-client';
 import { putPinResult, takePinResult } from '../../../lib/pin-result';
 import { renderWithI18n } from '../../../test/render';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { currentSearch, forgetFind, rememberDirection, rememberedDirection } from '../session';
 import { FindRoute } from '../screens/FindRoute';
 
@@ -299,5 +300,15 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
     await act(() => mockFocus?.());
     expect(await screen.findByText(POINT.label)).toBeOnTheScreen();
     expect(screen.queryByText('Kaslik exit')).toBeNull();
+  });
+});
+
+describe('M22 offline (05 §4.1 S-OFF)', () => {
+  afterEach(() => resetConnection());
+
+  it('says it is offline', async () => {
+    setConnection({ offline: true });
+    await renderWithI18n(<FindRoute />);
+    expect(screen.getByText(/^You're offline\./)).toBeOnTheScreen();
   });
 });
