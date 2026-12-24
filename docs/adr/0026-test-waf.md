@@ -1,0 +1,32 @@
+# ADR 0026: the test WAF is our own Caddy with Coraza and the OWASP CRS, local first (B50a)
+
+- **Status:** accepted, Wed 23 Dec 2026 (Claude, technical; the engine and rule set are design 01 §3 and §7.4)
+- **Step:** B50a part 1, `infra/waf/`, `pnpm waf:test`. **Design:** 01 §7.4; 08 §16.6, §19.1, §25.4
+
+## Decision
+
+1. **Engine:** a second build of our Caddy with `coraza-caddy` v2.6.2, on the two base images `images.lock` already
+   pins. The module is pinned by version (checked against the Go checksum database).
+2. **Rules:** OWASP CRS 4.25.3 LTS, added by checksum. It is a security release (22 Dec 2026), so it is taken at
+   once, without the seven-day wait.
+3. **Local only in this part.** `infra/waf/docker-compose.waf.yml` is its own Compose project behind the `waf`
+   profile; the deployed stack does not include it and no host script names it. The design's `waf-*` staging
+   hostnames, the weekly job and the runs of the app and console suites through the WAF are later parts.
+4. **Modes:** `DetectionOnly` by default, blocking paranoia 1 and detection paranoia 2; `On` blocks.
+5. **Logs:** matched requests only, without request headers or bodies, with query strings removed (a query can
+   hold a sign-in code) and the client address masked. A matched rule still quotes the value it matched (08 §16.6).
+6. **Exclusions:** `infra/waf/cousj-exclusions.conf`, each by host, path, argument and rule ID.
+
+## Licence and cost
+
+| Dependency                                         | Version | Used for                   | Licence    | Cost |
+| -------------------------------------------------- | ------- | -------------------------- | ---------- | ---- |
+| `coraza-caddy` (with OWASP Coraza), test tool only | 2.6.2   | the WAF engine in Caddy    | Apache-2.0 | $0   |
+| OWASP Core Rule Set, test tool only                | 4.25.3  | the rules the engine loads | Apache-2.0 | $0   |
+
+## What is not proven
+
+The lane ran on a cloud VM against a stand-in for the API, not against the real stack or staging. The audit row's
+client address (PT-WAF-03, the part GoTrue writes), WebSocket frames (PT-WAF-05), the app and console screens
+through the WAF, and CRS 931130 on the console's `redirect_to` (it did not match here) are still to be shown.
+USJ's own WAF has not seen CoUSJ.

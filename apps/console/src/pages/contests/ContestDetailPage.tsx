@@ -6,7 +6,7 @@
 // may open it and who may decide.
 import { adminGetDispute, type DisputeDetail, type DisputeMember } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
@@ -54,6 +54,9 @@ export function ContestDetailPage() {
   const query = useQuery({
     queryKey: ['contest', id],
     enabled: valid,
+    // Each read is audited as dispute.view (06 §5.6): a page is read when opened or changed, not on focus (§8.4).
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: async ({ signal }) => {
       const result = await adminGetDispute(client, id, signal);
       if (result.error !== null) throw new ReadFailed(result.error.code);
@@ -81,7 +84,8 @@ export function ContestDetailPage() {
     );
   }
   if (query.data === undefined) return <p role="status">{t('console.contests.loading')}</p>;
-  return <Detail d={query.data} now={now} back={back} />;
+  // Keyed: the dialog, the choice and the outcome belong to one contest and never carry over to another.
+  return <Detail key={query.data.id} d={query.data} now={now} back={back} />;
 }
 
 function History({ title, counts }: { title: string; counts: DisputeDetail['contester_history'] }) {
@@ -102,11 +106,28 @@ function History({ title, counts }: { title: string; counts: DisputeDetail['cont
 
 function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode }) {
   const { t } = useTranslation();
+  // What happened to this moderator's decision: the panel it was made in is gone once the contest is decided.
+  const [outcome, setOutcome] = useState<'done' | 'changed' | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button that opened the dialog went with the panel: focus the page's title, after the dialog lets go.
+  const panelGone = outcome === 'done' || (outcome !== null && d.status !== 'open');
+  useEffect(() => {
+    if (!panelGone) return;
+    const timer = setTimeout(() => heading.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [panelGone]);
   return (
     <div className="grid gap-4">
       {back}
+      {outcome === 'changed' && d.status !== 'open' ? (
+        <p role="alert" className="font-medium text-destructive">
+          {t('console.contests.decide.changed')}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{contestLabel(t, 'subject', d.subject)}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
+          {contestLabel(t, 'subject', d.subject)}
+        </h1>
         <StatusBadge
           tone={d.status === 'decided' ? 'success' : d.status === 'open' ? 'info' : 'neutral'}
           label={contestLabel(t, 'status', d.status)}
@@ -222,7 +243,14 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
           </Section>
         </div>
         <div className="grid gap-4 lg:sticky lg:top-4">
-          {d.status === 'open' ? <DecidePanel d={d} /> : null}
+          {outcome === 'done' ? <p role="status">{t('console.contests.decide.done')}</p> : null}
+          {d.status === 'open' && outcome !== 'done' ? (
+            <DecidePanel
+              d={d}
+              onDecided={() => setOutcome('done')}
+              onChanged={() => setOutcome('changed')}
+            />
+          ) : null}
           {d.status !== 'decided' || d.decision === null ? null : (
             <Section title={t('console.contests.section.decision')}>
               <dl className="grid gap-1">
