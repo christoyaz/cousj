@@ -25,6 +25,7 @@ moderator or an admin with MFA. The Impact USJ block is X3's.
 | Thu 24 Dec 2026 | B95 | Decided by Claude after review: with a small role cell, every cell of 5 or more is "hidden"; the all-campus role split ignores the period; no sanction that names a report the caller is a party to is counted.                    |                  |
 | Thu 24 Dec 2026 | B95 | Accepted by Claude: a campus's trips, seats, requests, events and reports can be had by subtraction (how many, not who); narrow periods or two days compared can still narrow down a role split.                                   |                  |
 | Thu 24 Dec 2026 | B95 | Decided by Claude: the role split reads "Studying, Teaching, PSG staff", because the wording check bans "student" in every string; the check is unchanged.                                                                         |                  |
+| Thu 24 Dec 2026 | B95 | Decided by Claude: one "By campus" table after the blocks, not one under each; each row says whether its campus is open, for the filter's "(closed)".                                                                              |                  |
 
 ## steps-status
 

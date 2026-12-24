@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeClient, ok, refused, renderPage, type Answer, type Call } from '../reports/testing';
+import { consoleI18n } from '../../i18n';
 import { StatsPage, periodOf } from './StatsPage';
 
 const CSM = '00000000-0000-4000-8000-0000000000c2';
@@ -10,6 +11,7 @@ const row = {
   campus_id: CSM,
   code: 'CSM',
   short_name: 'Sciences',
+  active: true,
   active_members: 7,
   active_drivers: '<5',
   published: 9,
@@ -78,7 +80,123 @@ describe('periodOf', () => {
   });
 });
 
+const CLOSED = '00000000-0000-4000-8000-0000000000c3';
+const closedRow = {
+  ...row,
+  campus_id: CLOSED,
+  code: 'OLD',
+  short_name: 'Old Campus',
+  active: false,
+};
+
+/** A different answer for every campus and period, so that the page cannot show one for another. */
+function byCall({ args }: Call): Answer {
+  const { p_from, p_campus_id } = args as { p_from: string; p_campus_id?: string };
+  const published = p_campus_id === CLOSED ? 11 : p_campus_id === CSM ? 22 : 500;
+  return ok(
+    stats({
+      trips: { published, completed: 0, cancelled_by_driver: 0, cancelled_late: 0 },
+      // The closed campus has trips in the last 30 days only.
+      by_campus: p_from === '2026-11-25' ? [row, closedRow] : [row],
+    }),
+  );
+}
+
+const published = () => value(screen.getByRole('table', { name: 'Trips' }), 'Published');
+const pick = (name: string, to: string) =>
+  fireEvent.change(screen.getByRole('combobox', { name }), { target: { value: to } });
+
 describe('StatsPage', () => {
+  it('shows the answer of the campus picked, and keeps a closed one in the filter', async () => {
+    setup(byCall);
+    await screen.findByRole('table', { name: 'Trips' });
+    expect(published()).toBe('500');
+    pick('Period', 'month');
+    await screen.findByRole('option', { name: 'Old Campus (closed)' });
+    pick('Campus', CLOSED);
+    await vi.waitFor(() => {
+      expect(published()).toBe('11');
+    });
+    pick('Period', 'week');
+    await vi.waitFor(() => {
+      expect(screen.getByText('From 18 Dec 2026 to 24 Dec 2026')).toBeDefined();
+    });
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Campus' }).value).toBe(CLOSED);
+    pick('Campus', CSM);
+    await vi.waitFor(() => {
+      expect(published()).toBe('22');
+    });
+    pick('Campus', '');
+    await vi.waitFor(() => {
+      expect(published()).toBe('500');
+    });
+  });
+
+  it('moves on to the new day when the tab comes back', async () => {
+    const { calls } = setup();
+    await screen.findByRole('table', { name: 'Members' });
+    vi.setSystemTime(new Date('2026-12-27T08:00:00Z'));
+    fireEvent.focus(window);
+    await vi.waitFor(() => {
+      expect(calls.at(-1)?.args).toEqual({ p_from: '2026-12-21', p_to: '2026-12-27' });
+    });
+  });
+
+  it('puts every figure of a campus under its own column', async () => {
+    setup();
+    const campuses = await screen.findByRole('table', { name: 'By campus' });
+    const [head, body] = within(campuses).getAllByRole('row');
+    const columns = within(head as HTMLElement)
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent);
+    const values = [...(body as HTMLElement).children].map((cell) => cell.textContent);
+    expect(Object.fromEntries(columns.map((name, i) => [name, values[i]]))).toEqual({
+      Campus: 'Sciences',
+      'Active members': '7',
+      'Active drivers': '< 5',
+      'Trips published': '9',
+      'Trips completed': '8',
+      'Cancelled by the driver': '0',
+      'Cancelled late': '0',
+      'Seats offered': '30',
+      'Seats booked': '11',
+      'Seat requests': '6',
+      'Reports opened': '< 5',
+    });
+  });
+
+  it('takes 366 days with both included, and not one more', async () => {
+    const { calls } = setup();
+    await screen.findByRole('table', { name: 'Members' });
+    pick('Period', 'custom');
+    const from = screen.getByLabelText('From');
+    // 2025-12-24 to 2026-12-24 is 366 days with both ends.
+    fireEvent.change(from, { target: { value: '2025-12-24' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.change(from, { target: { value: '2025-12-23' } });
+    expect(screen.getByRole('alert')).toBeDefined();
+    expect(from.getAttribute('aria-invalid')).toBe('true');
+    expect(calls.map((call) => (call.args as { p_from: string }).p_from)).not.toContain(
+      '2025-12-23',
+    );
+  });
+
+  it('says there is nothing, rather than that it is kept back', async () => {
+    setup(() =>
+      ok(
+        stats({
+          seats: { offered: 0, booked: 0, fill_rate: null },
+          reports: { opened: 0, closed: 0, median_first_action_h: null },
+        }),
+      ),
+    );
+    const seats = await screen.findByRole('table', { name: 'Seats' });
+    expect(value(seats, 'Fill rate')).toBe('None in the period');
+    expect(value(screen.getByRole('table', { name: 'Reports' }), 'Median time')).toBe(
+      'None in the period',
+    );
+  });
+
   it('asks for the last 7 Beirut days and shows the numbers in tables', async () => {
     const { calls } = setup();
     const members = await screen.findByRole('table', { name: 'Members' });
@@ -104,7 +222,7 @@ describe('StatsPage', () => {
         stats({
           members: { total: null, new: null, active: '<5', active_drivers: 0, by_role: null },
           seats: { offered: '<5', booked: 0, fill_rate: null },
-          reports: { opened: 0, closed: 0, median_first_action_h: null },
+          reports: { opened: '<5', closed: 0, median_first_action_h: null },
         }),
       ),
     );
@@ -140,7 +258,7 @@ describe('StatsPage', () => {
     const before = calls.length;
     fireEvent.change(from, { target: { value: '2025-01-01' } });
     expect(screen.getByRole('alert').textContent).toBe(
-      'Pick an end date on or after the start date, at most 366 days later.',
+      'Pick an end date on or after the start date, 366 days at most with both included.',
     );
     expect(screen.queryByRole('table', { name: 'Members' })).toBeNull();
     expect(
@@ -152,6 +270,8 @@ describe('StatsPage', () => {
 
   it('shows the server refusal', async () => {
     setup(() => refused('forbidden', 403));
-    expect(await screen.findByRole('alert')).toBeDefined();
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      consoleI18n.t('errors.forbidden'),
+    );
   });
 });

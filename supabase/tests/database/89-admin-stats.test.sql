@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(44);
+select plan(45);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 
@@ -182,7 +182,7 @@ select is((select j #> '{members,by_role}' from dto),
   'with a small cell, every cell of 5 or more is hidden');
 select is(pg_temp.stats('2030-01-01', '2030-01-31') #> '{members,by_role}', (select j #> '{members,by_role}' from dto),
   'the roles of every account do not move with the period');
-select is((select pg_temp.row(j, 'CST') - 'campus_id' - 'short_name' from dto),
+select is((select pg_temp.row(j, 'CST') - 'campus_id' - 'short_name' - 'active' from dto),
   '{"code": "CST", "active_members": 5, "active_drivers": "<5", "published": 9, "completed": 5,
     "cancelled_by_driver": "<5", "cancelled_late": "<5", "seats_offered": 20, "seats_booked": 6, "requests_created": 5,
     "reports_opened": "<5"}'::jsonb,
@@ -190,9 +190,10 @@ select is((select pg_temp.row(j, 'CST') - 'campus_id' - 'short_name' from dto),
 select is((select pg_temp.row(j, 'CSM') ->> 'seats_offered' from dto), '<5', 'a small campus cell shows <5');
 select is((select pg_temp.row(j, 'CSM') ->> 'reports_opened' from dto), '0',
   'the caller''s own report is not in the campus row either');
+select is((select pg_temp.row(j, 'CST') ->> 'active' from dto), 'true', 'a row says whether its campus is open');
 select is((select pg_temp.row(j, 'FXTC') from dto), null, 'a closed campus with no trip in the period has no row');
 select is((select count(*)::int from dto, jsonb_array_elements(j -> 'by_campus') as c (e),
-    jsonb_each(c.e - 'campus_id' - 'code' - 'short_name') as k
+    jsonb_each(c.e - 'campus_id' - 'code' - 'short_name' - 'active') as k
   where c.e ->> 'code' not in ('CST', 'CSM') and k.value <> '0'::jsonb), 0,
   'every other active campus has a row of zeros');
 

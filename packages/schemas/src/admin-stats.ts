@@ -47,6 +47,7 @@ const stats = z.object({
       campus_id: z.uuid(),
       code: z.string(),
       short_name: z.string(),
+      active: z.boolean(),
       active_members: cell,
       active_drivers: cell,
       published: cell,

@@ -243,7 +243,7 @@ begin
 
   -- 06 §9.14 "By campus": active ones first, then closed ones that had trips in the period.
   select coalesce(jsonb_agg(jsonb_build_object(
-      'campus_id', c.id, 'code', c.code, 'short_name', c.short_name,
+      'campus_id', c.id, 'code', c.code, 'short_name', c.short_name, 'active', c.active,
       'active_members', private.small_count(m.active), 'active_drivers', private.small_count(m.drivers),
       'published', private.small_count(x.published), 'completed', private.small_count(x.completed),
       'cancelled_by_driver', private.small_count(x.by_driver), 'cancelled_late', private.small_count(x.late),

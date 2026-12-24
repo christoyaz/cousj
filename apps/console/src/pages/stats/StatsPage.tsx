@@ -4,12 +4,13 @@
 // X3's and joins this page with it. The router's guard decides who may open the page, and the server decides again.
 import { adminStats, type AdminStats, type StatsCell } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
-import { CampusFilter } from '../../components/CampusFilter';
+import { CampusFilter, type CampusOption } from '../../components/CampusFilter';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { formatDay } from '../users/dates';
 
 const PRESETS = ['week', 'month', 'year', 'custom'] as const;
 type Preset = (typeof PRESETS)[number];
@@ -27,6 +28,23 @@ const FIELD =
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS;
 const daysBefore = (day: string, days: number) =>
   new Date(Date.parse(day) - days * DAY_MS).toISOString().slice(0, 10);
+
+/** The Beirut day, read again when the tab comes back, so that a page left open overnight moves on. */
+function useToday(): [string, () => void] {
+  const [today, setToday] = useState(() => BEIRUT_DAY.format(new Date()));
+  const [refresh] = useState(() => () => {
+    setToday(BEIRUT_DAY.format(new Date()));
+  });
+  useEffect(() => {
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [refresh]);
+  return [today, refresh];
+}
 
 /** The days of a preset that ends on `today` (a Beirut calendar day); the academic year starts on 1 September. */
 export function periodOf(preset: Exclude<Preset, 'custom'>, today: string): Period {
@@ -46,10 +64,13 @@ export function StatsPage() {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const periodId = useId();
-  const [today] = useState(() => BEIRUT_DAY.format(new Date()));
+  const errorId = useId();
+  const [today, refreshToday] = useToday();
   const [preset, setPreset] = useState<Preset>('week');
   const [custom, setCustom] = useState<Period>(() => periodOf('week', today));
-  const [campusId, setCampusId] = useState<string | null>(null);
+  // The campus picked, with its name: a closed one drops out of the rows of a period with no trip of its own.
+  const [picked, setPicked] = useState<CampusOption | null>(null);
+  const campusId = picked?.id ?? null;
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
 
   const period = preset === 'custom' ? custom : periodOf(preset, today);
@@ -67,17 +88,21 @@ export function StatsPage() {
   // Kept across periods, so the filter never loses the campus picked while the next period loads.
   const [rows, setRows] = useState<AdminStats['by_campus']>([]);
   if (all.data !== undefined && all.data.by_campus !== rows) setRows(all.data.by_campus);
-  const options = rows.map((row, index) => ({
+  const listed = rows.map((row, index) => ({
     id: row.campus_id,
     shortName: row.short_name,
-    active: true,
+    active: row.active,
     sort: index,
   }));
+  const options =
+    picked === null || listed.some((option) => option.id === picked.id)
+      ? listed
+      : [...listed, { ...picked, sort: listed.length }];
 
   let body;
   if (!valid) {
     body = (
-      <p role="alert" className="text-destructive">
+      <p role="alert" id={errorId} className="text-destructive">
         {t('console.stats.period.invalid')}
       </p>
     );
@@ -87,8 +112,6 @@ export function StatsPage() {
     const code =
       'code' in query.error && typeof query.error.code === 'string' ? query.error.code : 'unknown';
     body = <ErrorMessage code={code} reference={reference} />;
-  } else {
-    body = <p role="status">{t('console.stats.loading')}</p>;
   }
 
   const date = (end: keyof Period) => (
@@ -97,6 +120,8 @@ export function StatsPage() {
       <input
         type="date"
         className={FIELD}
+        aria-invalid={!valid}
+        aria-describedby={valid ? undefined : errorId}
         value={custom[end]}
         onChange={(event) => {
           setCustom({ ...custom, [end]: event.target.value });
@@ -118,6 +143,7 @@ export function StatsPage() {
             className={FIELD}
             value={preset}
             onChange={(event) => {
+              refreshToday();
               setPreset(event.target.value as Preset);
             }}
           >
@@ -134,8 +160,16 @@ export function StatsPage() {
             {date('to')}
           </>
         ) : null}
-        <CampusFilter campuses={options} value={campusId} onChange={setCampusId} />
+        <CampusFilter
+          campuses={options}
+          value={campusId}
+          onChange={(id) => {
+            setPicked(options.find((option) => option.id === id) ?? null);
+          }}
+        />
       </div>
+      {/* Always there, so that a screen reader hears the text arrive. */}
+      <p role="status">{valid && body === undefined ? t('console.stats.loading') : null}</p>
       {body}
     </div>
   );
@@ -195,6 +229,7 @@ function Numbers({ stats }: { stats: AdminStats }) {
 
   return (
     <>
+      <p>{t('console.stats.shown', { from: formatDay(stats.from), to: formatDay(stats.to) })}</p>
       <Figures name={t('console.stats.members.title')} rows={figures('members', counts)} />
       {byRole === null ? (
         <p>{t('console.stats.roles.leftOut')}</p>
@@ -209,7 +244,9 @@ function Numbers({ stats }: { stats: AdminStats }) {
           [
             t('console.stats.seats.fill_rate'),
             seats.fill_rate === null
-              ? spelled(null)
+              ? seats.offered === 0
+                ? t('console.stats.none')
+                : spelled(null)
               : t('console.stats.percent', { value: seats.fill_rate }),
           ],
         ]}
@@ -226,7 +263,9 @@ function Numbers({ stats }: { stats: AdminStats }) {
           [
             t('console.stats.reports.median'),
             reports.median_first_action_h === null
-              ? spelled(null)
+              ? reports.opened === 0
+                ? t('console.stats.none')
+                : spelled(null)
               : t('console.stats.hours', { value: reports.median_first_action_h }),
           ],
         ]}
