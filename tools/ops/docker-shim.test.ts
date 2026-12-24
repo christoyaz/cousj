@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { AUTH_CONTAINER, DB_CONTAINER } from '../checks/lib/containers.ts';
 import { translate } from './docker-shim.ts';
 
-const BOX = { db: 'supabase_db_cousj', project: 'cousj', repo: '/tmp/drill/repo' };
+const BOX = { db: DB_CONTAINER, project: 'cousj', repo: '/tmp/drill/repo' };
 const COMPOSE = [
   'compose',
   '--project-name',
@@ -15,20 +16,20 @@ const COMPOSE = [
 describe('the stand-in docker of the local restore drill', () => {
   it('sends `compose exec -T db` to the local database container', () => {
     expect(translate([...COMPOSE, 'exec', '-T', 'db', 'psql', '-c', 'select 1'], BOX)).toEqual({
-      args: ['exec', '-i', 'supabase_db_cousj', 'psql', '-c', 'select 1'],
+      args: ['exec', '-i', DB_CONTAINER, 'psql', '-c', 'select 1'],
     });
   });
 
   it('copies into that container', () => {
     expect(translate([...COMPOSE, 'cp', '/tmp/a.list', 'db:/tmp/restore.list'], BOX)).toEqual({
-      args: ['cp', '/tmp/a.list', 'supabase_db_cousj:/tmp/restore.list'],
+      args: ['cp', '/tmp/a.list', `${DB_CONTAINER}:/tmp/restore.list`],
     });
   });
 
   it('lists the services from the running containers, and stops only those', () => {
     expect(translate([...COMPOSE, 'config', '--services'], BOX)).toEqual({ services: true });
-    expect(translate([...COMPOSE, 'stop', 'supabase_auth_cousj'], BOX)).toEqual({
-      args: ['stop', 'supabase_auth_cousj'],
+    expect(translate([...COMPOSE, 'stop', AUTH_CONTAINER], BOX)).toEqual({
+      args: ['stop', AUTH_CONTAINER],
     });
     expect(() => translate([...COMPOSE, 'stop', 'someone_elses_db'], BOX)).toThrow(
       'not a container',

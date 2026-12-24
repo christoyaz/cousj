@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { join as joinPath } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { PERSONA_PASSWORD } from '../keycloak/realm.ts';
 
@@ -16,7 +17,6 @@ const API = process.env['SUPABASE_API_URL'] ?? 'http://127.0.0.1:54321';
 const AUTH = `${API}/auth/v1`;
 const REST = `${API}/rest/v1`;
 const REDIRECT = 'cousj-dev://auth/callback';
-const DB_CONTAINER = 'supabase_db_cousj';
 const TOKEN = `ExponentPushToken[b13a-int-${randomUUID().slice(0, 8)}]`;
 
 /** The local stack's publishable key, from the CLI (a local default, never printed). */

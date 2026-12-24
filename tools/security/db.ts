@@ -1,8 +1,9 @@
 // psql on the local database (the Supabase CLI's container, as tools/checks/advisors.ts reaches it): one
 // query that prints one JSON value. Local stack only (pnpm dev:up); never a staging or production host.
 import { execFileSync } from 'node:child_process';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 
-export const DB_CONTAINER = 'supabase_db_cousj';
+export { DB_CONTAINER };
 
 export function psql(script: string): string {
   return execFileSync(

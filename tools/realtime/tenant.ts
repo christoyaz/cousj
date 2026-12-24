@@ -9,11 +9,11 @@
 // Usage: node tools/realtime/tenant.ts
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { read, repoRoot } from '../checks/lib/repo.ts';
 
 export const TENANT_PATH = 'infra/realtime/tenant.json';
 export const LOCAL_TENANT = 'realtime-dev';
-const DB_CONTAINER = 'supabase_db_cousj';
 
 export interface TenantLimits {
   private_only: boolean;

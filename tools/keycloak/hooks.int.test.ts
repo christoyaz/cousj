@@ -13,6 +13,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { LOCAL_CLIENT_SECRET, PERSONA_PASSWORD, loadPersonas, type Persona } from './realm.ts';
 
@@ -24,7 +25,6 @@ const API = process.env['SUPABASE_API_URL'] ?? 'http://127.0.0.1:54321';
 const AUTH = `${API}/auth/v1`;
 const REDIRECT = 'cousj-dev://auth/callback';
 // The CLI's database container (project_id cousj in supabase/config.toml).
-const DB_CONTAINER = 'supabase_db_cousj';
 const PSQL = `docker exec -i ${DB_CONTAINER} psql -U postgres -d postgres`;
 
 function publishableKey(): string {
