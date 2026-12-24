@@ -51,6 +51,8 @@ export interface PublishRouteScreenProps {
   recentCampusIds?: readonly string[];
   /** The campus read failed: the campus page shows this in place of its empty list (05 §4.1 S-ERR). */
   campusError?: { text: string; retrying: boolean; onRetry: () => void; onHelp: () => void };
+  /** The campus page opened or closed: the route holds its snackbar back while it is open. */
+  onCampusPage?: (open: boolean) => void;
   now: Date;
   rules: PublishRules;
   /** The quote's `duration_s`, once `trip-quote` has answered. */
@@ -92,6 +94,7 @@ export function PublishRouteScreen({
   campuses,
   recentCampusIds,
   campusError,
+  onCampusPage,
   now,
   rules,
   usualDurationS,
@@ -102,12 +105,16 @@ export function PublishRouteScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [choosingCampus, setChoosingCampus] = useState(false);
+  const choose = (open: boolean) => {
+    setChoosingCampus(open);
+    onCampusPage?.(open);
+  };
   const campus = campuses.find((row) => row.id === form.campusId);
 
   if (choosingCampus) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-        <PublishTopBar step={1} onBack={() => setChoosingCampus(false)} />
+        <PublishTopBar step={1} onBack={() => choose(false)} />
         {campusError !== undefined ? (
           <ErrorState
             text={campusError.text}
@@ -125,7 +132,7 @@ export function PublishRouteScreen({
               selectedId={form.campusId}
               onSelect={(campusId) => {
                 dispatch({ type: 'campus', campusId });
-                setChoosingCampus(false);
+                choose(false);
               }}
               testID="publish-campus"
             />
@@ -165,7 +172,7 @@ export function PublishRouteScreen({
           place={form.place?.label ?? null}
           onChangeDirection={(direction) => dispatch({ type: 'direction', direction })}
           onPressPlace={onPressPlace}
-          onPressCampus={() => setChoosingCampus(true)}
+          onPressCampus={() => choose(true)}
           testID="publish-route"
         />
         <DateChips

@@ -74,8 +74,13 @@ export function PublishRouteRoute() {
   // The error the driver has dismissed stays hidden; a new one (after Try again) shows.
   const [dismissed, setDismissed] = useState<AppError | null>(null);
   const failure = campuses.status === 'error' ? errorText(campuses.error, REF) : null;
+  // The campus page says the failure itself; leaving it counts as having seen it.
+  const [onCampusPage, setOnCampusPage] = useState(false);
   const showFailure =
-    campuses.status === 'error' && !campuses.retrying && campuses.error !== dismissed;
+    !onCampusPage &&
+    campuses.status === 'error' &&
+    !campuses.retrying &&
+    campuses.error !== dismissed;
   return (
     <View style={{ flex: 1 }}>
       <PublishRouteScreen
@@ -83,6 +88,10 @@ export function PublishRouteRoute() {
         dispatch={dispatch}
         campuses={campuses.status === 'ready' ? campuses.campuses : []}
         recentCampusIds={recent}
+        onCampusPage={(open) => {
+          setOnCampusPage(open);
+          if (!open && campuses.status === 'error') setDismissed(campuses.error);
+        }}
         campusError={
           failure === null || campuses.status !== 'error'
             ? undefined
