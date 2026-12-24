@@ -1284,6 +1284,8 @@ return private.idem_finish(v_uid, p_client_request_id,
 
 These moderation and role RPCs are specified in full by section 06 §10; the names above are 06's.
 
+*As built Thu 24 Dec 2026 (B47):* a suspension or a ban can commit while the member's own publish, request or pin call waits for the member's lock, so before an insert into `trips`, `trip_series`, `ride_requests` or `passenger_requests` a trigger (`private.refuse_inactive_author`) checks the signed-in author again (`account_inactive`).
+
 ### 4.10 Privacy centre and account deletion (Core)
 
 **Step-up (fresh sign-in).** Withdrawal and deletion need a sign-in less than `wallet.step_up_max_age` (10 min) old: the RPC or Edge Function calls `private.assert_recent_sso(wallet.step_up_max_age)`, which reads `session_sso.sso_at` for the caller's session (08 §5.9, the one step-up rule; amended Wed 7 Oct 2026, ADD-AUTH). The earlier design that follows is kept as the record and is withdrawn: Supabase documents `amr` as the list of authentication methods with their timestamps [V], but whether a token refresh keeps the original timestamp is not documented [U]; the P1 identity spike checks it. Fallback: the app starts a new sign-in (`prompt=login`) and the Edge Function checks the new session's creation time through the Auth admin API [I].
