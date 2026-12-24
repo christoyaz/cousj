@@ -65,6 +65,9 @@ export interface SearchResultsScreenProps {
   onOpenDriver: (tripId: string) => void;
   /** Opens Post my request (M24, B32); without it the bar is not drawn. */
   onPostRequest?: () => void;
+  /** "Alert me about new matches" (B91), under Post my request; not drawn while saved rides are off. */
+  onAlertMe?: () => void;
+  alerting?: boolean;
   /** The height the sheet rests at, in dp, each time it changes: the route gives it to the map (§4.9). */
   onSheetHeight?: (height: number) => void;
   onRetry: () => void;
@@ -80,6 +83,8 @@ export function SearchResultsScreen({
   onOpenTrip,
   onOpenDriver,
   onPostRequest,
+  onAlertMe,
+  alerting = false,
   onSheetHeight,
   onRetry,
   onHelp,
@@ -192,6 +197,11 @@ export function SearchResultsScreen({
         ) : (
           <ActionBar
             primary={{ label: t('find.results.postRequest'), onPress: onPostRequest }}
+            text={
+              onAlertMe === undefined
+                ? undefined
+                : { label: t('find.alert.action'), onPress: onAlertMe, loading: alerting }
+            }
             testID="results.action"
           />
         )

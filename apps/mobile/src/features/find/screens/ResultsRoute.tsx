@@ -7,7 +7,7 @@
 // create_passenger_request, then the sheet closes and "Request posted" shows over this page; a refusal stays in the sheet.
 import type { SearchTrip } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -17,10 +17,13 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ModalSheet } from '../../../ui';
 import { beirutInstant } from '../../publish';
 import { useSearchTrips } from '../search-queries';
+import { rideFromSearch } from '../saved-search';
+import { useAlertMe, type AlertOutcome } from '../useAlertMe';
 import { usePostRequest } from '../usePostRequest';
 import { currentSearch, rememberResults, type FindSearch } from '../session';
 import { FindTopBar } from '../components/FindTopBar';
 import { PostRequestSheet } from './PostRequestSheet';
+import { SavedResults } from './SavedResults';
 import {
   SearchResultsScreen,
   type SearchResult,
@@ -33,6 +36,14 @@ const REF_POST = 'M24';
 const FIT_MS = 30 * 60 * 1000;
 
 export function ResultsRoute() {
+  const { saved } = useLocalSearchParams<{ saved?: string }>();
+  if (typeof saved === 'string') {
+    return <SavedResults id={saved}>{(search) => <Results search={search} />}</SavedResults>;
+  }
+  return <AskedResults />;
+}
+
+function AskedResults() {
   // The search this page shows: the one asked when it opened, kept while it is open.
   const [search] = useState(currentSearch);
   if (search === null) return <Redirect href="/find" />;
@@ -49,6 +60,12 @@ function Results({ search }: { search: FindSearch }) {
   const [posted, setPosted] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
   const postRequest = usePostRequest(search);
+  const alert = useAlertMe();
+  // Each outcome is a new snackbar, so a second save is announced too; null when none is shown.
+  const [alerted, setAlerted] = useState<{ n: number; outcome: AlertOutcome | null }>({
+    n: 0,
+    outcome: null,
+  });
 
   useEffect(() => {
     if (query.status === 'ready') rememberResults(search, query.trips);
@@ -118,6 +135,17 @@ function Results({ search }: { search: FindSearch }) {
         onRetry={retry}
         onHelp={() => router.push('/help')}
         onSheetHeight={setSheetHeight}
+        onAlertMe={
+          alert.offered
+            ? () => {
+                setAlerted((last) => ({ n: last.n, outcome: null }));
+                void alert.save(rideFromSearch(search)).then((outcome) => {
+                  if (outcome !== null) setAlerted((last) => ({ n: last.n + 1, outcome }));
+                });
+              }
+            : undefined
+        }
+        alerting={alert.saving}
         onPostRequest={() => {
           setPostError(null);
           setPosting(true);
@@ -157,10 +185,23 @@ function Results({ search }: { search: FindSearch }) {
           onDismiss={() => setPosted(false)}
           testID="find.post.posted"
         />
+        <AppSnackbar
+          key={alerted.n}
+          visible={alerted.outcome !== null}
+          message={alerted.outcome === null ? '' : t(ALERT_TEXT[alerted.outcome])}
+          onDismiss={() => setAlerted((last) => ({ n: last.n, outcome: null }))}
+          testID="find.alert.outcome"
+        />
       </View>
     </View>
   );
 }
+
+const ALERT_TEXT = {
+  saved: tk('find.alert.saved'),
+  limit: tk('find.alert.limit'),
+  failed: tk('find.alert.failed'),
+} as const;
 
 /** M24's refusal as words: the two pin caps (03 §3.3) have their own texts, not "too many actions in a minute". The
  * open-pin cap names its setting in `limit`; the daily cap comes from private.rl_hit, whose `limit` is the number

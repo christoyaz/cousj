@@ -4,4 +4,11 @@
 // Supabase client, and the find screens that import this index must not load them.
 export { PublishedScreen, type PublishedScreenProps } from './screens/PublishedScreen';
 export { PublishReviewScreen, type PublishReviewScreenProps } from './screens/PublishReviewScreen';
-export { addDays, beirutDate, beirutInstant, publishDays, type LocalDate } from './when';
+export {
+  addDays,
+  beirutDate,
+  beirutInstant,
+  isoWeekday,
+  publishDays,
+  type LocalDate,
+} from './when';
