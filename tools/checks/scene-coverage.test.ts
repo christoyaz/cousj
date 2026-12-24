@@ -1,5 +1,5 @@
 // The scene-coverage check (design 09 §4.12; demo script OQ-DS-2): every core scene has a test, and the ones still
-// missing are listed by name, so the list only gets shorter.
+// missing are listed by name, and a listed one that gets its test must be taken off.
 import { describe, expect, it } from 'vitest';
 import { coverage, problems, repoInputs, type Inputs } from './scene-coverage.ts';
 
@@ -13,6 +13,7 @@ const flow = (scene: string) => `appId: a\ntags:\n  - core\n  - scene:${scene}\n
 const inputs = (over: Partial<Inputs> = {}): Inputs => ({
   script,
   flows: { 'e2e/maestro/a.yaml': flow('DS-01'), 'e2e/maestro/b.yaml': flow('DS-08') },
+  suites: ['*', 'auth/*'],
   specs: ['apps/console/e2e/moderation.spec.ts'],
   knownMissing: { 'DS-09 app': 'no flow yet' },
   ...over,
@@ -47,6 +48,36 @@ describe('scene coverage', () => {
         inputs({ flows: { ...inputs().flows, 'e2e/maestro/c.yaml': late }, knownMissing: {} }),
       ),
     ).toEqual(['DS-09 app has no test']);
+  });
+
+  it('does not count a flow no suite runs: a sub-flow, or a folder the workspace does not list', () => {
+    const flows = {
+      ...inputs().flows,
+      'e2e/maestro/common/c.yaml': flow('DS-09'),
+      'e2e/maestro/trips/t.yaml': flow('DS-09'),
+      'e2e/maestro/auth/deeper/d.yaml': flow('DS-09'),
+    };
+    expect(problems(inputs({ flows, knownMissing: {} }))).toEqual(['DS-09 app has no test']);
+    const listed = { ...inputs().flows, 'e2e/maestro/auth/a.yaml': flow('DS-09') };
+    expect(problems(inputs({ flows: listed, knownMissing: {} }))).toEqual([]);
+  });
+
+  it('does not count a flow with no command, or a scene written outside `tags:`', () => {
+    const empty = 'appId: a\ntags:\n  - scene:DS-09\n---\n# to be written\n';
+    const elsewhere = 'appId: a\nenv:\n  - scene:DS-09\ntags:\n  - core\n---\n- launchApp\n';
+    const flows = {
+      ...inputs().flows,
+      'e2e/maestro/e.yaml': empty,
+      'e2e/maestro/f.yaml': elsewhere,
+    };
+    expect(problems(inputs({ flows, knownMissing: {} }))).toEqual(['DS-09 app has no test']);
+  });
+
+  it('refuses a scene heading it cannot read, so no scene drops out of the check unseen', () => {
+    for (const heading of ['### DS-13: Colon', '#### DS-13 · Deeper', '## DS-13 · Higher'])
+      expect(problems(inputs({ script: `${script}${heading}\n` }))).toEqual([
+        `the script's heading "${heading}" is not "### DS-nn · title"`,
+      ]);
   });
 
   it('refuses a listed scene that now has its test, and one the script does not hold', () => {
