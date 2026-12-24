@@ -464,6 +464,13 @@ insert into public.profiles (id, first_name, last_name, badge)
 values ('b4300000-0000-4000-8000-0000000000de', 'Qzx', 'Wvk', 'student');
 insert into public.profile_private (user_id, account_status, onboarded_at, badge_source, deletion_requested_at)
 values ('b4300000-0000-4000-8000-0000000000de', 'active', now() - interval '30 days', 'idp_role', now() - interval '11 days');
+-- Onboarded like every persona: the age attestation and the two consents of the published texts, so that publishing a
+-- new legal text (which re-runs complete_onboarding for each onboarded member) leaves this member onboarded.
+insert into public.attestations (user_id, kind, text_version)
+values ('b4300000-0000-4000-8000-0000000000de', 'age_18_plus', 'age_18_plus@v1');
+insert into public.consents (user_id, purpose, action, text_version)
+select 'b4300000-0000-4000-8000-0000000000de', c.purpose::public.consent_purpose, 'grant', c.version
+from (values ('charter', 'charter@v1'), ('privacy_notice', 'privacy@v1')) as c (purpose, version);
 
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with
