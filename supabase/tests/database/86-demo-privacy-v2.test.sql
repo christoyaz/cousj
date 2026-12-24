@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(12);
+select plan(13);
 set local search_path = "$user", public, extensions;
 
 delete from public.legal_documents;
@@ -15,6 +15,8 @@ set local app.env = 'staging';
 select private.publish_demo_legal_texts() \g /dev/null
 -- One transaction has one now(): the first texts are put an hour back, as on a host that has had them a while.
 update public.legal_documents set published_at = published_at - interval '1 hour';
+-- Onboarded days ago, so that putting the old stamp back differs from stamping them again.
+update public.profile_private set onboarded_at = onboarded_at - interval '3 days' where onboarded_at is not null;
 create temporary table before_publish as
   select user_id, onboarded_at from public.profile_private where onboarded_at is not null;
 create temporary table consents_before as select count(*) as n from public.consents;
@@ -53,6 +55,10 @@ select ok(strpos(pg_temp.body('privacy@v2'), E'\n\n' || 'If you save a home poin
 
 select private.publish_demo_privacy_v2() \g /dev/null
 select is((select count(*)::int from public.legal_documents where kind = 'privacy_notice'), 2, 'a second run adds nothing');
+
+-- A second version that is there already, under an earlier first one, is left alone and stops no deploy.
+update public.legal_documents set published_at = now() - interval '2 days' where version = 'privacy@v2';
+select lives_ok('select private.publish_demo_privacy_v2()', 'an existing second version is left as it is');
 
 -- A newer notice published by an admin is never overtaken.
 delete from public.legal_documents where version = 'privacy@v2';

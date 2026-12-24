@@ -10,12 +10,17 @@ declare
   v_onboarded uuid[];
   v_stamps timestamptz[];
 begin
-  -- Only where privacy@v1 is the current notice: a later one, published by an admin, is never overtaken.
-  if v_env not in ('staging', 'local') or private.legal_version('privacy_notice') is distinct from 'privacy@v1' then
+  -- Only where privacy@v1 is the current notice and no privacy@v2 is there: a text published by an admin is never
+  -- overtaken, and never stops a deploy as a duplicate.
+  if v_env not in ('staging', 'local') or private.legal_version('privacy_notice') is distinct from 'privacy@v1'
+     or exists (select 1 from public.legal_documents as l where l.kind = 'privacy_notice' and l.version = 'privacy@v2')
+  then
     return;
   end if;
   -- A publish sends every member back through first run. The notice says it does not ask again when a new version is
   -- published, so those who had finished it are put back as they were; their consent records keep privacy@v1.
+  -- No one finishes first run between this reading and the publish.
+  lock table public.profile_private in share row exclusive mode;
   select array_agg(pp.user_id), array_agg(pp.onboarded_at) into v_onboarded, v_stamps
   from public.profile_private as pp where pp.onboarded_at is not null;
   perform private.publish_legal_document(null, 'privacy_notice', 'privacy@v2', 'Privacy notice', $legal$CoUSJ is a carpool app for the USJ community. It is a student competition project. This text is a draft: USJ has not approved it, a lawyer has not reviewed it, and it does not claim that the app complies with any law.
