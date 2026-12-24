@@ -471,13 +471,9 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     const rendered = renderRequests();
     await Promise.resolve(rendered);
     await fireEvent.press(await screen.findByRole('button', { name: 'Remove my request' }));
-    await act(() => {
-      setConnection({ offline: true });
-    });
+    await act(() => Promise.resolve(setConnection({ offline: true })));
     expect(screen.getByRole('button', { name: 'Remove request' })).toBeDisabled();
-    await act(() => {
-      resetConnection();
-    });
+    await act(() => Promise.resolve(resetConnection()));
   });
 
   it('never turns the failure notice into a success while it closes', async () => {
@@ -492,9 +488,7 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     await screen.findByText("Couldn't remove your request. Try again.");
     let success = 0;
     for (let i = 0; i < 200; i += 1) {
-      await act(() => {
-        jest.advanceTimersByTime(50);
-      });
+      await act(() => Promise.resolve(jest.advanceTimersByTime(50)));
       if (screen.queryByText('Request removed') !== null) success += 1;
     }
     expect(success).toBe(0);
