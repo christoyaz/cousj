@@ -22,6 +22,7 @@ import {
   View,
   type AccessibilityRole,
   type ViewProps,
+  Keyboard,
 } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../test/render';
 import { expectTouchTarget } from '../test/touch-target';
@@ -412,3 +413,15 @@ function spokenOnAndroid(): string[] {
   visit(screen.toJSON());
   return spoken;
 }
+
+describe('ConfirmSheet over the keyboard (B06)', () => {
+  it('puts the keyboard away before it opens, so it is not drawn under it', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    mockSheet.present.mockClear();
+    await renderWithI18n(<ConfirmSheet {...props()} />);
+    expect(dismiss.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSheet.present.mock.invocationCallOrder[0],
+    );
+    dismiss.mockRestore();
+  });
+});
