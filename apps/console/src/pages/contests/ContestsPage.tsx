@@ -173,6 +173,7 @@ export function ContestsPage() {
         />
       </div>
       <DataTable
+        refetchInterval={60_000}
         caption={t('console.contests.caption')}
         queryKey={['contests', status, subject, decision]}
         columns={columns}

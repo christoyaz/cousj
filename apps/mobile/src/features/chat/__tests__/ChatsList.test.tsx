@@ -71,7 +71,7 @@ describe('ChatsList (05 M14)', () => {
     expect(within(screen.getByTestId('chat-row-d')).getByText('Fri 20 Nov')).toBeTruthy();
   });
 
-  it('shows the empty line with no Find a ride action while M22 has no route', async () => {
+  it('shows the empty line with no Find a ride action when there is none to give', async () => {
     await renderWithI18n(
       <ChatsList state={{ kind: 'ready', sections: [] }} now={NOW} onOpen={() => undefined} />,
     );

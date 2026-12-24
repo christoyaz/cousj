@@ -213,4 +213,19 @@ describe('HelpRoute', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
   });
+
+  it('offers Try again after a failed read, and reads the address again (05 §4.1 S-ERR)', async () => {
+    mockAnswers.push(NO_NETWORK, config('support@demo.usj.test'));
+    await renderWithI18n(<HelpRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: CONTACT })).toBeOnTheScreen();
+    expect(screen.queryByText(NONE)).toBeNull();
+  });
+
+  it('offers no Try again when the server answers that there is no address', async () => {
+    mockAnswers.push(config(''));
+    await renderWithI18n(<HelpRoute />);
+    expect(await screen.findByText(NONE)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
 });

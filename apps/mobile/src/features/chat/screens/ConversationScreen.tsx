@@ -15,7 +15,6 @@ import { useEffect, useRef } from 'react';
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   View,
   type NativeScrollEvent,
@@ -27,6 +26,7 @@ import { looksLikePhoneNumber } from '../phone-tip';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, ChatComposer, QuickReplies, StatusStrip } from '../../../ui';
+import { useTopOffset } from '../../../ui/RibbonFrame';
 import { ChatHeader, type ChatTrip } from '../components/ChatHeader';
 import { MessageThread, type ChatMessage } from '../components/MessageThread';
 import { quickReplyKey, quickReplySet, type QuickReplyCode, type RideSide } from '../quick-replies';
@@ -56,6 +56,8 @@ export interface ConversationScreenProps {
   sending?: boolean;
   onQuickReply: (code: QuickReplyCode) => void;
   onRetry: (id: string) => void;
+  /** A message of the other member is reported (05 M42). */
+  onReport?: (id: string) => void;
   onBack: () => void;
   onOpenPerson: () => void;
   onOpenTrip: () => void;
@@ -85,6 +87,7 @@ export function ConversationScreen({
   sending = false,
   onQuickReply,
   onRetry,
+  onReport,
   onBack,
   onOpenPerson,
   onOpenTrip,
@@ -95,6 +98,7 @@ export function ConversationScreen({
   older = 'none',
   onLoadOlder,
 }: ConversationScreenProps) {
+  const topOffset = useTopOffset();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
@@ -113,7 +117,8 @@ export function ConversationScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
+      keyboardVerticalOffset={topOffset}
       style={{ flex: 1, backgroundColor: theme.colors.surface }}
       testID="conversation-screen"
     >
@@ -172,6 +177,7 @@ export function ConversationScreen({
           otherName={other.name}
           now={now}
           onRetry={readOnly === null ? onRetry : undefined}
+          onReport={onReport}
         />
       </ScrollView>
       {reconnecting ? (

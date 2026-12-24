@@ -28,10 +28,12 @@ import {
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { VerifiedBadge } from '../../../ui/VerifiedBadge';
+import { OfflineNotice } from '../../connection';
 import { driverDay, type DayStop } from '../trip-day-driver';
 import { AbsentSheet } from './AbsentSheet';
 import { CodeEntry } from './CodeEntry';
 import { InterruptTripHost } from './InterruptTripHost';
+import { useContestWindow } from '../useContestWindow';
 import type { TripDayActions } from '../useTripDayActions';
 
 export interface TripDayScreenProps {
@@ -69,6 +71,8 @@ export function TripDayScreen(props: TripDayScreenProps) {
   const [open, setOpen] = useState(false);
   // Interrupt trip asks first too (03 TR-7): its sheet is drawn beside the day, like Absent's.
   const [interrupting, setInterrupting] = useState(false);
+  // The contest window the server applies, read once with the day so Absent's sheet has it when the driver taps.
+  const contestMinutes = useContestWindow(true);
   const { actions } = props;
   return (
     <>
@@ -93,6 +97,7 @@ export function TripDayScreen(props: TripDayScreenProps) {
       <AbsentSheet
         visible={open}
         name={absentFor?.name ?? null}
+        contestMinutes={contestMinutes}
         onConfirm={() => {
           // One tap sends: `open` is false at once, so a second tap while the sheet closes sends nothing.
           if (open && absentFor !== null) actions.absent(absentFor.bookingId);
@@ -264,6 +269,7 @@ function TripDayView({
               gap: theme.space['2'],
             }}
           >
+            <OfflineNotice />
             {over !== undefined ? <StatusStrip kind="neutral" icon="time" text={t(over)} /> : null}
             {notice === null ? null : notice.kind === 'early' ? (
               <StatusStrip

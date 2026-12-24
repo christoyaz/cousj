@@ -39,6 +39,16 @@ function props(over: Partial<AboutYouScreenProps> = {}): AboutYouScreenProps {
 }
 
 describe('AboutYouScreen (M06b)', () => {
+  // A view gives no touch outside itself, so the chips' 8 dp slop needs room inside their group (05 §14).
+  it('gives a one-row group of chips its 48 dp touch area', async () => {
+    await renderWithI18n(<AboutYouScreen {...props()} />);
+    for (const name of ['Faculty', 'Campus']) {
+      const group = screen.getByLabelText(name);
+      expect(group.props.accessibilityRole).toBe('radiogroup');
+      expect(group).toHaveStyle({ paddingVertical: 8, rowGap: 16 });
+    }
+  });
+
   it('shows the headline, then Faculty and Campus, each option a radio, the chosen ones checked', async () => {
     await renderWithI18n(
       <AboutYouScreen

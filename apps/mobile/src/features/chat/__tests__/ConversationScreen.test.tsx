@@ -4,8 +4,15 @@
 // and no composer. A new message from the other member is announced, politely, while the screen is focused.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView } from 'react-native';
+import {
+  AccessibilityInfo,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+} from 'react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
+import { TopOffset } from '../../../ui/RibbonFrame';
 import type { ChatMessage } from '../components/MessageThread';
 import { ConversationScreen, type ConversationScreenProps } from '../screens/ConversationScreen';
 
@@ -390,5 +397,32 @@ describe('ConversationScreen (05 M42)', () => {
     );
     await nextStep();
     expect(announce).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConversationScreen and the keyboard', () => {
+  it.each(['android', 'ios'] as const)('on %s pads the composer above it', async (os) => {
+    const before = Platform.OS;
+    Platform.OS = os;
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(<ConversationScreen {...props()} />);
+    Platform.OS = before;
+    const view = draw.mock.contexts.at(-1) as { props: { behavior?: string } };
+    expect(view.props.behavior).toBe('padding');
+    draw.mockRestore();
+  });
+});
+
+describe('ConversationScreen under the ribbon', () => {
+  it('counts what the ribbon takes when it clears the keyboard (05 §4.7)', async () => {
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <ConversationScreen {...props()} />
+      </TopOffset.Provider>,
+    );
+    const view = draw.mock.contexts.at(-1) as { props: { keyboardVerticalOffset?: number } };
+    expect(view.props.keyboardVerticalOffset).toBe(72);
+    draw.mockRestore();
   });
 });
