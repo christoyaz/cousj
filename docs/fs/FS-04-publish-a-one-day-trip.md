@@ -29,21 +29,23 @@
 
 <!-- hand:flows -->
 
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
+
 Main flow (M16, M19, M20, M21; `apps/mobile/src/features/publish/`):
 
-1. Choose direction, campus, pin (M17), day and times, seats (1 to 4) and an optional note.
-2. The app asks for a route quote (Edge Function `trip-quote`, mode `publish`).
-3. Publish calls `publish_trip` with the quote and one idempotency key kept across retries.
-4. The server writes one trip with its origin and destination stops, then shows the published page.
+1. Choose direction, campus, pin (M17), day and times, seats (1 to 4) and an optional note. (`publish/__tests__/form.test.ts`, `database/19-publish-trip.test.sql`)
+2. The app asks for a route quote (Edge Function `trip-quote`, mode `publish`). (`publish/__tests__/quote.test.ts`, `functions/trip-quote/handler.test.ts`)
+3. Publish calls `publish_trip` with the quote and one idempotency key kept across retries. (`publish/__tests__/publish-flow.test.ts`, `database/19-publish-trip.test.sql`)
+4. The server writes one trip with its origin and destination stops, then shows the published page. (`database/19-publish-trip.test.sql`, `publish/__tests__/PublishedScreen.test.tsx`)
 
 Alternative flows:
 
-- `live_consent_required`: the consent sheet opens; agreeing records it and publishes again. Declining publishes nothing.
-- `driver_attestation_required`: M08 opens, then the member publishes again.
-- `quote_expired`: the app asks a new quote and retries once.
-- The routing server is unreachable: the quote is a straight-line estimate and the trip's route status is `estimated`.
+- `live_consent_required`: the consent sheet opens; agreeing records it and publishes again. Declining publishes nothing. (`publish/__tests__/publish-flow.test.ts`)
+- `driver_attestation_required`: M08 opens, then the member publishes again. (`publish/__tests__/publish-routes.test.tsx`)
+- `quote_expired`: the app asks a new quote and retries once. (`publish/__tests__/publish-flow.test.ts`)
+- The routing server is unreachable: the quote is a straight-line estimate and the trip's route status is `estimated`. (`functions/trip-quote/quote.test.ts`, `database/19-publish-trip.test.sql`)
 
-Not built: prices, cars and instant booking. The RPC refuses those arguments with `not_available`. The "Find passengers now" path and any phone run of this flow are not claimed here.
+Not built: prices, cars and instant booking. The RPC refuses those arguments with `not_available`. The "Find passengers now" path and any phone run of this flow are not claimed here. (`database/19-publish-trip.test.sql` for the refusals)
 
 <!-- /hand:flows -->
 
@@ -53,18 +55,18 @@ Not built: prices, cars and instant booking. The RPC refuses those arguments wit
 
 | Rule | `app_settings` key and default |
 | --- | --- |
-| Departure at least 30 minutes ahead | `trip.publish_min_lead` = 30 min |
-| Departure at most 7 × 24 hours ahead | `trip.publish_horizon` = 7 days |
-| Departure and latest arrival inside the local window, same Beirut day | `trip.local_time_window` = 05:00 to 22:59 |
-| To campus: latest arrival required, at least departure + drive time, at most 3 h after departure | `trip.max_promise_span` = 3 h (capped at 3 h in code) |
-| From campus: no latest arrival | |
-| Pin between 1 and 100 km from the campus, inside Lebanon | `trip.pin_distance_km` |
-| No overlap with the driver's trips or booked seats, with a 30-minute margin | |
-| New trips per member per day | `limits.trips_per_day` = 10 |
-| Route quotes per member per minute | `limits.quotes_per_min` = 30 |
-| Snap distance, minimum route length | `route.max_snap_m` = 500, `route.min_distance_m` = 1000 |
+| Departure at least 30 minutes ahead | `trip.publish_min_lead` = 30 min (`database/19-publish-trip.test.sql`) |
+| Departure at most 7 × 24 hours ahead | `trip.publish_horizon` = 7 days (`database/19-publish-trip.test.sql`) |
+| Departure and latest arrival inside the local window, same Beirut day | `trip.local_time_window` = 05:00 to 22:59 (`database/19-publish-trip.test.sql`) |
+| To campus: latest arrival required, at least departure + drive time, at most 3 h after departure | `trip.max_promise_span` = 3 h (capped at 3 h in code) (`database/19-publish-trip.test.sql`) |
+| From campus: no latest arrival | (`database/19-publish-trip.test.sql`) |
+| Pin between 1 and 100 km from the campus, inside Lebanon | `trip.pin_distance_km` (`database/19-publish-trip.test.sql`) |
+| No overlap with the driver's trips or booked seats, with a 30-minute margin | (`database/19-publish-trip.test.sql`) |
+| New trips per member per day | `limits.trips_per_day` = 10 (`database/19-publish-trip.test.sql`) |
+| Route quotes per member per minute | `limits.quotes_per_min` = 30 (`database/34-trip-quote.test.sql`) |
+| Snap distance, minimum route length | `route.max_snap_m` = 500, `route.min_distance_m` = 1000 (`functions/trip-quote/quote.test.ts`) |
 
-Pin label at most 80 characters, note at most 300. Coordinates are rounded to 5 decimals. `trip.min_lead` (15 min) applies to later edits (FS-12), not to publishing.
+Pin label at most 80 characters, note at most 300. Coordinates are rounded to 5 decimals. `trip.min_lead` (15 min) applies to later edits (FS-12), not to publishing. (`database/19-publish-trip.test.sql`)
 
 <!-- /hand:rules -->
 
@@ -105,18 +107,18 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `invalid_input` | a field fails validation, or the quote does not match (`quote_unknown`, `quote_mismatch`) |
-| `pin_out_of_area` | outside Lebanon, too close or too far |
-| `pin_off_road`, `route_too_short` | from `trip-quote` |
-| `horizon_exceeded` | too soon or too far ahead |
-| `promise_impossible` | latest arrival earlier than the drive allows |
-| `booking_conflict` | overlaps another trip or seat |
-| `driver_attestation_required`, `live_consent_required` | missing statement or consent |
-| `quote_expired` | the quote is too old |
-| `not_found` | unknown or inactive campus |
-| `rate_limited` | over a daily or per-minute limit |
-| `idempotency_key_reused` | same key with different arguments |
-| `account_inactive` | caller not active |
+| `invalid_input` | a field fails validation, or the quote does not match (`quote_unknown`, `quote_mismatch`) (`database/19-publish-trip.test.sql`) |
+| `pin_out_of_area` | outside Lebanon, too close or too far (`database/19-publish-trip.test.sql`) |
+| `pin_off_road`, `route_too_short` | from `trip-quote` (`functions/trip-quote/quote.test.ts`) |
+| `horizon_exceeded` | too soon or too far ahead (`database/19-publish-trip.test.sql`) |
+| `promise_impossible` | latest arrival earlier than the drive allows (`database/19-publish-trip.test.sql`) |
+| `booking_conflict` | overlaps another trip or seat (`database/19-publish-trip.test.sql`) |
+| `driver_attestation_required`, `live_consent_required` | missing statement or consent (`database/19-publish-trip.test.sql`) |
+| `quote_expired` | the quote is too old (`database/19-publish-trip.test.sql`) |
+| `not_found` | unknown or inactive campus (`database/19-publish-trip.test.sql`) |
+| `rate_limited` | over a daily or per-minute limit (`database/19-publish-trip.test.sql`, `database/34-trip-quote.test.sql`) |
+| `idempotency_key_reused` | same key with different arguments (`database/19-publish-trip.test.sql`) |
+| `account_inactive` | caller not active (`database/19-publish-trip.test.sql`) |
 
 Sources: `supabase/migrations/20261128150000_b28_publish_trip.sql` and later replacements; `supabase/functions/trip-quote/`; test `supabase/tests/database/19-publish-trip.test.sql`.
 
