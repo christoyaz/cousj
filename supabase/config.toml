@@ -456,6 +456,11 @@ verify_jwt = false
 [functions.eta-live]
 verify_jwt = false
 
+# search-trips (B30 part 2) takes the member's own token and hands it to PostgREST for public.search_trips, then to
+# trip-quote's refine mode: no service key, so PostgREST is the one check (03 §4.4; 04 §2.5).
+[functions.search-trips]
+verify_jwt = false
+
 [functions.ops-health]
 verify_jwt = false
 
