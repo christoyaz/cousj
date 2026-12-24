@@ -130,6 +130,7 @@ export function routeStepIssues(
       latestArrivalAt:
         toCampus && form.arriveBy !== null ? beirutInstant(form.day, form.arriveBy) : undefined,
       usualDurationS,
+      weekly: form.repeat,
     },
     now,
     rules,

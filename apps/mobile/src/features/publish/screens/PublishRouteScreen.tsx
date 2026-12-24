@@ -11,9 +11,7 @@
 // card, with Try again when asking again can help, unless a time field already has its own fault. With no campus
 // the point row opens the campus list. A draft's day gone by in Beirut moves to today. The "Every week" switch sits under the times once the campus is chosen (S0-101): on, its line names the day's
 // weekday and says holidays are skipped. Not built here: the drive line's car-clock glyph and Next's arrow (no icon
-// token), and copy for the window and span faults (none in en.draft.json), nor for an arrival before the
-// departure while the route has no usual drive yet (the promise sentence needs its minutes): Next stays off
-// for them, with no message.
+// token). A missing campus, point or time has no sentence: the empty row or field shows it.
 import { tokens } from '@cousj/design-tokens';
 import type { TFunction } from 'i18next';
 import { useEffect, useState, type Dispatch } from 'react';
@@ -76,38 +74,58 @@ export interface PublishRouteScreenProps {
   onChoosingCampus?: (open: boolean) => void;
 }
 
-/** A field's first fault in 05's copy; a fault with no copy yet shows nothing. */
+/** A field's first fault in words. */
 function fieldError(
   issues: readonly DraftTimeIssue[],
   field: DraftTimeField,
   t: TFunction,
   driveKnown: boolean,
   day: LocalDate,
+  leaveAt: string | null,
   rules: PublishRules,
 ): string | undefined {
   // A time is named only when the field would take it: on the chosen day, inside the local window.
+  const { start, end } = rules.localTimeWindow;
   const offered = (at: Date) => {
     const time = formatTime(at);
-    const { start, end } = rules.localTimeWindow;
     return beirutDate(at) === day && time >= start && time <= end;
   };
   for (const issue of issues) {
     if (issue.field !== field) continue;
     if (issue.code === 'horizon_exceeded') {
+      if (issue.rule === 'horizon') {
+        if (!offered(issue.latest)) return t('errors.horizon_exceeded');
+        return t('publish.time.leaveAt.tooFar', {
+          days: issue.days,
+          latest: formatTime(issue.latest),
+        });
+      }
       if (!offered(issue.earliest)) return t('publish.time.leaveAt.tooSoon');
       return t('errors.horizon_exceeded.min_lead', {
         minutes: issue.minutes,
         earliest: formatTime(issue.earliest),
       });
     }
-    // Before the route has a usual drive, the minutes would read 0: no sentence, Next stays off.
-    if (issue.code === 'promise_impossible' && driveKnown) {
-      if (!offered(issue.earliest)) return t('errors.promise_impossible');
+    if (issue.code === 'promise_impossible') {
+      // Before the route has a usual drive, the minutes would read 0 and no time can be named.
+      if (!driveKnown || !offered(issue.earliest)) return t('errors.promise_impossible');
       return t('errors.promise_impossible.drive', {
         minutes: issue.minutes,
         earliest: formatTime(issue.earliest),
       });
     }
+    if (issue.rule === 'max_promise_span' && leaveAt !== null) {
+      const latest = new Date(
+        beirutInstant(day, leaveAt).getTime() + rules.maxPromiseSpanHours * 3_600_000,
+      );
+      // Past the window's end, the window is what refuses the time: its sentence follows.
+      if (!offered(latest)) continue;
+      return t('publish.time.latestArrival.tooLate', {
+        hours: rules.maxPromiseSpanHours,
+        latest: formatTime(latest),
+      });
+    }
+    return t('publish.time.outsideWindow', { start, end });
   }
   return undefined;
 }
@@ -176,13 +194,14 @@ export function PublishRouteScreen({
 
   const issues = routeStepIssues(form, now, rules, usualDurationS);
   const toCampus = form.direction === 'to_campus';
-  // A field shows a fault only when it has copy; the drive line hides only beside a visible one.
+  // Every fault says why under its field; the drive line hides beside one.
   const departureError = fieldError(
     issues,
     'departure',
     t,
     usualDurationS !== undefined,
     form.day,
+    form.leaveAt,
     rules,
   );
   const arrivalError = fieldError(
@@ -191,6 +210,7 @@ export function PublishRouteScreen({
     t,
     usualDurationS !== undefined,
     form.day,
+    form.leaveAt,
     rules,
   );
   const days = publishDays(now, PUBLISH_HORIZON_DAYS).map((day, index) => ({
