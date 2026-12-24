@@ -4,9 +4,13 @@
 // refusal reads in the console's words. Queried by role and name (09 §4.10); the server is faked at the client.
 import { focusManager } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asStaff, fakeClient, ok, renderPage, type Answer, type Call } from '../reports/testing';
 import { CampusDetailPage } from './CampusDetailPage';
+
+// The preview has its own tests; here only what the form hands it.
+const preview = vi.hoisted(() => vi.fn<(props: Record<string, unknown>) => null>(() => null));
+vi.mock('./CampusMapPreview', () => ({ CampusMapPreview: preview }));
 
 const AT = '2026-12-17T08:00:00+00:00';
 const ID = '00000000-0000-4000-8000-0000000000c1';
@@ -115,6 +119,17 @@ async function confirm(button: string, word?: string) {
 }
 
 describe('CampusDetailPage', () => {
+  it('hands the preview the point and outline as typed (S0-138)', async () => {
+    setup();
+    await type('Latitude', '33.9');
+    expect(preview.mock.lastCall?.[0]).toEqual({
+      point: [35.56, 33.9],
+      outline: record.geofence,
+    });
+    await type('Longitude', 'east');
+    expect(preview.mock.lastCall?.[0]).toMatchObject({ point: null });
+  });
+
   it('shows the campus in the form, with the code fixed and a link to OpenStreetMap', async () => {
     setup();
     expect(await screen.findByRole('heading', { level: 1, name: 'CST Mar Roukoz' })).toBeTruthy();

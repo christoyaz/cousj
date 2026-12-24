@@ -28,11 +28,16 @@ afterEach(() => jest.useRealTimers());
 describe('useSupportAddress', () => {
   it('gives the address of a read that answers, and reads once', async () => {
     const { result } = await renderHook(() => useSupportAddress());
-    expect(result.current).toEqual({ status: 'loading' });
+    expect(result.current).toEqual({ status: 'loading', retry: result.current.retry });
     await act(() => {
       calls[0]?.answer({ supportEmail: 'help@cousj.test' });
     });
-    expect(result.current).toEqual({ status: 'ready', address: 'help@cousj.test' });
+    expect(result.current).toEqual({
+      status: 'ready',
+      address: 'help@cousj.test',
+      failed: false,
+      retry: result.current.retry,
+    });
     await act(() => {
       jest.advanceTimersByTime(RETRY_AFTER_MS * 5);
     });
@@ -44,7 +49,12 @@ describe('useSupportAddress', () => {
     await act(() => {
       calls[0]?.fail(new Error('offline'));
     });
-    expect(result.current).toEqual({ status: 'ready', address: null });
+    expect(result.current).toEqual({
+      status: 'ready',
+      address: null,
+      failed: true,
+      retry: result.current.retry,
+    });
     await act(() => {
       jest.advanceTimersByTime(RETRY_AFTER_MS);
     });
@@ -52,7 +62,12 @@ describe('useSupportAddress', () => {
     await act(() => {
       calls[1]?.answer({ supportEmail: 'help@cousj.test' });
     });
-    expect(result.current).toEqual({ status: 'ready', address: 'help@cousj.test' });
+    expect(result.current).toEqual({
+      status: 'ready',
+      address: 'help@cousj.test',
+      failed: false,
+      retry: result.current.retry,
+    });
   });
 
   it('tries again after the 10 s limit too, and gives up after the tries', async () => {
@@ -66,7 +81,12 @@ describe('useSupportAddress', () => {
       });
     }
     expect(calls).toHaveLength(RETRIES + 1);
-    expect(result.current).toEqual({ status: 'ready', address: null });
+    expect(result.current).toEqual({
+      status: 'ready',
+      address: null,
+      failed: true,
+      retry: result.current.retry,
+    });
   });
 
   it('does not read again when the config simply has no address', async () => {
@@ -78,6 +98,62 @@ describe('useSupportAddress', () => {
       jest.advanceTimersByTime(RETRY_AFTER_MS * 5);
     });
     expect(calls).toHaveLength(1);
-    expect(result.current).toEqual({ status: 'ready', address: null });
+    expect(result.current).toEqual({
+      status: 'ready',
+      address: null,
+      failed: false,
+      retry: result.current.retry,
+    });
+  });
+
+  it('Try again reads once more after the page gave up, and shows what that read finds', async () => {
+    const { result } = await renderHook(() => useSupportAddress());
+    for (let n = 0; n <= RETRIES; n += 1) {
+      await act(() => {
+        jest.advanceTimersByTime(SUPPORT_TIMEOUT_MS);
+      });
+      await act(() => {
+        jest.advanceTimersByTime(RETRY_AFTER_MS);
+      });
+    }
+    expect(calls).toHaveLength(RETRIES + 1);
+    await act(() => {
+      result.current.retry();
+    });
+    expect(result.current).toEqual({ status: 'loading', retry: result.current.retry });
+    expect(calls).toHaveLength(RETRIES + 2);
+    await act(() => {
+      calls[RETRIES + 1]?.answer({ supportEmail: 'help@cousj.test' });
+    });
+    expect(result.current).toEqual({
+      status: 'ready',
+      address: 'help@cousj.test',
+      failed: false,
+      retry: result.current.retry,
+    });
+    await act(() => {
+      jest.advanceTimersByTime(RETRY_AFTER_MS * 5);
+    });
+    expect(calls).toHaveLength(RETRIES + 2);
+  });
+
+  it('Try again during the wait for the next try drops that wait: one read, not two', async () => {
+    const { result } = await renderHook(() => useSupportAddress());
+    await act(() => {
+      calls[0]?.fail(new Error('offline'));
+    });
+    await act(() => {
+      jest.advanceTimersByTime(RETRY_AFTER_MS - 1_000);
+    });
+    expect(calls).toHaveLength(1);
+    await act(() => {
+      result.current.retry();
+    });
+    expect(calls).toHaveLength(2);
+    await act(() => {
+      jest.advanceTimersByTime(RETRY_AFTER_MS);
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.signal.aborted).toBe(false);
   });
 });

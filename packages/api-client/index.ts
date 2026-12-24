@@ -181,9 +181,11 @@ export type {
 } from '@cousj/schemas';
 export {
   getMyRecentCampuses,
+  getSearchTimeWindow,
   SEARCH_FUNCTION_TIMEOUT_MS,
   searchTrips,
   type RecentCampusesClient,
+  type SearchTimeWindowClient,
   type SearchTripsClient,
   type SearchTripsQuery,
   type SearchTripsResult,
@@ -201,6 +203,7 @@ export type {
   TripStatus,
   TripStop,
 } from '@cousj/schemas';
+export { getContestWindow } from './src/contest-window.ts';
 export {
   getTrip,
   listCampuses,
@@ -442,13 +445,28 @@ export {
   getCancelTerms,
   getLastTripChange,
   listMyTrips,
+  removePassenger,
   updateTrip,
   type CancelTripInput,
+  type RemovePassengerInput,
   type MyTripsClient,
   type MyTripsRole,
   type TripPatch,
   type UpdateTripInput,
 } from './src/my-trips.ts';
+// B37 part 4: the weekly seat (read and end; the weekly cancel is the app thread's).
+export type {
+  SeriesBooking,
+  SeriesBookingEnded,
+  SeriesBookingMember,
+  SeriesBookingStatus,
+  SeriesBookingWeek,
+} from '@cousj/schemas';
+export {
+  endSeriesBooking,
+  getSeriesBooking,
+  type SeriesBookingsClient,
+} from './src/series-bookings.ts';
 // B30: Home's read.
 export type { DrivingOccurrence, Home, HomeOccurrence, RidingOccurrence } from '@cousj/schemas';
 export { getHome, type HomeClient } from './src/home.ts';
@@ -573,9 +591,10 @@ export type {
   SanctionLifted,
   SanctionMember,
   SanctionPreview,
+  SanctionReasonCode,
   SanctionSearch,
 } from '@cousj/schemas';
-export { SANCTION_ACTIONS } from '@cousj/schemas';
+export { SANCTION_ACTIONS, SANCTION_REASON_CODES } from '@cousj/schemas';
 export {
   adminApplySanction,
   adminGetMember,
