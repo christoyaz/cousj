@@ -1540,6 +1540,8 @@ tap "Use my location" (M17)
  └─ device location services off ─► "Turn on location services" (Android: enableNetworkProviderAsync prompt; iOS: text + Open settings)
 ```
 
+*As built, Wed 23 Dec 2026 (B43):* a withdrawn `location_pin` consent comes before the tree above: nothing of the position is asked, read or drawn (picker dot included) until the member agrees again. Each press reads the consent again; if withdrawn, the sheet `pin.consent.again.*` asks, and only a recorded grant (10 s limit) goes on to the permission and the position.
+
 Never asked at launch, in onboarding, on Home (Home's map is framed from the member's recent pins or the campuses, never from the device position), or on the passenger's trip day. The OS strings (`app.config.ts`): iOS `NSLocationWhenInUseUsageDescription` = "CoUSJ uses your location only when you ask it to place a pickup or departure point, and, when you drive, to share your position with your booked passengers during the trip." (amended Thu 8 Oct 2026, S0-58: was "or when you choose to share your position during a trip.") Android: `ACCESS_COARSE_LOCATION` + `ACCESS_FINE_LOCATION` only.
 
 *Amended Wed 9 Dec 2026 (B14b, Q8b; the student's yes relayed by the Orchestrator chat, 08 §16.2):* MapLibre's `UserLocation` dot also asks, so the map asks at most once, the first time a map with a pin to place opens (`CousjMap askLocation`, the pin picker only), after the explainer and a tap on **Continue** (BR-07.1); **Not now** or a refusal leaves the map working and the pin placed by hand. Home and the trip day never set `askLocation`, so the launch, onboarding, Home and trip-day rule above stands. On iOS the dot shows only after a yes given on that open (an "Allow Once" grant is not reused).
@@ -1845,6 +1847,8 @@ Measured on **release builds** on the borrowed Android 11+ phone (the reference 
 | Images | avatars 512 px stored, 96 px thumbnails on lists; `expo-image` caching | review |
 | Lists | `FlatList` with `keyExtractor`, `getItemLayout` where rows are fixed; ≤ 50 rows per page | review |
 | Maps | one mounted `Map` at a time; unmounted on blur; no follow mode; camera re-fit only when markers leave the padded viewport (research 09 §4) | review |
+
+*As built Wed 23 Dec 2026 (B49):* the two bundle sizes are checked after each build: more than 10 % over the baseline fails (a new baseline is the recorded exception), and over the 6 MB budget only warns, as the app already is; the first baseline is 7,699,033 B, over the 6 MB budget ([baseline](../perf/baseline.md)). The other rows wait for a device.
 
 ---
 
