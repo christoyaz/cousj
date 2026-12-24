@@ -33,7 +33,9 @@ export async function checkLiveReadiness(): Promise<LiveReadiness> {
 export async function locationPromptDue(): Promise<boolean> {
   try {
     const permission = await Location.getForegroundPermissionsAsync();
-    return !permission.granted && permission.canAskAgain;
+    // An approximate grant on Android is asked again for the precise one (checkLiveReadiness): the notice comes first.
+    if (permission.granted) return permission.android?.accuracy === 'coarse';
+    return permission.canAskAgain;
   } catch {
     return false;
   }
