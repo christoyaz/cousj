@@ -8,7 +8,8 @@ failed re-read of the Requests tab itself is in `b33-lists-live`, which this sit
 ### Fixed
 
 - B102: a failed re-read keeps the shown trips and chats under "Couldn't refresh."; My trips says when nothing is
-  coming; a refused Withdraw says why; a request shows a skeleton while it loads.
+  coming and reads again by itself after a reconnect; a refused Withdraw says why; a request shows a skeleton
+  while it loads.
 
 ## AI-USAGE
 
