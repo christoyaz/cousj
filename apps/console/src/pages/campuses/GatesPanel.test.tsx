@@ -334,3 +334,99 @@ describe('GatesPanel', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 });
+
+const lost: Answer = {
+  data: null,
+  error: { code: '', message: 'TypeError: Failed to fetch', details: null, hint: null },
+  status: 0,
+};
+
+/** A server whose write stores the gate but never answers; `down` then fails that many reads. */
+function flaky({ down = 0, store = true } = {}) {
+  const stored: unknown[] = [gate];
+  let failing = 0;
+  const { client, calls } = fakeClient(
+    asStaff(['admin'], (call) => {
+      if (call.name === 'admin_list_places') return failing-- > 0 ? lost : ok([...stored]);
+      const made = { ...gate, id: `${GATE.slice(0, -1)}2`, name: 'Car park P2' };
+      if (store) stored.push(made);
+      failing = down;
+      return lost;
+    }),
+  );
+  renderPage(client, [{ path: '/', element: <GatesPanel campusId={CAMPUS} /> }], '/');
+  const sent = (name: string) => calls.filter((call) => call.name === name);
+  return { sent };
+}
+
+const saved = () => screen.findByText('The gate was saved.');
+
+describe('GatesPanel, a save whose answer is lost', () => {
+  it('finds the new gate that was stored, and says saved', async () => {
+    const { sent } = flaky();
+    await fillNewGate();
+    await press('Save gate');
+    await confirm('Save gate');
+    expect(await saved()).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Gate name' })).toBeNull();
+    expect(sent('admin_upsert_place')).toHaveLength(1);
+  });
+
+  it('looks for the gate before sending it again, when the list could not be read', async () => {
+    const { sent } = flaky({ down: 1 });
+    await fillNewGate();
+    await press('Save gate');
+    await confirm('Save gate');
+    await waitFor(() => expect(sent('admin_list_places').length).toBeGreaterThanOrEqual(2));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Save gate' }).hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    await confirm('Save gate');
+    expect(await saved()).toBeTruthy();
+    expect(sent('admin_upsert_place')).toHaveLength(1);
+  });
+
+  it('sends it again when it was not stored', async () => {
+    const { sent } = flaky({ store: false });
+    await fillNewGate();
+    await press('Save gate');
+    await confirm('Save gate');
+    await waitFor(() => expect(sent('admin_list_places').length).toBeGreaterThanOrEqual(2));
+    await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('dialog'))
+          .getByRole('button', { name: 'Save gate' })
+          .hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    await confirm('Save gate');
+    await waitFor(() => expect(sent('admin_upsert_place')).toHaveLength(2));
+  });
+
+  it.each([
+    [true, 'Close Main gate', 'Close gate', 'This gate is already closed.'],
+    [false, 'Open Main gate', 'Open gate', 'This gate is already open.'],
+  ])(
+    'closes the dialog when someone else got there first (active %s)',
+    async (active, button, action, said) => {
+      let state = active;
+      const { client } = fakeClient(
+        asStaff(['admin'], (call) => {
+          if (call.name === 'admin_list_places') return ok([{ ...gate, active: state }]);
+          state = !active;
+          return refusal('invalid_input');
+        }),
+      );
+      renderPage(client, [{ path: '/', element: <GatesPanel campusId={CAMPUS} /> }], '/');
+      await press(button);
+      await confirm(action);
+      expect(await screen.findByText(said)).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    },
+  );
+});
