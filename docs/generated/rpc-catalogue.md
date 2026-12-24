@@ -103,7 +103,7 @@ Functions: 83.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 36.
+Functions: 37.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -138,6 +138,7 @@ Functions: 36.
 | `admin_session_start` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | `console.session_start` |
 | `admin_set_place_active` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_place: `not_found`; no_change: `invalid_input` | `place.deactivate` |
 | `admin_settings_history` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | unknown_key: `not_found` | — |
+| `admin_stats` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_update_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_key: `not_found`; read_only_key: `setting_not_editable`; stale_expected_version: `version_conflict`; value_outside_the_schema_or_a_console_rule_or_unchanged_or_a_failed_pair: `invalid_input` | `settings.update` |
 | `admin_upsert_campus` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; stale_updated_at: `version_conflict`; code_text_point_outline_alias_rule_or_no_change: `invalid_input`; unknown_campus: `not_found`; closing_the_last_active_campus: `last_active_campus`; closing_a_campus_with_a_trip_a_series_or_a_pin: `campus_in_use` | `campus.create` |
 | `admin_upsert_faculty` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required` | — |

@@ -1,0 +1,33 @@
+# b95-admin-stats
+
+B95, part 1 (X7): `admin_stats`, the console's operational numbers for a period. Aggregates only, for a moderator or
+an admin with MFA. No page yet.
+
+## CHANGELOG
+
+### Added
+
+- B95: the numbers behind the console's Stats page (members, trips, seats, requests, reports, by campus).
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                    |
+| --------------- | ---- | ---------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B95  | Cloud thread (Claude Sonnet): the `admin_stats` RPC, test-first. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                           | Recorded in full |
+| --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B95 | Decided by Claude: trip and seat figures are those of trips departing in the period (Beirut dates, both ends); requests, reliability events, reports and sanctions those created in it; fill rate leaves out cancelled and lapsed. |                  |
+| Thu 24 Dec 2026 | B95 | Decided by Claude: under one campus every figure hides 1 to 4 as "<5" (not only the breakdowns), the member total and new members are null (no campus) and the role split is that of its active members.                           |                  |
+| Thu 24 Dec 2026 | B95 | Decided by Claude: a sanction carries no trip, so it counts for a campus through a report it names; admin stats has no `features.*` flag, as the design names none.                                                                |                  |
+
+## steps-status
+
+```yaml
+steps:
+  B95:
+    status: in-progress
+    notes: 'the admin_stats RPC; the console page is left'
+```
