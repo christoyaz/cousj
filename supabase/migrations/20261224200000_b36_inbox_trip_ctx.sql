@@ -132,6 +132,8 @@ revoke all on function private.emit(text, uuid, jsonb, text, timestamptz, text)
 -- A driver's name in another member's notice leaves with their profile (02 §3's account deletion cascades from
 -- auth.users to profiles; the deleted member's own notices go with the cascade). Before the delete, while the trips
 -- still name their driver. It also covers the name B34's reminders write.
+-- A deliberate backstop beside svc.delete_account's own scrub of the same key (20261223480000_b43_delete_account): that
+-- one covers the account deletion job, this one any other delete of a profile.
 create function private.scrub_driver_name() returns trigger
 language plpgsql volatile security definer set search_path = ''
 as $$
