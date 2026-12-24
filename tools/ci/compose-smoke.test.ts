@@ -6,7 +6,14 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { DOMAIN, ciSettings, patchEnv, rateFindings, refusal } from './compose-smoke.ts';
+import {
+  DOMAIN,
+  ciSettings,
+  moveDomain,
+  patchEnv,
+  rateFindings,
+  refusal,
+} from './compose-smoke.ts';
 
 const read = (path: string): string =>
   readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
@@ -76,11 +83,20 @@ describe('the script', () => {
     expect(patchEnv('A=1\nB=2\nAB=3\n', { A: 'x', C: "'y z'" })).toBe("A=x\nB=2\nAB=3\nC='y z'\n");
   });
 
+  // env-assemble.sh writes the staging domain into every public URL, and preflight refuses a mix.
+  it('moves every address of the environment file to the test domain, not only the domain setting', () => {
+    const text =
+      'PUBLIC_BASE_DOMAIN=a.example.org\nAPI_EXTERNAL_URL=https://api.a.example.org/auth/v1\n';
+    expect(moveDomain(text)).toBe(
+      `PUBLIC_BASE_DOMAIN=${DOMAIN}\nAPI_EXTERNAL_URL=https://api.${DOMAIN}/auth/v1\n`,
+    );
+    expect(() => moveDomain('A=1\n')).toThrow('PUBLIC_BASE_DOMAIN');
+  });
+
   it('installs a fictitious host: a .test domain, its own certificate, a trusted Docker proxy', () => {
     const settings = ciSettings('/tmp/x');
     expect(DOMAIN).toBe('cousj.ci.test');
     expect(settings).toMatchObject({
-      PUBLIC_BASE_DOMAIN: DOMAIN,
       COUSJ_DATA_DIR: '/tmp/x/data',
       EDGE_TLS_MODE: 'files',
       TRUSTED_PROXY_CIDRS: '172.16.0.0/12',

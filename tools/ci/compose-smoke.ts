@@ -31,13 +31,19 @@ export function patchEnv(text: string, settings: Record<string, string>): string
   return out;
 }
 
+/** The environment file with every address under its domain moved to the test domain. */
+export function moveDomain(text: string): string {
+  const from = /^PUBLIC_BASE_DOMAIN=(.+)$/m.exec(text)?.[1];
+  if (from === undefined) throw new Error('the environment file has no PUBLIC_BASE_DOMAIN');
+  return text.replaceAll(from, DOMAIN);
+}
+
 /**
  * What this run changes in the file env-assemble.sh made. APP_ENV stays `staging`: preflight accepts only staging
  * and production. The trusted proxy is Docker's own range: the edge sees this machine's requests come from there,
  * so a test client can name its own address, as USJ's proxy would (01 §7.2).
  */
 export const ciSettings = (root: string): Record<string, string> => ({
-  PUBLIC_BASE_DOMAIN: DOMAIN,
   COUSJ_DATA_DIR: join(root, 'data'),
   EDGE_TLS_MODE: 'files',
   ACME_EMAIL: 'ci@cousj.test',
@@ -148,7 +154,7 @@ async function main(): Promise<void> {
   const root = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'cousj-'));
   run('bash', [join(REPO, 'infra/scripts/env-assemble.sh')], { COUSJ_ROOT: root });
   const envFile = join(root, '.env');
-  writeFileSync(envFile, patchEnv(readFileSync(envFile, 'utf8'), ciSettings(root)));
+  writeFileSync(envFile, patchEnv(moveDomain(readFileSync(envFile, 'utf8')), ciSettings(root)));
   const value = (name: string): string =>
     new RegExp(`^${name}=(.*)$`, 'm').exec(readFileSync(envFile, 'utf8'))?.[1] ?? '';
   const ca = certificates(root);
