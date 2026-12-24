@@ -336,16 +336,16 @@ rows:
   # ---- PT-INJ: injection (08 §14.4) ------------------------------------------------------------------------------
   - id: PT-INJ-01
     area: Injection
-    status: proven
+    status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed.'
+    note: 'Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed in any public table (a content hash). The run reaches 24 of the 84 text parameters (the call succeeds or its refusal names the parameter, and it must reach 20 or more); the other 60 are refused by an earlier check on a stand-in value (staff-only admin_* functions, calls that need a trip, a conversation or a request of the caller, enumerated text values). The rule that no SQL is built from a string is held by the sql-conventions check and the RPC tests.'
   - id: PT-INJ-02
     area: Injection
-    status: proven
+    status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'The same run covers RPC arguments of jsonb type (a payload inside an object).'
+    note: 'The same run covers RPC arguments of jsonb type (a payload inside an object), with the same reach as PT-INJ-01: a jsonb parameter that an earlier check refuses is not exercised.'
   - id: PT-INJ-03
     area: Injection
     status: proven
@@ -448,4 +448,4 @@ rows:
     status: partial
     proof:
       - tools/pentest/err/pt-err.int.test.ts
-    note: 'Malformed payloads give 4xx with no SQL, stack or internal name. The request id is not built in any layer (PostgREST, Edge Functions and Caddy send none), so "with a request id" is a gap.'
+    note: "Malformed payloads give 4xx with no SQL or stack. PostgREST's own hints can name a function or column; that is not asserted away (a gap). The request id is not built in any layer (PostgREST, Edge Functions and Caddy send none), so 'with a request id' is a gap."
