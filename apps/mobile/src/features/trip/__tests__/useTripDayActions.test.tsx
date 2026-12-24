@@ -804,6 +804,24 @@ describe('arrival taps without network (05 §9.1)', () => {
     expect(result.current.notice).toBeNull();
   });
 
+  it('a kept tap refused later shows over an older notice (the driver was told it would go)', async () => {
+    mockRespond = () => offline;
+    const { result } = await setup();
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() => expect(result.current.notice).toEqual(willSend));
+    await act(() => {
+      result.current.here(BOOKING);
+    });
+    await waitFor(() =>
+      expect(result.current.notice).toEqual({ kind: 'error', key: 'errors.network', params: {} }),
+    );
+    mockRespond = () => raised('confirm_early_required');
+    await backOnline();
+    await waitFor(() => expect(result.current.notice).toEqual({ kind: 'early' }));
+  });
+
   it("keeps nothing else: a lost « I'm here » only says so", async () => {
     mockRespond = () => offline;
     const { result } = await setup();
