@@ -194,6 +194,20 @@ ${rows(
 ) as v (id, passenger, campus, direction, pin, label, day, at, needed, status, booking, expires, created)
 join public.campuses as c on c.code = v.campus;
 `);
+  // The two demo scenes' home points (02 S0-124b): the start and the pickup open pre-filled (demo script §8.2 (5)).
+  const [lon, lat] = pointNamed('Kaslik exit');
+  out.push(`-- The home points (B26).
+insert into private.home_points (user_id, location)
+select v.id::uuid, v.location::extensions.geography
+from (values
+${rows(
+  ['karim.haddad', 'maya.khoury'].map((name) => [
+    sub(name),
+    lit(`SRID=4326;POINT(${String(lon)} ${String(lat)})`),
+  ]),
+)}
+) as v (id, location);
+`);
   // As create_invite leaves one (03 §4.5), without its route quote: no point, the pin's area as the label (S0-96).
   out.push(`-- The invites (B23 part 2).
 insert into public.ride_requests (id, kind, trip_id, passenger_id, driver_id, scope, passenger_request_id, pickup_label,

@@ -5,6 +5,26 @@ import { BackHandler, Pressable, Text, Keyboard } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { ModalSheet } from './ModalSheet';
 
+// The repository's stand-in, which also keeps the onDismiss it was last given: the real modal calls it after its
+// closing animation, which can be after the sheet was unmounted.
+let mockLateClose: (() => void) | undefined;
+interface MockModal {
+  props: { onDismiss?: () => void };
+  render(): unknown;
+}
+jest.mock('@gorhom/bottom-sheet', () => {
+  const standIn = jest.requireActual<{ BottomSheetModal: new (props: object) => MockModal }>(
+    '../../__mocks__/@gorhom/bottom-sheet',
+  );
+  class BottomSheetModal extends standIn.BottomSheetModal {
+    override render() {
+      mockLateClose = this.props.onDismiss;
+      return super.render();
+    }
+  }
+  return { __esModule: true, ...standIn, BottomSheetModal };
+});
+
 const OPEN = 'Open';
 const BUSY = 'Busy';
 const INSIDE = 'Inside';
@@ -40,6 +60,17 @@ describe('ModalSheet', () => {
     expect(screen.queryByText('Inside')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Open' }));
     expect(screen.getByText('Inside')).toBeOnTheScreen();
+  });
+
+  it('reports nothing when the library says it closed after the sheet was unmounted', async () => {
+    const onDismiss = jest.fn();
+    const view = await renderWithI18n(<Page onDismiss={onDismiss} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open' }));
+    const late = mockLateClose;
+    expect(late).toBeDefined();
+    await view.unmount();
+    await act(() => late?.());
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it('closes on back, but not while busy', async () => {

@@ -44,7 +44,7 @@ The Audit log page (`/audit`, C11, `apps/console/src/pages/audit/AuditPage.tsx`)
 
 Not built yet (B20): the audit export, and a retention job for the trail. `private.verify_audit_chain()` exists but no job calls it. (no test)
 
-The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP off (`supabase/config.toml`). These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
+The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP on (`supabase/config.toml`). These pages are exercised by component tests and by Playwright against a fake staff API (`apps/console/e2e/`). One more spec, run by hand, signs in for real and checks the Overview only (`apps/console/e2e-stack/`).
 
 TODO(docs): the C11 page flows in full, B20.
 
