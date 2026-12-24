@@ -231,8 +231,13 @@ language sql as $$
     'a3700000-0000-4000-8000-0000000000a1') ->> 'passengers'
 $$;
 select is(pg_temp.carried(), '1', 'a finished drive counts the passenger who was dropped off');
-select is(pg_temp.carried($x$update public.bookings set status = 'no_show', completed_at = null
-    where id = 'a3700000-0000-4000-8000-0000000000b1'$x$), '0', 'not one who did not come');
+select is(pg_temp.carried($x$insert into public.bookings (id, trip_id, passenger_id, driver_id, status, pickup_label,
+      window_start_at, window_end_at, confirmed_at, edit_seq_seen)
+    select 'a3700000-0000-4000-8000-0000000000b9', t.id, p.user_id, t.driver_id, 'no_show', 'Zouk Mosbeh roundabout',
+      t.departure_at, t.window_end_at, t.departure_at - interval '1 day', t.edit_seq
+    from public.trips as t, tests.personas as p
+    where t.id = 'a3700000-0000-4000-8000-0000000000a1' and p.code = 'U-PAST'$x$), '1',
+  'not one who did not come');
 select is(pg_temp.carried($x$update public.bookings set status = 'disputed', status_before_dispute = 'completed'
     where id = 'a3700000-0000-4000-8000-0000000000b1'$x$), '1', 'a disputed completed seat still counts');
 
