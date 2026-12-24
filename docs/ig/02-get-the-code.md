@@ -16,7 +16,7 @@ On Windows clone it to `C:\dev\cousj` (chapter 01, section 1.2), then open a she
 
 ## 2.2 Install
 
-1. **Corepack and pnpm.** `corepack enable pnpm`. The repository pins pnpm 11.28.5 in `package.json` (`packageManager`), so Corepack gives that version.
+1. **Corepack and pnpm.** `corepack enable pnpm`. The repository pins pnpm 11.28.5 in `package.json` (`packageManager`), so Corepack gives that version. In a terminal, Corepack may ask before it downloads pnpm the first time: answer yes. If pnpm later says a newer version is available, do not update: the repository pins its own.
 2. **`pnpm install`.** It installs every workspace package (`apps/mobile`, `apps/console`, `packages/*`, `tools`) and, through the `prepare` script, runs `git config core.hooksPath .githooks`, so the Git hooks of the repository are on. The same install gives you the Supabase CLI (`pnpm exec supabase`).
 3. **`pnpm setup:tools`.** It reads `tools/ci/versions.json`, installs each pinned binary for your platform into one shared folder per user (so a second checkout downloads nothing), refuses a download whose SHA-256 is not the pin, and prints one line per tool: `present`, `installed`, `skipped` (no build for this platform) or `FAILED` with the reason. A tool with no pinned build for your platform is `skipped` (gitleaks, actionlint and zizmor on Windows, every tool on macOS); chapter 01 says what that means for you.
 4. **Put `gitleaks` on your `PATH`** (chapter 01, sections 1.2 and 1.4). On Linux: `export PATH="$HOME/.cache/cousj-tools/gitleaks/8.30.1:$PATH"`.
@@ -30,7 +30,7 @@ On Windows clone it to `C:\dev\cousj` (chapter 01, section 1.2), then open a she
 
 ## 2.3 First check
 
-`pnpm verify:fast` is the quick check: lint, type check, unit tests, the docs checks, the environment-name checks, the compose and profile guards, the design-token and translation checks and the migrations-order check. It needs no Docker and, per `CLAUDE.md`, allow up to 10 minutes (about 4 minutes on the 4-core cloud machine of the run of Wed 23 Dec 2026). It **does need `gitleaks` on your `PATH`** (step 4): without it two test files fail, `checks/gitleaks-rules.test.ts` and `seed/seed.test.ts`, with `ENOENT: no such file or directory, open '…/report.json'`, which does not name gitleaks. `pnpm verify` is the whole CI suite and needs Docker; run it once on a free machine, not every time. A red `verify:fast` right after a clean clone is a finding for B107 (chapter 09 collects the fixes).
+`pnpm verify:fast` is the quick check: lint, type check, unit tests, the docs checks, the environment-name checks, the compose and profile guards, the design-token and translation checks and the migrations-order check. It needs no Docker and, per `CLAUDE.md`, allow up to 10 minutes (4 to 6 minutes on the 4-core cloud machine of the runs of Wed 23 Dec 2026, one of them in [the dry-run log](dry-run-2026-12-23.md)). It **does need `gitleaks` on your `PATH`** (step 4): without it two test files fail, `checks/gitleaks-rules.test.ts` and `seed/seed.test.ts`, with `ENOENT: no such file or directory, open '…/report.json'`, which does not name gitleaks. `pnpm verify` is the whole CI suite and needs Docker; run it once on a free machine, not every time. A red `verify:fast` right after a clean clone is a finding for B107 (chapter 09 collects the fixes).
 
 ## 2.4 What you have now
 

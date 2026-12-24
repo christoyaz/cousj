@@ -668,6 +668,9 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     // Lina, the seeded moderator, with a second factor and a sign-in made now (private.require_staff).
     const out = seeded(`insert into private.session_sso (session_id, user_id, sso_at)
 select '${session}', user_id, now() from public.user_roles where role = 'moderator';
+insert into auth.sessions (id, user_id) select '${session}', user_id from public.user_roles where role = 'moderator';
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select gen_random_uuid(), user_id, 'overview check', 'totp', 'verified', now(), now() from public.user_roles where role = 'moderator';
 select set_config('request.jwt.claims', json_build_object('sub', user_id, 'role', 'authenticated', 'aal', 'aal2',
   'session_id', '${session}')::text, true) from public.user_roles where role = 'moderator';
 set local role authenticated;

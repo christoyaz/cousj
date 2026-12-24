@@ -165,6 +165,28 @@ describe('the full conversation on the report page', () => {
     expect(items[3]?.textContent).toContain('Removed');
   });
 
+  it('shows a quick message as its words, and typed text that looks like a code as typed', async () => {
+    const quick = {
+      ...message(1, 'reporter', 'on_my_way'),
+      kind: 'quick_reply',
+      quick_reply_code: 'on_my_way',
+    };
+    setup({
+      conversation: () =>
+        ok({ messages: [quick, message(2, 'target', 'at_pickup')], truncated: false }),
+    });
+    const items = within(await openConversation()).getAllByRole('listitem');
+    expect(items[0]?.textContent).toContain('On my way');
+    expect(items[0]?.textContent).not.toContain('on_my_way');
+    expect(items[1]?.textContent).toContain('at_pickup');
+    fireEvent.click(
+      within(items[0] as HTMLElement).getByRole('button', { name: 'Remove message' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('On my way')).toBeTruthy();
+    expect(within(dialog).queryByText('on_my_way')).toBeNull();
+  });
+
   it('is not offered when the report has no conversation', async () => {
     setup({ hasConversation: false });
     await screen.findByRole('heading', { level: 1 });
@@ -318,6 +340,24 @@ describe('the full conversation on the report page', () => {
     await confirmWithReason(/remove message/i);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(itemAt(list, 2).textContent).toContain('Removed');
+  });
+
+  it('reads the report again after a forbidden removal, and marks nothing removed', async () => {
+    let status = 'in_review';
+    const calls = setup({
+      status: () => status,
+      remove: () => {
+        status = 'escalated'; // a colleague escalated it meanwhile
+        return refused('forbidden', 403);
+      },
+    });
+    const list = await openConversation();
+    const reads = named(calls, 'admin_get_report').length;
+    fireEvent.click(within(itemAt(list, 2)).getByRole('button', { name: 'Remove message' }));
+    await confirmWithReason(/remove message/i);
+    await waitFor(() => expect(named(calls, 'admin_get_report')).toHaveLength(reads + 1));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); // the new state has rendered
+    expect(itemAt(list, 2).textContent).not.toContain('Removed');
   });
 
   it('starts a new removal without the last refusal', async () => {

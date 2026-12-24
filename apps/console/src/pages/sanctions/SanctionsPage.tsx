@@ -5,6 +5,7 @@
 // `require_staff` decide who may open it, and the server checks every rule again (R-3, R-15). Everything shown is a
 // name, a count or an account state: no e-mail, role or coordinate is read.
 import { useSearchParams } from 'react-router';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MemberPanel } from './MemberPanel';
 import { MemberSearch } from './MemberSearch';
@@ -34,13 +35,24 @@ export function SanctionsPage() {
       } else next.set('user', id);
       return next;
     });
-  // A step that closed the reports must not name them again: the next step starts with none.
-  const clearReports = () =>
+  // The member on screen, or nothing once the page is left: an answer can land after the staff member moved on.
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    shown.current = userId;
+    return () => {
+      shown.current = null;
+    };
+  }, [userId]);
+  // A step that closed the reports must not name them again: the next step starts with none. Only while its member
+  // is still on screen: setParams from a page that was left would bring the console back to it.
+  const clearReports = (stepped: string) => {
+    if (shown.current !== stepped) return;
     setParams((previous) => {
       const next = new URLSearchParams(previous);
       next.delete('report');
       return next;
     });
+  };
 
   return (
     <div className="grid gap-4">
@@ -53,7 +65,7 @@ export function SanctionsPage() {
           userId={userId}
           reportIds={reportIds}
           onChange={() => choose(null)}
-          onApplied={clearReports}
+          onApplied={() => clearReports(userId)}
         />
       )}
     </div>
