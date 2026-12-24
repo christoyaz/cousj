@@ -122,6 +122,11 @@ export function parseToml(text: string, unreadable: string[] = []): Toml {
   for (const raw of text.split(/\r?\n/)) {
     const line = stripComment(raw).trim();
     if (pending === '' && line === '') continue;
+    // A multi-line string would be read line by line as settings: reported, never guessed.
+    if (line.includes('"""') || line.includes("'''")) {
+      unreadable.push(`[${section}] ${line}`);
+      continue;
+    }
     const header = pending === '' ? /^\[([^\]]+)\]$/.exec(line) : null;
     if (header) {
       // TOML allows spaces around a header's dots; a quoted or array-table header is reported instead.
@@ -137,8 +142,9 @@ export function parseToml(text: string, unreadable: string[] = []): Toml {
     }
     pending = pending === '' ? line : `${pending} ${line}`;
     // A multi-line array goes on until the line that closes it.
-    // Only a value that starts with `[` is an array: `=[` inside a string must not swallow the next header.
-    if (/^[^=]*=\s*\[/.test(pending) && !pending.endsWith(']')) continue;
+    // Only a bare key whose value starts with `[` opens an array: `=[` inside a quoted key or a string must
+    // not swallow the next header.
+    if (/^[A-Za-z0-9_-]+\s*=\s*\[/.test(pending) && !pending.endsWith(']')) continue;
     const at = pending.indexOf('=');
     const key = at > 0 ? pending.slice(0, at).trim() : '';
     // A quoted or dotted key, an inline table, a line with no `=`: reported, never guessed.
@@ -155,6 +161,7 @@ export function parseToml(text: string, unreadable: string[] = []): Toml {
     }
     pending = '';
   }
+  if (pending !== '') unreadable.push(`[${section}] ${pending}`);
   return out;
 }
 
@@ -185,13 +192,10 @@ export function localAuthFindings(text: string): string[] {
   const auth = toml['auth'] ?? {};
   const where = 'supabase/config.toml';
   const findings: string[] = [];
-  // A quoted name can be any section, auth's included: every header and every line before the first header
-  // that cannot be read is refused, as is an unread line inside an auth section.
+  // A quoted name can be any section and an unread line can hide the next header: every one is refused.
   for (const line of unreadable) {
     if (line.startsWith('section ')) findings.push(`${where}: ${line} cannot be read`);
-    else if (line.startsWith('[] ') || /^\[auth[.\]]/.test(line)) {
-      findings.push(`${where}: ${line.replace('] ', '] cannot be read: ')}`);
-    }
+    else findings.push(`${where}: ${line.replace('] ', '] cannot be read: ')}`);
   }
   const providers = Object.keys(toml)
     .filter((section) => section.startsWith('auth.external.'))

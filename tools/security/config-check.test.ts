@@ -587,3 +587,30 @@ describe('staging.plain.env: the auth values committed for staging', () => {
     },
   );
 });
+
+describe('config.toml: what the reader cannot follow is refused', () => {
+  const GITHUB = '[auth.external.github]\nenabled = true\n\n';
+  const added = (before: string): string[] =>
+    localAuthFindings(LOCAL_TOML.replace('[auth.email]', `${before}[auth.email]`));
+
+  it.each([
+    ['a quoted key holding =[', `[edge_runtime.secrets]\n"X=[" = "a"\n\n${GITHUB}`],
+    ['a quoted key holding =[ alone', `[studio]\n"X=[" = "a"\n\n`],
+    ['a multi-line basic string', '[studio]\nx = """\nenabled = false\n"""\n\n'],
+    ['a multi-line literal string', "[studio]\nx = '''\nenabled = false\n'''\n\n"],
+    ['a dotted key outside auth', '[studio]\nx.y = 1\n\n'],
+    ['an array that is never closed', '[studio]\nx = [\n\n'],
+  ])('refuses %s', (_, text) => {
+    expect(added(text)).not.toEqual([]);
+  });
+
+  it('still shows the provider after a quoted key holding =[', () => {
+    expect(added(`[studio]\n"X=[" = "a"\n\n${GITHUB}`)).toContain(
+      'supabase/config.toml: provider github is enabled (local and CI sign in with keycloak only)',
+    );
+  });
+
+  it('reads the committed file whole', () => {
+    expect(localAuthFindings(read('supabase/config.toml'))).toEqual([]);
+  });
+});
