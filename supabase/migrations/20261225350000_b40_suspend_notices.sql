@@ -116,7 +116,7 @@ declare
   v_n integer;
   v_locked uuid[];
   v_sb public.series_bookings;
-  v_other uuid;
+  v_ended uuid[] := '{}';
 begin
   perform 1 from public.trip_series as s where s.driver_id = p_uid and s.status in ('active', 'paused') order by s.id for no key update;
   v_locked := array(select x from (select private.sanction_trips(p_uid, 'infinity') as x
@@ -169,8 +169,7 @@ begin
     -- The reason says nothing about the account (03 §3.18): the passenger's own choice, or the series' end for the driver's.
     perform private.end_standing_seat(v_id, case when v_sb.passenger_id = p_uid then 'ended_by_passenger' else 'series_ended' end,
       p_now, false);
-    v_other := case when v_sb.passenger_id = p_uid then v_sb.driver_id else v_sb.passenger_id end;
-    perform private.tell_seat_ended(v_sb.id, v_other);
+    v_ended := v_ended || v_sb.id;
   end loop;
   for v_id in select s.booking_id from private.sanction_seats(p_uid, 'infinity') as s order by s.booking_id loop
     perform 1 from public.bookings as b where b.id = v_id for update;
@@ -185,6 +184,16 @@ begin
     from public.bookings as b join public.trips as t on t.id = b.trip_id where b.id = v_id;
     v_seats := v_seats + 1;
   end loop;
+  -- The standing seats' notices, after the bookings' so that the one push a recipient gets is the more urgent one (DL-17).
+  perform private.emit('series_booking.ended', y.other,
+    jsonb_build_object('series_booking_id', y.id, 'series_id', y.series_id, 'campus_id', y.campus_id,
+      'direction', y.direction), 'series_booking.ended:' || y.id::text,
+    p_push_key => 'deletion:' || pg_catalog.pg_current_xact_id()::text || ':' || p_uid::text || ':' || y.other::text)
+  from (select sb.id, sb.series_id, s.campus_id, s.direction,
+      case when sb.passenger_id = p_uid then sb.driver_id else sb.passenger_id end as other
+    from public.series_bookings as sb join public.trip_series as s on s.id = sb.series_id
+    where sb.id = any (v_ended) order by sb.id) as y
+  where y.other is not null;
   for v_id in
     select r.id from public.ride_requests as r where r.passenger_id = p_uid and r.status = 'pending' order by r.id for update of r
   loop

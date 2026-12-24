@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(7);
+select plan(8);
 set local search_path = "$user", public, extensions;
 create function pg_temp.uid(p_code text) returns uuid
 language sql stable as $$
@@ -93,7 +93,7 @@ create temp table r as select
   pg_temp.run(format('select private.suspend_effects(%L, ''infinity'', now())', pg_temp.uid('U-DRV')),
     array['booking.cancelled_by_system', 'request.cancelled']) as ban,
   pg_temp.run(format('select private.deletion_effects(%L, now())', pg_temp.uid('U-DRV')),
-    array['trip.cancelled', 'booking.cancelled_by_passenger'], 'U-DRV') as del;
+    array['trip.cancelled', 'booking.cancelled_by_passenger', 'series_booking.ended'], 'U-DRV') as del;
 select cmp_ok((sus ->> 'inbox')::int, '>=', 2, 'a suspension writes one inbox row per seat') from r;
 select is((sus ->> 'push')::int, 1, 'and one push for the passenger') from r;
 select cmp_ok((ban ->> 'inbox')::int, '>=', 2, 'a ban writes one inbox row per seat') from r;
@@ -104,5 +104,26 @@ select is((del ->> 'push')::int, 1, 'and one push for the passenger') from r;
 select is((pg_temp.run(format('select private.deletion_effects(%L, now()), private.deletion_effects(%L, now())',
     pg_temp.uid('U-DRV'), pg_temp.uid('U-INV')), array['trip.cancelled', 'booking.cancelled_by_passenger'])
     ->> 'push')::int, 2, 'two members leaving in one transaction give two pushes');
+-- A passenger with a weekly seat and booked trips: the driver hears once.
+insert into public.push_tokens (user_id, token, platform, app_version)
+values (pg_temp.uid('U-DRV'), 'ExponentPushToken[zzzbulkdriver]', 'android', '1.0.0');
+create function pg_temp.driver_pushes() returns int language plpgsql as $$
+declare v int; begin
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid('U-ACC'), 'role','authenticated')::text, true);
+    perform private.deletion_effects(pg_temp.uid('U-ACC'), now());
+    select count(*) into v from private.notification_outbox as o where o.recipient_id = pg_temp.uid('U-DRV')
+      and o.event_type in ('trip.cancelled', 'booking.cancelled_by_passenger', 'series_booking.ended');
+    -- A trip of the leaver's, a booked seat and a weekly seat must all be told, or one push proves nothing.
+    if (select count(distinct n.type) from public.notifications as n where n.user_id = pg_temp.uid('U-DRV')
+        and n.type in ('trip.cancelled', 'booking.cancelled_by_passenger', 'series_booking.ended')) <> 3 then
+      v := -1;
+    end if;
+    raise exception using errcode = 'P0099', detail = v::text;
+  exception when sqlstate 'P0099' then get stacked diagnostics v = pg_exception_detail; end;
+  perform set_config('request.jwt.claims', '', true);
+  return v;
+end $$;
+select is(pg_temp.driver_pushes(), 1, 'a passenger leaving gives the driver one push');
 select * from finish();
 rollback;
