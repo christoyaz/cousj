@@ -287,7 +287,10 @@ the member themself; a member for whom `private.in_ride_context(caller, member)`
 whom `search_trips` could return that trip of the member's (the same visibility check, in one private helper both
 use: search is not a ride context on the server, 08 §6.4, so it needs its own branch); or a moderator on an open
 report about the member (audited, B59). A blocked pair, a suspended caller, a suspended or banned owner, or anyone
-else gets `not_found`. The function is rate-limited per caller like `search_trips` (08 AZ-12). The answer is
+else gets `not_found`. The function is rate-limited per caller like `search_trips` (08 AZ-12).
+*As built, Thu 24 Dec 2026 (B58):* the database side is `public.get_photo_path`, called with the caller's own token,
+with the search limits on a counter of its own; the trip branch is `private.trip_open_to`, which `search_trips` will
+use when it gains `has_photo`; the moderator branch comes with B59. The answer is
 `{url (signed, 10 min), expires_at, cache_key}`. DTOs (`get_my_profile`, `get_person_card`, the trip's driver and
 co-riders) gain `has_photo boolean` only; `avatar_path` leaves 02's client grant list and 02's "avatar signed-URL
 handle" becomes `has_photo`.

@@ -2237,6 +2237,16 @@ rpcs:
       anon: '42501'
       svc: '42501'
     others: account_inactive
+  public.get_photo_path: # get-media-url's read (B58, review-log X1-9); off, as seeded; who else: 93-photo-read
+    call: 'public.get_photo_path(:U-DRV)'
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-SUS: not_found
+      U-NEW: not_found
+      U-BAN: not_found
+    others: invalid_input
   public.begin_photo_upload: # media-upload's first call, with the member's token; off, as seeded
     call: 'public.begin_photo_upload()'
     allow: []

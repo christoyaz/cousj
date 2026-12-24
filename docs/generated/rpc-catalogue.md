@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 90.
+Functions: 91.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -54,6 +54,7 @@ Functions: 90.
 | `get_navigation_stops` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_trip_that_has_arrived_completed_or_was_cancelled: `invalid_state`; a_stop_of_a_seat_that_boarded_cancelled_or_was_absent_or_a_stop_with_no_point: `ok` | — |
 | `get_passenger_request` | U-PIN | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_person_card` | U-DRV, U-REQ, U-ACC, U-CXL | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_member: `not_found` | — |
+| `get_photo_path` | none on the fixtures | `42501`: anon, svc; `not_found`: U-SUS, U-NEW, U-BAN | `invalid_input` | — | — |
 | `get_pickup_code` | U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | seat_not_confirmed_or_boarded: `invalid_state`; used_or_locked: `ok` | — |
 | `get_public_config` | anon, members | `42501`: svc | `42501` | — | — |
 | `get_ride_request` | U-DRV, U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_request: `not_found`; a_block_between_the_two: `not_found` | — |

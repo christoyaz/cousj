@@ -1,0 +1,108 @@
+// get-media-url (review-log X1-9; B58): the database decides with the caller's token; only then is one object signed,
+// for 10 minutes. Fictitious ids.
+import assert from 'node:assert/strict';
+import { mediaUrlHandler } from './media-url.ts';
+
+const MEMBER = '5b000000-0000-4000-8000-000000000001';
+const TRIP = 'a2800000-0000-4000-8000-000000000001';
+const PATH = `${MEMBER}/0a000000-0000-4000-8000-000000000001.jpg`;
+const TOKEN = 'aaa.bbb.ccc';
+
+async function run(
+  init: {
+    body?: unknown;
+    token?: string | null;
+    method?: string;
+    found?: Response;
+    signed?: Response;
+  } = {},
+) {
+  const calls: { path: string; headers: Headers; body: string }[] = [];
+  const lines: string[] = [];
+  const handler = mediaUrlHandler({
+    config: {
+      supabaseUrl: 'http://kong.test:8000',
+      publicKey: 'pub',
+      serverKey: 'sb_secret_test',
+      publicApiUrl: 'https://api.test',
+    },
+    now: () => new Date('2026-12-24T12:00:00Z'),
+    log: (line) => lines.push(line),
+    fetch: async (input, requestInit) => {
+      const request = new Request(input, requestInit);
+      const { pathname } = new URL(request.url);
+      calls.push({ path: pathname, headers: request.headers, body: await request.text() });
+      if (pathname === '/rest/v1/rpc/get_photo_path') return init.found ?? Response.json(PATH);
+      return init.signed ?? Response.json({ signedURL: `/object/sign/avatars/${PATH}?token=abc` });
+    },
+  });
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (init.token !== null) headers.authorization = `Bearer ${init.token ?? TOKEN}`;
+  const method = init.method ?? 'POST';
+  const body = init.body ?? { kind: 'avatar', member_id: MEMBER, trip_id: TRIP };
+  const response = await handler(
+    new Request('http://fn.test/get-media-url', {
+      method,
+      headers,
+      ...(method === 'GET' ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+    }),
+  );
+  const answer = (await response.json()) as { code?: string };
+  return { status: response.status, answer, calls, lines };
+}
+
+Deno.test('a link for 10 minutes, only after the database said yes to this caller', async () => {
+  const { status, answer, calls, lines } = await run();
+  assert.equal(status, 200);
+  assert.deepEqual(answer, {
+    url: `https://api.test/storage/v1/object/sign/avatars/${PATH}?token=abc`,
+    expires_at: '2026-12-24T12:10:00.000Z',
+    cache_key: PATH,
+  });
+  assert.equal(calls[0]?.headers.get('authorization'), `Bearer ${TOKEN}`);
+  assert.equal(calls[0]?.headers.get('apikey'), 'pub');
+  assert.deepEqual(JSON.parse(calls[0]?.body ?? ''), { p_member_id: MEMBER, p_trip_id: TRIP });
+  assert.equal(calls[1]?.path, `/storage/v1/object/sign/avatars/${PATH}`);
+  assert.deepEqual(JSON.parse(calls[1]?.body ?? ''), { expiresIn: 600 });
+  assert.deepEqual(lines, ['get-media-url: 200']);
+});
+
+Deno.test('the database says no: nothing is signed, and its code is passed on', async () => {
+  const found = Response.json({ message: 'not_found', details: '{}' }, { status: 404 });
+  const { status, answer, calls } = await run({ found });
+  assert.equal(status, 404);
+  assert.equal(answer.code, 'not_found');
+  assert.equal(calls.length, 1);
+});
+
+Deno.test('a bad request or no token: no call at all', async () => {
+  const bad: unknown[] = [
+    'not json',
+    '"text"',
+    { kind: 'export', member_id: MEMBER },
+    { kind: 'avatar', member_id: '../x' },
+    { kind: 'avatar', member_id: MEMBER, trip_id: 'x' },
+    { kind: 'avatar', member_id: MEMBER, pad: 'x'.repeat(2000) },
+  ];
+  for (const body of bad) {
+    const { status, calls } = await run({ body });
+    assert.equal(status, 400, JSON.stringify(body));
+    assert.equal(calls.length, 0);
+  }
+  assert.equal((await run({ token: null })).status, 401);
+  assert.equal((await run({ method: 'GET' })).status, 405);
+});
+
+Deno.test(
+  'a signing answer for another object, or none, is an error and no id is logged',
+  async () => {
+    for (const signed of [
+      Response.json({ signedURL: '/object/sign/avatars/other.jpg?token=abc' }),
+      new Response('{}', { status: 500 }),
+    ]) {
+      const { status, lines } = await run({ signed });
+      assert.equal(status, 502);
+      assert.ok(lines.every((line) => !line.includes(MEMBER)));
+    }
+  },
+);
