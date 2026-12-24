@@ -8,7 +8,9 @@
 // the consequence (05 M31 A11y). The terms are the server's (05 M31 Accept): until they come, or when they could
 // not be read (an error strip with Try again), Cancel trip cannot run, and a late cancel cannot run without its
 // reason. The reason starts empty each time the sheet opens. Fed by props: the page reads the terms and sends.
-// The weekly trip's scope (S0-111) comes with B29.
+// The weekly trip's scope (S0-111) comes with B29. With `passenger` (the member's full name) the same sheet removes
+// that one passenger from the trip (03 §4.2 remove_passenger; B36): "Remove {{name}}?", "{{name}} will be told.",
+// the same late line and reason, Remove passenger over Keep passenger.
 import { DRIVER_CANCEL_REASONS, type DriverCancelReason } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { useState } from 'react';
@@ -35,6 +37,8 @@ export interface DriverCancelSheetProps {
   visible: boolean;
   /** The server's terms for this trip (get_cancel_terms). */
   terms: TermsQuery;
+  /** The full name of the one passenger the driver removes; absent for the whole trip. */
+  passenger?: string;
   /** The wallet is on (X6): the line adds "and fully refunded". Off by default; no flag reader exists yet. */
   walletOn?: boolean;
   /** The cancel runs. */
@@ -51,6 +55,7 @@ export interface DriverCancelSheetProps {
 export function DriverCancelSheet({
   visible,
   terms,
+  passenger,
   walletOn = false,
   submitting,
   error,
@@ -77,30 +82,43 @@ export function DriverCancelSheet({
   const refund =
     ready === null
       ? null
-      : walletOn
-        ? t('trip.cancel.driver.refund', { count })
-        : t('trip.cancel.driver.notice', { count });
+      : passenger !== undefined
+        ? t('trip.cancel.passenger.notice', { name: passenger })
+        : walletOn
+          ? t('trip.cancel.driver.refund', { count })
+          : t('trip.cancel.driver.notice', { count });
   const late = ready?.countsAsLate === true ? t('trip.cancel.driver.late') : null;
   const needsReason = ready?.reasonRequired === true;
   const failure = terms.status === 'error' ? errorText(terms.error, REF) : null;
-  const confirmLabel = t('trip.cancel.driver.confirm');
+  const confirmLabel =
+    passenger === undefined ? t('trip.cancel.driver.confirm') : t('trip.cancel.passenger.confirm');
   const spoken =
     refund === null
       ? confirmLabel
-      : t('trip.cancel.driver.confirm.a11y', {
-          consequence: late === null ? refund : `${refund} ${late}`,
-        });
+      : passenger === undefined
+        ? t('trip.cancel.driver.confirm.a11y', {
+            consequence: late === null ? refund : `${refund} ${late}`,
+          })
+        : t('trip.cancel.passenger.confirm.a11y', {
+            consequence: late === null ? refund : `${refund} ${late}`,
+          });
 
   return (
     <ConfirmSheet
       visible={visible}
-      title={t('trip.cancel.driver.title')}
+      title={
+        passenger === undefined
+          ? t('trip.cancel.driver.title')
+          : t('trip.cancel.passenger.title', { name: passenger })
+      }
       body={refund ?? undefined}
       content={
         <View style={{ gap: theme.space['3'] }}>
           {terms.status === 'loading' ? (
             <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-              {t('trip.cancel.driver.loading')}
+              {passenger === undefined
+                ? t('trip.cancel.driver.loading')
+                : t('trip.cancel.passenger.loading')}
             </AppText>
           ) : null}
           {failure === null ? null : (
@@ -141,7 +159,11 @@ export function DriverCancelSheet({
               </View>
               <AppTextField
                 label={t('trip.cancel.driver.reasonText')}
-                helper={t('trip.cancel.driver.reasonText.helper')}
+                helper={
+                  passenger === undefined
+                    ? t('trip.cancel.driver.reasonText.helper')
+                    : t('trip.cancel.passenger.reasonText.helper', { name: passenger })
+                }
                 value={reasonText}
                 onChangeText={setReasonText}
                 maxLength={REASON_TEXT_MAX}
@@ -169,7 +191,9 @@ export function DriverCancelSheet({
           });
         },
       }}
-      cancelLabel={t('trip.cancel.driver.keep')}
+      cancelLabel={
+        passenger === undefined ? t('trip.cancel.driver.keep') : t('trip.cancel.passenger.keep')
+      }
       onCancel={onKeep}
       testID="trip.cancel.sheet"
     />

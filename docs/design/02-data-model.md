@@ -1301,6 +1301,7 @@ create policy reports_select on public.reports for select to authenticated using
 | `user_message` | text | yes | null | `is_clean_text(user_message, 300)`: what the member is told |
 | `client_request_id` | uuid | yes | null | idempotent console retries |
 | `created_at` | timestamptz | no | now() | |
+| `reason_code` | text | yes | null | the reason category shown to the member (05 M09, S0-82): `unsafe_driving`, `harassment`, `false_information`, `repeated_no_shows`, `other` (shown as "broke the community rules"); only on `suspend` and `ban`; picked by the moderator, never copied or pre-filled from a report; null on older rows, and the page then shows none; also in the member's data export (08 §20.10) |
 
 - **Keys/indexes:** `(target_user_id, created_at desc)`; `unique (moderator_id, client_request_id) where client_request_id is not null`.
 - **Status rule:** `profile_private.account_status` is the most severe **unlifted** action (ban > the suspension with the latest `ends_at` > active); `admin_apply_sanction` and `admin_lift_sanction` recompute it in the same transaction; a ban also writes `banned_subjects`, a lifted ban deletes it.
@@ -1309,7 +1310,7 @@ create policy reports_select on public.reports for select to authenticated using
 create policy moderation_actions_select on public.moderation_actions for select to authenticated using (
   target_user_id = (select auth.uid()));
 ```
-- **Grants:** `select (id, target_user_id, action, suspend_days, starts_at, ends_at, lifts_action_id, content_kind, user_message, created_at)`.
+- **Grants:** `select (id, target_user_id, action, suspend_days, starts_at, ends_at, lifts_action_id, content_kind, user_message, created_at, reason_code)`.
 - **Retention:** 12 months after the sanction ends (after creation for `warn`, `remove_content`, `security_cancel`); a ban row is kept while the ban stands. **Inventory:** moderation · **S** · the target (without the internal reason), staff · membership.
 
 ### 6.8 Reliability and disputes
@@ -2306,7 +2307,7 @@ Named personas (the pgTAP codes of §12.1 and the demo script of PLAN §2.4): **
 | Kind | Count | Detail |
 |---|---|---|
 | Series occurrences in the 7-day horizon | 34 | 8 series: 5 to a campus (CST 2, among them Karim's S1; CSM, CSH (from Kesrouan, on Wednesdays, at CSH by about 08:00), CFDSS 1 each; 06:45–08:15, `latest_arrival_time` 20–40 min later), 3 from a campus (CST, Karim's 17:30 return; CIS; CLS; 15:30–18:30) |
-| One-off upcoming | 16 | at least one to or from each of the 9 campuses (campus update, 2 Oct 2026), including 3 cancelled (one **late** driver cancellation with a short reason), 1 full, T2 (Karim, to CSM) and Karim's trip today (Kaslik exit → CST, departing at the reset + 4 min, or + 3 min 40 s when X6 is off, promise + 40 min, 3 seats, with Maya Khoury's confirmed booking; demo script §8.1 (3)); none of them leaves CST on a Wednesday between 12:30 and 13:30 towards Dbayeh exit (demo script §8.2 (3)) |
+| One-off upcoming | 16 | at least one to or from each of the 9 campuses (campus update, 2 Oct 2026), including 3 cancelled (one **late** driver cancellation with a short reason), 1 full, T2 (Karim, to CSM) and Karim's trip today (Kaslik exit → CST, departing at the reset + 8 min (the phone flows ask for + 3 min 40 s), promise + 50 min, 3 seats, with Maya Khoury's confirmed booking; demo script §8.1 (3)); none of them leaves CST on a Wednesday between 12:30 and 13:30 towards Dbayeh exit (demo script §8.2 (3)) |
 | Past | 10 | the last 7 days: 8 `completed` (T0, T3 and T4 among them, all Karim's; identity rules, 2 Oct 2026; one of the others goes to CST 2 days ago, driven by a generated member, with Maya Khoury's completed booking, demo script §8.1 (4)), 1 `lapsed`, 1 `cancelled` |
 
 - **Matching:** 12 pending requests (RQ1 and Léa Azar's, both on T1, whose promise holds with their stops, and no other on Karim's trips; demo script §8.1 (2), §8.2 (9)), 4 pending invites (IV1), 8 pins (6 `open`, 1 `matched`, 1 `expired`; at least 3 campuses among them), 3 standing weekly bookings. *(As built, Wed 23 Dec 2026: IV1 is not seeded, since it would change two demo scenes; the 4 invites are between generated members. The weekly bookings are not seeded yet.)*

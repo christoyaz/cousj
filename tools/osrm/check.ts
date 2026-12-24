@@ -24,6 +24,14 @@ export const MAX_SNAP_M = 500;
 const CONTAINER = 'cousj-osrm-check';
 const PORT = 5055;
 
+/** The host's cap on the server (compose `osrm.mem_limit`): the check runs under the same one. */
+export const MEMORY_LIMIT = '512m';
+
+/** The load after the golden routes: routes and full 61-point tables (the refine's largest), a few at a time. */
+export const LOAD_REQUESTS = 400;
+const LOAD_AT_ONCE = 8;
+const TABLE_POINTS = 61;
+
 interface Answer {
   code?: string;
   routes?: { distance: number }[];
@@ -77,9 +85,9 @@ export function serveArgs(out: string): string[] {
     '--name',
     CONTAINER,
     '--memory',
-    '1536m',
+    MEMORY_LIMIT,
     '--memory-swap',
-    '1536m',
+    MEMORY_LIMIT,
     '--publish',
     `127.0.0.1:${String(PORT)}:5000`,
     '--mount',
@@ -96,6 +104,78 @@ export function serveArgs(out: string): string[] {
     'WARNING',
     '/data/current/lebanon.osrm',
   ];
+}
+
+export function percentile95(times: readonly number[]): number {
+  const sorted = [...times].sort((a, b) => a - b);
+  return sorted[Math.ceil(sorted.length * 0.95) - 1] ?? 0;
+}
+
+/** The i-th point of the load: along the coast and inland of the golden routes, the same on every run. */
+function loadPoint(i: number): string {
+  const lat = 33.84 + ((i * 37) % 200) / 1000;
+  const lng = 35.5 + ((i * 53) % 150) / 1000;
+  return `${lng.toFixed(5)},${lat.toFixed(5)}`;
+}
+
+/** Every third request is a table of 61 points, the others routes of two or three. */
+function loadPath(i: number): string {
+  const points = (n: number): string =>
+    Array.from({ length: n }, (_, k) => loadPoint(i * 7 + k)).join(';');
+  return i % 3 === 0
+    ? `/table/v1/driving/${points(TABLE_POINTS)}?annotations=duration,distance`
+    : `/route/v1/driving/${points(2 + (i % 2))}?overview=full`;
+}
+
+export async function loadGraph(
+  base: string,
+  fetch: Fetch,
+): Promise<{ problems: string[]; lines: string[] }> {
+  const times = { route: [] as number[], table: [] as number[] };
+  const failures = new Map<string, number>();
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < LOAD_REQUESTS) {
+      const path = loadPath(next++);
+      const start = performance.now();
+      let code: string;
+      try {
+        code = ((await (await fetch(`${base}${path}`)).json()) as Answer).code ?? 'no code';
+      } catch {
+        code = 'no answer';
+      }
+      if (code !== 'Ok') failures.set(code, (failures.get(code) ?? 0) + 1);
+      else times[path.startsWith('/table/') ? 'table' : 'route'].push(performance.now() - start);
+    }
+  };
+  await Promise.all(Array.from({ length: LOAD_AT_ONCE }, worker));
+  const failed = [...failures.values()].reduce((a, b) => a + b, 0);
+  const byCode = [...failures].map(([code, n]) => `${code} ${String(n)}`).sort();
+  const p95 = (t: readonly number[]): string =>
+    t.length === 0 ? 'none answered' : `${percentile95(t).toFixed(0)} ms`;
+  return {
+    problems:
+      failed === 0
+        ? []
+        : [
+            `load: ${String(failed)} of ${String(LOAD_REQUESTS)} requests failed (${byCode.join(', ')})`,
+          ],
+    lines: [
+      `Load: ${String(LOAD_REQUESTS)} requests, ${String(LOAD_AT_ONCE)} at a time`,
+      `route p95: ${p95(times.route)}`,
+      `table (${String(TABLE_POINTS)} points) p95: ${p95(times.table)}`,
+    ],
+  };
+}
+
+/** The container's highest memory use so far, file cache included (cgroup v2); unknown where it is not told. */
+function peakMemory(): string {
+  try {
+    const bytes = Number(docker(['exec', CONTAINER, 'cat', '/sys/fs/cgroup/memory.peak']));
+    return `${(bytes / 1048576).toFixed(0)} MiB`;
+  } catch {
+    return 'unknown';
+  }
 }
 
 /** Waits until the server answers: a large graph takes a few seconds to load. */
@@ -123,11 +203,15 @@ async function main(): Promise<void> {
   docker(serveArgs(out));
   try {
     await ready(base);
-    const { problems, lines } = await checkGraph(base, campusPoints(), (url) => fetch(url));
+    const golden = await checkGraph(base, campusPoints(), (url) => fetch(url));
+    const load = await loadGraph(base, (url) => fetch(url));
+    const problems = [...golden.problems, ...load.problems];
+    const lines = [...golden.lines, ...load.lines];
     const memory = docker(['stats', '--no-stream', '--format', '{{.MemUsage}}', CONTAINER]);
     const report = [
       `Graph on disk: ${(bytes / 1048576).toFixed(0)} MiB`,
       `Server memory after the checks: ${memory}`,
+      `Server memory, highest (file cache included, which the kernel can take back): ${peakMemory()}`,
       ...lines,
       ...problems.map((p) => `FAILED ${p}`),
     ].join('\n');
@@ -135,7 +219,13 @@ async function main(): Promise<void> {
     const summary = process.env['GITHUB_STEP_SUMMARY'];
     if (summary !== undefined)
       appendFileSync(summary, `### Routing graph\n\n\`\`\`\n${report}\n\`\`\`\n`);
-    if (problems.length > 0) process.exitCode = 1;
+    if (problems.length > 0) {
+      process.exitCode = 1;
+      // A server killed at its cap during the load fails requests without stopping this script: say so.
+      const state = 'killed at the memory cap: {{.State.OOMKilled}}, exit code {{.State.ExitCode}}';
+      console.log(docker(['inspect', '--format', state, CONTAINER]));
+      console.log(docker(['logs', CONTAINER]));
+    }
   } catch (error) {
     // A server that never answered, or died under the checks (an out-of-memory kill): its log says why.
     console.log(docker(['logs', CONTAINER]));

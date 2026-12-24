@@ -469,7 +469,7 @@ entries:
     tag: P1
   - table: public.profiles
     column: faculty_code
-    purpose: the optional faculty, set by the member (S0-20)
+    purpose: the faculty, required at first run and set by the member (S0-124b)
     sensitivity: M
     source: member
     visible_to: [self, person_card]
@@ -524,7 +524,7 @@ entries:
     tag: P1
   - table: public.profiles
     column: home_campus_id
-    purpose: "the member's own campus, optional, picked in Edit profile (02 §6.1.1, S0-124)"
+    purpose: "the member's own campus, required at first run (02 §6.1.1, S0-124b)"
     sensitivity: P
     source: member
     visible_to: [self (get_my_profile only)]
@@ -5970,6 +5970,21 @@ entries:
       [
         the target (without the internal reason and the moderator),
         staff through audited RPCs (admin_get_report in B40),
+      ]
+    legal_basis: membership
+    retention: '12 months after the sanction ends, after creation for warn, remove_content and security_cancel; a ban row is kept while the ban stands (02 §6.7.3, §10.1; 08 §20.7)'
+    retention_job: 'private.job_privacy_retention, its moderation sub-step job_retention_moderation (08 §20.7; B43)'
+    on_account_deletion: 'kept: no foreign key, so the uuid points to nobody once the profile is gone (02 §6 deletion)'
+    tag: Core
+  - table: public.moderation_actions
+    column: reason_code
+    purpose: 'the reason category of a suspension or a ban, from a fixed list the moderator picks (S0-82); shown to the member on the restricted page'
+    sensitivity: S
+    source: admin
+    visible_to:
+      [
+        'the target (the restricted page and their data export, without the internal reason and the moderator)',
+        'staff (through admin_get_user, audited as user.view)',
       ]
     legal_basis: membership
     retention: '12 months after the sanction ends, after creation for warn, remove_content and security_cancel; a ban row is kept while the ban stands (02 §6.7.3, §10.1; 08 §20.7)'

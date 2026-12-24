@@ -26,6 +26,7 @@ import { looksLikePhoneNumber } from '../phone-tip';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, ChatComposer, QuickReplies, StatusStrip } from '../../../ui';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { useTopOffset } from '../../../ui/RibbonFrame';
 import { ChatHeader, type ChatTrip } from '../components/ChatHeader';
 import { MessageThread, type ChatMessage } from '../components/MessageThread';
@@ -56,6 +57,8 @@ export interface ConversationScreenProps {
   sending?: boolean;
   onQuickReply: (code: QuickReplyCode) => void;
   onRetry: (id: string) => void;
+  /** A message of the other member is reported (05 M42). */
+  onReport?: (id: string) => void;
   onBack: () => void;
   onOpenPerson: () => void;
   onOpenTrip: () => void;
@@ -85,6 +88,7 @@ export function ConversationScreen({
   sending = false,
   onQuickReply,
   onRetry,
+  onReport,
   onBack,
   onOpenPerson,
   onOpenTrip,
@@ -101,6 +105,8 @@ export function ConversationScreen({
   const { bottom } = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
   useAnnounceIncoming(messages, other.name, focused);
+  // iOS has no live region, so the connection line below is announced there
+  useAnnounce(reconnecting && focused ? t('chat.reconnecting') : null);
   const follow = useFollow(messages, scroll);
 
   const codes = quickReplySet(side);
@@ -174,6 +180,7 @@ export function ConversationScreen({
           otherName={other.name}
           now={now}
           onRetry={readOnly === null ? onRetry : undefined}
+          onReport={onReport}
         />
       </ScrollView>
       {reconnecting ? (

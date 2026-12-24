@@ -525,7 +525,7 @@ rpcs:
       unknown_member: not_found
       banned_or_deleting_member: invalid_state
       a_moderator_previews_staff: forbidden
-  admin_apply_sanction: # 06 §9.3: warn, suspend_7d, suspend_30d (ban is the next part); moderator, staff targets an admin's
+  admin_apply_sanction: # 06 §9.3: warn, suspend_7d, suspend_30d, ban; moderator (ban: admin), staff targets an admin's; p_reason_code on suspend and ban (S0-82)
     call: "public.admin_apply_sanction(:U-UNR, 'warn', 'matrix check of the warning')"
     allow: [MOD, ADM]
     deny:
@@ -1123,6 +1123,17 @@ rpcs:
     rules:
       account_deleting: account_inactive
       null_unknown_or_closed_campus: not_found # a closed campus is not_found, as publish_trip (03 §4.2)
+  get_search_time_window: # 04 §2.5: the time window search_trips searches, for the results page's words
+    call: 'public.get_search_time_window()'
+    # Whoever may search: an active member.
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: account_inactive
   get_my_recent_pins: # 05 M17 Recent: the caller's own rows only, the same pattern as get_my_recent_campuses (02 §7.1)
     call: 'public.get_my_recent_pins()'
     # An active member, as get_my_recent_campuses: suggested; waits for the student (doc item 19).
@@ -1699,7 +1710,8 @@ rpcs:
       unknown_booking_or_not_its_passenger: not_found
       not_confirmed: invalid_state # boarded, completed, cancelled
       trip_arrived_completed_cancelled_or_lapsed: invalid_state
-      scope_other_than_occurrence: invalid_input # weekly comes with B37
+      scope_other_than_occurrence_or_weekly: invalid_input # series_future waits for B29
+      weekly_without_a_live_weekly_seat: invalid_input # rule not_weekly (B37 part 4b)
       late_without_the_ack: late_fee_not_acknowledged # detail {fee_minor, counts_as_late}
       late_unless_free_cancel_until_or_the_grace: late_fee_not_acknowledged # BK-9: free_cancel_until null counts as late
       same_key_other_arguments: idempotency_key_reused
@@ -1716,6 +1728,8 @@ rpcs:
       late_without_the_ack: late_fee_not_acknowledged
       late_without_a_reason_code: invalid_input # 03 §4.2: a late cancel needs a code; the text stays optional
       reason_code_outside_the_drivers_list_or_text_over_140: invalid_input
+      scope_other_than_occurrence_or_weekly: invalid_input # series_future waits for B29; null too
+      weekly_without_a_live_weekly_seat: invalid_input # rule not_weekly (B37 part 4b), after the block check
       same_key_other_arguments: idempotency_key_reused
   # B37 part 4a (03 §3.6 SB-4, §4.6; 05 M34): ending a standing weekly seat and reading it. The seat's passenger and its
   # series' driver (SB1, U-ACC on U-DRV's S1); assert_not_deleted only, so a suspended member may end their own seat. A
@@ -1800,6 +1814,8 @@ rpcs:
       svc: '42501'
     others: not_found
     rules:
+      scope_other_than_occurrence_or_weekly: invalid_input # series_future waits for B29; null too
+      weekly_with_the_trip_form_or_without_a_live_weekly_seat: invalid_input # rule allowed / not_weekly (B37 part 4b)
       neither_or_both_of_booking_and_trip: invalid_input
       the_trip_form_by_anyone_but_its_driver: not_found
       a_booking_or_trip_the_cancel_would_refuse: invalid_state # review round 1
@@ -2300,6 +2316,7 @@ private:
     - private.job_retention_trip_events(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
     # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
+    - private.check_booking_cancel_scope(text) # B37 part 4b, 03 §4.6: the scope check of cancel_booking, remove_passenger, get_cancel_terms (weekly allowed)
     - private.end_standing_seat(uuid, text, timestamp with time zone, boolean)
     - private.tell_seat_ended(uuid, uuid)
     # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
