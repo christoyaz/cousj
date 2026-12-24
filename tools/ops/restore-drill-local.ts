@@ -56,12 +56,13 @@ export function hostNetSql(deploy: string): string {
   return sql;
 }
 
-/** The runbook's statement for the pushes a backup still held: the drill runs what the person would run. */
-export function cancelSql(runbook: string): string {
-  const sql = /"(update private\.notification_outbox [^"]+)"/.exec(runbook)?.[1];
+/** The runbook's statements after a live restore: the drill runs what the person would run. */
+export function settleSql(runbook: string): string {
+  const after = runbook.split('**Old data comes back with a restore.**')[1];
+  const sql = after?.split(/<<'SQL'\n/)[1]?.split(/^\s*SQL$/m)[0];
   if (sql === undefined)
-    throw new Error('the runbook no longer holds the statement that cancels unsent pushes');
-  return sql.replace(/\s+/g, ' ');
+    throw new Error('the runbook no longer holds the statements to run after a live restore');
+  return sql;
 }
 
 /** A fictitious member with one push still to send; a second run makes it pending again. */
@@ -118,7 +119,9 @@ export function drill(machine: Machine): { ok: boolean; lines: string[] } {
     const rows = trail();
     if (!run('backup.sh', [], 'backup.sh made a snapshot')) return { ok, lines };
     machine.sql(`delete from ${PLANTED}`); // as that night's job would, after the backup
-    machine.sql(cancelSql(read('docs/runbooks/backups.md'))); // as if it had been sent since
+    machine.sql(
+      "update private.notification_outbox set status = 'sent' where dedupe_key = 'restore-drill'",
+    ); // since
     if (!run('restore-drill.sh', [], 'restore-drill.sh restored it into a scratch database'))
       return { ok, lines };
     if (!run('restore.sh', ['latest', '--live'], 'restore.sh --live replaced the local database')) {
@@ -158,10 +161,13 @@ export function drill(machine: Machine): { ok: boolean; lines: string[] } {
       Number(unsent) >= 1 && machine.sql(UNSENT) === unsent,
       'the unsent push came back with the restore, as it was in the backup',
     );
-    machine.sql(cancelSql(read('docs/runbooks/backups.md')));
-    check(machine.sql(UNSENT) === '0', 'the runbook’s statement left no push to send again');
     check(planted() === '1', 'expired data came back with the restore, as it was in the backup');
-    machine.sql('select private.job_privacy_retention(now())');
+    machine.sql(settleSql(read('docs/runbooks/backups.md')));
+    machine.sql('select private.job_trip_tick(now())'); // the next minute's
+    check(
+      machine.sql(UNSENT) === '0',
+      'the runbook’s statements left no push to send again, also after the next tick',
+    );
     check(planted() === '0', 'the retention job removed it again');
     const error = machine.sql(
       "select coalesce(error, 'none') from private.job_runs where job = 'privacy-retention' order by id desc limit 1",

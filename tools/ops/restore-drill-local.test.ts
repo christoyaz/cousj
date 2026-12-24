@@ -25,9 +25,10 @@ function fake(
     // A job on restored data queues pushes again; only a cancel after the last job leaves none.
     const job = sql.lastIndexOf('select private.job_');
     const cancel = sql.indexOf('update private.notification_outbox');
-    if (job >= 0 && job > cancel) pushes = 1;
+    if (job >= 0 && job > cancel && sql !== 'select private.job_trip_tick(now())') pushes = 1;
     if (cancel >= 0 && cancel > job) pushes = 0;
     if (sql.includes('insert into private.notification_outbox')) pushes = 1;
+    else if (sql.includes("set status = 'sent'")) pushes = 0;
     else if (sql.includes('from private.notification_outbox')) return String(pushes);
     if (sql.includes('from private.audit_log')) return String(audit);
     if (sql.includes('insert into private.rate_limit_counters')) planted = 1;
