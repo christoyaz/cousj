@@ -1,6 +1,6 @@
 // NotificationRow (05 M43, S0-121; the S10-Inbox board): one row of the notifications inbox, on the page's
 // white with no tinted background. A 40 dp disc for the kind (the neutral tone, or the teal wash with the
-// teal glyph for good news only), the title on one full-width line, the second line with the description
+// teal glyph for good news only), the title in full across the row, the second line with the description
 // (wrapping, as the title does, so a time or a warning is never cut) and the time at its end, and the navy dot centred at the row's end while the row is
 // new, with the title in the stronger cardTitle weight; plain the next time. A 1 dp line under it. The whole
 // row is one button read as one ("Unread, Maya Khoury asks for a seat, Mon 12 Oct · to CST, 07:05"). It

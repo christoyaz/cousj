@@ -1,5 +1,5 @@
 // NotificationRow (05 M43, S0-121): one row of the inbox. A 40 dp disc for its kind (the teal check only for
-// good news), the title on one full-width line, the description on the second line with the time at its
+// good news), the title in full across the row, the description on the second line with the time at its
 // end, the navy dot at the row's end while it is new, no tinted background. The whole row is one button
 // whose name reads it as one. It takes preformatted strings; the inbox screen (M43) writes them.
 import { tokens } from '@cousj/design-tokens';
