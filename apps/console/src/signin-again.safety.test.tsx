@@ -83,7 +83,9 @@ describe('a second factor owed again', () => {
     const { dialog } = await refusedRevoke('mfa_required', auth);
     answer(dialog, '000000');
     await dialog.findByText(t('console.mfa.rejected'));
-    expect(dialog.getByRole('textbox', { name: t('console.stepup.code') })).toBeTruthy();
+    // The box again has the focus, as on /mfa (06 §8.3).
+    const box = dialog.getByRole('textbox', { name: t('console.stepup.code') });
+    await waitFor(() => expect(document.activeElement).toBe(box));
   });
 
   it('never enrols in the dialog: with no factor to answer it offers a new sign-in', async () => {
