@@ -288,6 +288,27 @@ describe('useTripDayActions', () => {
       expect(result.current.notice).toEqual({ kind: 'error', key, params: {} });
     });
 
+    it('the newest notice shows: sharing that stopped after a kept tap was refused is said', async () => {
+      mockRespond = (call) => (call.name === 'start_trip' ? started : raised('invalid_state'));
+      const { result } = await setup();
+      await act(() => {
+        result.current.start();
+      });
+      await waitFor(() => expect(mockBegun).toHaveLength(1));
+      await act(() => {
+        result.current.absent(BOOKING);
+      });
+      await waitFor(() =>
+        expect(result.current.notice).toEqual(
+          expect.objectContaining({ key: 'errors.invalid_state' }),
+        ),
+      );
+      await act(() => {
+        mockBegun[0]?.onStopped('expired');
+      });
+      expect(result.current.notice).toEqual({ kind: 'error', key: 'live.ended.cap', params: {} });
+    });
+
     describe('the consent asked again at Start trip (04 §5.1, 05 M38)', () => {
       const names = () => mockCalls.map((call) => call.name);
       const granted = ok({ purpose: 'live_location', action: 'grant', recorded: true });
