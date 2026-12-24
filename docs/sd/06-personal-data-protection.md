@@ -82,11 +82,11 @@ The in-app page "What CoUSJ keeps about you" states the chat and 12-month period
 - `public.consents` is append-only; each row has a purpose, a text version, grant or withdraw, and a time. Purposes: charter, privacy notice, pin location, live location, notifications, wallet terms. `record_consent` is limited per day.
 - The Consents page shows and withdraws them (`apps/mobile/src/features/privacy/screens/ConsentsScreen.tsx`). Withdrawing live location blocks future publishing; it does not stop a trip under way.
 - 18+ and driver attestations are stored with their text version.
-- **The legal texts are the student's to write.** No migration or deploy step publishes any; only the local stack has a placeholder live-location notice (`supabase/seed/local-placeholders.sql`).
+- **The legal texts are the student's to write.** An admin call to publish a new version exists (`80-admin-reference-data.test.sql`), with no console page. No migration or deploy step publishes any; only the local stack has a placeholder live-location notice (`supabase/seed/local-placeholders.sql`).
 
 ## Export
 
-Built (B43). The member asks on the "Download my data" page; `export-my-data` builds a zip (a JSON file and a script-free HTML summary), stores it in the private `exports` bucket for 24 hours and returns a link valid 15 minutes. One request a day. It holds the member's own rows and no other member's name or id, and lists staff reads of the member's data with the staff role and reason, never the staff member (`private.export_data`; `52-export-account.test.sql`, `supabase/functions/export-my-data/export.test.ts`). Reads of a report about the member are left out, so that the member does not learn it exists. The app opens the link in the phone's browser and keeps no copy. Not checked on a device.
+Built (B43). The member asks on the "Download my data" page; `export-my-data` builds a zip (a JSON file and a script-free HTML summary), stores it in the private `exports` bucket for 24 hours and returns a link valid 15 minutes. One request a day. It holds the member's own rows and no other member's name or id, and lists staff reads of the member's data with the staff role and reason, never the staff member (`private.export_data`; `52-export-account.test.sql`, `supabase/functions/export-my-data/export.test.ts`). Reads of a report about the member are left out, so that the member does not learn it exists. The app downloads the file into its own cache and opens the phone's share sheet (`ExportRoute.test.tsx`). iOS removes the copy when the sheet closes; Android keeps it until the next export, visit to the page, app start or sign-out (`apps/mobile/src/lib/export-file.ts`, `sign-out-here.test.ts`). Not checked on a device.
 
 ## Account deletion
 

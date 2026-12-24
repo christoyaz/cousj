@@ -42,7 +42,7 @@ A test WAF (Coraza with the OWASP rule set) runs locally only, as its own Compos
 | Deploy                   | `deploy-staging` after each change to main, while the repository variable `STAGING_DEPLOY` is `on`; `infra/scripts/deploy.sh` ([runbook](../runbooks/staging-host.md))                                                                               |
 | Console staff personas   | On staging, `demo-reset.sh` gives the two staff personas a private password from the host setting `STAFF_PERSONA_PASSWORD` and refuses to run without a private one (`tools/checks/demo-reset-script.test.ts`, [runbook](../runbooks/demo-reset.md)) |
 
-`deploy.sh` refuses a commit that is not on main, dumps the database, applies new migrations, sets the database settings and Vault entries, installs the functions, starts the stack and runs `infra/scripts/smoke.sh`. A failure after the database is touched puts the previous release back. Migrations are forward-only, so a rollback does not undo them.
+`deploy.sh` refuses a commit that is not on main, dumps the database, applies new migrations, sets the database settings and Vault entries, installs the functions, starts the stack, restarts PostgREST with the other services after the database, and runs `infra/scripts/smoke.sh`. PostgREST keeps idle database connections for up to 30 minutes (`infra/compose/docker-compose.cousj.yml`, `tools/checks/compose-guard.test.ts`, `host-scripts.test.ts`). A failure after the database is touched puts the previous release back. Migrations are forward-only, so a rollback does not undo them.
 
 ## Where configuration lives
 

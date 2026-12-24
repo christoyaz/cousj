@@ -54,11 +54,11 @@ TODO(docs): link the generated settings reference once its generator exists (B10
 | Rules        | `/rules`    | admin edits, moderator reads | cancellation, no-show, late-arrival, contest, request, invitation and matching rules ([`groups.ts`](../../apps/console/src/pages/settings/groups.ts)) |
 | App settings | `/settings` | admin only                   | everything else                                                                                                                                       |
 
-Other administration pages built today: overview, reports, contests, members and their sanctions, staff roles, campuses ([`router.tsx`](../../apps/console/src/router.tsx)). The console's sign-in, route guard and Sign out are built but not recorded against a running stack (step B19): see [chapter 07](07-identity-and-access.md#console-sign-in).
+Other administration pages built today: overview, reports, contests, members and their sanctions, staff roles, campuses ([`router.tsx`](../../apps/console/src/router.tsx)). The console's sign-in, route guard and Sign out are built; a sign-in was run on a local stack only (step B19, `apps/console/e2e-stack/`): see [chapter 07](07-identity-and-access.md#console-sign-in).
 
 On both settings pages, typed values survive another admin's save of another setting, a save is not asked for twice and each field shows its bounds (`SettingsFaults.test.tsx`).
 
-Admins create, edit, open and close campuses at `/campuses` (`CampusDetailPage.test.tsx`). Not built yet in the console: a campus's gates tab and map preview, places (the database functions exist, step C07), the holiday calendar (B44) and a jobs page. The audit log page is at `/audit` (B20).
+Admins create, edit, open and close campuses at `/campuses` (`CampusDetailPage.test.tsx`). A campus's second tab manages its gates and pickup points (`GatesPanel.test.tsx`). Admin calls list and add or change faculties, and list and publish legal document versions, with no console page yet (`80-admin-reference-data.test.sql`); publishing a new charter or privacy notice makes every member, admins included, accept again. Not built yet in the console: a campus's map preview, places (the database functions exist, step C07), the holiday calendar (B44) and a jobs page. The audit log page is at `/audit` (B20).
 
 ## Settings that are not in the registry
 
