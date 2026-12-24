@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(52);
+select plan(56);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -250,8 +250,17 @@ select pg_temp.ride(array['U-PIN'], 2, 'a2800000-0000-4000-8000-000000000751');
 select pg_temp.ride(array['U-UNR', 'U-CXL', 'U-BLK', 'U-PAST'], 3);
 select is(pg_temp.closes(), '0-', 'a driver of two of the trips would be left with four passengers');
 
--- A seat with no ride still reads the trip's stops (trip_stops_select, private.rls_trip_passenger), so its holder knows the
--- trip; a cancelled seat reads nothing.
+-- Two riders of one car who each ride elsewhere too: nobody who knows that car can take all of either one's rides off.
+select pg_temp.clear();
+select pg_temp.trip(50);
+select pg_temp.ride(array['U-INV', 'U-PIN'], 1, 'a2800000-0000-4000-8000-000000000750');
+select pg_temp.ride(array['U-INV'], 3);
+select pg_temp.ride(array['U-PIN'], 4);
+select pg_temp.ride(array['U-UNR', 'U-CXL', 'U-BLK', 'U-PAST'], 5);
+select is(pg_temp.closes(), '12026-09-01>2026-11-10', 'a passenger who also rides elsewhere is not taken off with the reader''s trips');
+
+-- A seat with no ride still lets its holder know the trip: it reads the trip's stops (trip_stops_select,
+-- private.rls_trip_passenger), and a cancelled one could read them until it was cancelled.
 create function pg_temp.seated(p_status text) returns void
 language plpgsql as $$
 begin
@@ -268,7 +277,9 @@ select is(pg_temp.closes(), '0-', 'as does a driver''s no-show');
 select pg_temp.seated('disputed');
 select is(pg_temp.closes(), '0-', 'and a disputed seat');
 select pg_temp.seated('cancelled_by_passenger');
-select is(pg_temp.closes(), '12026-09-01>2026-11-10', 'a cancelled seat reads no stop: it does not count');
+select is(pg_temp.closes(), '0-', 'a seat its passenger cancelled counts too: the stops were read before');
+select pg_temp.seated('cancelled_by_driver');
+select is(pg_temp.closes(), '0-', 'as does one its driver cancelled');
 
 -- 8. The semester floor in the job: rides of 31 January frozen on 1 February are no part of the new semester, so its one ride
 -- is never published alone.
@@ -286,6 +297,14 @@ from unnest(array['U-INV', 'U-PIN', 'U-UNR', 'U-CXL', 'U-BLK', 'U-PAST']) with o
 select is(pg_temp.run('2026-11-16T00:25Z') || pg_temp.steps(), '12026-09-01>2026-11-15', 'the 15th is published');
 select pg_temp.more('MOD', 10, '2026-11-15T22:30Z', '2026-11-15'); -- 00:30 on the 16th in Beirut
 select is(pg_temp.rides('2026-11-16T08:00Z'), '6', 'a ride frozen at 00:30 Beirut on the 16th is not in it');
+
+-- 10. The job's day is a Beirut day too: the passenger who would make the step, frozen at 00:30 there, counts the night after.
+select pg_temp.clear();
+select pg_temp.more(c, n::int, '2026-11-15T10:00Z', '2026-11-15')
+from unnest(array['U-INV', 'U-PIN', 'U-UNR', 'U-CXL', 'U-BLK']) with ordinality as u (c, n);
+select pg_temp.more('U-PAST', 6, '2026-11-15T22:30Z', '2026-11-15'); -- 00:30 on the 16th in Beirut
+select is(pg_temp.run('2026-11-16T00:25Z') || pg_temp.steps(), '0-', 'it does not count for the 15th');
+select is(pg_temp.run('2026-11-17T00:25Z') || pg_temp.steps(), '12026-09-01>2026-11-16', 'it does for the 16th');
 select is((select count(*) from private.job_runs as r where r.job = 'impact-steps' and r.error is not null), 0::bigint, 'and no run failed');
 select * from finish();
 rollback;
