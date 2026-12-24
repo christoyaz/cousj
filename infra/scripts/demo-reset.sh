@@ -68,8 +68,8 @@ allow_key() {
   [[ "${#lines[@]}" -eq 1 && "${lines[0]}" =~ $public_re ]] ||
     die 'give exactly one ssh-ed25519 PUBLIC key line on standard input: nothing was changed'
   local key="${BASH_REMATCH[1]}" forced="command=\"sudo -n $bin/demo-reset.sh reset\"," kept
-  # An earlier reset line goes, indented by hand or not (sshd reads both).
-  kept="$(awk -v forced="$forced" '{ line = $0; sub(/^[ \t]+/, "", line) } index(line, forced) != 1' "$authorized")"
+  # Every line that runs this script goes, however a hand wrote it: one reset key at a time.
+  kept="$(awk '!index($0, "/demo-reset.sh")' "$authorized")"
   # A key that another line holds would sign in with that line's command, not this one.
   ! grep -qF "$key" <<<"$kept" || die 'this key is already used by another line of the deploy account (make a new one): nothing was changed'
   # And a key admin holds would sign in as admin, with full sudo.
