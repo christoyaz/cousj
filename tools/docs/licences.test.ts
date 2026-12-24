@@ -10,7 +10,13 @@ const input: LicenceReport = {
     { name: 'font', versions: ['1.0.0'], license: 'OFL-1.1' },
     { name: '@sentry/cli', versions: ['2.0.0'], license: 'FSL-1.1-MIT' },
   ],
-  shipped: { mobile: new Set(['both', 'font']), console: new Set(['both']) },
+  shipped: {
+    mobile: [
+      { name: 'both', versions: ['2.0.0', '3.0.0'], license: 'MIT' },
+      { name: 'font', versions: ['1.0.0'], license: 'OFL-1.1' },
+    ],
+    console: [{ name: 'both', versions: ['2.0.0', '3.0.0'], license: 'MIT' }],
+  },
   osi: new Set(['MIT']),
   exceptions: [
     {
@@ -40,6 +46,20 @@ describe('renderLicences', () => {
     expect(text).toContain('| `font` | 1.0.0 | OFL-1.1 | mobile |');
     expect(text).toContain('| `zed` | 1.0.0 | MIT | neither |');
     expect(text.indexOf('| `both`')).toBeLessThan(text.indexOf('| `zed`'));
+  });
+
+  it('matches where a package ships by name, version and licence, not by name alone', () => {
+    const rows = renderLicences({
+      ...input,
+      packages: [
+        { name: 'dual', versions: ['1.0.0', '2.0.0'], license: 'MIT' },
+        { name: 'dual', versions: ['3.0.0'], license: 'OFL-1.1' },
+      ],
+      shipped: { mobile: [{ name: 'dual', versions: ['2.0.0'], license: 'MIT' }], console: [] },
+    });
+    expect(rows).toContain('| `dual` | 1.0.0 | MIT | neither |');
+    expect(rows).toContain('| `dual` | 2.0.0 | MIT | mobile |');
+    expect(rows).toContain('| `dual` | 3.0.0 | OFL-1.1 | neither |');
   });
 
   it('counts the packages by licence', () => {
