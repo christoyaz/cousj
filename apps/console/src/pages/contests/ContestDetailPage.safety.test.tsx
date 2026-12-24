@@ -105,6 +105,8 @@ function setup(
     rpc: (name: string, args: Record<string, unknown>) => ({
       abortSignal: () => {
         calls.push({ name, args });
+        // The page's Audit trail (B20) reads its own rows.
+        if (name === 'admin_entity_audit') return Promise.resolve(ok([]));
         if (name !== 'admin_get_dispute') return Promise.resolve(resolve(store));
         return held.then(() => ok(store[String(args['p_dispute_id'])]));
       },

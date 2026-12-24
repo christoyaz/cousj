@@ -83,264 +83,352 @@ split:
 steps:
   B00:
     status: done
-    notes: 'technical design, the 13 UI sections and the handover (S0-160) done; UD-READY signed by the student on Wed 11 Nov 2026 (decisions log), before B05b (S0-145 as S0-164 reads it: B05a, the token package, started before it; decided by Claude, confirmed by the student on Wed 11 Nov 2026)'
+    notes: 'Design sections done and UD-READY signed by the student on 11 Nov (decisions log).'
   B01:
     status: done
+    notes: 'Both parts merged (#2, #4).'
   B01a:
     status: done
     pr: 2
+    notes: 'Repo rails merged in #2.'
   B01b:
     status: done
     pr: 4
+    notes: 'Docs skeleton and docs checks merged in #4.'
   B02:
     status: done
+    notes: Parts a, b, c merged.
   B02a:
     status: done
     pr: 6
+    notes: CI merge gate merged (#6).
   B02b:
     status: done
     pr: 10
+    notes: Scanners merged (#10).
   B02c:
     status: done
     pr: 20
+    notes: Licence and coverage checks merged (#20).
   B03:
     status: done
+    notes: Parts a, b, c merged.
   B03a:
     status: done
     pr: 22
+    notes: Local stack and db job merged (#22).
   B03b:
     status: done
     pr: 28
+    notes: Settings and helpers merged (#28).
   B03c:
     status: done
     pr: 30
+    notes: Audit log and job runs merged (#30).
   B04:
     status: done
+    notes: Parts a to d merged.
   B04a:
     status: done
     pr: 35
+    notes: i18n and lint rails merged (#35).
   B04b:
     status: done
     pr: 37
+    notes: App scaffold merged (#37).
   B04c:
     status: done
     pr: 47
+    notes: Native checks and brand merged (#47).
   B04d:
     status: done
     pr: 59
+    notes: Phone clip and device notes recorded (#59).
   B05:
     status: in-progress
+    notes: Token package done; B05b still lacks the component gallery and its screenshots.
   B05a:
     status: done
     pr: 71
+    notes: Token package merged (#71).
   B05b:
     status: in-progress
-    notes: 'UD-READY signed Wed 11 Nov 2026; five parts (issue #73): 1 the theme, text roles, icons and lint rails (#78); 3 the action and input primitives (#81); 4 the display and list primitives (#85); open: 5 the strips, messages and states, then 2 the gallery (after B06)'
+    notes: 'No dev gallery route, gallery flow or four-setting screenshots; bundled Inter font also absent. Primitives, strips and states are on main.'
   B06:
     status: in-progress
-    notes: 'rebuilt on main (PR open 17 Dec 2026, the student merges: workflow files); the first Codemagic run waits for the student, then the iOS simulator video'
+    notes: 'ios-fallback.yml not built (waits for the student answer on B06b); Codemagic run, video, minutes and tinted icon shot owed.'
   B07:
     status: done
     pr: 53
+    notes: Keycloak realm merged (#53).
   B08:
     status: in-progress
+    notes: Code on main; only a phone run or the student is missing. All code on main; only the B08b phone sign-in and sign-out clip is missing.
   B08a:
     status: done
     pr: 76
+    notes: Sign-in plumbing merged (#76).
   B08b:
-    notes: 'on main: the sign-in screens M01 to M03, the sign-out tests, the errors.<code> strings and the iOS privacy-manifest data types; left: Maestro auth-01 to auth-03 and the device checks'
+    notes: 'Code on main; only a phone run or the student is missing. Screens done; sign-in, sign-out, refused flows passed on emulator 24 Dec (run 51593884949, fix branch). Missing: phone run and clip.'
+    status: in-progress
   B09:
     status: done
     pr: 80
-    notes: 'hook rule B8 and T-HOOK-BUC-08 wait for private.banned_subjects (B40); Maestro auth-02 waits for B08b'
+    notes: 'Auth hooks and roles merged (#80); refused-user flow passed on emulator 24 Dec.'
   B10:
     status: done
     pr: 86
-    notes: 'the persona matrix harness: rls:gen, matrix coverage, config-check and the canary proof'
+    notes: 'Persona matrix harness with canary merged (#86).'
   B11:
     status: done
+    notes: Parts a, b, c merged.
   B11a:
     status: done
     pr: 90
-    notes: 'split of issue #87; the places and legal_documents reference rows are left to the steps that write them'
+    notes: 'Member, block and place tables merged (#90).'
   B11b:
     status: done
     pr: 91
-    notes: 'split of issue #87'
+    notes: 'Private tables, helpers, settings merged (#91).'
   B11c:
     status: done
     pr: 92
-    notes: 'split of issue #87; the boot runner moves to B24 with get_my_account_state'
+    notes: 'Inventory check, ERD and types merged (#92).'
   B12:
     status: done
     pr: 94
-    notes: 'merged; pnpm int:test: PT-RT-01 user part, public and anonymous joins refused, a token refresh, latency p50 3.5 ms and p95 5.4 ms locally'
+    notes: 'Realtime plumbing merged (#94) with integration run recorded.'
   B13:
     status: in-progress
+    notes: Code on main; only a phone run or the student is missing. Schema and dispatch merged; only B13c device work left.
   B13a:
     status: done
     pr: 96
-    notes: 'merged (issue #95); B13 split in three at this seam'
+    notes: 'Inbox, outbox, token schema merged (#96).'
   B13b:
     status: done
     pr: 97
-    notes: 'notify-dispatch and push-receipts with the signed internal header, packages/push (ExpoPushProvider, https only outside local hosts; FakePushProvider; the fake Expo Push server), svc exposed to PostgREST, pnpm functions:test (Deno 2.1.4 pinned by SHA-256) in the db job and verify, lint rule (4); Done-when (1) 38 Deno tests, (2) 50 retried sends with 0 duplicates end to end, (4) p95 about 1 s against the fake server; two review rounds, /security-review and a cross-check of the round 2 fixes, 16 findings fixed; pnpm verify green after the rebase on B13a; B13c (the credentials and the phone) remains (issue #95)'
+    notes: 'Dispatch functions and fake push server merged (#97).'
   B13c:
-    notes: "app.config.ts takes the Firebase file from GOOGLE_SERVICES_JSON (development and staging only); left: the student's EAS push credentials and the file variable, Done-when (3) the clip and the lock-screen screenshot, and (4) p95 on the phone"
+    notes: 'Code on main; only a phone run or the student is missing. Student push credentials and Firebase file variable, then push clip, lock-screen shot and p95 on phone.'
+    status: in-progress
   B14:
     status: in-progress
+    notes: Tiles pipeline done; map chips and numbered stops, plus device screenshots, still missing.
   B14a:
-    status: in-progress
-    notes: 'part 1, the cousj-light style build (tools/map-style/, built by node with the tools tests as its check); part 2, pnpm tiles:build (tools/tiles/build.ts, ADR 0016: Planetiler 0.11.2 by digest, the MD5-checked Geofabrik extract, the Noto Sans glyphs and the ofm_f384 sprite by SHA-256, the archive refused unless it holds every campus) and gl-style-validate as a tools test; open: the first real Lebanon run, on a network that reaches Geofabrik and planetiler.onthegomap.com'
+    status: done
+    notes: 'Tiles and style tools on main; first real Lebanon build ran and was sent to staging 24 Dec (map-data run 51611411290).'
   B14b:
     status: in-progress
-    notes: 'part 1, the map controls and the attribution plate; part 2, the stop list (src/ui, plain React Native); part 3, MapLibre 11.4.0 (ADR 0015), CousjMap and location asked when the pin picker first opens, after an explainer (Q8b); part 4, the map settings; part 5, RouteMap with the route, campus and marker layers; part 6, the chip helper (ids, sizes, cluster text, cache); open: the native chip-image module and useChipImages, the marker images, S-UI-2 in a development build, and the reference screenshots'
+    notes: 'Chip drawing module, numbered stops, time and campus chips not built; reference screenshots, S-UI-2, phone and iOS map checks owed.'
   B15:
     status: in-progress
-    notes: "part merged: the database slice publish_trip needs (private.route_quotes, svc.store_route_quote for publish quotes, private.check_publish_quote); part 4a: private.route_cache, svc.store_route and svc.read_route; part 3b: @cousj/net (safeFetch) and the traffic adapter (none); part 3a: the ETA model (private.plan_stop_times and its helpers, the eta.* settings, _shared/eta-model.ts, the golden ETA-1 to ETA-8 in pgTAP and Deno); part 3c: trip-quote's database side (public.begin_trip_quote, svc.quote_context and five settings); part 3d: the trip-quote Edge Function, mode publish, and quotePublish in @cousj/api-client; part 5a: insert mode's database side (public.begin_insert_quote, svc.insert_quote_context); the function's insert mode, the other modes, the OSRM service and route-retry to come"
+    notes: 'No route-retry job, no edge-fetch-safe Semgrep rule, no routing log proof (PT-LOG-01). Graph built 24 Dec but not sent to staging.'
   B16a:
-    status: in-progress
-    notes: 'part 1: the production compose (upstream self-host compose vendored at d65dacdb, our override with every image pinned), the Caddy edge with rate limits, the host scripts (deploy with rollback, preflight, smoke, host-audit, dns-update, gen-secrets), compose-guard and ADR 0017; part 4: ops-health and svc.ops_health (the watchdog probe reads it); the stack first boots on the real host at B16c; the config check staging rules to come'
+    status: done
+    notes: 'Production compose, Caddy, host scripts, ops-health and sign-in settings checks on main.'
   B18:
-    status: in-progress
+    status: done
+    notes: Scaffold, local setup and hosting all on main.
   B18a:
     status: done
     pr: 77
-    notes: 'merged as "B18 part 1"; started out of order in its own lane (S0-166, Wed 11 Nov 2026); its record stays evidence/steps/b18/scaffold.md'
+    notes: 'Console scaffold merged (#77).'
   B18b:
     status: done
-    notes: "done: part 1 (StatusBadge, UserChip, DateTime), part 2 (shadcn/ui, ReasonDialog, DetailSheet, Toaster, MoneyText, get_public_config() at start-up), part 3 (pnpm e2e:console with Playwright, axe and the CSP listener; the Caddy console site; the console-e2e steps in CI's db job, Chromium on pull requests and all three browsers nightly), part 4 (DataTable, CampusFilter, the --success and --warning tokens), and the carried checks of #473 (the Lucide check, the Semgrep R-2 rule console-table-write, the logical-class lint inside cva)"
+    notes: 'Playwright, CSP and shared components on main.'
   B18c:
-    notes: 'hosting; waits for B16c'
+    notes: 'Deploy builds the console on the host; staging deploys succeed (24 Dec 15:47Z).'
+    status: done
   B23:
     status: in-progress
-    notes: 'part IE3: the pending late arrival and the two late cancellations of DS-10 (tools/seed/seed-marks.ts); staging reseed and the live_location turn-on are separate pieces'
+    notes: '30 places and golden routes landed. Pinned route_cache rows, production refusal of seeded database (T-SEED), and timed staging reset are absent.'
   B24:
     status: in-progress
-    notes: "parts merged: the first-run RPCs (#123), the account state and legal reads (#126), the update and not-found pages (#135), the first-run and driver pages (#136), their typed reads and writes (#152, #155), the boot runner and account_state_cache (#156), the restricted page and route (#158, #165), the environment ribbon (#162), the boot gate (#163, #179), what M06 and M08 send (#164), the How CoUSJ works sheet (#168), M06's route (#170), the driver page wired (#176), M10's route (#188), How CoUSJ works shown once on Home after Continue (#262), the /welcome and auth/callback sign-in routes (M02, M03); open: onb-01 (it needs B28's publish screens). Carries T-SEC-4 (03 §8.1) from B11a: each client RPC on the B11a tables (confirm_age_18, record_consent, attest_driver ...) called by a non-participant returns not_found, through its rpc-matrix.yaml others code; carries the boot runner from B11c (05 §6.1: get_my_account_state, the 10 s timeout, the offline account_state_cache), since B24 builds get_my_account_state"
+    notes: 'Code on main; only a phone run or the student is missing. Screens and RPCs on main. Only onb-01 run missing: flow exists, no recorded passing run.'
   B25:
     status: in-progress
-    notes: 'on main: the inbox M43, the tabs, the bell (now refreshed live), push registration and Android channels, deep-link routing, the list, mark-read and push-token RPCs, the user: Realtime channel client and its shell listener; left: the in-context push pre-prompt sheet, the notif-01 and link-01 flows, and the device evidence (staging push clip, TalkBack)'
+    notes: 'Code on main; only a phone run or the student is missing. Inbox, push prompt, routing on main. Missing: notif-01 and link-01 runs, staging push clip on phone.'
   B26:
     status: in-progress
-    notes: "the own profile, faculties and the person card database merged (#128); the legal texts' Markdown reader (lib/markdown-lite.ts) built ahead of M66 (#161); the own profile's typed calls (getMyProfile, updateMyProfile) (#169) and data hooks (#175); the person card and faculty list typed reads (getPersonCard, listFaculties) (#177) and hooks (#178); M64 Settings built (the Settings screen and route, the per-device navigation app preference that M37 will read); open: the other screens of the card (M15, M35, M44, M66, M66b, M67 as far as not yet on main), their RPC calls and routes"
+    notes: 'About page still version and build only: no authors, licences, map credits, logo or AI-use line (M66b). TalkBack notes owed.'
   B27:
     status: in-progress
-    notes: 'on main: the pin picker M17 with its route and lists, the trip-quote pin mode, the bottom sheet, the location guard and the location consent; left: expo-animation is not vendored, the device flows pin-01, map-01 and priv-01, and the M17 screenshots at three heights'
+    notes: 'expo-animation skill not vendored; pin-01, priv-01 and map-01 runs owed.'
   B28:
     status: in-progress
-    notes: "on main: trips and trip_stops, publish_trip, get_trip, the trip topic and the publish screens M16, M19, M20, M21 and M38 with the driver view; left: M20's route map (an empty slot until B14b), the S0-78 first-publish sheet (needs B25's pre-prompt), the Find passengers now button (its M28 screen comes with B32), and pub-01 on the phone"
+    notes: 'pub-01 has no iOS path; Android runs for two campuses owed.'
   B30:
     status: in-progress
-    notes: 'on main: the search_trips and recent-campus RPCs, the WhereTo and results screens M22 and M23, the route map behind the results, the trip card, the Home card M11 and Home''s campus map (every active campus; a tap opens M22 with it chosen); left: the search-trips Edge Function, trip-quote''s refine mode, the M11 map''s pin and position framing, zoom buttons and "Map unavailable", the M23 sheet, the EXPLAIN and p95 evidence, and the find and home device flows'
+    notes: 'trip-quote has no refine mode, so search detours stay estimates. EXPLAIN and p95 records absent; find-01, home-01 not run.'
   B31:
     status: in-progress
-    notes: 'on main: ride_requests and its RPCs, the passenger and driver trip sheets and the request sheet M27; left: the M26 map and three-height sheet, the RU-EXP and RU-SEAT checks by name, and the M26 screenshots and flows'
+    notes: 'The M26 part of map-01 is not written; find-01 run owed. RU-EXP not named in any test.'
   B34:
     status: in-progress
-    notes: 'parts merged: each push names its Android channel; the T-60 and T-15 reminders; the lock-screen title and the trip day and time; the notification catalogue screens next'
+    notes: 'Code on main; only a phone run or the student is missing. Reminders and lock-screen text on main. Missing: lock-screen screenshot from a phone.'
   B35:
     status: in-progress
-    notes: 'parts merged: the chat bubble, composer and quick replies (#142), the quick-reply sets and the message thread (#143), part 1a (the chat tables, their access, the booking triggers; #261) and part 1b (the conversation: topic); built: the conversation screen M42 with typed props (the header, the read-only banner, the trip-day quick replies, the announcer); part 2 (send, read, list) and the wiring of M42 next'
+    notes: 'Code on main; only a phone run or the student is missing. Chat on main. Missing: chat-01 and chat-02 runs. RU-CHAT not named in tests.'
   B36:
     status: in-progress
-    notes: "part merged: the Trips list, its rows and the weekly line (#146); part 1 built: the cancel RPCs and get_cancel_terms; part 2 built: list_my_trips; part 3a built: update_trip for the seats and the note, trip_changes, get_last_trip_change, acknowledge_trip_change; part 3b built: the departure, latest arrival and pin edits with an edit quote; part 3c built: private.emit's push key (one push per recipient per operation, DL-17); the screens follow"
+    notes: 'Route recompute (svc.apply_route_recompute), remove-passenger screen and weekly scope choice on edit and cancel sheets are absent; trips flows unrun.'
   B38:
     status: in-progress
-    notes: 'built: the Navigate URL builders; the trip-day columns, reliability and arrival events, disputes; the trip clock, start trip, I am here and boarding; the no-shows, contests, arrival taps, auto-close and completion; the reads, the driver trip day and the booked passenger trip day (M36); left: M39 to M41, the pickup code, the wrap-up and the live car'
+    notes: 'map-01 parts for M23 and M26 and the URL logger of day-02 not built; day-01, day-02, arr-01, arr-02 runs and the S-NAV-1 spike owed.'
   B62:
-    notes: 'moved to B38a (S0-58); nothing is built under this id'
+    notes: 'Retired id: moved to B38a on 8 Oct, so no work is owed here. Exclude from counts.'
+    status: planned
   B63:
-    notes: 'moved to B38b (S0-58); nothing is built under this id'
+    notes: 'Retired id: moved to B38b on 8 Oct, so no work is owed here. Exclude from counts.'
+    status: planned
   B65:
-    notes: 'moved to B38c (S0-58); nothing is built under this id'
+    notes: 'Retired id: moved to B38c on 8 Oct, so no work is owed here. Exclude from counts.'
+    status: planned
   AT-1:
-    notes: "fired Wed 7 Oct 2026 (ADD-AUTH): Branch B, our own Entra test directory; dropped by the student on 15 Dec 2026: Keycloak stands in for USJ's Microsoft sign-in on local and staging, and the Azure for Students subscription holds backup storage only (no Entra object); see the 17 Dec 2026 correction"
+    notes: 'Dropped by the student on 15 Dec: Keycloak stands in. No work owed. Exclude from counts.'
+    status: planned
   AT-2:
-    notes: 'not fired: USJ gave no answer about an Apple developer team by Fri 30 Oct 2026 (the student, Questions tab Q7, Thu 26 Nov 2026), so the default applies and iOS evidence stays simulator-only; e-mail 2, which asks again, is drafted for the student to send before Fri 18 Dec 2026'
+    notes: 'Not fired: no USJ Apple team, default applies (iOS stays simulator-only). No work owed.'
+    status: planned
   AT-3:
     status: in-progress
-    notes: 'fired Sat 17 Oct 2026 (S0-147): no charte or logo package; the swap is from our SVG redraw: the app half is done (B04c, #47), the console half comes with B18'
+    notes: 'Brand tokens, app icon and splash on main; screenshots and user guide images not regenerated.'
   B33:
     status: in-progress
-    notes: 'parts merged: the Requests cards M13 and screen, the ConfirmSheet and M29 answering a request or an invite (#213), the bookings database with accept and decline (#205), the To answer card hint and spoken day (#237), own seats block publishing and requests (part 3a, #244), quoteInsert and the insert quote hook (#341, #350), M29 for the driver wired to the insert quote (RequestAnswer); open: the M29 route, get_ride_request and the accept client, hardening (part 4) and the rest of issue #212'
+    notes: 'Accept and decline built. Flow req-02 (auto-withdraw) does not exist; req-01 has no recorded run.'
   B39:
     status: in-progress
-    notes: "parts 1 (block_user) and 2 (reports) merged; part 3a merged: the report, My reports, block and Blocked members screens, props-fed; part 3b: the chat menu opens the report sheet, wired to create_report and block_user; open: the person card's Report and Block routes (/report/new, /block/:userId), the Block menu row and M63 wiring, the long-press Report message, the `charter` category"
+    notes: 'Report and block landed. Community filter hit counter, automatic report after three hits, refused-send cap and request-note filter absent; safe-01 unrun.'
   B32:
     status: in-progress
-    notes: 'parts 1a (table), 1b (pin RPCs), 1c (expiry, recent), 2 (the area search for drivers), the invites (create, accept, decline, withdraw, the invite quote) and the driver screen M28 (pins, sheet, Invite, entry points from M21 and M26) landed, and the passenger answers an invite on M29; open: M24, the passenger posting a request pin (no client yet), the pin refine, the map chips (B14b), and find-02 and find-03 on a phone'
+    notes: 'App calls pin refine but trip-quote refuses that mode: server context and function part absent. find-02, find-03 also unrun.'
   B19:
     status: in-progress
-    notes: 'part 1, the database: private.require_staff (role in good standing and MFA, app.staff_mfa_required fails closed), admin_whoami, admin_session_start, the MFA check on the role RPCs; open: the sign-in, callback, MFA and no-access pages, the timeouts and consoleAuthStorage'
+    notes: 'Code on main; only a phone run or the student is missing. Code and sign-out test (stand-in provider) on main; Keycloak logout page still to be seen on staging.'
   B43:
     status: in-progress
-    notes: 'part 1 built: the privacy centre page (M58), the Consents page data (list_my_consents), the export request side (data_exports, request_data_export, get_data_export, export_mark_ready and export_mark_failed); the export content, its function, M60, deletion (M61) and the retention job are not built'
+    notes: 'Delete account pages and route, privacy summary, served delete-account web page, T-VER-7, PT-PRIV-02, priv-03 absent.'
   B29:
     status: in-progress
-    notes: 'part 1a: the trip_series table; part 1b (exceptions and the trips link), materialisation, the repeat checks and publishing a repeat (P3b) landed; the app side and the series RPCs follow'
+    notes: 'Missing: skip and restore date, update_trip_series and its screen scope, dst-reanchor job, list_my_series, get_trip_series.'
   B38a:
     status: in-progress
-    notes: 'features.live_location is on and editable (the kill switch); live sessions, the stop rules, the driver and passenger clients and the passenger car are built; owed: live pickup range, the time-limit notice, the car drawing, sign-out stopping the driver task, PT-LIVE-05 on staging'
+    notes: 'Sharing code on main. Log search for coordinates (log-grep, PT-LIVE-05) not built. Also day-03 run and iOS video owed.'
   B42:
     status: done
-    notes: 'contest RPCs, the C04 list, detail and decision panel, their browser spec'
+    notes: 'Contest RPCs, C04 pages and browser spec on main.'
   B47:
     status: in-progress
-    notes: core-invariants job landed; limits, deep links, offline and multi-campus hardening still open
+    notes: Limits for contests, live starts and the search flag absent; T-CAMP-6 and search EXPLAIN evidence absent; campus sweep never run.
   B38b:
     status: in-progress
-    notes: 'the eta-live Edge Function is built (legs from the position through the pending stops, driver of an active session only); open: OSRM_URL and the route server on the host (B15), without which every routed call on staging is route_unavailable; the observed pace and eta.stops in the live task, the pickup range and the status line on M23, M11, M26 and M36'
+    notes: 'Live range only on the trip day page; Home next ride and trip page show planned times. OSRM on staging unverified.'
   B40:
-    notes: 'review M1 fixed: moderators take and dismiss no report about a staff member'
+    notes: 'admin_security_cancel and its console button absent; closing a report does not clear legal_hold (card follow-up).'
+    status: in-progress
   B38c:
     status: in-progress
-    notes: "part 1 built: the late evaluation, the driver's mark, late_arrival.marked and the wrap-up's late; part 2a built: report_arrival takes the geofence source, the flags, the device-time rule; part 2b (the 15-minute replacement, the contest) and the on-device detector follow"
+    notes: 'Code on main; only a phone run or the student is missing. Detector, marks, 15-minute replacement on main. Missing: day-04 and day-05 runs, real geofence run on a phone.'
   B99:
     status: planned
-    notes: after the freeze (student decision 17 Dec 2026)
+    notes: Self-pentest after the freeze not started; no pentest report. Local pentest tools belong to B50.
   B100:
-    status: planned
-    notes: after the freeze (student decision 17 Dec 2026)
+    status: in-progress
+    notes: 'Edge rate limit module, preflight and some runbooks exist. Missing: most listed runbooks, maintenance calendar, production-mode smoke, scans, staging walk-throughs.'
   B101:
-    status: planned
-    notes: after the freeze (student decision 17 Dec 2026)
+    status: in-progress
+    notes: 'Only search warm-up and timeout fixes are on main. Missing: k6 runner, staging run against targets, EXPLAIN plans, report in evidence/load.'
   B102:
-    status: planned
-    notes: after the freeze (student decision 17 Dec 2026)
+    status: in-progress
+    notes: 'Some labelling and screen-reader fixes landed. Missing: full pass of core screens, TalkBack and font-scale runs, results table in the TD.'
   B17:
     status: in-progress
-    notes: 'part 1 (backup.sh, restic) in review; open: restore.sh and restore-drill.sh (part 2), the uptime-probe watchdog, ops-health reads backup_ok'
+    notes: 'No weekly compose-smoke (PT-RATE-06) or nightly log-grep (PT-LOG-01). Alert e-mail and restore drill on host unrecorded.'
   B46:
-    status: in-progress
-    notes: "RPC, page, sidebar and count checks landed; open: Playwright on the seed's counts (Done when; 06 §9.2 Acceptance)"
+    status: done
+    notes: 'Overview on main; stack spec checks seed counts, passed 3 of 3 locally (PR 808); CI does not run it.'
   B16b:
     status: done
-    notes: 'deploy-staging.yml: after a push to main or a dispatch, off until STAGING_DEPLOY is on (B16c); no repository code on the runner, one forced-command key; ADR 0020; staging-e2e comes with its first user (B23)'
+    notes: 'Deploy workflow and preflight on main, deploying after each merge.'
   B41:
-    status: in-progress
-    notes: 'Staff and Users pages with their browser specs landed; open: the admin Manage roles link on the member page (06 §9.5)'
+    status: done
+    notes: 'Users and Staff pages, Manage roles link and browser specs on main.'
   B45:
     status: in-progress
-    notes: 'part 1, admin_list_settings and admin_update_settings with the step-up cap; open: admin_settings_history, the C09 and C10 pages, faculty and legal-document RPCs, the production-only refusals, the shared bounds fixtures'
+    notes: 'Rules, settings and reference pages on main. Shared bounds fixtures for Vitest and pgTAP (06 section 11) not found.'
   B20:
     status: in-progress
-    notes: 'on main: the entity and list audit RPCs, AuditTrail on the report page, page C11, the catalogue test, pgTAP audit rows and Playwright with axe; left: the campus, place and legal-document tests do not check that each save writes exactly one audit row'
+    notes: 'Audit page and catalogue test done; campus, place and legal-text saves lack a test that exactly one audit row is written.'
   B44:
     status: in-progress
-    notes: 'C07 part 1: admin_list_campuses (database); open: admin_upsert_campus with campuses.updated_at, the places calls, the C07 page, then the calendar (C08) and the rest'
+    notes: 'Campuses and gates built. Calendar page (C08) and admin_upsert_holiday, admin_delete_holiday absent.'
   B50:
     status: in-progress
-    notes: 'on main: security:all, the pentest tests, the coverage and known-issues registers; left: demo-attacks.sh, ZAP, testssl, MobSF, a committed report pack, the High and Medium dispositions, the pentest rows still partial or not built in pt-coverage'
+    notes: 'Attack script landed. ZAP, testssl, MobSF, committed report pack, finding dispositions and unbuilt pentest rows are missing.'
   B21:
     status: in-progress
-    notes: 'on main: the Android flows and workflow, the runner, the quarantine file, the iOS lane; left: the nightly changed, Android and log-grep jobs, pseudo-locale and android-compat, three green nightlies, the iOS auth-01 video, the F3 ADR, measured minutes'
+    notes: 'Nightly Android, changed and log-grep jobs, android-compat, pseudo-locale, F3 ADR not built; no three green nights, iOS auth-01 video or measured minutes.'
   B22:
     status: in-progress
-    notes: "on main: the drafted gate record, the dependency pass, the planted proofs and the labeler paths; left: the device, staging and iOS checks, the nightly lane, one export for the database container name, the student's sign-off and tag"
+    notes: 'Gate record drafted only; depends on B21. Container name still copied across tools; device, staging and iOS checks, nightly lane, student sign-off and tag open.'
   B51:
     status: in-progress
-    notes: "on main: TD, SD and FS chapters drafted; left: their unfilled sections and the student's review"
+    notes: 'TD and SD chapters drafted but still hold unfilled sections; generated parts and student review open.'
   B52:
     status: in-progress
-    notes: 'on main: UG, AG, IG and DG drafts and a Linux cloud install transcript; left: a fresh-clone run on the PC to a running app, the user guide member screenshots, AG screenshots regenerated by docs:gen, the docs index check'
+    notes: 'Guide drafts on main. User guide has no screenshots; install guide not followed on the PC; docs index check open.'
+  B16:
+    status: in-progress
+    notes: Host and deploy work; staging checks of B16c not built or run.
+  B16c:
+    status: in-progress
+    notes: No staging Realtime non-member, testssl or PT-RATE-05 check, no S-EDGE-1 or RAM record; phone sign-in clip owed.
+  B37:
+    status: in-progress
+    notes: Table, ending and weekly cancel landed. Nothing lets a passenger book a weekly seat or renews it; no app choice, no every-Monday flow.
+  B48:
+    status: in-progress
+    notes: No G-C record, grouped dependency pass, store-policy check or iOS evidence; depends on open core steps; student sign-off and tag.
+  B49:
+    status: in-progress
+    notes: No scheduled Android run on API 34 and 36, no three green nights, iOS videos or full start-up baseline.
+  B50a:
+    status: in-progress
+    notes: WAF config, local test and drafts on main. Weekly waf-lane job, PT-LOG-01 and two staging detection runs absent.
+  B55:
+    status: in-progress
+    notes: Gate record drafted only. Demo tape, core deck v0, student yes and tag absent.
+  B56:
+    status: done
+    notes: X1 design re-check signed in the review log under delegation, Tue 15 Dec.
+  B58:
+    status: in-progress
+    notes: Log redaction landed (#934); the photo work is absent.
+  B89:
+    status: done
+    notes: X7 design pass signed in the review log, with the M69 and M70 boards drawn.
+  B104:
+    status: in-progress
+    notes: 'Base seed has pins, safety data and Verified histories. Missing: v2 density on every campus, two weeks of past commutes, extras data, check of reset under 30 s.'
+  B105:
+    status: in-progress
+    notes: 'TD and FS chapters drafted. Missing: remaining unfilled sections in several chapters, PDF build record, sign-off.'
+  B106:
+    status: in-progress
+    notes: 'SD chapters drafted. Missing: unfilled sections, security results, pentest report, evidence pack, PDF, sign-off.'
+  B107:
+    status: in-progress
+    notes: 'Install guide and Linux cloud dry runs on main. Missing: classmate stranger test, Ubuntu transcript in evidence/stranger-test, fixes, sign-off.'
+  B108:
+    status: in-progress
+    notes: 'Deployment guide drafted. Missing: rehearsal on a fresh VM with 06a to 06c, transcript, restore drill, DEP clip, sign-off.'
+  B109:
+    status: in-progress
+    notes: 'User and admin guides drafted. Missing: extras sections, member screenshots, sign-off.'
+  B112:
+    status: in-progress
+    notes: 'Question bank and draft demo script on main. Missing: the deck, timed rehearsals, demo script acceptance.'
+  B113:
+    status: in-progress
+    notes: 'Handover drafts on main. Missing: the dated plan (still unfilled), recorded walkthrough and its link.'
