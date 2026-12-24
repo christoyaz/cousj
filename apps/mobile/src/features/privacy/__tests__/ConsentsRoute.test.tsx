@@ -198,4 +198,29 @@ describe('ConsentsRoute (M59 wired)', () => {
     });
     expect(mockRpc.mock.calls.filter(([name]) => name === 'record_consent')).toHaveLength(1);
   });
+
+  it('keeps the list, marks the consent withdrawn and offers Try again when the read after it fails', async () => {
+    await renderWithI18n(<ConsentsRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: LIVE_GIVEN }));
+    mockWithdraw = () => {
+      mockLive = 'withdrawn';
+      mockOffline = true;
+      return {
+        data: { purpose: 'live_location', action: 'withdraw', recorded: true },
+        error: null,
+        status: 200,
+      };
+    };
+    await fireEvent.press(screen.getByTestId('privacy-consents-withdraw-confirm'));
+    expect(await screen.findByText("Couldn't refresh.")).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: /^Live location sharing, Needed to offer rides · withdrawn/,
+      }),
+    ).toBeOnTheScreen();
+    mockOffline = false;
+    await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
+    await waitFor(() => expect(screen.queryByText("Couldn't refresh.")).toBeNull());
+    expect(screen.getByRole('button', { name: /^Live location sharing/ })).toBeOnTheScreen();
+  });
 });
