@@ -13,6 +13,7 @@ interface SheetProps {
   snapPoints: number[];
   enableDynamicSizing: boolean;
   onChange: (index: number) => void;
+  onAnimate?: (from: number, to: number) => void;
 }
 
 /** The props the sheet was last drawn with (Jest's sheet draws only its content). */
@@ -318,12 +319,28 @@ describe('AppBottomSheet and the iOS keyboard', () => {
     expect(snap).toHaveBeenCalledWith(0);
   });
 
-  it('keeps a lower height the member dragged to with the keyboard up', async () => {
+  // The library's order for a swipe down with the keyboard up: it closes the keyboard, then says where it
+  // animates to (onAnimate), and reports the new height (onChange) only once the animation ends.
+  it.each([
+    [1, 0],
+    [0, 1],
+  ])('from %d, a swipe to %d with the keyboard up stays there', async (before, to) => {
     await open('ios');
+    await change(before);
     await keyboard('keyboardWillShow');
-    await change(0);
+    await change(2);
+    await act(() => lastSheet(draw).onAnimate?.(2, to));
     await keyboard('keyboardWillHide');
-    expect(snap).toHaveBeenCalledWith(0);
+    expect(snap.mock.calls).toEqual([[to]]);
+  });
+
+  it('does not take the library’s own raise for a drag', async () => {
+    await open('ios');
+    await change(0);
+    await keyboard('keyboardWillShow');
+    await act(() => lastSheet(draw).onAnimate?.(0, 2));
+    await keyboard('keyboardWillHide');
+    expect(snap.mock.calls).toEqual([[0]]);
   });
 
   it('does not listen on Android, whose window resizes itself', async () => {
