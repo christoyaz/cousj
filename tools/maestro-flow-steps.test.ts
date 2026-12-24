@@ -98,6 +98,8 @@ describe('the proof flows', () => {
     const gone = after.indexOf("notVisible: 'Jad Tannous, Asks for a seat.*'");
     expect(back).toBeGreaterThanOrEqual(0);
     expect(gone).toBeGreaterThan(back);
+    // Still the list, not an error page, once the row is gone.
+    expect(after.slice(gone)).toMatch(/assertVisible: 'Léa Azar, Verified, Asks for a seat\.\*'/);
   });
 });
 

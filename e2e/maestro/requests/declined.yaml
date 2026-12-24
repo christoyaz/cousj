@@ -36,6 +36,7 @@ tags:
 - extendedWaitUntil:
     notVisible: 'Jad Tannous, Asks for a seat.*'
     timeout: 30000
+- assertVisible: 'Léa Azar, Verified, Asks for a seat.*'
 - takeScreenshot: proof-decline-driver
 - runFlow: ../common/start-dev-client.yaml
 - runFlow:

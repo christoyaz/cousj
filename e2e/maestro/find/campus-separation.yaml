@@ -20,7 +20,7 @@ tags:
       CAMPUS_CODE: 'CST'
       DAY: '${SEARCH_DAY}'
 - assertVisible: '.*Karim Haddad.*'
-- assertVisible: '\d+ drivers? going to CST.*'
+- assertVisible: '\d+ drivers? going to .*CST.*'
 - takeScreenshot: proof-campus-cst
 - runFlow:
     file: ../common/search-to-campus.yaml
@@ -35,5 +35,5 @@ tags:
       CAMPUS_CODE: 'CSM'
       DAY: '${SECOND_DAY}'
 - assertVisible: '.*Karim Haddad.*'
-- assertVisible: '\d+ drivers? going to CSM.*'
+- assertVisible: '\d+ drivers? going to .*CSM Medical Sciences.*'
 - takeScreenshot: proof-campus-csm
