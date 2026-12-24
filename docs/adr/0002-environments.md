@@ -18,37 +18,46 @@ given setting is changed.
 ## Decision
 
 1. **Four environments, fixed names.** `local`, `ci`, `staging`, `production`. The mobile app builds with the
-   profiles `development`, `e2e`, `staging` and `production` (05 §18); the host scripts and Postgres see the
-   same name as `APP_ENV` and as the database setting `app.env` (01 §6.1; `deploy.sh` sets it). No other
-   environment is added without an ADR; a demo is the `staging` environment with its seed, not a fifth one.
+   profiles `development`, `e2e`, `staging` and `production` (05 §18), and each sets `APP_ENV`; the hosted stack
+   gets `APP_ENV` from the host's `.env`, and `deploy.sh` copies it into the database setting `app.env`
+   (01 §6.1). No other environment is added without an ADR; a demo is the `staging` environment with its seed,
+   not a fifth one.
 2. **What differs, and what must not** (01 §5.1 is the full table):
 
    |          | local                                                | ci                  | staging                                                                              | production                        |
    | -------- | ---------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------ | --------------------------------- |
    | Supabase | CLI stack (`supabase start`, `supabase/config.toml`) | the same stack      | self-host compose (vendored, pinned; ADR 0017)                                       | the same compose                  |
-   | Identity | Keycloak `usj-dev`                                   | Keycloak `usj-dev`  | Keycloak `usj-dev` and our Entra test directory                                      | USJ's Entra only                  |
+   | Identity | Keycloak `usj-dev`                                   | Keycloak `usj-dev`  | Keycloak `usj-dev` only (no Entra test directory yet)                                | USJ's Entra only                  |
    | Data     | deterministic fictitious seed                        | seed and fixtures   | fictitious seed and demo reset                                                       | real members only                 |
    | Wallet   | MockWallet                                           | MockWallet          | MockWallet, « MODE TEST »                                                            | a licensed partner or off         |
    | Backups  | none (reseed)                                        | none                | nightly, encrypted, off-site (ADR 0021)                                              | WAL and nightly, off-site         |
    | Deploys  | `pnpm dev:up`                                        | pull-request checks | automatic after each change lands on `main`, until the student's rc.1 tag (ADR 0020) | only after the student's approval |
 
-   The code is the same in all four. A difference is configuration (below), not a branch of code on the
-   environment's name. The guards that keep a development convenience out of the hosted environments run in CI:
-   `cleartext-guard` (plain HTTP only in the development build), `profile-guard` (no production example turns on
-   the `idp-dev`, `mockwallet` or `waf` profile by default), `compose-guard` and `env:check` (names only, no
-   values).
+   The code is the same in all four: an environment differs by `.env` values, by `APP_ENV` and by public-config
+   rows (01 §1.3 item 3). Code may read `APP_ENV` to refuse something (seeds refuse `production`; production
+   refuses seed sentinels; some settings changes are refused in production), but no feature exists in one
+   environment only. Staging has no Entra test directory today (`AZURE_ENABLED=false` in
+   `infra/compose/staging.plain.env`; runbook `staging-host.md`), unlike the plan of 01 §5.1. The guards that
+   keep a development convenience out of the hosted environments run in CI: `cleartext-guard` (plain HTTP only
+   in the development build), `profile-guard` (no production example turns on the `idp-dev`, `mockwallet` or
+   `waf` profile by default), `compose-guard` and `env:check` (names only, no values).
 
 3. **Where a setting lives** (01 §6.1's four classes, restated with the files):
    - **Build-time public** (API URL, publishable key, `APP_ENV`): the app's EAS profile variables and the
-     console's `VITE_*` values; never a secret.
-   - **Deploy-time and secrets**: the host's `/opt/cousj/.env` and the GitHub environment secrets. Only the
-     student (staging) or STI (production) sets values; the repository holds names in the `.env.example`
-     files and `infra/compose/staging.plain.env` (no values that are secret).
-   - **Local stack only**: `supabase/config.toml` configures the CLI stack used by `local` and `ci`. It is not
-     read by staging or production: their redirect allow-list and factor switches come from `infra/compose`
-     (`ADDITIONAL_REDIRECT_URLS`, the commented `MFA_TOTP_*` names). A change to local sign-in behaviour is made
-     in the file, with a test in `tools/ci/gate-wiring.test.ts`; a change to a hosted one is made in
-     `infra/compose` and deployed by the workflow.
+     console's `VITE_*` build values. On a host, the console's `/config.js` (written by `deploy.sh` from the
+     host's public names) wins over the build, so one build serves any host. Never a secret.
+   - **Deploy-time and secrets**: the host's `/opt/cousj/.env` (mode 0600), the GitHub environment secrets, EAS
+     credentials and Supabase Vault for secrets Postgres itself needs. Only the student (staging) or STI
+     (production) sets values. The repository holds names in the `.env.example` files, and the plain
+     staging values in `infra/compose/staging.plain.env`.
+   - **Local stack only**: `supabase/config.toml` configures the CLI stack used by `local` and `ci`. Staging and
+     production do not read it. Their redirect allow-list and GoTrue settings come from the compose environment
+     (`ADDITIONAL_REDIRECT_URLS`, `GOTRUE_*` names from the host's `.env`; a name left unset takes GoTrue's
+     default, for example the authenticator factor, whose `MFA_TOTP_*` lines in the vendored compose are
+     commented out). **Changing a plain hosted value is two acts:** a pull request edits
+     `infra/compose/staging.plain.env`, and the student edits the host's `.env` by hand to match, because
+     `env-assemble.sh` runs once (runbook `staging-host.md`, step 11). A change to local sign-in behaviour is
+     made in `supabase/config.toml`, with a test in `tools/ci/gate-wiring.test.ts`.
    - **Business settings and public runtime config**: the `app_settings` table, edited through the audited
      `admin_update_settings` in the console; the public rows are served by `get_public_config()`.
 4. **Promotion path.** A change reaches `staging` only by landing on `main` (a squash-merged pull request whose
@@ -65,5 +74,6 @@ given setting is changed.
 - One page answers "what is different in staging"; the design table stays the detailed source, and a change to
   a cell of it is recorded here or in a later ADR, not only in the decisions log.
 - A new environment-dependent setting must say which of the four classes it belongs to; a setting that exists
-  in `supabase/config.toml` and in `infra/compose` must be changed in both, in two pull requests if need be.
+  in `supabase/config.toml` and in the hosted compose must be changed in both places, and a hosted plain value
+  needs the hand edit of the host's `.env` as well.
 - This record has no new dependency, service or cost.
