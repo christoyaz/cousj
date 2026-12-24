@@ -97,6 +97,26 @@ describe('infra/envoy/entrypoint.sh', () => {
   });
 });
 
+describe('the vendored entrypoint the wrapper redirects', () => {
+  it('still reads the listener template from /etc/envoy/lds.template.yaml, the path the wrapper replaces', () => {
+    const vendored = readFileSync(
+      join(repoRoot, 'infra/supabase-docker/volumes/api/envoy/docker-entrypoint.sh'),
+      'utf8',
+    );
+    expect(vendored).toContain('/etc/envoy/lds.template.yaml');
+  });
+
+  it('is not started by the wrapper when it no longer reads that path', () => {
+    const { dir } = stage('moved-entrypoint', template);
+    const upstream = join(dir, 'upstream-moved.sh');
+    writeFileSync(upstream, '#!/bin/sh\necho "STARTED"\n');
+    const result = run(dir, upstream);
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).not.toContain('STARTED');
+    expect(result.stderr).toMatch(/no longer reads/);
+  });
+});
+
 describe('the staging overlay', () => {
   const compose = readFileSync(join(repoRoot, 'infra/compose/docker-compose.cousj.yml'), 'utf8');
   const block = compose.slice(compose.indexOf('\n  api-gw:'), compose.indexOf('\n  auth:'));
