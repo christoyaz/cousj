@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(13);
+select plan(15);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -48,6 +48,15 @@ end;
 $$;
 
 
+-- As complete(), but the seat keeps its status.
+create function pg_temp.complete_keep(p_n int, p_ago interval) returns void
+language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.bookings set completed_at = now() - p_ago where id = pg_temp.b(p_n);
+  set local session_replication_role = origin;
+end;
+$$;
 create function pg_temp.asked() returns text
 language sql stable as $$
   select coalesce(string_agg(p.code, ',' order by p.code), '') from public.notifications as n
@@ -95,6 +104,23 @@ delete from public.blocks;
 update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day'
 where user_id = pg_temp.uid('U-DRV');
 select is(private.job_ratings_prompt(now()), 1, 'a member who is not active is not asked');
+
+-- 03 §3.18: a deleted account's id is taken off its bookings; the side left has nobody to rate.
+select pg_temp.reset();
+update public.profile_private set account_status = 'active', suspended_until = null
+where user_id = pg_temp.uid('U-DRV');
+set local session_replication_role = replica;
+update public.bookings set passenger_id = null where id = pg_temp.b(1);
+set local session_replication_role = origin;
+select is(private.job_ratings_prompt(now()), 0, 'nobody is asked to rate a deleted account');
+
+select pg_temp.reset();
+set local session_replication_role = replica;
+update public.bookings set passenger_id = pg_temp.uid('U-ACC'), status = 'disputed',
+  status_before_dispute = 'completed' where id = pg_temp.b(1);
+set local session_replication_role = origin;
+select pg_temp.complete_keep(1, interval '7 days');
+select is(private.job_ratings_prompt(now()), 2, 'a disputed seat that was completed, on the window''s last instant');
 
 select is((select r.error from private.job_runs as r where r.job = 'ratings-prompt' order by r.id desc limit 1), null,
   'the run records no error');

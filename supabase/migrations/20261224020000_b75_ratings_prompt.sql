@@ -24,7 +24,8 @@ begin
       from public.bookings as b
       cross join lateral (values (b.driver_id, b.passenger_id), (b.passenger_id, b.driver_id)) as s(user_id, other_id)
       join public.profile_private as pp on pp.user_id = s.user_id and pp.account_status = 'active'
-      where b.completed_at <= p_now - v_after and b.completed_at >= p_now - v_window
+      where s.other_id is not null -- 03 §3.18: a deleted account's id is taken off its bookings
+        and b.completed_at <= p_now - v_after and b.completed_at >= p_now - v_window
         and (b.status = 'completed' or b.status = 'disputed' and b.status_before_dispute = 'completed')
         and not private.is_blocked_between(s.user_id, s.other_id)
         and not exists (select 1 from public.ratings as r where r.booking_id = b.id and r.rater_id = s.user_id)
@@ -34,7 +35,7 @@ begin
     loop
       begin
         perform private.emit('rating.requested', v.user_id,
-          jsonb_build_object('booking_id', v.booking_id, 'trip_id', v.trip_id), v.dedupe_key);
+          jsonb_build_object('booking_id', v.booking_id, 'trip_id', v.trip_id), v.dedupe_key, p_now);
         v_rows := v_rows + 1;
       exception when others then
         v_errors := v_errors || ('prompt: ' || sqlstate);
