@@ -345,8 +345,8 @@ describe('infra/compose/docker-compose.dev.yml keycloak (01 §5.2.3, §8.2; 08 �
   const pinned = lock.images.get('quay.io/keycloak/keycloak');
 
   it('runs the image images.lock pins, by digest', () => {
-    expect(pinned?.tag).toBe('26.8.2');
-    expect(compose).toContain(`image: quay.io/keycloak/keycloak:26.8.2@${pinned?.digest ?? ''}`);
+    expect(pinned?.tag).toBe('26.8.3');
+    expect(compose).toContain(`image: quay.io/keycloak/keycloak:26.8.3@${pinned?.digest ?? ''}`);
   });
 
   it('imports the realm at start, on the single issuer host, with no bootstrap admin', () => {

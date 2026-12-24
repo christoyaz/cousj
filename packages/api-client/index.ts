@@ -181,11 +181,14 @@ export type {
 } from '@cousj/schemas';
 export {
   getMyRecentCampuses,
+  getSearchTimeWindow,
   SEARCH_FUNCTION_TIMEOUT_MS,
   searchTrips,
   type RecentCampusesClient,
+  type SearchTimeWindowClient,
   type SearchTripsClient,
   type SearchTripsQuery,
+  type SearchTripsResult,
 } from './src/search.ts';
 // B28: the publish write, the driver's trip page and the live-location grant.
 export type {
@@ -200,6 +203,7 @@ export type {
   TripStatus,
   TripStop,
 } from '@cousj/schemas';
+export { getContestWindow } from './src/contest-window.ts';
 export {
   getTrip,
   listCampuses,
@@ -260,6 +264,7 @@ export {
 export type { PinQuotePlace } from '@cousj/schemas';
 export {
   quoteEdit,
+  getPinRefine,
   quoteInsert,
   quoteInvite,
   quoteInviteForRequest,
@@ -271,6 +276,7 @@ export {
   type InviteQuote,
   type InviteQuoteInput,
   type PinQuote,
+  type PinRefineAnswer,
   type PinQuoteInput,
   type PublishQuote,
   type PublishQuoteInput,
@@ -284,6 +290,13 @@ export {
   type PlacesClient,
   type RecentPinsClient,
 } from './src/places.ts';
+// B43: the account deletion's calls (M61).
+export {
+  getDeletionBlockers,
+  requestAccountDeletion,
+  type AccountDeletionClient,
+} from './src/account-deletion.ts';
+export type { DeletionBlocker, DeletionRequest } from '@cousj/schemas';
 // B43: the privacy centre's reads.
 export {
   getDataExport,
@@ -400,6 +413,12 @@ export const createClient = ((
   return client;
 }) as typeof createSupabaseClient;
 export {
+  getMyHomePoint,
+  setMyHomePoint,
+  type HomePointClient,
+  type SetHomePointClient,
+} from './src/home-point.ts';
+export {
   getMyProfile,
   updateMyProfile,
   type MyProfileClient,
@@ -426,13 +445,28 @@ export {
   getCancelTerms,
   getLastTripChange,
   listMyTrips,
+  removePassenger,
   updateTrip,
   type CancelTripInput,
+  type RemovePassengerInput,
   type MyTripsClient,
   type MyTripsRole,
   type TripPatch,
   type UpdateTripInput,
 } from './src/my-trips.ts';
+// B37 part 4: the weekly seat (read and end; the weekly cancel is the app thread's).
+export type {
+  SeriesBooking,
+  SeriesBookingEnded,
+  SeriesBookingMember,
+  SeriesBookingStatus,
+  SeriesBookingWeek,
+} from '@cousj/schemas';
+export {
+  endSeriesBooking,
+  getSeriesBooking,
+  type SeriesBookingsClient,
+} from './src/series-bookings.ts';
 // B30: Home's read.
 export type { DrivingOccurrence, Home, HomeOccurrence, RidingOccurrence } from '@cousj/schemas';
 export { getHome, type HomeClient } from './src/home.ts';
@@ -557,9 +591,10 @@ export type {
   SanctionLifted,
   SanctionMember,
   SanctionPreview,
+  SanctionReasonCode,
   SanctionSearch,
 } from '@cousj/schemas';
-export { SANCTION_ACTIONS } from '@cousj/schemas';
+export { SANCTION_ACTIONS, SANCTION_REASON_CODES } from '@cousj/schemas';
 export {
   adminApplySanction,
   adminGetMember,
@@ -587,6 +622,20 @@ export {
   type SettingChange,
   type UpdateSettingsClient,
 } from './src/admin-settings.ts';
+// B45: the console's faculties and legal text versions.
+export type { AdminFaculty, AdminLegalVersion, FacultyKind } from '@cousj/schemas';
+export {
+  adminListFaculties,
+  adminListLegalVersions,
+  adminPublishLegal,
+  adminUpsertFaculty,
+  type FacultyFields,
+  type ListFacultiesClient,
+  type ListLegalClient,
+  type PublishLegalClient,
+  type UpsertFacultyClient,
+  type PublishLegalInput,
+} from './src/admin-reference.ts';
 // C07: the console's Campuses and places calls.
 export type { CampusRecord, CampusRow, GeoPoint, GeoPolygon, PlaceRow } from '@cousj/schemas';
 export {

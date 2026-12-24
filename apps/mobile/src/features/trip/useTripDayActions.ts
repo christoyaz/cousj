@@ -27,6 +27,7 @@ import {
   type LiveNotShared,
   type LiveStopReason,
 } from '../live/live-start';
+import { locationPromptDue } from '../live/live-readiness';
 import { useLiveSharing } from '../live/useLiveSharing';
 import { appError, useWrite } from './request-mutations';
 import {
@@ -81,7 +82,9 @@ export const staleTap = (error: { code: string }): boolean => error.code === 'in
  */
 export function noticeOf(error: AppError, recorded = false): DayNotice {
   if (error.code === 'confirm_early_required') return { kind: 'early' };
-  if (recorded && staleTap(error)) return { kind: 'error', key: ALREADY_RECORDED, params: {} };
+  // a refusal that names its rule keeps its own sentence: nothing was recorded for a trip never started
+  if (recorded && staleTap(error) && error.params?.['rule'] !== 'driver_not_started')
+    return { kind: 'error', key: ALREADY_RECORDED, params: {} };
   if (error.code === 'too_early') {
     const opens = error.params?.['opens_at'];
     const at = typeof opens === 'string' ? new Date(opens) : undefined;
@@ -128,6 +131,11 @@ export function useArrivalTaps(
 export interface ConsentAsk {
   recording: boolean;
   error?: AppError;
+  /**
+   * The consent is up to date and the sheet only shows the live-location notice before the phone asks for the
+   * location (08 `live.disclosure`): « Share my location » records nothing and goes on.
+   */
+  notice?: true;
 }
 
 export interface TripDayActions {
@@ -197,10 +205,15 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
   // True while the sheet is on the screen: a grant or a Not now arrives only through it.
   const sheetOpen = useRef(false);
 
-  const openSheet = useCallback(() => {
-    askedConsent.current = true;
+  // True while the open sheet is only the notice before the phone's own question: nothing is recorded by it.
+  const noticeOnly = useRef(false);
+
+  const openSheet = useCallback((notice = false) => {
+    // The notice is no ask of the consent: the server's refusal may still open the consent sheet after it.
+    if (!notice) askedConsent.current = true;
     sheetOpen.current = true;
-    setConsent({ recording: false });
+    noticeOnly.current = notice;
+    setConsent(notice ? { recording: false, notice: true } : { recording: false });
   }, []);
 
   /**
@@ -232,6 +245,14 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
         if (!mounted.current) return;
         if (due) {
           openSheet();
+          return;
+        }
+        // The consent stands, but the phone has not yet been asked for the location: the notice comes first, so the
+        // phone's own question is never the first the driver hears of it (08 `live.disclosure`).
+        const prompt = await locationPromptDue();
+        if (!mounted.current) return;
+        if (prompt) {
+          openSheet(true);
           return;
         }
       }
@@ -278,6 +299,14 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
   const acceptConsent = useCallback(
     (version: string) => {
       if (granting.current || !sheetOpen.current) return;
+      if (noticeOnly.current) {
+        // The consent was recorded before: only the phone's question is left.
+        sheetOpen.current = false;
+        noticeOnly.current = false;
+        setConsent(null);
+        void shareLive(false);
+        return;
+      }
       granting.current = true;
       setConsent({ recording: true });
       const controller = new AbortController();
@@ -315,7 +344,10 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
     if (granting.current || !sheetOpen.current) return;
     sheetOpen.current = false;
     setConsent(null);
-    setNotice({ kind: 'error', key: NOT_SHARED.consent_required, params: {} });
+    // Not now at the notice leaves the consent as it is: the location was not allowed, so nothing is shared.
+    const reason = noticeOnly.current ? 'permission_denied' : 'consent_required';
+    noticeOnly.current = false;
+    setNotice({ kind: 'error', key: NOT_SHARED[reason], params: {} });
   }, []);
 
   const prepare = useCallback(() => {

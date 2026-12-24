@@ -37,7 +37,7 @@ import {
   type PushMessage,
   type PushProvider,
 } from '../../../packages/push/src/index.ts';
-import { pushChannel, pushText } from '../_shared/push-text.ts';
+import { pushChannel, pushContent, type PushContent } from '../_shared/push-text.ts';
 import type { ClaimedRow, MarkResult, Svc } from '../_shared/svc.ts';
 
 export const CLAIM_BATCH = 100;
@@ -68,12 +68,13 @@ interface Outgoing {
   message: PushMessage;
 }
 
-function messageFor(row: ClaimedRow, token: string, body: string): PushMessage {
+function messageFor(row: ClaimedRow, token: string, content: PushContent): PushMessage {
   const data: Record<string, string> = { type: row.type, id: row.notification_id };
   if (row.deep_link !== null) data['url'] = row.deep_link;
   const message: PushMessage = {
     to: token,
-    body,
+    title: content.title,
+    body: content.body,
     data,
     priority: row.priority === 'high' ? 'high' : 'normal',
   };
@@ -226,8 +227,8 @@ async function round(svc: Svc, provider: PushProvider, summary: DispatchSummary)
   const outgoing: Outgoing[] = [];
   const results = new Map<number, MarkResult>();
   for (const row of rows) {
-    const body = pushText(row.generic_key);
-    if (body === undefined) {
+    const content = pushContent(row.generic_key, { tripAt: row.trip_at, role: row.role });
+    if (content === undefined) {
       results.set(row.id, {
         id: row.id,
         attempt: row.attempt,
@@ -238,7 +239,7 @@ async function round(svc: Svc, provider: PushProvider, summary: DispatchSummary)
       continue;
     }
     for (const token of row.tokens)
-      outgoing.push({ row, tokenId: token.id, message: messageFor(row, token.token, body) });
+      outgoing.push({ row, tokenId: token.id, message: messageFor(row, token.token, content) });
   }
   const outcomes = await sendAll(provider, outgoing);
   const dead = new Set<string>();
