@@ -689,6 +689,18 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.place_json(places, text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.place_json(places, text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.place_json(places, text)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.holiday_json(holidays)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.holiday_json(holidays)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.holiday_json(holidays)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.holiday_trips(date, uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.holiday_trips(date, uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.holiday_trips(date, uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.holiday_notify(text, uuid, jsonb, text, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.holiday_notify(text, uuid, jsonb, text, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.holiday_notify(text, uuid, jsonb, text, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.holiday_apply_trip(uuid, boolean, uuid, uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.holiday_apply_trip(uuid, boolean, uuid, uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.holiday_apply_trip(uuid, boolean, uuid, uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.campus_diff_value(jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.campus_diff_value(jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.campus_diff_value(jsonb)', false);
