@@ -1089,7 +1089,7 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
   2. the trip is visible to the caller (`scheduled`, not blocked; else `not_found`);
   3. `expires_at = least(departure_at − 15 min, now + 12 h) > now` (else `too_late`, DL-11);
   4. a free seat (`trip_full`);
-  5. `weekly` only on a series occurrence (*as built, B37 part 8d-2:* the series is `active`, the trip not `detached`, its Beirut weekday one the series runs, and the caller holds no `active` or `paused` standing seat of the series on that weekday, else `booking_conflict`; see §3.6);
+  5. `weekly` only on a series occurrence (*as built, B37 part 8d-2:* the series must be `active`, the trip not `detached` and its Beirut weekday one the series runs, else `invalid_input` (`scope`, `not_available`); and the caller must hold no `active` or `paused` standing seat of the series on that weekday, else `booking_conflict`; see §3.6);
   6. the pin is inside `trip.pin_distance_km` (1–100 km) of the trip's campus, the same rule as every other pin (`pin_out_of_area`, 04 §1.4);
   7. no pending or accepted request or invite for this pair (`duplicate_request`);
   8. no active booking of the caller with the same direction and local date, at any campus, and no overlapping trip the caller drives (`booking_conflict`; DL-18); *as built Tue 15 Dec 2026 (B33 part 3a; decisions log): also a live seat on a trip whose window meets this one's, as accept would refuse it; the detail names the seat's trip*;
