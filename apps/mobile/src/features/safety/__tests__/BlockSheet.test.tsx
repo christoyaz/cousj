@@ -31,6 +31,10 @@ describe('BlockSheet (M63)', () => {
   it('asks "Block <full name>?" as the header, then says what blocking does', async () => {
     await renderWithI18n(<BlockSheet {...props()} />);
     expect(screen.getByRole('header', { name: `Block ${NAME}?` })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: `Block ${NAME}?` })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
     expect(
       screen.getByText("You won't see each other's trips, requests or messages."),
     ).toBeOnTheScreen();

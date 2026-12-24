@@ -2273,7 +2273,7 @@ entries:
     legal_basis: membership
     retention: 'nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): nulled 30 days after the trip ends'
-    on_account_deletion: 'kept (future trips cancelled first, 03 §3.18; past ones pseudonymised, 08 §20.4)'
+    on_account_deletion: 'set to null when the driver is deleted (the row stays, 03 §3.18 as built, B43 part 5b)'
     tag: Core
   - table: public.trips
     column: home_label
@@ -2404,7 +2404,7 @@ entries:
     legal_basis: membership
     retention: 'nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): nulled 30 days after the trip ends'
-    on_account_deletion: 'kept (future trips cancelled first, 03 §3.18; past ones pseudonymised, 08 §20.4)'
+    on_account_deletion: 'set to null when the driver is deleted (the row stays, 03 §3.18 as built, B43 part 5b)'
     tag: Core
   - table: public.trips
     column: route_distance_m
@@ -2696,7 +2696,7 @@ entries:
     legal_basis: membership
     retention: 'nulled 30 days after the trip ends (02 §6.3.4, 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): nulled 30 days after the trip ends'
-    on_account_deletion: 'kept (future trips cancelled first, 03 §3.18; the owner set null)'
+    on_account_deletion: 'set to null for the stops the member owns (the row stays, 03 §3.18 as built, B43 part 5b)'
     tag: Core
   - table: public.trip_stops
     column: label
@@ -3253,7 +3253,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: kind
@@ -3264,7 +3264,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: trip_id
@@ -3275,7 +3275,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: passenger_id
@@ -3286,7 +3286,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: set_null
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: driver_id
@@ -3308,7 +3308,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: pickup_point
@@ -3320,7 +3320,7 @@ entries:
     legal_basis: membership
     retention: 'nulled 30 days after the trip ends (02 §6.4.3, §10.1)'
     retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): nulled 30 days after the trip ends'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: pickup_label
@@ -3332,7 +3332,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: note
@@ -3344,7 +3344,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: status
@@ -3355,7 +3355,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: closed_reason
@@ -3366,7 +3366,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: expires_at
@@ -3377,7 +3377,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: decided_at
@@ -3388,7 +3388,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: created_at
@@ -3399,7 +3399,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: updated_at
@@ -3410,7 +3410,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.holidays
     column: id
@@ -3963,7 +3963,8 @@ entries:
     purpose: "the cancellation's reason code, the driver's chip or the system's (B36, 03 §4.2)"
     sensitivity: M
     source: member
-    visible_to: [self (the driver), 'linked members (B31, B33)']
+    visible_to:
+      [self (the driver), 'its passengers, through list_my_trips, when the driver cancels']
     legal_basis: membership
     retention: 'with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3)'
     retention_job: none
@@ -4859,7 +4860,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: latest_quote_id
@@ -4870,7 +4871,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: detour_m
@@ -4881,7 +4882,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: detour_s
@@ -4892,7 +4893,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: pickup_eta_at
@@ -4903,7 +4904,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: campus_eta_at
@@ -4914,7 +4915,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: breaks_promise
@@ -4925,7 +4926,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.trip_stops
     column: booking_id
@@ -4970,7 +4971,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   - table: public.ride_requests
     column: invite_quote_id
@@ -4981,7 +4982,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept until the 30-day deletion; a pending one is withdrawn first (03 §3.18, 08 §20.4)'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
     tag: Core
   # B35 part 1a (02 §6.5, §10.1; 08 §20.4 :1444, §20.7 :1483): the 1:1 chat of a booking, P (02 §6.5.1 and §6.5.2
   # class both tables P, every column with it, as bookings follow their table's class); its two members only.
@@ -5805,7 +5806,7 @@ entries:
     tag: Core
   - table: private.banned_subjects
     column: action_id
-    purpose: 'the moderation_actions row of the ban (no foreign key)'
+    purpose: "the moderation_actions row of the ban, or of the suspension kept after an account deletion; a random id when none exists and for a ban decided on a departed member's report, so lifting an older ban cannot remove it (no foreign key)"
     sensitivity: S
     source: system
     visible_to: [system]
@@ -5824,6 +5825,39 @@ entries:
     retention: 'deleted when the ban is lifted; otherwise kept while the ban stands (02 §6.1.11; 08 §13.3)'
     retention_job: 'admin_lift_sanction deletes it at once (B40 part 2)'
     on_account_deletion: 'kept for the duration of the ban: it is the point of the table (a keyed hash, not an identifier; disclosed in the privacy notice)'
+    tag: Core
+  - table: private.banned_subjects
+    column: until
+    purpose: 'when a suspension kept after an account deletion ends; null for a ban (the one-way code of a suspended member who deleted the account stays until then, so they cannot return as a fresh account)'
+    sensitivity: S
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'a row with a date is deleted by the deletion job (every ten minutes) once the date has passed (B43 part 6); a ban row has none (02 §6.1.11; 08 §13.3)'
+    retention_job: 'private.job_complete_deletions (B43 part 6)'
+    on_account_deletion: 'kept until the suspension ends, at most the length of the suspension (a keyed hash, not an identifier; disclosed in the privacy notice)'
+    tag: Core
+  - table: private.banned_subjects
+    column: report_ids
+    purpose: 'the open reports a code kept after an account deletion waits for; a closed report leaves the list, and a code that waits for nothing else is deleted (the member cannot return as a fresh account before the matter is over)'
+    sensitivity: S
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "each id leaves when its report is closed (trigger on reports, B43 part 5c); empty for a ban's code (02 §6.1.11; 08 §13.3)"
+    retention_job: 'trigger private.release_report_code on public.reports (B43 part 5c)'
+    on_account_deletion: "kept until the report is closed, then the code goes, or stays until the end of the suspension or as a ban's does (ids of reports, no name; disclosed in the privacy notice)"
+    tag: Core
+  - table: private.banned_subjects
+    column: kind
+    purpose: "whether the code is a ban's (kept while the ban stands) or a code kept after an account deletion for a suspension or open reports (removed when it waits for nothing)"
+    sensitivity: S
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "a kept code goes when its suspension has ended and its reports are closed (B43 parts 5b, 5c, 6); a ban's code as 02 §6.1.11"
+    retention_job: 'trigger private.release_report_code and the deletion job, every ten minutes (B43)'
+    on_account_deletion: 'kept with the code it describes (a label, not an identifier)'
     tag: Core
   - table: public.live_sessions
     column: id

@@ -12,7 +12,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { BackHandler, Pressable, Text, View } from 'react-native';
+import { BackHandler, Pressable, Text, View, Keyboard } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { MandatorySheet } from './MandatorySheet';
 
@@ -185,5 +185,17 @@ describe('MandatorySheet (05 M11 S0-88)', () => {
     // The modal layer hides its siblings from the screen reader, so the control is found by its test ID.
     await fireEvent.press(screen.getByTestId('hide', { includeHiddenElements: true }));
     expect(mockSheet.dismiss).toHaveBeenCalled();
+  });
+});
+
+describe('MandatorySheet over the keyboard (B06)', () => {
+  it('puts the keyboard away before it opens, so it is not drawn under it', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    mockSheet.present.mockClear();
+    await show(true);
+    expect(dismiss.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSheet.present.mock.invocationCallOrder[0] ?? 0,
+    );
+    dismiss.mockRestore();
   });
 });
