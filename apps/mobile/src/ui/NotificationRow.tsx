@@ -25,6 +25,8 @@ export interface NotificationRowProps {
   description?: string;
   /** The second line as read, when it differs ("Pickup between 07:39 and 07:43 …"). */
   descriptionSpoken?: string;
+  /** A message written to the member, under the second line and never cut short. */
+  message?: string;
   /** "07:05", "Yesterday", "Sun" or "Mon 5 Oct". */
   time: string;
   /** New when the inbox opened: the stronger title and the dot, for this visit. */
@@ -39,6 +41,7 @@ export function NotificationRow({
   title,
   description,
   descriptionSpoken,
+  message,
   time,
   unread,
   onPress,
@@ -50,6 +53,7 @@ export function NotificationRow({
     unread ? t('notifications.row.unread.a11y') : undefined,
     title,
     descriptionSpoken ?? description,
+    message,
     time,
   ]
     .filter((part) => part !== undefined)
@@ -119,6 +123,11 @@ export function NotificationRow({
               {time}
             </AppText>
           </View>
+          {message === undefined ? null : (
+            <AppText role="secondary" style={secondary}>
+              {message}
+            </AppText>
+          )}
         </View>
         {/* A read row keeps the dot's place, so every time ends on one edge, as the board draws it. */}
         <View

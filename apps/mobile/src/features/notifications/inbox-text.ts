@@ -24,6 +24,8 @@ export interface InboxText {
   title: string;
   description?: string;
   descriptionSpoken?: string;
+  /** What staff wrote to everyone on the trip; the row shows it whole. */
+  message?: string;
 }
 
 function text(ctx: NotificationCtx, name: string): string | undefined {
@@ -266,9 +268,7 @@ export function inboxText(
     }
     case 'trip.security_cancelled': {
       // 06 §9.3: the moderator may write to everyone on the trip.
-      const written = text(ctx, 'user_message');
-      if (written === undefined) return plain;
-      return { ...plain, description: [plain.description, written].filter(Boolean).join(' · ') };
+      return { ...plain, message: text(ctx, 'user_message') };
     }
     default:
       return plain;

@@ -72,6 +72,17 @@ describe('NotificationRow (05 M43, S0-121)', () => {
     expect(screen.getByText('07:05').parent).toBe(screen.getByText(base.description ?? '').parent);
   });
 
+  it('writes a staff message in full under the second line, and reads it with the row', async () => {
+    const message = 'Please do not travel with this driver today; arrange another way home.';
+    await renderWithI18n(<NotificationRow {...base} message={message} />);
+    expect(screen.getByText(message)).not.toHaveProp('numberOfLines');
+    expect(
+      screen.getByRole('button', {
+        name: `Maya Khoury asks for a seat, Mon 12 Oct · to CST, ${message}, 07:05`,
+      }),
+    ).toBeOnTheScreen();
+  });
+
   it('draws the 40 dp disc in the neutral tone, and teal only for good news', async () => {
     await renderWithI18n(<NotificationRow {...base} testID="plain" />);
     expect(styleOf('plain-disc')).toMatchObject({

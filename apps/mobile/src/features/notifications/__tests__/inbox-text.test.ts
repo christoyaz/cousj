@@ -94,12 +94,11 @@ describe('inboxText: a sentence for every catalogue event (B34)', () => {
       departure_at: '2026-10-12T14:30:00Z',
     };
     const written = { ...ctx, user_message: 'Please do not travel.' };
-    expect(inboxText(t, 'trip.security_cancelled', written, codes).description).toBe(
-      'Mon 12 Oct · from CST · Please do not travel.',
-    );
-    expect(inboxText(t, 'trip.security_cancelled', ctx, codes).description).toBe(
-      'Mon 12 Oct · from CST',
-    );
+    expect(inboxText(t, 'trip.security_cancelled', written, codes)).toMatchObject({
+      description: 'Mon 12 Oct · from CST',
+      message: 'Please do not travel.',
+    });
+    expect(inboxText(t, 'trip.security_cancelled', ctx, codes).message).toBeUndefined();
   });
 
   it('keeps the names where the ctx has them, and drops them where it does not', () => {
