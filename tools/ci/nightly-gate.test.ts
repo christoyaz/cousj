@@ -148,6 +148,27 @@ describe('the nightly gate: does pr-suite run tonight?', () => {
     expect((await gate(scheduled, api.fetcher)).run).toBe(false);
   });
 
+  it.each(['failure', 'cancelled', 'timed_out'])(
+    'runs again on the same commit when the Android run ended in %s (B21)',
+    async (conclusion) => {
+      const red = run(
+        1,
+        SHA,
+        [...suite('success'), done('android-e2e / run', conclusion)],
+        'failure',
+      );
+      const result = await gate(scheduled, fakeApi([red]).fetcher);
+      expect(result.run).toBe(true);
+    },
+  );
+
+  it('skips as before when the Android run passed or was switched off (B21)', async () => {
+    for (const job of [done('android-e2e / run', 'success'), done('android-e2e', 'skipped')]) {
+      const earlier = run(1, SHA, [...suite('success'), job]);
+      expect((await gate(scheduled, fakeApi([earlier]).fetcher)).run).toBe(false);
+    }
+  });
+
   it('needs static, unit and db each green: a missing or skipped one is not a pass', () => {
     const noDb = suite('success').filter((job) => job.name !== 'pr-suite / db');
     expect(decide({ sha: SHA, runId: RUN_ID, runs: [run(800, SHA, noDb)] }).run).toBe(true);
