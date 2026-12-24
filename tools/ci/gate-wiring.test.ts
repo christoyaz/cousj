@@ -1129,13 +1129,13 @@ describe('the B03a db job, its static checks and the local stack', () => {
   });
 });
 
-// C3 (Fri 27 Nov 2026): the idp job was folded into db. Thu 24 Dec 2026 (landing speed): the two suites that sign
-// personas in through Keycloak, int:test and idp:test, run in the integration job, beside db.
-describe('pr-checks.yml idp tests in integration (B07, B08a; C3)', () => {
+// C3 (Fri 27 Nov 2026): the idp job was folded into db. Thu 24 Dec 2026 (landing speed): a second job,
+// integration, runs int:test and the canary beside db, on a stack and a Keycloak of its own.
+describe('pr-checks.yml idp tests in db (B07, B08a; C3)', () => {
   const workflow = parse(repoFile('.github/workflows/pr-checks.yml')) as {
     jobs: Record<string, { steps: { run?: string }[] }>;
   };
-  const steps = workflow.jobs['integration']?.steps ?? [];
+  const steps = workflow.jobs['db']?.steps ?? [];
   const runs = steps.map((step) => step.run ?? '');
 
   it("starts the Supabase CLI stack, then Keycloak, before the sign-in tests: GoTrue's keycloak provider needs both", () => {
@@ -1293,22 +1293,23 @@ describe('the B10 persona matrix harness in CI (design 09 §4.3, §5.2; 08 §7.5
     ).toHaveLength(2);
   });
 
-  // C3: the canary runs in db, after the main pgTAP run, as pnpm verify runs it.
-  it('canary: the stack, the migrations, pgTAP, then the canary script, in db; ci-ok needs it', () => {
-    const at = order('db', [
+  // C3: the canary runs after the integration suite, on the database that suite wrote to, as pnpm verify runs it.
+  // Thu 24 Dec 2026: both are in the integration job, so its pgTAP run still proves the files pass on such a database.
+  it('canary: the stack, the migrations, the integration suite, then the canary script; ci-ok needs it', () => {
+    const at = order('integration', [
       'pnpm exec supabase start -x vector,logflare,studio',
       'pnpm db:reset',
-      'pnpm db:test',
+      'pnpm int:test',
       'node tools/security/canary.ts',
     ]);
     expect(at.every((index) => index >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    const step = workflow.jobs['db']?.steps[at[3] ?? -1];
+    const step = workflow.jobs['integration']?.steps[at[3] ?? -1];
     expect(step?.run).toBe('node tools/security/canary.ts');
     expect(step).not.toHaveProperty('if');
     expect(step).not.toHaveProperty('continue-on-error');
-    expect(workflow.jobs['ci-ok']?.needs).toContain('db');
-    expect(workflow.jobs['db']?.['timeout-minutes']).toBeLessThanOrEqual(25);
+    expect(workflow.jobs['ci-ok']?.needs).toContain('integration');
+    expect(workflow.jobs['integration']?.['timeout-minutes']).toBeLessThanOrEqual(25);
   });
 
   it('static: the RPC coverage check and the static config check, with no database', () => {
@@ -1335,7 +1336,7 @@ describe('the B10 persona matrix harness in CI (design 09 §4.3, §5.2; 08 §7.5
   });
 
   // Pass 2, F6: ci-ok needs db, which runs the canary, so pnpm verify (the whole required suite, locally) runs it too.
-  it('pnpm verify runs the canary after the main pgTAP run, as the db job does', () => {
+  it('pnpm verify runs the canary after the main pgTAP run, as CI does', () => {
     const steps = scripts['verify']?.split(' && ') ?? [];
     expect(steps).toContain('node tools/security/canary.ts');
     expect(steps.indexOf('node tools/security/canary.ts')).toBeGreaterThan(
@@ -1512,25 +1513,21 @@ describe("a job with the stack prints Realtime's log when it fails (issue #100)"
     },
   );
 
-  // C3: the idp job's log step moved with its tests, under the same rules as the Realtime one.
-  it('integration: prints the Keycloak and GoTrue logs the same way, after the sign-in tests', () => {
-    const idpLogs = named('integration', 'Keycloak and GoTrue logs');
-    const suite = stepsOf('integration').findIndex((step) => step['run'] === 'pnpm idp:test');
+  // C3: the idp job's log step moved with its tests, under the same rules as the Realtime one. Both jobs run
+  // Keycloak sign-ins.
+  it.each([
+    ['db', 'pnpm idp:test'],
+    ['integration', 'pnpm int:test'],
+  ])('%s: prints the Keycloak and GoTrue logs the same way, after %s', (job, command) => {
+    const kcLogs = named(job, 'Keycloak and GoTrue logs');
+    const suite = stepsOf(job).findIndex((step) => step['run'] === command);
     expect(suite).toBeGreaterThanOrEqual(0);
-    expect(idpLogs).toBeGreaterThan(suite);
-    expect(idpLogs).toBeLessThan(named('integration', 'Realtime logs'));
-    expect(stepsOf('integration')[idpLogs]?.['run']).toBe(
+    expect(kcLogs).toBeGreaterThan(suite);
+    expect(kcLogs).toBeLessThan(named(job, 'Realtime logs'));
+    expect(stepsOf(job)[kcLogs]?.['run']).toBe(
       'docker compose -f infra/compose/docker-compose.dev.yml logs keycloak\ndocker logs supabase_auth_cousj\n',
     );
-    onlyOnFailure(stepsOf('integration')[idpLogs]);
-  });
-
-  // The console end-to-end signs in through a stand-in, so db has no Keycloak to print; GoTrue's log stays.
-  it('db: prints the GoTrue log when it fails', () => {
-    const gotrue = named('db', 'GoTrue logs');
-    expect(gotrue).toBeGreaterThanOrEqual(0);
-    expect(stepsOf('db')[gotrue]?.['run']).toBe('docker logs supabase_auth_cousj');
-    onlyOnFailure(stepsOf('db')[gotrue]);
+    onlyOnFailure(stepsOf(job)[kcLogs]);
   });
 });
 
@@ -2626,10 +2623,10 @@ describe('the database jobs: db and integration run every check the one db job r
       'pnpm functions:test',
       'pnpm db:lint',
       'pnpm db:advisors',
-      'node tools/security/canary.ts',
+      'pnpm idp:test',
       'pnpm e2e:console',
     ],
-    integration: ['pnpm int:test', 'pnpm idp:test'],
+    integration: ['pnpm int:test', 'node tools/security/canary.ts'],
   };
 
   const checksOf = (job: string): Step[] =>
@@ -2663,16 +2660,35 @@ describe('the database jobs: db and integration run every check the one db job r
     const unknown = stepsOf(job)
       .filter((step) => step.run !== undefined && !known.has(step.run))
       .map((step) => step.name);
-    expect(unknown).toEqual(
-      job === 'db'
-        ? [
-            "Keep the stack's ports free",
-            "Playwright's browsers and their system packages (design 06 §13.3)",
-            'GoTrue logs',
-            'Realtime logs',
-          ]
-        : ["Keep the stack's ports free", 'Keycloak and GoTrue logs', 'Realtime logs'],
-    );
+    expect(unknown).toEqual([
+      "Keep the stack's ports free",
+      ...(job === 'db'
+        ? ["Playwright's browsers and their system packages (design 06 §13.3)"]
+        : []),
+      'Keycloak and GoTrue logs',
+      'Realtime logs',
+    ]);
+  });
+
+  // Round 1 of the review: a second reset between two checks changes the database the next one sees, and a setup
+  // step that cannot fail lets the checks run on whatever is there.
+  it.each(jobs)('%s runs each setup step once, before its first check, and it can fail', (job) => {
+    const steps = stepsOf(job);
+    const first = steps.findIndex((step) => CHECKS[job]?.includes(step.run ?? ''));
+    for (const command of [...setup, keycloak]) {
+      const at = steps.flatMap((step, index) => (step.run === command ? [index] : []));
+      expect(at, command).toHaveLength(1);
+      expect(at[0], command).toBeLessThan(first);
+      expect(steps[at[0] ?? -1], command).not.toHaveProperty('if');
+      expect(steps[at[0] ?? -1], command).not.toHaveProperty('continue-on-error');
+    }
+  });
+
+  // A shell of one's own (`bash -c '... || true'`) turns any command green.
+  it.each(jobs)('%s sets no shell of its own, on the job or a step', (job) => {
+    expect(workflow.jobs[job]).not.toHaveProperty('defaults');
+    for (const step of stepsOf(job)) expect(step, step.name).not.toHaveProperty('shell');
+    expect(workflow).not.toHaveProperty('defaults');
   });
 
   // PR 804: the stack's ports lie in Linux's range for outgoing connections; every machine that starts it reserves them.
