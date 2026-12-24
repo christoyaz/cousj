@@ -2,8 +2,10 @@
 // trip", then each change as the old value struck through → the new one (the departure, "At CST by"), the
 // passenger's own pickup as the new range alone (the server sends no old pickup), Keep my seat (filled) and Cancel
 // for free (outlined; the page opens M31, whose terms are the server's, 05 M32 Writes). Until the change is read
-// neither action runs; a failed read has Try again. When the driver moved the trip and moved it back before it was
-// read, no field is left and one sentence says the trip is back to the agreed times. The scrim, back and a swipe down close it, and change nothing.
+// neither action runs; a failed read has Try again.
+// When the driver changed the trip and changed it back before it was read, no field is left: one sentence says so,
+// beside the passenger's current pickup on a trip to the campus. The scrim, back and a swipe down close it, and
+// change nothing.
 // Fed by props: the page reads the change, sends "Keep my seat" and opens M31.
 import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
@@ -107,6 +109,14 @@ export function TripChangeSheet({
   const ready = query.status === 'ready' ? query.change : null;
   const failure = query.status === 'error' ? errorText(query.error, REF) : null;
   const rows = ready === null ? null : changeRows(ready, direction);
+  const noRows =
+    rows !== null && rows.departure === null && rows.arrival === null && rows.pickup === null;
+  const note =
+    ready !== null && isBackToAgreed(ready)
+      ? t('trip.changes.back')
+      : noRows
+        ? t('trip.changes.other')
+        : null;
   const title = t('trip.changes.title', {
     name: driverName,
     day: formatWeekday(departureAt, 'long'),
@@ -174,16 +184,11 @@ export function TripChangeSheet({
         {rows?.arrival == null
           ? null
           : moved('campus', t('trip.changes.arrival', { campus }), rows.arrival)}
-        {rows !== null &&
-        rows.departure === null &&
-        rows.arrival === null &&
-        rows.pickup === null ? (
+        {note === null ? null : (
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-            {ready !== null && isBackToAgreed(ready)
-              ? t('trip.changes.back')
-              : t('trip.changes.other')}
+            {note}
           </AppText>
-        ) : null}
+        )}
         {error === undefined ? null : (
           <StatusStrip kind="error" text={error} testID="trip.changes.refusal" />
         )}

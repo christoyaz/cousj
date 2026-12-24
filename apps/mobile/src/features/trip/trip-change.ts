@@ -29,11 +29,13 @@ export function changeRows(change: TripChange, direction: 'to_campus' | 'from_ca
     departure,
     arrival,
     // The server always sends the seat's current pickup time, so it is a change only beside a time that moved or a
-    // moved pin (which re-promises the pickups).
+    // moved pin (which re-promises the pickups), or after a change that was changed back.
     pickup:
       direction === 'to_campus' &&
       change.newPickupEtaAt !== null &&
-      (departure !== null ||
+      // Changed back: the edits re-timed the pickups all the same, and no old pickup says whether it moved.
+      (isBackToAgreed(change) ||
+        departure !== null ||
         arrival !== null ||
         change.fields.some((f) => f.name === 'home_pin_moved_m'))
         ? new Date(change.newPickupEtaAt)
@@ -43,7 +45,8 @@ export function changeRows(change: TripChange, direction: 'to_campus' | 'from_ca
 
 // The driver moved the trip and moved it back before the passenger looked: the server merges the unread changes per
 // field and leaves out each field that ends where it began (migration 20261222740000), so no field is left. Only then
-// is every value back; one field that is still changed, a time or the seats or the note, is not "back".
+// is every listed value back; one field that is still changed, a time or the seats or the note, is not "back". The
+// pickup is not a listed field, so nothing here says that it is where it was.
 export function isBackToAgreed(change: TripChange): boolean {
   return change.fields.length === 0;
 }
