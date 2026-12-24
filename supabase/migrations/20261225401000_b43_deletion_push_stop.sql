@@ -6,6 +6,8 @@
 -- condition is in b41_staff_alert_block.sql, which re-creates private.emit once for both rules). (3) svc.outbox_claim cancels, instead of claiming, a due push of such a member
 -- once no trip of theirs runs. The goodbye is a screen, never a push. The completion part deletes the
 -- tokens for good.
+-- replaces: public.request_account_deletion 20261222410000
+-- replaces: svc.outbox_claim 20261225380000
 
 create or replace function public.request_account_deletion() returns jsonb
 language plpgsql volatile security definer set search_path = ''

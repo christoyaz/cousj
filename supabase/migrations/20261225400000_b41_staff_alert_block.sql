@@ -6,6 +6,10 @@
 -- changes: the body is B36 part 3c's (push key) apart from that one condition and the push stop of a member with a deletion
 -- scheduled (B43 part 1b: no push to them unless a trip of theirs runs; the in-app notice is still stored), and the actor still
 -- never hears about their own action. The same signature, so create or replace keeps the owner-only grants; they are stated again below.
+-- replaces: private.emit 20261217000500
+-- replaces: private.job_core_invariants 20261218140000
+-- replaces: private.open_dispute 20261217230000
+-- replaces: private.open_late_contest 20261222090000
 
 create or replace function private.emit(
   p_event_type text, p_recipient_id uuid, p_ctx jsonb, p_dedupe_key text, p_not_before timestamptz default now(),

@@ -20,6 +20,9 @@ with its newest earlier definition (main plus the push and export line).
 Only `svc.outbox_claim` had been built on older text (b13a_push_outbox): it dropped B34's trip time and role and the late
 and stale reminder cancel.
 
+Each re-creating migration of this branch carries its `-- replaces:` lines. If `claude/inbox-staff-message` lands first,
+take its `private.emit` text and renumber above 20261225402000.
+
 ## CHANGELOG
 
 ### Changed

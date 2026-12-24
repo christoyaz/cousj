@@ -2,6 +2,7 @@
 -- never had an expires_at, so its row was kept for ever; the retention job now deletes it 30 days after it was asked for
 -- (an abandoned build turns failed only when export_mark_failed runs or the member asks again, 02 §6.1.10). A row still requested or building has no period and stays.
 -- private.job_retention_exports (b43_privacy_retention.sql) as it was, with the one delete added.
+-- replaces: private.job_retention_exports 20261222230000
 create or replace function private.job_retention_exports(p_now timestamptz) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$

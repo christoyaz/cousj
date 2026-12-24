@@ -27,6 +27,7 @@ import { DayStatePage } from './DayStatePage';
 import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen';
 import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
+import { passengerSeatMarked } from '../trip-wrap-up';
 import { hasWrapUp, opensWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M36';
@@ -60,10 +61,11 @@ function PassengerDayRoute({
   const car = useLiveCar(tripId, live, trip);
   // My mark or my result is read here while the trip still runs for the others (05 M39 Accept, M40, §6.8): a seat
   // marked absent (or under review) reads and contests it, a seat dropped off shows its result.
-  const absent = trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed';
+  const absent = passengerSeatMarked(trip.status, trip.myBooking.status);
   const early = trip.myBooking.status === 'completed';
   // early also covers an interrupted trip on which my seat had completed
   const up = opensWrapUp(trip.status, absent || early, early);
+  const focused = useIsFocused();
   return (
     <>
       <View style={{ flex: 1 }} {...(up && !wrapUp.closed ? hiddenFromAccessibility : {})}>
@@ -73,6 +75,7 @@ function PassengerDayRoute({
           actions={actions}
           pickupCode={pickupCode}
           car={car}
+          focused={focused}
           onBack={() => router.back()}
           onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
           onMessage={(conversationId) =>

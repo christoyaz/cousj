@@ -24,7 +24,7 @@ const MAYA_RIDE = 'd2300000-0000-4000-8000-000000000016';
 const CSH_TRIP = 'd2300000-0000-4000-8000-000000000006';
 
 /**
- * Whether today's trip, Karim's, leaves on a Monday in Beirut. It departs a few minutes after the reset (220 s), so
+ * Whether today's trip, Karim's, leaves on a Monday in Beirut. It departs a few minutes after the reset (480 s), so
  * for a reset in the last minutes of a Sunday or a Monday it is already on the next day: the weekday is that of the
  * trip's own departure, never of the reset instant.
  */
@@ -106,7 +106,7 @@ const seriesAccounts = (
  * requests, seats and trips go first: a database that already holds a demo seed (`pnpm demo:reset`) cannot lose a driver.
  */
 function seeded(query: string, now: Date = new Date(), before = ''): unknown {
-  // Dated per call: today's trip departs 220 s after the reset, so a reset instant fixed at load would be stale.
+  // Dated per call: today's trip departs 480 s after the reset, so a reset instant fixed at load would be stale.
   const out = psql(`begin;
 delete from public.ride_requests;
 delete from public.bookings;
@@ -412,7 +412,7 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
   });
 
   it('DS-02 and DS-03: the demo profile, no upcoming Monday trip for Karim but today’s on a Monday, no completed drive for the find-01 driver', () => {
-    // Today's trip departs 220 s after the reset and is Karim's: on a Monday (Beirut) it is the one Monday trip he
+    // Today's trip departs 480 s after the reset and is Karim's: on a Monday (Beirut) it is the one Monday trip he
     // holds, and nothing else of his is on a Monday (T1 and T2 skip Mondays, his series run Tuesday to Friday).
     const now = new Date();
     const monday = todayLeavesOnMonday(now);
@@ -508,7 +508,7 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
       const date = new Date(day).toISOString().slice(0, 10);
       for (const hour of ['04:00', '19:00', '21:58']) {
         // 06:00, 21:00 and 23:58 in Beirut (UTC+2 in winter): before and after the 07:25 commutes, and in the last
-        // minutes of the day, when today's trip (220 s after the reset) already leaves on the next day.
+        // minutes of the day, when today's trip (480 s after the reset) already leaves on the next day.
         const now = new Date(Math.max(Date.parse(`${date}T${hour}:00Z`), Date.now()));
         for (const problem of seriesProblems(now))
           failures.push(`${now.toISOString()}: ${problem}`);

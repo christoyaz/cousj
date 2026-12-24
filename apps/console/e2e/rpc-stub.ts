@@ -83,7 +83,7 @@ const signedIn = new WeakSet<Page>();
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 /** The stand-in session the token endpoint hands back: a well-formed unsigned token, one hour long. */
-function standInSession() {
+export function standInSession() {
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const token = `${base64url({ alg: 'none', typ: 'JWT' })}.${base64url({
     sub: '5e6f7a8b-9c0d-4e1f-a2b3-4c5d6e7f8a9b',
@@ -145,6 +145,16 @@ async function serveAuth(page: Page): Promise<void> {
 }
 
 /**
+ * Starts the sign-in through the console's own pages (the stand-in auth endpoints, then /login and its button) and
+ * returns once the button is pressed: where it ends (the shell, /mfa, /no-access) is the caller's to wait for.
+ */
+export async function startSignIn(page: Page): Promise<void> {
+  await serveAuth(page);
+  await page.goto('/login');
+  await page.getByRole('button', { name: en('console.login.button') }).click();
+}
+
+/**
  * Opens `path` as a signed-in staff member. The first call signs in through the console's own pages (/login, the
  * stand-in IdP, /auth/callback) and then moves to `path` inside the app, since the session lives in memory only and
  * a plain `page.goto` would lose it; later calls on the same page move inside the app too. The staff API must be
@@ -152,9 +162,7 @@ async function serveAuth(page: Page): Promise<void> {
  */
 export async function openSignedIn(page: Page, path = '/'): Promise<void> {
   if (!signedIn.has(page)) {
-    await serveAuth(page);
-    await page.goto('/login');
-    await page.getByRole('button', { name: en('console.login.button') }).click();
+    await startSignIn(page);
     await page.getByRole('banner').waitFor();
     signedIn.add(page);
   }

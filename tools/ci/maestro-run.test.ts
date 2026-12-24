@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
   CLEAR_BROWSER,
+  RESET_ARGS,
   flowEnv,
   sceneVideos,
   parseArgs,
@@ -371,6 +372,12 @@ describe('the map of a run with no tile server', () => {
     expect(wantsMap({ file: 'a.yaml', tags: ['core'] }, 'test')).toBe(true);
     expect(wantsMap({ file: 'b.yaml', tags: ['core', 'nomap'] }, 'test')).toBe(false);
     expect(wantsMap({ file: 'a.yaml', tags: ['core'] }, undefined)).toBe(false);
+  });
+});
+
+describe('the reset before each flow', () => {
+  it("dates today's trip 220 s ahead, as the flows' steps expect, whatever the demo uses", () => {
+    expect(RESET_ARGS.slice(-4)).toEqual(['--target', 'local', '--today-in', '220']);
   });
 });
 
