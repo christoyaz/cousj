@@ -6,10 +6,10 @@
 # or on a later day (the design says "8-day-old"; the seed is 7 days, so a run on the reset day before noon finds
 # the chat still open and stops at "Past"). The flow only reads: it sends nothing. UNVERIFIED: never run on a device;
 # the ids were checked against the code on 23 Dec. Not covered: the "Kept for a report" banner (a held chat).
+# Not in the `core` suite: it passes only later than the morning of the reset day.
 appId: app.cousj.dev
 tags:
   - chat
-  - core
   - scene:DS-05
 ---
 - runFlow: ../common/start-dev-client.yaml

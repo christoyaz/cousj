@@ -6,7 +6,7 @@ B36 and the demo scenes DS-02, DS-05, DS-08, DS-09: seven phone flows for the An
 
 ### Added
 
-- Phone test flows: trips-01 (the driver edits, the passenger reviews the change and cancels for free), trips-02 (a late cancellation shows the server's terms), trips-03 (a driver's late cancellation needs a reason and the passenger sees it), pub-02 (a weekly trip and its return), chat-02 (a read-only chat), safe-01 (report with the chat attached, and block), notif-01 (the inbox opens the right screen and clears the badge). Flows that hand over to another persona clear Chrome's data at their end, only with `CLEAR_CHROME=yes` (an emulator).
+- Phone test flows: trips-01 (the driver edits, the passenger reviews the change and cancels for free), trips-02 (a late cancellation shows the server's terms), trips-03 (a driver's late cancellation needs a reason and the passenger sees it), pub-02 (a weekly trip and its return), chat-02 (a read-only chat), safe-01 (report with the chat attached, and block), notif-01 (the inbox opens the right screen and clears the badge). Each passenger flow signs in as its own persona; `notif-01` and `chat-02` stay out of the `core` suite. By hand, `CLEAR_CHROME=yes` (an emulator only) clears Chrome's data at sign-in when the persona changes.
 
 ## AI-USAGE
 
