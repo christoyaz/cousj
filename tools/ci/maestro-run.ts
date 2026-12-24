@@ -391,12 +391,17 @@ async function main(): Promise<void> {
       ]);
       const video = join(out, 'video', name);
       if (!adb(['pull', remote, video])) console.error(`maestro-run: no video of ${name}`);
-      else if (result.status === 0)
+      else if (result.status === 0 && readdirSync(video).some((f) => f.endsWith('.mp4')))
         for (const kept of sceneVideos(
           flows.find((f) => f.file === file) ?? { file, tags: [] },
           name,
         ))
-          cpSync(video, join(out, kept), { recursive: true });
+          try {
+            cpSync(video, join(out, kept), { recursive: true });
+          } catch (error) {
+            // A clip is a spare: a full disk must not stop the flows still to run.
+            console.error(`maestro-run: the scene video of ${name} was not kept: ${String(error)}`);
+          }
     }
     if (result.status !== CRASHED) return result.status === 0;
     crashes.push(`CRASHED the app in ${file} (crash/${name}.txt)`);

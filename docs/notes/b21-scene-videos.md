@@ -6,6 +6,7 @@ Notes as built:
 
 - `tools/ci/maestro-run.ts` copies a passing attempt's recording to `out/scenes/<DS-xx>/`; the workflow uploads that
   folder as `android-scenes-<part>` for 90 days, the longest GitHub allows. The full reports stay 7 days.
+- DS-10's flows are not tagged `core`: run the suite `scene:DS-10` for its clips.
 - A later run adds its own artifact; nothing merges them, so take the newest green one of a scene.
 
 ## CHANGELOG
