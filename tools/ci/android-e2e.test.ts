@@ -111,4 +111,13 @@ describe('a failed run', () => {
     expect(retry).toBeGreaterThan(0);
     expect(retry).toBeLessThan(build.indexOf('assembleDebug'));
   });
+
+  it("guards the dependency downloads against Maven Central's rate limit, as native-guard does", () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    expect(build).toContain(
+      '--init-script "$GITHUB_WORKSPACE/tools/checks/gradle/maven-central-mirror.init.gradle"',
+    );
+    expect(build).toContain('-Dorg.gradle.internal.repository.max.tentatives=5');
+  });
 });

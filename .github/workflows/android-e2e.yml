@@ -69,7 +69,10 @@ jobs:
           cd apps/mobile/android
           # Gradle itself is a download from GitHub's release files, which sometimes answer 403 for a while.
           for wait in 30 60 90; do ./gradlew --version && break; sleep "$wait"; done
-          APP_ENV=development ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
+          # As native-guard does: Maven Central has answered 429 to the shared runners.
+          APP_ENV=development ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon \
+            --init-script "$GITHUB_WORKSPACE/tools/checks/gradle/maven-central-mirror.init.gradle" \
+            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000
 
       - name: Start the local stack and load the demo data
         run: |
