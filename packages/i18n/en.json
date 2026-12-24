@@ -1390,6 +1390,7 @@
   "tripday.live.ended": "Sharing ended",
   "tripday.live.notShared": "Live location not shared for this trip",
   "tripday.live.late": "Running late · at {{campus}} about {{time}}",
+  "tripday.live.privacy": "The driver's position is shown to you only for this trip. Don't record or share it.",
   "tripday.pickupAt": "Your pickup",
   "tripday.boarded": "I'm on board",
   "tripday.boarded.done": "On board",
