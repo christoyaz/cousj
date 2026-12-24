@@ -163,6 +163,10 @@ begin
   -- B37: the weekly scope ends the seat that renewed this booking (not_weekly when there is none). 03 §1.8: the series (1,
   -- FOR NO KEY UPDATE), the trip (3), the passenger (4), the seat (6), the booking (6).
   if p_scope = 'weekly' then
+    -- A block either way answers not_found before anything about the seat shows.
+    if private.is_blocked_between(v_uid, v.passenger_id) then
+      perform private.not_found('booking_id');
+    end if;
     select * into v_seat from public.series_bookings as sb
     where sb.id = v.series_booking_id and sb.status in ('active', 'paused');
     if not found then

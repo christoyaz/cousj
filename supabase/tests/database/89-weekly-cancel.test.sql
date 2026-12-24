@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(74);
+select plan(75);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -247,6 +247,12 @@ select is((select r #>> '{ok,status}' from r1), 'cancelled_by_driver', 'a weekly
 select is((select r #>> '{probe,seat}' from r1), 'ended,ended_by_driver,true', 'and ends the seat, by the driver');
 select is((select r #> '{probe,told}' from r1), jsonb_build_array(pg_temp.uid('U-ACC')), 'the passenger is told');
 select is(pg_temp.msg(pg_temp.call('U-ACC', pg_temp.rp('weekly'))), 'not_found', 'the passenger cannot remove themselves');
+savepoint blockedrm;
+update public.bookings set series_booking_id = null where id = pg_temp.b1();
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'));
+select is(pg_temp.msg(pg_temp.call('U-DRV', pg_temp.rp('weekly'))), 'not_found',
+  'a blocked driver learns nothing of the seat: not_found, not not_weekly');
+rollback to savepoint blockedrm;
 
 -- 5. get_cancel_terms
 select is(pg_temp.call('U-ACC', format('select public.get_cancel_terms(%L, null, %L)', pg_temp.b1(), 'weekly')) #> '{ok,weekly}',
