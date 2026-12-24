@@ -224,7 +224,7 @@ describe('RequestRoute (M29)', () => {
     mockRespond = reads({ ...DETAIL, scope: 'weekly' }, () => ok({}));
     await Promise.resolve(renderRequest());
     await readyAccept();
-    expect(screen.getByText(/^Asks for every \w+day, not only this one$/)).toBeOnTheScreen();
+    expect(screen.getByText('Asks for every Friday, not only this one')).toBeOnTheScreen();
     await screen.unmount();
     mockRespond = reads(DETAIL, () => ok({}));
     await Promise.resolve(renderRequest());

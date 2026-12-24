@@ -150,7 +150,7 @@ export function RequestDetailScreen({
     // Accepting a weekly request makes a standing seat, so the driver is told before answering.
     if (detail.weekly) {
       const weekday = formatWeekday(new Date(trip.departureAt), 'long');
-      lines.push({ icon: 'time', text: t('request.detail.weekly', { weekday }) });
+      lines.push({ icon: 'repeat', text: t('request.detail.weekly', { weekday }) });
     }
     if (!('pending' in detail) && toCampus) {
       const values = {
