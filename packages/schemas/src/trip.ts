@@ -136,6 +136,8 @@ export interface DriverTrip {
   /** The trip day's clock marks (TR-2, TR-3, TR-8); null until each happens, and while an older server omits them. */
   boardingAt: string | null;
   startedAt: string | null;
+  /** The driver's own Start trip tap (B38a): null on a trip only the clock has started. */
+  driverStartedAt: string | null;
   arrivedAt: string | null;
   /** Every seat that is not cancelled, in pickup order; empty while an older server omits it. */
   seats: DriverTripSeat[];
@@ -227,6 +229,7 @@ const driverTrip = z
     // B38: the trip day's state; optional so a server that has not got it yet still reads.
     boarding_at: instant.nullable().optional(),
     started_at: instant.nullable().optional(),
+    driver_started_at: instant.nullable().optional(),
     arrived_at: instant.nullable().optional(),
     seats: z.array(seat).optional(),
   })
@@ -293,6 +296,7 @@ export function parseDriverTrip(answer: unknown): DriverTrip | null {
     pendingRequestsCount: d.pending_requests_count,
     boardingAt: d.boarding_at ?? null,
     startedAt: d.started_at ?? null,
+    driverStartedAt: d.driver_started_at ?? null,
     arrivedAt: d.arrived_at ?? null,
     seats: (d.seats ?? []).map((x) => ({
       bookingId: x.booking_id,

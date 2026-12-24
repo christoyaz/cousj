@@ -48,10 +48,11 @@ export interface NextStop {
 }
 
 /**
- * What the ActionBar offers: Start trip (`start`), the same with no live seat to start for (`start_blocked`),
- * Navigate (`navigate`, with Arrived beside it) or nothing (`over`).
+ * What the ActionBar offers: Start trip (`start`), the same with no live seat to start for (`start_blocked`), Start
+ * trip on a trip the clock already started (`start_running`, with Navigate and Arrived kept), Navigate (`navigate`,
+ * with Arrived) or nothing (`over`).
  */
-export type DayBar = 'start' | 'start_blocked' | 'navigate' | 'over';
+export type DayBar = 'start' | 'start_blocked' | 'start_running' | 'navigate' | 'over';
 
 export interface DriverDay {
   next: NextStop | null;
@@ -162,7 +163,9 @@ export function driverDay(
       ? 'start'
       : 'start_blocked'
     : trip.status === 'in_progress'
-      ? 'navigate'
+      ? trip.driverStartedAt === null
+        ? 'start_running'
+        : 'navigate'
       : 'over';
   return {
     next,
