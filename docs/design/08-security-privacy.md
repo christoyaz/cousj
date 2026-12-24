@@ -1178,7 +1178,9 @@ PT-RATE-01 (61 searches in 10 min → the 61st is 429 with `retry_after_s`), PT-
 ### 15.5 Outbound calls and SSRF
 - No Edge Function ever fetches a URL supplied by a user.
 - `packages/net/safeFetch(url)`: HTTPS only; host ∈ the allowlist for that function (`osrm` internal host, the traffic-API host, the IPT host, the Expo Push host, the MockWallet host); redirects not followed (ASVS 15.3.2); 5 s timeout; response size cap; JSON (or the expected content type) only.
-- Semgrep rule `edge-fetch-safe` fails on a raw `fetch(` in `supabase/functions/`.
+- Semgrep rule `edge-fetch-safe` fails on a raw `fetch(` in `supabase/functions/`. *As built Thu 24 Dec 2026:* it also
+  fails on `fetch` taken as a value; calls to the project's own API go through `_shared/project-fetch.ts`, which
+  refuses every other origin and any redirect, and is the one file the rule leaves out.
 
 ### 15.6 Errors
 - Clients receive the stable error codes of `03-domain-logic.md` §1.3 plus a `request_id`; never a stack trace, SQL text or internal identifier (ASVS 16.5.1).

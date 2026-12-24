@@ -1,5 +1,6 @@
 // The Storage REST API of the exports bucket, with the server's secret key (design 01 §11; B43 part 7). Plain fetch;
 // the same headers as export-my-data's. Only the bucket `exports` is named here.
+import { projectFetch } from '../_shared/project-fetch.ts';
 import type { StoredObject, SweepStorage } from './sweep.ts';
 
 export interface StorageOptions {
@@ -28,7 +29,7 @@ async function gone(response: Response): Promise<boolean> {
 }
 
 export function restStorage(options: StorageOptions): SweepStorage {
-  const fetcher = options.fetch ?? fetch;
+  const fetcher = projectFetch(options.url, options.fetch);
   const base = `${options.url.replace(/\/+$/, '')}/storage/v1`;
   const headers: Record<string, string> = {
     apikey: options.key,

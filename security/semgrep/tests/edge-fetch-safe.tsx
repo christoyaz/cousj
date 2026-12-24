@@ -47,6 +47,11 @@ function defaulted(send = fetch) {
   return send(url);
 }
 
+// ruleid: edge-fetch-safe
+function defaultedGlobal(send = globalThis.fetch) {
+  return send(url);
+}
+
 async function safe(options: { fetch?: typeof globalThis.fetch }) {
   // ok: edge-fetch-safe
   await safeFetch(url, { fetch: options.fetch });

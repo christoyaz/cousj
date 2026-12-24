@@ -6,7 +6,8 @@ The custom Semgrep rule `edge-fetch-safe` of design 08 §15.5.
 
 ### Added
 
-- B15: CI refuses an Edge Function that calls `fetch` itself instead of `safeFetch`.
+- B15: CI refuses an Edge Function that calls or passes on `fetch` itself instead of `safeFetch`; calls to the project's own API go through
+  `projectFetch`, which refuses every other origin and redirects.
 
 ## AI-USAGE
 

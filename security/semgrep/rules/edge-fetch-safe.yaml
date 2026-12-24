@@ -1,5 +1,6 @@
 # Design 08 §15.5 and §15.3: an Edge Function never calls fetch itself; it goes through @cousj/net's safeFetch,
-# which holds the allowed hosts, refuses redirects and private addresses and bounds time and size. Passing a
+# which holds the allowed hosts, refuses redirects and private addresses and bounds time and size. The project's
+# own API goes through _shared/project-fetch.ts. Not matched: WebSocket, EventSource, Deno.connect. Passing a
 # fetch into safeFetch (the tests' seam) is not a call. Tests: security/semgrep/tests/.
 rules:
   - id: edge-fetch-safe
@@ -12,8 +13,15 @@ rules:
         - /supabase/functions/
       exclude:
         - '*.test.ts'
+        # The project's own API client: refuses every other origin (project-fetch.test.ts).
+        - /supabase/functions/_shared/project-fetch.ts
     pattern-either:
       - pattern: fetch(...)
+      # Taken as a value (`x ?? fetch`, a default, `{ fetch }`) it is the same raw fetch.
+      - pattern: fetch
+      - pattern: $X ?? globalThis.fetch
+      - pattern: $X || globalThis.fetch
+      - pattern: function $G(..., $F = globalThis.fetch, ...) { ... }
       - pattern: globalThis.fetch(...)
       - pattern: globalThis["fetch"](...)
       - pattern: self.fetch(...)
