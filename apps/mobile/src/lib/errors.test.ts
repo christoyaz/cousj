@@ -23,8 +23,6 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
     expect(errorText({ code }, REF)).toEqual({ key, params: {} });
   });
 
-  // 03 §4.8 as built (B35 part 2c): send_message refuses a line of moderation.denylist with invalid_input,
-  // rule community_rules, "visibly": M42 says why (B35 part 3c). Another rule of invalid_input keeps the code's.
   it('says the pending-request cap in its own words, not "try again in a minute" (05 §4.4)', () => {
     const params = { limit: 'request.max_pending_per_passenger', max: 5 };
     expect(errorText({ code: 'rate_limited', params }, REF)).toEqual({
@@ -44,6 +42,8 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
     expect(errorText({ code: 'invalid_state', params: {} }, REF).key).toBe('errors.invalid_state');
   });
 
+  // 03 §4.8 as built (B35 part 2c): send_message refuses a line of moderation.denylist with invalid_input,
+  // rule community_rules, "visibly": M42 says why (B35 part 3c). Another rule of invalid_input keeps the code's.
   it('maps invalid_input with the rule community_rules to its own sentence', () => {
     const refused = { field: 'body', rule: 'community_rules' };
     expect(errorText({ code: 'invalid_input', params: refused }, REF)).toEqual({
@@ -300,6 +300,11 @@ describe('the sentences of the design (05 §4.4, S0-73, S0-76; docs/design/copy/
       'errors.invalid_input.community_rules',
       "This message goes against the community rules, so it wasn't sent.",
     ],
+    [
+      'errors.rate_limited.pending_requests',
+      'You have too many open requests. Withdraw one first.',
+    ],
+    ['errors.invalid_state.read_only', 'This chat is read-only now.'],
   ])('%s reads as designed', (key, sentence) => {
     expect(catalogue[key]).toBe(sentence);
   });

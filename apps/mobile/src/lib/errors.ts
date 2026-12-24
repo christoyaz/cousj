@@ -80,11 +80,12 @@ const KEYS = {
 
 /**
  * Where one code covers several cases, a case has its own sentence, `errors.<code>.<case>`: for a server
- * code the case is the detail's `reason` or `rule` (03 §1.3), and each such sentence comes with the screen
+ * code the case is the detail's `reason`, `rule` or `limit` (03 §1.3), and each such sentence comes with the screen
  * that words it (05 §4.4); until then every case of a code reads as the code's sentence. The cases today: the
  * app's own, a blocked answer that gave no support ID, and M16's `horizon_exceeded` with `rule = 'min_lead'`
  * (S0-101), and send_message's refusal of a line against the community rules, `rule = 'community_rules'`
- * (03 §4.8 as built, B35 part 2c; worded by M42, part 3c).
+ * (03 §4.8 as built, B35 part 2c; worded by M42, part 3c), send_message's `reason = 'read_only'` and the
+ * request's pending cap, `limit = 'request.max_pending_per_passenger'` (05 §4.4).
  */
 const EDGE_BLOCKED_NO_ID = tk('errors.edge_blocked.no_id');
 const HORIZON_MIN_LEAD = tk('errors.horizon_exceeded.min_lead');
