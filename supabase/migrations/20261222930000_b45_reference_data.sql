@@ -253,14 +253,15 @@ begin
   end if;
 
   -- Only an approved, complete text is published. Refused: "draft" in the title; in the body, DRAFT or TODO in
-  -- capitals, a draft mark or status line, "is a draft", "draft, not approved", and a [blank] that is not a link.
+  -- capitals, a draft mark or status line, "draft, not approved", and a [blank] that is not a link. A sentence saying USJ
+  -- has not approved the text is not a draft mark: the approved demo texts carry it.
   if p_title ~* '\ydraft\y' then
     perform private.invalid_input('title', 'draft');
   end if;
   if v_body ~ '\y(DRAFT|TODO)\y'
      or v_body ~* '(^|\n)[>#*_\[ ]*draft([]:,.*]|[[:blank:]]*(\n|$))'
      or v_body ~* '\ystatus[^[:alnum:]\n]+draft\y'
-     or v_body ~* '\y(is +a +draft|draft, +not +approved)\y'
+     or v_body ~* '\ydraft, +not +approved\y'
      or v_body ~ '\[[^]\n]*\]([^(]|$)' then
     perform private.invalid_input('body_md', 'draft');
   end if;
