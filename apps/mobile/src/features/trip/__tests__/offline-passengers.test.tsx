@@ -4,6 +4,7 @@
 import type { DriverTrip } from '@cousj/api-client';
 import { screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { FindPassengersRoute } from '../screens/FindPassengersRoute';
 import type { PassengerPinsQuery } from '../usePassengerPins';
@@ -26,7 +27,7 @@ let mockCanGoBack = true;
 
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual<object>('react-native-safe-area-context'),
-  useSafeAreaInsets: () => ({ top: 44, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 44, bottom: 0 }),
 }));
 jest.mock('../useTrip', () => ({ useTrip: () => ({ query: mockTrip, refetch: mockTripRefetch }) }));
 jest.mock('../usePassengerPins', () => ({

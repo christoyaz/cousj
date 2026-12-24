@@ -19,7 +19,7 @@ let mockQuote: () => Promise<{ data: unknown; error: unknown }>;
 
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual<object>('react-native-safe-area-context'),
-  useSafeAreaInsets: () => ({ top: 44, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 44, bottom: 0 }),
 }));
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
