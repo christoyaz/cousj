@@ -8,6 +8,7 @@
 // trip again and shows it (05 S-STALE); another refusal shows its sentence. A trip that is not the caller's to
 // edit says so. The Supabase client is a fake that answers as postgrest-js does. Queried by role and name.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { KeyboardAvoidingView, Platform } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { EditTripRoute } from '../screens/EditTripRoute';
 
@@ -164,6 +165,20 @@ beforeEach(() => {
   mockBack.mockClear();
   mockParams = { tripId: TRIP };
   mockRespond = byName({ get_trip: () => ok(driverPage), update_trip: () => saved });
+});
+
+describe('EditTripRoute and the keyboard', () => {
+  it('lifts the note and Save above it on Android, whose window does not resize', async () => {
+    const before = Platform.OS;
+    Platform.OS = 'android';
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    Platform.OS = before;
+    const view = draw.mock.contexts.at(-1) as { props: { behavior?: string } };
+    expect(view.props.behavior).toBe('padding');
+    draw.mockRestore();
+  });
 });
 
 describe('EditTripRoute (M30)', () => {
