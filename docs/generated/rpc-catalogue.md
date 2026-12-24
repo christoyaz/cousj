@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 83.
+Functions: 85.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -37,6 +37,7 @@ Functions: 83.
 | `create_report` | U-ACC, U-REQ, U-CXL, U-BLK | `42501`: anon, svc | `not_found` | no_ride_context: `not_found`; a_suspended_caller_with_a_ride_context: `the report is filed`; a_banned_caller_or_one_before_first_run: `not_found`; a_trip_not_linked_and_not_scheduled_with_an_active_driver: `not_found`; a_message_the_caller_wrote_or_cannot_read: `not_found`; the_11th_of_a_beirut_day: `rate_limited`; an_identical_open_report: `the existing report_id`; kind_category_or_source_outside_02s_enums_or_note_over_1000: `invalid_input`; rating_target_or_an_x4_x5_source_while_its_flag_is_off: `invalid_input`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `create_ride_request` | U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN; `invalid_input`: U-DRV; `not_found`: U-BLK | `not_found` | unknown_cancelled_or_lapsed_trip_or_an_inactive_driver: `not_found`; under_15_min_before_departure: `too_late`; no_free_seat: `trip_full`; pin_outside_lebanon_or_not_1_to_100_km: `pin_out_of_area`; pending_or_accepted_for_the_pair: `duplicate_request`; a_trip_the_caller_drives_meets_it: `booking_conflict`; within_request_decline_cooldown_days_of_a_decline_between_the_pair: `rate_limited`; the_6th_pending_or_the_21st_of_a_beirut_day: `rate_limited`; weekly_a_pin_or_a_price: `invalid_input`; label_empty_or_over_80_note_over_200: `invalid_input`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `decline_ride_request` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_request_an_invite_not_its_passenger_or_a_request_not_the_trips_driver: `not_found`; not_pending: `invalid_state`; past_its_expiry: `status expired`; the_other_member_inactive: `status cancelled`; a_block_either_way: `not_found`; an_invite_declined: `status declined`; same_key_other_arguments: `idempotency_key_reused` | — |
+| `end_series_booking` | U-ACC, U-DRV | `42501`: anon, svc | `not_found` | unknown_seat_or_not_its_passenger_or_driver_or_a_block_either_way: `not_found`; an_ended_seat: `ok` | — |
 | `end_trip_series` | U-DRV | `42501`: anon, svc | `not_found` | already_ended: `invalid_state`; late_occurrence_without_the_ack: `late_fee_not_acknowledged`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `get_block_effects` | U-ACC, U-REQ, U-CXL, U-BLK | `42501`: anon, svc; `invalid_input`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_cancel_terms` | U-ACC, U-DRV | `42501`: anon, svc | `not_found` | neither_or_both_of_booking_and_trip: `invalid_input`; the_trip_form_by_anyone_but_its_driver: `not_found`; a_booking_or_trip_the_cancel_would_refuse: `invalid_state` | — |
@@ -55,6 +56,7 @@ Functions: 83.
 | `get_pickup_code` | U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | seat_not_confirmed_or_boarded: `invalid_state`; used_or_locked: `ok` | — |
 | `get_public_config` | anon, members | `42501`: svc | `42501` | — | — |
 | `get_ride_request` | U-DRV, U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_request: `not_found`; a_block_between_the_two: `not_found` | — |
+| `get_series_booking` | U-ACC, U-DRV | `42501`: anon, svc | `not_found` | unknown_seat_or_not_its_passenger_or_driver_or_a_block_either_way: `not_found` | — |
 | `get_trip` | U-DRV, U-ACC, U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_trip: `not_found`; a_block_between_the_requester_and_the_driver: `not_found`; a_block_between_the_passenger_and_the_driver: `not_found`; a_cancelled_seat: `not_found`; the_drivers_seat_names_its_rider: `person_fields_only`; a_block_or_a_barred_rider_on_a_seat: `rider_null`; a_one_off_detached_or_inactive_series: `series_weekdays_null`; the_trips_own_active_series: `series_weekdays_only` | — |
 | `get_trip_wrap_up` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN; `invalid_state`: U-DRV, U-ACC | `not_found` | a_block_between_the_passenger_and_the_driver: `not_found` | — |
 | `get_unread_counts` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
