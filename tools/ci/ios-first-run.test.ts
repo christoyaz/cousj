@@ -26,8 +26,14 @@ const GOOD = {
   [KEY_NAME]: 'sb_publishable_0000000000000000',
 };
 
+// Codemagic runs the step on a Mac. On the student's Windows PC the first `bash` on PATH may be WSL's,
+// which gets none of these variables, so Git's is used when it is there.
+const gitBash = join(process.env['ProgramFiles'] ?? 'C:\\Program Files', 'Git', 'bin', 'bash.exe');
+const bash = process.platform === 'win32' && existsSync(gitBash) ? gitBash : 'bash';
+const delimiter = process.platform === 'win32' ? ';' : ':';
+
 const run = (values: Record<string, string>) =>
-  spawnSync('bash', ['-c', check], {
+  spawnSync(bash, ['-c', check], {
     encoding: 'utf8',
     env: { PATH: process.env['PATH'], ...values },
   });
@@ -45,17 +51,16 @@ const runProbe = (status: number) => {
     `#!/bin/sh\nprintf '%s\\n' "$@" > "${asked}"\nexit ${String(status)}\n`,
     { mode: 0o755 },
   );
-  const got = spawnSync('bash', ['-c', probe], {
+  const got = spawnSync(bash, ['-c', probe], {
     encoding: 'utf8',
-    env: { PATH: `${dir}:${process.env['PATH'] ?? ''}`, ...GOOD },
+    env: { PATH: `${dir}${delimiter}${process.env['PATH'] ?? ''}`, ...GOOD },
   });
   const seen = existsSync(asked) ? readFileSync(asked, 'utf8').split('\n') : [];
   rmSync(dir, { recursive: true });
   return { ...got, asked: seen };
 };
 
-// Codemagic runs the step on a Mac; on the student's Windows PC `bash` may be another system's.
-describe.skipIf(process.platform === 'win32')('the iOS lane first run (B06)', () => {
+describe('the iOS lane first run (B06)', () => {
   it('goes on with the two values the app starts with', () => {
     expect(run(GOOD).status).toBe(0);
   });
@@ -108,6 +113,8 @@ describe.skipIf(process.platform === 'win32')('the iOS lane first run (B06)', ()
   it('stops when staging does not answer, naming the group and printing no value', () => {
     const got = runProbe(22);
     expect(got.status).not.toBe(0);
+    // The stand-in was asked, so the failure is its own and not another curl's.
+    expect(got.asked).toContain('https://api.example.test/rest/v1/rpc/get_public_config');
     expect(got.stderr).toContain('ios_lane');
     expect(`${got.stdout}${got.stderr}`).not.toContain('example.test');
     expect(`${got.stdout}${got.stderr}`).not.toContain('sb_publishable_0');
