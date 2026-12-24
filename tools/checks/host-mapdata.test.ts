@@ -202,6 +202,10 @@ describe('deploy.sh mapdata: a good tiles set', () => {
     const settings = settingsFor('https://tiles.cousj-staging.duckdns.org', DATE);
     for (const key of ['map.tiles_url', 'map.glyphs_url', 'map.sprite_url'])
       expect(out).toMatch(new RegExp(`${key} = ${String(settings[key]).replaceAll('.', '\\.')}\n`));
+    // The tiles address ends the log: map-data.yml's summary points the operator at the log's end for it.
+    expect(out.trimEnd().split('\n').at(-1)).toContain(
+      `map.tiles_url = ${String(settings['map.tiles_url'])}`,
+    );
     expect(out).not.toContain(SECRET);
     expect(readFileSync(join(h.root, 'mapdata.log'), 'utf8')).toMatch(
       new RegExp(`^\\S+ tiles ${DATE} ${sha256(archive)} ${String(archive.length)}\\n$`),

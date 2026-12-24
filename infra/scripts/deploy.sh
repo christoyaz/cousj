@@ -168,10 +168,10 @@ PY
   for keep in "${others[@]}"; do rm -f "$tiles/$keep" || die "installed and logged, but $keep could not be removed"; done
   log "tiles $date installed (lebanon-$date.pmtiles, glyphs, sprites)"
   # The app draws no map while any of the three is empty.
-  log 'the app draws this map once these three settings are (console, Settings):'
-  log "  map.tiles_url = pmtiles://https://tiles.$domain/lebanon-$date.pmtiles"
+  log 'the app draws this map once these three settings are (console, App settings):'
   log "  map.glyphs_url = https://tiles.$domain/fonts"
   log "  map.sprite_url = https://tiles.$domain/sprites/ofm_f384/ofm"
+  log "  map.tiles_url = pmtiles://https://tiles.$domain/lebanon-$date.pmtiles"
 }
 
 # --- mapdata graph: the routing graph arrives the same way (B15; design 01 §9.1; ADR 0024) ---
