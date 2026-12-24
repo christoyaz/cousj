@@ -104,9 +104,14 @@ function movedDeparture(query: ChangeQuery): { old: Date; new: Date } | null {
     : { old: departure.old, new: departure.new };
 }
 
-/** The weekly seat is for the trip's own day, not every day the driver makes. */
-const weeklyOnOf = (weeklyDays: string | null, departureAt: string) =>
-  weeklyDays === null ? undefined : formatWeekday(new Date(departureAt), 'long');
+/**
+ * The weekly seat is for the trip's own day, not every day the driver makes. A trip moved to a day the weekly
+ * trip does not run offers none, since no accept could give it.
+ */
+function weeklyOnOf(days: readonly number[] | null, departureAt: string): string | undefined {
+  const day = formatWeekday(new Date(departureAt), 'long');
+  return days?.some((d) => formatWeekdays([d]) === day) === true ? day : undefined;
+}
 
 function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown | null {
   if (page.driver === null) return null;
@@ -210,7 +215,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
       driver,
       driverId: null,
       weeklyDays: formatWeekdays(row.seriesWeekdays),
-      weeklyOn: weeklyOnOf(formatWeekdays(row.seriesWeekdays), row.departureAt),
+      weeklyOn: weeklyOnOf(row.seriesWeekdays, row.departureAt),
       stop: { direction: 'from_campus', label: place.label },
       requestId: null,
       bookingId: null,
@@ -231,7 +236,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
     driver,
     driverId: null,
     weeklyDays: formatWeekdays(row.seriesWeekdays),
-    weeklyOn: weeklyOnOf(formatWeekdays(row.seriesWeekdays), row.departureAt),
+    weeklyOn: weeklyOnOf(row.seriesWeekdays, row.departureAt),
     stop: {
       direction: 'to_campus',
       label: place.label,

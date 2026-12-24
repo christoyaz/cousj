@@ -232,6 +232,12 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it('offers no weekly seat on a trip moved to a day its weekly trip does not run (B37)', async () => {
+    searched({ ...row, seriesWeekdays: [1] });
+    await fireEvent.press(screen.getByRole('button', { name: 'Request a seat' }));
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
   it("a weekly trip: M27 offers the trip's weekday and asks for the weekly seat (B37)", async () => {
     searched({ ...row, seriesWeekdays: [1, 3] });
     mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
