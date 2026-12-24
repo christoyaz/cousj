@@ -19,4 +19,4 @@ The navigation app sheet gets a Close, and the two sheets without a title get on
 
 | Date            | Id   | Decision                                                                                                                                   | Recorded in full |
 | --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| Thu 24 Dec 2026 | B102 | Decided by Claude: the Home list sheet is titled "Needs your attention" (05 M11's row name); the member menu is titled with the full name. | 05 M11, M42      |
+| Thu 24 Dec 2026 | B102 | Decided by Claude: the Home list sheet is titled "Needs your attention" (05 M11's row name); the member menu is titled with the full name. | this note        |
