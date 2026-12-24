@@ -2208,6 +2208,8 @@ private:
     - private.job_retention_exports(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
+    # B37 part 3c, 02 §6.4.4: the standing weekly seat's retention step (pickup point at 30 days, the row at 12 months).
+    - private.job_retention_standing_seats(timestamp with time zone)
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
