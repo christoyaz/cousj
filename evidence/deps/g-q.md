@@ -18,20 +18,14 @@ Design: 09 §2.4; 08 §18; S0-152; ADR 0005
 | brace-expansion (transitive) | 5.1.5   | 5.1.6   |
 | magic-string (transitive)    | 1.5.0   | 1.5.1   |
 
-Keycloak, the fictitious identity provider (local, CI, staging only): 26.8.2 → 26.8.3 in `infra/compose/images.lock`,
-`docker-compose.dev.yml` and `docker-compose.cousj.yml`, by digest
-`sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222` (a manifest list with linux/amd64 and
-linux/arm64; published Tue 15 Dec 2026, 9 days old). The pin tests (`images-arch`, `realm`, `stack-parity`), design 01's
-two Keycloak rows and the cost table (`docs/td/15`) move with it. Run here with the realm file and the dev compose
-settings (the image alone, not the whole stack): `Realm 'usj-dev' imported`, `Keycloak 26.8.3 on JVM ... started in
-13.961s`, `/health/ready` UP after 30 s, and the realm's discovery document answers with its issuer and the PKCE
-methods `plain`, `S256`. The sign-in suites (`pnpm idp:test`) need the whole stack and run in CI's db job.
+Keycloak 26.8.2 → 26.8.3 is its own pull request (branch `deps/g-q-keycloak`), because it changes the staging
+deploy and lands in the server order. Its proof is in that pull request.
 
 ## Held on purpose
 
-- `@supabase/supabase-js` stays at 2.118.0 (2.120.1 is in range). The sign-in, realtime and the memory-only console
-  session were checked against 2.118, and a new client also moves the mobile tree; it waits for the coordinator's
-  word, then one device sign-in run.
+- `@supabase/supabase-js` stays at 2.118.0 (2.120.1 is in range). Nothing is broken, the sign-in, realtime and the
+  memory-only console session were checked against 2.118, and a new client also moves the mobile tree just before the
+  final phone runs. Decided by the coordinator, Thu 24 Dec 2026.
 - `apps/mobile` is outside the pass: its direct versions are unchanged (react 19.2.3, react-native-reanimated 4.5.1,
   react-native-screens 4.26.2, safe-area-context 5.7.0 and the other Expo SDK 57 packages). The react-native-screens
   patch of `step/b21-screens-crash` lands on its own and is not part of this pass.
@@ -46,10 +40,27 @@ methods `plain`, `S256`. The sign-in suites (`pnpm idp:test`) need the whole sta
 - GitHub Actions pins: `actions/setup-node` has v7.2.0 (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`) and
   `actions/create-github-app-token` has v3.5.0 (`acaece7d8da19e4b5d04e168913c70a76932682e`, released Fri 18 Dec, under
   7 days at this run). Their release dates cannot be read from this session (the GitHub API refuses `actions/*`), so
-  no workflow pin moves here. Container images by digest with no newer patch in range: Caddy 2.11.9, restic 0.19.1,
-  Node 24.23.0-alpine3.23, Envoy v1.39.6, Supabase Postgres 17.12.0.002. The Supabase service images (gotrue, postgrest,
-  realtime, storage-api, imgproxy, postgres-meta, edge-runtime, supavisor, Studio) and OSRM were not looked up for
-  newer tags in this pass.
+  no workflow pin moves here.
+
+## Container images: a second look for security fixes (nothing changed)
+
+Looked at on Thu 24 Dec 2026 by web search and the registries' tag lists, for published advisories that touch the
+versions in `infra/compose/images.lock`. No image was changed for this. Found, and already fixed in what we run:
+
+| Image we run              | Advisory found                                                                                                             | Fixed in                                |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| gotrue v2.199.0           | CVE-2026-31813 (Apple and Azure providers, March 2026)                                                                     | 2.185.0                                 |
+| realtime v2.177.1         | CVE-2026-62247 (presence read on private channels, Sep)                                                                    | 2.111.2                                 |
+| storage-api v1.98.7       | "PickBucket" (copy-source header on presigned uploads, 15 Dec; the article names fix 1.89.10 without saying which service) | 1.89.10, older than ours                |
+| imgproxy v4.0.25          | CVE-2026-115582 (SSRF, 7 Dec)                                                                                              | 4.0.12                                  |
+| envoy v1.39.6             | CVE-2026-47774 and BIT-envoy-2026-48743 (June)                                                                             | 1.35.11 to 1.38.1; 1.39 not affected    |
+| supabase/postgres 17.12.x | PostgreSQL 17.10, 17.11, 17.12 fix lists                                                                                   | 17.12 is the newest PostgreSQL 17 minor |
+
+No advisory turned up for PostgREST v14.18, Studio, postgres-meta, edge-runtime, supavisor 2.10.2, OSRM v26.9.0,
+Caddy 2.11.9 or restic 0.19.1. That is a search, not a database scan: `osv-scanner` does not read container images,
+and the OSV host is not reachable from here. Newer tags exist and are listed for a later look: gotrue v2.200.0 (17 Dec),
+realtime v2.196.0, storage-api v1.112.x, edge-runtime v1.84.1, supavisor 2.10.6, supabase/postgres 17.12.0.013 and Studio
+2026.12.21. None is claimed to carry a security fix.
 
 ## Vulnerability scan
 
