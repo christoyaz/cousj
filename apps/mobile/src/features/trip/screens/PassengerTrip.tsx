@@ -366,6 +366,8 @@ export function PassengerTrip({
   if (page !== null && asking) setAsking(false);
 
   const bookingId = shown?.bookingId ?? null;
+  // A seat that went takes M31 with it, so a later seat does not open it unasked.
+  if (bookingId === null && cancelling) setCancelling(false);
   const cancelTerms = useBookingCancelTerms(bookingId ?? '', cancelling && bookingId !== null);
   const cancelBooking = useCancelBooking();
   // M32: the driver's change the passenger has not reviewed, on a confirmed seat only (get_trip's `changed`).
