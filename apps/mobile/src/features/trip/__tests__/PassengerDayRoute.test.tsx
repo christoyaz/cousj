@@ -5,7 +5,7 @@
 // call goes to a fake Supabase client.
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import type { ReactTestInstance } from 'react-test-renderer';
+import type { TestInstance } from 'test-renderer';
 import { renderWithI18n } from '../../../test/render';
 import type { LiveCarView } from '../../live/live-car';
 import { resetConnection, setConnection } from '../../../lib/connection';
@@ -911,7 +911,7 @@ describe('TripDayRoute for a passenger: what the status line says (05 M36, 04 §
       line: { kind: 'live' },
       eta: { stops: [], campusAt: at(hhmm).getTime() },
     });
-    const region = (node: ReactTestInstance | null) => {
+    const region = (node: TestInstance | null) => {
       let up = node;
       while (up !== null && up.props['accessibilityLiveRegion'] === undefined) up = up.parent;
       return up?.props['accessibilityLiveRegion'] as string | undefined;

@@ -110,7 +110,9 @@ describe('liveCarView', () => {
   it('a session that comes back after a roster change cancels the end, with a fresh car to come', () => {
     const live = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
     const back = withSession(withSession(live, NONE, T0 + 5000), ACTIVE, T0 + 8000);
-    expect(liveCarView(back, T0 + 60_000)).toEqual({ marker: null, line: { kind: 'live' } });
+    expect(liveCarView(back, T0 + 20_000)).toEqual({ marker: null, line: { kind: 'live' } });
+    // no position for 45 s after it came back reads stale, as for any session (04 §5.7)
+    expect(liveCarView(back, T0 + 60_000).line).toEqual({ kind: 'stale', elapsedMs: 52_000 });
     const moving = withPos(back, POS, T0 + 9000);
     expect(liveCarView(moving, T0 + 9500).marker).toEqual({ lat: 33.9, lng: 35.4, stale: false });
   });

@@ -275,7 +275,7 @@ describe('arrival taps without network (05 §9.1)', () => {
     expect(result.current.notice).toEqual(expect.objectContaining({ kind: 'error' }));
   });
 
-  it('a kept tap refused later shows over the notice of a quick reply that failed', async () => {
+  it('a kept tap refused later shows over the waiting line, with a quick reply queued behind it', async () => {
     const { result } = await setup();
     mockThrows = true;
     await act(() => {
@@ -285,8 +285,9 @@ describe('arrival taps without network (05 §9.1)', () => {
     await act(() => {
       result.current.quickReply('on_my_way');
     });
-    const lost = { kind: 'error', key: 'errors.network', params: {} };
-    await waitFor(() => expect(result.current.notice).toEqual(lost));
+    // the quick reply waits for the network like the arrival tap: one waiting line for both
+    const lost = willSend;
+    expect(result.current.notice).toEqual(lost);
     mockThrows = false;
     mockRespond = () => ({
       data: null,
