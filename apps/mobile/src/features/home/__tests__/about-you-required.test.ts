@@ -20,6 +20,9 @@ jest.mock('expo-router', () => {
 });
 const mockRouter = { replace: mockReplace };
 let mockState: unknown;
+// The boot gate's state (B24): Home is mounted under M01's splash and under the gate's redirect too.
+let mockBoot: unknown;
+jest.mock('../../boot', () => ({ useBoot: () => ({ state: mockBoot, retry: jest.fn() }) }));
 let mockFaculties: unknown;
 jest.mock('../../profile', () => ({
   useMyProfile: () => ({ state: mockState, retry: jest.fn() }),
@@ -33,6 +36,7 @@ const ready = (profile: object) => ({ kind: 'ready', profile });
 beforeEach(() => {
   mockReplace.mockClear();
   mockFocused = true;
+  mockBoot = { kind: 'active', offline: false };
   mockFaculties = { status: 'ready', faculties: [faculty] };
 });
 
@@ -44,6 +48,19 @@ describe('useAboutYouRequired', () => {
   ])('sends a member with %s to About you', async (_, profile) => {
     mockState = ready(profile);
     await renderHook(() => useAboutYouRequired());
+    expect(mockReplace).toHaveBeenCalledWith('/about-you');
+  });
+
+  it.each([
+    ['is still running', null],
+    ['says Before you start is not finished', { kind: 'needsOnboarding', offline: false }],
+  ])('asks nothing while the boot %s, then asks once the member is active', async (_, boot) => {
+    mockState = ready({ faculty: null, homeCampusId: null });
+    mockBoot = boot;
+    const hook = await renderHook(() => useAboutYouRequired());
+    expect(mockReplace).not.toHaveBeenCalled();
+    mockBoot = { kind: 'active', offline: false };
+    await hook.rerender({});
     expect(mockReplace).toHaveBeenCalledWith('/about-you');
   });
 
