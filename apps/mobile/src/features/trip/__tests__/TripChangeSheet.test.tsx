@@ -4,6 +4,7 @@
 import type { TripChange } from '@cousj/api-client';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import { TripChangeSheet, type TripChangeSheetProps } from '../screens/TripChangeSheet';
 
@@ -151,5 +152,17 @@ describe('TripChangeSheet (M32)', () => {
     await renderWithI18n(<TripChangeSheet {...props({ error: 'Something went wrong.' })} />);
     expect(screen.getByTestId('trip.changes.refusal')).toBeOnTheScreen();
     expect(screen.getByText('Something went wrong.')).toBeOnTheScreen();
+  });
+});
+
+describe('offline (05 §4.1, S-OFF)', () => {
+  beforeEach(() => setConnection({ offline: true }));
+  afterEach(() => resetConnection());
+
+  it('greys keeping and cancelling a changed seat and says why', async () => {
+    await renderWithI18n(<TripChangeSheet {...props()} />);
+    expect(screen.getByRole('button', { name: 'Keep my seat' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel for free' })).toBeDisabled();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
   });
 });

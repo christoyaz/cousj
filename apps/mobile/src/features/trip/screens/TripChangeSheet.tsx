@@ -15,6 +15,8 @@ import type { AppIconName } from '@cousj/design-tokens/icons';
 import { changeRows, type MovedTime } from '../trip-change';
 import type { ChangeQuery } from '../useTripChange';
 import { SheetTitle } from '../../../ui/SheetTitle';
+import { useConnection } from '../../../lib/connection';
+import { OfflineReason } from '../../connection';
 
 const REF = 'M32';
 
@@ -104,6 +106,7 @@ export function TripChangeSheet({
 }: TripChangeSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const ready = query.status === 'ready' ? query.change : null;
   const failure = query.status === 'error' ? errorText(query.error, REF) : null;
   const rows = ready === null ? null : changeRows(ready, direction);
@@ -190,7 +193,7 @@ export function TripChangeSheet({
           icon="accept"
           label={t('trip.changes.keep')}
           loading={keeping}
-          disabled={ready === null}
+          disabled={ready === null || offline}
           onPress={() => {
             if (ready === null || keeping) return;
             onKeep();
@@ -201,13 +204,14 @@ export function TripChangeSheet({
           size="lg"
           variant="tertiary"
           label={t('trip.changes.cancelFree')}
-          disabled={ready === null || keeping}
+          disabled={ready === null || keeping || offline}
           onPress={() => {
             if (ready === null || keeping) return;
             onCancelFree();
           }}
           testID="trip.changes.cancelFree"
         />
+        <OfflineReason />
       </View>
     </ModalSheet>
   );

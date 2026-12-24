@@ -13,6 +13,8 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, NoteField, StatusStrip } from '../../../ui';
 import { tripDay } from '../trip-day';
 import { SheetTitle } from '../../../ui/SheetTitle';
+import { useConnection } from '../../../lib/connection';
+import { OfflineReason } from '../../connection';
 
 export type RequestStop =
   | {
@@ -69,6 +71,7 @@ export function RequestSeatSheet({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [note, setNote] = useState('');
+  const { offline } = useConnection();
   const grey = { color: theme.colors.onSurfaceVariant };
   const lineOf = (spoken: boolean) => {
     const values = {
@@ -126,11 +129,13 @@ export function RequestSeatSheet({
         icon="seats"
         label={t('trip.request.submit')}
         loading={submitting}
+        disabled={offline}
         onPress={() => {
           onSubmit({ note: note.trim() });
         }}
         testID="trip.request.submit"
       />
+      <OfflineReason />
       {onClose === undefined ? null : (
         <AppButton
           variant="tertiary"
