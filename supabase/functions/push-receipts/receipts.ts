@@ -1,5 +1,5 @@
 // push-receipts' work (design 03 §3.20 steps 4-5, 01 §10.1; B13b): read the tickets svc.push_receipts_due
-// gives (rows sent 15 to 35 minutes ago, with their tokens), ask the PushProvider for their receipts in
+// gives (rows sent 15 to 65 minutes ago, with their tokens), ask the PushProvider for their receipts in
 // requests of at most 1,000 ids, and delete each token whose receipt says DeviceNotRegistered through
 // svc.prune_push_token, once. Reading a receipt changes nothing, so a ticket read by two runs in the
 // overlapping window is harmless (B13a round 1). A provider failure throws: the next run reads again, and the

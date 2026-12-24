@@ -338,11 +338,15 @@ describe('notify-dispatch end to end against the fake Expo Push server (B13 Done
 });
 
 describe('push-receipts end to end (03 §3.20 step 5)', () => {
-  it('a DeviceNotRegistered receipt, read 15 to 35 minutes after the send, prunes the token', async () => {
+  it('a DeviceNotRegistered receipt, read 15 to 65 minutes after the send, prunes the token', async () => {
     const prefix = `b13b:${RUN}:dead:`;
     fake.deadTokens.add(token('rami-new'));
     psql(`update private.notification_outbox set sent_at = now() - interval '20 minutes'
       where dedupe_key like '${prefix}%';`);
+    // Registered before that push was sent, as a token whose receipt counts is.
+    psql(
+      `update public.push_tokens set last_seen_at = now() - interval '1 day' where user_id = '${RAMI}';`,
+    );
     const answer = await wake('push-receipts');
     expect(answer.status).toBe(200);
     expect(await answer.json()).toEqual({ checked: 1, errors: 1, pruned: 1 });
