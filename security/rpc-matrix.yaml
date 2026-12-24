@@ -1034,6 +1034,21 @@ rpcs:
     rules:
       not_the_invites_passenger_or_not_a_pending_invite_or_blocked: not_found
       more_than_limits_quotes_per_min_a_minute: rate_limited # as begin_invite_quote
+  # B94 (X7; review-log X7-5): place-name search, behind features.place_search (off as shipped, so an active member
+  # is refused). Rules rows are proven by supabase/tests/database/90-place-search.test.sql.
+  search_places:
+    call: "public.search_places('jounieh')"
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      never_a_campus_gate: ok
   search_trips:
     call: >-
       public.search_trips('to_campus', (select c.id from public.campuses as c where c.code = 'CST'), 33.97, 35.60,

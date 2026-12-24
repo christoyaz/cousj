@@ -361,3 +361,6 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_end_trip_series_p_series_id uuid, p_cancel_materialised boolean, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
     reason: by design (03 §1.1, §4.2), the driver ends their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by the same pgTAP file (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_search_places_p_query text
+    reason: place-name search (05 M17, review-log X7-5); it begins with private.assert_active_member, refuses while features.place_search is off, rate-limits each member and returns only public place names, areas and points, never a campus gate, proved by supabase/tests/database/90-place-search.test.sql (B94)

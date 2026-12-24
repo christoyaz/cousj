@@ -2452,6 +2452,7 @@ export type Database = {
         Returns: Json;
       };
       search_passenger_requests: { Args: { p_trip_id: string }; Returns: Json };
+      search_places: { Args: { p_query: string }; Returns: Json };
       search_trips: {
         Args: {
           p_campus_id: string;
@@ -2588,7 +2589,7 @@ export type Database = {
       outbox_status: 'pending' | 'sending' | 'sent' | 'failed' | 'dead' | 'cancelled';
       passenger_request_status: 'open' | 'matched' | 'cancelled' | 'expired';
       payment_mode: 'none';
-      place_kind: 'landmark' | 'highway_exit' | 'meeting_point' | 'campus_gate';
+      place_kind: 'landmark' | 'highway_exit' | 'meeting_point' | 'campus_gate' | 'locality';
       push_provider: 'expo' | 'fcm' | 'apns';
       reliability_kind: 'late_cancel' | 'no_show' | 'late_arrival';
       reliability_status: 'pending' | 'confirmed' | 'disputed' | 'voided';
@@ -2824,7 +2825,7 @@ export const Constants = {
       outbox_status: ['pending', 'sending', 'sent', 'failed', 'dead', 'cancelled'],
       passenger_request_status: ['open', 'matched', 'cancelled', 'expired'],
       payment_mode: ['none'],
-      place_kind: ['landmark', 'highway_exit', 'meeting_point', 'campus_gate'],
+      place_kind: ['landmark', 'highway_exit', 'meeting_point', 'campus_gate', 'locality'],
       push_provider: ['expo', 'fcm', 'apns'],
       reliability_kind: ['late_cancel', 'no_show', 'late_arrival'],
       reliability_status: ['pending', 'confirmed', 'disputed', 'voided'],

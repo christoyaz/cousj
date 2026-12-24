@@ -1,0 +1,97 @@
+-- B94 (review-log X7-5; 05 M17): public.search_places(p_query), and the town and village names (kind 'locality') that
+-- only this search reads: every other reader of places shows what it showed before. Who may execute it is the
+-- generated matrix (supabase/tests/rpc/search_places). Fictitious places; everything rolls back.
+begin;
+\set cousj_fixtures true
+\ir ../fixtures/personas.sql
+select plan(18);
+set local search_path = "$user", public, extensions;
+
+create function pg_temp.run_as(p_code text, p_sql text) returns jsonb
+language plpgsql
+as $$
+declare
+  v jsonb;
+  v_state text;
+  v_message text;
+begin
+  begin
+    perform tests.authenticate_as(p_code, false, false);
+    execute p_sql into v;
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_message = message_text;
+    v := jsonb_build_object('state', v_state, 'message', v_message);
+  end;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v;
+end;
+$$;
+create function pg_temp.search(p_query text, p_code text default 'U-REQ') returns jsonb
+language sql as $$ select pg_temp.run_as(p_code, format('select public.search_places(%L)', p_query)) $$;
+create function pg_temp.names(p_dto jsonb) returns text[]
+language sql immutable as $$
+  select coalesce(array_agg(e ->> 'name' order by n), '{}') from jsonb_array_elements(p_dto) with ordinality as t (e, n)
+$$;
+
+-- Made-up places near Beirut, with names no seed has. A campus gate and a closed place are never found.
+insert into public.places (id, name, kind, location, locality, district, campus_id, active)
+select v.id::uuid, v.name, v.kind::public.place_kind,
+  extensions.st_setsrid(extensions.st_makepoint(v.lng, v.lat), 4326)::extensions.geography, v.locality, 'Metn',
+  case when v.kind = 'campus_gate' then (select c.id from public.campuses as c where c.code = 'CST') end, v.active
+from (values
+  ('b9400000-0000-4000-8000-000000000001', 'Zeb Quarry', 'locality', 35.6001, 33.9001, 'Zeb Hills', true),
+  ('b9400000-0000-4000-8000-000000000002', 'Zéb Quarry Bridge', 'landmark', 35.6002, 33.9002, 'Zeb Hills', true),
+  ('b9400000-0000-4000-8000-000000000003', 'Old Zeb Quarry', 'meeting_point', 35.6003, 33.9003, 'Zeb Hills', true),
+  ('b9400000-0000-4000-8000-000000000004', 'Zeb Quarry Gate', 'campus_gate', 35.6004, 33.9004, 'Zeb Hills', true),
+  ('b9400000-0000-4000-8000-000000000005', 'Zeb Quarry Closed', 'landmark', 35.6005, 33.9005, 'Zeb Hills', false),
+  ('b9400000-0000-4000-8000-000000000006', 'Qq_Pass', 'highway_exit', 35.6006, 33.9006, 'Nowhere', true),
+  ('b9400000-0000-4000-8000-000000000007', 'QqxPass', 'highway_exit', 35.6007, 33.9007, 'Nowhere', true)
+) as v (id, name, kind, lng, lat, locality, active);
+
+select is(pg_temp.search('zeb quarry') ->> 'message', 'invalid_input', 'refused while features.place_search is off');
+update public.app_settings set value = 'true' where key = 'features.place_search';
+
+select is(pg_temp.names(pg_temp.search('zeb quarry')),
+  array['Zeb Quarry', 'Zéb Quarry Bridge', 'Old Zeb Quarry'],
+  'accents and case folded; names that start with the words first, the shorter first; no gate, nothing closed');
+select is(pg_temp.search('  ZÉB quarry  ') #> '{0}',
+  '{"id": "b9400000-0000-4000-8000-000000000001", "name": "Zeb Quarry", "locality": "Zeb Hills", "district": "Metn",
+    "point": {"lat": 33.9001, "lng": 35.6001}}'::jsonb, 'a label, its area and its point; no address');
+select is(jsonb_array_length(pg_temp.search('zeb hills')), 3, 'the area is searched too');
+select is(pg_temp.names(pg_temp.search('q_p')), array['Qq_Pass'], 'an underscore is a letter, not a wildcard');
+select is(pg_temp.search('q%p'), '[]'::jsonb, 'a percent sign is a letter');
+select is(pg_temp.search('z') ->> 'message', 'invalid_input', 'one character is too short');
+select is(pg_temp.search(repeat('a', 61)) ->> 'message', 'invalid_input', '61 are too many');
+select is(pg_temp.search(null) ->> 'message', 'invalid_input', 'nothing typed');
+
+insert into public.places (name, kind, location, locality, district)
+select 'Yy Stop ' || n, 'meeting_point', extensions.st_setsrid(extensions.st_makepoint(35.61, 33.91), 4326)::extensions.geography,
+  'Yy', 'Metn' from generate_series(1, 12) as n;
+select is(jsonb_array_length(pg_temp.search('yy stop')), 8, 'at most 8');
+
+-- Localities stay out of everything else. Around this spot only the locality and nothing else is within 5 km.
+insert into public.places (id, name, kind, location, locality, district)
+values ('b9400000-0000-4000-8000-0000000000f1', 'Zz Village', 'locality',
+  extensions.st_setsrid(extensions.st_makepoint(36.40, 34.40), 4326)::extensions.geography, 'Zz Wider Area', 'Other');
+select is(private.point_area(extensions.st_setsrid(extensions.st_makepoint(36.40, 34.40), 4326)::extensions.geography)
+  ->> 'locality', null, 'a locality row does not label an area');
+select ok(pg_temp.run_as('U-REQ', format('select public.list_places(%L)',
+    (select c.id from public.campuses as c where c.code = 'CST')))::text !~ '"Zz Village"|"Zeb Quarry"',
+  'nor is it in the pin screen''s list');
+select ok(pg_temp.run_as('MOD', 'select public.admin_list_places()')::text !~ 'Zz Village',
+  'nor in the console''s places');
+select is(pg_temp.run_as('MOD', 'select public.admin_list_places(null, ''locality'')') -> 'places', null::jsonb,
+  'asked for by kind, the console still has none');
+select is(pg_temp.run_as('ADM', $q$select public.admin_upsert_place('{"kind": "locality", "name": "Added", "locality": "A",
+    "district": "Metn", "location": {"lat": 33.9, "lng": 35.6}}', null, 'a made-up reason')$q$) ->> 'message',
+  'invalid_input', 'the console cannot add one');
+select is(pg_temp.run_as('ADM', $q$select public.admin_set_place_active('b9400000-0000-4000-8000-0000000000f1', false,
+    'a made-up reason')$q$) ->> 'message', 'not_found', 'nor close one');
+select is(pg_temp.run_as('ADM', $q$select public.admin_upsert_place('{"id": "b9400000-0000-4000-8000-0000000000f1",
+    "name": "Renamed"}', null, 'a made-up reason')$q$) ->> 'message', 'not_found', 'nor change one');
+select is((select count(*)::int from public.places where id = 'b9400000-0000-4000-8000-0000000000f1' and active
+  and name = 'Zz Village'), 1, 'the row is as it was');
+
+select * from finish();
+rollback;
