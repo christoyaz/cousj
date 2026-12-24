@@ -149,6 +149,15 @@ describe('ReportsPage', () => {
     expect(within(table).getByText('Unassigned')).toBeTruthy();
   });
 
+  it('shows a report the system filed itself as Automatic, not as a deleted member', async () => {
+    const own = { ...row, reporter: null, automatic: true };
+    const { client } = fakeClient(() => ok({ rows: [own], next_cursor: null }));
+    renderPage(client, routes, '/reports');
+    const table = await screen.findByRole('table', { name: 'Reports' });
+    expect(await within(table).findByText('Automatic')).toBeTruthy();
+    expect(within(table).queryByText('Deleted member')).toBeNull();
+  });
+
   it('shows the generic list error with Retry, never the server text', async () => {
     const { client } = fakeClient(() => refused('forbidden', 403));
     renderPage(client, routes, '/reports');
