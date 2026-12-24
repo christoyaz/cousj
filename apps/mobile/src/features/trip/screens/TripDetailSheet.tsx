@@ -47,6 +47,8 @@ export type TripDetailViewer =
       onCancel?: () => void;
       /** Opens the chat with the driver: the bar's action (S0-110). Null while the chat is being found. */
       onMessage?: (() => void) | null;
+      /** Opens M36, the trip day; given from T-60 while the seat is live (05 M26 Actions). */
+      onTripDay?: () => void;
       /**
        * The driver's change the passenger has not reviewed (05 M26 strip, S0-67; M32): the departure's old and new
        * times when it moved (null when only something else changed), and the strip's Review, which the page opens M32
@@ -112,6 +114,7 @@ export function TripDetailSheet({
   const cancel =
     viewer.role === 'booked' && viewer.status === 'confirmed' ? viewer.onCancel : undefined;
   const change = viewer.role === 'booked' ? viewer.change : undefined;
+  const onTripDay = viewer.role === 'booked' ? viewer.onTripDay : undefined;
   // Nothing for a no-show or a dispute, whose words come with B39.
   const bookedStrip =
     viewer.role !== 'booked' || change !== undefined
@@ -195,6 +198,9 @@ export function TripDetailSheet({
           onPress={cancel}
           testID="trip.cancelSeat"
         />
+      )}
+      {onTripDay === undefined ? null : (
+        <ListRow title={t('trip.actions.tripDay')} onPress={onTripDay} testID="trip.day" />
       )}
     </AppBottomSheet>
   );

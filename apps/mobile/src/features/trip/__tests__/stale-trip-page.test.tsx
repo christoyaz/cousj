@@ -171,6 +171,8 @@ const settle = () => act(async () => void (await new Promise((done) => setTimeou
 it('DS-03: Karim keeps his trip open; Maya asks for a seat: the requests row shows (request.created; the trip topic says nothing)', async () => {
   mockRespond = () => Promise.resolve(ok({ ...driverPage, pending_requests_count: 0 }));
   await renderWithI18n(<TripRoute />);
+  // The page is in view, as expo-router says on mount.
+  await act(() => mockFocus?.());
   await screen.findByRole('button', { name: 'Edit trip' });
   expect(screen.queryByRole('button', { name: /request waiting/ })).toBeNull();
   mockRespond = () => Promise.resolve(ok({ ...driverPage, pending_requests_count: 1 }));
@@ -252,6 +254,8 @@ it('DS-10: the moderator decides while the result is open (contest.resolved, use
 it('DS-04: the booked passenger keeps the page open; a notice comes (trip changed): the page reads again', async () => {
   mockRespond = () => Promise.resolve(ok(passengerPage));
   await renderWithI18n(<TripRoute />);
+  // The page is in view, as expo-router says on mount.
+  await act(() => mockFocus?.());
   await settle();
   const before = mockCalls.filter((call) => call.name === 'get_trip').length;
   await act(() => signalNotification());
@@ -285,6 +289,8 @@ it.each(['signal', 'return to the front'])(
       });
     await renderWithI18n(<TripRoute />);
     await screen.findByRole('button', { name: 'Edit trip' });
+    // The page is in view, as expo-router says on mount.
+    await act(() => mockFocus?.());
     mockRespond = () => Promise.resolve(lost);
     await fire();
     await settle();

@@ -475,6 +475,7 @@ describe('TripRoute (M26 wired)', () => {
     it("a driver's page does too: a new request reaches the user: topic alone, the trip topic says nothing of it", async () => {
       await renderWithI18n(<TripRoute />);
       await screen.findByRole('button', { name: 'Edit trip' });
+      await act(() => mockFocus?.());
       await act(() => signalNotification());
       await waitFor(() => expect(mockCalls).toHaveLength(2));
     });
@@ -724,6 +725,32 @@ describe('TripRoute (M26 wired)', () => {
       expect(screen.queryByRole('header', { name: 'Cancel your trip?' })).toBeNull();
     });
 
+    it('reads the trip again when the cancel is refused with invalid_state (05 §4.4)', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        get_cancel_terms: () =>
+          ok({
+            ...lateTerms,
+            reason: 'window',
+            free: true,
+            counts_as_late: false,
+            reason_required: false,
+          }),
+        cancel_trip: () => raised('invalid_state', 409, { state: 'in_progress' }),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Cancel trip' }));
+      await fireEvent.press(await screen.findByRole('button', { name: /^Cancel trip: / }));
+      await waitFor(() =>
+        expect(mockCalls.map((c) => c.name)).toEqual([
+          'get_trip',
+          'get_cancel_terms',
+          'cancel_trip',
+          'get_trip',
+        ]),
+      );
+    });
+
     it('shows a refused cancel in the sheet, and reads the terms again when they changed', async () => {
       mockRespond = byName({
         get_trip: () => ok(driverPage),
@@ -882,5 +909,60 @@ describe('TripRoute when a later read gets no answer', () => {
     await readAgain();
     await waitFor(() => expect(noticeText()).toBe("Couldn't refresh."));
     expect(screen.queryByTestId('trip.error')).toBeNull();
+  });
+});
+
+describe('TripRoute, the way to the trip day (05 M26 Actions, from T-60)', () => {
+  const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+  const leaving = (minutes: number, status = 'scheduled') => {
+    mockRespond = () =>
+      Promise.resolve(
+        ok({
+          ...driverPage,
+          status,
+          departure_at: inMinutes(minutes),
+          latest_arrival_at: inMinutes(minutes + 40),
+          planned_arrival_at: inMinutes(minutes + 22),
+        }),
+      );
+  };
+  const openDay = () => screen.queryByRole('button', { name: 'Open trip day' });
+
+  it.each(['scheduled', 'boarding', 'in_progress', 'arrived'])(
+    "opens M36 from the driver's page of a %s trip within the hour",
+    async (status) => {
+      leaving(30, status);
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Open trip day' }));
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/trip/[tripId]/day',
+        params: { tripId: TRIP },
+      });
+    },
+  );
+
+  it.each([
+    ['more than an hour ahead', 90, 'scheduled'],
+    ['cancelled', 30, 'cancelled'],
+    ['completed', -90, 'completed'],
+  ])('offers no trip day for a trip %s', async (_case, minutes, status) => {
+    leaving(minutes, status);
+    await renderWithI18n(<TripRoute />);
+    await screen.findByRole('header', { name: /To CST Mar Roukoz$/ });
+    expect(openDay()).toBeNull();
+  });
+
+  it('shows the action on a page left open as the hour begins', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      leaving(61);
+      await renderWithI18n(<TripRoute />);
+      await screen.findByRole('button', { name: 'Edit trip' });
+      expect(openDay()).toBeNull();
+      await act(() => jest.advanceTimersByTimeAsync(90_000));
+      expect(openDay()).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

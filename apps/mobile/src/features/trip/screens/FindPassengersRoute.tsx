@@ -13,7 +13,6 @@ import { usePassengerPins } from '../usePassengerPins';
 import { useTrip } from '../useTrip';
 import { DayStatePage } from './DayStatePage';
 import { FindPassengersScreen } from './FindPassengersScreen';
-import { OfflineNotice } from '../../connection';
 
 const REF = 'M28';
 
@@ -54,8 +53,7 @@ export function FindPassengersRoute() {
   // The trip read first: a placeholder after 300 ms (05 §4.1 S-LOAD) or its failure (S-ERR), each with a way out.
   if (query.status === 'loading') {
     return (
-      <DayStatePage onBack={goBack} testID="find-passengers.loading">
-        <OfflineNotice loaded={false} />
+      <DayStatePage onBack={goBack} offlineNotice testID="find-passengers.loading">
         <Skeleton
           screen={t('trip.passengers.loading.screen')}
           rows={2}
@@ -67,8 +65,7 @@ export function FindPassengersRoute() {
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
-      <DayStatePage onBack={goBack} testID="find-passengers.trip-error">
-        <OfflineNotice loaded={false} />
+      <DayStatePage onBack={goBack} offlineNotice testID="find-passengers.trip-error">
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={refetch}
