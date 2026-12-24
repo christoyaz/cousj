@@ -191,7 +191,7 @@ Supabase-owned objects we add policies to: `realtime.messages` (§7.2). `storage
  operations (private): app_settings (public) · audit_log · idempotency_keys · rate_limit_counters · job_runs · route_cache · traffic_api_usage
 ```
 
-**Account deletion** (after "settle first", section 03 §3.18): deleting the `auth.users` row cascades to `profiles`, which cascades to `profile_private`, `identity_links`, `session_sso`, `attestations`, `user_roles`, `push_tokens`, `notifications`, `blocks`, `data_exports`, `vehicles`, `reliability_events` and the member's own `messages`; it **sets null** `trips.driver_id`, `bookings.passenger_id` and `driver_id`, `ride_requests`, `series_bookings`, `reports`, `ratings`, `disputes`, `wallet.wallet_accounts.owner_id` and `wallet.wallet_holds` party ids (pseudonymised). Append-only tables (`audit_log`, `wallet_journals`, `wallet_ledger`, `moderation_actions`, `arrival_events`, `consents`, `trip_changes`) hold user ids **without a foreign key**, so no cascade updates them; once the profile and its IdP link are gone the uuid points to nobody [I]. A ban survives deletion in `banned_subjects` (an HMAC of `tid ‖ ':' ‖ oid`, section 08 §13.3).
+**Account deletion** (after "settle first", section 03 §3.18): deleting the `auth.users` row cascades to `profiles`, which cascades to `profile_private`, `identity_links`, `session_sso`, `attestations`, `user_roles`, `push_tokens`, `notifications`, `blocks`, `data_exports`, `vehicles`, `reliability_events` and the member's own `messages`; it **sets null** `trips.driver_id`, `bookings.passenger_id` and `driver_id`, `ride_requests`, `series_bookings`, `reports`, `ratings`, `disputes`, `wallet.wallet_accounts.owner_id` and `wallet.wallet_holds` party ids (pseudonymised). Append-only tables (`audit_log`, `wallet_journals`, `wallet_ledger`, `moderation_actions`, `arrival_events`, `consents`, `trip_changes`) hold user ids **without a foreign key**, so no cascade updates them; once the profile and its IdP link are gone the uuid points to nobody [I]. A ban survives deletion in `banned_subjects` (an HMAC of `tid ‖ ':' ‖ oid`, section 08 §13.3). *(As built, B43 part 5b, Thu 24 Dec 2026: the completion also sets `trips.home_pin` and `trips.route_line` of the member's trips and the `point` of the stops they own to null, and deletes the ride requests they made as the passenger; an invite they sent as a driver stays, with the driver set null.)*
 
 ---
 
@@ -351,6 +351,7 @@ $$;
 -- private.rls_trip_participant(p_trip) = rls_trip_driver(p_trip) or rls_trip_passenger(p_trip)
 --   (stricter than section 03's RPC helper: a cancelled passenger stops seeing the car's stops at once)
 --   *Amended Fri 18 Dec 2026 (B33 part 1b; decisions log):* as built, the passenger branch also needs an active caller and no block between the caller and the driver (DM-7, DM-8), the gate get_trip applies to a passenger; the driver stays a participant in any account state. `trip_stops_select` shows a passenger no removed stop, and no stop at all while any rider is hidden from them by `private.person` (`private.rls_trip_stops_shown`): the legs around a hidden pickup would place it, as get_trip drops the route for the same reason.
+--   *As built Thu 24 Dec 2026 (B47; decisions log):* the driver branch of `trip_stops_select` and of `get_trip` also applies DM-7 once a seat is no longer driven to (§6.4.3).
 -- private.rls_trip_requester(p_trip)   = exists ride_requests r where r.trip_id = p_trip
 --   and r.passenger_id = auth.uid() and r.status = 'pending'   (requests and invites; once accepted, the booking governs)
 --   Amended Sat 28 Nov 2026 (B31 part 1a, review round 1; decisions log): and r.driver_id not in rls_block_set() (DM-7) and the caller
@@ -641,10 +642,11 @@ create policy profile_private_select on public.profile_private for select to aut
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|
 | `subject_hash` | bytea | no | — | PK; `HMAC-SHA256(ban_hash_key, tid ‖ ':' ‖ oid)`, key in Supabase Vault |
-| `action_id` | uuid | no | — | the `moderation_actions` row of the ban (no FK) |
+| `action_id` | uuid | no | — | the `moderation_actions` row of the ban, or of the suspension kept after a deletion (no FK) |
 | `banned_at` | timestamptz | no | now() | |
+| `until` | timestamptz | yes | — | *(B43 part 5b)* the end of a suspension kept after an account deletion (the member waits up to ten days for a suspension to end; one that outlasts them leaves this code, so they cannot return as a fresh, active account); null for a ban. The hourly deletion job deletes the row once the date has passed |
 
-- **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
+- **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands; a row with an `until` goes when the date has passed. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
 
 ### 6.2 Places and calendar
 
@@ -796,7 +798,7 @@ create policy trip_series_select on public.trip_series for select to authenticat
 | `vehicle_id` | uuid | yes | null | **X1**; FK → `vehicles(id)` (set null) |
 | `campus_id` | uuid | no | — | FK → `campuses(id)` (restrict) |
 | `direction` | trip_direction | no | — | |
-| `home_pin` | geography(Point,4326) | yes | — | CHECK `home_pin is not null or status in ('completed','cancelled','lapsed')` (nulled by retention) |
+| `home_pin` | geography(Point,4326) | yes | — | CHECK `home_pin is not null or status in ('arrived','completed','cancelled','lapsed')` (nulled by retention, and when the driver is deleted: B43 part 5b) |
 | `home_label` | text | no | — | `is_clean_text(home_label, 120)` |
 | `departure_at` | timestamptz | no | — | publish RPC: within `[now() + trip.publish_min_lead (30 min), now() + 7 days]` (an edit: ≥ `now() + trip.min_lead`), local time 05:00–22:59 (03 DL-6, DL-16) |
 | `latest_arrival_at` | timestamptz | yes | null | the promise "at the campus by …" (e.g. "at CST by 7:55"); CHECK `(direction = 'to_campus') = (latest_arrival_at is not null)`; CHECK `extract(epoch from latest_arrival_at - departure_at) between 60 and 10800` |
@@ -2251,7 +2253,7 @@ alter default privileges for role postgres in schema public, private revoke exec
 ### 14.1 Two layers
 | Layer | File | Environments | Content |
 |---|---|---|---|
-| Reference | `supabase/seed.sql` (and CSVs under `supabase/seed/`) *(as built Tue 22 Dec 2026, B23: `campuses` and `holidays` are inserted by the migration `20261222160000_b23_reference_rows.sql`, with `on conflict do nothing`, because `seed.sql` is loaded only by `supabase db reset` and never reached a deployed host; `seed.sql` keeps no rows. Staging had no campus until then.)* | every environment, production included | `faculties`, `campuses` (campus update, 2 Oct 2026: the 9 rows of the table below, **all active**, S0-30 and campuses.md Q2), `places` (about 50), `holidays` 2026–27 (section 03 §3.2 list, lunar dates `confirmed = false`), `app_settings` defaults, `legal_documents` v1, and from their extras `vehicle_models` (X1, from `tools/build_vehicle_models.py`), `pricing_settings` v1, the approved IPT fuel table of Fri 25 Sep 2026 (95 = 2,845,000 · 98 = 2,863,000 · diesel = 2,771,000 LBP per 20 L), the BDL rate 89,500 LBP/US$ and the August 2026 generator tariff (48,241 / 53,065 LBP/kWh), each with its source URL (X3, section 04 §7.7) |
+| Reference | `supabase/seed.sql` (and CSVs under `supabase/seed/`) *(as built Tue 22 Dec 2026, B23: `campuses` and `holidays` are inserted by the migration `20261222160000_b23_reference_rows.sql`, with `on conflict do nothing`, because `seed.sql` is loaded only by `supabase db reset` and never reached a deployed host; `seed.sql` keeps no rows. Staging had no campus until then. As built Thu 24 Dec 2026: `faculties` too, by `20261223080000_b23_faculty_rows.sql`.)* | every environment, production included | `faculties`, `campuses` (campus update, 2 Oct 2026: the 9 rows of the table below, **all active**, S0-30 and campuses.md Q2), `places` (about 50), `holidays` 2026–27 (section 03 §3.2 list, lunar dates `confirmed = false`), `app_settings` defaults, `legal_documents` v1, and from their extras `vehicle_models` (X1, from `tools/build_vehicle_models.py`), `pricing_settings` v1, the approved IPT fuel table of Fri 25 Sep 2026 (95 = 2,845,000 · 98 = 2,863,000 · diesel = 2,771,000 LBP per 20 L), the BDL rate 89,500 LBP/US$ and the August 2026 generator tariff (48,241 / 53,065 LBP/kWh), each with its source URL (X3, section 04 §7.7) |
 | Demo | `scripts/seed/seed.ts` + `seed/personas.json` | local, CI, staging only | people, identities, trips, requests, bookings, chats, safety, marks, ratings, wallet *(as built Tue 22 Dec 2026, DS-11: the demo layer also loads 21 public common spots into `places`, one for each named point its trips use, with fixed ids and `where not exists`, so the staging wipe, which keeps `places`, never meets a duplicate. The reference layer's own `places` rows (about 50, real OSM coordinates) are still not built, and its migration must retire or absorb these 21 demo rows, since the match is on exact id or name.)* |
 
 **The `campuses` seed (campus update, 2 Oct 2026).** From `ui-design/docs/design/campuses.md` §1 and `campuses.json` (researched 2 Oct 2026; map data © OpenStreetMap contributors, ODbL). `location` = the ref point (not a gate, Q1); `geofence` = the OSM outline (the way named) or null, so section 04's 300 m circle applies (Q9). Every row `active = true`; `sort` = the row number.
