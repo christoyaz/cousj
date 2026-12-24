@@ -191,7 +191,7 @@ Supabase-owned objects we add policies to: `realtime.messages` (§7.2). `storage
  operations (private): app_settings (public) · audit_log · idempotency_keys · rate_limit_counters · job_runs · route_cache · traffic_api_usage
 ```
 
-**Account deletion** (after "settle first", section 03 §3.18): deleting the `auth.users` row cascades to `profiles`, which cascades to `profile_private`, `identity_links`, `session_sso`, `attestations`, `user_roles`, `push_tokens`, `notifications`, `blocks`, `data_exports`, `vehicles`, `reliability_events` and the member's own `messages`; it **sets null** `trips.driver_id`, `bookings.passenger_id` and `driver_id`, `ride_requests`, `series_bookings`, `reports`, `ratings`, `disputes`, `wallet.wallet_accounts.owner_id` and `wallet.wallet_holds` party ids (pseudonymised). Append-only tables (`audit_log`, `wallet_journals`, `wallet_ledger`, `moderation_actions`, `arrival_events`, `consents`, `trip_changes`) hold user ids **without a foreign key**, so no cascade updates them; once the profile and its IdP link are gone the uuid points to nobody [I]. A ban survives deletion in `banned_subjects` (an HMAC of `tid ‖ ':' ‖ oid`, section 08 §13.3).
+**Account deletion** (after "settle first", section 03 §3.18): deleting the `auth.users` row cascades to `profiles`, which cascades to `profile_private`, `identity_links`, `session_sso`, `attestations`, `user_roles`, `push_tokens`, `notifications`, `blocks`, `data_exports`, `vehicles`, `reliability_events` and the member's own `messages`; it **sets null** `trips.driver_id`, `bookings.passenger_id` and `driver_id`, `ride_requests`, `series_bookings`, `reports`, `ratings`, `disputes`, `wallet.wallet_accounts.owner_id` and `wallet.wallet_holds` party ids (pseudonymised). Append-only tables (`audit_log`, `wallet_journals`, `wallet_ledger`, `moderation_actions`, `arrival_events`, `consents`, `trip_changes`) hold user ids **without a foreign key**, so no cascade updates them; once the profile and its IdP link are gone the uuid points to nobody [I]. A ban survives deletion in `banned_subjects` (an HMAC of `tid ‖ ':' ‖ oid`, section 08 §13.3). *(As built, B43 part 5b, Thu 24 Dec 2026: the completion also sets `trips.home_pin` and `trips.route_line` of the member's trips and the `point` of the stops they own to null, and deletes the ride requests they made as the passenger; an invite they sent as a driver stays, with the driver set null.)*
 
 ---
 
@@ -641,10 +641,11 @@ create policy profile_private_select on public.profile_private for select to aut
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|
 | `subject_hash` | bytea | no | — | PK; `HMAC-SHA256(ban_hash_key, tid ‖ ':' ‖ oid)`, key in Supabase Vault |
-| `action_id` | uuid | no | — | the `moderation_actions` row of the ban (no FK) |
+| `action_id` | uuid | no | — | the `moderation_actions` row of the ban, or of the suspension kept after a deletion (no FK) |
 | `banned_at` | timestamptz | no | now() | |
+| `until` | timestamptz | yes | — | *(B43 part 5b)* the end of a suspension kept after an account deletion (the member waits up to ten days for a suspension to end; one that outlasts them leaves this code, so they cannot return as a fresh, active account); null for a ban. The hourly deletion job deletes the row once the date has passed |
 
-- **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
+- **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands; a row with an `until` goes when the date has passed. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
 
 ### 6.2 Places and calendar
 
@@ -796,7 +797,7 @@ create policy trip_series_select on public.trip_series for select to authenticat
 | `vehicle_id` | uuid | yes | null | **X1**; FK → `vehicles(id)` (set null) |
 | `campus_id` | uuid | no | — | FK → `campuses(id)` (restrict) |
 | `direction` | trip_direction | no | — | |
-| `home_pin` | geography(Point,4326) | yes | — | CHECK `home_pin is not null or status in ('completed','cancelled','lapsed')` (nulled by retention) |
+| `home_pin` | geography(Point,4326) | yes | — | CHECK `home_pin is not null or status in ('arrived','completed','cancelled','lapsed')` (nulled by retention, and when the driver is deleted: B43 part 5b) |
 | `home_label` | text | no | — | `is_clean_text(home_label, 120)` |
 | `departure_at` | timestamptz | no | — | publish RPC: within `[now() + trip.publish_min_lead (30 min), now() + 7 days]` (an edit: ≥ `now() + trip.min_lead`), local time 05:00–22:59 (03 DL-6, DL-16) |
 | `latest_arrival_at` | timestamptz | yes | null | the promise "at the campus by …" (e.g. "at CST by 7:55"); CHECK `(direction = 'to_campus') = (latest_arrival_at is not null)`; CHECK `extract(epoch from latest_arrival_at - departure_at) between 60 and 10800` |
