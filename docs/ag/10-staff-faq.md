@@ -6,7 +6,7 @@
 
 **How do I sign in?** You cannot yet: the sign-in page exists, but the second-factor page does not (chapter 02).
 
-**Why is there no menu link to Reports?** The menu has only **Members** and **Staff and roles**. Open Reports and Contests from the Overview.
+**Where are Reports and Contests?** In the menu, with a count of what waits. The Overview also links to them.
 
 **Can I read a member's chats?** No. You see only the messages captured in a report.
 
