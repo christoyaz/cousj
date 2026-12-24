@@ -606,20 +606,22 @@ export function EditTripRoute() {
           bottom,
         }}
       >
-        {unread && notice?.key === CONFLICT ? null : (
+        {unread && notice?.key === CONFLICT && !seriesKept ? null : (
           <AppSnackbar
             visible={notice !== null}
             message={
               notice === null
                 ? ''
-                : seriesKept
-                  ? t(
-                      seriesKept === 'unsure'
-                        ? tk('trip.edit.scope.series.keptUnsure')
-                        : tk('trip.edit.scope.series.kept'),
-                      { reason: t(notice.key, notice.params ?? {}) },
-                    )
-                  : t(notice.key, notice.params ?? {})
+                : seriesKept && unread && notice.key === CONFLICT
+                  ? t(tk('trip.edit.scope.series.keptStale'))
+                  : seriesKept
+                    ? t(
+                        seriesKept === 'unsure'
+                          ? tk('trip.edit.scope.series.keptUnsure')
+                          : tk('trip.edit.scope.series.kept'),
+                        { reason: t(notice.key, notice.params ?? {}) },
+                      )
+                    : t(notice.key, notice.params ?? {})
             }
             onDismiss={() => setNotice(null)}
             testID="trip.edit.refusal"

@@ -966,6 +966,23 @@ describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
     expect(screen.getByText(/^Saved for the coming weeks, but not for this day/)).toBeOnTheScreen();
   });
 
+  it('every week: still says every week was kept when the trip cannot be read again', async () => {
+    const lost = { data: null, error: { message: 'Network request failed' }, status: 0 };
+    let reads = 0;
+    mockRespond = byName({
+      get_trip: () => (reads++ === 0 ? ok(driverPage) : lost),
+      update_trip: () => raised('version_conflict', 409),
+      update_trip_series: () => updated,
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    await screen.findByRole('button', { name: /Couldn't refresh\./ });
+    expect(screen.getByText('Saved for the coming weeks, but not for this day.')).toBeOnTheScreen();
+    expect(screen.queryByText(/Here is the latest version/)).toBeNull();
+  });
+
   it('every week: a series changed elsewhere is read again, and the trip is not sent', async () => {
     let conflict = true;
     mockRespond = byName({

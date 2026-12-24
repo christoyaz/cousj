@@ -1516,6 +1516,7 @@
   "trip.edit.scope.series.changed": "The weekly trip changed while you were looking. Press Save changes again.",
   "trip.edit.scope.series.gone": "The weekly trip has ended, so nothing was saved. Save changes now changes only this day.",
   "trip.edit.scope.series.kept": "Saved for the coming weeks, but not for this day. {{reason}}",
+  "trip.edit.scope.series.keptStale": "Saved for the coming weeks, but not for this day.",
   "trip.edit.scope.series.keptUnsure": "Saved for the coming weeks. We could not tell if this day was saved. {{reason}}",
   "trip.edit.scope.series.note": "This day and the days added later take the times, seats and note shown here. Days already shared keep theirs.",
   "trip.edit.scope.series.unsure": "We could not tell if the weekly change was saved. Check your connection, then press Save changes again.",
