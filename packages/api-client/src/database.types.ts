@@ -3288,6 +3288,7 @@ export type Database = {
       passenger_request_status: 'open' | 'matched' | 'cancelled' | 'expired';
       payment_mode: 'none';
       place_kind: 'landmark' | 'highway_exit' | 'meeting_point' | 'campus_gate';
+      price_mode: 'auto' | 'lowered' | 'free';
       price_source: 'ipt' | 'ministry' | 'news' | 'admin';
       price_status: 'pending' | 'approved' | 'rejected' | 'superseded';
       push_provider: 'expo' | 'fcm' | 'apns';
@@ -3541,6 +3542,7 @@ export const Constants = {
       passenger_request_status: ['open', 'matched', 'cancelled', 'expired'],
       payment_mode: ['none'],
       place_kind: ['landmark', 'highway_exit', 'meeting_point', 'campus_gate'],
+      price_mode: ['auto', 'lowered', 'free'],
       price_source: ['ipt', 'ministry', 'news', 'admin'],
       price_status: ['pending', 'approved', 'rejected', 'superseded'],
       push_provider: ['expo', 'fcm', 'apns'],
