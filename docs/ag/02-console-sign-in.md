@@ -8,6 +8,10 @@
 
 The top bar shows your name and a **Sign out** button. The console also signs you out after 15 minutes without a key or a click (with a warning 2 minutes before) and 8 hours after your staff session started. A signed-out visitor who opens a page is sent to `/login`.
 
+A signed-out visitor who asks for any other page is sent to `/login`. The top bar shows your name and **Sign out**. You are signed out after 15 minutes without a click or a key press (a warning comes at 13), and 8 hours after you signed in to the console.
+
+A member without staff access is sent to `/no-access`, which says why (not staff, or access paused while the account is restricted) and offers **Sign out**.
+
 ## What the server already requires
 
 Every staff function (except the sign-in check `admin_whoami`) checks, in this order:
@@ -22,4 +26,4 @@ A member without a staff role is refused, and the refusal is recorded in the aud
 
 ## What the sign-in pages do
 
-`/login` has one button, "Sign in with your USJ account", and no password field. It opens the sign-in provider named by the server's public settings. `/auth/callback` removes the code from the address bar, finishes the sign-in, then sends you to the Overview, `/no-access` or `/mfa`, or shows an error with a link back. The session stays in memory only, so reloading the page means signing in again. None of this has been run on a host.
+`/login` has one button, "Sign in with your USJ account", and no password field. It opens the sign-in provider named by the server's public settings. `/auth/callback` removes the code from the address bar, finishes the sign-in, then sends you to the Overview, `/no-access` or `/mfa`, or shows an error with a link back. `/mfa` has a staff member set up an authenticator app (QR code or key) or enter a code from the one they have, then opens the console. The session stays in memory only, so reloading the page means signing in again. None of this has been run on a host.

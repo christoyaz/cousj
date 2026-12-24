@@ -33,7 +33,7 @@ _Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a 
 | **Reopen**                     | actioned or dismissed; admin only | back in review, or escalated if it had been                         |
 | **Warn or suspend the member** | in review; escalated: admin only  | the report closes as Actioned and the reporter is told              |
 
-Where the report has a conversation, **View full conversation** shows it after you give a reason, and the reading is recorded. On a report you have taken, **Remove message** hides a member's message and tells its author.
+For a report with a conversation, **View full conversation** shows it (the newest 500 messages) after you give a reason; the read is recorded. While the report is in review (escalated: admin only), **Remove message** hides one member message, with a reason: both members stop seeing it, its author is told and staff can still read it. A staff member's message, or a report about a staff member, needs an admin. You cannot do either on a report you are a party to.
 
 ![A report in review with its evidence snapshot, history, audit trail and decision panels](img/03-report-detail.png)
 
@@ -51,7 +51,7 @@ The page suggests a next step; you may choose any step, with your reason. Before
 
 **Lift this suspension** (moderator) or **Lift this ban** (admin) ends it. Cancelled trips and removed staff roles are not restored.
 
-You can also act without a report: open the member (chapter 05), or open **Sanctions** in the menu.
+You can also act without a report: open the member (chapter 05), or open **Sanctions** in the menu (`/sanctions`).
 
 ![Dialog to confirm a warning, with a staff-only reason and an optional message to the member](img/03-warn-dialog.png)
 

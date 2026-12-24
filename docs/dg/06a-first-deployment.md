@@ -80,7 +80,7 @@ The TLS grade (testssl) and the Realtime non-member test are not in `smoke.sh`; 
 
 Nobody is an administrator until the host's owner makes one: there is no hidden account (design 06 §5.7). This is also the break-glass when every administrator is locked out.
 
-1. **The person signs in once**, on the console (`https://console.<domain>`), so that their account and their identity link exist. They see "No access". The console's sign-in, return and "No access" pages are built, but step B19's sign-in is not finished (there is no second-factor page, chapter 07) and has not been run on a host, so make this first sign-in in the mobile app, which creates the same account and link (UNVERIFIED). Before the next step they have signed USJ's staff confidentiality commitment (design 08 §13.1).
+1. **The person signs in once**, on the console (`https://console.<domain>`), so that their account and their identity link exist. They see "No access". The console's sign-in, second-factor, return and "No access" pages are built, but no console sign-in has been run on a host (chapter 07), so make this first sign-in in the mobile app, which creates the same account and link (UNVERIFIED). Before the next step they have signed USJ's staff confidentiality commitment (design 08 §13.1).
 2. **Find their tenant id and object id**, both UUIDs. In production STI reads the Object ID in the Entra admin centre (Users, the person, Object ID) and the tenant id of USJ's directory. On staging, the Keycloak personas carry an `oid` attribute. **Never use an e-mail address**: it can change and is never used for authorisation (design 08 §5.2); the script refuses an argument that contains `@`.
 3. **Run the script** on the host, as `admin` (UNVERIFIED: not yet run on a host). It runs from the deployed release, since the host's own script folder holds only the deployment scripts:
 
@@ -93,7 +93,7 @@ Nobody is an administrator until the host's owner makes one: there is no hidden 
 
    The script finds the one identity link with that tenant and object id, and refuses if there is none (the person has not signed in yet), if the account is not active, or if the person is already an administrator. It writes the `admin` role and a `role.bootstrap` row in the audit log, with no actor and the reason "deployment bootstrap".
 
-4. **The person signs in again** and sees the console (once the console's sign-in is finished; not the case on 23 Dec 2026). Granting later roles, the last-admin guard and a lost authenticator are in AG 09 (system administration).
+4. **The person signs in again** and sees the console (UNVERIFIED: no console sign-in has been run on a host by 23 Dec 2026). Granting later roles, the last-admin guard and a lost authenticator are in AG 09 (system administration).
 
 ## Verification
 

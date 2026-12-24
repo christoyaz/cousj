@@ -6,7 +6,7 @@
 
 **How do I sign in?** On a local stack, with a demo staff account and a code from an authenticator app (chapter 02). Nobody has signed in on a server yet.
 
-**Where are Reports and Contests?** In the menu, with a count of what waits. The Overview also links to them.
+**What is in the menu?** **Overview**, **Reports**, **Contests**, **Members**, **Sanctions**, **Campuses**, **Rules** and, for admins only, **Staff and roles**, **Audit log** and **App settings**.
 
 **Can I read a member's chats?** No. You see only the messages captured in a report.
 
@@ -18,7 +18,7 @@
 
 **I dismissed a report wrongly.** An admin can **Reopen** it.
 
-**Can I add a holiday or close a campus?** An administrator can close a campus on its page. A holiday cannot be added from the console yet (chapter 06).
+**Can I add a holiday or close a campus?** An admin can close a campus on its console page; holidays cannot be added from the console (chapter 06).
 
 **A member wants their account deleted.** Not built yet (chapter 09 (f)).
 

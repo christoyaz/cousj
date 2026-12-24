@@ -58,7 +58,7 @@ Do not edit the settings table by hand: it skips the audit log.
 
 ## (e) Review the audit log
 
-Do it **monthly and after an incident**. An administrator reads it on the console's **Audit log** page. The chain itself is checked by the database owner with `psql`:
+Do it **monthly and after an incident**. An administrator reads it on the console's **Audit log** page (filters by date, staff member, action and entity), which has no export. The page does not check the chain, so the database owner also uses `psql`:
 
 ```sql
 select * from private.verify_audit_chain();   -- no rows means the chain is intact
@@ -74,7 +74,7 @@ Look for: `role.grant`, `role.revoke` and `role.bootstrap` that nobody asked for
 
 - **Copy of their data:** the member does it themselves in the app (Privacy, data export), also while suspended. Staff have no function to do it for them.
 - **Account deletion:** **Not built yet.** A server function that records a member's own request exists (`request_account_deletion`), but no screen calls it, nothing completes the deletion, and there is no web deletion page or admin function; and the deletion-requests runbook is not written. Until then, keep the request and pass it to the person responsible for USJ's data protection. Do not delete rows by hand.
-- A nightly job removes expired exports and old counters. The other retention rules are **Not built yet**.
+- A nightly job removes expired exports and old counters, deletes chats 30 days after the trip (unless a report or contest holds them) and takes member names off trips after 12 months. The other retention rules are **Not built yet**.
 
 ## (g) Moderation service levels
 
