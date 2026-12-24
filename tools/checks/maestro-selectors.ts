@@ -230,7 +230,8 @@ function textFound(pattern: string, texts: Parts[], allowed: (piece: string) => 
   const regex = whole(pattern);
   const exact = literal(pattern);
   const matched = texts.some((parts) => {
-    if (parts.length === 1) return regex?.test(parts[0] ?? '') ?? false;
+    if (parts.length === 1 && !(parts[0] ?? '').includes(COUNT))
+      return regex?.test(parts[0] ?? '') ?? false;
     if (exact === undefined) return false;
     // A template of mostly holes (`{{line}}.`, `From {{campus}}`) would accept any sentence: it needs two fixed
     // words, or one beside a count.
