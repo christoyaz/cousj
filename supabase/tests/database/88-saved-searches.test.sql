@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(40);
+select plan(42);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -174,6 +174,22 @@ create trigger b91_planted before insert on public.notifications for each row
 select is(private.job_saved_search_match(now()), 1, 'the next member is still told');
 select is((select j.error from private.job_runs as j where j.job = 'saved-search-match' and j.error is not null),
   'tell: P0001', 'and the run notes the failure by its code');
+rollback to savepoint clean;
+
+-- The window is read on the latest arrival to a campus (T1 leaves 07:30 and arrives by 07:55).
+update public.saved_searches set window_start = '07:54', window_end = '07:56';
+select is(private.job_saved_search_match(now()), 1, 'to a campus, the window is on the arrival');
+rollback to savepoint clean;
+-- Twenty earlier trips that search hides (a blocked driver's) do not crowd T1 out of the job's twenty.
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-PIN'), pg_temp.uid('U-UNR'));
+insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label,
+  departure_at, latest_arrival_at, planned_arrival_at, window_end_at, seats_total, route_line, route_distance_m,
+  route_duration_s, route_version, created_at)
+select gen_random_uuid(), t.occurrence_date, pg_temp.uid('U-UNR'), t.campus_id, t.direction, t.home_pin, t.home_label,
+  t.departure_at - make_interval(mins => 3 * n), t.departure_at - make_interval(mins => 3 * n - 2),
+  t.departure_at - make_interval(mins => 3 * n - 2), t.departure_at - make_interval(mins => 3 * n - 2), t.seats_total, t.route_line, t.route_distance_m, t.route_duration_s, 1, now() - interval '1 hour'
+from public.trips as t, generate_series(1, 20) as n where t.id = 'a2800000-0000-4000-8000-000000000001';
+select is(private.job_saved_search_match(now()), 1, 'hidden trips do not use up the limit');
 rollback to savepoint clean;
 
 -- Each of those refusals was the only thing changed: without it the same trip matches.
