@@ -68,6 +68,15 @@ jest.mock('../../../lib/supabase', () => ({
     }),
   }),
 }));
+// The live time is useLivePickupAt's (its own test): here the test sets it and reads what it was asked about.
+let mockLiveAt: Date | undefined;
+let mockLiveAsked: unknown;
+jest.mock('../useLivePickupAt', () => ({
+  useLivePickupAt: (page: unknown) => {
+    mockLiveAsked = page;
+    return page === null ? undefined : mockLiveAt;
+  },
+}));
 jest.mock('../screens/PassengerTrip', () => ({
   PassengerTrip: (props: Record<string, unknown>) => mockPassenger(props),
 }));
@@ -179,6 +188,7 @@ beforeEach(() => {
   mockParams = { tripId: TRIP };
   mockFocus = undefined;
   mockKeys = 0;
+  mockLiveAt = undefined;
   mockSubscribe.mockReset();
   mockSubscribe.mockReturnValue({ unsubscribe: jest.fn() });
 });
@@ -631,5 +641,23 @@ describe('TripRoute (M26 wired)', () => {
       );
       expect(screen.getByRole('header', { name: 'Cancel your trip?' })).toBeOnTheScreen();
     });
+  });
+});
+
+// B38b (05 §4.3 Pickup range): on the booked passenger's page the live pickup time replaces the planned one.
+describe('TripRoute, the live pickup time', () => {
+  it("hands a booked passenger's page the live time of their pickup", async () => {
+    mockRespond = () => Promise.resolve(ok(passengerPage));
+    mockLiveAt = new Date('2026-12-16T05:52:00Z');
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()?.['livePickupAt']).toEqual(mockLiveAt));
+    expect(mockLiveAsked).toMatchObject({ relation: 'passenger', id: TRIP });
+  });
+
+  it('asks for none on a requester page', async () => {
+    mockRespond = () => Promise.resolve(ok(requesterPage));
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()?.['page']).not.toBeNull());
+    expect(mockLiveAsked).toBeNull();
   });
 });

@@ -40,6 +40,12 @@ jest.mock('../../profile', () => ({
   }),
 }));
 jest.mock('../home-queries', () => ({ useHome: () => mockQuery, useHomeBell: () => mockBell }));
+// The live pickup time of the next ride has its own test (useNextPickupAt.test.tsx).
+let mockLiveAt: Date | undefined;
+jest.mock('../useNextPickupAt', () => ({ useNextPickupAt: () => mockLiveAt }));
+afterEach(() => {
+  mockLiveAt = undefined;
+});
 // The campuses' points and the map that draws them (CampusesMap has its own test): a stub that gives a campus's id
 // when one is tapped.
 let mockPoints:
@@ -509,5 +515,17 @@ describe('HomeScreen (M11)', () => {
     mockQuery = { status: 'ready', readAt: READ_AT, home: { ...riding, next: null } };
     await render();
     expect(screen.queryByTestId('home.attention')).toBeNull();
+  });
+});
+
+// B38b (05 M11, §4.3 Pickup range): the next ride's card shows the live pickup once there is one.
+describe('HomeScreen, the live pickup range', () => {
+  it('draws the range around the live time, not the planned one', async () => {
+    mockQuery = { status: 'ready', home: riding, readAt: NOW };
+    mockLiveAt = new Date('2026-12-16T05:52:00Z');
+    await render();
+    // 07:52 in Beirut, give or take 2 min; planned would be 07:39 to 07:43
+    expect(screen.getByText('07:50\u2009\u2060\u2013\u2009\u206007:54')).toBeOnTheScreen();
+    expect(screen.queryByText('07:39\u2009\u2060\u2013\u2009\u206007:43')).toBeNull();
   });
 });
