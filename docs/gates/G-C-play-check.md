@@ -1,6 +1,6 @@
 # G-C Google Play check: what the Android app really declares and does
 
-**Read on Thu 24 Dec 2026 against `main` at `df8d5b7b`. Not legal advice. Nothing here has been submitted; the store texts
+**Read on Thu 24 Dec 2026 against `main` at `df8d5b7b`; checked again the same day against `a7ed363f`. Not legal advice. Nothing here has been submitted; the store texts
 stay drafts the student approves.** The Google pages below were read through a fetch tool that returns stored copies (the
 copy dates are in the last table). Store rules change: read each page again before submission.
 
@@ -12,7 +12,7 @@ here** (no Android SDK; `dl.google.com` is not reachable). The permission list, 
 (`:app:processReleaseMainManifest`) for staging and production and fails on any permission outside the allow-list
 (`ALLOWED_PERMISSIONS` in `tools/checks/cleartext-guard.ts`, design 08 §16.2), on cleartext traffic and on a network
 security config. The `static` job on `df8d5b7b` logged `native-guard: OK (staging and production native files and merged
-release manifests)` at 07:46Z. It does not look at services, receivers or `<queries>`: those were read by hand below.
+release manifests)` at 07:46Z, and again on `a7ed363f` at 12:30Z (run 51584287413). It does not look at services, receivers or `<queries>`: those were read by hand below.
 
 ## Method
 
@@ -66,19 +66,19 @@ the user impact if the task is deferred or interrupted, a **video of the steps t
 case from Google's list. For `location`, the page names "ride tracking" under navigation use, and says users are aware if
 they start the action themselves or see a notification.
 
-| Item                           | The app                                                                                                                                                                                                                                           | State          |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Type in the manifest           | `LocationTaskService` (`expo-location`) has `android:foregroundServiceType="location"`, `exported=false`                                                                                                                                          | Met            |
-| Permissions                    | `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION`, plus the runtime fine/coarse location grant                                                                                                                                               | Met            |
-| User starts it                 | Only the driver's **Start trip** tap, or « Tap to share it » on the strip that returns after a reopen (design 08 L-2)                                                                                                                             | Met in code    |
-| In-app disclosure first        | The notice « Share my location » before the phone's prompt is in PR 855 (in the merge queue at the time of writing, not yet on `main`)                                                                                                            | Pending PR 855 |
-| User can see it                | `foregroundService` notification (title and body from `live-task.ts`), `killServiceOnDestroy: true`: swiping the app away stops sharing                                                                                                           | Met in code    |
-| Stops by itself                | At arrival, interruption or the trip's end; no Stop button by design; the job is no longer persisted across a reboot (847)                                                                                                                        | Met in code    |
-| Description text               | `docs/runbooks/play-foreground-service-declaration.md` (draft, on `main` since PR 782)                                                                                                                                                            | Draft          |
-| **User impact if interrupted** | Not in the draft: add one sentence (passengers stop seeing the car; the trip and the booking are unaffected)                                                                                                                                      | **Add**        |
-| Use case choice                | Not in the draft: the closest listed choice is the location type's ride-tracking / user-initiated sharing use                                                                                                                                     | **Add**        |
-| Video                          | Needs the phone session (B53); the draft says so. Nothing was seen on a device for this check                                                                                                                                                     | Open           |
-| Cadence                        | The location request is every 10 s at most (`live-task.ts`); the send throttle is a 5 s gap, 20 m of movement and a 30 s heartbeat (`live-position.ts`). The draft says "about every 5 to 30 seconds": say "about every 10 to 30 seconds" instead | **Align**      |
+| Item                           | The app                                                                                                                                                                                                                                           | State       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| Type in the manifest           | `LocationTaskService` (`expo-location`) has `android:foregroundServiceType="location"`, `exported=false`                                                                                                                                          | Met         |
+| Permissions                    | `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION`, plus the runtime fine/coarse location grant                                                                                                                                               | Met         |
+| User starts it                 | Only the driver's **Start trip** tap, or « Tap to share it » on the strip that returns after a reopen (design 08 L-2)                                                                                                                             | Met in code |
+| In-app disclosure first        | The notice « Share my location » comes before the phone's prompt (PR 855, on `main`; `useTripDayActions.test.tsx`)                                                                                                                                | Met in code |
+| User can see it                | `foregroundService` notification (title and body from `live-task.ts`), `killServiceOnDestroy: true`: swiping the app away stops sharing                                                                                                           | Met in code |
+| Stops by itself                | At arrival, interruption or the trip's end; no Stop button by design; the job is no longer persisted across a reboot (847)                                                                                                                        | Met in code |
+| Description text               | `docs/runbooks/play-foreground-service-declaration.md` (draft, on `main` since PR 782)                                                                                                                                                            | Draft       |
+| **User impact if interrupted** | Not in the draft: add one sentence (passengers stop seeing the car; the trip and the booking are unaffected)                                                                                                                                      | **Add**     |
+| Use case choice                | Not in the draft: the closest listed choice is the location type's ride-tracking / user-initiated sharing use                                                                                                                                     | **Add**     |
+| Video                          | Needs the phone session (B53); the draft says so. Nothing was seen on a device for this check                                                                                                                                                     | Open        |
+| Cadence                        | The location request is every 10 s at most (`live-task.ts`); the send throttle is a 5 s gap, 20 m of movement and a 30 s heartbeat (`live-position.ts`). The draft says "about every 5 to 30 seconds": say "about every 10 to 30 seconds" instead | **Align**   |
 
 ## Location policy and background location
 
@@ -86,9 +86,8 @@ they start the action themselves or see a notification.
   L-2; the `native-guard` CI check and the lint rule fail otherwise; "geofence" in the code is the app's own arrival
   detection on foreground fixes). So Play's background-location declaration does not apply. It would be a different,
   much stricter review.
-- Prominent disclosure: PR 855 puts the in-app notice « Share my location » (design 08 `live.disclosure`) **before** the
-  phone's permission prompt. Until it is on `main`, the app asks the phone with no explanation when the consent is
-  already given. Never seen on a device.
+- Prominent disclosure: the in-app notice « Share my location » (design 08 `live.disclosure`) comes **before** the
+  phone's permission prompt (PR 855). Never seen on a device.
 - The precise-location declaration of design 08 §21 (opens Nov 2026, mandatory from 27 Jan 2027 for the targets it covers)
   was not readable in this session: keep [U] and draft it with the foreground service text.
 
@@ -103,30 +102,33 @@ The draft table is in the G-C record. Checks against the code:
   a specific request", **does not have to be disclosed as collected**. The draft discloses the live position as collected and
   ephemeral. Both are allowed; disclosing is the safer reading. Whether each path is "only processed ephemerally" (the
   design says so; not tested here) is the student's call, and it must cover path (2) too.
-- **Pickup and departure points** are stored: precise location, collected, linked to the member: disclose.
+- **Pickup, departure and home points** are stored (the home point is the owner's alone, `private.home_points`):
+  precise location, collected, linked to the member: disclose.
 - **Push.** Our own call (`register_push_token`) sends the Expo push token, the platform and the app version. Getting that
   token, `expo-notifications` also posts to Expo's push service the installation id (`deviceId`), the app id, the project
   id and the phone's Firebase (FCM) token. Whether Play counts Expo and Google as service providers rather than "sharing"
-  is to confirm on the form's own help text; the labels draft says "device or other IDs".
+  is to confirm on the form's own help text; the labels draft says "device or other IDs". A push also carries a short
+  title and, for a trip, its day and time (PR 764), never a name, a place or message text.
 - **No** analytics, advertising, crash-reporting or tracking SDK is in `apps/mobile/package.json`; no advertising id; the
   app declares no ads. Device model and OS version are not read: `expo-device` is used only to refuse a push token on a
   simulator (`Device.isDevice`).
 - **Encryption in transit:** HTTPS only (`usesCleartextTraffic=false`; `cleartext-guard` and `native-guard`).
 - **Account deletion.** Play's page: an app with account creation must offer "an in-app path to delete their app accounts"
-  **and** "a web link resource" to request deletion. Neither exists on `main` (the same gap as Apple 5.1.1(v); design 08
-  §20.11's `/delete-account` page is not built). Open, the biggest Play gap.
+  **and** "a web link resource" to request deletion. Neither is usable yet: the server completes a deletion, but the app
+  has no screen for it, and the web page is only an unpublished frame (the same gap as Apple 5.1.1(v); design 08
+  §20.11's `/delete-account`). Open, the biggest Play gap.
 
 ## Other Play items
 
-| Item                        | What the app does                                                                                                                                                              | State         |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| User-generated content      | In-app report and block (1:1 chat) on every member and message; chat refuses listed terms (the list ships empty); contact address decided, on a branch                         | Partly        |
-| App access (login required) | Production signs in with USJ's Microsoft accounts only, so Play's reviewer needs working credentials (page 9799150 says they must not have expired); needs an account from USJ | Open (USJ)    |
-| Privacy policy              | Page 9799150: an active URL (no PDF), linked on the store listing and in the app, specifically covering user privacy. No approved text, no public address                      | Open          |
-| Financial features          | `features.wallet` off in store builds, MockWallet only, no card field: declare "no financial features"                                                                         | Met by design |
-| Target audience and content | Members confirm they are 18 or older; USJ community only; not for children (draft answers in the G-C record)                                                                   | Draft answers |
-| Ads / in-app purchases      | None                                                                                                                                                                           | Met           |
-| Target API level            | 36 by reading; the level Play requires at submission was not read here                                                                                                         | [U]           |
+| Item                        | What the app does                                                                                                                                                                               | State         |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| User-generated content      | In-app report and block (1:1 chat) on every member and message; chat refuses listed terms (the list ships empty); the help page's contact setting ships empty                                   | Partly        |
+| App access (login required) | Production signs in with USJ's Microsoft accounts only, so Play's reviewer needs working credentials (page 9799150 says they must not have expired); needs an account from USJ                  | Open (USJ)    |
+| Privacy policy              | Page 9799150: an active URL (no PDF), linked on the store listing and in the app, specifically covering user privacy. No approved text; draft pages are in `www/`, not seen on a public address | Open          |
+| Financial features          | `features.wallet` off in store builds, MockWallet only, no card field: declare "no financial features"                                                                                          | Met by design |
+| Target audience and content | Members confirm they are 18 or older; USJ community only; not for children (draft answers in the G-C record)                                                                                    | Draft answers |
+| Ads / in-app purchases      | None                                                                                                                                                                                            | Met           |
+| Target API level            | 36 by reading; the level Play requires at submission was not read here                                                                                                                          | [U]           |
 
 ## Sources and dates (stored copies read Thu 24 Dec 2026)
 

@@ -2,6 +2,8 @@
 
 The requirement matrix's F, S and C rows name their evidence, or what is missing.
 
+Checked again against `main` at `a7ed363f` on Thu 24 Dec 2026.
+
 ## CHANGELOG
 
 ### Changed

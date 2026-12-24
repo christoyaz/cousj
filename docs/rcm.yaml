@@ -7,6 +7,7 @@
 # status, every done row's evidence paths exist, and every ADD-DOC row has an existing evidence path.
 # tools/docs/rcm.ts builds the RCM of the TD appendix and the deck from this file (09 §9.3).
 version: 1
+# The F, S and C evidence and "Missing" lines were checked against main at a7ed363f (Thu 24 Dec 2026, B48).
 rows:
   # Research 01 §1.1: scope and audience (C-01..C-03), from the intro
   - id: C-01
@@ -55,7 +56,7 @@ rows:
     status: planned
     steps: [B48] # G-C checks all six brief functions end to end
     evidence: []
-    # Missing: no end-to-end run of all the functions on either platform (the G-C record).
+    # Missing: no green end-to-end run of all the functions: the last full Android run on main had two failed flows; none on iOS (the G-C record).
   - id: F-01
     source: brief
     text: "« l'authentification des utilisateurs via leur compte institutionnel » — users sign in with their institutional USJ account"
@@ -80,7 +81,8 @@ rows:
       - supabase/tests/database/55-publish-repeat.test.sql
       - apps/mobile/src/features/publish/__tests__/publish-flow.test.ts
       - e2e/maestro/publish/one-day-to-campus.yaml
-    # Missing: no dated run of the flow on main.
+      - e2e/maestro/publish/series-and-return.yaml
+    # Missing: both flows passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); not on a phone or iOS, not at a7ed363f.
   - id: F-03
     source: brief
     text: '« …la modification … de trajets » — a driver edits their own trip'
@@ -91,7 +93,8 @@ rows:
       - supabase/tests/database/39-trip-edit-quotes.test.sql
       - apps/mobile/src/features/trip/__tests__/EditTripRoute.test.tsx
       - apps/mobile/src/features/trip/__tests__/trip-writes.test.ts
-    # Missing: changing the times in the app; no flow.
+      - e2e/maestro/trips/edit-notifies-free-cancel.yaml
+    # Missing: editing a weekly series in the app; no run of a time change; the flow passed on a branch (run 51561858747) and failed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec).
   - id: F-04
     source: brief
     text: "« …et l'annulation de trajets » — a driver cancels a trip"
@@ -101,7 +104,8 @@ rows:
       - supabase/tests/database/36-cancel.test.sql
       - apps/mobile/src/features/trip/__tests__/DriverCancelSheet.test.tsx
       - apps/mobile/src/features/trip/__tests__/PassengerCancelSheet.test.tsx
-    # Missing: ending a weekly series; no flow.
+      - e2e/maestro/trips/driver-late-cancel-reason.yaml
+    # Missing: the flow has never run; ending a weekly series is on the server only, not in the app.
   - id: F-05
     source: brief
     text: '« la recherche … de trajets disponibles » — search available trips'
@@ -113,7 +117,7 @@ rows:
       - apps/mobile/src/features/find/__tests__/search-queries.test.ts
       - e2e/maestro/find/search-request.yaml
       - e2e/maestro/find/two-campuses.yaml
-    # Missing: no dated run of the flows on main.
+    # Missing: search-request passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); two-campuses has never run.
   - id: F-06
     source: brief
     text: '« …et la consultation de trajets disponibles » — view the list and details of available trips'
@@ -125,7 +129,7 @@ rows:
       - apps/mobile/src/features/find/__tests__/ResultsRoute.test.tsx
       - apps/mobile/src/features/trip/__tests__/TripDetailSheet.test.tsx
       - e2e/maestro/find/search-request.yaml
-    # Missing: no dated run of the flow on main.
+    # Missing: search-request passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); not on a phone or iOS, not at a7ed363f.
   - id: F-07
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (a) — a passenger sends a request to join'
@@ -137,7 +141,9 @@ rows:
       - supabase/tests/database/58-invites.test.sql
       - apps/mobile/src/features/trip/__tests__/RequestSeatSheet.test.tsx
       - apps/mobile/src/features/find/__tests__/usePostRequest.test.tsx
-    # Missing: no dated end-to-end run.
+      - e2e/maestro/find/search-request.yaml
+      - e2e/maestro/find/post-pin-invited.yaml
+    # Missing: post-pin-invited has never run; no run at a7ed363f or on iOS.
   - id: F-08
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (b) — the driver accepts or declines requests'
@@ -148,7 +154,8 @@ rows:
       - supabase/tests/database/29-decline.test.sql
       - apps/mobile/src/features/requests/__tests__/RequestAnswer.test.tsx
       - apps/mobile/src/features/requests/__tests__/RequestRoute.test.tsx
-    # Missing: no flow for accept and decline.
+      - e2e/maestro/requests/accept-with-warning.yaml
+    # Missing: the accept flow passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); no flow declines a request.
   - id: F-09
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (c) — the request lifecycle'
@@ -160,7 +167,7 @@ rows:
       - supabase/tests/database/42-request-stale.test.sql
       - supabase/tests/database/28-accept.test.sql
       - supabase/tests/database/29-decline.test.sql
-    # Missing: no dated end-to-end run.
+    # Missing: no flow for the automatic withdrawal (req-02 is not written); no end-to-end run of expiry or withdrawal.
   - id: F-10
     source: brief
     text: '« la communication entre conducteurs et passagers » — drivers and passengers can communicate'
@@ -173,7 +180,7 @@ rows:
       - supabase/tests/database/35-conversation-topic.test.sql
       - apps/mobile/src/features/chat/__tests__/ConversationRoute.test.tsx
       - e2e/maestro/chat/quick-reply.yaml
-    # Missing: no dated run of the flow on main.
+    # Missing: quick-reply passed in Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec); not on a phone or iOS, not at a7ed363f.
   - id: F-11
     source: brief
     text: "« l'envoi de notifications relatives aux trajets … » — notifications about trips"
@@ -183,7 +190,7 @@ rows:
       - supabase/tests/database/13-push-outbox.test.sql # B13a: the inbox and the outbox
       - supabase/functions/notify-dispatch/dispatch.test.ts # B13b: the generic push, retries, pruning
       - tools/push/dispatch.int.test.ts # B13b: end to end against the fake Expo Push server
-    # Missing: lock-screen text with the kind and the time (S0-122); no push seen on a phone as evidence.
+    # Missing: the lock-screen title and trip time are on main; no push has been seen on a phone as evidence.
   - id: F-12
     source: brief
     text: '« … et aux demandes » — notifications about requests'
@@ -193,7 +200,7 @@ rows:
       - supabase/tests/database/13-push-outbox.test.sql # B13a: the inbox and the outbox
       - supabase/functions/notify-dispatch/dispatch.test.ts # B13b: the generic push, retries, pruning
       - tools/push/dispatch.int.test.ts # B13b: end to end against the fake Expo Push server
-    # Missing: lock-screen text with the kind and the time (S0-122); no push seen on a phone as evidence.
+    # Missing: the lock-screen title and trip time are on main; no push has been seen on a phone as evidence.
 
   # Research 01 §1.4: optional extras (O-00..O-13)
   - id: O-00
@@ -295,7 +302,7 @@ rows:
       - apps/mobile/app.config.ts
       - e2e/maestro/launch.yaml
       - docs/devices.md
-    # Missing: a dated run of the core flows on Android.
+    # Missing: all Core flows green in one run: the last full run on main (Android run 51573520441 (emulator, main at 1f8f457de, 24 Dec)) passed 20 of 22 flows.
   - id: C-05
     source: brief
     text: "« L'application devra être utilisable sur les principales plateformes mobiles, au minimum Android et iOS. » (iOS part) — usable on iOS"
@@ -406,7 +413,9 @@ rows:
       - supabase/tests/database/78-privacy-retention.test.sql
       - supabase/tests/database/81-retention-chat.test.sql
       - supabase/tests/database/82-retention-history.test.sql
-    # Missing: account deletion's completion and its screen; the privacy notice's approval.
+      - supabase/tests/database/83-delete-account.test.sql
+      - supabase/tests/database/84-deletion-job.test.sql
+    # Missing: the account-deletion screen in the app and the web page; the privacy notice's approval.
   - id: S-06
     source: brief
     text: '« …et limitation de la collecte aux informations strictement nécessaires. » — collect only what is strictly necessary'
@@ -423,7 +432,7 @@ rows:
       - supabase/tests/database/53-pin-search.test.sql
       - supabase/tests/database/40-passenger-pin-reads.test.sql
       - supabase/tests/database/09-member-places.test.sql
-    # Missing: the address-protection pentest cases (B50).
+    # Missing: the address-protection pentest run on the core build (B50); security/pt-coverage.yaml still lists partial cases.
   - id: S-08
     source: brief
     text: '« …identifiants… » — identifiers protected'
@@ -434,7 +443,7 @@ rows:
       - supabase/tests/database/08-matrix-pass2.test.sql
       - security/rls-matrix.yaml
       - docs/data-inventory.yaml
-    # Missing: the identifier pentest cases (B50).
+    # Missing: the identifier pentest run on the core build (B50); security/pt-coverage.yaml still lists partial cases.
   - id: S-09
     source: brief
     text: '« …données de trajet… » — trip data protected'
@@ -446,7 +455,7 @@ rows:
       - supabase/tests/database/49-live-topic.test.sql
       - supabase/tests/database/56-live-read-blocks.test.sql
       - security/rpc-matrix.yaml
-    # Missing: the trip-data pentest cases (B50).
+    # Missing: the trip-data pentest run on the core build (B50); security/pt-coverage.yaml still lists partial cases.
   - id: S-10
     source: brief
     text: '« …historique des échanges… » — chat history protected'
@@ -457,7 +466,7 @@ rows:
       - supabase/tests/database/37-chat-reads.test.sql
       - supabase/tests/database/35-conversation-topic.test.sql
       - supabase/tests/database/81-retention-chat.test.sql
-    # Missing: the chat pentest cases (B50).
+    # Missing: the chat pentest run on the core build (B50); security/pt-coverage.yaml still lists partial cases.
   - id: S-11
     source: brief
     text: "« Les numéros de téléphone personnels ne doivent pas être exposés directement lorsqu'une alternative sécurisée est possible. » — no direct exposure of personal phone numbers"
@@ -528,7 +537,8 @@ rows:
       - tools/ci/semgrep.ts
       - security/semgrep/rules
       - .github/workflows/pr-checks.yml
-    # Missing: the injection pentest (on branch step/b50-pt-attack-tests).
+      - tools/pentest/inj/pt-inj.int.test.ts
+    # Missing: PT-INJ-01 and 02 are partial and PT-INJ-04 is not built (security/pt-coverage.yaml).
   - id: S-18
     source: brief
     text: '« …XSS, … » — protect against XSS'
@@ -538,7 +548,7 @@ rows:
       - apps/console/src/components/ErrorMessage.test.tsx
       - apps/console/src/pages/reports/ReportDetailPage.test.tsx
       - tools/checks/console-site.test.ts
-    # Missing: the XSS pentest (B50).
+    # Missing: PT-XSS-01 and 02 are partial (security/pt-coverage.yaml).
   - id: S-19
     source: brief
     text: "« …contrôle d'accès défaillant, … » — protect against broken access control"
@@ -561,7 +571,7 @@ rows:
       - tools/ci/semgrep.ts
       - supabase/tests/database/51-privacy-export.test.sql
       - supabase/tests/database/76-late-contest-privacy.test.sql
-    # Missing: the data-exposure pentest and log checks (PT-LOG-01).
+    # Missing: PT-LOG-01 (the log search with live location) and PT-PRIV-02 are not built (security/pt-coverage.yaml).
   - id: S-21
     source: brief
     text: '« …etc.). » — other common vulnerabilities'
@@ -572,7 +582,7 @@ rows:
       - tools/ci/osv.ts
       - tools/checks/gitleaks-branch.ts
       - .github/workflows/nightly.yml
-    # Missing: a green nightly on the current main; the full pentest (B99).
+    # Missing: a green nightly at a7ed363f (the last one, run 51503793813, ran on 4149e4ae); the full pentest (B99).
   - id: S-22
     source: brief
     text: "« Fourniture d'une description des mesures de sécurité mises en œuvre dans la documentation du projet. » — describe the security measures in the project documentation"

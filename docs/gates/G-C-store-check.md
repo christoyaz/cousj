@@ -1,6 +1,7 @@
 # G-C store check: Apple guidelines and Google Play policy
 
-**Read on Wed 23 Dec 2026 against `main` at `92a6cc7e`. Not legal advice, and nothing here has been submitted.**
+**Read on Wed 23 Dec 2026; checked again against the code of `main` at `a7ed363f` on Thu 24 Dec 2026. Apple's pages were
+not read again. Not legal advice, and nothing here has been submitted.**
 Apple's text: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/), "Last Updated: October
 16, 2026" on the page. Read them again before any submission.
 
@@ -10,23 +11,23 @@ access), so the list below was built from Apple's guidelines directly.
 
 ## Gaps to close first
 
-1. **In-app account deletion is missing** (5.1.1(v)). The server takes the request; there is no screen and no
-   completion on `main`.
-2. **The iOS privacy manifest declares only the device id** (`apps/mobile/app.config.ts`,
-   `NSPrivacyCollectedDataTypes`). The app also collects name, e-mail, precise location (pickup and departure points),
-   messages and other content. The file's own comment says each feature adds its types; they were not added.
-3. **Moderation contact decided, not yet on `main`** (1.2, 1.5): the student set it on 24 Dec: privacy@demo.usj.test (a
-   made-up address), answered within 2 working days. Help and About say so on a branch. The help page's buttons
-   still use the server's setting, which has no address yet.
-4. **No approved privacy policy and no public address for it** (5.1.1(i)).
-5. **A demo account for App Review** (2.1(a)) needs USJ.
+1. **In-app account deletion is missing** (5.1.1(v)). The server takes the request and completes it; the app has no
+   delete screen (its client calls are in open PR 907).
+2. **Moderation contact** (1.2, 1.5): privacy@demo.usj.test (a made-up address) is written in the published draft legal
+   texts. The help page's buttons use the server's `support.contact_email`, which ships empty.
+3. **No approved privacy policy and no checked public address for it** (5.1.1(i)). The repository holds public pages of
+   the draft texts (`www/`); no deploy script was found that copies them to the host.
+4. **A demo account for App Review** (2.1(a)) needs USJ.
+
+Closed since the first reading: the iOS privacy manifest now names each kind of data the app collects
+(`apps/mobile/app.config.ts`, checked by `tools/checks/ios-data-types.test.ts`).
 
 ## The list
 
 | Guideline                                      | What it asks                                                               | Where CoUSJ stands                                                                                                                                                                                         | State         |
 | ---------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| 1.2 User content                               | Filter, report with timely response, block, published contact              | Report and block are in the app; chat refuses listed terms, and the list ships **empty** until a moderator fills it                                                                                        | Partly        |
-| 1.5 Developer information                      | An easy way to contact you                                                 | Help page; address decided, on a branch                                                                                                                                                                    | Open          |
+| 1.2 User content                               | Filter, report with timely response, block, published contact              | Report and block are in the app (reporting one message is in PR 909); chat refuses listed terms, and the list ships **empty** until a moderator fills it                                                   | Partly        |
+| 1.5 Developer information                      | An easy way to contact you                                                 | Help page; its address setting ships empty                                                                                                                                                                 | Open          |
 | 2.1(a) Completeness                            | Demo account and a live back end                                           | Needs an account from USJ and a running server                                                                                                                                                             | Open          |
 | 2.3.6 Age rating                               | Honest answers                                                             | Draft answers in the G-C record                                                                                                                                                                            | Open          |
 | 2.5.4 Background modes                         | Only for their purpose                                                     | The app declares no iOS location background mode; whether live sharing keeps working on an iPhone with the app off screen has not been tried                                                               | To check      |
@@ -36,7 +37,7 @@ access), so the list below was built from Apple's guidelines directly.
 | 4.8 Login services                             | A second login unless an education account is required                     | The app requires the USJ account: the education exception applies                                                                                                                                          | Met           |
 | 5.1.1(i) Privacy policy                        | Link in the store entry and in the app; retention and deletion explained   | Settings opens the privacy notice; its text is not approved                                                                                                                                                | Partly        |
 | 5.1.1(ii) Consent                              | Consent, clear purpose strings, easy withdrawal                            | Consents page; the location purpose string is in `app.config.ts`                                                                                                                                           | Met in code   |
-| 5.1.1(iv) Permission respected                 | A way round a refusal                                                      | A point can be placed by hand (`e2e/maestro/pins/no-permission-no-drag.yaml`, no dated run)                                                                                                                | Met in code   |
+| 5.1.1(iv) Permission respected                 | A way round a refusal                                                      | A point can be placed by hand (`e2e/maestro/pins/no-permission-no-drag.yaml` passed on an Android emulator, run 51573520441)                                                                               | Met in code   |
 | 5.1.1(v) Account                               | In-app deletion                                                            | See gap 1                                                                                                                                                                                                  | Open          |
 | 5.1.2(i) No forced services                    | The app may not require location or notifications to be switched on        | Neither OS permission is required. **Publishing a trip does require the live-location consent** (S0-58): a reviewer could read that as forcing location sharing; the student should know before submission | Risk          |
 | 5.1.5 Location                                 | Relevant use, consent first, explain it, no emergency services built on it | Consent sheet before sharing; no emergency service is built on location                                                                                                                                    | Met in code   |
@@ -49,5 +50,5 @@ access), so the list below was built from Apple's guidelines directly.
 The skill `play-policy-insights` was **not** run (it is in Google's Android skills repository, which this session may not
 read). The Play side was checked by hand, from the generated Android manifest, the linked libraries' manifests, the code
 and Google's own help pages: see [G-C-play-check.md](G-C-play-check.md). Its main findings: no background location and no
-permission beyond the foreground location in the release manifest; the foreground-service declaration needs two more sentences and a video; the
+permission beyond the foreground location in the release manifest; the foreground-service declaration needs two more sentences, a corrected cadence and a video; the
 Data safety draft holds; **account deletion (in the app and on a web link) is the open Play gap**, as it is Apple's. The Data safety and foreground-service drafts are in the G-C record.

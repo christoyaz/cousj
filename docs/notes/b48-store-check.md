@@ -2,6 +2,8 @@
 
 The store guideline check of the core gate.
 
+Checked again against `main` at `a7ed363f` on Thu 24 Dec 2026.
+
 ## AI-USAGE
 
 | Date            | Step | What was done                                                                                         |
