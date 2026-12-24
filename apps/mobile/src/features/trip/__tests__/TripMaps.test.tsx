@@ -22,6 +22,8 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('../trip-writes', () => ({
+  useTripSeries: () => null,
+  useEndSeries: () => ({ submitting: false, end: jest.fn() }),
   useCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
   useCancelTrip: () => ({ submitting: false, cancel: jest.fn() }),
   useBookingCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
