@@ -55,6 +55,10 @@ if ((live)); then
     word=storage
     what=storage
   fi
+  # A restored database holds its staff roles, and a rebuilt Keycloak has the public password on those accounts.
+  if ((!storage)) && [[ "$(env_get APP_ENV)" == staging ]]; then
+    log 'staging, on a rebuilt host: run demo-reset.sh staff-password BEFORE this restore (backups.md)'
+  fi
   log "this replaces the LIVE $what with snapshot $snapshot. Type exactly: restore $word $snapshot"
   read -r phrase || phrase=''
   [[ "$phrase" == "restore $word $snapshot" ]] || die 'the confirmation phrase does not match: nothing was changed'
@@ -155,8 +159,6 @@ if ((live)); then
   dropped=1
   db pg_restore -U supabase_admin -d "$MAINT_DB" --create --exit-on-error <"$STAGE_RESTORED/postgres.dump"
   log 'the live database is restored: start the stack again (deploy.sh), then replay the account deletions'
-  [[ "$(env_get APP_ENV)" != staging ]] ||
-    log 'staging: after that deploy, run demo-reset.sh staff-password (the restored database can hold staff roles)'
 else
   target="${target:-restore_$stamp}"
   restore_scratch "$target"

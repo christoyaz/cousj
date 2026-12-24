@@ -29,7 +29,7 @@ mode="${1:-}"
 password=''
 if [[ "$mode" == set ]]; then
   IFS= read -r password || true
-  [[ "$password" =~ ^[A-Za-z0-9._~+=-]{16,128}$ && "$password" != *cousj-demo* ]] || fail 'the password on standard input is not acceptable'
+  [[ "$password" =~ ^[A-Za-z0-9._~+=-]{16,128}$ && "${password,,}" != *cousj-demo* ]] || fail 'the password on standard input is not acceptable'
 fi
 
 config="$(mktemp)"

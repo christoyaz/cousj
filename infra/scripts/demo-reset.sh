@@ -88,6 +88,7 @@ staff_accounts() {
 # (a password-change form opened with the public password lives in its memory and would overwrite the new one), then
 # the password is set and they are opened. A step that fails leaves them closed.
 prepare_staff() {
+  log 'demo-reset: the two staff accounts stay closed until this step ends: if it is interrupted, run it again'
   staff_accounts disable
   log 'demo-reset: restarting Keycloak'
   compose "$release" restart keycloak || die "$failed"
