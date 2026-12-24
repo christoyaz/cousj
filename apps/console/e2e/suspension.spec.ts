@@ -38,7 +38,8 @@ test('a moderator suspends a member with a category, then lifts the suspension',
   await confirm.click();
 
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('status')).toContainText(t('done.suspend'));
+  // The member page also shows the audit trail's own status line, so pick the one that carries the result.
+  await expect(page.getByRole('status').filter({ hasText: t('done.suspend') })).toBeVisible();
   await expect(lift).toBeVisible();
   await expectAccessible(page);
 
@@ -48,9 +49,11 @@ test('a moderator suspends a member with a category, then lifts the suspension',
     .getByRole('dialog')
     .getByRole('button', { name: t('lift.confirm') })
     .click();
-  await expect(page.getByRole('status')).toContainText(
-    t('lift.done').replace('{{status}}', en('console.sanctions.status.active')),
-  );
+  await expect(
+    page.getByRole('status').filter({
+      hasText: t('lift.done').replace('{{status}}', en('console.sanctions.status.active')),
+    }),
+  ).toBeVisible();
   await expect(lift).toHaveCount(0);
 
   const writes = api.calls.filter((call) =>
