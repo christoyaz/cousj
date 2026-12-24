@@ -389,8 +389,8 @@ Exactly **one** sign-in provider is enabled in **production** (`azure`) and in l
 
 The config check runs in CI against `supabase/config.toml` and the compose `.env.example`, and on staging against the live Auth server's public `/auth/v1/settings` document (enabled providers, sign-up flags) [I: the exact fields are confirmed in S-AUTH-1]. It fails if a provider outside §5.1's list for that profile, e-mail sign-up or anonymous sign-in is on, if staging's two providers share an allowed domain, if a `.test` domain or a non-USJ tenant is allowed in the production profile, or if `wallet.provider = 'mock'` or the demo profile is set in production.
 
-*As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml` on every pull
-request.
+*As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml`, the compose
+auth service and the auth values of `staging.plain.env` on every pull request. A new GoTrue setting on that service fails until the check lists it.
 
 ### 5.4 Sign-in flows
 **Mobile (Expo, RFC 8252-compliant) [V, 03 §4.2]:**
@@ -1218,8 +1218,8 @@ PT-RATE-01 (61 searches in 10 min → the 61st is 429 with `retry_after_s`), PT-
 
 ### 16.3 Console response headers
 ```
-Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'nonce-<per-request uuid>'; img-src 'self' data: https://<api-host>;
-  connect-src https://<api-host> https://<errors-host>; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'nonce-<per-request uuid>'; img-src 'self' data: https://<api-host> https://<tiles-host>;
+  connect-src https://<api-host> https://<tiles-host> https://<errors-host>; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
   frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests
 Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
@@ -1231,7 +1231,7 @@ X-Robots-Tag: noindex, nofollow
 Cache-Control: no-store            (index.html and every authenticated response)
 ```
 A Vite build has no inline scripts, so `script-src 'self'` needs no nonce; if a UI library injects inline styles, add their hashes rather than `'unsafe-inline'`, and record any exception in an ADR [V/I, 05 §7.4.4]. The same headers apply to the account-deletion web page (§21). ASVS 3.4.1–3.4.6.
-**Owner (amended Wed 7 Oct 2026, ADD-SEC-RECON):** 06 §6.2 owns the console's headers; the block above now copies it (the other headers too: `usb=()`, `Cross-Origin-Resource-Policy` and `X-Robots-Tag` added Wed 7 Oct 2026). In its CSP: no `wss://` (the console uses no Realtime, 06 AC-4), no tiles host, the per-request style nonce, and the GlitchTip ingest origin. If this block and 06 §6.2 ever differ, 06 §6.2 wins.
+**Owner (amended Wed 7 Oct 2026, ADD-SEC-RECON):** 06 §6.2 owns the console's headers; the block above now copies it (the other headers too: `usb=()`, `Cross-Origin-Resource-Policy` and `X-Robots-Tag` added Wed 7 Oct 2026). In its CSP: no `wss://` (the console uses no Realtime, 06 AC-4), our own tiles host for the campus map preview (amended Wed 23 Dec 2026, S0-138; before it, no tiles host), the per-request style nonce, and the GlitchTip ingest origin. If this block and 06 §6.2 ever differ, 06 §6.2 wins.
 
 ### 16.4 Deliberately excluded (with reasons, dossier §7)
 - **Certificate pinning (MASVS-NETWORK-2, an L2 control):** with a hosted backend the certificates rotate outside our control, and a wrong pin locks every user out until a store update; Android already ignores user CAs. Roadmap: once USJ self-hosts, pin the intermediate CA's SPKI with a backup pin and a remote switch [V/I, 05 §7.4.1]. Behind USJ's WAF (01 §7.4) the app sees the WAF's certificate chain (HARICA), not Caddy's, so pinning stays excluded unless STI commits in writing to that CA and to announcing changes (amended Wed 7 Oct 2026, ADD-SEC).
@@ -1796,6 +1796,7 @@ Every fix gets a regression test (pgTAP, unit or Maestro) and a retest of the or
 ### 25.7 Reviewer kit
 - `pnpm security:all`: Semgrep, gitleaks, osv-scanner, pnpm audit, zizmor, Splinter, the pgTAP suite with the RLS matrix, the config check, the inventory check, and (with staging credentials) ZAP baseline and testssl; outputs to `security/reports/<date>/` with a `README.md` giving the command, the commit SHA and the date.
 - `security/demo-attacks.sh` (the SEC clip): runs a set of refused attempts against our own stack and prints each refusal. The gate runs stay on staging (§25.2); the **recorded clip** runs on the local stack (amended Thu 24 Dec 2026, decisions log). The attempts: anonymous read, cross-member read, direct status write, self-granted role, forged and replayed wallet events, a double-spend race, a foreign live topic, an arrival event with a coordinate, a client-sent price.
+  As built (B50, Thu 24 Dec 2026): the script runs on the local stack only and writes `demo-attacks.txt` beside the `security:all` pack; the two wallet attempts are listed as not built until X6 exists, and a gate run against staging is not built (it needs staging keys and accounts).
 
 ---
 

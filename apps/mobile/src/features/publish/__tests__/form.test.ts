@@ -191,6 +191,19 @@ describe('routeStepIssues: draft.ts on the chosen Beirut day', () => {
   });
 });
 
+describe('routeStepIssues: the publish horizon (03 §4.2 steps 6 and 7)', () => {
+  // NOW is Mon 12 Oct 2026, 09:41 in Beirut; 17:00 a week on is past 7 × 24 h.
+  const lastDayLate = { day: '2026-10-19', leaveAt: '17:00', direction: 'from_campus' as const };
+
+  it('refuses a one-off there', () => {
+    expect(routeStepIssues(filled(lastDayLate), NOW, RULES)).toMatchObject([{ rule: 'horizon' }]);
+  });
+
+  it('keeps a weekly trip: the server makes its dates as they come inside the horizon', () => {
+    expect(routeStepIssues(filled({ ...lastDayLate, repeat: true }), NOW, RULES)).toEqual([]);
+  });
+});
+
 describe('canLeaveRouteStep (05 M16 Accept: Next is off until the step is complete and clean)', () => {
   const ok = (form: PublishForm) =>
     canLeaveRouteStep(form, routeStepIssues(form, NOW, RULES, DRIVE_22));
