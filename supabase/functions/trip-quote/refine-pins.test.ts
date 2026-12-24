@@ -523,7 +523,7 @@ Deno.test(
         'longitude',
         fakeApi({ ctx: ctxOf(tripOf(TRIP, [35.6, 33.95]), [{ id: P1, point: [181, 33.9] }]) }),
       ],
-      ['tod_factors', fakeApi({ ctx: { ...good, settings: { ...SETTINGS, tod_factors: 'x' } } })],
+      ['tod_factors', fakeApi({ ctx: { ...good, settings: { ...SETTINGS, tod_factors: {} } } })],
       [
         'matrix',
         fakeApi(),
