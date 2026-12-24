@@ -537,6 +537,7 @@ rows:
     status: proven
     proof:
       - supabase/tests/database/60-sanction-ban.test.sql
+      - supabase/tests/database/86-deletion-open-report.test.sql
     note: 'A moderator cannot ban.'
   - id: PT-MOD-03
     area: Moderation
@@ -573,4 +574,4 @@ rows:
       - supabase/functions/_shared/internal-auth.test.ts
       - supabase/functions/_shared/internal-handler.test.ts
       - supabase/functions/ops-health/health.test.ts
-    note: 'Tokens nobody signed and a user id in the body, live. The export function and the four internal ones are not configured on this stack: their own checks are in their Deno tests.'
+    note: 'Tokens nobody signed and a user id in the body, live. The four internal functions are not configured on this stack, and the export function only under `pnpm dev:up`, not under CI’s bare start, so both its refusal and `internal` are accepted: their own checks are in their Deno tests.'
