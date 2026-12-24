@@ -71,6 +71,7 @@ function trip(over: Partial<DriverTrip> = {}): DriverTrip {
     pendingRequestsCount: 0,
     boardingAt: null,
     startedAt: null,
+    driverStartedAt: null,
     arrivedAt: null,
     seats: [seat(1), seat(2, { hereOpensAt: T('07:40'), absentOpensAt: T('08:00') })],
     ...over,
@@ -228,10 +229,23 @@ describe('driverDay: the bar', () => {
   });
 
   it('Navigate once started, with Arrived from the departure time', () => {
-    const running = trip({ status: 'in_progress', startedAt: T('07:25') });
+    const running = trip({
+      status: 'in_progress',
+      startedAt: T('07:25'),
+      driverStartedAt: T('07:25'),
+    });
     expect(driverDay(running, at('07:20')).bar).toBe('navigate');
     expect(driverDay(running, at('07:20')).arrived).toBe(false);
     expect(driverDay(running, at('07:25')).arrived).toBe(true);
+  });
+
+  // TR-3, T-START-1: the clock starts a trip at its departure; start_trip still takes the driver's tap after that.
+  it('Start trip stays on a trip the clock started until the driver has tapped it', () => {
+    const byClock = trip({ status: 'in_progress', startedAt: T('07:25') });
+    expect(driverDay(byClock, at('07:26')).bar).toBe('start_running');
+    expect(driverDay(byClock, at('07:26')).arrived).toBe(true);
+    // The server asks for no live seat then (every passenger may already be on board or gone).
+    expect(driverDay({ ...byClock, seats: [] }, at('07:26')).bar).toBe('start_running');
   });
 
   it('nothing to do on a trip that is over', () => {
