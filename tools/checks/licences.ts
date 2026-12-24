@@ -6,6 +6,8 @@
 // the check fails once a review date has passed.
 // Usage: node tools/checks/licences.ts   (after pnpm install)
 import { execSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import { parse } from 'yaml';
 import { exists, read, repoRoot } from './lib/repo.ts';
 
@@ -13,7 +15,7 @@ import { exists, read, repoRoot } from './lib/repo.ts';
 const EXTRA = new Set(['ODbL-1.0', 'CC-BY-4.0', 'CC0-1.0', 'OFL-1.1']);
 const COPYLEFT = /^(?:A|L)?GPL-/;
 /** The workspaces whose production dependencies ship to people (09 §2.2). */
-const BUNDLES = ['apps/mobile', 'apps/console'];
+export const BUNDLES = ['apps/mobile', 'apps/console'];
 
 export interface Exception {
   package: string;
@@ -207,6 +209,120 @@ export function packagesFromPnpm(text: string): Package[] {
   });
 }
 
+type Dependencies = Record<string, string>;
+
+export interface Workspace {
+  dir: string;
+  name: string;
+  dependencies?: Dependencies;
+  optionalDependencies?: Dependencies;
+  peerDependencies?: Dependencies;
+  devDependencies?: Dependencies;
+  /** What pnpm-lock.yaml resolved for the production and optional dependencies, by name. */
+  locked?: Dependencies;
+}
+
+type Importer = Partial<
+  Record<'dependencies' | 'optionalDependencies', Record<string, { version: string }>>
+>;
+
+/** The workspaces pnpm-workspace.yaml lists (a folder, or every folder of a `dir/*`). */
+export function readWorkspaces(): Workspace[] {
+  const { importers } = parse(read('pnpm-lock.yaml')) as { importers: Record<string, Importer> };
+  const locked = (dir: string): Dependencies => {
+    const importer = importers[dir];
+    if (importer === undefined) throw new Error(`licences: pnpm-lock.yaml has no importer ${dir}`);
+    const entries = { ...importer.optionalDependencies, ...importer.dependencies };
+    return Object.fromEntries(
+      Object.entries(entries).map(([name, { version }]) => [name, version]),
+    );
+  };
+  const { packages } = parse(read('pnpm-workspace.yaml')) as { packages: string[] };
+  return packages
+    .flatMap((pattern) => {
+      if (!pattern.endsWith('/*')) return [pattern];
+      const parent = pattern.slice(0, -2);
+      if (!exists(parent)) return [];
+      return readdirSync(join(repoRoot, parent)).map((child) => `${parent}/${child}`);
+    })
+    .filter((dir) => exists(`${dir}/package.json`))
+    .map((dir) => ({
+      ...(JSON.parse(read(`${dir}/package.json`)) as Workspace),
+      dir,
+      locked: locked(dir),
+    }));
+}
+
+// The workspace a dependency names, by its name or by a path; undefined for a registry package.
+function findWorkspace(
+  workspaces: Workspace[],
+  byName: Map<string, Workspace>,
+  from: string,
+  key: string,
+  spec: string,
+): Workspace | undefined {
+  const path = /^(?:link:|file:|workspace:(?=\.))(.*)$/.exec(spec)?.[1];
+  if (path !== undefined) {
+    const dir = posix.normalize(posix.join(from, path)).replace(/\/$/, '');
+    const found = workspaces.find((workspace) => workspace.dir === dir);
+    if (found !== undefined) return found;
+    throw new Error(`licences: ${from} depends on ${key} at ${path}, which is no workspace`);
+  }
+  // "workspace:@scope/name@*" installs that package under another name.
+  const name = /^workspace:(@?[^@]+)@/.exec(spec)?.[1] ?? key;
+  const found = byName.get(name);
+  if (found === undefined && spec.startsWith('workspace:')) {
+    throw new Error(`licences: ${from} depends on ${name}, which is no workspace`);
+  }
+  return found;
+}
+
+// Whether the app declares this package itself; an "npm:" alias of the same name is another package.
+function ships(app: Workspace, key: string): boolean {
+  const spec = app.dependencies?.[key] ?? app.optionalDependencies?.[key];
+  return spec !== undefined && !spec.startsWith('npm:');
+}
+
+/**
+ * The production packages a bundle ships: the app's own and those of every workspace package it depends
+ * on, transitively. `pnpm --filter <app> licenses list` stops at the workspace boundary, so each workspace
+ * is listed by itself. It fails closed: a `workspace:`, `link:` or `file:` dependency that is no workspace
+ * throws, and so does a peer that is also a development dependency (pnpm's production listing leaves it
+ * out) unless the workspace or the app declares it as a production or optional dependency.
+ */
+export function shippedPackages(
+  app: string,
+  workspaces: Workspace[],
+  list: (dir: string) => Package[],
+): Package[] {
+  const byName = new Map(workspaces.map((workspace) => [workspace.name, workspace]));
+  const start = workspaces.find((workspace) => workspace.dir === app);
+  if (start === undefined) throw new Error(`licences: no workspace at ${app}`);
+  const reached = new Set([start]);
+  // A Set iterates the entries added during the loop too, and never adds one twice.
+  for (const workspace of reached) {
+    const declared = { ...workspace.optionalDependencies, ...workspace.dependencies };
+    const dependencies = Object.entries({ ...workspace.peerDependencies, ...declared });
+    for (const [key, spec] of dependencies) {
+      // A link pnpm locked wins over the manifest: a bare path, an override or a catalog makes one too.
+      const link = workspace.locked?.[key];
+      const target = link?.startsWith('link:') === true ? link : spec;
+      const found = findWorkspace(workspaces, byName, workspace.dir, key, target);
+      if (found !== undefined) reached.add(found);
+      else if (
+        workspace.devDependencies?.[key] !== undefined &&
+        declared[key] === undefined &&
+        !ships(start, key)
+      ) {
+        throw new Error(
+          `licences: ${workspace.dir} has ${key} as a peer and a development dependency, which the listing leaves out; declare it in ${app}`,
+        );
+      }
+    }
+  }
+  return [...reached].flatMap(({ dir }) => list(dir));
+}
+
 // A fixed command line (no outside input), run through the shell so Windows finds pnpm's .CMD shim.
 function pnpmLicences(options: string): Package[] {
   return packagesFromPnpm(
@@ -225,9 +341,12 @@ function main(): void {
   const findings = checkExceptions(doc, new Date().toISOString().slice(0, 10));
   const exceptions = findings.length === 0 ? (doc as { exceptions: Exception[] }).exceptions : [];
   const packages = pnpmLicences('-r');
+  const workspaces = readWorkspaces();
   const shipped = new Set(
     BUNDLES.filter((dir) => exists(`${dir}/package.json`)).flatMap((dir) =>
-      pnpmLicences(`--filter ./${dir} --prod`).map((pkg) => pkg.name),
+      shippedPackages(dir, workspaces, (workspace) =>
+        pnpmLicences(`--filter ./${workspace} --prod`),
+      ).map((pkg) => pkg.name),
     ),
   );
   const result = checkLicences(packages, shipped, osi, exceptions);

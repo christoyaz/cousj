@@ -37,6 +37,8 @@ export type ErrorStateProps = ErrorBase &
         loaded: true;
         text?: undefined;
         onHelp?: undefined;
+        /** `false` on Home, whose strips have no bottom line (S0-87, S0-88). */
+        line?: boolean;
         /** True while the retry runs: the strip is busy and disabled, and looks the same. */
         retrying?: boolean;
       }
@@ -52,6 +54,7 @@ export function ErrorState(props: ErrorStateProps) {
     return (
       <StatusStrip
         kind="error"
+        line={props.line}
         text={t('states.refreshFailed')}
         action="retry"
         onPress={onRetry}
