@@ -1556,6 +1556,7 @@
   "trip.actions.cancelSeat": "Cancel my seat",
   "trip.actions.requestSeat": "Request a seat",
   "trip.actions.withdrawRequest": "Withdraw request",
+  "trip.actions.tripDay": "Open trip day",
   "trip.arrivesBy": "Arrives by",
   "trip.arrivesBy.a11y": "arrives by {{time}}",
   "trip.card.a11y": "{{line}}.",

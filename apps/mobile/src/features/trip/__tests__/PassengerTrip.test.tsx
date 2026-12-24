@@ -861,3 +861,57 @@ describe('PassengerTrip: the chats cannot be read', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 });
+
+describe('PassengerTrip, the way to the trip day (05 M26 Actions, from T-60)', () => {
+  // The seat's trip leaves at 05:20 UTC on the 16th.
+  const WITHIN = new Date('2026-12-16T04:20:00Z');
+  const openDay = () => screen.queryByRole('button', { name: 'Open trip day' });
+  const show = (seat: Partial<BookedTrip['myBooking']>, now: Date) =>
+    renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={{ ...booked, myBooking: { ...booked.myBooking, ...seat } }}
+        onChanged={jest.fn()}
+        now={now}
+      />,
+    );
+
+  it.each(['confirmed', 'boarded'] as const)('a %s seat opens M36 from T-60', async (status) => {
+    mockPush.mockClear();
+    await show({ status }, WITHIN);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open trip day' }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/trip/[tripId]/day',
+      params: { tripId: TRIP },
+    });
+  });
+
+  it('offers it neither before T-60, nor for a finished seat, nor to a requester', async () => {
+    await show({}, new Date('2026-12-16T04:19:00Z'));
+    expect(openDay()).toBeNull();
+    await screen.unmount();
+    await show({ status: 'completed' }, WITHIN);
+    expect(openDay()).toBeNull();
+    await screen.unmount();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={WITHIN} />,
+    );
+    expect(openDay()).toBeNull();
+  });
+});
+
+describe('PassengerTrip, a seat cancel refused as out of date (05 §4.4)', () => {
+  it('reads the trip again on invalid_state', async () => {
+    mockTerms = { status: 'ready', terms: { countsAsLate: false, reasonRequired: false } };
+    mockCancel.mockReset();
+    mockCancel.mockResolvedValue({ ok: false, error: { code: 'invalid_state', params: {} } });
+    const onChanged = jest.fn();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={onChanged} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockCancel).toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+});
