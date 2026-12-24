@@ -7,8 +7,8 @@
 --    caller holds the series row (FOR NO KEY UPDATE) before the status moves, so these writers are serialised.
 -- A block is NOT handled here, and public.block_user is not touched: ending the pair's seats inside block_user needs seat
 -- locks beside its user locks and deadlocked with the materialiser and with a pause (review round 1). The block already hides
--- the seat from both members (the series_bookings policy and rls_series_member), and the renewal (part 3b) skips and ends
--- the seat of a blocked pair when it next runs.
+-- the seat from both members (the series_bookings policy and rls_series_member), and the renewal (part 3b) skips the
+-- seat of a blocked pair, silently, and the seat stays (hidden by its policy) until the block is lifted.
 -- Not here: suspension and ban of a member (their own threads' functions; part 3 follows them once those land), the
 -- renewal, the fill, retention, the export, end_series_booking, get_series_booking and the weekly scope of cancel.
 
