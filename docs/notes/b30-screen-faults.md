@@ -8,6 +8,8 @@ Notes as built:
 - M22's Back (and Android's) from a campus list opened over the trip step returns to that step.
 - M17 opens at full height with a screen reader on, or when the map cannot load, and then shows "Map unavailable" (05 M17).
 - M26, booked passenger: the bar is "Message {name}" (S0-110) and "Cancel my seat" is a red row at the foot of the sheet. `late-passenger-cancel.yaml` scrolls to it; the flow has not been run since.
+- With no map, a row of Common spots or Recent, and "Use my location", set the point directly; the explainer is drawn over "Map unavailable".
+- TimeField keeps an open Android time dialog's value and callbacks, so M22's 30 s clock does not reset the dial.
 - Not checked on a device.
 
 ## CHANGELOG
