@@ -36,6 +36,7 @@ import type { ChatMessage } from '../components/MessageThread';
 import { useConversation, type PendingSend } from '../conversation-queries';
 import { quickRepliesOpen, type RideSide } from '../quick-replies';
 import { ConversationScreen } from './ConversationScreen';
+import { OfflineNotice } from '../../connection';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
 const REF = 'M42';
@@ -269,6 +270,7 @@ export function ConversationRoute() {
           testID="conversation-back"
         />
       </View>
+      <OfflineNotice loaded={false} />
       <View style={{ paddingHorizontal: theme.space['4'] }}>{body}</View>
     </View>
   );
