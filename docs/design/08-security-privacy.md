@@ -389,6 +389,9 @@ Exactly **one** sign-in provider is enabled in **production** (`azure`) and in l
 
 The config check runs in CI against `supabase/config.toml` and the compose `.env.example`, and on staging against the live Auth server's public `/auth/v1/settings` document (enabled providers, sign-up flags) [I: the exact fields are confirmed in S-AUTH-1]. It fails if a provider outside §5.1's list for that profile, e-mail sign-up or anonymous sign-in is on, if staging's two providers share an allowed domain, if a `.test` domain or a non-USJ tenant is allowed in the production profile, or if `wallet.provider = 'mock'` or the demo profile is set in production.
 
+*As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml` on every pull
+request.
+
 ### 5.4 Sign-in flows
 **Mobile (Expo, RFC 8252-compliant) [V, 03 §4.2]:**
 1. The first screen has one action: « Sign in with your USJ account » (staging adds the "fictitious users" label). *Amended Fri 9 Oct 2026 (S0-59):* the map of the Beirut campuses on this screen (M02) is a still picture bundled in the app (rendered by `tools/map-lab`, job `welcome-full`), not a live map, so the screen asks no map server anything before the member signs in and can read the privacy notice.
@@ -1438,6 +1441,7 @@ The law has no breach-notification duty, no DPO duty and no explicit transfer ru
 | `profiles.verified_at` (02; the Verified mark, S0-35, stored once since S0-38) | one instant: when the member's first ride, or first drive with at least one completed booking, reached `completed`; no trip id, place or co-rider | Trust inside rides | members in a ride context: the yes/no only (`verified`); the member: the yes/no in the app and the date in their own export (§20.10) [I]; staff: the date, on the audited member detail (06 §9.5); the column is not granted to `authenticated` | account lifetime: set once, never cleared, and not pseudonymised at 12 months, since it holds no trip link (§20.7) | deleted with the profile |
 | `profile_private` | preferences (notifications, `accept_invites`, hint dismissed) | App settings | self | account lifetime | deleted |
 | `user_roles` | privilege | Moderation and admin | self; admins | while granted | deleted |
+| `home_points` (private; as built Thu 24 Dec 2026, S0-124b) | one point, the member's home, if they save one | to pre-fill their start or pickup point | the member only | until removed or account deletion is asked | deleted when deletion is asked |
 | `attestations` | 18+ and licence/insurance attestations with text version and time | Eligibility | self | account lifetime | deleted |
 | `consents` | purpose, version, granted/withdrawn times | Proof of consent | self; admins | account lifetime + 12 months | pseudonymised proof of withdrawal kept 12 months |
 | `vehicles` (X1) | model, colour, plate | Recognition at pickup; price (X3) | ride context (plate masked until acceptance) | until removed | deleted |
@@ -1470,7 +1474,7 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 ### 20.6 Third parties and transfers
 | Recipient | What | When | Why | Note |
 |---|---|---|---|---|
-| Expo Push → FCM / APNs | push token, generic text, `{type, id, url?}`, whose ids are opaque UUIDs (§15.7; amended Tue 1 Dec 2026, B25: it said `{type, id}`) | each push | delivery | Expo keeps payloads in memory and queues only [V, 04 §6.1]; replaceable by direct FCM/APNs [V] |
+| Expo Push → FCM / APNs | push token, generic text (a title for the kind; for a trip event also the trip's day and time, and for a message whether it is from your driver or passenger; no name, place, amount or message text; amended Thu 24 Dec 2026, B34, S0-122), `{type, id, url?}`, whose ids are opaque UUIDs (§15.7; amended Tue 1 Dec 2026, B25: it said `{type, id}`) | each push | delivery | Expo keeps payloads in memory and queues only [V, 04 §6.1]; replaceable by direct FCM/APNs [V] |
 | Traffic-API provider (Mapbox Directions, only if `traffic.provider = 'mapbox'`, 04 D4-7) | stop coordinates rounded to 3 decimals and a departure time, **never the live position** (critic pass); **no member identifier**; results never stored | key moments a person starts only (publish or edit summary, request or invite preview, Start trip at T−15; the periodic live call was removed, Mapbox Product Terms §1.9) | ETAs with traffic | Server-side call; optional; the free OSRM estimate is the fallback; listed in the notice and in Annex C item 12 |
 | Map tiles | the member's IP and the map area viewed | map display | the basemap | Every deployed environment self-hosts its tiles (01 AR-6; amended Wed 7 Oct 2026, ADD-SEC-RECON: "staging uses public OpenFreeMap" contradicted 01). The public OpenFreeMap tiles are only the emergency fallback `map.tiles_source = 'openfreemap'` (01 §9.3, demo only); if it were ever used in production it would need the DPO's approval and a line in the notice |
 | Waze / Google Maps (« Naviguer ») | the trip's stop coordinates, handed to the app the driver chose, on the driver's phone | when the driver taps « Naviguer » | turn-by-turn voice guidance | Driver-initiated; no names passed; disclosed |
@@ -1496,6 +1500,8 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 | `private.job_retention_audit` | `audit_log` rows older than 12 months (except money actions), after writing a checkpoint hash |
 | `private.job_purge_counters` | rate-limit counters 48 h after their window ends (amended Fri 13 Nov 2026, B11b cross-check); idempotency keys after 7 days |
 | `private.job_retention_exports` *(as built Tue 22 Dec 2026, B43 part 7; 02 §10.1)* | export files and rows (§20.10): a ready export is expired at `expires_at`, its file removed by the hourly Edge Function `export-sweep`, its row deleted 30 days after `expires_at`; `session_sso` rows of ended sessions |
+
+*As built Thu 24 Dec 2026, B43:* `private.job_retention_moderation` keeps a report while its trip has an open contest or its held chat exists, and a sanction while an open report names it; a lifted ban's subject hashes already go at the lift. The consents of deleted members have their own step, `private.job_retention_consents`, 12 Beirut calendar months after the `account.deleted` audit row.
 
 Tests T-RET-01..10: back-dated fixtures, run the job with `p_now`, assert counts; a held item survives; a job run twice changes nothing more.
 
@@ -1537,7 +1543,7 @@ Each text has a version id (`<key>@v1`); a new version re-asks. Consents are sto
 
 ### 20.10 Export
 - `export-my-data` Edge Function: JWT verified; 1 per 24 h; `audit_log` `export.requested`.
-- Contents: profile, attestations, consents, vehicles (X1), trip series, trips (as driver), bookings and requests (as passenger), messages of my conversations, notifications, ratings I gave and the aggregate I received (X4), my reliability events (X4), reports I filed (status only), moderation actions about me, my disputes, my wallet history (X6), and **"who accessed my data"**: the `audit_log` entries where an admin or moderator read my private data or wallet history, with the time, the staff **role** and the stated reason, never the staff member's name or id (that would expose moderators to retaliation; critic pass) (Law 81 Art. 99) [V, 05 §4.7].
+- Contents: profile, attestations, consents, vehicles (X1), trip series, trips (as driver), bookings and requests (as passenger), messages of my conversations, notifications, ratings I gave and the aggregate I received (X4), my reliability events (X4), reports I filed (status only), moderation actions about me, my disputes, my wallet history (X6), and **"who accessed my data"**: the `audit_log` entries where an admin or moderator read my private data or wallet history, with the time, the staff **role** and the stated reason, never the staff member's name or id (that would expose moderators to retaliation; critic pass) (Law 81 Art. 99) [V, 05 §4.7]. *As built Thu 24 Dec 2026, B43:* staff reads of a report the member filed are listed only while the report is kept.
 - Format: one zip (a JSON file plus a readable HTML summary), stored for 24 h in the private `exports` bucket and handed to the app as a 15-minute signed URL; the app saves it through the OS share sheet (no e-mail, no public link). Same design as 01 §11, 02 §6.1.10 and 03 §4.10.
 
 ### 20.11 Account deletion: settle first, then delete

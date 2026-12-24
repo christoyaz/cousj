@@ -13,7 +13,7 @@ import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import pickupMarker from '../../../../assets/map/markers/mk-pickup.png';
 import type { PinPurpose } from '../../../lib/pin-result';
@@ -265,7 +265,12 @@ export function PinPickerScreen({
     }
   }, [focusSeq, mapFailed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const hint = driver ? tk('pin.departure_hint') : tk('pin.search_pickup_hint');
+  const hint =
+    purpose === 'home'
+      ? tk('pin.home_hint')
+      : driver
+        ? tk('pin.departure_hint')
+        : tk('pin.search_pickup_hint');
   const minutes =
     check.status === 'ready' && check.driveS !== null
       ? Math.max(1, Math.round(check.driveS / 60))
@@ -400,7 +405,16 @@ export function PinPickerScreen({
           ) : locationNotice === 'approximate' ? (
             <StatusStrip kind="info" text={t('pin.location.approximate')} />
           ) : locationNotice === 'servicesOff' ? (
-            <StatusStrip kind="warning" text={t('pin.location.servicesOff')} />
+            <>
+              <StatusStrip kind="warning" text={t('pin.location.servicesOff')} />
+              {Platform.OS === 'ios' && onOpenSettings ? (
+                <AppButton
+                  label={t('common.openSettings')}
+                  variant="text"
+                  onPress={onOpenSettings}
+                />
+              ) : null}
+            </>
           ) : null}
           {/* First of the tools (05 M17), so the first-time tip and the lists never push it off screen. */}
           <AppButton
