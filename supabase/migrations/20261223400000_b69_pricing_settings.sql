@@ -57,7 +57,13 @@ create table public.pricing_settings (
   peak_windows jsonb not null default '[{"days": [1, 2, 3, 4, 5], "start": "06:30", "end": "09:30"},
     {"days": [1, 2, 3, 4, 5], "start": "15:30", "end": "19:00"}]'
     constraint pricing_settings_peak_windows_chk check (private.peak_windows_ok(peak_windows)),
-  peak_region extensions.geography(polygon, 4326),
+  -- Null is everywhere. Else an area that can hold a pin, inside a box around Lebanon: this also refuses lat and lng
+  -- written the wrong way round.
+  peak_region extensions.geography(polygon, 4326) constraint pricing_settings_peak_region_chk check (
+    not extensions.st_isempty(peak_region::extensions.geometry)
+    and extensions.st_isvalid(peak_region::extensions.geometry)
+    and extensions.st_coveredby(peak_region::extensions.geometry,
+      extensions.st_makeenvelope(34.9, 32.9, 36.8, 34.8, 4326))),
   rw_factor_epa numeric(5,3) not null default 1.000
     constraint pricing_settings_rw_factor_epa_chk check (rw_factor_epa between 1 and 3),
   rw_factor_wltp numeric(5,3) not null default 1.200
@@ -133,4 +139,5 @@ insert into public.pricing_settings (peak_region, full_cost_usd_per_km, full_cos
 -- the service role writes, and an admin reads through a signed URL.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('fuel-snapshots', 'fuel-snapshots', false, 2097152, array['text/html', 'application/vnd.ms-excel'])
-on conflict (id) do nothing;
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;

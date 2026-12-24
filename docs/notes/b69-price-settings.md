@@ -4,6 +4,8 @@ The price rules of extra X3 (B69 part 2, database only): `pricing_settings` with
 
 Still to come in B69: the IPT reader with `svc.ingest_fuel_price` and the first fuel table; the admin calls; the console page C12.
 
+For the publish call: no CHECK covers the frozen fuel price or the start date, so it must check that `frozen_fuel_price_id` is approved and its grade matches `fuel_grade_default`, and that `effective_from` is finite and not backdated.
+
 ## CHANGELOG
 
 ### Added
@@ -25,6 +27,7 @@ Still to come in B69: the IPT reader with `svc.ingest_fuel_price` and the first 
 | Thu 24 Dec 2026 | B69 | Decided by Claude (technical): `pricing_settings` has its own append-only trigger instead of `private.forbid_update_delete()`, because `created_by` is set to null when the admin's account is deleted. It lets that one change through, alone; every other update, every delete (a retention job's too) and truncate are refused. | `supabase/migrations/20261223400000_b69_pricing_settings.sql` |
 | Thu 24 Dec 2026 | B69 | Decided by Claude (technical): a rush-hour window is `{days, start, end}`, the shape of `eta.tod_profile`, with 06 §9.12's limits in the CHECK. The columns 02 leaves without a bound must be over 0 and not NaN, since either would undo a price or its ceiling.                                                                  | 02 §6.11.6                                                    |
 | Thu 24 Dec 2026 | B69 | Decided by the student's delegate on their delegation: members do not read who wrote a price setting or the typed reason (`pricing_settings.created_by`, `reason`); the console does. Design 02 §6.11.6 amended.                                                                                                                   | `docs/design/02-data-model.md`, `security/rls-matrix.yaml`    |
+| Thu 24 Dec 2026 | B69 | Decided by Claude (technical): `pricing_settings.peak_region` has a CHECK: null, or not empty, valid and covered by a box around Lebanon (lng 34.9 to 36.8, lat 32.9 to 34.8). Such a row can never be changed, and a bad region would switch rush hour off or fail in the price calculation.                                      | 02 §6.11.6                                                    |
 
 ## steps-status
 
