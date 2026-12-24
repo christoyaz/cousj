@@ -86,7 +86,7 @@ describe('the expo-task-manager patch (live location, Android)', () => {
     );
   });
 
-  it('is compiled into the app: autolinking builds the module from source, not from its prebuilt binary', () => {
+  it('is compiled into the app: autolinking builds it, and every project it needs, from source (not the prebuilt binaries)', () => {
     // what Gradle's autolinking plugin is given (`expo-modules-autolinking resolve`), run for the app
     const out = execFileSync(
       process.execPath,
@@ -97,17 +97,35 @@ describe('the expo-task-manager patch (live location, Android)', () => {
         'android',
         '--json',
       ],
-      { cwd: join(repoRoot, 'apps/mobile'), encoding: 'utf8', timeout: 60_000 },
+      { cwd: join(repoRoot, 'apps/mobile'), encoding: 'utf8', timeout: 30_000 },
     );
     const resolved = JSON.parse(out) as {
       configuration?: { buildFromSource?: string[] };
-      modules: { packageName: string }[];
+      modules: { projects: { name: string; publication?: unknown }[] }[];
     };
-    expect(resolved.modules.map((module) => module.packageName)).toContain('expo-task-manager');
+    const projects = resolved.modules.flatMap((module) => module.projects);
     // Gradle matches each entry as a whole-name regular expression against the project's name
-    const patterns = resolved.configuration?.buildFromSource ?? [];
-    expect(
-      patterns.some((pattern) => new RegExp(`^(?:${pattern})$`).test('expo-task-manager')),
-    ).toBe(true);
-  });
+    const patterns = (resolved.configuration?.buildFromSource ?? []).map(
+      (pattern) => new RegExp(`^(?:${pattern})$`),
+    );
+    const fromSource = (name: string): boolean => {
+      const project = projects.find((candidate) => candidate.name === name);
+      // a project with no publication is always built from source; with one, only when named
+      return (
+        project !== undefined && (project.publication == null || patterns.some((p) => p.test(name)))
+      );
+    };
+    expect(fromSource('expo-task-manager')).toBe(true);
+    // A project the module needs that is NOT built from source is never included in the Gradle build, and the
+    // module's own `project(':x')` then fails to configure ("Project with path ':x' could not be found").
+    const gradle = readFileSync(
+      join(repoRoot, 'node_modules/expo-task-manager/android/build.gradle'),
+      'utf8',
+    );
+    const needed = [...gradle.matchAll(/project\(['"]:([^'"]+)['"]\)/g)].map(
+      (match) => match[1] ?? '',
+    );
+    expect(needed).toContain('unimodules-app-loader');
+    expect(needed.filter((name) => !fromSource(name))).toEqual([]);
+  }, 30_000);
 });

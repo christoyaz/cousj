@@ -2,14 +2,14 @@
 
 B38a, the live location on Android: the app crashed seconds after Start trip (Android run 51509266795) because
 expo-task-manager schedules a persisted job, which Android refuses without `RECEIVE_BOOT_COMPLETED`, a permission the
-app blocks on purpose. Fixed with a pnpm patch plus building the module from source (the prebuilt binary would ignore the patch; found in review) (ADR 0030); the permission and the guards are untouched. Only an
+app blocks on purpose. Fixed with a pnpm patch plus building the module and `unimodules-app-loader` from source (the prebuilt binary would ignore the patch; found in review) (ADR 0030); the permission and the guards are untouched. Only an
 Android run proves it.
 
 ## CHANGELOG
 
 ### Fixed
 
-- Android: the app no longer crashes after Start trip (the live location task's job is not persisted; patch for expo-task-manager 57.0.24, built from source).
+- Android: the app no longer crashes after Start trip (the live location task's job is not persisted; patch for expo-task-manager 57.0.24, built from source with `unimodules-app-loader`).
 
 ## AI-USAGE
 

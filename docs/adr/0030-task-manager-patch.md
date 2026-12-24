@@ -27,9 +27,12 @@ repository already does for four other packages): `setPersisted(true)` becomes `
 and Expo's autolinking links that binary instead of the Java source unless the app says to build the module from
 source. The crashed run's build log showed this (`📦 expo-task-manager (57.0.24)`, the prebuilt mark), and `javap` on
 the AAR shows `setPersisted(true)` compiled in. So `apps/mobile/package.json` carries
-`expo.autolinking.android.buildFromSource: ["expo-task-manager"]`, and the next build's log must read
-`- expo-task-manager (57.0.24)` without the 📦. (Found in review round 1 of this change; without it the patch would
-have changed nothing in the APK.)
+`expo.autolinking.android.buildFromSource: ["expo-task-manager", "unimodules-app-loader"]`: the second name is needed
+because the module's `build.gradle` says `implementation project(':unimodules-app-loader')`, and autolinking includes
+a project in the Gradle build only when it is built from source, so naming the first alone fails Gradle's
+configuration ("Project with path ':unimodules-app-loader' could not be found"; round 2 of this change, proved in a
+scratch Gradle build). The next build's log must read `- expo-task-manager (57.0.24)` and `- unimodules-app-loader
+(57.0.2)` without the 📦. (Round 1 of this change found that the patch alone changed nothing in the APK.)
 
 - **Why a non-persisted job is enough.** The job only hands the fixes the task collected to the app's JavaScript task.
   `setPersisted` concerns only a device reboot: a non-persisted job is dropped when the phone restarts, and JobScheduler
@@ -42,7 +45,8 @@ have changed nothing in the APK.)
 - **What a lost patch does:** the crash comes back. `tools/checks/task-manager-patch.test.ts` fails when the patch is
   not registered for the exact locked version, when the lockfile does not name it, when the patch changes more than that
   one flag, when the installed source still builds a persisted job, when autolinking would link the prebuilt binary
-  (the test runs `expo-modules-autolinking resolve` and reads `configuration.buildFromSource`), or when the permission
+  of the module or of any project its `build.gradle` needs (the test runs `expo-modules-autolinking resolve`, reads
+  `configuration.buildFromSource` and the module's `project(':x')` lines), or when the permission
   block in `app.config.ts` is removed in its place.
 - **Updating the module** moves the version: pnpm then refuses the patch that no longer matches and the test fails;
   re-do the patch for the new version (`pnpm patch expo-task-manager@<version>`), and check upstream first: a release
@@ -56,5 +60,5 @@ have changed nothing in the APK.)
 
 - Only an Android run on a device or emulator proves the fix; nothing here was run on one. The arrival flow of the
   next Android run is the proof.
-- The module is now compiled from source in each Android build (a little more Gradle work, no other change). That
+- The module and `unimodules-app-loader` (a manifest only) are now compiled from source in each Android build, which runs the Expo plugin's publishing setup for them too; this was not tried in a real build. That
   it compiles in our Gradle build, and that Android then accepts the job, is not proven here.
