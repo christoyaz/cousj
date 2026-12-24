@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(16);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.as_member(p_code text, p_sql text) returns jsonb
@@ -65,7 +65,7 @@ begin
 end;
 $$;
 update public.impact_records set occurred_on = (now() at time zone 'Asia/Beirut')::date;
-select pg_temp.more(c, n) from unnest(array['U-REQ', 'U-INV', 'U-PIN']) with ordinality as u (c, n);
+select pg_temp.more(c, n::int) from unnest(array['U-REQ', 'U-INV', 'U-PIN']) with ordinality as u (c, n);
 select pg_temp.more('U-ACC', 9, private.semester_start((now() at time zone 'Asia/Beirut')::date) - 1);
 select is(pg_temp.summary('U-DRV') -> 'community', 'null'::jsonb, 'four passengers this semester: still hidden');
 select pg_temp.more('U-UNR', 5);
