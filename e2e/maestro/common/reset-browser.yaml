@@ -1,4 +1,4 @@
-# Sub-flow: clear all of Chrome's data, so that the next persona gets Keycloak's sign-in form. The app's Sign out ends
+# Sub-flow: clear all of Chrome's data, so that Keycloak does not refuse the next persona. The app's Sign out ends
 # the session on the phone only (features/auth/sign-out-here.ts): Keycloak's session stays in Chrome, and clearing the
 # app alone keeps it. The caller then clears the app, launches it and signs in (start-dev-client, sign-in).
 # It runs only with CLEAR_CHROME=yes (`maestro test -e CLEAR_CHROME=yes`) or, for `pnpm e2e:android`,
