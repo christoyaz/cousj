@@ -2266,6 +2266,8 @@ private:
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
+    - private.job_retention_moderation(timestamp with time zone)
+    - private.job_retention_consents(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
