@@ -20,11 +20,11 @@ The pages that exist in the code today are the shell (top bar, environment badge
 - `pnpm install` has run (chapter 02). The console needs nothing else installed.
 - The console needs **two public values** and one label from your local stack. They are written in plain text into the page, so they are never secrets (chapter 03, section 3.5):
 
-| Name                            | Local value                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------- |
-| `VITE_API_URL`                  | the stack's API address, `http://127.0.0.1:54321`                               |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | the stack's publishable key (`sb_publishable_…`), from `supabase status -o env` |
-| `VITE_APP_ENV`                  | `local`                                                                         |
+| Name                            | Local value                                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `VITE_API_URL`                  | the stack's API address, `http://127.0.0.1:54321`                                                                  |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | the stack's publishable key (`sb_publishable_…`): `PUBLISHABLE_KEY`, not `ANON_KEY`, from `supabase status -o env` |
+| `VITE_APP_ENV`                  | `local`                                                                                                            |
 
 Put them in `apps/console/.env` (git ignores every `.env`; only the `.env.example` is committed), or in the shell you start Vite from. `VITE_IDP_END_SESSION_URLS` may stay empty locally: only sign-out uses it. A secret key, a legacy JWT or a plain-HTTP address on any label other than `local` is refused at start-up, and the error names the variable and never prints its value (`apps/console/src/config.ts`).
 

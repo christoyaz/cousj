@@ -67,7 +67,7 @@ The first compose bump has not been done by the project since the vendored commi
 
 - Upstream's `utils/upgrade-pg17.sh` moves a Postgres 15 installation to 17. The project's stack started on 17, so it does not apply.
 - The pre-deploy dump is `pg_dump -Fc` of the one database, without `--create`: roles, ownership and `ALTER DATABASE … SET` values are not in it (chapter 06c). A new major needs those recreated too; `deploy.sh` sets `app.env` and the three `app.auth_allowed_*` values again on every deployment, but a restore must also bring back the roles of the stack.
-- A major upgrade is an outage of the whole service. Plan it as a long window, announce it with `app.maintenance` (the setting that does this has no console route yet, chapter 06b), and run the restore drill on the new major before the production window.
+- A major upgrade is an outage of the whole service. Plan it as a long window, announce it with `app.maintenance` (an administrator changes it on the console's App settings page; no console sign-in has been run on a host yet, chapter 06b), and run the restore drill on the new major before the production window.
 
 ## Upgrading the app (RB-UPGRADE-APP)
 
