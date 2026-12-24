@@ -36,17 +36,33 @@ count_lines() {
   printf '%s' "$n"
 }
 
+# percent_decode FILE: every %XX of a URL turned back into its byte (accented names are two). A line break stays a
+# space, so that the result has the same lines as FILE.
+percent_decode() {
+  LC_ALL=C awk 'BEGIN { for (i = 1; i < 256; i++) byte[sprintf("%02x", i)] = sprintf("%c", i)
+      byte["0a"] = byte["0d"] = " " }
+    { rest = $0; out = ""
+      while (match(rest, /%[0-9A-Fa-f][0-9A-Fa-f]/)) {
+        out = out substr(rest, 1, RSTART - 1) byte[tolower(substr(rest, RSTART + 1, 2))]
+        rest = substr(rest, RSTART + 3)
+      }
+      print out rest }' "$1"
+}
+
 # scan_sink NAME FILE: searches one log, prints one line per kind found (never a line of the log).
 log_hits=0
 scan_sink() {
   local name="$1" file="$2" i n
-  # Durations and clock values are numbers with many decimals: they are not places. Then the usual encodings are
-  # undone (a URL's, and a quote inside JSON), so that an encoded value is found too.
-  sed -E -e 's/"(duration[a-z_]*|latency[a-z_]*|elapsed[a-z_]*|response_?time[a-z_]*|ts|time)" *: *[0-9.e+-]+/"\1":0/gI' \
-    -e 's/duration: [0-9.]+ ms/duration: 0 ms/g' \
-    -e 's/%40/@/g' -e 's/%20/ /g' -e 's/%2b/+/gI' -e 's/%2c/,/gI' -e 's/\\"/"/g' \
-    -e 's/([[:alpha:]])\+([[:alpha:]])/\1 \2/g' \
-    "$file" >"$work/sink" 2>"$work/err" || die 'the logs could not be searched'
+  # Durations and clock values are numbers with many decimals: they are not places.
+  sed -E -e 's/"([a-z_]*(duration|latency|elapsed|response_?time)[a-z_]*|ts|time)" *: *[0-9.e+-]+/"\1":0/gI' \
+    -e 's/duration: [0-9.]+ ms/duration: 0 ms/g' -e 's/%3a/:/gI' \
+    "$file" >"$work/plain" 2>"$work/err" || die 'the logs could not be searched'
+  # Each line is searched as written and, after a tab, with the usual encodings undone (a URL's, a quote inside JSON
+  # or SQL, a space written as +): an encoded value is found, and so is one that such a rule would change.
+  percent_decode "$work/plain" 2>"$work/err" |
+    sed -e 's/\\"/"/g' -e "s/''/'/g" -e 's/\([[:alpha:]]\)+\([[:alpha:]]\)/\1 \2/g' >"$work/decoded" 2>>"$work/err" ||
+    die 'the logs could not be searched'
+  paste "$work/plain" "$work/decoded" >"$work/sink" 2>"$work/err" || die 'the logs could not be searched'
   n="$(count_lines "$work/sink" -F -f "$work/needles")"
   if ((n)); then
     log "log-scan: $name: seeded value: $n line(s)"
@@ -78,23 +94,29 @@ scan_logs() {
 select email from auth.users;
 select first_name || ' ' || last_name from public.profiles;
 select lower(first_name || '.' || last_name) from public.profiles;
-select body from public.messages where quick_reply_code is null and length(body) >= 12;
-select note from public.ride_requests where length(note) >= 12;
-select note from public.passenger_requests where length(note) >= 12;
-select note from public.reports where length(note) >= 12;
-select resolution_reason from public.reports where length(resolution_reason) >= 12;
-select note from public.disputes where length(note) >= 12;
-select resolution_reason from public.disputes where length(resolution_reason) >= 12;
-select reason_text from public.reliability_events where length(reason_text) >= 12;
-select reason from public.moderation_actions where length(reason) >= 12;
-select cancel_reason_text from public.bookings where length(cancel_reason_text) >= 12;
-select notes from public.trips where length(notes) >= 12;
-select cancel_reason_text from public.trips where length(cancel_reason_text) >= 12;
-select notes from public.trip_series where length(notes) >= 12;
+select line from (
+  select body from public.messages where quick_reply_code is null
+  union all select note from public.ride_requests
+  union all select note from public.passenger_requests
+  union all select note from public.reports
+  union all select resolution_reason from public.reports
+  union all select note from public.disputes
+  union all select resolution_reason from public.disputes
+  union all select reason_text from public.reliability_events
+  union all select reason from public.moderation_actions
+  union all select user_message from public.moderation_actions
+  union all select reason from public.user_roles
+  union all select cancel_reason_text from public.bookings
+  union all select notes from public.trips
+  union all select cancel_reason_text from public.trips
+  union all select notes from public.trip_series
+) as written (words), regexp_split_to_table(written.words, E'\n') as line
+  where length(btrim(line)) >= 12;
 NEEDLESSQL
   # grep reads every line as a value of its own: a short line of a long note would match everywhere.
   sed -E -e 's/^[[:space:]]+//' -e 's/[[:space:]]+$//' "$work/found" 2>"$work/err" |
-    awk 'length($0) >= 8' >"$work/needles" 2>>"$work/err"
+    awk 'length($0) >= 5' >"$work/needles" 2>>"$work/err" ||
+    die 'the seeded values could not be prepared'
   [[ -s "$work/needles" ]] || die 'the database gave no seeded value to search for'
 
   names="$(docker ps -a --filter label=com.docker.compose.project=cousj --format '{{.Names}}' 2>"$work/err")" ||
@@ -109,12 +131,14 @@ NEEDLESSQL
   # Caddy's access log is a file (01 §14.1), rolled by size: every file written to in the last day, its old lines out.
   since=$(($(date -u +%s) - 93600))
   : >"$work/access"
+  find "$data/caddy/logs" -maxdepth 1 -type f -name 'access*' -mmin -1560 -print0 >"$work/files" 2>"$work/err" ||
+    die 'the access log files could not be listed'
   while IFS= read -r -d '' file; do
     case "$file" in
     *.gz) gzip -cd -- "$file" 2>"$work/err" ;;
     *) cat -- "$file" 2>"$work/err" ;;
     esac >>"$work/access" || die 'the access log could not be read'
-  done < <(find "$data/caddy/logs" -maxdepth 1 -type f -name 'access*' -mmin -1560 -print0 2>"$work/err")
+  done <"$work/files"
   awk -v since="$since" 'match($0, /"ts":[0-9]+/) { if (substr($0, RSTART + 5, RLENGTH - 5) + 0 >= since) print; next }
     { print }' "$work/access" >"$work/recent" 2>"$work/err"
   [[ -s "$work/recent" ]] || die 'no access log line of the last 26 hours was found'
