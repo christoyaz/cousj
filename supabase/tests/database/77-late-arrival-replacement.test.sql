@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(43);
+select plan(56);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -155,11 +155,11 @@ update public.app_settings set value = 'true'::jsonb where key = 'features.live_
 select pg_temp.fresh(600);
 select is(pg_temp.tap(), 'ok', 'control: the tap');
 select is(pg_temp.mark(), 'pending:10', 'control: half, 10 minutes');
-select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'ok', 'T-LATE-5: a geofence within 15 min is taken');
+select is(pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'ok', 'T-LATE-5: a geofence within 15 min is taken');
 select is(pg_temp.figures(), 'half:540:540', 'and replaces the tap''s A, on the trip and the seat');
 select is(pg_temp.mark(), 'pending:9', 'the pending mark follows');
 select is(pg_temp.notes('U-ACC'), 1, 'and no second notice');
-select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'ok', 'a replay is accepted');
+select is(pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'ok', 'a replay is accepted');
 select is(pg_temp.trip_events(), 2, 'and stores nothing more');
 select is(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'geofence', 'c6000000-0000-4000-8000-0000000000e9', null, '{"dwell_s": 0}')$$), 'PT409:invalid_state',
@@ -169,7 +169,7 @@ select is(pg_temp.tapat(interval '0'), 'PT409:invalid_state', 'nor is a tap afte
 -- 2. A replacement that comes out on time voids the pending mark.
 select pg_temp.fresh(330);
 select is(pg_temp.tap(), 'ok', 'control: 330 s late');
-select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'ok', 'the geofence');
+select is(pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'ok', 'the geofence');
 select is(pg_temp.figures() || ' ' || split_part(pg_temp.mark(), ':', 1), 'on_time:270:270 voided',
   'on time: the mark is voided');
 
@@ -177,11 +177,11 @@ select is(pg_temp.figures() || ' ' || split_part(pg_temp.mark(), ':', 1), 'on_ti
 select pg_temp.fresh(1000);
 select is(pg_temp.tap(), 'ok', 'control');
 select pg_temp.aged(interval '15 minutes');
-select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'ok', 'at 15 min: taken');
+select is(pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'ok', 'at 15 min: taken');
 select pg_temp.fresh(1000);
 select is(pg_temp.tap(), 'ok', 'control');
 select pg_temp.aged(interval '15 minutes 1 second');
-select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'PT409:invalid_state', 'after 15 min: A is final');
+select is(pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'PT409:invalid_state', 'after 15 min: A is final');
 select is(pg_temp.figures() || ' ' || pg_temp.trip_events(), 'full:1000:1000 1', 'and nothing changed or was stored');
 
 -- 4. A flagged geofence is a tap's equal: it does not replace a tap.
@@ -198,28 +198,45 @@ select is(pg_temp.mark() || ' ' || pg_temp.notes('U-ACC'), 'none 0',
   'the seat its passenger completed stays unmeasured: no mark, no notice (as 57-late-marks has it)');
 select is((pg_temp.t1()).arrival_source::text || ':' || ((pg_temp.t1()).arrived_at = now())::text,
   'passenger_tap:true', 'how and when the trip arrived is unchanged');
-select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'ok', 'then the geofence');
+select is(pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'ok', 'then the geofence');
 select is(pg_temp.figures() || ' ' || pg_temp.mark(), 'half:540:null none', 'replaces the tap''s A');
 select pg_temp.fresh(600);
 select is(pg_temp.passenger(), 'ok', 'control');
-select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'ok', 'a geofence straight after the passenger''s tap');
+select is(pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'ok', 'a geofence straight after the passenger''s tap');
 select is(pg_temp.figures(), 'half:540:null', 'measures the trip');
 
--- 6. After the auto-close too.
-select pg_temp.fresh(600);
-select is(private.job_auto_close((pg_temp.t1()).planned_arrival_at + interval '3 hours'), 1, 'control: auto-closed');
-select pg_temp.aged(interval '1 minute');
-select is(pg_temp.tap(), 'ok', 'the driver''s tap within 15 min is taken');
+-- 6. After the auto-close too, from a device time the server believes.
+create function pg_temp.closed() returns void
+language plpgsql as $$ begin
+  perform pg_temp.fresh(600);
+  if private.job_auto_close((pg_temp.t1()).planned_arrival_at + interval '3 hours') <> 1 then
+    raise exception 'control: not auto-closed';
+  end if;
+  perform pg_temp.aged(interval '1 minute');
+end $$;
+select pg_temp.closed();
+select is(pg_temp.tapat(interval '0', '{}', true), 'ok', 'the driver''s tap within 15 min is taken');
 select is((pg_temp.t1()).late_status::text, 'half', 'and measures the trip');
 select is((pg_temp.b1()).late_by_s is not null and pg_temp.mark() like 'pending:%' and pg_temp.notes('U-ACC') = 1, true,
   'the seat the auto-close completed carries the figure, with the mark and one notice');
+-- A tap queued offline: its time is too old to be believed, so only the receipt is left. It measures nothing.
+select pg_temp.closed();
+select is(pg_temp.tapat(interval '10 minutes', '{}', true), 'ok', 'a stale queued tap after the auto-close is taken');
+select is(pg_temp.figures() || ' ' || pg_temp.mark() || ' ' || pg_temp.notes('U-ACC'), 'not_measured:null:null none 0',
+  'but measures nothing: no late mark, no notice');
+select is((pg_temp.trip_ev()).late_by_s, null::integer, 'and its event carries no lateness');
+select is(pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'ok', 'a geofence with a believed time still replaces it');
+select is(pg_temp.figures() || ' ' || pg_temp.mark(), 'half:540:540 pending:9', 'and measures from the geofence alone');
+select pg_temp.closed();
+select is(pg_temp.tap(), 'ok', 'a tap with no device time after the auto-close');
+select is(pg_temp.figures() || ' ' || pg_temp.mark(), 'not_measured:null:null none', 'measures nothing either');
 
 -- 7. A contested mark is staff's: its figures no longer move.
 select pg_temp.fresh(600);
 select is(pg_temp.tap(), 'ok', 'control');
 select is(pg_temp.run_as('U-DRV', $$select public.open_contest('a3300000-0000-4000-8000-000000000001', 'late_arrival',
     'road_closure', null, 'c6000000-0000-4000-8000-0000000000c1')$$), 'ok', 'control: the driver contests');
-select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'PT409:invalid_state', 'no replacement under a contest');
+select is(pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'PT409:invalid_state', 'no replacement under a contest');
 select is(pg_temp.figures() || ' ' || pg_temp.mark(), 'half:600:600 disputed:10', 'the contested figures stay');
 
 -- 8. Seats dropped off by list, then the geofence: the seats already measured follow.
@@ -227,7 +244,7 @@ select pg_temp.fresh(600);
 select is(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001',
     array['a3300000-0000-4000-8000-000000000001']::uuid[], 'driver_tap', 'c6000000-0000-4000-8000-0000000000e5',
     null)$$), 'ok', 'control: the list arrives the trip');
-select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'ok', 'then the geofence');
+select is(pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'ok', 'then the geofence');
 select is(pg_temp.figures() || ' ' || pg_temp.mark(), 'half:540:540 pending:9', 'the listed seat and the mark follow');
 
 -- 9. A from_campus trip has no A to replace.
@@ -238,6 +255,29 @@ update public.trips set direction = 'from_campus', latest_arrival_at = null
 set local session_replication_role = origin;
 select is(pg_temp.passenger(), 'ok', 'control');
 select is(pg_temp.tap(), 'PT409:invalid_state', 'a from_campus trip stays closed');
+
+-- 9b. Back to a to_campus trip for what follows.
+set local session_replication_role = replica;
+update public.trips set direction = 'to_campus', latest_arrival_at = now()
+  where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+
+-- 10. A replacing geofence carries what the phone's detector sends (arrival-detector.ts): less is not taken, so a
+-- hand-made call cannot void a mark with a dwell alone.
+select pg_temp.fresh(330);
+select is(pg_temp.tap(), 'ok', 'control: 330 s late');
+select is(pg_temp.geo('{"dwell_s": 600}', null), 'PT409:invalid_state', 'a dwell alone does not replace');
+select is(pg_temp.geo('{"dist_bucket": "le150", "dwell_s": 60}'), 'PT409:invalid_state', 'nor without the flags seen');
+select is(pg_temp.geo('{"dist_bucket": "le500", "acc_bucket": "le20", "dwell_s": 60, "mocked_seen": false, "teleport_seen": false, "live_share": true}'), 'PT409:invalid_state', 'nor from outside the zone');
+select is(split_part(pg_temp.mark(), ':', 1), 'pending', 'the mark stays');
+
+-- 11. An arrived trip with no late status at all is not reopened by a tap.
+select pg_temp.fresh(600);
+select is(pg_temp.tap(), 'ok', 'control');
+set local session_replication_role = replica;
+update public.trips set late_status = null, late_by_s = null where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+select is(pg_temp.tapat(interval '0'), 'PT409:invalid_state', 'a null late status replaces nothing');
 
 select * from finish();
 rollback;

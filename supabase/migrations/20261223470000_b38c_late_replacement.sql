@@ -32,8 +32,11 @@ begin
   if not found or v.direction <> 'to_campus' or v.latest_arrival_at is null then
     return null;
   end if;
+  -- After the auto-close, an event with no believed device time (queued offline, client_ts null) has only its receipt,
+  -- which says when the phone reconnected and not when the car arrived: it measures nothing, so no mark comes of it.
   select min(e.received_at) into v_first from public.arrival_events as e
-  where e.trip_id = v.id and e.booking_id is null and e.kind = 'arrived' and e.source in ('driver_tap', 'geofence');
+  where e.trip_id = v.id and e.booking_id is null and e.kind = 'arrived' and e.source in ('driver_tap', 'geofence')
+    and (v.arrival_source is distinct from 'cron' or e.client_ts is not null);
   if v_first is null and v.arrival_source = 'driver_tap' then
     -- Seats dropped off by lists, no trip-level « Arrived »: the call that arrived the trip (the latest per-seat event; ids
     -- follow the trip's row lock, received_at is only the start of the transaction) measures it like a tap, from its seat
@@ -63,6 +66,7 @@ begin
         and not coalesce((e.evidence ->> 'teleport_seen')::boolean, false) as clean) as c
       where e.trip_id = v.id and e.kind = 'arrived' and (e.booking_id is null or e.client_event_id = v_cid)
         and e.source in ('driver_tap', 'geofence') and e.received_at <= v_first + v_window
+        and (v.arrival_source is distinct from 'cron' or e.client_ts is not null)
       order by c.clean desc, a, e.id limit 1) as x;
     v_late := pg_catalog.floor(extract(epoch from v_a - v.latest_arrival_at))::integer;
     -- 02 §6.8.1: a mark needs more than 5 minutes, so the grace is never below 300 s, whatever the setting says.
@@ -209,7 +213,10 @@ begin
   -- 03 §3.10, T-LATE-5: within late.reevaluate_window of the arrival, a trip-level call of a higher priority than the
   -- evidence A came from is still taken: a clean geofence over anything but a clean geofence, the driver's evidence over
   -- none (a passenger's tap or the auto-close). A contested or decided mark is staff's: its figures no longer move.
-  v_replaces := v.status = 'arrived' and p_booking_ids is null and v.direction = 'to_campus'
+  -- A geofence replaces only with what the phone's detector sends (arrival-detector.ts: inside the zone, its accuracy
+  -- and both flags seen), so a dwell alone voids nothing. The client can still make these up: an accepted limit.
+  -- coalesce: a null late_status reads as « replaces nothing ».
+  v_replaces := coalesce(v.status = 'arrived' and p_booking_ids is null and v.direction = 'to_campus'
     and v.latest_arrival_at is not null
     and v_now <= v.arrived_at + pg_catalog.make_interval(
       mins => (private.setting('late.reevaluate_window') #>> '{}')::integer)
@@ -225,7 +232,10 @@ begin
             secs => (private.setting('arrival.too_early_floor_s') #>> '{}')::integer))
         and not exists (select 1 from public.arrival_events as e
           where e.trip_id = v.id and e.booking_id is null and e.kind = 'arrived' and e.source = 'geofence'
-            and not (e.flags && array['too_early', 'far', 'mocked', 'teleport']::public.arrival_flag[])));
+            and not (e.flags && array['too_early', 'far', 'mocked', 'teleport']::public.arrival_flag[])))
+    and (p_source <> 'geofence' or v_evidence ->> 'dist_bucket' = 'le150'
+      and v_evidence ->> 'acc_bucket' in ('le20', 'le50') and v_evidence ?& array['mocked_seen', 'teleport_seen']),
+    false);
   if v.status <> 'in_progress' and not v_replaces then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('field', 'trip', 'state', v.status, 'allowed', array['in_progress'])::text,
@@ -330,6 +340,7 @@ begin
       case when v_early_ts < v.departure_at + pg_catalog.make_interval(secs => v_floor_s)
         then array['too_early']::public.arrival_flag[] || v_flags else v_flags end, v_evidence,
       case when v.direction = 'to_campus' and v.latest_arrival_at is not null
+          and (v.arrival_source is distinct from 'cron' or v_client_ts is not null)
         then greatest(pg_catalog.floor(extract(epoch from v_effective - v.latest_arrival_at))::integer, 0) end);
   end if;
 
@@ -350,4 +361,8 @@ $$;
 revoke all on function public.report_arrival(uuid, uuid[], text, uuid, timestamptz, jsonb, boolean)
   from public, anon, service_role;
 grant execute on function public.report_arrival(uuid, uuid[], text, uuid, timestamptz, jsonb, boolean) to authenticated;
+comment on function public.report_arrival(uuid, uuid[], text, uuid, timestamptz, jsonb, boolean) is
+  '03 §4.7 + §3.10: the driver''s « Arrived » (tap or geofence) and « Dropped off »; within 15 minutes a better source replaces the arrival instant.';
 revoke all on function private.evaluate_late(uuid, timestamptz) from public, anon, authenticated, service_role;
+comment on function private.evaluate_late(uuid, timestamptz) is
+  '03 §3.10: the late status from the best arrival evidence; after the auto-close only a believed device time measures.';
