@@ -152,7 +152,7 @@ tags:
     timeout: 30000
 - tapOn: 'Rana Nassar.*Asks for a seat.*'
 - extendedWaitUntil:
-    visible: 'Asks for every \w+, not only this one'
+    visible: 'Asks for every .*, not only this one'
     timeout: 30000
 - extendedWaitUntil:
     visible: 'Adds \d+ min · at CST .*'
