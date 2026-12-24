@@ -191,3 +191,15 @@ describe('SettingsPage (C10)', () => {
     expect(calls.map((c) => c.name)).not.toContain('admin_list_settings');
   });
 });
+
+describe('the help sentences', () => {
+  it('shows what a setting does in English under it', async () => {
+    const { client } = fakeClient(asStaff(['admin'], () => ok(registry)));
+    renderPage(client, [{ path: '/', element: <RulesPage /> }], '/');
+    expect(
+      await screen.findByText(
+        /A passenger who cancels closer to departure than this cancels late\./,
+      ),
+    ).toBeTruthy();
+  });
+});
