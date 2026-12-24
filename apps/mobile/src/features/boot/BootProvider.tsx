@@ -112,7 +112,7 @@ export function BootProvider({ children, client, cache }: BootProviderProps) {
   const dropped = useRef(false);
 
   const run = useCallback(
-    async (quiet = false): Promise<BootState | null> => {
+    async (quiet?: boolean) => {
       latest.current += 1;
       const id = latest.current;
       source.current ??= getSupabase();
