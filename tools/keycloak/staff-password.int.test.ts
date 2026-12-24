@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { read, repoRoot } from '../checks/lib/repo.ts';
 import { LOCAL_CLIENT_SECRET, PERSONA_PASSWORD, REALM_PATH } from './realm.ts';
 
-const NAME = `cousj-staff-password-test-${process.pid}`;
+const NAME = `cousj-staff-password-test-${String(process.pid)}`;
 const STAFF = ['joseph.chahine', 'lina.fares'];
 const MEMBER = 'maya.khoury';
 const PRIVATE = 'fictitious-staff-value-0123456789';
@@ -175,7 +175,7 @@ async function admin(method: string, path: string, body?: unknown): Promise<unkn
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  if (!response.ok) throw new Error(`${method} ${path}: ${response.status}`);
+  if (!response.ok) throw new Error(`${method} ${path}: ${String(response.status)}`);
   const text = await response.text();
   return text === '' ? undefined : (JSON.parse(text) as unknown);
 }

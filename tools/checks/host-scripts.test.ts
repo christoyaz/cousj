@@ -599,8 +599,11 @@ describe('preflight.sh: the staff personas have a private password', () => {
   // undefined: the host's file has no such line at all, which is its state before the value is typed.
   const run = (value: string | undefined, args: string[] = []) => {
     const env = stagingEnv(value === undefined ? {} : { [NAME]: value });
-    if (value === undefined) delete env[NAME];
-    return host(env).run('preflight.sh', args);
+    const file =
+      value === undefined
+        ? Object.fromEntries(Object.entries(env).filter(([name]) => name !== NAME))
+        : env;
+    return host(file).run('preflight.sh', args);
   };
 
   it('takes a private value', () => {
