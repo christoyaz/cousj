@@ -51,6 +51,7 @@ describe('toRequestsState', () => {
             campus: 'CST Mar Roukoz',
             direction: 'to_campus',
           },
+          tripVersion: `${TRIP.routeVersion}:${TRIP.editSeq}:${TRIP.departureAt}`,
           promiseAt: TRIP.latestArrivalAt,
         },
       ],

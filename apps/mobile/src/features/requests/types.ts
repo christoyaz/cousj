@@ -29,6 +29,8 @@ export type ToAnswerItem =
       trip: TripRef;
       /** The driver's promise; a to-campus trip's only. */
       promiseAt?: string;
+      /** What the trip looked like at the last read; a change means the quoted effect is out of date. */
+      tripVersion?: string;
       /**
        * The detour the stop adds, in whole minutes, and the new arrival at the campus with the stop. Both come
        * from the insert quote (B15): the list's rows carry neither, so use-row-effects.ts asks it per request,

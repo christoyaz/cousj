@@ -1,8 +1,11 @@
 // What each request on my trip adds, for M13's cards (05 M13): the list carries no detour, so each to-campus
-// request is asked its insert quote (the one M29 asks), one after the other, each under 10 s. A quote that fails
-// leaves its card without the effect line; M29 asks again and says what failed.
+// request is asked its insert quote (the one M29 asks), one after the other, each under 10 s. A quote is kept
+// for the trip as it was read: a changed trip is asked again and its old effect dropped. A failed quote leaves
+// its card without the effect line and is asked again on the next read; M29 asks again and says what failed.
+// The quote limit (30 a minute, 03 §1.4) is shared with M29, publish and the pin picker, so one read asks at
+// most QUOTES_PER_READ and stops at `rate_limited`; the next read asks the rest.
 import type { InsertQuote } from '@cousj/api-client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { INSERT_QUOTE_LIMIT_MS, type InsertQuoter } from './insert-quote';
 import type { ToAnswerItem } from './types';
 
@@ -20,29 +23,42 @@ function withEffect(item: ToAnswerItem, quote: InsertQuote | undefined): ToAnswe
   };
 }
 
+export const QUOTES_PER_READ = 5;
+
+type RequestItem = Extract<ToAnswerItem, { kind: 'request' }>;
+
+const quoteKey = (item: RequestItem) => `${item.id}:${item.tripVersion ?? ''}`;
+
+/** `items` must keep its identity between reads: a new array is a new read. */
 export function useRowEffects(
   items: readonly ToAnswerItem[],
   quoter: InsertQuoter,
 ): ToAnswerItem[] {
   const [quotes, setQuotes] = useState<ReadonlyMap<string, InsertQuote>>(new Map());
-  // The requests to quote, as one string: a read that brings the same rows asks nothing again.
-  const wanted = items
-    .filter((item) => item.kind === 'request' && item.trip.direction === 'to_campus')
-    .map((item) => item.id)
-    .join(',');
+  const held = useRef(quotes);
   useEffect(() => {
-    if (wanted === '') return undefined;
+    held.current = quotes;
+  }, [quotes]);
+  useEffect(() => {
+    const wanted = items
+      .filter((item): item is RequestItem => item.kind === 'request')
+      .filter((item) => item.trip.direction === 'to_campus' && !held.current.has(quoteKey(item)))
+      .slice(0, QUOTES_PER_READ);
+    if (wanted.length === 0) return undefined;
     let live = true;
     let controller = new AbortController();
     void (async () => {
-      for (const id of wanted.split(',')) {
+      for (const item of wanted) {
         if (!live) return;
         controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), INSERT_QUOTE_LIMIT_MS);
         try {
-          const result = await quoter(id, controller.signal);
-          if (live && result.error === null) {
-            setQuotes((held) => new Map(held).set(id, result.data));
+          const result = await quoter(item.id, controller.signal);
+          if (!live) return;
+          if (result.error === null) {
+            setQuotes((all) => new Map(all).set(quoteKey(item), result.data));
+          } else if (result.error.code === 'rate_limited') {
+            return;
           }
         } catch {
           // The card stays without its effect line.
@@ -55,6 +71,8 @@ export function useRowEffects(
       live = false;
       controller.abort();
     };
-  }, [wanted, quoter]);
-  return items.map((item) => withEffect(item, quotes.get(item.id)));
+  }, [items, quoter]);
+  return items.map((item) =>
+    item.kind === 'request' ? withEffect(item, quotes.get(quoteKey(item))) : item,
+  );
 }

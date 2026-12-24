@@ -68,6 +68,7 @@ export function toRequestsState(
         id: row.id,
         otherMember: member(row.otherMember),
         trip: tripRef(row),
+        tripVersion: `${row.trip.routeVersion}:${row.trip.editSeq}:${row.trip.departureAt}`,
         ...(row.trip.latestArrivalAt === null ? {} : { promiseAt: row.trip.latestArrivalAt }),
       });
     }

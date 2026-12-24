@@ -16,13 +16,15 @@ import { RequestsScreen } from './RequestsScreen';
 const noRow = () => undefined;
 const quoter = (id: string, signal: AbortSignal) => quoteInsert(getSupabase(), id, signal);
 
+const NONE: readonly never[] = [];
+
 export function RequestsTab() {
   const { t } = useTranslation();
   const router = useRouter();
   const { state, refetch } = useRideRequests();
   const { submitting, withdraw } = useWithdrawRequest();
   const [withdrawing, setWithdrawing] = useState<string | undefined>(undefined);
-  const toAnswer = useRowEffects(state.status === 'ready' ? state.toAnswer : [], quoter);
+  const toAnswer = useRowEffects(state.status === 'ready' ? state.toAnswer : NONE, quoter);
   return (
     <>
       <Stack.Screen options={{ title: t('requests.title') }} />
