@@ -90,7 +90,7 @@ begin
         case when pg_catalog.count(*) = pg_catalog.count(r.money_saved_minor) then pg_catalog.sum(r.money_saved_minor) end)
     into v_community
   from public.impact_records as r
-  where r.occurred_on >= v_since and r.created_at <= private.impact_cutoff(v_since)
+  where r.occurred_on >= v_since and r.created_at <= (select private.impact_cutoff(v_since))
   having pg_catalog.count(*) > 0;
 
   return pg_catalog.jsonb_build_object('mine', v_mine, 'community', v_community, 'counterfactual',
