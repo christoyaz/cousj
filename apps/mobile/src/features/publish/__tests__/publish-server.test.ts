@@ -208,3 +208,25 @@ describe('tripInput and seriesInput', () => {
     expect(seriesInput(form({ repeat: true, place: null }), QUOTE_ID, REQUEST_ID)).toBeNull();
   });
 });
+
+describe('tripInput and seriesInput with a car (B57)', () => {
+  const NOW = new Date('2026-12-14T06:41:00Z');
+  const form: PublishForm = {
+    ...initialPublishForm(NOW, CAMPUS),
+    place: { lat: 33.9817, lng: 35.6267, label: 'Kaslik' },
+    leaveAt: '12:00',
+    arriveBy: '12:45',
+    vehicleId: 'car-1',
+  };
+
+  it('carries the chosen car, one-off and weekly, and nothing for none', () => {
+    expect(tripInput(form, QUOTE_ID, 'key')).toHaveProperty('vehicleId', 'car-1');
+    expect(seriesInput({ ...form, repeat: true }, QUOTE_ID, 'key')).toHaveProperty(
+      'vehicleId',
+      'car-1',
+    );
+    expect(tripInput({ ...form, vehicleId: null }, QUOTE_ID, 'key')).not.toHaveProperty(
+      'vehicleId',
+    );
+  });
+});

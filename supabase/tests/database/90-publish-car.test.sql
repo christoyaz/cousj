@@ -181,7 +181,7 @@ select pg_temp.car('c5700000-0000-4000-8000-000000000003', 'U-ACC', 'X573');
 
 create function pg_temp.one(p_car int, p_keep boolean default false) returns jsonb
 language sql as $$
-  select pg_temp.call('U-DRV', pg_temp.pub(jsonb_build_object('p_departure_at', 'pg_temp.at(1, ''12:00'')',
+  select pg_temp.call('U-DRV', pg_temp.pub(jsonb_build_object('p_departure_at', 'pg_temp.at(1, ''12:00'')', 'p_latest_arrival_at', 'pg_temp.at(1, ''12:45'')',
     'p_route_quote_id', 'pg_temp.quote(''U-DRV'', ''CST'')',
     'p_vehicle_id', quote_literal('c5700000-0000-4000-8000-00000000000' || p_car))), p_keep)
 $$;

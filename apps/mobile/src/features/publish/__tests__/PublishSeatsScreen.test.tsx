@@ -8,11 +8,23 @@ import { initialPublishForm, publishFormReducer } from '../form';
 import { PublishSeatsScreen } from '../screens/PublishSeatsScreen';
 
 const NOW = new Date('2026-10-12T06:41:00Z');
-const handlers = { onBack: jest.fn(), onNext: jest.fn() };
+const handlers = { onBack: jest.fn(), onNext: jest.fn(), onCar: jest.fn() };
+const CAR = {
+  id: 'car-1',
+  vehicleModelId: 7,
+  make: 'Zephyrine',
+  model: 'Moulin',
+  variant: null,
+  category: 'compact' as const,
+  modelYear: 2020,
+  colour: 'grey' as const,
+  plate: 'X424242',
+  isDefault: true,
+};
 
-function Screen() {
+function Screen({ car }: { car?: typeof CAR | null }) {
   const [form, dispatch] = useReducer(publishFormReducer, initialPublishForm(NOW, 'id-CXA'));
-  return <PublishSeatsScreen form={form} dispatch={dispatch} {...handlers} />;
+  return <PublishSeatsScreen form={form} dispatch={dispatch} car={car} {...handlers} />;
 }
 const seats = () => screen.getByRole('adjustable', { name: 'Seats' });
 
@@ -43,6 +55,21 @@ describe('PublishSeatsScreen (M19)', () => {
   it('holds no car, cost share or instant booking row before their steps', async () => {
     await renderWithI18n(<Screen />);
     expect(screen.queryByText(/per seat|Instant booking|car/i)).toBeNull();
+  });
+
+  it('shows the default car, without its plate, and opens My cars from it (S0-102)', async () => {
+    await renderWithI18n(<Screen car={CAR} />);
+    await fireEvent.press(
+      screen.getByRole('button', { name: /Zephyrine Moulin.*Grey · your default car/u }),
+    );
+    expect(handlers.onCar).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/X424242/u)).toBeNull();
+  });
+
+  it('offers "Add a car" to a driver with none', async () => {
+    await renderWithI18n(<Screen car={null} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Add a car' }));
+    expect(handlers.onCar).toHaveBeenCalledTimes(1);
   });
 
   it('goes on with Next', async () => {

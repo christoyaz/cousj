@@ -62,6 +62,7 @@ export function tripInput(
     latestArrivalAt: toCampus && arriveBy !== null ? beirutInstant(day, arriveBy) : null,
     seats: form.seats,
     routeQuoteId: quoteId,
+    ...(form.vehicleId ? { vehicleId: form.vehicleId } : {}),
     clientRequestId,
   };
 }
@@ -87,6 +88,7 @@ export function seriesInput(
     pin: { lat: place.lat, lng: place.lng, label: place.label },
     seats: form.seats,
     routeQuoteId: quoteId,
+    ...(form.vehicleId ? { vehicleId: form.vehicleId } : {}),
     clientRequestId,
     repeat: {
       weekdays: [isoWeekday(day)],

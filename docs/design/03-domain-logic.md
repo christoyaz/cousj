@@ -1263,7 +1263,7 @@ return private.idem_finish(v_uid, p_client_request_id,
 These moderation and role RPCs are specified in full by section 06 §10; the names above are 06's.
 
 #### Cars (extra X1; client RPCs, as built Thu 24 Dec 2026, B57 part 2)
-All five check the caller first, then `features.vehicles`: while it is off each answers `invalid_input` (`field: vehicles`, `rule: not_available`). `publish_trip` and `update_trip` do not take `p_vehicle_id` yet (a later part of B57).
+All five check the caller first, then `features.vehicles`: while it is off each answers `invalid_input` (`field: vehicles`, `rule: not_available`). `publish_trip` takes `p_vehicle_id`, the caller's own active car (else `invalid_input`, `field: vehicle_id`, `rule: not_found`; off: `not_available`), and a series' trips take the series' car; `update_trip` does not take it yet (a later part of B57).
 
 | Operation | Inputs → returns | Auth | Rules | Errors |
 |---|---|---|---|---|
