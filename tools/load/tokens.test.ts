@@ -12,6 +12,7 @@ import {
   hopAllowed,
   redirectFor,
   parseTokenArgs,
+  mint,
   personaNames,
   tokenFileText,
   viaLoopback,
@@ -191,5 +192,108 @@ describe('the minter has no other way out than hop (second review)', () => {
     expect(source).toMatch(
       /return fetch\(target\.url, \{ \.\.\.init, headers, redirect: 'manual' \}\)/,
     );
+  });
+});
+
+describe('personaNames keeps refused and not-yet-active personas out (review M3, L5)', () => {
+  it('never lists a refused persona, a look-alike or a persona whose demo state is not active', () => {
+    const personas = (
+      JSON.parse(readFileSync(`${repoRoot}packages/test-fixtures/personas.json`, 'utf8')) as {
+        personas: { username: string; code?: string; refused?: unknown }[];
+      }
+    ).personas;
+    const demo = JSON.parse(readFileSync(`${repoRoot}supabase/seed/demo.json`, 'utf8')) as {
+      states: Record<string, string>;
+    };
+    const names = personaNames(1000);
+    const refused = personas.filter((p) => p.refused !== undefined);
+    expect(refused.length).toBeGreaterThan(0);
+    for (const p of refused) expect(names).not.toContain(p.username);
+    const inactive = personas.filter(
+      (p) => p.code !== undefined && (demo.states[p.code] ?? 'active') !== 'active',
+    );
+    expect(inactive.length).toBeGreaterThan(0);
+    for (const p of inactive) expect(names).not.toContain(p.username);
+  });
+});
+
+describe('mint (review M2, M3): the sign-in loop with its guards', () => {
+  const staging = {
+    api: STAGING_API,
+    out: '/tmp/cousj-mint-test/tokens.json',
+    count: 3,
+    pauseMs: 3000,
+  };
+  const local = { api: LOCAL_API, out: '/tmp/cousj-mint-test/tokens.json', count: 3, pauseMs: 0 };
+  const calls: string[] = [];
+  const written: { path: string; text: string }[] = [];
+  const deps = (now: () => Date) => ({
+    key: 'k',
+    names: (n: number): string[] => ['a.one', 'b.two', 'c.three'].slice(0, n),
+    signIn: (_api: string, _key: string, user: string): Promise<string> => {
+      calls.push(`signin ${user}`);
+      return Promise.resolve(`tok-${user}`);
+    },
+    sleep: (ms: number): Promise<void> => {
+      calls.push(`sleep ${String(ms)}`);
+      return Promise.resolve();
+    },
+    now,
+    write: (path: string, text: string): void => {
+      written.push({ path, text });
+    },
+  });
+  const at = (time: string) => () => new Date(`2026-12-24T${time}:00Z`);
+  const reset = (): void => {
+    calls.length = 0;
+    written.length = 0;
+  };
+
+  it('refuses a staging sign-in in the backup window or near the nightly before the first sign-in', async () => {
+    for (const time of ['00:30', '03:46', '04:45']) {
+      reset();
+      await expect(mint(staging, deps(at(time)))).rejects.toThrow(/no sign-in on staging now/);
+      expect(calls).toEqual([]);
+      expect(written).toEqual([]);
+    }
+  });
+
+  it('checks the window again before each sign-in, so a slow run cannot slide into it', async () => {
+    reset();
+    const times = ['23:59', '23:59', '00:01'];
+    let i = 0;
+    const clock = (): Date => new Date(`2026-12-24T${times[Math.min(i++, 2)] ?? '00:01'}:00Z`);
+    await expect(mint(staging, deps(clock))).rejects.toThrow(/no sign-in on staging now/);
+    expect(calls.filter((c) => c.startsWith('signin'))).toHaveLength(2);
+    expect(written).toEqual([]);
+  });
+
+  it('pauses 3 s between staging sign-ins, none on the local stack, and writes one private file at the end', async () => {
+    reset();
+    await mint(staging, deps(at('12:00')));
+    expect(calls).toEqual([
+      'signin a.one',
+      'sleep 3000',
+      'signin b.two',
+      'sleep 3000',
+      'signin c.three',
+    ]);
+    expect(written).toHaveLength(1);
+    expect(JSON.parse(written[0]?.text ?? '[]')).toEqual([
+      { user: 'a.one', token: 'tok-a.one' },
+      { user: 'b.two', token: 'tok-b.two' },
+      { user: 'c.three', token: 'tok-c.three' },
+    ]);
+    reset();
+    await mint(local, deps(at('00:30')));
+    expect(calls.every((c) => !c.startsWith('sleep'))).toBe(true);
+  });
+
+  it('refuses a token file inside the repository before signing anyone in', async () => {
+    reset();
+    await expect(
+      mint({ ...local, out: `${repoRoot}tokens.json` }, deps(at('12:00'))),
+    ).rejects.toThrow(/outside the repository/);
+    expect(calls).toEqual([]);
   });
 });
