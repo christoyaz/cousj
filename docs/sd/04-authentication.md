@@ -37,14 +37,14 @@ Both are database functions that only the Auth service may execute, and both ref
 
 **Before User Created** decides whether an account may exist.
 
-| Rule  | Check                                        | State                                                                           |
-| ----- | -------------------------------------------- | ------------------------------------------------------------------------------- |
-| B1    | Provider allowed in this environment         | Built                                                                           |
-| B2    | No more than one identity                    | Built                                                                           |
-| B3–B5 | Tenant allowed; object id valid; not a guest | Built                                                                           |
-| B6–B7 | Allowed e-mail domain; verified domain       | Built                                                                           |
-| B8    | Identity not under an active ban             | **Not built**: the ban hash is stored, the hook does not read it yet (step B40) |
-| B9    | No other account already holds this identity | Built                                                                           |
+| Rule  | Check                                        | State                                                                    |
+| ----- | -------------------------------------------- | ------------------------------------------------------------------------ |
+| B1    | Provider allowed in this environment         | Built                                                                    |
+| B2    | No more than one identity                    | Built                                                                    |
+| B3–B5 | Tenant allowed; object id valid; not a guest | Built                                                                    |
+| B6–B7 | Allowed e-mail domain; verified domain       | Built                                                                    |
+| B8    | Identity not under an active ban             | Refused when the account is created, and again before first provisioning |
+| B9    | No other account already holds this identity | Built                                                                    |
 
 At this stage the provider's claims arrive in the event's user metadata, before any member could have edited them; every later token re-reads them from the stored identity.
 
@@ -59,7 +59,7 @@ Tests: `supabase/tests/hooks/`, `tools/keycloak/hooks.int.test.ts`. The allow-li
 3. The callback is read for `code` or `error` only (`packages/schemas/src/auth-callback.ts`); a wrong verifier is refused.
 4. A refused account gets one generic message with no reason.
 
-Redirect addresses are exact values with a different scheme per build. Claimed HTTPS links on a USJ domain are a production step that is not built. The console uses the same PKCE flow (`apps/console/src/auth/AuthProvider.tsx`), with a `/login` page and an `/auth/callback` page that takes the code out of the address bar, exchanges it once and clears the verifiers whatever happens (tests beside the pages in `apps/console/src/pages/`). `/no-access` is built; the second-factor **page is not built** (step B19).
+Redirect addresses are exact values with a different scheme per build. Claimed HTTPS links on a USJ domain are a production step that is not built. The console uses the same PKCE flow (`apps/console/src/auth/AuthProvider.tsx`), with a `/login` page and an `/auth/callback` page that takes the code out of the address bar, exchanges it once and clears the verifiers whatever happens (tests beside the pages in `apps/console/src/pages/`). `/no-access` and the second-factor page `/mfa` are built (component tests only, step B19).
 
 ## Tokens on the device
 
@@ -84,13 +84,13 @@ These are proven by unit tests. No inspection of a real device is recorded.
 | Sign out everywhere    | **Not built**                                                                                                                                                           |
 | End on suspension, ban | **Not built**: the account is refused by the functions, but its sessions are not ended                                                                                  |
 
-**Shared phones.** Signing out does not end the identity provider's own session in the phone's browser. A function that also opens the test server's logout page exists and is tested, but no screen calls it yet (step B08b). Sign out should not be relied on to protect a shared phone.
+**Shared phones.** On the test server, Sign out also opens Keycloak's logout page after the phone has signed out, and the person confirms it there (B47; tested, not yet seen on a device). With no network, or if the page is left without confirming, and with Microsoft Entra, the provider's session stays in the phone's browser. Sign out should not be relied on to protect a shared phone.
 
 ## Step-up
 
 Sensitive staff actions (granting or removing roles, bans and lifting them, wallet and `auth.*` settings) need a sign-in of the current session that is at most 10 minutes old (`private.assert_recent_sso`). The check measures the time of the last identity-provider sign-in. Forcing the provider to ask for the password again is **not built** (step B19), and the account deletion request requires the same recent sign-in (no screen calls it yet); withdrawal waits for the wallet.
 
-Staff also need a second factor: the server requires an `aal2` session unless the database owner turns the setting off. No page to enrol or check it is built, so while the setting is on, staff cannot finish signing in through the console.
+Staff also need a second factor: the server requires an `aal2` session unless the database owner turns the setting off. The console's `/mfa` page enrols a TOTP authenticator or checks it (`apps/console/src/pages/mfa/`, component tests). TOTP is off in the local configuration (`supabase/config.toml`), and no sign-in from a browser against a running stack is recorded.
 
 ## Leavers
 
@@ -107,4 +107,4 @@ When USJ disables an account, the identity provider refuses the next sign-in; th
 | E-mail changed                       | Account keyed on tenant and object id                              |
 | New app registration in production   | Would lock members out: keep the client id, rotate only the secret |
 
-TODO(docs): console MFA enrolment and timeouts, B19; a real Entra sign-in once STI registers the app.
+TODO(docs): console timeouts, B19; MFA tried against a running stack; a real Entra sign-in once STI registers the app.
