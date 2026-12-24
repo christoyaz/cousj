@@ -7,6 +7,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
 import { createI18n } from '../lib/i18n';
 import { renderWithI18n } from '../test/render';
 import { AppThemeProvider } from '../theme/AppThemeProvider';
@@ -36,7 +37,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
 // Test content, not app copy
 const WITH_STATUS_BAR = {
   frame: { x: 0, y: 0, width: 360, height: 800 },
-  insets: { top: 24, bottom: 0, left: 0, right: 0 },
+  insets: { ...safeArea.initialWindowMetrics.insets, top: 24 },
 };
 const CONTENT = 'A long form';
 const TITLE = 'Sure?';
