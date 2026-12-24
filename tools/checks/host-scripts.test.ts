@@ -1597,6 +1597,43 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(stdin.indexOf('select private.publish_demo_privacy_v2();')).toBeGreaterThan(first);
   });
 
+  // The app opens the provider this setting names (01 §6.2); it is seeded keycloak, which production refuses.
+  it('writes the sign-in provider the app opens, on production only', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const update =
+      "update public.app_settings set value = to_jsonb(:'provider'::text)\n  where key = 'auth.provider' and value is distinct from to_jsonb(:'provider'::text);";
+    // Only what production changes: the deploy host keeps its own data folder and tenant limit.
+    const production = Object.fromEntries(
+      Object.entries(productionEnv()).filter(([name, value]) => stagingEnv()[name] !== value),
+    );
+    for (const [overrides, written] of [
+      [production, true],
+      [{}, false],
+    ] as const) {
+      const h = deployHost(overrides);
+      const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+      expect(run.status, run.out).toBe(0);
+      const stdin = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+      expect(stdin.includes(update)).toBe(written);
+      expect(stdin.includes("'auth.provider'")).toBe(written);
+      expect(readFileSync(h.log, 'utf8').includes('-v provider=azure')).toBe(written);
+      if (written) {
+        // After the last migration (the table is there on a first install), before the stack is up.
+        expect(stdin.indexOf(update)).toBeGreaterThan(
+          stdin.lastIndexOf('insert into supabase_migrations.schema_migrations'),
+        );
+        const calls = readFileSync(h.log, 'utf8');
+        expect(calls.indexOf('-v provider=azure')).toBeLessThan(
+          calls.indexOf('up -d --wait --remove-orphans'),
+        );
+        // A statement that fails stops the deploy.
+        writeFileSync(join(h.root, 'docker-fails'), '-v provider=azure\n');
+        expect(h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir }).status).toBe(1);
+      }
+    }
+  });
+
   it('asks about the ban list before the first migration (B40)', () => {
     const repo = origin();
     const a = repo.commit('A');
