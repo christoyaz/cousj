@@ -123,6 +123,10 @@ async function confirm(button: string) {
   });
   fireEvent.click(dialog.getByRole('button', { name: button }));
   await dialog.findByRole('alert');
+  const reason = dialog.getByRole<HTMLTextAreaElement>('textbox', {
+    name: t('console.reason.label'),
+  });
+  expect(reason.value).toBe(REASON);
   return dialog;
 }
 const owed = () => refused('mfa_required', 401);
@@ -187,5 +191,50 @@ describe('a report or campus dialog refused because the code is owed', () => {
     const dialog = await confirm(t('console.campuses.gates.closeAction'));
     expect(dialog.getByRole('button', { name: t('console.stepup.signIn') })).toBeTruthy();
     expect(dialog.getByText(t('console.stepup.copy'))).toBeTruthy();
+  });
+});
+
+// A lost answer leaves a save unsettled: the next try reads before it sends, and that read is what is refused.
+describe('a sign-in refusal after a lost answer', () => {
+  const lost = () => ({ data: null, error: { message: 'Failed to fetch' }, status: 0 });
+  const type = async (name: string, value: string) =>
+    fireEvent.change(await screen.findByRole('textbox', { name }), { target: { value } });
+
+  it('new gate: says the refusal and asks the code', async () => {
+    let owes = false;
+    const { client } = fakeClient(
+      asStaff(['admin'], ({ name }) => {
+        if (owes) return owed();
+        return name === 'admin_list_places' ? ok([gate]) : lost();
+      }),
+    );
+    renderPage(
+      client,
+      [
+        {
+          path: '/',
+          element: (
+            <AuthContext.Provider value={fakeAuth()}>
+              <GatesPanel campusId={ID} />
+            </AuthContext.Provider>
+          ),
+        },
+      ],
+      '/',
+    );
+    await press(t('console.campuses.gates.add'));
+    await type(t('console.campuses.gates.field.name'), 'Car park P2');
+    await type(t('console.campuses.gates.field.locality'), 'Mkalles');
+    fireEvent.change(
+      screen.getByRole('combobox', { name: t('console.campuses.gates.field.district') }),
+      { target: { value: 'Metn' } },
+    );
+    await type(t('console.campuses.gates.field.latitude'), '33.861');
+    await type(t('console.campuses.gates.field.longitude'), '35.561');
+    await press(t('console.campuses.gates.save'));
+    const dialog = await confirm(t('console.campuses.gates.save'));
+    owes = true;
+    fireEvent.click(dialog.getByRole('button', { name: t('console.campuses.gates.save') }));
+    expect(await dialog.findByRole('textbox', codeBox)).toBeTruthy();
   });
 });
