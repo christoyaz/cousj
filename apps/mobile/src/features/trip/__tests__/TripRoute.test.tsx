@@ -243,6 +243,26 @@ describe('TripRoute (M26 wired)', () => {
     expect(mockCalls.map(({ name }) => name)).not.toContain('get_trip_wrap_up');
   });
 
+  it('opens it for a seat completed on an interrupted trip (TR-7)', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? {
+                ...passengerPage,
+                status: 'cancelled',
+                my_booking: { ...passengerPage.my_booking, status: 'completed' },
+              }
+            : call.name === 'get_trip_wrap_up'
+              ? { trip_id: TRIP, trip_status: 'cancelled', arrived_at: null, bookings: [] }
+              : null,
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    expect(await screen.findByRole('header', { name: 'Trip finished' })).toBeOnTheScreen();
+  });
+
   it('opens it mid-trip for a passenger marked absent, titled so, with the contest (M41)', async () => {
     mockRespond = (call) =>
       Promise.resolve(
