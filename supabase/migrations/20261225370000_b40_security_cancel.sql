@@ -119,7 +119,7 @@ begin
 
   -- 06 §5.3: nor a driver the actor reported or rode with lately, nor a trip the actor filed a report about.
   if v_trip.driver_id is not null and private.sanction_involved(v_actor, v_trip.driver_id, v_now)
-      or exists (select 1 from public.reports as r where r.reporter_id = v_actor and r.trip_id = any (v_ids)) then
+      or exists (select 1 from public.reports as r where r.reporter_id = v_actor and (r.trip_id = v_trip.id or r.trip_id = any (v_ids))) then
     raise exception using errcode = 'PT403', message = 'involved_party', hint = 'errors.involved_party';
   end if;
 
