@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '../../../lib/connection';
 import { formatDate } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { ConfirmSheet, ErrorState, ListRow, Skeleton } from '../../../ui';
+import { AppText, ConfirmSheet, ErrorState, ListRow, Skeleton } from '../../../ui';
 import { OfflineNotice } from '../../connection/OfflineNotice';
 import { PrivacyBar } from '../components/PrivacyBar';
 
@@ -223,6 +223,13 @@ export function ConsentsScreen({
             if (asking !== null) onWithdraw(asking);
           },
         }}
+        content={
+          offline ? (
+            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('states.offline.short')}
+            </AppText>
+          ) : undefined
+        }
         cancelLabel={t('common.cancel')}
         onCancel={() => setAsking(null)}
         testID="privacy-consents-withdraw"
