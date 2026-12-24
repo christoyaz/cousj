@@ -683,6 +683,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Accept** Continue records both versions; M58/M59 later list them with dates.
 - **As built (Thu 24 Dec 2026, B24)** while Sign out runs it is busy, a second press is ignored, and the tick boxes and Continue are locked.
 - **As built (Thu 24 Dec 2026, B24)** when everything was accepted but the check after it finds no network, the page stays and a snackbar says "No connection. Check your network and try again."; Continue works again. M06, M06b and M08 show S-OFF's strip under their introduction. On M06b a home campus that has closed counts as not chosen.
+- **As built (Thu 24 Dec 2026, B24)** when both texts are accepted and only 18+ is missing, the terms box holds both texts again; Continue records 18+ alone. Home asks for M06b only once the boot says `active`.
 
 #### M07 · Notifications pre-prompt · Core · *retired from the first run Sun 11 Oct 2026 (S0-78)*
 - **Decision (S0-78, Sun 11 Oct 2026)** M07 is no longer a first-run page: its question and its two buttons come the first time the member sends a ride request (M27) or publishes a trip (M21), as a small sheet. The lines below still describe its content and rules.
@@ -700,7 +701,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Writes** `attest_driver(p_version)` → `attestations(kind='driver_licence_insurance', version)`; `withdraw_driver_attestation()`.
 - **Shows** two checkboxes ("I hold a valid driving licence", "The car I drive is insured"), the sentence "We don't collect documents. False statements can lead to suspension.", the plain line "When you drive, your booked passengers see your position from Start trip until the trip ends." (added Thu 8 Oct 2026, S0-58; the consent itself is M38, at publish), **Confirm**. When attested: status "You can offer rides", date, **Withdraw** (blocked while I have upcoming trips as a driver: "Cancel your upcoming trips first").
 - **Accept** publishing without the attestation returns `driver.attestation_required` and routes here, then back to the publish flow with the draft intact.
-- **As built (Thu 24 Dec 2026, B24)** a Confirm refused with `account_inactive` runs the boot gate again, which moves the member to M09 or M06 (§4.4); other pages do not do this yet.
+- **As built (Thu 24 Dec 2026, B24)** a Confirm refused with `account_inactive` runs the boot gate again, which moves the member to M09 or M06 (§4.4); M06b does the same (and goes to M06 itself, since the gate lets a member with M06 to finish stay on M06b); other pages do not do this yet.
 
 #### M09 · Account suspended or banned · Core
 - **Amended (S0-82, Sun 11 Oct 2026)** M09 is a page in the first-run page's pattern (A1, P1 of S0-77): the headline "Account suspended" or "Account closed" (`font.brand.headline` 28/36, navy; 05's sentence shortened), then in grey "Until Mon 12 Oct · Reason: unsafe driving" (a closed account: the reason only) and "Upcoming trips and bookings were cancelled.", three rows with an icon and a chevron (**Download my data** → M60, **Delete my account** → M61, **Help & contact** → M67), and **Sign out** as an outlined button at the bottom; only the reason category is shown (05: from the moderator's reason code), never the moderator's own words (02).
