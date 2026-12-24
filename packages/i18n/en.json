@@ -234,6 +234,8 @@
   "console.campuses.field.shortName": "Short name",
   "console.campuses.field.sort": "Order",
   "console.campuses.gates.add": "Add gate",
+  "console.campuses.gates.alreadyClosed": "This gate is already closed.",
+  "console.campuses.gates.alreadyOpen": "This gate is already open.",
   "console.campuses.gates.cancel": "Cancel",
   "console.campuses.gates.caption": "Gates of this campus",
   "console.campuses.gates.chooseDistrict": "Choose a district",

@@ -44,7 +44,11 @@ export function GatesPanel({ campusId }: { campusId: string }) {
   const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
   const [editing, setEditing] = useState<Editing | null>(null);
   const [action, setAction] = useState<Action | null>(null);
-  const [notice, setNotice] = useState<'saved' | 'conflict' | null>(null);
+  const [notice, setNotice] = useState<
+    'saved' | 'conflict' | 'alreadyOpen' | 'alreadyClosed' | null
+  >(null);
+  // The gates there were before the first try to add one.
+  const before = useRef<Set<string> | null>(null);
   const inFlight = useRef(false);
   const queryKey = ['places', campusId];
   const query = useQuery({
@@ -53,10 +57,32 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       unwrap(await adminListPlaces(client, { campusId, kind: 'campus_gate' }, signal)),
   });
 
+  // A new gate carries no request id, so an answer that never came is settled by reading: a gate of this name and
+  // locality that was not there before the first try is the one we sent.
+  const madeIn = (rows: PlaceRow[], fields: PlaceFields) =>
+    rows.find(
+      (row) =>
+        !before.current?.has(row.id) &&
+        row.name === fields.name &&
+        row.locality === fields.locality,
+    );
+
   const save = useMutation({
     onMutate: ({ result }: { target: Action; result: ReasonResult }) =>
       setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async ({ target, result }: { target: Action; result: ReasonResult }) => {
+      const added = target.kind === 'save' && editing?.gate == null ? target.fields : null;
+      if (added !== null && before.current !== null) {
+        const rows = await adminListPlaces(
+          client,
+          { campusId, kind: 'campus_gate' },
+          AbortSignal.timeout(CALL_LIMIT_MS),
+        );
+        const made = madeIn(unwrap(rows), added);
+        if (made !== undefined) return made;
+      } else if (added !== null && query.data !== undefined) {
+        before.current = new Set(query.data.map((row) => row.id));
+      }
       const signal = AbortSignal.timeout(CALL_LIMIT_MS);
       const answer =
         target.kind === 'save'
@@ -99,7 +125,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       // The campus list counts its open gates.
       void queryClient.invalidateQueries({ queryKey: ['campuses'] });
     },
-    onError: async (error) => {
+    onError: async (error, { target }) => {
       if (error.message === 'version_conflict') {
         setAction(null);
         setEditing(null);
@@ -108,6 +134,21 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       // A refusal may mean the gate changed under us, and a save whose answer was lost may have been made: read the
       // gates again, whatever failed, before anyone tries once more.
       await queryClient.invalidateQueries({ queryKey });
+      const rows = queryClient.getQueryData<PlaceRow[]>(queryKey) ?? [];
+      if (target.kind === 'save') {
+        if (before.current === null || madeIn(rows, target.fields) === undefined) return;
+        setAction(null);
+        setEditing(null);
+        setNotice('saved');
+        void queryClient.invalidateQueries({ queryKey: ['campuses'] });
+        return;
+      }
+      // Someone else, or our own unanswered call, already did it: nothing is left to confirm.
+      const latest = rows.find((row) => row.id === target.gate.id);
+      if (latest !== undefined && latest.active !== target.gate.active) {
+        setAction(null);
+        setNotice(latest.active ? 'alreadyOpen' : 'alreadyClosed');
+      }
     },
   });
 
@@ -138,6 +179,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
   };
   const edit = (next: Editing | null) => {
     setNotice(null);
+    before.current = null;
     setEditing(next);
   };
   const confirm = (result: ReasonResult) => {
@@ -187,6 +229,9 @@ export function GatesPanel({ campusId }: { campusId: string }) {
     <div className="grid gap-4">
       {notice === 'saved' ? <p role="status">{t('console.campuses.gates.saved')}</p> : null}
       {notice === 'conflict' ? <p role="alert">{t('console.campuses.gates.conflict')}</p> : null}
+      {notice === 'alreadyOpen' || notice === 'alreadyClosed' ? (
+        <p role="status">{t(`console.campuses.gates.${notice}`)}</p>
+      ) : null}
       {query.error !== null ? <ErrorMessage code={errorCode} reference={reference} /> : null}
       {query.data === undefined ? (
         query.isError ? null : (

@@ -135,6 +135,15 @@ function CampusEditor({
   const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
   const inFlight = useRef(false);
   const ids = useId();
+  // The campuses there were before the first try to create one.
+  const before = useRef<Set<string> | null>(null);
+
+  // A new campus carries no request id, so an answer that never came is settled by reading: a campus of this code
+  // and name that was not there before the first try is the one we sent.
+  const madeIn = (rows: CampusRow[], fields: CampusFields) =>
+    rows.find(
+      (row) => !before.current?.has(row.id) && row.code === fields.code && row.name === fields.name,
+    );
 
   const startFrom = (row: CampusRow) => {
     setBase(row);
@@ -145,6 +154,14 @@ function CampusEditor({
     onMutate: ({ result }: { fields: CampusFields; result: ReasonResult }) =>
       setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async ({ fields, result }: { fields: CampusFields; result: ReasonResult }) => {
+      if (base === null && before.current !== null) {
+        const rows = await adminListCampuses(client, AbortSignal.timeout(CALL_LIMIT_MS));
+        const made = madeIn(unwrap(rows), fields);
+        if (made !== undefined) return made;
+      } else if (base === null) {
+        const rows = queryClient.getQueryData<CampusRow[]>(['campuses']);
+        if (rows !== undefined) before.current = new Set(rows.map((row) => row.id));
+      }
       const answer = await adminUpsertCampus(
         client,
         {
@@ -174,7 +191,20 @@ function CampusEditor({
       if (base === null) await navigate(`/campuses/${row.id}`);
       else startFrom(row);
     },
-    onError: async (error) => {
+    onError: async (error, { fields }) => {
+      if (base === null && before.current !== null) {
+        try {
+          await queryClient.refetchQueries({ queryKey: ['campuses'] }, { throwOnError: true });
+        } catch {
+          return; // the next try reads before it sends
+        }
+        const made = madeIn(queryClient.getQueryData<CampusRow[]>(['campuses']) ?? [], fields);
+        if (made === undefined) return;
+        setAction(null);
+        onNotice('saved', made.id);
+        await navigate(`/campuses/${made.id}`);
+        return;
+      }
       if (!(error instanceof SaveFailed) || error.code !== 'version_conflict') return;
       setAction(null);
       onNotice('conflict');
