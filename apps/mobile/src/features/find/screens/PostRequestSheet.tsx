@@ -11,6 +11,7 @@ import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, NoteField, StatusStrip } from '../../../ui';
 import { tripDay } from '../../trip';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 export interface PostRequestSheetProps {
   /** The searched point's label. */
@@ -23,6 +24,8 @@ export interface PostRequestSheetProps {
   now: Date;
   /** Posts the request; the note comes trimmed, empty when none was written. */
   onSubmit: (request: { note: string }) => void;
+  /** As a sheet: its visible Close (a11y P9, G8: no drag-only way out). */
+  onClose?: () => void;
   submitting?: boolean;
   /** The message of a failed post, already translated. */
   error?: string;
@@ -36,6 +39,7 @@ export function PostRequestSheet({
   now,
   onSubmit,
   submitting = false,
+  onClose,
   error,
 }: PostRequestSheetProps) {
   const theme = useAppTheme();
@@ -63,9 +67,7 @@ export function PostRequestSheet({
       }}
     >
       <View>
-        <AppText role="screenTitle" accessibilityRole="header">
-          {t('find.post.title')}
-        </AppText>
+        <SheetTitle title={t('find.post.title')} />
         <AppText role="body">{route}</AppText>
         <AppText role="secondary" style={grey} accessibilityLabel={when(true)}>
           {when(false)}
@@ -87,6 +89,16 @@ export function PostRequestSheet({
         }}
         testID="find.post.submit"
       />
+      {onClose === undefined ? null : (
+        <AppButton
+          variant="tertiary"
+          size="lg"
+          label={t('common.close')}
+          onPress={onClose}
+          disabled={submitting}
+          testID="find.post.close"
+        />
+      )}
     </View>
   );
 }

@@ -12,6 +12,7 @@ import { formatTime, pickupRange } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, NoteField, StatusStrip } from '../../../ui';
 import { tripDay } from '../trip-day';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 export type RequestStop =
   | {
@@ -37,6 +38,8 @@ export interface RequestSeatSheetProps {
   now: Date;
   /** Sends the request; the note comes trimmed, empty when none was written. */
   onSubmit: (request: { note: string }) => void;
+  /** As a sheet: its visible Close (a11y P9, G8: no drag-only way out). */
+  onClose?: () => void;
   submitting?: boolean;
   /** The message of a failed send, already translated. */
   error?: string;
@@ -60,6 +63,7 @@ export function RequestSeatSheet({
   now,
   onSubmit,
   submitting = false,
+  onClose,
   error,
 }: RequestSeatSheetProps) {
   const theme = useAppTheme();
@@ -88,9 +92,7 @@ export function RequestSeatSheet({
       }}
     >
       <View>
-        <AppText role="screenTitle" accessibilityRole="header">
-          {t('trip.request.title')}
-        </AppText>
+        <SheetTitle title={t('trip.request.title')} />
         <AppText role="secondary" style={grey} accessibilityLabel={lineOf(true)}>
           {lineOf(false)}
         </AppText>
@@ -129,6 +131,16 @@ export function RequestSeatSheet({
         }}
         testID="trip.request.submit"
       />
+      {onClose === undefined ? null : (
+        <AppButton
+          variant="tertiary"
+          size="lg"
+          label={t('common.close')}
+          onPress={onClose}
+          disabled={submitting}
+          testID="trip.request.close"
+        />
+      )}
     </View>
   );
 }
