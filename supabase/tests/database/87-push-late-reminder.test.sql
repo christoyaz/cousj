@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(11);
+select plan(15);
 set local search_path = "$user", public, extensions;
 
 delete from public.push_tokens;
@@ -56,6 +56,26 @@ update public.trips set departure_at = departure_at + interval '20 minutes',
   latest_arrival_at = latest_arrival_at + interval '20 minutes' where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.claimed(), '', 'no reminder for a departure that moved since');
 select is(pg_temp.statuses(), 'cancelled no_longer_applies', 'and its row says why');
+
+-- A pick-up moved by another accepted rider, the departure unchanged: the old reminder is not sent.
+select pg_temp.remind(interval '15 minutes', 15, 'U-ACC');
+update public.trip_stops set promised_at = promised_at + interval '5 minutes'
+where booking_id = 'a3300000-0000-4000-8000-000000000001';
+select is(pg_temp.claimed(), '', 'no reminder for a pick-up that moved since');
+select is(pg_temp.statuses(), 'cancelled no_longer_applies', 'and its row says why');
+
+-- A driver who has started is not told to leave; the passenger still waits for the car.
+select pg_temp.remind(interval '15 minutes', 15, null);
+update public.trips set status = 'boarding' where id = 'a2800000-0000-4000-8000-000000000001';
+update public.trips set status = 'in_progress', driver_started_at = now()
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.claimed(), 'reminder.t15', 'the passenger''s reminder is still sent on a started trip');
+select is((select count(*) from private.notification_outbox as o
+  where o.recipient_id = pg_temp.uid('U-DRV') and o.status = 'cancelled'), 1::bigint,
+  'the driver''s is not');
+set local session_replication_role = replica; -- back to a trip not started, for the next case
+update public.trips set status = 'scheduled', driver_started_at = null where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
 
 -- The passenger's and the driver's reminders, then the only seat is cancelled.
 select pg_temp.remind(interval '15 minutes', 15, null);
