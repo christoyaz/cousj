@@ -12,6 +12,7 @@
 // campus yet and a campus list that cannot be read.
 import type { Campus, LegalDocument } from '@cousj/api-client';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { putPinResult, takePinResult } from '../../../lib/pin-result';
 import { renderWithI18n } from '../../../test/render';
@@ -732,5 +733,31 @@ describe('M16: the point, the campus and the quote', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('M16: Android Back with the campus list open', () => {
+  it('closes the list and keeps the draft, and listens only while the list is open', async () => {
+    const handlers: (() => boolean | null | undefined)[] = [];
+    const add = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_event, handler) => {
+        handlers.push(handler);
+        return { remove: () => void handlers.splice(handlers.indexOf(handler), 1) };
+      });
+    await renderIn(<PublishRouteRoute />, filled());
+    expect(handlers).toHaveLength(0);
+    await fireEvent.press(button('To CST Mar Roukoz. Change the campus'));
+    expect(screen.getByTestId('publish-campus-scroll')).toBeOnTheScreen();
+    let taken: boolean | null | undefined = false;
+    await act(() => {
+      taken = handlers.at(-1)?.();
+    });
+    expect(taken).toBe(true);
+    expect(screen.queryByTestId('publish-campus-scroll')).toBeNull();
+    expect(button('Next')).toBeOnTheScreen();
+    expect(seen()?.campusId).toBe(mockCampus.id);
+    expect(handlers).toHaveLength(0);
+    add.mockRestore();
   });
 });
