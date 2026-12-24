@@ -136,8 +136,35 @@ const okAnswer = (url: string): Answer =>
 const noSleep = (): Promise<void> => Promise.resolve();
 const fixed = (): Date => new Date('2026-12-24T12:00:00.250Z');
 
+describe('parseSearchArgs: what it refuses', () => {
+  it('refuses an unknown argument and a missing --api or --tokens', () => {
+    expect(() => parseSearchArgs([...args, '--force'])).toThrow(/unknown argument --force/);
+    expect(() => parseSearchArgs(['--tokens', '/tmp/outside/tokens.json'])).toThrow(
+      /--api is required/,
+    );
+    expect(() => parseSearchArgs(['--api', API])).toThrow(/--tokens <file> is required/);
+  });
+});
+
 describe('runSearchSteps', () => {
   const planned = plan();
+
+  it('refuses to start when the campus list cannot be read, or has no CFDSS', async () => {
+    const run = (answer: (url: string) => Answer | 'unreadable') =>
+      runSearchSteps(planned, {
+        fetcher: fakeFetcher(answer).fetcher,
+        now: fixed,
+        sleep: noSleep,
+        log: () => undefined,
+      });
+    await expect(run(() => 'unreadable')).rejects.toThrow(/campus list could not be read/);
+    await expect(run(() => ({ status: 200, body: { not: 'a list' } }))).rejects.toThrow(
+      /has no CFDSS/,
+    );
+    await expect(run(() => ({ status: 200, body: [{ id: 'c', code: 'OTHER' }] }))).rejects.toThrow(
+      /has no CFDSS/,
+    );
+  });
 
   it('sends one search per member per step, to the function only, with the member token and the key', async () => {
     const { fetcher, calls } = fakeFetcher(okAnswer);
