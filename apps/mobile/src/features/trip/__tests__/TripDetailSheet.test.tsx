@@ -318,9 +318,10 @@ describe('TripDetailSheet, the three heights (05 §4.9, S0-66; M26)', () => {
   });
 });
 
+const NOTICE = 'the notice';
 describe("TripDetailSheet, the route's notice (05 §4.1 S-ERR: in the sheet's head)", () => {
   it('draws it', async () => {
-    await renderWithI18n(sheet({ notice: <Text>NOTICE</Text> }));
-    expect(screen.getByText('NOTICE')).toBeOnTheScreen();
+    await renderWithI18n(sheet({ notice: <Text>{NOTICE}</Text> }));
+    expect(screen.getByText(NOTICE)).toBeOnTheScreen();
   });
 });

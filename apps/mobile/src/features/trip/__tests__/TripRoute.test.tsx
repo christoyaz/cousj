@@ -598,7 +598,7 @@ describe('TripRoute when a later read gets no answer', () => {
   it("still shows the server's refusal of a later read", async () => {
     await renderWithI18n(<TripRoute />);
     await screen.findByRole('button', { name: 'Edit trip' });
-    mockRespond = () => Promise.resolve(raised('account_restricted', 403));
+    mockRespond = () => Promise.resolve(raised('account_inactive', 403));
     await readAgain();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit trip' })).toBeNull());
   });

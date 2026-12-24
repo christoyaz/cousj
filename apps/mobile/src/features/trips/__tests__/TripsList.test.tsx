@@ -193,7 +193,7 @@ describe('TripsList (05 M12)', () => {
     ['schedule_change', 'Cancelled by driver: schedule change'],
     ['holiday', 'Cancelled by driver: holiday'],
   ] as const)('a cancelled seat says why: %s (05 M12)', async (cancelReason, words) => {
-    await renderWithI18n(list({ upcoming: [{ ...tuesdayRide, cancelReason } as TripsItem] }));
+    await renderWithI18n(list({ upcoming: [{ ...tuesdayRide, cancelReason }] }));
     expect(screen.getByText(words)).toBeOnTheScreen();
   });
 

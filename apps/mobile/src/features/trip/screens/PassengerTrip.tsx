@@ -13,7 +13,7 @@ import type {
   SearchStop,
   SearchTrip,
 } from '@cousj/api-client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -53,6 +53,8 @@ export interface PassengerTripProps {
   page: RequesterTrip | BookedTrip | null;
   /** Asks the route to read get_trip again, after a request is sent or taken back. */
   onChanged: () => void;
+  /** The route's word about the page itself (05 §4.1 S-ERR), passed to the sheet's head. */
+  notice?: ReactNode;
   /** The clock, for "Today" and "Tomorrow"; the current time when left out. */
   now?: Date;
   /** Opens the driver's card at once (M23's driver row). */
@@ -234,6 +236,7 @@ export function PassengerTrip({
   now = new Date(),
   showDriver = false,
   openChanges = false,
+  notice,
 }: PassengerTripProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -438,6 +441,7 @@ export function PassengerTrip({
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
       <TripDetailSheet
+        notice={notice}
         trip={shown.trip}
         viewer={viewer}
         now={now}
