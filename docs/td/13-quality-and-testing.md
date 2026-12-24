@@ -13,15 +13,15 @@
 
 File counts were taken with `git ls-files` on 24 Dec 2026. They count files, not test cases.
 
-| Layer                                                   | Tool                               | Where                           | Files                                                                                                                                                          |
-| ------------------------------------------------------- | ---------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Database: structure, row-level security, every function | pgTAP                              | `supabase/tests/`               | 344 `*.test.sql`                                                                                                                                               |
-| Mobile app                                              | Jest, React Native Testing Library | `apps/mobile`                   | 326                                                                                                                                                            |
-| Console                                                 | Vitest                             | `apps/console`                  | 63 unit files; Playwright specs in `apps/console/e2e`                                                                                                          |
-| Shared packages                                         | Vitest                             | `packages/*`                    | 103                                                                                                                                                            |
-| Checks, scripts, CI tools                               | Vitest                             | `tools/`, `infra/`, `security/` | 132 (14 of them integration tests, `*.int.test.ts`)                                                                                                            |
-| Edge Functions                                          | Deno                               | `supabase/functions`            | 31                                                                                                                                                             |
-| Phone end to end                                        | Maestro                            | `e2e/maestro`                   | flows for sign-in, home, pins, map, search, publish, chat, arrival, trips, trip day, safety, notifications, offline, privacy, links, onboarding, accessibility |
+| Layer                                                   | Tool                               | Where                           | Files                                                                                                                                                                    |
+| ------------------------------------------------------- | ---------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Database: structure, row-level security, every function | pgTAP                              | `supabase/tests/`               | 351 `*.test.sql`                                                                                                                                                         |
+| Mobile app                                              | Jest, React Native Testing Library | `apps/mobile`                   | 330                                                                                                                                                                      |
+| Console                                                 | Vitest                             | `apps/console`                  | 68 unit files; Playwright specs in `apps/console/e2e`, and a real-sign-in spec in `apps/console/e2e-stack` (by hand, not in CI)                                          |
+| Shared packages                                         | Vitest                             | `packages/*`                    | 103                                                                                                                                                                      |
+| Checks, scripts, CI tools                               | Vitest                             | `tools/`, `infra/`, `security/` | 138 (17 of them integration tests, `*.int.test.ts`)                                                                                                                      |
+| Edge Functions                                          | Deno                               | `supabase/functions`            | 31                                                                                                                                                                       |
+| Phone end to end                                        | Maestro                            | `e2e/maestro`                   | flows for sign-in, home, pins, map, search, publish, requests, chat, arrival, trips, trip day, safety, notifications, offline, privacy, links, onboarding, accessibility |
 
 The permission matrices `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` generate the pgTAP permission tests (`pnpm rls:gen`), and CI refuses a stale generation.
 
@@ -46,6 +46,8 @@ The `unit` job fails below these floors:
 | [`weekly`](../../.github/workflows/weekly.yml)           | Sunday 04:00 UTC                         | the docs PDFs, the iOS simulator lane                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [`android-e2e`](../../.github/workflows/android-e2e.yml) | by hand, or called                       | the Maestro flows of one tag on an Android emulator against a local stack; no schedule until a run has passed                                                                                                                                                                                                                                                                                                                                                      |
 
+[`eas-android-build`](../../.github/workflows/eas-android-build.yml) is a further workflow, started by hand, that only starts an Android build in Expo; it runs no test.
+
 ## Results
 
 Only results recorded in the repository are quoted.
@@ -61,7 +63,7 @@ The counts move with every change. The run on the head commit of a pull request 
 
 ## Security tests
 
-Attack tests for sign-in, sessions, access to other members' data and Realtime channels run against the local stack (`tools/pentest/`, `tools/keycloak/`, `tools/realtime/` and `supabase/tests/`). `security/pt-coverage.yaml` names, for each attack id it covers, the test that proves it or why none can run there; `tools/checks/pt-coverage.test.ts` fails when a named file is missing. The local test WAF has its own run, `pnpm waf:test`, which no workflow calls ([ADR 0026](../adr/0026-test-waf.md)).
+Attack tests for sign-in, sessions, access to other members' data and Realtime channels run against the local stack (`tools/pentest/`, `tools/keycloak/`, `tools/realtime/` and `supabase/tests/`). They include request limits, injection strings and malformed requests (`tools/pentest/rate/`, `inj/`, `err/`), run by `pnpm int:test` in `pr-checks`; the injection run reaches only part of the text parameters. `security/pt-coverage.yaml` names, for each attack id it covers, the test that proves it or why none can run there; `tools/checks/pt-coverage.test.ts` fails when a named file is missing. The local test WAF has its own run, `pnpm waf:test`, which no workflow calls ([ADR 0026](../adr/0026-test-waf.md)).
 
 ## What is not yet proven
 

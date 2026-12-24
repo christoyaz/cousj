@@ -39,7 +39,7 @@ Limits:
 ## Monitoring
 
 - `ops-health` function: database reachable, notification backlog, stale jobs, backup age and disk use, and the map router when configured. Token-protected (`supabase/functions/ops-health/`).
-- `uptime-probe` workflow: every two hours, host reachability and certificate dates; a failed run e-mails the maintainer. It runs only when the repository variables enable it.
+- `uptime-probe` workflow: every two hours, host reachability and certificate dates; a failed run e-mails the maintainer. It runs only when the repository variables enable it; no run is recorded here.
 - Nightly `core-invariants` job: compares seat counts and bookings and alerts administrators.
 - Hourly `export-sweep` records `files_overdue` if an export file outlives its life.
 - Not built: log-based alerting, rate-limit abuse alerts, wallet invariants.

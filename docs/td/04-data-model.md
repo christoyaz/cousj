@@ -80,7 +80,7 @@ The rest are in `supabase/migrations` and, as TypeScript unions, in `packages/ap
 
 ## Access rules
 
-Every table has row level security. The expected cell for each persona, table and operation is in `security/rls-matrix.yaml`, and each function's callers are in `security/rpc-matrix.yaml`; pgTAP tests are generated from them (`pnpm rls:gen`, `pnpm db:test`).
+Every table has row level security. The expected cell for each persona, table and operation is in `security/rls-matrix.yaml`, and each function's callers are in `security/rpc-matrix.yaml`; pgTAP tests are generated from them (`pnpm rls:gen`, `pnpm db:test`; `supabase/tests/rls/`, `supabase/tests/rpc/`).
 
 ## Retention
 
@@ -105,4 +105,4 @@ TODO(docs): the full retention table as built, when the remaining sub-steps of B
 
 ## Migrations
 
-Forward-only files in `supabase/migrations`, named `<timestamp>_<step>_<slug>.sql`, never edited after merge (`tools/checks/migrations-immutable.ts`). A deploy applies each in one transaction. Reference rows (campuses and the holiday calendar) arrive by migration (`20261222160000_b23_reference_rows.sql`).
+Forward-only files in `supabase/migrations`, named `<timestamp>_<step>_<slug>.sql`, never edited after merge (`tools/checks/migrations-immutable.ts`). A deploy applies each in one transaction. Reference rows arrive by migration: campuses and the holiday calendar (`20261222160000_b23_reference_rows.sql`) and the faculty list (`20261223080000_b23_faculty_rows.sql`, `87-faculties-reference.test.sql`).

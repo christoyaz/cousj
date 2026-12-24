@@ -49,7 +49,7 @@ Exceptions ([`security/licence-exceptions.yaml`](../../security/licence-exceptio
 | Semgrep image | LGPL-2.1 engine; the image also holds a proprietary binary | CI only; only the LGPL engine runs                                        |
 | splinter SQL  | none stated                                                | database advisor, fetched at a pinned commit in CI, never copied          |
 
-A generated licence report (design 09 §9.3) is **not built yet**. A software bill of materials comes from `pnpm sbom` ([ADR 0004](../adr/0004-sbom-tool.md)).
+A generated licence report (design 09 §9.3) is **not built yet**; `pnpm -r licenses list --prod` lists the production licences. A software bill of materials comes from `pnpm sbom` ([ADR 0004](../adr/0004-sbom-tool.md)).
 
 ## Map data, style, fonts and icons
 

@@ -59,7 +59,7 @@ Tests: `supabase/tests/hooks/`, `tools/keycloak/hooks.int.test.ts`. The allow-li
 3. The callback is read for `code` or `error` only (`packages/schemas/src/auth-callback.ts`); a wrong verifier is refused.
 4. A refused account gets one generic message with no reason.
 
-Redirect addresses are exact values with a different scheme per build. Claimed HTTPS links on a USJ domain are a production step that is not built. The console uses the same PKCE flow (`apps/console/src/auth/AuthProvider.tsx`), with a `/login` page and an `/auth/callback` page that takes the code out of the address bar, exchanges it once and clears the verifiers whatever happens (tests beside the pages in `apps/console/src/pages/`). `/no-access` and the second-factor page `/mfa` are built, and the other pages open only to a started staff session (`apps/console/src/auth/RequireStaff.tsx`); the top bar’s Sign out ends the tab’s session and then opens the provider’s end-session address when one is configured (`components/SignOut.test.tsx`). These are component and stand-in browser tests (step B19); no sign-in against a running stack is recorded.
+Redirect addresses are exact values with a different scheme per build. Claimed HTTPS links on a USJ domain are a production step that is not built. The console uses the same PKCE flow (`apps/console/src/auth/AuthProvider.tsx`), with a `/login` page and an `/auth/callback` page that takes the code out of the address bar, exchanges it once and clears the verifiers whatever happens (tests beside the pages in `apps/console/src/pages/`). `/no-access` and the second-factor page `/mfa` are built, and the other pages open only to a started staff session (`apps/console/src/auth/RequireStaff.tsx`); a read the server refuses with `mfa_required` leads to `/mfa` and keeps the session (`RequireStaff.test.tsx`); the top bar’s Sign out ends the tab’s session and then opens the provider’s end-session address when one is configured (`components/SignOut.test.tsx`). These are component and stand-in browser tests (step B19). A Playwright spec also signs in to the built console on a local stack with a real one-time code (`apps/console/e2e-stack/overview.stack.spec.ts`; run by hand after the demo reset, not in CI).
 
 ## Tokens on the device
 
@@ -77,7 +77,7 @@ These are proven by unit tests. No inspection of a real device is recorded.
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Access token           | 1 hour                                                                                                                                                                  |
 | Refresh token          | Local stack: rotated, 10-second reuse window (`supabase/config.toml`). Staging files set neither value, so the Auth service's defaults apply (not verified)             |
-| Absolute session       | 30 days: the token hook, plus the Auth time-box on the deployed stack                                                                                                   |
+| Absolute session       | 30 days: the token hook (`06-hook-custom-access-token.test.sql`), plus the Auth time-box set for the deployed stack (not read back from the host)                       |
 | Staff calls            | A sign-in in that session within 8 hours, checked by the server (`private.require_staff`)                                                                               |
 | Console time-outs      | Sign-out after 15 minutes without a click or key (warning at 13) and 8 hours after the staff session starts (`SessionTimers.tsx`, component tests)                      |
 | Sign out               | Ends the session on this phone, stops position sharing, unregisters the push token and asks the server to end that session, on a best-effort basis (`sign-out-here.ts`) |
@@ -90,7 +90,7 @@ These are proven by unit tests. No inspection of a real device is recorded.
 
 Sensitive staff actions (granting or removing roles, bans and lifting them, wallet and `auth.*` settings) need a sign-in of the current session that is at most 10 minutes old (`private.assert_recent_sso`). The check measures the time of the last identity-provider sign-in. Forcing the provider to ask for the password again is **not built** (step B19), and the account deletion request requires the same recent sign-in (no screen calls it yet); withdrawal waits for the wallet.
 
-Staff also need a second factor: the server requires an `aal2` session unless the database owner turns the setting off. The console's `/mfa` page enrols a TOTP authenticator or checks it (`apps/console/src/pages/mfa/`, component tests). TOTP is off in the local configuration (`supabase/config.toml`), and no sign-in from a browser against a running stack is recorded.
+Staff also need a second factor: the server requires an `aal2` session unless the database owner turns the setting off. The console's `/mfa` page enrols a TOTP authenticator or checks it (`apps/console/src/pages/mfa/`, component tests). TOTP enrolment and verification are on in the local configuration (`supabase/config.toml`), and the spec above enrols and verifies a code on that stack. No sign-in on a host is recorded.
 
 ## Leavers
 
@@ -107,4 +107,4 @@ When USJ disables an account, the identity provider refuses the next sign-in; th
 | E-mail changed                       | Account keyed on tenant and object id                              |
 | New app registration in production   | Would lock members out: keep the client id, rotate only the secret |
 
-TODO(docs): MFA tried against a running stack; a real Entra sign-in once STI registers the app.
+TODO(docs): a real Entra sign-in once STI registers the app.

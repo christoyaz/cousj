@@ -51,7 +51,7 @@ Disabled in every profile (`updates: { enabled: false }`). Code changes reach ph
 
 ## Builds and signing
 
-Android builds run in Expo's build service (EAS) with a signing key it manages. The release workflow with a manual approval and a software bill of materials is not built. The production identifier is reserved for USJ's own store accounts. Screenshots are not blocked, by choice.
+Android builds run in Expo's build service (EAS) with a signing key it manages. A workflow started by hand can start one from `main`, in a protected GitHub environment and never with the production profile (`.github/workflows/eas-android-build.yml`, `tools/ci/eas-build.test.ts`, [ADR 0029](../adr/0029-eas-cli-in-actions.md)); no run of it is recorded here. The release workflow with a manual approval and a software bill of materials is not built. The production identifier is reserved for USJ's own store accounts. Screenshots are not blocked, by choice.
 
 ## MobSF results
 

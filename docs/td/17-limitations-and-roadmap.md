@@ -19,23 +19,23 @@ State of main on 24 Dec 2026. Step statuses in [steps.md](../steps.md) lag behin
 
 ## Not finished in version 1
 
-| Area               | State                                                                                                                                                                                                             |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| USJ sign-in        | Keycloak stands in; no Entra registration has been made or tested                                                                                                                                                 |
-| Account deletion   | Half built (B43): a member call schedules it and ends what is ahead; nothing erases the account yet, the app has no screen, and there is no replay after a restore ([decisions log](../decisions-log.md), 23 Dec) |
-| Trip time or pin   | Changing a published trip's time or pin: the database part and the quote of a new departure time exist, the app's call and screen do not (B36)                                                                    |
-| Repeating trips    | a driver can pause, resume or end a series in the database, with no screen; weekly bookings (B37) and skipping one date are not built                                                                             |
-| Search             | the ranking by routed detour is not served yet, so results are ordered by the estimate (B30)                                                                                                                      |
-| Console            | sign-in, route guard, Sign out and timeouts are built but not recorded against a running stack (B19); no places, holidays or jobs page                                                                            |
-| Routing on staging | a workflow can build and send the graph once `ROUTE_DATA_SEND` is `on`; no run of it and no graph on the host is recorded (B15)                                                                                   |
-| Extras X1 to X7    | designed, behind flags, not enabled ([chapter 11](11-extras.md))                                                                                                                                                  |
-| Testing            | no recorded passing Maestro run; no iOS result; no load test (B101); no penetration-test report (B99, local attack tests only); no accessibility results table (B102); no usability test (B103)                   |
-| Operations         | a scheduled staging backup passed on 24 Dec (reported, no record in the repository); restore drill run locally only, not on the host; runbooks of B100 not written                                                |
-| Documentation      | generated catalogues (settings, notifications, licences, RCM) not built; [rcm.yaml](../rcm.yaml) statuses lag                                                                                                     |
+| Area               | State                                                                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| USJ sign-in        | Keycloak stands in; no Entra registration has been made or tested                                                                                                                                                                           |
+| Account deletion   | Half built (B43): a member call schedules it and ends what is ahead; nothing erases the account yet, the app has no screen, and there is no replay after a restore ([decisions log](../decisions-log.md), 23 Dec)                           |
+| Trip time or pin   | Changing a published trip's time or pin: the database part and the quote of a new departure time exist, the app's call and screen do not (B36)                                                                                              |
+| Repeating trips    | a driver can pause, resume or end a series in the database, with no screen; weekly bookings (B37) and skipping one date are not built                                                                                                       |
+| Search             | the ranking by routed detour is not served yet, so results are ordered by the estimate (B30)                                                                                                                                                |
+| Console            | sign-in, route guard, Sign out and timeouts are built; sign-in with a one-time code was run on a local stack by hand, not in CI (#808), and Sign out and the timeouts are not recorded (B19); no places, holidays or jobs page              |
+| Routing on staging | a workflow can build and send the graph once `ROUTE_DATA_SEND` is `on`; no run of it and no graph on the host is recorded (B15)                                                                                                             |
+| Extras X1 to X7    | designed, behind flags, not enabled ([chapter 11](11-extras.md))                                                                                                                                                                            |
+| Testing            | no recorded passing Maestro run; no recorded run of the Expo build workflow; no iOS result; no load test (B101); no penetration-test report (B99, local attack tests only); no accessibility results table (B102); no usability test (B103) |
+| Operations         | a scheduled staging backup passed on 24 Dec (reported by the project owner and logged in `docs/notes/b51-catch-up-3.md`; no run output is kept); restore drill run locally only, not on the host; runbooks of B100 not written              |
+| Documentation      | generated catalogues (settings, notifications, licences, RCM) not built; [rcm.yaml](../rcm.yaml) statuses lag                                                                                                                               |
 
 ## Accepted risks and open issues
 
-The register is [known-issues.md](../sd/known-issues.md). It holds its first rows (KI-01 to KI-05: open low findings and one accepted risk), and will be completed at the fix rounds. It is not a statement that there are no other defects.
+The register is [known-issues.md](../sd/known-issues.md). It holds its first rows (KI-01 to KI-05: one fixed, three open low findings and one accepted risk), and will be completed at the fix rounds. It is not a statement that there are no other defects.
 
 TODO(docs): the open P2/P3 issues and accepted residual risks from known-issues.md (B98 to B106).
 
