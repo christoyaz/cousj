@@ -5195,7 +5195,7 @@ entries:
     tag: Core
   - table: public.ride_requests
     column: weekly_weekday
-    purpose: 'the weekday of the occurrence date the member saw when they asked weekly (a day number 1..7, nothing the request and its trip did not already say), so a later change of the day cannot turn the accept into a seat on another day'
+    purpose: 'the weekday of the occurrence date the member saw when they asked weekly (a day number 1..7, nothing the request and its trip did not already say), so a later change of the day cannot turn the accept into a seat on another day; the data export names it beside the scope of the request, since the departure shown there can be another day by then'
     sensitivity: M
     source: derived
     visible_to: [self (the passenger), self (the driver)]
