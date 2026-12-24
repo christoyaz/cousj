@@ -20,10 +20,11 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 - **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement. Lire toute une conversation est NON CONSTRUIT.
 - **Contestations** : file et décision. Une décision est définitive.
 - **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
+- **Journal d'audit** (`/audit`) : les actions inscrites, pour les administrateurs.
 - **Personnel et rôles** : attribution et retrait ; le dernier administrateur actif ne peut pas être retiré.
 - **Règles** et **Réglages** : modification avec motif. Toutes les options supplémentaires sont désactivées et en lecture seule.
 
-Le menu donne accès à toutes les pages ; « Personnel et rôles » et les réglages de l'application ne s'affichent que pour les administrateurs.
+Le menu donne accès à toutes les pages ; « Personnel et rôles », les réglages de l'application et le journal d'audit ne s'affichent que pour les administrateurs.
 
 ## Ce qui est NON CONSTRUIT
 
@@ -32,7 +33,7 @@ La modification des campus, les pages des lieux et du calendrier (les fonctions 
 ## Administration du système
 
 - **Premier administrateur** : la personne se connecte une fois dans l'application, puis le propriétaire de la base exécute `bootstrap-admin.sh` avec l'identifiant du locataire et l'identifiant d'objet, jamais l'e-mail.
-- **Journal d'audit** : à relire chaque mois et après un incident, pour l'instant avec `psql` ; `private.verify_audit_chain()` vérifie son intégrité.
+- **Journal d'audit** : à relire chaque mois et après un incident, un administrateur le lit sur la page **Journal d'audit** de la console ; `private.verify_audit_chain()`, avec `psql`, vérifie son intégrité.
 - **Export des données** : le membre le fait lui-même dans l'application.
 - **Délais de modération** (par défaut, tant que le STI n'a pas nommé les modérateurs) : première action sous 48 heures, contestations sous 5 jours ouvrables. La console les marque en retard après 48 et 120 heures.
 - **Qui peut se connecter** : réglage du STI dans le locataire Entra de l'USJ (tout membre du locataire ; le serveur refuse les invités et les autres domaines ; un membre banni peut encore se connecter, mais les fonctions de trajet le refusent (il peut encore télécharger ses données)). Les rôles de modérateur et d'administrateur se donnent dans CoUSJ. Aucune connexion Entra réelle n'a encore été testée.

@@ -16,13 +16,17 @@ test('the code is RFC 6238’s, and only this machine is touched', () => {
   expect(totp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 59_000)).toBe('287082');
   expect(() => {
     assertLocal('https://console.example.test/login');
-    // Nor another machine's Docker, whatever the console's address says.
-    expect(() => assertLocalDocker('tcp://build.example.test:2376', undefined)).toThrow();
-    expect(() =>
-      assertLocalDocker('unix:///var/run/docker.sock', 'ssh://build.example.test'),
-    ).toThrow();
-    expect(() => assertLocalDocker('unix:///var/run/docker.sock', undefined)).not.toThrow();
   }).toThrow('not this machine');
+  // Nor another machine's Docker, whatever the console's address says.
+  expect(() => {
+    assertLocalDocker('tcp://build.example.test:2376', undefined);
+  }).toThrow('Docker');
+  expect(() => {
+    assertLocalDocker('unix:///var/run/docker.sock', 'ssh://build.example.test');
+  }).toThrow('Docker');
+  expect(() => {
+    assertLocalDocker('unix:///var/run/docker.sock', undefined);
+  }).not.toThrow();
 });
 
 test('the seeded moderator sees the seed’s counts, per campus too', async ({ page }) => {

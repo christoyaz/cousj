@@ -39,8 +39,8 @@ This starts Vite for `@cousj/console`. Vite's default port is 5173 and Vite pick
 What to expect (the badge, `/login` and "Page not found" seen in the run of Wed 23 Dec 2026):
 
 1. A blank page for a moment, then the sign-in page (signed out). The console reads `get_public_config()` from the stack **before** it draws anything (`PublicConfigGate`): it needs the stack to be up. While it waits, the only thing on the page is a status line for screen readers ("Loading the console"). It waits at most 10 seconds.
-2. The top bar says "CoUSJ Console" and an environment badge that reads "LOCAL".
-3. Any address the router does not know shows "Page not found", also on a reload: the single-page fallback is Vite's.
+2. Once signed in, the top bar says "CoUSJ Console" and an environment badge that reads "LOCAL".
+3. Once signed in, an address the router does not know shows "Page not found". A reload drops the session, which is held in memory only, so it ends at the sign-in page.
 
 The dev server runs **without** the Content Security Policy (design 06 §7.1). It is for working on the pages, not for judging the console's security headers; section 7.4 does that.
 
