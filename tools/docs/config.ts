@@ -94,8 +94,8 @@ export function composeServicesWithoutProfile(yml: string): string[] {
 
 /** The profiles that preflight.sh refuses in production, read from its production branch. */
 export function parseProductionRefusedProfiles(sh: string): string[] {
-  const branch = /== production \]\]; then([\s\S]*?)\nfi(?:\n|$)/.exec(sh);
-  const loop = branch === null ? null : /for profile in ([^;\n]+); do/.exec(branch[1] as string);
+  // The loop opens its branch: preflight has other production branches, which say nothing about profiles.
+  const loop = /== production \]\]; then\n\s*for profile in ([^;\n]+); do/.exec(sh);
   return loop === null ? [] : (loop[1] as string).trim().split(/\s+/);
 }
 
