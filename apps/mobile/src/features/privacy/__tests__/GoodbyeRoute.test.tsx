@@ -22,7 +22,7 @@ describe('auth/goodbye', () => {
     await rendered;
     expect(
       await screen.findByText(
-        /Your account is deleted by Sun 3 Jan, and never before the seventh day, unless a trip/u,
+        /Your account is deleted by Sun 3 Jan, or later if a trip.*It is never deleted before the seventh day\./u,
       ),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));

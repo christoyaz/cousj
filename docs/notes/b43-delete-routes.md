@@ -12,6 +12,8 @@ onboarding stays signed in as the other account with nothing deleted; a member w
 
 Red outputs: `/mnt/project-files/lanes/B43-deletion/part-5b/red-delete-route.txt`.
 
+The route holds one set of ports for the whole visit (`useState(deleteAccountDeps)`): the ports pin the account that pressed Delete first, so a later press cannot act for another account that a failed step-up left signed in (Opus low on part 2b; route test first, red in `part-7/red-delete-deps-per-visit.txt`). The goodbye route test follows the goodbye line's new wording (part 3).
+
 ## CHANGELOG
 
 ### Added

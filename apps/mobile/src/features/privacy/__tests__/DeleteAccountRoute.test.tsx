@@ -45,8 +45,9 @@ jest.mock('../../../lib/supabase', () => ({
 const mockRequest = jest.fn<Promise<RpcResult<DeletionRequest>>, []>();
 const mockStepUp = jest.fn<Promise<StepUpResult>, []>();
 const mockWipe = jest.fn<Promise<void>, []>();
+const mockMakeDeps = jest.fn(() => ({ request: mockRequest, stepUp: mockStepUp, wipe: mockWipe }));
 jest.mock('../delete-account-ports', () => ({
-  deleteAccountDeps: () => ({ request: mockRequest, stepUp: mockStepUp, wipe: mockWipe }),
+  deleteAccountDeps: () => mockMakeDeps(),
 }));
 
 const mockReplace = jest.fn<undefined, [unknown]>();
@@ -79,6 +80,7 @@ beforeEach(() => {
   mockBlockersError = false;
   mockRpc.mockClear();
   mockRequest.mockReset();
+  mockMakeDeps.mockClear();
   mockStepUp.mockReset();
   mockWipe.mockReset().mockResolvedValue(undefined);
   mockReplace.mockClear();
@@ -117,6 +119,16 @@ describe('DeleteAccountRoute (M61)', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1));
     expect(mockStepUp).toHaveBeenCalledTimes(1);
     expect(mockRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds one set of ports for the whole visit, so the account pinned by the first press stays pinned', async () => {
+    mockRequest.mockResolvedValue(refused('invalid_state', { reason: 'seat_appeared' }));
+    const button = await typedAndReady();
+    await fireEvent.press(button);
+    await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(1));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete my account' }));
+    await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(2));
+    expect(mockMakeDeps).toHaveBeenCalledTimes(1);
   });
 
   it('says in plain words that one of the rides changed, and lets the member press again', async () => {

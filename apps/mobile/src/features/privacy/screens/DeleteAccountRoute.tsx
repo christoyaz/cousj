@@ -39,6 +39,9 @@ export function DeleteAccountRoute() {
   const [notice, setNotice] = useState<string | null>(null);
   // The sign-in again gave another account (05 §6.13 step 2): nothing was requested; the page says so, then signs out.
   const [otherAccount, setOtherAccount] = useState(false);
+  // One set of ports for the whole visit: they pin the account that pressed Delete first, so a later press cannot act
+  // for another account that a failed step-up left signed in (delete-account-ports.ts).
+  const [deps] = useState(deleteAccountDeps);
 
   const say = (error: ReadError) => {
     const { key, params } = errorText(error, REF);
@@ -66,7 +69,7 @@ export function DeleteAccountRoute() {
     running = true;
     setBusy(true);
     setNotice(null);
-    void deleteAccount(deleteAccountDeps()).then((outcome) => {
+    void deleteAccount(deps).then((outcome) => {
       running = false;
       setBusy(false);
       if (outcome.kind === 'done') {
@@ -96,9 +99,7 @@ export function DeleteAccountRoute() {
         busy={busy}
         onSignOut={() => {
           setBusy(true);
-          void deleteAccountDeps()
-            .wipe()
-            .finally(() => setBusy(false));
+          void deps.wipe().finally(() => setBusy(false));
         }}
       />
     );
