@@ -146,3 +146,19 @@ describe('useHomeFocus', () => {
     }
   });
 });
+
+describe('useHomeFocus, a member outside Lebanon', () => {
+  // A frame that holds Paris and a Beirut campus is clamped to the closest zoom out (9) and shows neither.
+  it('ignores a last position far from every campus: the camera frames the campuses', async () => {
+    const { result } = await renderHook(() =>
+      useHomeFocus(
+        POINTS,
+        readers({
+          position: () => Promise.resolve({ granted: true, last: { lat: 48.85, lng: 2.35 } }),
+        }),
+      ),
+    );
+    await settle();
+    expect(result.current).toEqual({ status: 'ready', focus: null, position: true });
+  });
+});
