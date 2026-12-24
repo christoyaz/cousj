@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(689);
+select plan(713);
 
 select ok(not has_function_privilege('anon', 'private.end_user_sessions(uuid)', 'execute'), 'anon may not execute private.end_user_sessions(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.end_user_sessions(uuid)', 'execute'), 'authenticated may not execute private.end_user_sessions(uuid)');
@@ -536,6 +536,9 @@ select ok(not has_function_privilege('service_role', 'private.moderation_cancel_
 select ok(not has_function_privilege('anon', 'private.deletion_due_at(timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_due_at(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.deletion_due_at(timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_due_at(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.deletion_due_at(timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_due_at(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.deletion_earliest_at(timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_earliest_at(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_earliest_at(timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_earliest_at(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.deletion_earliest_at(timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_earliest_at(timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.refuse_scheduled_deletion()', 'execute'), 'anon may not execute private.refuse_scheduled_deletion()');
 select ok(not has_function_privilege('authenticated', 'private.refuse_scheduled_deletion()', 'execute'), 'authenticated may not execute private.refuse_scheduled_deletion()');
 select ok(not has_function_privilege('service_role', 'private.refuse_scheduled_deletion()', 'execute'), 'service_role may not execute private.refuse_scheduled_deletion()');
@@ -551,6 +554,24 @@ select ok(not has_function_privilege('service_role', 'private.deletion_cancel_tr
 select ok(not has_function_privilege('anon', 'private.deletion_effects(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_effects(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.deletion_effects(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_effects(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.deletion_effects(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_effects(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.job_complete_deletions(timestamp with time zone)', 'execute'), 'anon may not execute private.job_complete_deletions(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_complete_deletions(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_complete_deletions(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_complete_deletions(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_complete_deletions(timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.deletion_held(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_held(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_held(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_held(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.deletion_held(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_held(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.release_report_code()', 'execute'), 'anon may not execute private.release_report_code()');
+select ok(not has_function_privilege('authenticated', 'private.release_report_code()', 'execute'), 'authenticated may not execute private.release_report_code()');
+select ok(not has_function_privilege('service_role', 'private.release_report_code()', 'execute'), 'service_role may not execute private.release_report_code()');
+select ok(not has_function_privilege('anon', 'private.keep_code_for_open_reports()', 'execute'), 'anon may not execute private.keep_code_for_open_reports()');
+select ok(not has_function_privilege('authenticated', 'private.keep_code_for_open_reports()', 'execute'), 'authenticated may not execute private.keep_code_for_open_reports()');
+select ok(not has_function_privilege('service_role', 'private.keep_code_for_open_reports()', 'execute'), 'service_role may not execute private.keep_code_for_open_reports()');
+select ok(not has_function_privilege('anon', 'private.deletion_marks_open(uuid)', 'execute'), 'anon may not execute private.deletion_marks_open(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_marks_open(uuid)', 'execute'), 'authenticated may not execute private.deletion_marks_open(uuid)');
+select ok(not has_function_privilege('service_role', 'private.deletion_marks_open(uuid)', 'execute'), 'service_role may not execute private.deletion_marks_open(uuid)');
+select ok(not has_function_privilege('anon', 'private.deletion_ready(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_ready(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_ready(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_ready(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.deletion_ready(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_ready(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.job_moderation_expiry(timestamp with time zone)', 'execute'), 'anon may not execute private.job_moderation_expiry(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.job_moderation_expiry(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_moderation_expiry(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.job_moderation_expiry(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_moderation_expiry(timestamp with time zone)');
@@ -665,6 +686,9 @@ select ok(not has_function_privilege('service_role', 'private.rls_trip_passenger
 select ok(has_function_privilege('authenticated', 'private.rls_trip_stops_shown(uuid)', 'execute'), 'authenticated may execute private.rls_trip_stops_shown(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_trip_stops_shown(uuid)', 'execute'), 'anon may not execute private.rls_trip_stops_shown(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_trip_stops_shown(uuid)', 'execute'), 'service_role may not execute private.rls_trip_stops_shown(uuid)');
+select ok(has_function_privilege('authenticated', 'private.rls_trip_line_through_blocked(uuid)', 'execute'), 'authenticated may execute private.rls_trip_line_through_blocked(uuid)');
+select ok(not has_function_privilege('anon', 'private.rls_trip_line_through_blocked(uuid)', 'execute'), 'anon may not execute private.rls_trip_line_through_blocked(uuid)');
+select ok(not has_function_privilege('service_role', 'private.rls_trip_line_through_blocked(uuid)', 'execute'), 'service_role may not execute private.rls_trip_line_through_blocked(uuid)');
 select ok(has_function_privilege('authenticated', 'private.rls_can_watch_live(uuid)', 'execute'), 'authenticated may execute private.rls_can_watch_live(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_can_watch_live(uuid)', 'execute'), 'anon may not execute private.rls_can_watch_live(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_can_watch_live(uuid)', 'execute'), 'service_role may not execute private.rls_can_watch_live(uuid)');

@@ -7,6 +7,7 @@ Two limits on what staff read about a report (B40), from the deep check of the m
 ### Security
 
 - B40: a message report filed without the reporter's yes shares the reported message only, and a report's audit trail and detail no longer give the decision or reason that also closed a report its reader is a party to.
+- B40: until "Remove message" on evidence is built, the console has no button to remove a message whose reporter did not share the conversation (the server call allows it); it is owed before the app can report a message.
 
 ## AI-USAGE
 

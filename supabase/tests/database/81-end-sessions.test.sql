@@ -49,7 +49,9 @@ create function pg_temp.signed_in(p_code text) returns text language sql as $$
   select (select count(*) from auth.sessions as s where s.user_id = pg_temp.uid(p_code))::text || '/'
       || (select count(*) from auth.refresh_tokens as t where t.user_id = pg_temp.uid(p_code)::text)::text $$;
 
-delete from auth.sessions;
+-- The counted members start with no session; the staff keep the fixtures' one, which the staff guard reads.
+delete from auth.sessions
+where user_id in (pg_temp.uid('U-DRV'), pg_temp.uid('U-REQ'), pg_temp.uid('U-UNR'));
 delete from auth.refresh_tokens;
 select pg_temp.sign_in(c) from unnest(array['U-DRV', 'U-DRV', 'U-REQ', 'U-UNR']) as c;
 

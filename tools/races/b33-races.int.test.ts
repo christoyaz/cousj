@@ -768,7 +768,8 @@ update public.trips set seats_booked = 1 where id = '${trip(91)}';`,
   // The same order against an accept: Q accepts P's request (Q's and P's locks, ascending) while P is suspended and
   // drives a trip carrying Q. A suspension that locked P first would hold P and want Q while the accept holds Q.
   it('a suspension and an accept over the same two members never deadlock', async () => {
-    const [q, p] = [member(43), member(44)];
+    // Both stay clear of members 31 to 50, any of whom may already hold a seat that day from the twenty accepts.
+    const [q, p] = [member(28), member(29)];
     psql(
       ownerSql.trip(94, q, 'to_campus', 3, '07:30') +
         ownerSql.request(94, 94, p) +
