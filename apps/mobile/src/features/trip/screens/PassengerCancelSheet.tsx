@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppText, ConfirmSheet, StatusStrip, ToggleChip } from '../../../ui';
-import type { TermsQuery } from '../trip-writes';
+import type { TermsQuery, WeeklyQuery } from '../trip-writes';
 
 const REF = 'M31';
 
@@ -31,6 +31,9 @@ export interface PassengerCancelSheetProps {
   onKeep: () => void;
   /** Reads the terms again after a failed read. */
   onRetry: () => void;
+  /** Whether the seat renews: Cancel my seat waits for the answer. */
+  weeklyRead?: WeeklyQuery;
+  onRetryWeekly?: () => void;
   /** The seat renews weekly: this trip's date, and whether the weekly seat stops too. */
   weekly?: { date: string; stop: boolean; onStop: (stop: boolean) => void };
 }
@@ -45,6 +48,8 @@ export function PassengerCancelSheet({
   onKeep,
   onRetry,
   weekly,
+  weeklyRead = { status: 'none' },
+  onRetryWeekly,
 }: PassengerCancelSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -52,6 +57,8 @@ export function PassengerCancelSheet({
   const late =
     ready?.countsAsLate === true ? t('trip.cancel.seat.late', { name: driverName }) : null;
   const failure = terms.status === 'error' ? errorText(terms.error, REF) : null;
+  const weeklyFailure = weeklyRead.status === 'error' ? errorText(weeklyRead.error, REF) : null;
+  const known = weeklyRead.status === 'none' || weeklyRead.status === 'ready';
   const confirmLabel = t('trip.cancel.seat.confirm');
   const spoken =
     late === null ? confirmLabel : t('trip.cancel.seat.confirm.a11y', { consequence: late });
@@ -106,9 +113,21 @@ export function PassengerCancelSheet({
             <StatusStrip
               kind="error"
               text={t(failure.key, failure.params)}
-              onPress={onRetry}
+              onPress={() => {
+                onRetry();
+                if (weeklyRead.status === 'error') onRetryWeekly?.();
+              }}
               action="retry"
               testID="trip.cancel.terms.error"
+            />
+          )}
+          {weeklyFailure === null || failure !== null ? null : (
+            <StatusStrip
+              kind="error"
+              text={t(weeklyFailure.key, weeklyFailure.params)}
+              onPress={() => onRetryWeekly?.()}
+              action="retry"
+              testID="trip.cancel.weekly.error"
             />
           )}
           {late === null ? null : <StatusStrip kind="warning" text={late} />}
@@ -122,9 +141,9 @@ export function PassengerCancelSheet({
         accessibilityLabel: spoken,
         destructive: true,
         busy: submitting,
-        disabled: ready === null,
+        disabled: ready === null || !known,
         onPress: () => {
-          if (ready === null) return;
+          if (ready === null || !known) return;
           onConfirm();
         },
       }}
