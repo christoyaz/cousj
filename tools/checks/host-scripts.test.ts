@@ -54,7 +54,7 @@ function productionEnv(overrides: Record<string, string> = {}): Record<string, s
     AZURE_ENABLED: 'true',
     AZURE_CLIENT_ID: TENANT,
     AZURE_SECRET: SECRET,
-    AZURE_TENANT_URL: `https://login.microsoftonline.com/${USJ_TENANT}/v2.0`,
+    AZURE_TENANT_URL: `https://login.microsoftonline.com/${USJ_TENANT}`,
     ADDITIONAL_REDIRECT_URLS: `cousj://auth/callback,https://console.${DOMAIN}/auth/callback`,
     ...overrides,
   });

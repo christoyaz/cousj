@@ -76,6 +76,8 @@ if [[ "$only" == staff-password ]]; then
   exit 0
 fi
 
+on() { [[ "$profiles" == *",$1,"* ]]; }
+
 # The sign-in settings (08 §5.1, §5.3), each group under its rule name.
 signin_rules() {
   usj_tid='2ad96934-43e5-41c2-9761-f335fe214cc3'
@@ -87,15 +89,27 @@ signin_rules() {
   providers="$(list_of AUTH_ALLOWED_PROVIDERS)"
   tids="$(list_of AUTH_ALLOWED_TIDS)"
   domains="$(list_of AUTH_ALLOWED_EMAIL_DOMAINS)"
+  local list='^[^ ,]+(,[^ ,]+)*$'
   for name in AUTH_ALLOWED_PROVIDERS AUTH_ALLOWED_TIDS AUTH_ALLOWED_EMAIL_DOMAINS; do
     rule=list-format
     # deploy.sh reads these raw, after the migrations have run: a space or an empty entry must stop before that.
-    [[ "$(env_get "$name")" =~ ^([^ ,]+(,[^ ,]+)*)?$ ]] ||
+    [[ "$(env_get "$name")" =~ $list ]] ||
       refuse "$name must be a comma-separated list without spaces or empty entries"
   done
   rule=providers
   other_than "$providers" 'keycloak|azure' && refuse 'AUTH_ALLOWED_PROVIDERS may hold keycloak and azure only'
   has "$providers" "$(env_get AUTH_PROVIDER)" || refuse 'AUTH_PROVIDER must be one of AUTH_ALLOWED_PROVIDERS'
+  if [[ "$app_env" == production ]]; then
+    [[ "$(env_get AUTH_PROVIDER)" == azure ]] || refuse 'production signs in with azure only (AUTH_PROVIDER)'
+    [[ "$(env_get AUTH_ALLOWED_PROVIDERS)" == azure ]] || refuse 'production allows azure only (AUTH_ALLOWED_PROVIDERS)'
+    rule=provider-switches
+    [[ "$(env_get KEYCLOAK_ENABLED)" != true ]] || refuse 'production must not enable Keycloak'
+  fi
+  rule=issuer-url
+  if on idp-dev; then
+    [[ "$(env_get KEYCLOAK_ISSUER_URL)" == "https://idp.$domain/realms/usj-dev" ]] ||
+      refuse 'KEYCLOAK_ISSUER_URL must be https://idp.<PUBLIC_BASE_DOMAIN>/realms/usj-dev'
+  fi
   rule=provider-switches
   for p in keycloak azure; do
     upper="${p^^}"
@@ -110,10 +124,11 @@ signin_rules() {
   tenant=''
   if has "$providers" azure; then
     tenant="$(env_get AZURE_TENANT_URL)"
+    # Without the prefix it is no URL; a suffix such as /v2.0 fails the GUID test below (Auth appends its own).
+    [[ "$tenant" == https://login.microsoftonline.com/* ]] || tenant=''
     tenant="${tenant#https://login.microsoftonline.com/}"
-    tenant="${tenant%/v2.0}"
     [[ "$tenant" =~ ^$guid$ ]] && has "$tids" "$tenant" ||
-      refuse 'AZURE_TENANT_URL must be https://login.microsoftonline.com/<a tenant of AUTH_ALLOWED_TIDS>/v2.0'
+      refuse 'AZURE_TENANT_URL must be https://login.microsoftonline.com/<a tenant of AUTH_ALLOWED_TIDS>'
     [[ "$app_env" != production || "$tenant" == "$usj_tid" ]] || refuse "AZURE_TENANT_URL must name USJ's tenant in production"
   fi
   rule=tenants
@@ -166,6 +181,7 @@ if [[ "$only" == signin-check ]]; then
   # Changes nothing and prints rule names only: run it on the host before these rules reach a deploy.
   rule=app-env
   app_env="$(env_get APP_ENV)"
+  profiles=",$(env_get COMPOSE_PROFILES),"
   domain="$(env_get PUBLIC_BASE_DOMAIN)"
   [[ "$app_env" == staging || "$app_env" == production ]] || refuse 'APP_ENV'
   signin_rules
@@ -180,7 +196,7 @@ if [[ "$only" == signin-check ]]; then
     sed '1,/^\r*$/d' | signin_live_ok "$app_env" || failed[live-settings]=1
   status=0
   for name in app-env list-format providers provider-switches tenants azure-tenant-url email-domains \
-    redirect-urls site-url token-lifetime session-timebox live-settings; do
+    redirect-urls site-url issuer-url token-lifetime session-timebox live-settings; do
     if [[ -n "${failed[$name]:-}" ]]; then
       printf 'FAIL %s\n' "$name"
       status=1
@@ -194,7 +210,6 @@ fi
 app_env="$(env_get APP_ENV)"
 profiles=",$(env_get COMPOSE_PROFILES),"
 domain="$(env_get PUBLIC_BASE_DOMAIN)"
-on() { [[ "$profiles" == *",$1,"* ]]; }
 
 [[ "$app_env" == staging || "$app_env" == production ]] || refuse 'APP_ENV must be staging or production'
 [[ "$domain" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || refuse 'PUBLIC_BASE_DOMAIN must be a lower-case host name'
@@ -206,9 +221,6 @@ if [[ "$app_env" == production ]]; then
     on "$profile" && refuse "production must not run the $profile profile"
   done
   [[ "$(env_get CADDY_IDP_SITE)" == off ]] || refuse 'production must not serve the idp site (CADDY_IDP_SITE=off)'
-  [[ "$(env_get AUTH_PROVIDER)" == azure ]] || refuse 'production signs in with azure only (AUTH_PROVIDER)'
-  [[ "$(env_get AUTH_ALLOWED_PROVIDERS)" == azure ]] || refuse 'production allows azure only (AUTH_ALLOWED_PROVIDERS)'
-  [[ "$(env_get KEYCLOAK_ENABLED)" != true ]] || refuse 'production must not enable Keycloak'
 fi
 
 # The idp site goes with the idp-dev profile: one without the other is a misconfiguration.
@@ -286,8 +298,6 @@ kc_user="$(env_get KC_DB_USERNAME)"
 [[ "$(env_get SITE_URL)" == https://* ]] || refuse 'SITE_URL must be https://'
 if on idp-dev; then
   [[ "$(env_get KEYCLOAK_ENABLED)" == true ]] || refuse 'the idp-dev profile needs KEYCLOAK_ENABLED=true'
-  [[ "$(env_get KEYCLOAK_ISSUER_URL)" == "https://idp.$domain/realms/usj-dev" ]] ||
-    refuse 'KEYCLOAK_ISSUER_URL must be https://idp.<PUBLIC_BASE_DOMAIN>/realms/usj-dev'
 fi
 
 # Sign-in (08 §5.1, §5.3; B16a part 5): the providers, tenants, domains and redirects of this environment.

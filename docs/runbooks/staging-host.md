@@ -199,7 +199,7 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   the variables to fix, never a value.
 - Before a commit that adds or changes sign-in rules lands, run them on the host, where nothing changes (put the
   commit's full SHA for `<commit>`; the files go to a new temporary folder). It prints one PASS or FAIL line per rule
-  name, never a value; any FAIL would refuse or roll back the deploy:
+  name, never a value (the sign-in rules only: the deploy's full preflight still runs); any FAIL would refuse or roll back the deploy:
   `d=$(mktemp -d) && curl -fsSL https://codeload.github.com/christoyaz/cousj/tar.gz/<commit> | tar -xz -C "$d" --strip-components=1 && sudo bash "$d/infra/scripts/preflight.sh" signin-check`
 - After the first deploy (B16c): `sudo infra/scripts/host-audit.sh` prints `host-audit: OK`, and the deploy
   run's `smoke.sh` lines all read PASS.
