@@ -59,6 +59,11 @@ function scan(options: Options = {}, run: { args?: string[]; env?: Record<string
   mkdirSync(stubs);
   writeFileSync(join(stubs, 'docker'), `#!/usr/bin/env bash\n${DOCKER}\n`);
   chmodSync(join(stubs, 'docker'), 0o755);
+  // A `find` that lists what it can and then fails, as one that meets an unreadable file does.
+  if (run.env?.['STUB_FIND_FAIL']) {
+    writeFileSync(join(stubs, 'find'), '#!/usr/bin/env bash\n/usr/bin/find "$@"\nexit 1\n');
+    chmodSync(join(stubs, 'find'), 0o755);
+  }
   const logs = options.logs ?? { 'cousj-db-1': ['LOG:  checkpoint complete'] };
   writeFileSync(
     join(stubs, 'containers'),
@@ -177,6 +182,35 @@ describe('log-scan.sh: the forms a real log takes', () => {
   });
 });
 
+describe('log-scan.sh: a value as the log writes it', () => {
+  const found = (line: string, needle: string) =>
+    scan({ logs: { 'cousj-rest-1': [line] }, needles: [needle] });
+
+  it.each([
+    ['Zo\u00e9 Haddad', 'GET /x?q=Zo%C3%A9%20Haddad'],
+    ["I'm waiting at the gate", "statement: values ('I''m waiting at the gate')"],
+    ['tea+coffee at the gate', 'body tea+coffee at the gate'],
+    ['Ali Aad', 'hello Ali Aad'],
+  ])('finds %s (%#)', (needle, line) => {
+    const run = found(line, needle);
+    expect(run.status).toBe(1);
+    expect(run.out).toMatch(/cousj-rest-1: seeded value: 1 line/);
+  });
+
+  it.each([
+    'at T10%3A00%3A33.123456%2B00',
+    '{"upstream_latency":33.123456,"total_duration": 34.00012}',
+  ])('does not take a time for a place (%#)', (line) => {
+    expect(found(line, 'Maya Khoury').status).toBe(0);
+  });
+
+  it('fails when the access log files could not all be listed', () => {
+    const run = scan({}, { env: { STUB_FIND_FAIL: '1' } });
+    expect(run.status).not.toBe(0);
+    expect(run.out).not.toMatch(/0 hits/);
+  });
+});
+
 describe('log-scan.sh: what it searches for', () => {
   const script = read(SCRIPT_PATH);
 
@@ -185,14 +219,21 @@ describe('log-scan.sh: what it searches for', () => {
     const sql = readdirSync(dir).map((file) => read(`supabase/migrations/${file}`));
     const written = new Set<string>();
     for (const text of sql) {
-      // A holiday's note is the administrator's configuration, not a person's.
+      // Settings and holidays are the administrator's configuration, not a person's words.
+      const names =
+        'note|notes|body|reason|reason_text|cancel_reason_text|resolution_reason|user_message';
+      const column = new RegExp(`^\\s+(${names})\\s+text\\b`, 'gm');
+      const added = new RegExp(
+        `alter table (public\\.\\w+)\\s+add column (?:if not exists )?(${names}) text\\b`,
+        'g',
+      );
+      const config = ['public.holidays', 'public.app_settings'];
       for (const table of text.matchAll(/create table (public\.\w+) \(([\s\S]*?)\n\);/g)) {
-        for (const column of (table[2] ?? '').matchAll(
-          /^\s+(note|notes|body|reason_text|cancel_reason_text|resolution_reason)\s+text\b/gm,
-        )) {
-          if (table[1] !== 'public.holidays') written.add([table[1], column[1]].join(' '));
+        for (const found of (table[2] ?? '').matchAll(column)) {
+          if (!config.includes(table[1] ?? '')) written.add([table[1], found[1]].join(' '));
         }
       }
+      for (const found of text.matchAll(added)) written.add([found[1], found[2]].join(' '));
     }
     expect(written.size).toBeGreaterThan(8);
     for (const entry of written) {
