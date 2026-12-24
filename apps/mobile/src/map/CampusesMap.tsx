@@ -17,6 +17,7 @@ import type { CampusPoint } from '@cousj/api-client';
 import { useMemo, type Ref } from 'react';
 import { useWindowDimensions, type NativeSyntheticEvent } from 'react-native';
 import { useAppTheme } from '../theme/theme';
+import { useTopOffset } from '../ui/RibbonFrame';
 import { CousjMap, type CousjMapHandle } from './CousjMap';
 import { fitFrame, type HomeFocus } from './home-frame';
 import { MARKER_IMAGES } from './marker-images';
@@ -76,7 +77,8 @@ export function CampusesMap({
     [campuses],
   );
   // One campus is a box with no size: the map centres on it at its default zoom instead.
-  const { width, height } = useWindowDimensions();
+  const { width, height: windowHeight } = useWindowDimensions();
+  const height = windowHeight - useTopOffset(); // the ribbon's head is above the map's page
   // A focus frames the member's rounded area with its campus, zoom 9 to 13; none frames every campus.
   const frame = focus
     ? fitFrame(

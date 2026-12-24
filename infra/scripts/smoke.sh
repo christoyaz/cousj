@@ -104,6 +104,24 @@ else
   fail 'the functions runtime does not serve our functions'
 fi
 
+# Warm the search path (B101, 24 Dec 2026). The functions router loads a function and its imports on its first call,
+# and the checks above call only push-receipts and ops-health: the first real search after a deploy meets them
+# unloaded (a cold search costs about 0.45 s more than a warm one). One call each to search-trips and trip-quote
+# loads them now. It helps only for a while (a worker lives at most 400 s, workerTimeoutMs in
+# volumes/functions/main/index.ts, and may be dropped sooner without traffic) and it reaches no database path a
+# member's call uses. Measured once on staging it saved some tens to a few hundred ms; the cause of the 24 Dec burst
+# of 20 searches (0.8 to 2.4 s, 3 over their 2 s limit) is not proven. The caller is nobody: the publishable key, which PostgREST refuses for search_trips (anon may call
+# get_public_config() only), so no member, no write and no rate-limit row. Not a check: it prints a
+# WARM line and never fails the smoke test, whatever it answers or whether it answers at all (curl's --max-time).
+warm() {
+  local fn="$1" data="$2" answer
+  answer="$(request "api.$domain" "/functions/v1/$fn" -X POST -H "apikey: $key" \
+    -H "Authorization: Bearer $key" -H 'Content-Type: application/json' --data "$data")"
+  printf 'WARM %s answered %s\n' "$fn" "$(status_of "$answer" | grep . || echo nothing)"
+}
+warm search-trips '{"direction":"to_campus","campus_id":"00000000-0000-4000-8000-000000000000","pin":{"lat":33.9,"lng":35.6},"local_date":"2026-01-01","local_time":"08:00"}'
+warm trip-quote '{"mode":"refine"}'
+
 # ops-health (01 §14.5): refuses a caller without its token; with it, reports this release and a database that
 # answers. Its overall ok is not asked here: on a new database a job that has not run yet is stale. The token
 # goes to curl on stdin (-H @-), never on the command line.
@@ -125,16 +143,12 @@ else
 fi
 
 settings="$(request "api.$domain" /auth/v1/settings -H "apikey: $key" | sed '1,/^\r*$/d')"
-if python3 -I -c '
-import json, sys
-s = json.loads(sys.stdin.read())
-ext = s["external"]
-assert ext["email"] is False and ext["phone"] is False and ext["anonymous_users"] is False
-assert ext["keycloak"] is True or ext["azure"] is True
-' <<<"$settings" 2>/dev/null; then
-  pass 'Auth: SSO only (no e-mail, phone or anonymous sign-up)'
+# 08 §5.3's live half (B16a part 5): Auth's public settings show only this environment's providers (staging
+# keycloak, and azure from AT-1; production azure alone) and no other way in.
+if signin_live_ok "$app_env" <<<"$settings"; then
+  pass "Auth settings: only this environment's providers on; e-mail, phone, anonymous, SAML, passkeys and auto-confirm off"
 else
-  fail 'Auth settings: an SSO provider must be on and e-mail, phone and anonymous sign-up off'
+  fail "Auth settings: only this environment's providers on (08 §5.1); e-mail, phone, anonymous, SAML, passkeys and auto-confirm off"
 fi
 
 if [[ "$(sql "select private_only from _realtime.tenants where external_id = 'realtime-dev'")" == t ]]; then

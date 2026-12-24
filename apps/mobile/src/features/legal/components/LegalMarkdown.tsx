@@ -34,10 +34,16 @@ const BODY_LINE = tokens.font.role.body[OS].lineHeight;
 export interface LegalMarkdownProps {
   /** A legal document's stored Markdown, as get_legal_document returns it. */
   bodyMd: string;
+  /** One role for every heading, where the text sits under a title of its own (M06's terms box). */
+  headingRole?: TextRole;
   testID?: string;
 }
 
-export function LegalMarkdown({ bodyMd, testID = 'legal-markdown' }: LegalMarkdownProps) {
+export function LegalMarkdown({
+  bodyMd,
+  headingRole,
+  testID = 'legal-markdown',
+}: LegalMarkdownProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const ink = { color: theme.colors.onSurface };
@@ -78,7 +84,12 @@ export function LegalMarkdown({ bodyMd, testID = 'legal-markdown' }: LegalMarkdo
     const spans = part.spans.map(span);
     if (part.kind === 'heading') {
       return (
-        <AppText key={key} role={HEADING_ROLE[part.level]} accessibilityRole="header" style={ink}>
+        <AppText
+          key={key}
+          role={headingRole ?? HEADING_ROLE[part.level]}
+          accessibilityRole="header"
+          style={ink}
+        >
           {spans}
         </AppText>
       );

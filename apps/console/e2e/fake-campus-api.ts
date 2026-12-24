@@ -53,14 +53,69 @@ const CAMPUSES = [
   }),
 ];
 
+const NEW_ID = '00000000-0000-4000-8000-0000000000c9';
+
+/** Whether the point is inside the outline's first ring (ray casting; the fixtures' outlines are simple). */
+function covers(outline: unknown, point: unknown): boolean {
+  const ring = (outline as { coordinates: [number, number][][] }).coordinates[0] ?? [];
+  const [x, y] = (point as { coordinates: [number, number] }).coordinates;
+  let inside = false;
+  ring.forEach(([ax, ay], i) => {
+    const [bx, by] = ring[(i + ring.length - 1) % ring.length] ?? [ax, ay];
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+  });
+  return inside;
+}
+
+export type FakeCampusApi = Call[] & {
+  /** Another admin's save: the stored campus changes, so a version read before it is stale. */
+  otherSave(id: string, fields: Record<string, unknown>): void;
+};
+
+/**
+ * Keeps the server's rules these specs meet: admins write, the version named must be the stored one, only the keys
+ * sent change, and a stored outline must cover the point. The server has more rules than this.
+ */
 export async function fakeCampusApi(
   page: Page,
   roles: ('moderator' | 'admin')[] | null,
-): Promise<Call[]> {
-  return serveRpc(page, (name) => {
-    const boot = bootAnswer(name, { ...STAFF, roles: roles ?? [] });
+): Promise<FakeCampusApi> {
+  const rows: Record<string, unknown>[] = CAMPUSES.map((row) => ({ ...row }));
+  let version = 0;
+  const stamp = () => {
+    version += 1;
+    return `2026-12-23T00:00:${String(version).padStart(2, '0')}+00:00`;
+  };
+  const calls = await serveRpc(page, (name, args) => {
+    const boot = bootAnswer(name, { ...STAFF, roles: roles ?? ['moderator'] });
     if (boot !== undefined) return boot;
-    if (name !== 'admin_list_campuses') return refuse('not_found', 404);
-    return roles === null ? refuse('forbidden', 403) : ok(CAMPUSES);
+    if (roles === null) return refuse('forbidden', 403);
+    if (name === 'admin_list_campuses') return ok(rows);
+    if (name !== 'admin_upsert_campus') return refuse('not_found', 404);
+    if (!roles.includes('admin')) return refuse('forbidden', 403);
+    const fields = args['p_campus'] as Record<string, unknown>;
+    const stored = rows.find((row) => row['id'] === fields['id']);
+    if (fields['id'] !== undefined && stored === undefined) return refuse('not_found', 404);
+    if (args['p_expected_updated_at'] !== (stored?.['updated_at'] ?? null)) {
+      return refuse('version_conflict', 409);
+    }
+    const saved: Record<string, unknown> = {
+      ...(stored ?? campus(9, { id: NEW_ID, active: false })),
+      ...fields,
+      updated_at: stamp(),
+    };
+    if (saved['geofence'] !== null && !covers(saved['geofence'], saved['location'])) {
+      return refuse('invalid_input', 400);
+    }
+    saved['geofence_kind'] = saved['geofence'] === null ? 'fallback' : 'outline';
+    if (stored === undefined) rows.push(saved);
+    else Object.assign(stored, saved);
+    return ok(saved);
+  });
+  return Object.assign(calls, {
+    otherSave: (id: string, fields: Record<string, unknown>) => {
+      const row = rows.find((other) => other['id'] === id);
+      if (row !== undefined) Object.assign(row, fields, { updated_at: stamp() });
+    },
   });
 }

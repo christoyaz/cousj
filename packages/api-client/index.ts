@@ -112,12 +112,21 @@ export {
   type WhoamiClient,
 } from './src/console-staff.ts';
 // B20: the console's Audit trail block.
-export type { AuditActor, AuditEntry } from '@cousj/schemas';
-export { adminEntityAudit, type EntityAuditClient } from './src/console-audit.ts';
+export type { AuditActor, AuditCursor, AuditEntry, AuditList, AuditListRow } from '@cousj/schemas';
+export {
+  adminEntityAudit,
+  adminListAudit,
+  type AuditFilter,
+  type AuditListClient,
+  type EntityAuditClient,
+} from './src/console-audit.ts';
 // B40: the console's report reads.
 export type {
   ReportAction,
+  ConversationMessage,
+  RemovedMessage,
   ReportCategory,
+  ReportConversation,
   ReportDetail,
   ReportList,
   ReportListRow,
@@ -129,7 +138,9 @@ export {
   adminDismissReport,
   adminEscalateReport,
   adminGetReport,
+  adminGetReportConversation,
   adminListReports,
+  adminRemoveMessage,
   adminReopenReport,
   DEFAULT_REPORT_STATUSES,
   REPORT_CATEGORIES,
@@ -138,7 +149,9 @@ export {
   reportFilterArgs,
   type GetReportClient,
   type ListReportsClient,
+  type RemoveMessageRequest,
   type ReportActionClient,
+  type ReportConversationClient,
   type ReportFilter,
   type ReportListRequest,
 } from './src/console-reports.ts';
@@ -168,10 +181,14 @@ export type {
 } from '@cousj/schemas';
 export {
   getMyRecentCampuses,
+  getSearchTimeWindow,
+  SEARCH_FUNCTION_TIMEOUT_MS,
   searchTrips,
   type RecentCampusesClient,
+  type SearchTimeWindowClient,
   type SearchTripsClient,
   type SearchTripsQuery,
+  type SearchTripsResult,
 } from './src/search.ts';
 // B28: the publish write, the driver's trip page and the live-location grant.
 export type {
@@ -186,6 +203,7 @@ export type {
   TripStatus,
   TripStop,
 } from '@cousj/schemas';
+export { getContestWindow } from './src/contest-window.ts';
 export {
   getTrip,
   listCampuses,
@@ -245,15 +263,20 @@ export {
 } from './src/my-passenger-requests.ts';
 export type { PinQuotePlace } from '@cousj/schemas';
 export {
+  quoteEdit,
+  getPinRefine,
   quoteInsert,
   quoteInvite,
   quoteInviteForRequest,
   quotePin,
   quotePublish,
+  type EditQuote,
+  type EditQuoteInput,
   type InsertQuote,
   type InviteQuote,
   type InviteQuoteInput,
   type PinQuote,
+  type PinRefineAnswer,
   type PinQuoteInput,
   type PublishQuote,
   type PublishQuoteInput,
@@ -267,6 +290,13 @@ export {
   type PlacesClient,
   type RecentPinsClient,
 } from './src/places.ts';
+// B43: the account deletion's calls (M61).
+export {
+  getDeletionBlockers,
+  requestAccountDeletion,
+  type AccountDeletionClient,
+} from './src/account-deletion.ts';
+export type { DeletionBlocker, DeletionRequest } from '@cousj/schemas';
 // B43: the privacy centre's reads.
 export {
   getDataExport,
@@ -286,6 +316,9 @@ export type {
   ExportFile,
 } from '@cousj/schemas';
 export { CONSENT_LIST_PURPOSES } from '@cousj/schemas';
+
+// B38b: the driver's arrival times.
+export { etaLive, type EtaLiveClient, type EtaLiveInput } from './src/eta-live.ts';
 
 // B38a: the driver's end of the live: topic.
 export {
@@ -380,6 +413,12 @@ export const createClient = ((
   return client;
 }) as typeof createSupabaseClient;
 export {
+  getMyHomePoint,
+  setMyHomePoint,
+  type HomePointClient,
+  type SetHomePointClient,
+} from './src/home-point.ts';
+export {
   getMyProfile,
   updateMyProfile,
   type MyProfileClient,
@@ -406,13 +445,28 @@ export {
   getCancelTerms,
   getLastTripChange,
   listMyTrips,
+  removePassenger,
   updateTrip,
   type CancelTripInput,
+  type RemovePassengerInput,
   type MyTripsClient,
   type MyTripsRole,
   type TripPatch,
   type UpdateTripInput,
 } from './src/my-trips.ts';
+// B37 part 4: the weekly seat (read and end; the weekly cancel is the app thread's).
+export type {
+  SeriesBooking,
+  SeriesBookingEnded,
+  SeriesBookingMember,
+  SeriesBookingStatus,
+  SeriesBookingWeek,
+} from '@cousj/schemas';
+export {
+  endSeriesBooking,
+  getSeriesBooking,
+  type SeriesBookingsClient,
+} from './src/series-bookings.ts';
 // B30: Home's read.
 export type { DrivingOccurrence, Home, HomeOccurrence, RidingOccurrence } from '@cousj/schemas';
 export { getHome, type HomeClient } from './src/home.ts';
@@ -537,9 +591,10 @@ export type {
   SanctionLifted,
   SanctionMember,
   SanctionPreview,
+  SanctionReasonCode,
   SanctionSearch,
 } from '@cousj/schemas';
-export { SANCTION_ACTIONS } from '@cousj/schemas';
+export { SANCTION_ACTIONS, SANCTION_REASON_CODES } from '@cousj/schemas';
 export {
   adminApplySanction,
   adminGetMember,
@@ -567,6 +622,20 @@ export {
   type SettingChange,
   type UpdateSettingsClient,
 } from './src/admin-settings.ts';
+// B45: the console's faculties and legal text versions.
+export type { AdminFaculty, AdminLegalVersion, FacultyKind } from '@cousj/schemas';
+export {
+  adminListFaculties,
+  adminListLegalVersions,
+  adminPublishLegal,
+  adminUpsertFaculty,
+  type FacultyFields,
+  type ListFacultiesClient,
+  type ListLegalClient,
+  type PublishLegalClient,
+  type UpsertFacultyClient,
+  type PublishLegalInput,
+} from './src/admin-reference.ts';
 // C07: the console's Campuses and places calls.
 export type { CampusRecord, CampusRow, GeoPoint, GeoPolygon, PlaceRow } from '@cousj/schemas';
 export {

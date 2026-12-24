@@ -4,7 +4,9 @@
 // an active one, is `invalid_input`.
 // Part 2b-1: "Use my location" (05 §10.1, 08 L-2): the map asks for the position once, after its explainer; the
 // button reads one foreground fix and the map centres on it. The route only hears how it went: the notice, and the
-// `location_pin` consent on the first grant. The position is never stored, logged or sent: only the point the member
+// `location_pin` consent on the first grant. A withdrawn consent is never given again by use: the map asks for
+// nothing, and the button opens a sheet that asks in words first; an unreadable one is read again at the press
+// (lib/pin-consent). The position is never stored, logged or sent: only the point the member
 // then confirms is checked, as for any tap.
 // Part 2b-2: the tip opens in full the first 3 times (pin-tip.ts); a failed check (network, limit) offers Try again;
 // `returnTo`, when it is one of the app's own paths, is where Confirm goes (return-to.ts). The map opens on the
@@ -14,13 +16,23 @@
 // (pin-lists.ts); a row centres the map on its point (as a tap does) and the check then runs as for any move.
 import { getMyRecentPins, listPlaces, quotePin, recordConsent } from '@cousj/api-client';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking } from 'react-native';
+import { Linking, View } from 'react-native';
 import { errorText, type AppError } from '../../../lib/errors';
+import {
+  isPinWithdrawn,
+  notePinConsent,
+  readPinConsent,
+  readPinConsentResult,
+  usePinWithdrawn,
+  type PinConsent,
+} from '../../../lib/pin-consent';
 import { putPinResult, type PinPurpose } from '../../../lib/pin-result';
 import { getSupabase } from '../../../lib/supabase';
 import type { LatLng, LocateOutcome } from '../../../map';
+import { useAppTheme } from '../../../theme/theme';
+import { AppSnackbar, ConfirmSheet } from '../../../ui';
 import { useActiveCampuses } from '../../campuses';
 import { isRetryable, usePinCheck, type PinCheckRequest, type PinQuoter } from '../pin-check';
 import { takePinStart } from '../pin-start';
@@ -29,9 +41,10 @@ import { usePinTip } from '../pin-tip';
 import { safeReturnTo } from '../return-to';
 import { PinPickerScreen, type PinCheck, type PinSpot } from './PinPickerScreen';
 
+const RECORD_TIMEOUT_MS = 10_000;
 const REF = 'M17';
 const INVALID: AppError = { code: 'invalid_input', params: {} };
-const PURPOSES: readonly PinPurpose[] = ['departure', 'destination', 'pickup', 'dropoff'];
+const PURPOSES: readonly PinPurpose[] = ['departure', 'destination', 'pickup', 'dropoff', 'home'];
 const DIRECTIONS = ['to_campus', 'from_campus'] as const;
 /** Where the map opens: Beirut (the area the app serves); the member moves it from there. */
 const START: LatLng = { lat: 33.8938, lng: 35.5018 };
@@ -47,6 +60,17 @@ const MOVED_DEG = 1e-4;
 
 function one(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined;
+}
+
+/** record_consent's grant, given up after 10 s so that nothing waits on it for ever (05 §4.4). */
+async function recordGrant() {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), RECORD_TIMEOUT_MS);
+  try {
+    return await recordConsent(getSupabase(), 'location_pin', LOCATION_PIN_TEXT, abort.signal);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function PinPickerRoute() {
@@ -75,6 +99,25 @@ export function PinPickerRoute() {
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<'approximate' | 'off' | 'servicesOff' | null>(null);
 
+  const theme = useAppTheme();
+  // `regranted`: allowed, found out at a press; the map's own ask at open stays off so nothing is asked twice.
+  const [consent, setConsent] = useState<PinConsent | 'loading' | 'regranted'>('loading');
+  const [asking, setAsking] = useState<'open' | 'busy' | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  // A withdrawal learned while this screen is open (05 §10.1).
+  const withdrawn = usePinWithdrawn();
+  // Answers the press that opened the sheet.
+  const answer = useRef<(yes: boolean) => void>(() => undefined);
+  useEffect(() => {
+    let live = true;
+    void readPinConsent().then((read) => {
+      if (live) setConsent((now) => (now === 'loading' ? read : now));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const direction = DIRECTIONS.find((d) => d === one(params.direction));
   const campusId = one(params.campus);
   const linked = purpose !== undefined && direction !== undefined && campusId !== undefined;
@@ -102,7 +145,13 @@ export function PinPickerRoute() {
     () =>
       purpose === undefined || direction === undefined || campus === undefined
         ? null
-        : { campusId: campus.id, direction, purpose, point: pin },
+        : {
+            campusId: campus.id,
+            direction,
+            // The server knows no home purpose: the point is checked as a pickup to the campus.
+            purpose: purpose === 'home' ? 'pickup' : purpose,
+            point: pin,
+          },
     [campus, direction, purpose, pin],
   );
   const state = usePinCheck(quoter, request, attempt);
@@ -149,15 +198,65 @@ export function PinPickerRoute() {
   // limit) or when the permission was given in the OS settings. The server ignores a repeated grant.
   const recording = useRef<'no' | 'busy' | 'done'>('no');
   const recordConsentOnce = () => {
-    if (recording.current !== 'no') return;
+    if (isPinWithdrawn() || recording.current !== 'no') return;
     recording.current = 'busy';
-    recordConsent(getSupabase(), 'location_pin', LOCATION_PIN_TEXT, new AbortController().signal)
+    recordGrant()
       .then((result) => {
         recording.current = result.error === null ? 'done' : 'no';
       })
       .catch(() => {
         recording.current = 'no';
       });
+  };
+  const refuse = (error: AppError) => {
+    const { key: line, params: fill } = errorText(error, REF);
+    setRefusal(t(line, fill));
+  };
+  const settle = (yes: boolean) => {
+    setAsking(null);
+    if (!yes) setLocating(false);
+    answer.current(yes);
+  };
+  // The consent is read again first: it may have changed, or not have been read at all.
+  const askAgain = async (): Promise<boolean> => {
+    const read = await readPinConsentResult();
+    if (read.state === 'allowed') {
+      // The map's own ask at open may already be up: it stays.
+      setConsent((now) => (now === 'allowed' ? now : 'regranted'));
+      return true;
+    }
+    setConsent(read.state);
+    if (read.state === 'unknown') {
+      setLocating(false);
+      refuse(read.error);
+      return false;
+    }
+    return new Promise((resolve) => {
+      answer.current = resolve;
+      setAsking('open');
+    });
+  };
+  // The member agrees in words: the grant is recorded first, and only a recorded one reads the position.
+  const onAgree = () => {
+    if (asking !== 'open') return;
+    setAsking('busy');
+    void recordGrant()
+      .catch(() => ({ error: { code: 'unknown', params: {} } satisfies AppError }))
+      .then((result) => {
+        if (result.error === null) {
+          recording.current = 'done';
+          notePinConsent('allowed');
+          setConsent('regranted');
+        } else refuse(result.error);
+        settle(result.error === null);
+      });
+  };
+  const onUseMyLocation = () => {
+    setLocating(true);
+    setNotice(null);
+    setRefusal(null);
+    // Read again at every press: the consent may have been withdrawn since the screen opened.
+    return askAgain();
   };
   const onLocated = (outcome: LocateOutcome) => {
     setLocating(false);
@@ -169,45 +268,82 @@ export function PinPickerRoute() {
   };
 
   return (
-    <PinPickerScreen
-      purpose={purpose ?? 'departure'}
-      direction={direction ?? 'to_campus'}
-      campusName={campus?.short_name ?? ''}
-      center={start}
-      check={check}
-      tip={tip}
-      onDismissTip={dismiss}
-      onOpenTip={reopen}
-      askLocation
-      onLocationGranted={recordConsentOnce}
-      locating={locating}
-      locationNotice={notice}
-      onUseMyLocation={() => {
-        setLocating(true);
-        setNotice(null);
-      }}
-      onLocated={onLocated}
-      onRetry={campuses.status === 'error' ? retryCampuses : () => setAttempt((n) => n + 1)}
-      onOpenSettings={() => void Linking.openSettings()}
-      onCloseNotice={() => setNotice(null)}
-      commonSpots={commonSpots}
-      recent={recentSpots}
-      onPickSpot={(point) => {
-        setMoved(true);
-        setJump((from) => ({ lat: point.lat, lng: point.lng, seq: (from?.seq ?? 1) + 1 }));
-      }}
-      focus={focus}
-      onCenterChange={(next) => {
-        if (
-          Math.abs(next.lat - start.lat) > MOVED_DEG ||
-          Math.abs(next.lng - start.lng) > MOVED_DEG
-        ) {
-          setMoved(true);
-        }
-        setPin(next);
-      }}
-      onConfirm={onConfirm}
-      onBack={() => router.back()}
-    />
+    <View style={{ flex: 1 }}>
+      <View
+        style={{ flex: 1 }}
+        accessibilityElementsHidden={asking !== null}
+        importantForAccessibility={asking !== null ? 'no-hide-descendants' : 'auto'}
+      >
+        <PinPickerScreen
+          purpose={purpose ?? 'departure'}
+          direction={direction ?? 'to_campus'}
+          campusName={campus?.short_name ?? ''}
+          center={start}
+          check={check}
+          tip={tip}
+          onDismissTip={dismiss}
+          onOpenTip={reopen}
+          askLocation={consent === 'allowed' && !withdrawn}
+          hidePosition={withdrawn}
+          onLocationGranted={recordConsentOnce}
+          locating={locating}
+          locationNotice={notice}
+          onUseMyLocation={onUseMyLocation}
+          onLocated={onLocated}
+          onRetry={campuses.status === 'error' ? retryCampuses : () => setAttempt((n) => n + 1)}
+          onOpenSettings={() => void Linking.openSettings()}
+          onCloseNotice={() => setNotice(null)}
+          commonSpots={commonSpots}
+          recent={recentSpots}
+          onPickSpot={(point) => {
+            setMoved(true);
+            setJump((from) => ({ lat: point.lat, lng: point.lng, seq: (from?.seq ?? 1) + 1 }));
+          }}
+          focus={focus}
+          onCenterChange={(next) => {
+            if (
+              Math.abs(next.lat - start.lat) > MOVED_DEG ||
+              Math.abs(next.lng - start.lng) > MOVED_DEG
+            ) {
+              setMoved(true);
+            }
+            setPin(next);
+          }}
+          onConfirm={onConfirm}
+          onBack={() => router.back()}
+        />
+      </View>
+      <ConfirmSheet
+        visible={asking !== null}
+        title={t('pin.consent.again.title')}
+        body={t('pin.consent.again.body')}
+        confirm={{
+          label: t('pin.consent.again.confirm'),
+          busy: asking === 'busy',
+          onPress: onAgree,
+        }}
+        cancelLabel={t('common.notNow')}
+        onCancel={() => settle(false)}
+        testID="pin-consent-sheet"
+      />
+      {/* The snackbar sits over the page, above the sheet of tools. */}
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: 'absolute',
+          top: theme.space['0'],
+          start: theme.space['0'],
+          end: theme.space['0'],
+          bottom: theme.space['0'],
+        }}
+      >
+        <AppSnackbar
+          visible={refusal !== null}
+          message={refusal ?? ''}
+          onDismiss={() => setRefusal(null)}
+          testID="pin-consent-refusal"
+        />
+      </View>
+    </View>
   );
 }
