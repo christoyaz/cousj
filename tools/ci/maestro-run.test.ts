@@ -109,25 +109,43 @@ describe('a flow header that cannot be read', () => {
 });
 
 describe('what a flow is given', () => {
-  // 21:30 UTC on Wed 23 Dec is already Thursday in Beirut.
+  // 22:30 UTC on Wed 23 Dec is already Thursday in Beirut.
   const now = new Date('2026-12-23T22:30:00Z');
+  // The search finds the seed's T1 (Karim to CST): Rana holds no seat on it and her recent pin is on its way.
+  const searcher = (day: string) => ({ PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: day });
 
-  it('signs the passenger flows in as the passenger, with a search day in Beirut', () => {
+  it('signs the chat flow in as Maya and the search flow in as Rana', () => {
     expect(flowEnv('chat/quick-reply.yaml', now)).toEqual({ PERSONA_USERNAME: 'maya.khoury' });
-    expect(flowEnv('find/search-request.yaml', now)).toEqual({
-      PERSONA_USERNAME: 'maya.khoury',
-      SEARCH_DAY: 'Sat,? 26 Dec',
-    });
+    expect(flowEnv('find/search-request.yaml', now)).toEqual(searcher('Tomorrow'));
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
-    // The app names the first two days "Today" and "Tomorrow", and writes September as "Sept".
-    expect(flowEnv('find/search-request.yaml', new Date('2026-08-31T09:00:00Z'))).toMatchObject({
-      SEARCH_DAY: 'Wed,? 2 Sept',
-    });
-    // Android 14 writes "Sat, 26 Dec" and Node "Sat 26 Dec": Maestro matches the text as a regex.
-    // Just after midnight in Beirut before the clocks go back, 48 hours is only one day on.
-    expect(flowEnv('find/search-request.yaml', new Date('2026-10-23T21:30:00Z'))).toMatchObject({
-      SEARCH_DAY: 'Mon,? 26 Oct',
-    });
+  });
+
+  // Run 51509266795 searched two days on, a day of the closure with no trip of Karim's to CST: an empty list.
+  it.each([
+    '2026-12-24T05:00:00Z', // the run's Thursday
+    '2026-12-27T09:00:00Z', // a Sunday: tomorrow is a Monday, which the seed's T1 skips
+    '2026-12-28T09:00:00Z',
+    '2026-08-30T09:00:00Z', // the Sunday before a date written "Sept"
+    '2026-10-24T21:30:00Z', // Beirut's Saturday evening again, as the clocks go back
+  ])('searches the day of the seed T1 at %s', async (at) => {
+    const { demoPlan, beirutDate } = await import('../seed/seed.ts');
+    const reset = new Date(at);
+    const t1 = demoPlan(reset).trips.find((trip) => trip.key === 'T1');
+    const day = flowEnv('find/search-request.yaml', reset)['SEARCH_DAY'] ?? '';
+    const tripDay = beirutDate(new Date(t1?.departureAt ?? 0));
+    const days = Math.round((Date.parse(tripDay) - Date.parse(beirutDate(reset))) / 86_400_000);
+    if (days === 1) expect(day).toBe('Tomorrow');
+    else {
+      const written = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'UTC',
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      }).format(new Date(`${tripDay}T12:00:00Z`));
+      // Android writes "Tue, 29 Dec" and Node "Tue 29 Dec": Maestro matches the text as a regex.
+      expect(day.replace(',?', '')).toBe(written.replace(',', ''));
+      expect(day).toContain(',? ');
+    }
   });
 });
 
