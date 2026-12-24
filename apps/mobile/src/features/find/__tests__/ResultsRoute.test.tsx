@@ -288,14 +288,14 @@ it('closes Post my request from its Close button', async () => {
 // 04 §2.5: the page names the window the server searched, not a fixed one.
 describe('ResultsRoute, the searched window', () => {
   it.each([
-    [null, /07:25 .* 08:25/],
-    [45, /07:10 .* 08:40/],
+    [null, /between 07:25 and 08:25/],
+    [45, /between 07:10 and 08:40/],
   ])('says the window of %j minutes in the empty line', async (minutes, range) => {
     mockWindowMin = minutes;
     mockQuery = { status: 'ready', trips: [] };
     startSearch(SEARCH);
     await renderWithI18n(<ResultsRoute />);
-    expect(screen.getByText(range)).toBeOnTheScreen();
+    expect(screen.getByLabelText(range)).toBeOnTheScreen();
     mockWindowMin = null;
   });
 });
