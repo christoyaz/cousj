@@ -293,6 +293,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_remove_message_p_report_id uuid, p_message_id bigint, p_reason text, p_client_request_id uuid
     reason: removes a message of a report's conversation (06 §9.3); it begins with private.require_staff('moderator'), takes a reason, refuses a party to the report, leaves escalated and staff cases to an admin and writes one moderation.remove_message audit row, proved by supabase/tests/database/81-report-conversation.test.sql (B40)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_security_cancel_p_trip_id uuid, p_scope text, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid
+    reason: cancels a trip or a series' coming trips for safety (06 §9.3); it begins with private.require_staff('moderator'), takes a reason, refuses the driver and riders of the trip, leaves a staff driver's trip to an admin and writes one trip.security_cancel audit row per trip, proved by supabase/tests/database/82-security-cancel.test.sql (B40)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_escalate_report_p_report_id uuid, p_reason text
     reason: escalates a report to the admins (06 §9.3, §12); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses the report's target and its other parties, tells every admin who is no party and writes one report.escalate audit row, proved by supabase/tests/database/54-report-escalate-reopen.test.sql (B40)
   - name: authenticated_security_definer_function_executable

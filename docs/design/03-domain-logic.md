@@ -1014,8 +1014,8 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
 *As built Wed 23 Dec 2026 (B29 part b; decisions log): `skip_series_date` also takes `p_reason_code`, `p_reason_text`, `p_ack_late` and `p_client_request_id`; the date is today or later, on a series weekday, at most a year ahead. A date whose trip is already cancelled cannot be restored (`invalid_state`), a holiday's cancelled trip included; nor can a date leaving within the publish lead. `restore_series_date` answers the date's own `trip_id`, or null.*
 
 #### `admin_security_cancel` (client RPC, moderator; section 06 §10 owns the contract)
-- **Inputs:** `p_trip_ids uuid[]` (a bulk security closure, research 07 R9), `p_reason text` (≥ 10 chars).
-- **Effects:** TR-5 with `cancelled_by_system` (no marks, full refunds), one `audit_log` row per trip. **Notifications:** `trip.cancelled` with a neutral text.
+- **Inputs:** as section 06 §10: `p_trip_id`, `p_scope` (`occurrence`, `series_future`), `p_reason text` (≥ 10 chars), `p_user_message`, `p_report_ids`, `p_client_request_id` *(amended Wed 23 Dec 2026 (B40): the earlier bulk `p_trip_ids` list gave way to 06's contract)*.
+- **Effects:** TR-5 with `cancelled_by_system` (no marks, full refunds), one `audit_log` row per trip. **Notifications:** `trip.security_cancelled` (§3.20).
 
 ### 4.3 Route quotes (P1 rail, used from Core)
 
@@ -1285,6 +1285,8 @@ return private.idem_finish(v_uid, p_client_request_id,
 | `admin_grant_role` / `admin_revoke_role` | `p_user_id`, `p_role` ∈ `moderator`, `admin`; `p_reason` | admin (step-up) | Cannot revoke the last admin (`last_admin`); `audit_log` | `invalid_state` |
 
 These moderation and role RPCs are specified in full by section 06 §10; the names above are 06's.
+
+*As built Thu 24 Dec 2026 (B47):* a suspension or a ban can commit while the member's own publish, request or pin call waits for the member's lock, so before an insert into `trips`, `trip_series`, `ride_requests` or `passenger_requests` a trigger (`private.refuse_inactive_author`) checks the signed-in author again (`account_inactive`).
 
 ### 4.10 Privacy centre and account deletion (Core)
 
