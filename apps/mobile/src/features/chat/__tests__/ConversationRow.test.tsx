@@ -83,6 +83,12 @@ describe('ConversationRow (05 M14, S0-119)', () => {
     ).toBeOnTheScreen();
   });
 
+  it('keeps the check at the end of the name’s last line', async () => {
+    await renderWithI18n(<ConversationRow {...base} testID="earned" />);
+    const name = screen.getByTestId('earned-name', hidden);
+    expect(name.parent).toHaveStyle({ alignItems: 'flex-end' });
+  });
+
   it('starts my last message with "You: "', async () => {
     await renderWithI18n(
       <ConversationRow {...base} message="See you tomorrow" mine time="Yesterday" />,
