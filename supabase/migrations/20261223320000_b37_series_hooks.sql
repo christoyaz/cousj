@@ -5,8 +5,8 @@
 --    reason series_ended and tells the passenger (SB-4). A trigger, because every path moves a series' status: the
 --    driver's pause, resume and end, a suspension that pauses the driver's series, the end-date job, deletion.
 --    The caller holds the series row (FOR NO KEY UPDATE) before the status moves, so these writers are serialised.
---  * public.block_user re-created from 20261216220000 with the standing seats of the pair locked between the requests
---    and the bookings (§1.8) and ended after the block row is written, silently.
+--  * public.block_user re-created from 20261216220000 with the pair's standing seats ended after its bookings, silently,
+--    with the neutral reason party_inactive.
 -- Not here: suspension and ban of a member (their own threads' functions; part 3 follows them once those land), the
 -- renewal, the fill, retention, the export, end_series_booking, get_series_booking and the weekly scope of cancel.
 
@@ -39,17 +39,33 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_id uuid;
+  v_who uuid;
 begin
+  -- The members of the series' live standing seats, the driver included, are locked first and ascending (§1.8 level 4):
+  -- block_user takes the pair's user locks before it touches a seat, and a resume goes on to make trips (which take the
+  -- driver's lock), so seats locked first would deadlock with it (review round 1). Then the seats, ascending.
+  for v_who in
+    select x from (select new.driver_id as x
+      union select sb.passenger_id from public.series_bookings as sb
+        where sb.series_id = new.id and sb.status in ('active', 'paused') and sb.passenger_id is not null) as m
+    where x is not null order by x
+  loop
+    perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_who));
+  end loop;
+  perform 1 from public.series_bookings as sb
+  where sb.series_id = new.id and sb.status in ('active', 'paused') order by sb.id for update of sb;
   if new.status = 'paused' then
     update public.series_bookings as sb set status = 'paused' where sb.series_id = new.id and sb.status = 'active';
   elsif new.status = 'active' and old.status = 'paused' then
+    -- Only seats whose two members are active and not blocked come back (a suspended driver's series resumes, its seats wait).
     update public.series_bookings as sb set status = 'active'
     where sb.series_id = new.id and sb.status = 'paused' and sb.passenger_id is not null
-      and private.is_active_member(sb.passenger_id) and not private.is_blocked_between(sb.driver_id, sb.passenger_id);
+      and private.is_active_member(sb.passenger_id) and private.is_active_member(sb.driver_id)
+      and not private.is_blocked_between(sb.driver_id, sb.passenger_id);
   elsif new.status = 'ended' then
     for v_id in
       select sb.id from public.series_bookings as sb where sb.series_id = new.id and sb.status in ('active', 'paused')
-      order by sb.id for update of sb
+      order by sb.id
     loop
       perform private.end_standing_seat(v_id, 'series_ended', coalesce(new.ended_at, now()), true);
     end loop;
@@ -109,11 +125,6 @@ begin
   where r.status = 'pending'
     and ((r.passenger_id = v_uid and r.driver_id = p_user_id) or (r.passenger_id = p_user_id and r.driver_id = v_uid))
   order by r.id for update;
-  -- B37 (§1.8, the standing seats between requests and bookings): the pair's standing seats, ascending.
-  perform 1 from public.series_bookings as sb
-  where sb.status in ('active', 'paused')
-    and ((sb.passenger_id = v_uid and sb.driver_id = p_user_id) or (sb.passenger_id = p_user_id and sb.driver_id = v_uid))
-  order by sb.id for update of sb;
   perform 1 from public.bookings as b
   where b.id in (select s.booking_id from private.block_shared_bookings(v_uid, p_user_id, v_now) as s)
   order by b.id for update;
@@ -122,16 +133,6 @@ begin
   order by c.id for update;
 
   insert into public.blocks (blocker_id, blocked_id, created_at) values (v_uid, p_user_id, v_now);
-
-  -- B37 (03 §3.6 SB-4, block): the standing weekly seats between them end, with no notice (it would show the block).
-  for v_seat in
-    select sb.id from public.series_bookings as sb
-    where sb.status in ('active', 'paused')
-      and ((sb.passenger_id = v_uid and sb.driver_id = p_user_id) or (sb.passenger_id = p_user_id and sb.driver_id = v_uid))
-    order by sb.id
-  loop
-    perform private.end_standing_seat(v_seat, 'blocked', v_now, false);
-  end loop;
 
   -- 02 §6.5.1 ("a block sets it to now"), 03 §3.15: every thread of the pair, before the cancels below.
   update public.conversations as c
@@ -183,6 +184,17 @@ begin
     if not (v_trip.id = any (v_trips)) then
       v_trips := v_trips || v_trip.id;
     end if;
+  end loop;
+  -- B37 (03 §3.6 SB-4, block): the standing weekly seats between them end, with no notice (it would show the block), and with the neutral reason party_inactive (as a request closes, 02 §6.4.3): a
+  -- reason 'blocked' would read as a block once the blocker unblocks and the row shows again. After the bookings (03 §1.8 as the
+  -- series trigger takes them: bookings, then seats), the seats locked by this update, ascending.
+  for v_seat in
+    select sb.id from public.series_bookings as sb
+    where sb.status in ('active', 'paused')
+      and ((sb.passenger_id = v_uid and sb.driver_id = p_user_id) or (sb.passenger_id = p_user_id and sb.driver_id = v_uid))
+    order by sb.id
+  loop
+    perform private.end_standing_seat(v_seat, 'party_inactive', v_now, false);
   end loop;
   for v_id in select x from unnest(v_trips) as x order by x loop
     perform private.broadcast('trip:' || v_id::text, 'trip.updated', (select jsonb_build_object('trip_id', t.id,
