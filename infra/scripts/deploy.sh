@@ -901,6 +901,15 @@ alter database postgres set app.auth_allowed_tids = :'tids';
 alter database postgres set app.auth_allowed_email_domains = :'domains';
 SQL
 
+# The demo's legal texts (B43). Their migrations publish only where app.env says staging or local, and on a new host
+# every migration ran above, before it was set: so they are asked again here, in a new session that reads it, each in
+# its own transaction (two notices must not share a publication time). They publish nothing in production, and nothing
+# that is already there.
+psql_as postgres <<'SQL'
+select private.publish_demo_legal_texts();
+select private.publish_demo_privacy_v2();
+SQL
+
 # The Vault entries Postgres needs (01 §6.3; 08 §13.3): the internal functions' address and secret for
 # pg_net callers, and the ban-hash key. Created once, updated when the environment file changes.
 vault_sets="$(secret_sets fn_secret INTERNAL_FUNCTIONS_SECRET "$(env_get INTERNAL_FUNCTIONS_SECRET)" \
