@@ -2680,12 +2680,9 @@ esac`;
         "FAIL Auth settings: only this environment's providers on (08 §5.1); e-mail, phone, anonymous, SAML, passkeys and auto-confirm off",
       );
     }
-    const production = healthyCurl().replace(
-      settings,
-      settings
-        .replace('"keycloak":true', '"keycloak":false')
-        .replace('"azure":false', '"azure":true'),
-    );
+    const production = healthyCurl()
+      .replace('"keycloak":true', '"keycloak":false')
+      .replace('"azure":false', '"azure":true');
     const ok = host(productionEnv(), { curl: production, docker: healthyDocker }).run('smoke.sh');
     expect(ok.out).toContain(
       "PASS Auth settings: only this environment's providers on; e-mail, phone, anonymous, SAML, passkeys and auto-confirm off",

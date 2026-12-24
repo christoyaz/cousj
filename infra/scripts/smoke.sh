@@ -128,9 +128,9 @@ settings="$(request "api.$domain" /auth/v1/settings -H "apikey: $key" | sed '1,/
 # 08 §5.3's live half (B16a part 5): Auth's public settings show only this environment's providers (staging
 # keycloak, and azure from AT-1; production azure alone) and no other way in.
 if signin_live_ok "$app_env" <<<"$settings"; then
-  pass "Auth: SSO only, with this environment's providers (no e-mail, phone, anonymous or SAML sign-in)"
+  pass "Auth settings: only this environment's providers on; e-mail, phone, anonymous, SAML, passkeys and auto-confirm off"
 else
-  fail "Auth settings: only this environment's SSO providers on (08 §5.1); e-mail, phone, anonymous, SAML and auto-confirm off"
+  fail "Auth settings: only this environment's providers on (08 §5.1); e-mail, phone, anonymous, SAML, passkeys and auto-confirm off"
 fi
 
 if [[ "$(sql "select private_only from _realtime.tenants where external_id = 'realtime-dev'")" == t ]]; then

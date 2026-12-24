@@ -389,10 +389,10 @@ Exactly **one** sign-in provider is enabled in **production** (`azure`) and in l
 
 The config check runs in CI against `supabase/config.toml` and the compose `.env.example`, and on staging against the live Auth server's public `/auth/v1/settings` document (enabled providers, sign-up flags) [I: the exact fields are confirmed in S-AUTH-1]. It fails if a provider outside §5.1's list for that profile, e-mail sign-up or anonymous sign-in is on, if staging's two providers share an allowed domain, if a `.test` domain or a non-USJ tenant is allowed in the production profile, or if `wallet.provider = 'mock'` or the demo profile is set in production.
 
-*As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml` and the compose
-auth service on every pull request. *Part 5b:* `preflight.sh` checks the host `.env` before every deploy (the
-providers, tenants, domains, redirect entries, token lifetime and time-box of this environment) and `smoke.sh` reads
-the live `/auth/v1/settings` after it: only this environment's providers on, and SAML, passkeys and auto-confirm off.
+*As built Thu 24 Dec 2026 (B16a part 5b):* on the host, `preflight.sh` checks the `.env` before every deploy (the
+providers, tenants, domains, redirect entries, token lifetime and time-box of this environment), and `smoke.sh` reads
+the live `/auth/v1/settings` after it: only this environment's providers on, and e-mail, phone, anonymous, SAML,
+passkeys and auto-confirm off.
 
 ### 5.4 Sign-in flows
 **Mobile (Expo, RFC 8252-compliant) [V, 03 §4.2]:**

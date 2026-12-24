@@ -90,8 +90,8 @@ signin_rules() {
   tids="$(list_of AUTH_ALLOWED_TIDS)"
   domains="$(list_of AUTH_ALLOWED_EMAIL_DOMAINS)"
   local list='^[^ ,]+(,[^ ,]+)*$'
-  for name in AUTH_ALLOWED_PROVIDERS AUTH_ALLOWED_TIDS AUTH_ALLOWED_EMAIL_DOMAINS; do
-    rule=list-format
+  for name in AUTH_ALLOWED_PROVIDERS AUTH_ALLOWED_TIDS AUTH_ALLOWED_EMAIL_DOMAINS ADDITIONAL_REDIRECT_URLS; do
+    rule='list-format'
     # deploy.sh reads these raw, after the migrations have run: a space or an empty entry must stop before that.
     [[ "$(env_get "$name")" =~ $list ]] ||
       refuse "$name must be a comma-separated list without spaces or empty entries"
