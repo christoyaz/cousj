@@ -156,7 +156,7 @@ allow:
     reason: by design (03 §1.1, §3.8, §4.2; 02 DM-1), the driver edits their own trip through this SECURITY DEFINER RPC since trips, trip_changes and bookings have no client write; the caller is an active, attested auth.uid() and the trip's driver, else not_found, proved by 38-trip-edits and the generated matrix (B36)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_last_trip_change_p_booking_id uuid
-    reason: by design (05 M32), the last change of a trip read through the caller's own booking, as its passenger (only a change after their seat was confirmed) or its driver, else not_found, also across a block, proved by 38-trip-edits and the generated matrix (B36)
+    reason: by design (05 M32), the changes of a trip read through the caller's own booking, as its passenger (only changes after their seat was confirmed, merged since the one they kept) or its driver (the last change), else not_found, also across a block, proved by 38-trip-edits, 79-merged-trip-changes and the generated matrix (B36)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_acknowledge_trip_change_p_booking_id uuid, p_edit_seq integer
     reason: by design (05 M32 "Keep my seat"; 02 DM-1), the passenger marks a change seen on their own confirmed booking through this SECURITY DEFINER RPC since bookings has no client write; anyone else not_found, also across a block, proved by 38-trip-edits and the generated matrix (B36)

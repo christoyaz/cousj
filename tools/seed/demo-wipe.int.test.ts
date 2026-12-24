@@ -129,6 +129,7 @@ const SUMMARY = `select json_build_object(
   'tester', (select count(*) from public.profiles where id = '${TESTER}'),
   'campuses', (select count(*) from public.campuses),
   'holidays', (select count(*) from public.holidays),
+  'faculties', (select count(*) from public.faculties),
   'settings', (select count(*) from public.app_settings),
   'prices', (select count(*) from public.electricity_prices) + (select count(*) from public.fx_rates),
   'settings_by', (select count(*) from public.app_settings where updated_by is not null),
@@ -168,7 +169,14 @@ describe('demo-wipe.sql on the local database', () => {
     expect(after['identities']).toBe(40);
     expect(after['profiles']).toBe(40);
     expect(after['issuers']).toEqual([ISSUER]);
-    for (const kept of ['campuses', 'holidays', 'settings', 'prices', 'legal'] as const) {
+    for (const kept of [
+      'campuses',
+      'holidays',
+      'faculties',
+      'settings',
+      'prices',
+      'legal',
+    ] as const) {
       expect(after[kept]).toBe(reference[kept]);
     }
   });
