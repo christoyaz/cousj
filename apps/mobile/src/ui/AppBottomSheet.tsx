@@ -157,10 +157,11 @@ export function AppBottomSheet({
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
   // The height to come back to while the iOS keyboard is up (B06); null while it is down.
   const held = useRef<SheetIndex | null>(null);
-  const settle = (next: SheetIndex) => {
-    // A lower height with the keyboard up is the member's own drag; full is the library making room.
-    if (held.current !== null && next < 2) held.current = next;
-    setIndex(next);
+  const settle = (next: SheetIndex) => setIndex(next);
+  // Where the sheet starts to go. After a swipe with the keyboard up this comes before the keyboard's hide, and
+  // onChange only after it. A lower height is the member's own choice; full is the library making room.
+  const heading = (_from: number, to: number) => {
+    if (held.current !== null && (to === 0 || to === 1)) held.current = to;
   };
   const snapTo = (next: SheetIndex) => {
     sheet.current?.snapToIndex(next);
@@ -224,6 +225,7 @@ export function AppBottomSheet({
         onChange={(next: number) => {
           if (next === 0 || next === 1 || next === 2) settle(next);
         }}
+        onAnimate={heading}
         handleComponent={null}
         backgroundComponent={Background}
         backgroundStyle={{
