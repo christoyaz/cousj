@@ -19,3 +19,8 @@ export {
 } from './screens/DeleteAccountScreen';
 export { GoodbyeRoute } from './screens/GoodbyeRoute';
 export { GoodbyeScreen, type GoodbyeScreenProps } from './screens/GoodbyeScreen';
+export { DeletionScheduledRoute } from './screens/DeletionScheduledRoute';
+export {
+  DeletionScheduledScreen,
+  type DeletionScheduledScreenProps,
+} from './screens/DeletionScheduledScreen';

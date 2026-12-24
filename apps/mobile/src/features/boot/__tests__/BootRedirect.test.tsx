@@ -29,11 +29,18 @@ jest.mock('../../../lib/buildInfo', () => ({
 }));
 
 const Blank = () => null;
+const DELETING = accountRow({
+  deletion_requested_at: '2026-12-24T09:00:00+00:00',
+  deletion_due_at: '2027-01-03T09:00:00+00:00',
+});
 const routes = {
   index: Blank,
   '(auth)/welcome': Blank,
   'update-required': Blank,
   restricted: Blank,
+  'deletion-scheduled': Blank,
+  '(app)/trip/[tripId]/day': Blank,
+  '(app)/trip/[tripId]/edit': Blank,
   '(onboarding)/charter': Blank,
   '(account)/privacy/export': Blank,
   '(public)/legal/[doc]': Blank,
@@ -107,6 +114,15 @@ describe('BootRedirect: the guard falls through to the state’s route (05 §3.1
       '/charter',
     ],
     ['active, on M02 → Home', [present, online()], '/welcome', '/'],
+    ...(['/trips', '/', '/privacy/export', '/trip/a2800000/edit'] as const).map(
+      (from) =>
+        [
+          `deletionScheduled, from ${from} → its page (B43)`,
+          [present, online(DELETING)],
+          from,
+          '/deletion-scheduled',
+        ] as [string, Parameters<typeof fakeBootClient>, string, string],
+    ),
   ])('%s', async (_name, args, from, to) => {
     const rendered = await open(fakeBootClient(...args), from);
     await waitFor(() => expect(rendered.getPathname()).toBe(to));
@@ -116,6 +132,12 @@ describe('BootRedirect: the guard falls through to the state’s route (05 §3.1
     ['active stays on a tab route', [present, online()], 'active', '/trips'],
     ['signedOut stays on a legal text', [none, online()], 'signedOut', '/legal/charter'],
     ['signedOut stays on Help', [none, online()], 'signedOut', '/help'],
+    [
+      'deletionScheduled stays on the day of a trip it still drives (B43)',
+      [present, online(DELETING)],
+      'deletionScheduled',
+      '/trip/a2800000/day',
+    ],
     [
       'restricted stays on the data export',
       [present, online(accountRow({ status: 'banned' }))],
