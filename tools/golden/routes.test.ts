@@ -31,7 +31,7 @@ describe('golden/routes.json', () => {
     expect([golden[0]?.from.lon, golden[0]?.from.lat]).toEqual([35.6195, 33.979]);
     expect(golden[0]?.tolerance_pct).toBe(10);
     expect([golden[0]?.to.lon, golden[0]?.to.lat]).toEqual([35.562, 33.866]);
-    // Jounieh (20.5 km) and Dora (9.4 km) were recorded by the design (04 §3.3) without their start points, so the
+    // Jounieh (20.5 km) and Dora (9.4 km) were recorded by the design (research 04 §3.3) without their start points, so the
     // figures are information, not assertions.
     expect(golden.map((r) => r.recorded_km)).toEqual([20.3, 20.5, 9.4]);
     expect(golden[1]?.expected_km).toBeNull();

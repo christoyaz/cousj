@@ -86,7 +86,7 @@ describe('the reference places (02 §14.4)', () => {
     expect(area('CZB', ['Zahle'], 15)).toBeGreaterThanOrEqual(3);
   });
 
-  it('lies inside the rough box of its district (a wrong district or a mistyped point fails)', () => {
+  it('lies inside the rough box of its district (catches a gross error: a point in the wrong region or a swapped coordinate)', () => {
     // [west, south, east, north] in degrees: generous boxes, enough to catch a swapped or mistyped coordinate.
     const box: Record<string, [number, number, number, number]> = {
       Beirut: [35.45, 33.85, 35.55, 33.93],
