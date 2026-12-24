@@ -6,14 +6,14 @@
 
 Tunable values live in one table, `public.app_settings` ([`20261018040000_b03b_settings_helpers.sql`](../../supabase/migrations/20261018040000_b03b_settings_helpers.sql)). Changing one is configuration: no new release of the app or the console.
 
-| Column                                          | Meaning                                                                                                                                                  |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `key`, `value`                                  | a dotted name and a JSON value                                                                                                                           |
-| `value_schema`                                  | the type and bounds; a table constraint refuses a value that does not match                                                                              |
-| `visibility`                                    | `public`, `member` or `staff` (default). Members read only `public` and `member` rows, by row-level security (`11-settings-registry-isolation.test.sql`) |
-| `editable`                                      | whether the console may change it                                                                                                                        |
-| `setting_group`, `phase`, `description_key`     | console grouping, the build phase, the i18n key of the description                                                                                       |
-| `version`, `updated_by`, `reason`, `updated_at` | who last saved what, and why                                                                                                                             |
+| Column                                          | Meaning                                                                                                                                                                                                                  |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `key`, `value`                                  | a dotted name and a JSON value                                                                                                                                                                                           |
+| `value_schema`                                  | the type and bounds; a table constraint refuses a value that does not match                                                                                                                                              |
+| `visibility`                                    | `public`, `member` or `staff` (default). Members read only `public` and `member` rows, by row-level security (`supabase/tests/database/01-settings-helpers.test.sql`, `supabase/tests/rls/public.app_settings.test.sql`) |
+| `editable`                                      | whether the console may change it                                                                                                                                                                                        |
+| `setting_group`, `phase`, `description_key`     | console grouping, the build phase, the i18n key of the description                                                                                                                                                       |
+| `version`, `updated_by`, `reason`, `updated_at` | who last saved what, and why                                                                                                                                                                                             |
 
 - Server code reads a value with `private.setting(key)`.
 - Cross-key rules are checked on the rows themselves (for example, the publish lead must stay longer than the request cut-off, and a wallet product limit may not pass its legal ceiling).

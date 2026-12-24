@@ -5,7 +5,7 @@
 
 ## Identity providers
 
-Sign-in is single sign-on only, through Supabase Auth (GoTrue). The production compose file turns e-mail, phone and anonymous sign-up off whatever the `.env` says (`infra/compose/docker-compose.cousj.yml`; no test asserts these three lines).
+Sign-in is single sign-on only, through Supabase Auth (GoTrue). The production compose file turns e-mail, phone and anonymous sign-up off whatever the `.env` says (`infra/compose/docker-compose.cousj.yml`; no test asserts these three lines). `infra/scripts/preflight.sh` also refuses any `ENABLE_*` sign-up or auto-confirm value other than false (`tools/checks/host-scripts.test.ts`), and `tools/keycloak/gotrue.int.test.ts` proves the sign-up refusal on the local stack.
 
 | Environment    | Provider                                                                                          | State on main                                                                               |
 | -------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -37,9 +37,9 @@ The token carries `app_status` and `app_priv` for the user interface only. Funct
 
 ## Sessions and step-up
 
-- Refresh tokens rotate; a session ends after 30 days (`GOTRUE_SESSIONS_TIMEBOX=720h` on staging, and rule C5 in the token hook, `06-hook-custom-access-token.test.sql`).
-- Only a real provider sign-in records an "SSO time" (`private.session_sso`). `private.assert_recent_sso` reads it: 8 hours for every staff call; a short window (`wallet.step_up_max_age`, or 10 minutes for sanctions) for role changes and sanctions (`46-console-staff.test.sql`, `04-identity-roles.test.sql`).
-- A blocked member, a suspension or a ban takes effect at once because every call re-checks the tables (`private.assert_active_member`, which also refuses a scheduled deletion; `10-private-helpers.test.sql`).
+- Refresh rotation is set for the local stack only and not verified on staging. A session ends after 30 days (`GOTRUE_SESSIONS_TIMEBOX=720h` on staging, and rule C5 in the token hook, `06-hook-custom-access-token.test.sql`).
+- Only a real provider sign-in records an "SSO time" (`private.session_sso`). `private.assert_recent_sso` reads it: 8 hours for every staff call; a short window (`wallet.step_up_max_age`, or 10 minutes for sanctions) for role changes and sanctions (`46-console-staff.test.sql`, `04-identity-roles.test.sql`, `60-sanction-ban.test.sql`).
+- A blocked member, a suspension or a ban takes effect at once because every call re-checks the tables (`private.assert_active_member`, which also refuses a scheduled deletion; `10-private-helpers.test.sql`; the scheduled-deletion refusal also in `80-account-deletion-request.test.sql`).
 
 ## Authorisation model
 

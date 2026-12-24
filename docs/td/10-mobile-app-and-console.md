@@ -44,7 +44,7 @@ The boot state machine (`features/boot/boot-machine.ts`) chooses signed out, unr
 
 ### Device data and permissions
 
-On the phone: the encrypted session, the account-state cache, the chosen navigation app and a few hint counters. Android backup is off (`app.config.ts`, `tools/checks/native-guard.test.ts`). Location is foreground only; a trip's live sharing runs as a foreground task ([ADR 0019](../adr/0019-live-location-task.md); background modes are refused by `native-guard.test.ts`). Notifications are asked for on the device and the token is registered with `register_push_token`.
+On the phone: the encrypted session, the account-state cache, the chosen navigation app and a few hint counters. Android backup is off (`apps/mobile/app.config.ts`; no test checks it). Location is foreground only; a trip's live sharing runs as a foreground task ([ADR 0019](../adr/0019-live-location-task.md); background modes are refused by `native-guard.test.ts`). Notifications are asked for on the device and the token is registered with `register_push_token`.
 
 ### Build profiles
 
