@@ -62,6 +62,17 @@ describe('scene coverage', () => {
     expect(problems(inputs({ flows: listed, knownMissing: {} }))).toEqual([]);
   });
 
+  // maestro-run picks flows by tag: one tagged `manual` is in no run.
+  it('does not count a flow tagged manual, and counts a top flow listed by name', () => {
+    const manual = 'appId: a\ntags:\n  - manual\n  - scene:DS-09\n---\n- launchApp\n';
+    const flows = { ...inputs().flows, 'e2e/maestro/auth/m.yaml': manual };
+    expect(problems(inputs({ flows, knownMissing: {} }))).toEqual(['DS-09 app has no test']);
+    const top = { ...inputs().flows, 'e2e/maestro/top.yaml': flow('DS-09') };
+    expect(
+      problems(inputs({ flows: top, suites: ['top.yaml', 'a.yaml', 'b.yaml'], knownMissing: {} })),
+    ).toEqual([]);
+  });
+
   it('does not count a flow with no command, or a scene written outside `tags:`', () => {
     const empty = 'appId: a\ntags:\n  - scene:DS-09\n---\n# to be written\n';
     const elsewhere = 'appId: a\nenv:\n  - scene:DS-09\ntags:\n  - core\n---\n- launchApp\n';
