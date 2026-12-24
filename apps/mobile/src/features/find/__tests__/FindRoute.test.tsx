@@ -395,6 +395,11 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
     expect(mockPush.mock.calls).toEqual([['/saved-searches']]);
   });
 
+  it('draws no empty radio group when there is no recent campus', async () => {
+    await renderWithI18n(<FindRoute />);
+    expect(JSON.stringify(screen.toJSON()).match(/"radiogroup"/g)).toHaveLength(1);
+  });
+
   it('draws them under Recent and outside the campus radio groups', async () => {
     mockSaved = { status: 'ready', rides: [RIDE] };
     mockRecent = [{ campusId: CXA }];

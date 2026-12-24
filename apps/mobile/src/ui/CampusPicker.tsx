@@ -251,7 +251,7 @@ export function CampusPicker({
         ) : (
           // What stands between is no radio: one group above it and one below.
           <View testID={`${testID}-list`}>
-            <View accessibilityRole="radiogroup">{recentRows}</View>
+            {recentRows === null ? null : <View accessibilityRole="radiogroup">{recentRows}</View>}
             {between}
             <View accessibilityRole="radiogroup">{allRows}</View>
           </View>
