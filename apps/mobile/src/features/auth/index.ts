@@ -8,8 +8,10 @@ export {
   completeCallback,
   signIn,
   signOut,
+  STEP_UP_PROMPT,
   type AuthBrowser,
   type Provider,
   type SignInDeps,
   type SignInResult,
 } from './sign-in';
+export { signInBuild } from './sign-in-build';

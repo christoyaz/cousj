@@ -19,6 +19,12 @@ export const SIGN_IN_SCOPES = 'openid profile email';
  */
 export const SIGN_IN_PROMPT = 'select_account';
 
+/**
+ * The prompt of a step-up (05 §6.13; 08 §5.9): the provider asks for the password again, so the new session
+ * proves a sign-in made just now (private.session_sso), which the deletion asks for.
+ */
+export const STEP_UP_PROMPT = 'login';
+
 /** The providers `auth.provider` may name (B03b's app_settings row). */
 export type Provider = 'keycloak' | 'azure';
 
@@ -36,6 +42,7 @@ export async function authorizeUrl(
   auth: Pick<Auth, 'signInWithOAuth'>,
   provider: Provider,
   redirectTo: string,
+  prompt = SIGN_IN_PROMPT,
 ): Promise<string> {
   const { data, error } = await auth.signInWithOAuth({
     provider,
@@ -43,7 +50,7 @@ export async function authorizeUrl(
       redirectTo,
       skipBrowserRedirect: true,
       scopes: SIGN_IN_SCOPES,
-      queryParams: { prompt: SIGN_IN_PROMPT },
+      queryParams: { prompt },
     },
   });
   if (error !== null) throw error;
@@ -82,6 +89,8 @@ export interface SignInDeps {
   redirectTo: string;
   /** True in the e2e build only, so each run starts with no browser session (05 §6.1 step 4, PLAN F3). */
   ephemeral: boolean;
+  /** The provider's prompt; STEP_UP_PROMPT for a step-up, the account picker (SIGN_IN_PROMPT) when left out. */
+  prompt?: string;
 }
 
 const failed = (code: AppError['code']): SignInResult => ({ kind: 'failed', error: { code } });
@@ -103,7 +112,7 @@ function authFailure(error: unknown): SignInResult {
 export async function signIn(deps: SignInDeps): Promise<SignInResult> {
   let url: string;
   try {
-    url = await authorizeUrl(deps.auth, deps.provider, deps.redirectTo);
+    url = await authorizeUrl(deps.auth, deps.provider, deps.redirectTo, deps.prompt);
   } catch (error) {
     return authFailure(error);
   }

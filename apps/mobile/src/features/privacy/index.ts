@@ -11,3 +11,11 @@ export {
 } from './screens/ConsentsScreen';
 export { ExportRoute } from './screens/ExportRoute';
 export { ExportScreen, type ExportScreenProps, type ExportState } from './screens/ExportScreen';
+export { DeleteAccountRoute } from './screens/DeleteAccountRoute';
+export {
+  DeleteAccountScreen,
+  type DeleteAccountScreenProps,
+  type DeleteAccountState,
+} from './screens/DeleteAccountScreen';
+export { GoodbyeRoute } from './screens/GoodbyeRoute';
+export { GoodbyeScreen, type GoodbyeScreenProps } from './screens/GoodbyeScreen';

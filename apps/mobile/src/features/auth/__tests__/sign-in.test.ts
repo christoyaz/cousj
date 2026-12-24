@@ -5,7 +5,14 @@
 import { LargeSecureStore } from '../../../lib/large-secure-store';
 import { SESSION_STORAGE_KEY, createSupabase } from '../../../lib/supabase';
 import { secureStoreFakes } from '../../../test/secure-store-fakes';
-import { SIGN_IN_SCOPES, authorizeUrl, completeCallback, exchangeCode, signOut } from '../sign-in';
+import {
+  SIGN_IN_SCOPES,
+  STEP_UP_PROMPT,
+  authorizeUrl,
+  completeCallback,
+  exchangeCode,
+  signOut,
+} from '../sign-in';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -95,6 +102,16 @@ describe('authorizeUrl (05 §6.1 step 3)', () => {
     for (const provider of ['keycloak', 'keycloak', 'azure'] as const) {
       const url = new URL(await authorizeUrl(supabase.auth, provider, REDIRECT));
       expect(url.searchParams.getAll('prompt')).toEqual(['select_account']);
+    }
+  });
+});
+
+describe('authorizeUrl for a step-up (05 §6.13; 08 §5.9)', () => {
+  it('asks the provider to sign the member in again: prompt=login, never the silent session', async () => {
+    const { supabase } = client();
+    for (const provider of ['keycloak', 'azure'] as const) {
+      const url = new URL(await authorizeUrl(supabase.auth, provider, REDIRECT, STEP_UP_PROMPT));
+      expect(url.searchParams.getAll('prompt')).toEqual(['login']);
     }
   });
 });
