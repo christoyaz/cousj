@@ -8,6 +8,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { BootState } from '../../boot/boot-machine';
+import { setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import { WelcomeRoute } from '../screens/WelcomeRoute';
 
@@ -244,7 +245,10 @@ describe('WelcomeRoute: M02 wired to the sign-in (05 §6.1)', () => {
 
   describe('offline', () => {
     beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    afterEach(async () => {
+      jest.useRealTimers();
+      await act(() => setConnection({ offline: false }));
+    });
 
     it('no network on Sign in: the offline strip and the greyed button, enabled again 10 s later', async () => {
       const offline = Object.assign(new Error('Failed to fetch'), {
@@ -278,6 +282,39 @@ describe('WelcomeRoute: M02 wired to the sign-in (05 §6.1)', () => {
       });
       expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
       expect(screen.getByText(/contact help with code M02/)).toBeOnTheScreen();
+    });
+
+    it('the app learns it is offline while the page is up: the strip, the greyed button and the reason', async () => {
+      await renderWithI18n(<WelcomeRoute />);
+      expect(button()).toBeEnabled();
+      await act(() => setConnection({ offline: true }));
+      expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+      expect(screen.getByText('Sign-in needs an internet connection.')).toBeOnTheScreen();
+      expect(button()).toBeDisabled();
+      await act(() => setConnection({ offline: false }));
+      expect(button()).toBeEnabled();
+    });
+
+    it('back from the browser, an exchange with no answer ends after 15 s with the offline strip (05 §9.1)', async () => {
+      mockAuth.exchangeCodeForSession.mockImplementationOnce(() => new Promise(() => undefined));
+      mockOpen.mockResolvedValue({ type: 'success', url: `${REDIRECT}?code=fixture-code-9` });
+      await renderWithI18n(<WelcomeRoute />);
+      await fireEvent.press(button());
+      expect(await screen.findByText('Signing you in…')).toBeOnTheScreen();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(14_999);
+      });
+      expect(screen.getByText('Signing you in…')).toBeOnTheScreen();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.queryByText('Signing you in…')).toBeNull();
+      expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+      // The page's own recheck gives the button back.
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10_000);
+      });
+      expect(button()).toBeEnabled();
     });
 
     it('the gate found no network (no provider): the page asks the gate again every 10 s and on return to the front', async () => {
