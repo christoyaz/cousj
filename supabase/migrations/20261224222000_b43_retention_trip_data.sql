@@ -1,6 +1,7 @@
 -- B43 part 7d (design 02 §10.1; 08 §20.4, §20.7; T-RET-01): three more steps of private.job_privacy_retention.
 -- Trip end is 02 §10.1's coalesce(completed_at, arrived_at, cancelled_at, window_end_at). Periods are counted in
--- hours, so nothing depends on the session time zone. series_bookings (B37) has its own step, not built here.
+-- hours, so nothing depends on the session time zone, except a standing seat's 12 months (series_bookings, B37):
+-- those are Beirut calendar months before p_now.
 
 create function private.job_retention_locations(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
@@ -10,8 +11,7 @@ declare
   v_rows integer := 0;
   v_n integer;
 begin
-  -- Trips that are over. One still 'arrived' (an open case keeps it from completing) loses its points like any other,
-  -- all but the driver's pin, which the trips_home_pin CHECK holds until it completes.
+  -- Trips that are over. One still 'arrived' (an open case keeps it from completing) loses its points like any other.
   select coalesce(array_agg(t.id), '{}') into v_due from public.trips as t
   where t.status in ('arrived', 'completed', 'cancelled', 'lapsed')
     and coalesce(t.completed_at, t.arrived_at, t.cancelled_at, t.window_end_at) <= p_now - interval '720 hours';
@@ -21,8 +21,8 @@ begin
   where q.trip_id = any (v_due) and q.pickup_point is not null;
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
   update public.trips as t
-  set route_line = null, home_pin = case when t.status = 'arrived' then t.home_pin end
-  where t.id = any (v_due) and (t.route_line is not null or (t.home_pin is not null and t.status <> 'arrived'));
+  set route_line = null, home_pin = null
+  where t.id = any (v_due) and (t.route_line is not null or t.home_pin is not null);
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
   delete from private.route_quotes as q where q.created_at <= p_now - interval '24 hours';
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
@@ -36,10 +36,24 @@ begin
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
   delete from public.trip_series as s where s.status = 'ended' and s.ended_at <= p_now - interval '720 hours';
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
+  -- Standing seats: only an ended one has an ended_at. Its bookings stay, without the link (set null).
+  update public.series_bookings as sb set pickup_point = null
+  where sb.ended_at <= p_now - interval '720 hours' and sb.pickup_point is not null;
+  get diagnostics v_n = row_count; v_rows := v_rows + v_n;
+  delete from public.series_bookings as sb
+  where sb.ended_at <= ((p_now at time zone 'Asia/Beirut') - interval '12 months') at time zone 'Asia/Beirut';
+  get diagnostics v_n = row_count; v_rows := v_rows + v_n;
   return v_rows;
 end;
 $$;
 revoke all on function private.job_retention_locations(timestamptz) from public, anon, authenticated, service_role;
+
+-- A declined request keeps a new one between the two away (request.decline_cooldown_days), and is deleted after 30
+-- days, so the cool-down cannot be longer (a stored value is kept or lowered; the version is not moved).
+update public.app_settings
+set value_schema = value_schema || '{"maximum":30}'::jsonb,
+    value = to_jsonb(least((value #>> '{}')::integer, 30))
+where key = 'request.decline_cooldown_days';
 
 create function private.job_retention_requests(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''

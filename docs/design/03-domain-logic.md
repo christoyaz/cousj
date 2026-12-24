@@ -198,7 +198,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `invite.max_pending_per_trip` | 8 | — | create invite |
 | `invite.max_created_per_day` | 20 | — | create invite (new, B32 part 3a) |
 | `invite.max_pending_per_passenger` | 5 | — | create invite (new, B32 part 3a: Claude's call, 18 Dec 2026) |
-| `request.decline_cooldown_days` | 7 | — | create request, create invite (new, B32 part 3a; 08 §9.2) |
+| `request.decline_cooldown_days` | 7 (at most 30 *as built Thu 24 Dec 2026, B43*: a declined request is deleted after 30 days) | — | create request, create invite (new, B32 part 3a; 08 §9.2) |
 | `invite.max_detour_growth_s` | 300 | — | DL-13 |
 | `match.time_window_min` | 30 | — | search |
 | `match.corridor_radius_m` | 3000 | — | search prefilter |
@@ -225,7 +225,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `chat.read_only_after_trip` / `chat.read_only_after_cancel` / `chat.purge_after_trip` | 24 h / 2 h / 30 days (*as built Tue 15 Dec 2026, B35 part 1a: 168 h, a week, after S0-126; maxima 720 h / 168 h / 365 days*) | — | §3.15 |
 | `chat.max_chars` / `chat.max_per_minute` | 1000 / 30 | — | send_message |
 | `ratings.window` / `ratings.min_for_average` / `ratings.prompt_after_arrival` | 7 days / 3 / 30 min | — | §3.14 |
-| `reliability.window` | 12 months | — | §3.13 |
+| `reliability.window` | 12 months (at most 12 *as built Thu 24 Dec 2026, B43*: marks are deleted after 12 months) | — | §3.13 |
 | `moderation.suspend_days` / `moderation.ban_requires_admin` | [7, 30] / true | — | §3.17 |
 | `moderation.involved_report_days` / `moderation.involved_ride_days` (staff, editable; *as built Fri 18 Dec 2026, B40 L1*) | 90 / 30 (the first at most 365 *as built Thu 24 Dec 2026, B43*: reports go 12 months after closing) | — | §4.9 `sanction_target`, 06 §5.3 |
 | `moderation.denylist` (staff, editable; *as built, B35 part 2c*) | [] | — | 08 §9.4, send_message |

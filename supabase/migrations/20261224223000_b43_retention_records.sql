@@ -21,6 +21,13 @@ end;
 $$;
 revoke all on function private.job_retention_notifications(timestamptz) from public, anon, authenticated, service_role;
 
+-- Marks older than 12 months are deleted, so the window they are counted over cannot be longer (a stored value is
+-- kept or lowered; the version is not moved).
+update public.app_settings
+set value_schema = value_schema || '{"maximum":12}'::jsonb,
+    value = to_jsonb(least((value #>> '{}')::integer, 12))
+where key = 'reliability.window';
+
 create function private.job_retention_reliability(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
