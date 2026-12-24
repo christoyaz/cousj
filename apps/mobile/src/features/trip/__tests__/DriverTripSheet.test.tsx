@@ -288,4 +288,101 @@ describe('DriverTripSheet (M26, the driver)', () => {
       expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
     });
   });
+
+  describe('The riders, each a row that opens their person card (S0-110, 05 M35; B36)', () => {
+    const rider = (patch: Partial<DriverTripSeat> = {}): DriverTripSeat => ({
+      bookingId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+      status: 'confirmed',
+      pickupSeq: 1,
+      atPickupAt: null,
+      boardedAt: null,
+      hereOpensAt: '2026-12-15T05:00:00Z',
+      absentOpensAt: '2026-12-15T05:40:00Z',
+      codeState: null,
+      rider: {
+        id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
+        firstName: 'Karim',
+        lastName: 'Haddad',
+        verified: false,
+      },
+      ...patch,
+    });
+
+    it('names each rider in full, with the Verified mark only when it is true', async () => {
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({
+            seats: [
+              rider(),
+              rider({
+                bookingId: 'b0000000-0000-4000-8000-000000000002',
+                status: 'boarded',
+                rider: {
+                  id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b99',
+                  firstName: 'Léa',
+                  lastName: 'Azar',
+                  verified: true,
+                },
+              }),
+            ],
+          })}
+          now={NOW}
+          onRequests={jest.fn()}
+        />,
+      );
+      expect(screen.getByText(/Karim\s*Haddad/)).toBeOnTheScreen();
+      expect(screen.getByLabelText('Léa Azar, Verified')).toBeOnTheScreen();
+      expect(screen.queryByLabelText('Karim Haddad, Verified')).toBeNull();
+    });
+
+    it('opens the rider’s card from the row, with the rider’s id', async () => {
+      const onOpenRider = jest.fn();
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({ seats: [rider()] })}
+          now={NOW}
+          onRequests={jest.fn()}
+          onOpenRider={onOpenRider}
+        />,
+      );
+      await fireEvent.press(screen.getByRole('button', { name: 'Karim Haddad' }));
+      expect(onOpenRider).toHaveBeenCalledWith('5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a');
+    });
+
+    it('is plain text while the screen gives no action', async () => {
+      await renderWithI18n(
+        <DriverTripSheet trip={trip({ seats: [rider()] })} now={NOW} onRequests={jest.fn()} />,
+      );
+      expect(screen.getByText(/Karim\s*Haddad/)).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Karim Haddad' })).toBeNull();
+    });
+
+    it('leaves out a seat with no rider', async () => {
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({
+            seats: [rider({ bookingId: 'b0000000-0000-4000-8000-000000000003', rider: null })],
+          })}
+          now={NOW}
+          onRequests={jest.fn()}
+          onOpenRider={jest.fn()}
+        />,
+      );
+      expect(screen.queryByText(/Karim/)).toBeNull();
+    });
+
+    it('keeps the red Remove row under a confirmed rider', async () => {
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({ seats: [rider()] })}
+          now={NOW}
+          onRequests={jest.fn()}
+          onOpenRider={jest.fn()}
+          onRemovePassenger={jest.fn()}
+        />,
+      );
+      expect(screen.getByRole('button', { name: 'Karim Haddad' })).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Remove Karim Haddad' })).toBeOnTheScreen();
+    });
+  });
 });
