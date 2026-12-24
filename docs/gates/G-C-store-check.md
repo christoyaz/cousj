@@ -44,9 +44,10 @@ access), so the list below was built from Apple's guidelines directly.
 
 "Met in code" means the code does it on `main`; none of this was seen on an iPhone.
 
-## Google Play: `play-policy-insights`
+## Google Play
 
-**Not run.** The skill is in Google's Android skills repository, which this session may not read, and it needs
-`expo prebuild -p android` first. No account or secret would be needed, so it can run in a session or on the student's
-computer that can fetch it (`py -3.13 -I`, with a local `play_store_info.json`, folder deleted afterwards, as research
-13 says). The Data safety and foreground-service drafts are in the G-C record.
+The skill `play-policy-insights` was **not** run (it is in Google's Android skills repository, which this session may not
+read). The Play side was checked by hand, from the generated Android manifest, the linked libraries' manifests, the code
+and Google's own help pages: see [G-C-play-check.md](G-C-play-check.md). Its main findings: no background location and no
+sensitive permission left in the release manifest; the foreground-service declaration needs two more sentences and a video; the
+Data safety draft holds; **account deletion (in the app and on a web link) is the open Play gap**, as it is Apple's. The Data safety and foreground-service drafts are in the G-C record.

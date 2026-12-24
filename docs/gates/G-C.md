@@ -42,12 +42,12 @@ simulator for this record.
 
 ## Added by S0-144
 
-| #   | Line                                                    | State  | Evidence, or what is missing                 |
-| --- | ------------------------------------------------------- | ------ | -------------------------------------------- |
-| S1  | Store rows for design 08 §21                            | Partly | Drafted below, not approved, not yet in §21. |
-| S2  | App Store privacy-label table beside Google Data safety | Partly | Drafted below, not approved.                 |
-| S3  | Android `play-policy-insights` run once                 | Open   | Needs a local `expo prebuild`; not run.      |
-| S4  | Apple Compliance Audit checklist read                   | Open   | Not done.                                    |
+| #   | Line                                                    | State  | Evidence, or what is missing                                                                                                                     |
+| --- | ------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1  | Store rows for design 08 §21                            | Partly | Drafted below, not approved, not yet in §21.                                                                                                     |
+| S2  | App Store privacy-label table beside Google Data safety | Partly | Drafted below, not approved.                                                                                                                     |
+| S3  | Android `play-policy-insights` run once                 | Partly | The skill was not run; a by-hand check of the generated manifest, the libraries and Google's pages is in [G-C-play-check.md](G-C-play-check.md). |
+| S4  | Apple Compliance Audit checklist read                   | Open   | Not done.                                                                                                                                        |
 
 ## Runs behind this record
 
