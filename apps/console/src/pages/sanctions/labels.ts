@@ -1,5 +1,6 @@
 // The words for an account state and a sanction step (design 06 §9.3). The values are the server's text, so one this
 // build has no label for reads as the group's generic label and never as the raw value.
+import { SANCTION_REASON_CODES, type SanctionReasonCode } from '@cousj/api-client';
 import type { TFunction } from 'i18next';
 
 export function statusLabel(t: TFunction, status: string): string {
@@ -10,4 +11,19 @@ export function statusLabel(t: TFunction, status: string): string {
 
 export function stepLabel(t: TFunction, step: string): string {
   return t(`console.sanctions.step.${step}`, { defaultValue: t('console.sanctions.step.unknown') });
+}
+
+/** The category picker of a suspension or a ban: what the member is shown (S0-82); nothing is picked beforehand. */
+export function categoryChoice(t: TFunction) {
+  const labels: Record<SanctionReasonCode, string> = {
+    unsafe_driving: t('console.sanctions.category.unsafeDriving'),
+    harassment: t('console.sanctions.category.harassment'),
+    false_information: t('console.sanctions.category.falseInformation'),
+    repeated_no_shows: t('console.sanctions.category.noShows'),
+    other: t('console.sanctions.category.other'),
+  };
+  return {
+    legend: t('console.sanctions.category.legend'),
+    options: SANCTION_REASON_CODES.map((value) => ({ value, label: labels[value] })),
+  };
 }

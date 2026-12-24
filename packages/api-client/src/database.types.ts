@@ -913,6 +913,7 @@ export type Database = {
           lifts_action_id: string | null;
           moderator_id: string;
           reason: string;
+          reason_code: string | null;
           report_ids: string[];
           starts_at: string;
           suspend_days: number | null;
@@ -932,6 +933,7 @@ export type Database = {
           lifts_action_id?: string | null;
           moderator_id: string;
           reason: string;
+          reason_code?: string | null;
           report_ids?: string[];
           starts_at?: string;
           suspend_days?: number | null;
@@ -950,6 +952,7 @@ export type Database = {
           lifts_action_id?: string | null;
           moderator_id?: string;
           reason?: string;
+          reason_code?: string | null;
           report_ids?: string[];
           starts_at?: string;
           suspend_days?: number | null;
@@ -2087,6 +2090,7 @@ export type Database = {
           p_action: string;
           p_client_request_id?: string;
           p_reason: string;
+          p_reason_code?: string;
           p_report_ids?: string[];
           p_user_id: string;
           p_user_message?: string;
