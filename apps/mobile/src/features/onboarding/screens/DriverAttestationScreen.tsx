@@ -83,7 +83,7 @@ export function DriverAttestationScreen({
           </AppText>
         </View>
         {/* The padding holds the rows' hitSlop: Android gives a view no touch outside its parent. */}
-        <View style={{ paddingVertical: theme.space['2'] }}>
+        <View style={{ paddingVertical: theme.space['2'], gap: theme.space['3'] }}>
           <AttestationItem
             dense
             label={t('profile.driver.licence')}
