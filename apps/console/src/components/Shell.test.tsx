@@ -250,7 +250,9 @@ describe('the console shell (design 06 §8.1)', () => {
     await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
     state.refused = true;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(await within(nav).findByRole('link', { name: /^Reports/ })).toBeTruthy();
+    expect(
+      await within(nav).findByRole('link', { name: 'Reports Count unavailable' }),
+    ).toBeTruthy();
     const reads = state.reads;
     expect(reads).toBe(2); // the poll asked once more
     await act(() => vi.advanceTimersByTimeAsync(180_000));
@@ -265,7 +267,9 @@ describe('the console shell (design 06 §8.1)', () => {
     await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
     state.failing = true;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(await within(nav).findByRole('link', { name: /^Reports/ })).toBeTruthy();
+    expect(
+      await within(nav).findByRole('link', { name: 'Reports Count unavailable' }),
+    ).toBeTruthy();
     state.failing = false;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(await within(nav).findByRole('link', { name: 'Reports 3 waiting' })).toBeTruthy();

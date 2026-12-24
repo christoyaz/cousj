@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { useAuth, type MfaStart } from '../../auth/AuthProvider';
+import { SessionTimers } from '../../auth/SessionTimers';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 
@@ -79,6 +80,9 @@ export function MfaPage() {
   const shell = (children: React.ReactNode) => (
     <main className="grid min-h-screen place-items-center bg-background p-6 font-sans text-foreground">
       <title>{t('console.shell.productName')}</title>
+      {/* A running session sent here by an mfa_required read keeps its idle and 8-hour limits; for a sign-in that has
+          not started a session there is nothing to time (the component draws nothing). */}
+      <SessionTimers />
       <div className="grid w-full max-w-md gap-4">{children}</div>
     </main>
   );
