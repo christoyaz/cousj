@@ -43,10 +43,9 @@ An ADR is required for:
 
 ## Named by the design, not written yet
 
-| ADR                                                                    | Step | Source                                                                                            |
-| ---------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------- |
-| 0002, the environments                                                 | B16  | 09 §9.5; `BUILD-STEPS.md` B16 (carried Thu 12 Nov 2026, confirmed by the student Mon 16 Nov 2026) |
-| Moving the repository to WSL, only if the B03 measurements call for it | B03  | `BUILD-STEPS.md` B03; 01 §5.2.1                                                                   |
-| The trap F3 option                                                     | B21  | `BUILD-STEPS.md` B21                                                                              |
+| ADR                                                                    | Step | Source                          |
+| ---------------------------------------------------------------------- | ---- | ------------------------------- |
+| Moving the repository to WSL, only if the B03 measurements call for it | B03  | `BUILD-STEPS.md` B03; 01 §5.2.1 |
+| The trap F3 option                                                     | B21  | `BUILD-STEPS.md` B21            |
 
 09 §9.5 names "ADR-0001 stack, 0002 environments, 0003 iOS lane". 0001 records the stack's build tools (the workspace toolchain), so 0002 and 0003 keep their subjects ([decisions log](../decisions-log.md), B01b).

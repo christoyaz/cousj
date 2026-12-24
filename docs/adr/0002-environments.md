@@ -34,9 +34,10 @@ given setting is changed.
    | Deploys  | `pnpm dev:up`                                        | pull-request checks | automatic after each change lands on `main`, until the student's rc.1 tag (ADR 0020) | only after the student's approval |
 
    The code is the same in all four: an environment differs by `.env` values, by `APP_ENV` and by public-config
-   rows (01 §1.3 item 3). Code may read `APP_ENV` to refuse something (seeds refuse `production`; production
-   refuses seed sentinels; some settings changes are refused in production), but no feature exists in one
-   environment only. Staging has no Entra test directory today (`AZURE_ENABLED=false` in
+   rows (01 §1.3 item 3). Code may read `APP_ENV` to refuse or enable something (the seeds and the demo reset
+   refuse `production`; some settings changes are refused in production; production builds leave the
+   identity provider's end-session off). By design (01 §1.3 item 4) production also refuses seed sentinels;
+   no code check of that exists yet. Staging has no Entra test directory today (`AZURE_ENABLED=false` in
    `infra/compose/staging.plain.env`; runbook `staging-host.md`), unlike the plan of 01 §5.1. The guards that
    keep a development convenience out of the hosted environments run in CI: `cleartext-guard` (plain HTTP only
    in the development build), `profile-guard` (no production example turns on the `idp-dev`, `mockwallet` or
@@ -53,8 +54,8 @@ given setting is changed.
    - **Local stack only**: `supabase/config.toml` configures the CLI stack used by `local` and `ci`. Staging and
      production do not read it. Their redirect allow-list and GoTrue settings come from the compose environment
      (`ADDITIONAL_REDIRECT_URLS`, `GOTRUE_*` names from the host's `.env`; a name left unset takes GoTrue's
-     default, for example the authenticator factor, whose `MFA_TOTP_*` lines in the vendored compose are
-     commented out). **Changing a plain hosted value is two acts:** a pull request edits
+     default; the authenticator factor's `MFA_TOTP_*` lines in the vendored compose are commented out, so
+     GoTrue's default applies and setting the names in `.env` alone changes nothing). **Changing a plain hosted value is two acts:** a pull request edits
      `infra/compose/staging.plain.env`, and the student edits the host's `.env` by hand to match, because
      `env-assemble.sh` runs once (runbook `staging-host.md`, step 11). A change to local sign-in behaviour is
      made in `supabase/config.toml`, with a test in `tools/ci/gate-wiring.test.ts`.
