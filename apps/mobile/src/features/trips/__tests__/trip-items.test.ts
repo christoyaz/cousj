@@ -150,3 +150,11 @@ describe('splitMyTrips', () => {
     expect(past.map((i) => i.id)).toEqual([newer.tripId, older.tripId]);
   });
 });
+
+describe('toTripsItem: why the driver cancelled (05 M12)', () => {
+  it('carries the reason on a seat the driver cancelled', () => {
+    expect(
+      toTripsItem(ride({ status: 'cancelled_by_driver', cancelReason: 'car_problem' })),
+    ).toMatchObject({ status: 'cancelled_by_driver', cancelReason: 'car_problem' });
+  });
+});

@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 09); 06 §5.7, §9.6, §9.11; RB-MFA-RESET; the configuration reference (CR); the deletion-requests runbook (08 §20); index OQ-EB-21; DG 05; 01 §8.4.1. Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `infra/scripts/bootstrap-admin.sh`, `deploy.sh`, `apps/console/src/pages/staff/`, `apps/mobile/src/features/privacy/`, migrations `b03c_audit_log`, `b09_identity_roles_hooks`, `audit_lows`, `b43_*`; `docs/runbooks/README.md`.
 
-**Draft status.** Written from the code. No step here has been run on a host for this chapter (UNVERIFIED). Nobody has completed a console sign-in yet (chapter 02), so the console steps have not been tried.
+**Draft status.** Written from the code. No step here has been run on a host for this chapter (UNVERIFIED). Console sign-in has been run only on a local stack (chapter 02), so the console steps have not been used on a server.
 
 ## (a) The first admin, and break-glass
 
@@ -35,15 +35,15 @@ Both need a sign-in less than 10 minutes old (by default). You cannot change you
 
 ![Staff and roles page with an admin, a moderator and the Grant a role search](img/09-staff-roles.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as an administrator._
 
 ![Dialog to grant the moderator role, with a reason and the typed word GRANT](img/09-grant-dialog.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as an administrator._
 
 ## (c) A lost authenticator
 
-There is no self-service reset, and the runbook **RB-MFA-RESET is not written yet**. The plan: STI deletes the person's factor with database access, records `mfa.reset` with the ticket number as the reason, and the person enrols again. One gap today: `mfa.reset` is not in the audit log's list of actions, so the normal audit function would refuse it.
+There is no self-service reset, and the runbook **RB-MFA-RESET is not written yet**. The plan: STI deletes the person's factor and the person's sessions with database access, records `mfa.reset` with the ticket number as the reason, and the person enrols again. One gap today: `mfa.reset` is not in the audit log's list of actions, so the normal audit function would refuse it.
 
 ## (d) Settings and flags
 
@@ -58,7 +58,7 @@ Do not edit the settings table by hand: it skips the audit log.
 
 ## (e) Review the audit log
 
-Do it **monthly and after an incident**. An admin reads it on the console's **Audit log** page (filters by date, staff member, action and entity), which has no export. Nobody has completed a console sign-in yet (chapter 02), and the page does not check the chain, so the database owner also uses `psql`:
+Do it **monthly and after an incident**. An administrator reads it on the console's **Audit log** page (filters by date, staff member, action and entity), which has no export. The page does not check the chain, so the database owner also uses `psql`:
 
 ```sql
 select * from private.verify_audit_chain();   -- no rows means the chain is intact
