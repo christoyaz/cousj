@@ -2,11 +2,21 @@
 // (schema `tests`) and pgTAP itself live only inside a test transaction, so a database built from the
 // migrations and the seed (a staging-style database) has neither. The check reads that SQL statically and,
 // with --db, reads the database itself.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { databaseFindings, deployedSqlFiles, staticFindings } from './config-check.ts';
+import { OVERRIDE, UPSTREAM } from '../checks/compose-guard.ts';
+import { read, repoRoot } from '../checks/lib/repo.ts';
+import {
+  composeAuthEnv,
+  databaseFindings,
+  deployedAuthFindings,
+  deployedSqlFiles,
+  localAuthFindings,
+  parseToml,
+  staticFindings,
+} from './config-check.ts';
 
 describe('staticFindings: the SQL that reaches a deployed database', () => {
   it('refuses a migration or seed that creates schema tests, uses it or installs a test extension', () => {
@@ -77,5 +87,285 @@ describe('deployedSqlFiles', () => {
       'supabase/seed.sql: creates schema tests (test helpers are installed only inside a test transaction)',
     ]);
     rmSync(root, { recursive: true, force: true });
+  });
+});
+
+// B16a part 5: the Supabase Auth rules of 08 §5.3 for the profiles the repository holds. Local and CI run
+// supabase/config.toml (keycloak only); staging and production run the compose auth service (upstream's
+// compose with our override on top), whose host .env preflight.sh checks and whose live settings smoke.sh
+// reads after each deploy.
+const LOCAL_TOML = `
+[auth]
+enabled = true
+additional_redirect_urls = ["https://127.0.0.1:3000", "cousj-dev://auth/callback"] # exact entries
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+enable_manual_linking = false
+
+[auth.email]
+enable_signup = false
+
+[auth.sms]
+enable_signup = false
+
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/private/hook_before_user_created"
+
+[auth.hook.custom_access_token]
+enabled = true
+uri = 'pg-functions://postgres/private/hook_custom_access_token'
+
+[auth.external.apple]
+enabled = false
+
+[auth.external.keycloak]
+enabled = true
+url = "http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev"
+
+[auth.web3.solana]
+enabled = false
+
+[auth.third_party.firebase]
+enabled = false
+`;
+
+describe('parseToml: the subset supabase/config.toml uses', () => {
+  it('reads sections, strings, numbers, booleans and arrays, and drops comments', () => {
+    const toml = parseToml(LOCAL_TOML);
+    expect(toml['auth']?.['additional_redirect_urls']).toEqual([
+      'https://127.0.0.1:3000',
+      'cousj-dev://auth/callback',
+    ]);
+    expect(toml['auth']?.['jwt_expiry']).toBe(3600);
+    expect(toml['auth.email']?.['enable_signup']).toBe(false);
+    expect(toml['auth.hook.custom_access_token']?.['uri']).toBe(
+      'pg-functions://postgres/private/hook_custom_access_token',
+    );
+    expect(parseToml('[a]\nlist = [\n  "x", # one\n  "y#z",\n]\n')['a']?.['list']).toEqual([
+      'x',
+      'y#z',
+    ]);
+  });
+});
+
+describe('localAuthFindings: supabase/config.toml, the local and CI profile (08 §5.1, §5.3)', () => {
+  it('passes the rules of 08 §5.3 with keycloak as the one provider', () => {
+    expect(localAuthFindings(LOCAL_TOML)).toEqual([]);
+  });
+
+  it('refuses another provider, e-mail, phone or anonymous sign-up, manual linking and a third-party issuer', () => {
+    const text = LOCAL_TOML.replace(
+      '[auth.external.apple]\nenabled = false',
+      '[auth.external.apple]\nenabled = true',
+    )
+      .replace('[auth.email]\nenable_signup = false', '[auth.email]\nenable_signup = true')
+      .replace('[auth.sms]\nenable_signup = false', '[auth.sms]\nenable_signup = true')
+      .replace('enable_anonymous_sign_ins = false', 'enable_anonymous_sign_ins = true')
+      .replace('enable_manual_linking = false', 'enable_manual_linking = true')
+      .replace(
+        '[auth.third_party.firebase]\nenabled = false',
+        '[auth.third_party.firebase]\nenabled = true',
+      )
+      .replace('[auth.web3.solana]\nenabled = false', '[auth.web3.solana]\nenabled = true');
+    expect(localAuthFindings(text)).toEqual([
+      'supabase/config.toml: provider apple is enabled (local and CI sign in with keycloak only)',
+      'supabase/config.toml: [auth.email] enable_signup must be false (SSO only)',
+      'supabase/config.toml: [auth.sms] enable_signup must be false (SSO only)',
+      'supabase/config.toml: [auth] enable_anonymous_sign_ins must be false (SSO only)',
+      'supabase/config.toml: [auth] enable_manual_linking must be false (one identity per member)',
+      'supabase/config.toml: [auth.third_party.firebase] must be off (only our own Auth issues tokens)',
+      'supabase/config.toml: [auth.web3.solana] must be off (SSO only)',
+    ]);
+  });
+
+  it('refuses no provider, a changed token lifetime or rotation, a wildcard redirect and a missing hook', () => {
+    const text = LOCAL_TOML.replace(
+      '[auth.external.keycloak]\nenabled = true',
+      '[auth.external.keycloak]\nenabled = false',
+    )
+      .replace('jwt_expiry = 3600', 'jwt_expiry = 86400')
+      .replace('enable_refresh_token_rotation = true', 'enable_refresh_token_rotation = false')
+      .replace('refresh_token_reuse_interval = 10', 'refresh_token_reuse_interval = 600')
+      .replace('"cousj-dev://auth/callback"', '"cousj-dev://**"')
+      .replace('hook_before_user_created"', 'other_hook"')
+      .replace(
+        '[auth.hook.custom_access_token]\nenabled = true',
+        '[auth.hook.custom_access_token]\nenabled = false',
+      );
+    expect(localAuthFindings(text)).toEqual([
+      'supabase/config.toml: provider keycloak must be enabled (local and CI sign in with keycloak only)',
+      'supabase/config.toml: [auth] jwt_expiry must be 3600',
+      'supabase/config.toml: [auth] enable_refresh_token_rotation must be true',
+      'supabase/config.toml: [auth] refresh_token_reuse_interval must be 10',
+      'supabase/config.toml: [auth] additional_redirect_urls must hold exact entries (no wildcard): cousj-dev://**',
+      'supabase/config.toml: [auth.hook.before_user_created] must be on with pg-functions://postgres/private/hook_before_user_created',
+      'supabase/config.toml: [auth.hook.custom_access_token] must be on with pg-functions://postgres/private/hook_custom_access_token',
+    ]);
+  });
+
+  // Review round 1 (low 6): a line the subset parser cannot read is refused, never read as "off".
+  it('refuses an auth line it cannot read, such as a quoted key', () => {
+    expect(
+      localAuthFindings(
+        LOCAL_TOML.replace(
+          '[auth.external.apple]\nenabled = false',
+          '[auth.external.apple]\n"enabled" = true',
+        ),
+      ),
+    ).toEqual(['supabase/config.toml: [auth.external.apple] cannot be read: "enabled" = true']);
+  });
+
+  // Security review (low 2): TOML allows spaces around a header's dots; an odd header is refused.
+  it('reads spaced section headers and refuses headers it cannot read', () => {
+    expect(
+      localAuthFindings(`${LOCAL_TOML}\n[ auth . external . github ]\nenabled = true\n`),
+    ).toEqual([
+      'supabase/config.toml: provider github is enabled (local and CI sign in with keycloak only)',
+    ]);
+    expect(localAuthFindings(`${LOCAL_TOML}\n[auth.external."github"]\nenabled = true\n`)).toEqual([
+      'supabase/config.toml: section [auth.external."github"] cannot be read',
+    ]);
+  });
+
+  it('passes on the committed supabase/config.toml', () => {
+    expect(localAuthFindings(readFileSync(join(repoRoot, 'supabase/config.toml'), 'utf8'))).toEqual(
+      [],
+    );
+  });
+});
+
+const UPSTREAM_AUTH = `services:
+  auth:
+    image: supabase/gotrue
+    environment:
+      GOTRUE_DISABLE_SIGNUP: \${DISABLE_SIGNUP}
+      GOTRUE_URI_ALLOW_LIST: \${ADDITIONAL_REDIRECT_URLS}
+      GOTRUE_JWT_EXP: \${JWT_EXPIRY}
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: \${ENABLE_EMAIL_SIGNUP}
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: \${ENABLE_ANONYMOUS_USERS}
+      GOTRUE_MAILER_AUTOCONFIRM: \${ENABLE_EMAIL_AUTOCONFIRM}
+      GOTRUE_EXTERNAL_PHONE_ENABLED: \${ENABLE_PHONE_SIGNUP}
+      GOTRUE_SMS_AUTOCONFIRM: \${ENABLE_PHONE_AUTOCONFIRM}
+  rest:
+    image: postgrest/postgrest
+`;
+const OVERRIDE_AUTH = `services:
+  auth:
+    environment:
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: 'false'
+      GOTRUE_EXTERNAL_PHONE_ENABLED: 'false'
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
+      GOTRUE_MAILER_AUTOCONFIRM: 'false'
+      GOTRUE_SMS_AUTOCONFIRM: 'false'
+      GOTRUE_EXTERNAL_KEYCLOAK_ENABLED: \${KEYCLOAK_ENABLED:-false}
+      GOTRUE_EXTERNAL_AZURE_ENABLED: \${AZURE_ENABLED:-false}
+      GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: 'true'
+      GOTRUE_HOOK_BEFORE_USER_CREATED_URI: pg-functions://postgres/private/hook_before_user_created
+      GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED: 'true'
+      GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI: pg-functions://postgres/private/hook_custom_access_token
+      GOTRUE_SESSIONS_TIMEBOX: \${GOTRUE_SESSIONS_TIMEBOX:?}
+`;
+
+describe('composeAuthEnv: the auth service environment as Compose merges it', () => {
+  it('takes upstream, then the override key by key', () => {
+    const env = composeAuthEnv(UPSTREAM_AUTH, OVERRIDE_AUTH);
+    expect(env['GOTRUE_DISABLE_SIGNUP']).toBe('${DISABLE_SIGNUP}');
+    expect(env['GOTRUE_EXTERNAL_EMAIL_ENABLED']).toBe('false');
+    expect(env['GOTRUE_EXTERNAL_KEYCLOAK_ENABLED']).toBe('${KEYCLOAK_ENABLED:-false}');
+  });
+
+  it('reads the list form of environment too', () => {
+    const env = composeAuthEnv(
+      'services:\n  auth:\n    environment:\n      - GOTRUE_A=1\n      - GOTRUE_B\n',
+      'services: {}\n',
+    );
+    expect(env).toEqual({ GOTRUE_A: '1', GOTRUE_B: '' });
+  });
+});
+
+describe('deployedAuthFindings: the staging and production auth service (08 §5.1, §5.3)', () => {
+  it('passes the override as built', () => {
+    expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, OVERRIDE_AUTH))).toEqual([]);
+  });
+
+  it('refuses sign-up switches left to the .env, another provider, linking, SAML and a missing hook', () => {
+    const env = {
+      ...composeAuthEnv(UPSTREAM_AUTH, OVERRIDE_AUTH),
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: '${ENABLE_EMAIL_SIGNUP}',
+      GOTRUE_SMS_AUTOCONFIRM: 'true',
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: '${GOOGLE_ENABLED}',
+      GOTRUE_EXTERNAL_GITHUB_ENABLED: 'false',
+      GOTRUE_SECURITY_MANUAL_LINKING_ENABLED: 'true',
+      GOTRUE_SAML_ENABLED: '${SAML_ENABLED}',
+      GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI:
+        'pg-functions://postgres/public/custom_access_token_hook',
+    };
+    delete (env as Record<string, string>)['GOTRUE_SESSIONS_TIMEBOX'];
+    expect(deployedAuthFindings(env)).toEqual([
+      "compose auth: GOTRUE_EXTERNAL_EMAIL_ENABLED must be 'false' in the override (SSO only, whatever the .env says)",
+      "compose auth: GOTRUE_SMS_AUTOCONFIRM must be 'false' in the override (SSO only, whatever the .env says)",
+      'compose auth: GOTRUE_EXTERNAL_GOOGLE_ENABLED must not be set (staging and production sign in with keycloak or azure only)',
+      "compose auth: GOTRUE_SECURITY_MANUAL_LINKING_ENABLED must be absent or 'false' (one identity per member)",
+      "compose auth: GOTRUE_SAML_ENABLED must be absent or 'false' (SSO through the OIDC provider only)",
+      'compose auth: GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN must be on with pg-functions://postgres/private/hook_custom_access_token',
+      'compose auth: GOTRUE_SESSIONS_TIMEBOX must be set (the 30-day re-SSO)',
+    ]);
+  });
+
+  // Review round 1 (low 4): a merge key, an alias or a Compose tag in the environment is refused, not guessed.
+  it('refuses an auth environment it cannot merge plainly', () => {
+    const env = composeAuthEnv(
+      UPSTREAM_AUTH,
+      OVERRIDE_AUTH.replace('    environment:\n', '    environment: !override\n'),
+    );
+    expect(deployedAuthFindings(env)).toContain(
+      'compose auth: the environment must be a plain map (no !override, !reset, alias or merge key)',
+    );
+    const merged = composeAuthEnv(
+      UPSTREAM_AUTH,
+      OVERRIDE_AUTH.replace("      GOTRUE_SMS_AUTOCONFIRM: 'false'\n", '      <<: *defaults\n'),
+    );
+    expect(deployedAuthFindings(merged)).toContain(
+      'compose auth: the environment must be a plain map (no !override, !reset, alias or merge key)',
+    );
+  });
+
+  // Security review (low 3): a tag on one value (`!reset 'false'` drops the key in Compose) is refused too.
+  it('refuses a tagged value in the auth environment', () => {
+    const env = composeAuthEnv(
+      UPSTREAM_AUTH,
+      OVERRIDE_AUTH.replace(
+        "GOTRUE_EXTERNAL_EMAIL_ENABLED: 'false'",
+        "GOTRUE_EXTERNAL_EMAIL_ENABLED: !reset 'false'",
+      ),
+    );
+    expect(deployedAuthFindings(env)).toContain(
+      'compose auth: the environment must be a plain map (no !override, !reset, alias or merge key)',
+    );
+  });
+
+  // Security review (note): the auth service reads the .env names preflight.sh checks, not other values.
+  it('refuses an auth service cut off from the .env values preflight checks', () => {
+    const env = {
+      ...composeAuthEnv(UPSTREAM_AUTH, OVERRIDE_AUTH),
+      GOTRUE_URI_ALLOW_LIST: 'cousj-staging://**',
+      GOTRUE_JWT_EXP: '86400',
+      GOTRUE_EXTERNAL_AZURE_ENABLED: '${AZURE_ENABLED:-true}',
+      GOTRUE_EXTERNAL_KEYCLOAK_ENABLED: 'true',
+    };
+    expect(deployedAuthFindings(env)).toEqual([
+      'compose auth: GOTRUE_EXTERNAL_KEYCLOAK_ENABLED must come from ${KEYCLOAK_ENABLED} (preflight checks it)',
+      'compose auth: GOTRUE_EXTERNAL_AZURE_ENABLED must come from ${AZURE_ENABLED} (preflight checks it)',
+      'compose auth: GOTRUE_URI_ALLOW_LIST must come from ${ADDITIONAL_REDIRECT_URLS} (preflight checks it)',
+      'compose auth: GOTRUE_JWT_EXP must come from ${JWT_EXPIRY} (preflight checks it)',
+    ]);
+  });
+
+  it('passes the committed compose files', () => {
+    expect(deployedAuthFindings(composeAuthEnv(read(UPSTREAM), read(OVERRIDE)))).toEqual([]);
   });
 });
