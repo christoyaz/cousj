@@ -258,6 +258,8 @@ describe('TripDayRoute', () => {
     // The passenger the buttons act on: the full name, and the mark said once, in the name (S0-35).
     expect(screen.getByLabelText('Jad Tannous, Verified')).toBeOnTheScreen();
     expect(screen.getByText('Jad Tannous')).toBeOnTheScreen();
+    // The passenger's number, the one of their stop on the map (S0-113: "the numbered passenger").
+    expect(screen.getByLabelText('Stop 1')).toHaveTextContent('1');
     expect(screen.getByRole('button', { name: "I'm here" })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Absent · 07:51' })).toBeDisabled();
   });
