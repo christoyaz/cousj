@@ -4,7 +4,7 @@
 // itself is tested in @cousj/api-client; here it is replaced by one the test drives.
 import type { PassengerPin } from '@cousj/schemas';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { PASSENGER_PINS_TIMEOUT_MS } from '../usePassengerPins';
+import { PASSENGER_PINS_TIMEOUT_MS, PIN_REFINE_TIMEOUT_MS } from '../usePassengerPins';
 import { usePassengerPins } from '../usePassengerPins';
 
 const TRIP = '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f';
@@ -13,8 +13,11 @@ const OTHER = '0b5a3c1e-7d2f-4e8a-9c6b-1f2e3d4c5b6a';
 type Result =
   { data: PassengerPin[]; error: null } | { data: null; error: { code: string; params: object } };
 const mockSearch = jest.fn<Promise<Result>, [unknown, string, AbortSignal]>();
+const mockRefine = jest.fn<Promise<unknown>, [unknown, string, string[], AbortSignal]>();
 jest.mock('@cousj/api-client', () => ({
   ...jest.requireActual<object>('@cousj/api-client'),
+  getPinRefine: (client: unknown, id: string, ids: string[], signal: AbortSignal) =>
+    mockRefine(client, id, ids, signal),
   searchPassengerRequests: (client: unknown, id: string, signal: AbortSignal) =>
     mockSearch(client, id, signal),
 }));
@@ -37,6 +40,8 @@ const ok = (pins: PassengerPin[]): Result => ({ data: pins, error: null });
 
 beforeEach(() => {
   mockSearch.mockReset();
+  mockRefine.mockReset();
+  mockRefine.mockResolvedValue({ data: { mode: 'estimates_only', results: [] }, error: null });
 });
 
 describe('usePassengerPins', () => {
@@ -270,5 +275,79 @@ describe('usePassengerPins', () => {
       return Promise.resolve();
     });
     expect(result.current.query).toMatchObject({ status: 'ready', pins: [{ id: A }] });
+  });
+});
+
+// 04 §2.6: the rows are refined in one call before they are shown, so none moves under the driver's finger.
+describe('usePassengerPins, refined', () => {
+  const C = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f';
+  const refined = (id: string, detourS: number) => ({
+    id,
+    detourS,
+    detourMin: detourS / 60,
+    campusEtaAt: '2026-12-21T05:52:00+00:00',
+    breaksPromise: false,
+  });
+  const ready = async () => {
+    const hook = await renderHook(() => usePassengerPins(TRIP));
+    await waitFor(() => expect(hook.result.current.query.status).toBe('ready'));
+    const query = hook.result.current.query;
+    return query.status === 'ready' ? query.pins : [];
+  };
+
+  it('asks about the trip and its pins, ranks by the refined detour and drops a pin left out', async () => {
+    mockSearch.mockResolvedValue(ok([pin(A), pin(B), pin(C)]));
+    mockRefine.mockResolvedValue({
+      data: { mode: 'refined', results: [refined(A, 600), refined(C, 240)] },
+      error: null,
+    });
+    const pins = await ready();
+    expect(mockRefine).toHaveBeenCalledWith('client', TRIP, [A, B, C], expect.any(AbortSignal));
+    expect(pins.map((p) => [p.id, p.refined?.detourS])).toEqual([
+      [C, 240],
+      [A, 600],
+    ]);
+  });
+
+  it('keeps a pin left out when my invite to it is pending', async () => {
+    mockSearch.mockResolvedValue(ok([pin(A, true), pin(B)]));
+    mockRefine.mockResolvedValue({
+      data: { mode: 'refined', results: [refined(B, 120)] },
+      error: null,
+    });
+    expect((await ready()).map((p) => p.id)).toEqual([B, A]);
+  });
+
+  it.each([
+    ['only estimates', { data: { mode: 'estimates_only', results: [] }, error: null }],
+    ['a refusal', { data: null, error: { code: 'rate_limited', params: {} } }],
+  ])('shows the rows as searched after %s', async (_name, answer) => {
+    mockSearch.mockResolvedValue(ok([pin(A), pin(B)]));
+    mockRefine.mockResolvedValue(answer);
+    expect(await ready()).toEqual([pin(A), pin(B)]);
+  });
+
+  it('shows the rows as searched when the refine throws', async () => {
+    mockSearch.mockResolvedValue(ok([pin(A)]));
+    mockRefine.mockRejectedValue(new Error('no functions client'));
+    expect(await ready()).toEqual([pin(A)]);
+  });
+
+  it('asks nothing when no pin matches', async () => {
+    mockSearch.mockResolvedValue(ok([]));
+    expect(await ready()).toEqual([]);
+    expect(mockRefine).not.toHaveBeenCalled();
+  });
+
+  it('does not wait for a refine that stalls', async () => {
+    jest.useFakeTimers();
+    mockSearch.mockResolvedValue(ok([pin(A)]));
+    mockRefine.mockImplementation(() => new Promise(() => undefined));
+    const hook = await renderHook(() => usePassengerPins(TRIP));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(PIN_REFINE_TIMEOUT_MS);
+    });
+    expect(hook.result.current.query).toEqual({ status: 'ready', pins: [pin(A)] });
+    jest.useRealTimers();
   });
 });
