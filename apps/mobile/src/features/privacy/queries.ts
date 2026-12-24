@@ -1,8 +1,8 @@
 // The Consents page's calls (05 §2: screens call hooks from here, never Supabase), through @cousj/api-client and
 // parsed by @cousj/schemas, each under the 10 s limit of 05 §4.4. M59 reads list_my_consents and withdraws with
 // record_consent (the client's withdrawConsent), at the version the grant named. M60 reads get_data_export,
-// asks the export-my-data function for the file (it waits for the build, so its limit is longer) and opens a
-// fresh signed link in the phone's browser once the link is on this build's own API origin.
+// asks the export-my-data function for the file (it waits for the build, so its limit is longer), and downloads it
+// from a fresh signed link, once that link is on this build's own API origin, for the share sheet.
 import {
   getDataExport,
   getPrivacySummary,
@@ -20,9 +20,9 @@ import {
   type RpcResult,
 } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking } from 'react-native';
 import { getApiUrl, getSupabase } from '../../lib/supabase';
 import { EXPORT_POLL_MS, EXPORT_REQUEST_TIMEOUT_MS } from './export-timing';
+import { shareExportFile } from '../../lib/export-file';
 import { isOwnApiLink } from './export-link';
 
 export const PRIVACY_TIMEOUT_MS = 10_000;
@@ -193,7 +193,8 @@ export async function requestExport(): Promise<RpcResult<ExportFile>> {
   }
 }
 
-/** What saving the file came to: the link opened, was refused (not on our API), could not open, or the server said no. */
+/** What saving the file came to: the share sheet closed, the link was refused (not on our API), the download or
+ * the sheet failed, or the server said no. */
 export type SaveResult =
   | { kind: 'opened' }
   | { kind: 'refused' }
@@ -202,9 +203,9 @@ export type SaveResult =
   | { kind: 'error'; error: ReadError };
 
 /**
- * Signs a fresh link for the ready export and opens it in the phone's browser, which downloads the file (no file
- * is kept by the app). The link is opened only on this build's own API origin, never after the caller's signal
- * was aborted (the member left the page), and is never stored or logged.
+ * Signs a fresh link for the ready export, downloads it and hands the file to the share sheet (export-file.ts).
+ * The link is used only on this build's own API origin, never after the caller's signal was aborted (the member
+ * left the page), and is never stored or logged.
  */
 export async function saveExport(exportId: string, signal: AbortSignal): Promise<SaveResult> {
   const controller = new AbortController();
@@ -224,12 +225,7 @@ export async function saveExport(exportId: string, signal: AbortSignal): Promise
   if (signed.error !== null) return { kind: 'error', error: signed.error };
   if (signed.data.status !== 'ready') return { kind: 'error', error: UNKNOWN };
   if (!isOwnApiLink(signed.data.url, getApiUrl())) return { kind: 'refused' };
-  try {
-    await Linking.openURL(signed.data.url);
-    return { kind: 'opened' };
-  } catch {
-    return { kind: 'failed' };
-  }
+  return { kind: await shareExportFile(signed.data.url, signal) };
 }
 
 export type PrivacySummaryQuery =

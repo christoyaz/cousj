@@ -23,6 +23,8 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { CampusForm } from './CampusForm';
+import { CampusTabs } from './CampusTabs';
+import { GatesPanel } from './GatesPanel';
 import { campusChanges, checkDraft, draftOf, emptyDraft, movedMetres } from './draft';
 
 const CALL_LIMIT_MS = 20_000;
@@ -74,7 +76,7 @@ export function CampusDetailPage() {
         </p>
       );
   } else {
-    body = (
+    const editor = (
       <CampusEditor
         key={id}
         campus={campus}
@@ -82,6 +84,12 @@ export function CampusDetailPage() {
         onNotice={(kind, about = id) => setSaid(kind === null ? null : { id: about, kind })}
       />
     );
+    body =
+      campus === null ? (
+        editor
+      ) : (
+        <CampusTabs key={id} details={editor} gates={<GatesPanel campusId={campus.id} />} />
+      );
   }
   return (
     <div className="grid gap-6">
