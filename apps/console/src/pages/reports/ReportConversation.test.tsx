@@ -179,6 +179,12 @@ describe('the full conversation on the report page', () => {
     expect(items[0]?.textContent).toContain('On my way');
     expect(items[0]?.textContent).not.toContain('on_my_way');
     expect(items[1]?.textContent).toContain('at_pickup');
+    fireEvent.click(
+      within(items[0] as HTMLElement).getByRole('button', { name: 'Remove message' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('On my way')).toBeTruthy();
+    expect(within(dialog).queryByText('on_my_way')).toBeNull();
   });
 
   it('is not offered when the report has no conversation', async () => {

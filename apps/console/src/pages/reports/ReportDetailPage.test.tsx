@@ -66,7 +66,7 @@ function report(extra: Record<string, unknown> = {}) {
   };
 }
 
-// Every code the server stores for a quick reply (02 messages.quick_reply_code), with the app's words.
+// Every code the server stores for a quick reply (02 messages.quick_reply_code), with its words.
 const QUICK = [
   ['at_pickup', "I'm at the pickup"],
   ['running_5_late', '5 min late'],

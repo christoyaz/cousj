@@ -12,7 +12,8 @@ export const REPORT_STATUS_TONE: Record<ReportStatus, StatusTone> = {
   dismissed: 'neutral',
 };
 
-// A quick reply is stored as its code (02 messages.quick_reply_code); staff read the words the app shows.
+// A quick reply is stored as its code (02 messages.quick_reply_code); staff read its words. The sender's side of the
+// ride is not sent, so a driver's at_pickup reads with the passenger's words (the app says "pickup point").
 const QUICK_WORDS: Record<string, string> = {
   at_pickup: tk('chat.quickReply.at_pickup'),
   running_5_late: tk('chat.quickReply.running_5_late'),
