@@ -2447,6 +2447,10 @@ export type Database = {
       };
       request_account_deletion: { Args: Record<PropertyKey, never>; Returns: Json };
       request_data_export: { Args: Record<PropertyKey, never>; Returns: Json };
+      restore_series_date: {
+        Args: { p_client_request_id?: string; p_local_date: string; p_series_id: string };
+        Returns: Json;
+      };
       resume_trip_series: {
         Args: { p_client_request_id?: string; p_series_id: string };
         Returns: Json;
@@ -2477,6 +2481,17 @@ export type Database = {
         Args: { p_booking_id: string; p_client_event_id: string };
         Returns: Json;
       };
+      skip_series_date: {
+        Args: {
+          p_ack_late?: boolean;
+          p_client_request_id?: string;
+          p_local_date: string;
+          p_reason_code?: Database['public']['Enums']['cancel_reason'];
+          p_reason_text?: string;
+          p_series_id: string;
+        };
+        Returns: Json;
+      };
       start_live_session: { Args: { p_trip_id: string }; Returns: Json };
       start_trip: { Args: { p_trip_id: string }; Returns: Json };
       stop_live_session: { Args: { p_reason: string; p_session_id: string }; Returns: Json };
@@ -2503,6 +2518,15 @@ export type Database = {
           p_route_quote_id?: string;
           p_scope?: string;
           p_trip_id: string;
+        };
+        Returns: Json;
+      };
+      update_trip_series: {
+        Args: {
+          p_client_request_id?: string;
+          p_expected_edit_seq: number;
+          p_patch: Json;
+          p_series_id: string;
         };
         Returns: Json;
       };
