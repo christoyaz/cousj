@@ -1462,6 +1462,7 @@
   "tripday.live.stale.seconds": "Last position {{seconds}} s ago",
   "tripday.live.stale.minutes": "Last position {{minutes}} min ago",
   "tripday.live.ended": "Sharing ended",
+  "tripday.live.endedTimeLimit": "Sharing ended (time limit)",
   "tripday.live.notShared": "Live location not shared for this trip",
   "tripday.live.late": "Running late · at {{campus}} about {{time}}",
   "tripday.pickupAt": "Your pickup",
